@@ -5,6 +5,7 @@
 //   2. Every prefix belongs to such a type (a released type leaves the list).
 //   3. No name in tools/shipped-prefabs.json starts with a prefix.
 //   4. tools/freeze-shipped.ps1 and tools/preflight.ps1 read the list.
+//   5. "objects" are single objects that belong to no lift type: rule 3 holds for them, rule 2 does not. No type's name may hide there.
 // Usage: node tools/check-unreleased.js [--self-test]. Exit 0 = pass, 1 = a rule fails, 2 = a file could not be read.
 "use strict";
 const fs = require("fs");
@@ -27,7 +28,7 @@ function devOnlyNames(catalog) {
   return out;
 }
 
-function check(catalog, prefixes, shipped, scripts) {
+function check(catalog, prefixes, shipped, scripts, objects = []) {
   const bad = [];
   const types = devOnlyNames(catalog);
   if ((catalog.match(/\bDevOnly = true\b/g) || []).length !== types.length) bad.push("a DevOnly row of SkiCatalog.cs was not understood");
@@ -37,7 +38,8 @@ function check(catalog, prefixes, shipped, scripts) {
     for (const n of t.names) if (!has(n)) bad.push(`${t.id}: ${n} has no prefix in unreleased-prefabs.json, so a freeze would ship it`);
   }
   for (const p of prefixes) if (!types.some((t) => t.names.some((n) => n.startsWith(p)))) bad.push(`prefix ${p}: no DevOnly type uses it, take it out and run the freeze`);
-  for (const n of shipped) if (has(n)) bad.push(`${n} is frozen in shipped-prefabs.json, but its type is not released`);
+  for (const o of objects) if (types.some((t) => t.names.some((n) => n.startsWith(o)))) bad.push(`object ${o}: it belongs to a lift type, so it goes under prefixes`);
+  for (const n of shipped) if (has(n) || objects.some((o) => n.startsWith(o))) bad.push(`${n} is frozen in shipped-prefabs.json, but it is not released`);
   for (const [name, text] of Object.entries(scripts)) if (!text.includes("unreleased-prefabs.json")) bad.push(`${name} does not read unreleased-prefabs.json`);
   return { bad, types };
 }
@@ -52,6 +54,9 @@ if (process.argv.includes("--self-test")) {
     ["a released type leaves the list", check(row(false), ["SkiNew"], [], s).bad.some((b) => b.startsWith("prefix SkiNew"))],
     ["a frozen name", check(row(true), ["SkiNew", "G"], ["SkiNewBase"], s).bad.some((b) => b.includes("is frozen"))],
     ["a script that ignores the list", check(row(true), ["SkiNew", "G"], [], { a: "" }).bad.some((b) => b.includes("does not read"))],
+    ["an object of no type", check(row(true), ["SkiNew", "G"], ["SkiOther"], s, ["SkiThing"]).bad.length === 0],
+    ["a frozen object", check(row(true), ["SkiNew", "G"], ["SkiThing"], s, ["SkiThing"]).bad.some((b) => b.includes("is frozen"))],
+    ["a type among the objects", check(row(true), ["SkiNew", "G"], [], s, ["SkiNewBase"]).bad.some((b) => b.includes("belongs to a lift type"))],
   ];
   const fails = cases.filter((c) => !c[1]);
   for (const f of fails) console.log("FAIL self-test: " + f[0]);
@@ -62,8 +67,9 @@ if (process.argv.includes("--self-test")) {
 let r;
 try {
   const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-  r = check(read("../mod/SkiResortMod/Systems/SkiCatalog.cs"), JSON.parse(read("unreleased-prefabs.json")).prefixes,
-    JSON.parse(read("shipped-prefabs.json")).prefabs.map((p) => p.name), { "freeze-shipped.ps1": read("freeze-shipped.ps1"), "preflight.ps1": read("preflight.ps1") });
+  const list = JSON.parse(read("unreleased-prefabs.json"));
+  r = check(read("../mod/SkiResortMod/Systems/SkiCatalog.cs"), list.prefixes,
+    JSON.parse(read("shipped-prefabs.json")).prefabs.map((p) => p.name), { "freeze-shipped.ps1": read("freeze-shipped.ps1"), "preflight.ps1": read("preflight.ps1") }, list.objects);
 } catch (e) {
   console.log("check-unreleased: cannot read: " + e.message);
   process.exit(2);

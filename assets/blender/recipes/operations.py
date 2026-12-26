@@ -546,6 +546,12 @@ def build_pump(recipe, opts):
     dy, dw, dh = PUMP_DOOR
     da, db = dy - dw / 2 - 0.10, dy + dw / 2 + 0.10      # the gap in the stone base (door + casings)
     st = STONE_TOP
+    built = opts.get("look") == "built"                  # lodge.py --look built: pumphouse_built.py
+    if built:
+        import types
+        import pumphouse_built as PB
+        names = types.SimpleNamespace(**globals())
+        PB.rework_fields(opts, PUMP)
     P = []
     # ---- walls (outer faces). The door column of the front is one polygon -------------------------------------------
     n = (1.0, 0.0, 0.0)
@@ -585,8 +591,8 @@ def build_pump(recipe, opts):
         P += K.box_part(f"col_pump{k}", lo, hi, "timber_heavy", drop=("+Z",))
     # ---- slate gable roof ----------------------------------------------------------------------------------------------
     spec = RoofSpec("gable", x0, x1, y0, y1, PUMP_EAVE, PUMP_PITCH, axis="Y", overhang=PUMP_OVER[0],
-                    rake_over=PUMP_OVER[1], thick=PUMP_THICK, mat="slate", trim="trim")
-    P += K.gable_roof("pump", spec, fascia=0.32, rake=0.32, walls=False, gutters=True)
+                    rake_over=PUMP_OVER[1], thick=PUMP_THICK, mat="metal_roof" if built else "slate", trim="trim")
+    P += K.gable_roof("pump", spec, lap_rake=K.RAKE["miter"], fascia=0.32, rake=0.32, walls=False, gutters=True)
     P += K.snow_guard("pumpf", spec, "+X", offset=0.55, bracket_every=1.6)
     gx = PUMP_OVER[0] + 0.20
     gz = PUMP_EAVE - math.tan(math.radians(PUMP_PITCH)) * PUMP_OVER[0] - 0.18
@@ -599,7 +605,11 @@ def build_pump(recipe, opts):
     P += K.box_part("pad_pump", (x1, da + 0.01, 0.02), (x1 + 1.60, db - 0.01, FLOOR_Z), "concrete", drop=("-X",))
     # ---- pump bays: louver, number, capped flange at grade and on the wall ------------------------------------------------
     la, lb, lz0, lz1 = PUMP_LOUVER
-    for k, yb in enumerate(PUMP_BAYS):
+    if built:
+        P += PB.front(names, front) + PB.door_seam(names, front) + PB.back(names, back) + PB.main_pipe(names, C) + PB.ridge_vent(names)
+        for k, yb in enumerate(PUMP_BAYS):
+            P += capped_flanges(K, C, k, x1, yb)
+    for k, yb in enumerate(() if built else PUMP_BAYS):
         P += louver(K, f"pump{k}", front, yb + la, yb + lb, lz0, lz1, blades=6)
         P += number_plate(K, f"pump{k + 1}", front, k + 1, yb + PUMP_NO[0], PUMP_NO[1], PUMP_NO[2])
         P += capped_flanges(K, C, k, x1, yb)
@@ -608,7 +618,7 @@ def build_pump(recipe, opts):
         u = sg * xc
         P += K.window_bay(f"g{tag}", wall, u - 0.70, u + 0.70, WinSpec(1.40, 1.00, 1.60, lights=2), room="pump")
         P += louver(K, f"gable{tag}", wall, u - 0.50, u + 0.50, 4.25, 4.95, blades=5)
-    for k, yb in enumerate((-3.40, 0.0, 3.40)):
+    for k, yb in enumerate(() if built else (-3.40, 0.0, 3.40)):
         P += K.window_bay(f"b{k}", back, -yb - 0.60, -yb + 0.60, WinSpec(1.20, 0.70, 2.20, lights=2), room="pump")
     C.assert_lot_margin(P, 4.0 * PUMP_LOT[1], 4.0 * PUMP_LOT[0], 0.25, "pumphouse")
     C.check_coplanar(P, exempt=KIT_INTERNAL)

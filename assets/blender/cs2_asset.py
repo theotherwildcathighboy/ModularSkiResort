@@ -32,6 +32,8 @@ import os
 
 import numpy as np
 
+import lod_close
+
 
 # --------------------------------------------------------------------------------------
 # Orientation
@@ -925,6 +927,9 @@ def unwrap_into_quadrant(obj, quad, texel_density=None):
 # per side vertex (smooth side + cap), and the flat default leaves 3.
 # --------------------------------------------------------------------------------------
 
+CLEAR_OLD_NORMALS = True      # False = the old shading, only to reproduce a letter made before the fix
+
+
 def shade_by_angle(obj, angle_deg=66.0, weighted=True):
     """
     Smooth-shade every face and mark edges sharper than `angle_deg` as sharp (the wiki's ">= 60 deg auto-smooth" rule). A
@@ -941,6 +946,10 @@ def shade_by_angle(obj, angle_deg=66.0, weighted=True):
     bpy.context.view_layer.objects.active = obj
     if bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
+    # Old custom normals (a beveled part brings them into the join, a LOD copy has those of its full mesh) make the operator
+    # miss edges: Blender 5.3.1 left 564 of the 1638 edges of a chair tower smooth, box corners among them. Drop them first.
+    if CLEAR_OLD_NORMALS and "custom_normal" in obj.data.attributes:
+        obj.data.attributes.remove(obj.data.attributes["custom_normal"])
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle_deg), keep_sharp_edges=True)
     if weighted:
         mod = obj.modifiers.new("WeightedNormal", type="WEIGHTED_NORMAL")
@@ -968,6 +977,7 @@ def shade_by_angle(obj, angle_deg=66.0, weighted=True):
 # --------------------------------------------------------------------------------------
 
 PART_TABLE_PROP = "cs2_part_table"
+LOD_WEIGHTED = True   # shade the levels as the full mesh: without weights the bevels tilt the light on every large flat face
 
 
 def canonical_order(obj):
@@ -1102,7 +1112,10 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
         lod.name = f"{name}_LOD{level}"
         lod.data.name = lod.name
         bpy.context.collection.objects.link(lod)
-        removed = _delete_tagged_faces(lod, table, tuple(prefixes))
+        if lod_close.ON:
+            removed = lod_close.prune(lod, table, prefixes, target, level, fixed_ids=fixed_ids)
+        else:
+            removed = _delete_tagged_faces(lod, table, tuple(prefixes))
         fixed_obj, fixed_tris = None, 0
         if fixed is not None:
             n_fixed, fixed_tris = fixed.apply(lod, table, level)
@@ -1114,6 +1127,8 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
                 _keep_tagged_ids(fixed_obj, fixed_ids, keep=True)
                 _keep_tagged_ids(lod, fixed_ids, keep=False)
         before = tri_count(lod)
+        if lod_close.ON:
+            target = min(target, before)
         ratio = min(1.0, max(min_tris, target) / max(before, 1))
         bpy.ops.object.select_all(action="DESELECT")
         lod.select_set(True)
@@ -1155,7 +1170,7 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
                 bpy.ops.object.join()
             if lod.data.has_custom_normals:
                 bpy.ops.mesh.customdata_custom_splitnormals_clear()
-        shade_by_angle(lod, shade_angle, weighted=False)
+        shade_by_angle(lod, shade_angle, weighted=LOD_WEIGHTED)
         tris = tri_count(lod)
         bb = [lod.bound_box[0][:], lod.bound_box[6][:]]
         drift = max(abs(a - b) for p, q in zip(bb0, bb) for a, b in zip(p, q))
@@ -1391,7 +1406,7 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
         bpy.context.view_layer.objects.active = lod
         if lod.data.has_custom_normals:
             bpy.ops.mesh.customdata_custom_splitnormals_clear()
-        shade_by_angle(lod, shade_angle, weighted=False)
+        shade_by_angle(lod, shade_angle, weighted=LOD_WEIGHTED)
         cols = sorted({c for u in kept for c in units[u][3]})
         col_t = f", colors {''.join(cols)}" if cols else ""
         per_face = {}
@@ -1681,6 +1696,87 @@ def write_settings(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), *
 CS2_UNIT_SCALE = 100.0
 
 
+# The FBX exporter's own triangulation (use_triangles) gives the corners of a mesh with n-gons the normals of other corners:
+# on a beveled 16-side cylinder 87 % of the area ends up with a normal that is off by more than 15 degrees, against 10 % in the
+# scene (Blender 5.3.1). Flat caps then shade like balls and big faces show dark patches. So the copy is triangulated first, by
+# the Triangulate modifier, which keeps the normals. Its methods are the exporter's own (BEAUTY for quads and n-gons), so the
+# triangles stay the same and only the normals differ. False = the old files, only to reproduce a letter made before the fix.
+EXPORT_KEEP_NORMALS = True
+
+SHADE_ANGLE_DEG = 25.0      # a corner normal this far off its triangle counts as shaded wrong
+EXPORT_SHADING = {}         # file name -> wrong_shading_share of the scene mesh behind it (cs2_validate reads it)
+
+
+def wrong_shading_share(me, deg=SHADE_ANGLE_DEG):
+    """Share of the triangle area with a corner normal more than `deg` off the triangle. Bevels and round parts give some
+    honest share (a six-sided pipe 1.0). So compare a file with its scene, not with a fixed number alone."""
+    me.calc_loop_triangles()
+    m = len(me.loop_triangles)
+    if not m:
+        return 0.0
+    lt = np.empty(m * 3, np.int32)
+    vt = np.empty(m * 3, np.int32)
+    me.loop_triangles.foreach_get("loops", lt)
+    me.loop_triangles.foreach_get("vertices", vt)
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    cn = np.empty(len(me.loops) * 3, np.float32)
+    me.corner_normals.foreach_get("vector", cn)
+    co = co.reshape(-1, 3).astype(np.float64)[vt].reshape(m, 3, 3)
+    cn = cn.reshape(-1, 3).astype(np.float64)[lt].reshape(m, 3, 3)
+    fn = np.cross(co[:, 1] - co[:, 0], co[:, 2] - co[:, 0])
+    ln = np.linalg.norm(fn, axis=1)
+    fn /= np.maximum(ln, 1e-12)[:, None]
+    cn /= np.maximum(np.linalg.norm(cn, axis=2), 1e-9)[..., None]
+    worst = (cn * fn[:, None]).sum(2).min(1)
+    return float(ln[worst < math.cos(math.radians(deg))].sum() / max(ln.sum(), 1e-12))
+
+
+def _corner_normal_table(me):
+    """(vertex index per corner, corner normals) of a mesh."""
+    vi = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", vi)
+    cn = np.empty(len(me.loops) * 3, np.float32)
+    me.corner_normals.foreach_get("vector", cn)
+    return vi, cn.reshape(-1, 3).astype(np.float64)
+
+
+def _corners_moved(before, after, deg=2.0):
+    """Share of the `after` corners whose normal is no normal that their vertex had `before`."""
+    (v0, n0), (v1, n1) = before, after
+    order = np.argsort(v0, kind="stable")
+    v0, n0 = v0[order], n0[order]
+    lo, hi = np.searchsorted(v0, v1, "left"), np.searchsorted(v0, v1, "right")
+    best = np.full(len(v1), -1.0)
+    for k in range(int((hi - lo).max()) if len(v1) else 0):
+        live = lo + k < hi
+        best[live] = np.maximum(best[live], np.einsum("ij,ij->i", n1[live], n0[lo[live] + k]))
+    return float((best < math.cos(math.radians(deg))).mean()) if len(v1) else 0.0
+
+
+def _triangulate_for_export(obj):
+    """Triangulate the export copy and return the wrong_shading_share that its file must show. The share is taken on the
+    triangles that go into the file: a warped quad cut along its other diagonal has another share with the same normals."""
+    if not EXPORT_KEEP_NORMALS:
+        return wrong_shading_share(obj.data)
+    before = _corner_normal_table(obj.data)
+    _triangulate_keep_normals(obj)
+    moved = _corners_moved(before, _corner_normal_table(obj.data))
+    if moved > 0.03:            # a zero-size triangle of an LOD has no normal of its own to keep
+        raise RuntimeError(f"{obj.name}: the triangulation moved {moved:.1%} of the corner normals")
+    return wrong_shading_share(obj.data)
+
+
+def _triangulate_keep_normals(obj):
+    """Triangulate `obj` (the active object, a temporary copy) and keep its corner normals."""
+    mod = obj.modifiers.new("ExportTris", type="TRIANGULATE")
+    mod.keep_custom_normals = True
+    mod.quad_method = "BEAUTY"
+    mod.ngon_method = "BEAUTY"
+    with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def export_fbx(obj, path, unit_scale=CS2_UNIT_SCALE):
     """
     Export one object using the Unity/CS2 axis convention (-Z forward, Y up), with the unit scale BAKED INTO THE VERTEX DATA.
@@ -1737,6 +1833,8 @@ def export_fbx(obj, path, unit_scale=CS2_UNIT_SCALE):
         tmp.rotation_euler = (math.radians(-90.0), 0.0, 0.0)
         tmp.scale = (unit_scale, unit_scale, unit_scale)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        # after the bake: the exporter would split the faces in this space too, and rounding decides ties in symmetric ones
+        EXPORT_SHADING[os.path.basename(path)] = _triangulate_for_export(tmp)
 
         bpy.ops.export_scene.fbx(
             filepath=path,
@@ -1854,6 +1952,7 @@ def export_fbx_skinned(obj, armature, path, unit_scale=CS2_UNIT_SCALE):
             o.rotation_euler = (math.radians(-90.0), 0.0, 0.0)
             o.scale = (unit_scale, unit_scale, unit_scale)
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        EXPORT_SHADING[os.path.basename(path)] = _triangulate_for_export(tmp)
         tmp.parent = arm
         tmp.matrix_parent_inverse.identity()
         mod = tmp.modifiers.new("Armature", type="ARMATURE")

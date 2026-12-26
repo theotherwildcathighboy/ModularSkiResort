@@ -121,6 +121,7 @@ import cs2_kit       # noqa: E402
 import cs2_submesh   # noqa: E402
 import cs2_uv        # noqa: E402
 import cs2_validate  # noqa: E402
+import lod_close     # noqa: E402
 
 
 # ======================================================================================
@@ -456,6 +457,8 @@ class _Geo:
             for k in range(1, segs - 1):
                 self.face([ring1[0], ring1[k], ring1[k + 1]], ax)
 
+    WINDING = False     # True: prism sides face out by the outline's winding, which also holds on a concave outline
+
     def prism(self, base_pts, extrude, caps=(True, True), outward_hint=None):
         """Extrude a planar polygon (world points) by vector `extrude`. Side quads face away from the polygon centroid, caps
         along -/+ extrude."""
@@ -466,10 +469,12 @@ class _Geo:
         vt = [self.v(p) for p in T]
         cen = sum(B, Vector()) / len(B)
         n = len(B)
+        turn = sum((B[k].cross(B[(k + 1) % n]) for k in range(n)), Vector())
         for k in range(n):
             k1 = (k + 1) % n
             mid = (B[k] + B[k1]) * 0.5
-            self.face([vb[k], vb[k1], vt[k1], vt[k]], mid - cen)
+            out = (B[k1] - B[k]).cross(turn) if self.WINDING else mid - cen
+            self.face([vb[k], vb[k1], vt[k1], vt[k]], out)
         if caps[0]:
             self.face(list(vb), -E)
         if caps[1]:
@@ -793,7 +798,8 @@ def prism_gable(name, axis, a0, a1, e0, e1, eave_z, ridge_z, ridge_at=None, eave
     return _single(f"gable_{name}", build, mat)
 
 
-def _slab_geo(g, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick, wall_line=None, ridge_x=None, gable_lines=None):
+def _slab_geo(g, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick, wall_line=None, ridge_x=None, gable_lines=None,
+              eave_x=None):
     """Tilted slab between the eave point and the ridge point (base_lodge.add_roof_slab analytic port). Returns the soffit
     corner loops when `wall_line` splits the underside: (soffit_pts) for a separate part, or None.
 
@@ -813,6 +819,10 @@ def _slab_geo(g, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick, wall_line=None, 
     if ridge_x is not None:
         Rt = Et + d * ((ridge_x - Et.x) / d.x)
         Rb = Eb + d * ((ridge_x - Eb.x) / d.x)
+
+    if eave_x is not None:                          # the eave end cut on a vertical plane, as the ridge end
+        Et = Et + d * ((eave_x - Et.x) / d.x)
+        Eb = Eb + d * ((eave_x - Eb.x) / d.x)
 
     def P(p, a):
         return (p.x, a, p.y) if ax == "Y" else (a, p.x, p.y)
@@ -897,16 +907,22 @@ def _slab_split_v2(g, P, st, inside, Et, Eb, Rt, Rb, W, up3, dd3, aout):
     return soff
 
 
+RAKE = {"miter": False}     # True: two rake boards meet on the ridge plane. False: square ends, an open notch at the peak
+
+
 def roof_slab(name, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick=0.24, wall_line=None,
-              mat="slate", prefix="roof_", ridge_x=None, gable_lines=None):
+              mat="slate", prefix="roof_", ridge_x=None, gable_lines=None,
+              eave_x=None):
     """`roof_<name>` slab from the eave line (e_edge, e_z) to the ridge line (r_edge, r_z), spanning a0..a1 along `axis` (the
     ridge direction). `wall_line` splits the underside into `soffit_<name>` (the visible overhang, its own part, w 0.25) and
     the inner underside (attic, culled). `prefix` lets rakes reuse it (`rake_`). `ridge_x`: see _slab_geo (ridge v2 vertical
     ridge cut, None = unchanged). `gable_lines` (cull kit v2 only): the gable walls' outer planes along the axis; the rake
     overhang undersides past them join `soffit_<name>` (see _slab_geo)."""
     g = _Geo()
+    if RAKE["miter"] and prefix == "rake_" and ridge_x is None:
+        ridge_x = r_edge + math.copysign(RIDGE_GAP, r_edge - e_edge)
     res = _slab_geo(g, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick, wall_line, ridge_x=ridge_x,
-                    gable_lines=gable_lines)
+                    gable_lines=gable_lines, eave_x=eave_x)
     parts = [(g.finish(f"{prefix}{name}"), mat)]
     if isinstance(res, list):                       # cull kit v2: the eave + rake soffit strips
         if res:
@@ -915,6 +931,14 @@ def roof_slab(name, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick=0.24, wall_lin
         pts, out = res
         parts += _single(f"soffit_{name}", lambda gg: gg.poly(pts, out), "timber_lap")
     return parts
+
+
+def sloped_tail(g, axis, a, tip, tip_z, inner, pitch, thick=0.24):
+    """One rafter tail under an eave: it follows the slope from 0.10 m behind the slab end (tip, tip_z) to `inner`."""
+    s = math.copysign(1.0, inner - tip)
+    drop = (0.5 * thick + 0.08) * math.sqrt(1.0 + pitch * pitch) + 0.004       # half the slab + half the tail
+    _slab_geo(g, axis, a - 0.06, a + 0.06, tip + s * 0.10, tip_z + pitch * 0.10 - drop,
+              inner, tip_z + pitch * abs(inner - tip) - drop, 0.16)
 
 
 def _ridge_cap_parts(name, spec, g, w, h, a_lo, a_hi, mat="galv"):
@@ -1342,10 +1366,10 @@ def _eave_tip(spec, g, side):
 
 def gable_roof(name, spec, fascia=0.42, rake=0.40, ridge_cap=(0.45, 0.14), tails=None,
                snow_guard=0, gutters=False, walls=True, wall_mat=None, ext=RIDGE_EXT,
-               wall_inner=True):
+               wall_inner=True, lap_rake=False):
     """Two slabs (ridge-end extension along the pitch, 25b lesson), ridge cap, fascia, rake boards, optional rafter tails
     `tail_` (spacing `tails` m, 0.62 x 0.12 x 0.16), snow-guard rows and gutters. `walls` adds the two `gable_` end walls
-    (0.3 m prisms). wall_inner=False (detail pass 1, design 3.2 H11) drops the faces of these walls that look into the
+    (0.3 m prisms). lap_rake: the rake boards are cut upright at the eave and lap over the ends of the fascia. wall_inner=False (detail pass 1, design 3.2 H11) drops the faces of these walls that look into the
     building (2 triangles / pentagons). No texels are spent on interior faces."""
     g = _roof_geometry(spec)
     ro = spec.overhang if spec.rake_over is None else spec.rake_over
@@ -1367,7 +1391,8 @@ def gable_roof(name, spec, fascia=0.42, rake=0.40, ridge_cap=(0.45, 0.14), tails
         for aend, atag in ((a_lo - 0.06, "0"), (a_hi + 0.06, "1")):
             parts += roof_slab(f"{name}{tag}{atag}", g["ax"], aend - 0.06, aend + 0.06,
                                et, zt - 0.05, g["r"], g["ridge_z"] - 0.02, thick=rake,
-                               mat=spec.trim, prefix="rake_")
+                               mat=spec.trim, prefix="rake_",
+                               eave_x=et - sgn * 0.136 if lap_rake and fascia else None)    # laps over the fascia's end
         # fascia at the eave tip
         if fascia:
             fz = zt - 0.06
@@ -1386,7 +1411,9 @@ def gable_roof(name, spec, fascia=0.42, rake=0.40, ridge_cap=(0.45, 0.14), tails
             for k in range(n_t):
                 a = g["a0"] + (g["a1"] - g["a0"]) * k / (n_t - 1)
                 ec = wl - sgn * 0.31
-                if g["ax"] == "Y":
+                if RAKE["miter"]:
+                    sloped_tail(gg, g["ax"], a, et, zt, wl + sgn * 0.05, t, spec.thick)
+                elif g["ax"] == "Y":
                     gg.aabb((ec - 0.31, a - 0.06, tz - 0.08), (ec + 0.31, a + 0.06, tz + 0.08))
                 else:
                     gg.aabb((a - 0.06, ec - 0.31, tz - 0.08), (a + 0.06, ec + 0.31, tz + 0.08))
@@ -1730,13 +1757,14 @@ def flat_roof(name, x0, x1, y0, y1, z, parapet=0.3, band=None, mat="metal_roof")
 
 
 def dormer(name, spec, u, w=2.4, h=1.6, room=None, win=WinSpec(1.2, 1.2, 0.3), side=None,
-           setback=0.8, pitch_deg=40.0, wall_mat=None, valley=False):
+           setback=0.8, pitch_deg=40.0, wall_mat=None, valley=False, barge=False):
     """Gable dormer on one slope of a pitched RoofSpec: `dormer_<name>_front` wall at
     `setback` up-slope of the wall line, `dormer_<name>_cheek0/1`, `dormerroof_<name>`
     mini gable (ridge perpendicular to the main ridge) and a `window_bay` (win.sill is
     RELATIVE to the dormer floor here). u = position along the main ridge axis.
     valley=True: the mini roof runs back until its ridge dies into the main roof (the valleys close). False = it ends
-    0.3 m past the cheeks, which leaves an open triangle under the ridge unless the main roof is far steeper than the dormer."""
+    0.3 m past the cheeks, which leaves an open triangle under the ridge unless the main roof is far steeper than the dormer.
+    barge=True: slim boards over the front edge of the mini roof (`rake_dormer<name>0/1`), and cheeks that end inside it."""
     g = _roof_geometry(spec)
     side = side or ("-X" if g["ax"] == "Y" else "-Y")
     s0 = side.startswith("-")
@@ -1764,6 +1792,9 @@ def dormer(name, spec, u, w=2.4, h=1.6, room=None, win=WinSpec(1.2, 1.2, 0.3), s
         if side in ("-X", "+Y"):
             thick = -thick
         gg = _Geo()
+        if barge:                               # the outer face of a cheek stands past the slab's top at that height
+            p_ft.z -= 0.10
+            p_bt.z -= 0.10
         gg.prism([p_fb, p_ft, p_bt], thick)
         parts.append((gg.finish(f"dormer_{name}_cheek{k}"), wall_mat))
     # mini gable roof over the dormer (ridge along the dormer axis = outward normal)
@@ -1787,6 +1818,14 @@ def dormer(name, spec, u, w=2.4, h=1.6, room=None, win=WinSpec(1.2, 1.2, 0.3), s
         parts += roof_slab(f"dormer{name}{k}", ax_d, a0, a1, cc + sg * half,
                            z_plate - tp * ov, cc - sg * 0.1, ridge_z + 0.1 * tp, 0.16,
                            mat=spec.mat, prefix="dormerroof_")
+        if barge:
+            f = 1.0 if side.startswith("+") else -1.0
+            e = a_out.x if ax_d == "X" else a_out.y
+            b0, b1 = sorted((e - f * 0.03, e + f * 0.045))
+            bs = roof_slab(f"dormer{name}{k}", ax_d, b0, b1, cc + sg * half, z_plate - tp * ov - 0.03, cc, ridge_z - 0.03, 0.22,
+                           mat=spec.trim, prefix="rake_")
+            bs[0][0]["no_bevel"] = 1
+            parts += bs
     # front gable triangle above the front wall (dormer_ prefix: deleted with the dormer)
     tri = [wall_point(wall, uu - w / 2, z_plate, 0.0), wall_point(wall, uu + w / 2, z_plate, 0.0),
            wall_point(wall, uu, ridge_z - 0.03, 0.0)]
@@ -6029,6 +6068,7 @@ def cull_hidden(obj, protect=(), rays=24, samples=9, contact_m=0.02, horizon_z=N
     if starved:
         raise RuntimeError(f"cull_hidden: parts below {min_keep:.0%} of their faces (add them "
                            f"to recipe.cull_ok if attic-only): {starved[:12]}")
+    kill_idx = lod_close.uncull(obj, kill_idx)
     if kill_idx:
         bm2 = bmesh.new()
         bm2.from_mesh(me)
@@ -6305,7 +6345,7 @@ def _faces_of(bm, layer, table, prefixes):
 
 
 def lod_level(obj, table, name, target, delete_prefixes, protect_prefixes=(), planar_deg=1.0,
-              min_tris=60, shade_angle=66.0):
+              min_tris=60, shade_angle=66.0, level=1):
     """
     One LOD level from the finished `obj`: copy -> delete faces of `delete_prefixes` ->
     split the ground (protect) faces off -> planar dissolve (planar_deg, delimit UV + SHARP)
@@ -6320,11 +6360,15 @@ def lod_level(obj, table, name, target, delete_prefixes, protect_prefixes=(), pl
     lod.name = name
     lod.data.name = name
     bpy.context.scene.collection.objects.link(lod)
+    closed = 0
+    if lod_close.ON:
+        closed = lod_close.prune(lod, table, delete_prefixes, target, level, protect_prefixes)
+        delete_prefixes, protect_prefixes = (), tuple(protect_prefixes) + tuple(lod_close.KEPT)
     bm = bmesh.new()
     bm.from_mesh(lod.data)
     layer = bm.faces.layers.int.get("part")
     dead = _faces_of(bm, layer, table, delete_prefixes) if delete_prefixes else []
-    n_del = len(dead)
+    n_del = len(dead) + closed
     if dead:
         bmesh.ops.delete(bm, geom=dead, context="FACES")
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
@@ -6428,11 +6472,11 @@ def plan_lod_targets(obj, table, recipe, delete_lists=None, protect_prefixes=Non
     targets, rep = [], {}
     for level, (cap_t, dl) in enumerate(((min(b.lod1, int(round(0.45 * n0))), d1),
                                          (b.lod2, d2)), start=1):
-        probe, info = lod_level(obj, table, f"{obj.name}Plan{level}", 10 ** 9, dl, prot)
+        probe, info = lod_level(obj, table, f"{obj.name}Plan{level}", 10 ** 9, dl, prot, level=level)
         achievable = info["tris"]
         _remove_obj(probe)
         t = min(cap_t, achievable)
-        lod, info2 = lod_level(obj, table, f"{obj.name}Plan{level}b", t, dl, prot)
+        lod, info2 = lod_level(obj, table, f"{obj.name}Plan{level}b", t, dl, prot, level=level)
         got = info2["tris"]
         _remove_obj(lod)
         note = "ok"
@@ -6452,7 +6496,7 @@ def lod_chain(obj, name, targets, delete_lists, protect_prefixes=(), tol=0.25):
     lods, infos = [], []
     for level, (t, dl) in enumerate(zip(targets, delete_lists), start=1):
         lod, info = lod_level(obj, json.loads(obj.data[cs2_asset.PART_TABLE_PROP]),
-                              f"{name}_LOD{level}", t, dl, protect_prefixes)
+                              f"{name}_LOD{level}", t, dl, protect_prefixes, level=level)
         if abs(info["tris"] - t) > tol * max(t, 1):
             raise RuntimeError(f"{lod.name}: {info['tris']} tris vs target {t} (+-{tol:.0%})")
         print(f"[lod] {lod.name}: {info}")

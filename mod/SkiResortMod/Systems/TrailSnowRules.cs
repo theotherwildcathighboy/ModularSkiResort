@@ -368,6 +368,27 @@ namespace SkiResortMod.Systems
             return m;
         }
 
+        /// <summary>Passes between two re-layouts of a trail on today's terrain (about 1.5 game hours).</summary>
+        public const int RelayoutPasses = 32;
+
+        /// <summary>Whether a trail is laid again in this pass: each trail once in RelayoutPasses, in the pass its entity index gives it. The
+        /// indices of a build follow each other, so a big ski area spreads over all passes and no single pass measures every trail.</summary>
+        public static bool RelayoutDue(long pass, int index) => (pass + (uint)index) % RelayoutPasses == RelayoutPasses - 1;
+
+        /// <summary>Takes the terrain of a new layout of the same trail (heights, grades, sun). The snow stays. False when the trail has another
+        /// shape by now.</summary>
+        public static bool TakeGround(TrailSnowModel m, TrailSnowModel fresh)
+        {
+            if (fresh.Count != m.Count)
+                return false;
+            Array.Copy(fresh.Elev, m.Elev, m.Count);
+            Array.Copy(fresh.Grade, m.Grade, m.Count);
+            Array.Copy(fresh.Sun, m.Sun, m.Count);
+            m.BottomY = fresh.BottomY;
+            m.TopY = fresh.TopY;
+            return true;
+        }
+
         /// <summary>How much the sun warms a slope falling toward <paramref name="downXZ"/> (unit, plan) at <paramref name="grade"/>:
         /// the aspect toward SunFacing (0..1) times the grade share up to SunFullGrade. Flat or shady: 0.</summary>
         public static float SunFactor(float2 downXZ, float grade)

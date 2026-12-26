@@ -83,6 +83,7 @@ namespace SkiResortMod.Systems
             ctx.TargetHw = ctx.Graded ? GradedHalfWidthM : 0.5f * PlanGeometry.TargetWidthM[bandIx];
             ctx.Gap = PlanGeometry.GapOf(m_Density, 2f * ctx.TargetHw);
             ctx.Ceil = ctx.Graded ? float.PositiveInfinity : HardCeiling[bandIx];
+            SmoothPiste(e);
             // a piste needs MinHalfWidthM on the edge's side too, or it is one long pinch
             GradePath path = GradePath.Build(OffEdge(e, EdgeBlockM + MinHalfWidthM + WidthMarginM + EdgeNudgeM), SampleM);
             if (path == null)

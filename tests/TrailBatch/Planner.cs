@@ -149,15 +149,15 @@ namespace TrailBatch
             int fc = PlannerTrailRules.FlagsOf(TrailRules.TrailCatTrack, cat);
             int fg = PlannerTrailRules.FlagsOf(TrailRules.TrailGroomed, groomed);
             int fn = PlannerTrailRules.FlagsOf(TrailRules.TrailNatural, natural);
-            Check(fc == TrailRules.FlagTwoWay, "TB-PL5b", $"a cat track is two-way, no features unless asked: 0x{fc:X}");
+            Check(fc == (TrailRules.FlagTwoWay | TrailRules.FlagSnowmaking), "TB-PL5b", $"a cat track is two-way with snow guns, no lights unless asked: 0x{fc:X}");
             Check(fg == (TrailRules.FlagSnowmaking | TrailRules.FlagLights), "TB-PL5c", $"a groomed piste keeps snowmaking and lights: 0x{fg:X}");
             Check(fn == 0, "TB-PL5d", $"a natural trail carries no features: 0x{fn:X}");
             int all = fc | fg | fn | PlannerTrailRules.FlagsOf(TrailRules.TrailCatTrack, RunFeatures.Of(RunBase.CatTrack, true, true, true));
             Check((all & (TrailRules.FlagBandPinned | TrailRules.FlagSignsOff)) == 0, "TB-PL5e", "never the band pin or signs off");
-            // the realizer's run kinds through RunFeatures.FromKind (the planner's call: a cat track without guns)
-            RunFeatures fk = RunFeatures.FromKind((int)RunKind.CatTrack, false);
-            Check(PlannerTrailRules.KindOf(fk) == TrailRules.TrailCatTrack && (PlannerTrailRules.FlagsOf(TrailRules.TrailCatTrack, fk) & TrailRules.FlagSnowmaking) == 0,
-                "TB-PL5f", "a realizer cat track: cat track kind, no snowmaking");
+            // the realizer's run kinds through RunFeatures.FromKind (the planner's call)
+            RunFeatures fk = RunFeatures.FromKind((int)RunKind.CatTrack);
+            Check(PlannerTrailRules.KindOf(fk) == TrailRules.TrailCatTrack && PlannerTrailRules.FlagsOf(TrailRules.TrailCatTrack, fk) == fc,
+                "TB-PL5f", "a realizer cat track: cat track kind, with snow guns");
         }
 
         private static void PlannerFee()
@@ -166,6 +166,7 @@ namespace TrailBatch
             int flags = TrailRules.FlagSnowmaking;
             Check(PlannerTrailRules.FeeOf(s, TrailRules.TrailGroomed, flags) == TrailRules.Fee(TrailRules.TrailGroomed, flags, TrailRules.AreaM2(s)),
                 "TB-PL6a", "the fee is TrailRules.Fee on the plan area");
+            Check(PlannerTrailRules.FeeOf(s, TrailRules.TrailCatTrack, flags) == PlannerTrailRules.FeeOf(s, TrailRules.TrailCatTrack, 0), "TB-PL6d", "a cat track's snow guns cost nothing to build");
             Check(Near(TrailRules.AreaM2(s), 300f * 30f, 1f), "TB-PL6b", $"plan area {TrailRules.AreaM2(s)}");
             Check(PlannerTrailRules.FeeOf(null, TrailRules.TrailGroomed, 0) < 0 && PlannerTrailRules.FeeOf(s, TrailRules.TrailUnknown, 0) < 0, "TB-PL6c",
                 "no shape / unknown kind: no fee");

@@ -11,7 +11,8 @@ namespace SkiResortMod.Systems
 {
     internal static class SkiNewsRules
     {
-        /// <summary>The oldest entry leaves first, but stars, the first ride and season results stay as long as there is another one.</summary>
+        /// <summary>From a full list the oldest record leaves first, then the oldest entry, but stars, the first ride and season results stay as long as there is
+        /// another one.</summary>
         public const int Max = 30;
         /// <summary>A lift without power this long in a month is news. A ski season of an old save that gets its result at the first load.</summary>
         public const int MinHours = 1, OldSeasons = 3;
@@ -36,7 +37,14 @@ namespace SkiResortMod.Systems
             rows.Add(n);
             while (rows.Count > Max)
             {
-                int leaves = rows.FindIndex(0, rows.Count - 1, r => r.Kind != SkiNewsKind.Star && r.Kind != SkiNewsKind.FirstRide && r.Kind != SkiNewsKind.SeasonResult);
+                int leaves = rows.FindIndex(0, rows.Count - 1, r => r.Kind == SkiNewsKind.Record);
+                if (leaves < 0)
+                    leaves = rows.FindIndex(0, rows.Count - 1, r => r.Kind != SkiNewsKind.Star && r.Kind != SkiNewsKind.FirstRide && r.Kind != SkiNewsKind.SeasonResult);
+                if (leaves < 0 && n.Kind == SkiNewsKind.Record)
+                {
+                    rows.RemoveAt(rows.Count - 1);   // a record drives out no star
+                    return false;
+                }
                 rows.RemoveAt(Math.Max(0, leaves));
             }
             return true;
@@ -130,6 +138,16 @@ namespace SkiResortMod.Systems
             }
             else
                 rows[at] = row;
+            return true;
+        }
+
+        /// <summary>The player closes a record's entry. The other kinds stay: a season's result would come back by itself.</summary>
+        public static bool Close(List<SkiNews> rows, Entity area, int key)
+        {
+            int at = Find(rows, SkiNewsKind.Record, area, key);
+            if (at < 0)
+                return false;
+            rows.RemoveAt(at);
             return true;
         }
 

@@ -105,8 +105,9 @@ namespace SkiResortMod.Systems
             }
             TryPay(charge, out _);   // CanPay passed above
             WritePoints(e, shape, snap.Points);
-            const int clear = TrailRules.FlagPark | TrailRules.FlagTwoWay;
-            EntityManager.SetComponentData(e, t.WithKind(TrailRules.TrailCatTrack).WithFlags(clear, TrailRules.FlagTwoWay).WithPaid(newPaid).Unpinned());
+            // a new cat track has snow guns; back to a trail they go off again unless they were paid (TrailRules.OffRoadBits)
+            const int road = TrailRules.FlagTwoWay | TrailRules.FlagSnowmaking, clear = TrailRules.FlagPark | road;
+            EntityManager.SetComponentData(e, t.WithKind(TrailRules.TrailCatTrack).WithFlags(clear, road).WithPaid(newPaid).Unpinned());
             ReshapeHazard(e, snap, shape);
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);

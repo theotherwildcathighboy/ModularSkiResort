@@ -213,11 +213,11 @@ namespace SkiResortMod.Systems
             public int Cost;             // for every trail of the list
             public float AreaM2;         // their area
             public int Closed;           // trails without guns that the player has closed: not in the list
-            public bool SomeHave;        // a trail of the area has snow guns
+            public bool SomeHave;        // a trail of the area has snow guns (cat tracks do not count)
         }
 
-        /// <summary>The groomed trails without snow guns in a ski area with a pump house. The ones that the player has closed stay out. Cat tracks do
-        /// not count: nobody waits for one to open. False with an empty list.</summary>
+        /// <summary>The groomed trails and cat tracks without snow guns in a ski area with a pump house. The ones that the player has closed stay
+        /// out. False with an empty list.</summary>
         internal bool TryGunless(Entity gate, List<Entity> into, out GunlessAnswer answer)
         {
             into.Clear();
@@ -227,9 +227,9 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, TrailFacts> kv in m_Facts)
             {
                 TrailFacts t = kv.Value;
-                if (t.CatTrack || t.Area.Gate != gate)
+                if (t.Area.Gate != gate)
                     continue;
-                answer.SomeHave |= t.Guns;
+                answer.SomeHave |= t.Guns && !t.CatTrack;
                 if (t.Guns || !m_Trails.TrySnowGunsPrice(kv.Key, out int one))
                     continue;
                 if (TrailRules.PlayerClosed(EntityManager.GetComponentData<SkiTrail>(kv.Key).m_Flags))

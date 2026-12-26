@@ -308,7 +308,7 @@ namespace SkiResortMod.Systems
             float hb = RawH(g, pb), ht = RawH(g, pt), run = math.distance(pb, pt), rise = ht - hb;
             float len = math.sqrt(run * run + rise * rise);
             int ti = Array.FindIndex(Types, x => x.Name == lf.Type);
-            if (ti < 0 || len < Types[ti].L0 + 5f || rise < Types[ti].R0 + 2f || rise / math.max(1f, run) > Types[ti].Cap - 0.02f)
+            if (ti < 0 || len < Types[ti].L0 + 5f || rise < Types[ti].R0 + 2f || rise / math.max(1f, run) > Types[ti].Cap - 0.02f || len > MaxLenM(lf.Type))
                 return false;
             for (float d = 10f; d < run - 10f; d += 10f)
                 if (RawH(g, math.lerp(pb, pt, d / run)) - math.lerp(hb, ht, d / run) > TowerLiftM - 2f)

@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1, AvalancheCannon 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1, AvalancheCannon 1, Record 1, TrailLoad 1
 - Do not load in older versions: yes
 
 **New lift: T-bar:**
@@ -43,13 +43,12 @@ Notes...
 
 **Gondola with a mid station:**
 - Two gondolas now join at a mid station. Place the base station of the second gondola near the front of the first one's top station: it snaps into place, front to front and on one level. It also works the other way around.
+- The upper gondola can go straight on or turn left or right. Choose it in the Lifts tab, or rotate the station while it is snapped.
 - The cabins run through the mid station, and guests who go on stay in their seats. Others get off and on there. Trails can start there.
 - You can close each gondola alone. Then the cabins of both turn around at the mid station, and guests change there.
 - The upper gondola gets its power from the lower one. It needs no power line of its own.
 - The hub shows the two gondolas together.
 - Guests can ride down over the mid station too. Skiers whose day ends there ride down to their lodge.
-- With a mid station, both gondolas can run in summer too. They take sightseers from a lodge near the lower base station to the summit and back, and their upkeep is then full.
-- The lower gondola's card has a new switch, "Open in summer". It is on for a new mid station and off for gondolas that already stood front to front.
 - When the hill behind the mid station is too steep for a gondola, the preview is red and says so.
 - Two gondolas that already stand front to front in your city count as well. Their cabins still turn around there. Build one of the two stations again, and they run through.
 
@@ -144,6 +143,9 @@ Notes...
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - After heavy snow you can now choose how the morning goes. The hub's Overview says how many trails are closed. "Send the patrol to blast" costs 1,500 for each trail that opens sooner by it: you see and hear the avalanches come down, and the trails open at about 09:00. You can also let the snow settle, which is free, or keep the trails closed for the day. If you do nothing, the trails open as before. An exclamation mark on the hub button shows that a choice is open.
 - New building: the avalanche cannon, in the hub under Safety. Place it above a steep start zone. After heavy snow it fires on its own in the early morning, and the trails it covers open on time. It costs 25,000, and each shot takes 150 of gas for a trail. The ski area needs a patrol building. While you place it, the trails it covers light up and the cursor shows how many.
+- Snow now builds up on steep start zones from storm to storm. The patrol and the cannons clear it on quiet mornings too, so it stays low and their avalanches stay small. Where nobody clears it, avalanches come more often and get larger. The hub tells you when a building or a lift lies below. If you keep trails closed on an avalanche morning, their snow stays too.
+- A blast on a trail with a lot of snow starts a real avalanche. The trail stays closed until then. When buildings, roads, tracks or lifts lie in its path, the hub names them and asks you: fire, or keep the trail closed. For the largest avalanches it also asks when an open trail lies there. Nothing comes down on its own where a patrol or a cannon works. The card of the trail shows a high snow load.
+- A large avalanche breaks the trees in its path. Stumps and dead trees stay behind, and new trees grow in their place within a year. Until then the slope holds less snow and is more dangerous. Trees of buildings, roads and parks stay.
 - You hear the blasts of the patrol and of the cannon: a dull thump, then its echo from the slopes. From far away it comes later.
 - On some mornings the trails open as usual, but the hub says that some of them will close for 2 hours later in the day. For 500 a trail you can blast early, and they stay open.
 - Where no patrol covers a dangerous trail, the same message has a button that places a patrol hut.
@@ -218,6 +220,8 @@ Notes...
 - Click a trail to change it. Only that trail shows its points now, so you can draw next to any other trail.
 - The dock shows Split, Cut, Add point, Park, Trees and Delete for the trail you clicked.
 - One tool draws every trail. The Shape row has Trail, Graded road, Dig only and Bowl. A graded road is the cat track of before, and the cat tracks in your saves stay as they are.
+- The trail tool warns of a hike-out: a part of a trail or cat track where skiers must climb 10 m or more on foot, for example out of a valley. It marks the place on the ground, and you can still build. In the Trails list, the tooltip of the trail names the height.
+- Smooth rolls is a new option for cat tracks. The track still follows the ground, but it never goes uphill: it cuts through humps and fills dips. The hike-out warning says when this option, Even slope or a T-bar solves it.
 - A trail you built can become a graded road later, and go back: the Ground row of the trail in the hub. The price is in the tooltip.
 - That row also has Undo while the last change was made to that trail.
 - Graded roads can have night lights, and their signs can be off from the start.
@@ -238,10 +242,12 @@ Notes...
 - The tooltip of a lift without power now says what is missing: power in its road, enough power from its wire, or any road or wire.
 - A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
 - You can now build a whole lift in one go: click the bottom, click the top, press Enter. The lift tool places both stations and the line. If a part cannot be built, nothing is, and the city keeps its money.
+- The lift tool now shows a real station at the cursor from the start. After the first click it stays there and turns toward the cursor, and the second station follows the cursor.
 - The lift tool now shows the whole lift while you move the mouse to its second end: stations, towers, rise, skiers per hour, price and what is wrong.
 - The lift tool now says so when a lift would stand outside the city limits.
 - Single base and top stations are now behind the Parts tile of the Lifts family.
 - Snow now builds up on the roofs of your lift stations, lodges and other resort buildings. It follows the snow on the ground beside each building and melts with it. Until now the roofs stayed bare unless it was freezing and snowing in the city.
+- Each lift type now has a longest length, as real lifts do: T-bar 1,200 m, fixed-grip chairlift 3,000 m, detachable chairlift 3,500 m, aerial tram and each gondola section 6,000 m. Lifts you already have stay as they are.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
@@ -257,6 +263,8 @@ Notes...
 - A click on a lift in the plan also switches the lifts and trails that go with it. Your changes stay when the planner scans the region again.
 - The setting "How many" is gone. The plans take its place.
 - The planner no longer makes trails shorter than about 100 m. Such a piece is now part of the trail it continues, or a cat track. Trails you already have stay as they are.
+- The planner's cat tracks now run in smooth lines and no longer in steps, and sharp corners of its trails are rounded. Cat tracks you already have stay as they are.
+- Every new cat track has snow guns, also the ones from the planner. You can turn them off for each cat track. The button that adds snow guns to your trails now includes cat tracks, for free.
 - Planned stations now keep about 30 m from the lines of other lifts, planned or built. Where the ground leaves no room, a station can still stand closer.
 - After the lifts are built, one line says how many base stations still need a road or a wire with power, with a button to each one. It goes away when all have power.
 - The first click on Build no longer scans the region again when nothing has changed.
@@ -265,8 +273,9 @@ Notes...
 
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
-- The list "Worth a look" names each problem and what it costs you. You can put a hint aside, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are put aside for one day only.
+- The list "Notices" names each problem and what it costs you. You can hide a hint, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are hidden for one day only.
 - "News" on the Overview opens a new page: the result of each ski season, stars, season goals, avalanches, and lifts that had no power. Each line leads to its place. The news is saved with your city, and a number shows how many are new.
+- The History view ends with "Records": the busiest day, the best season, the deepest snow, the largest avalanche and more, for each ski area and for the whole city. A broken record is in the news. A city from an older version starts with what its history holds.
 - In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
 - A new ski area in a city that already had skiers shows what is missing too.
 - Ctrl+Shift+J opens and closes the hub. You can set another key in the options.
@@ -280,7 +289,7 @@ Notes...
 - "Other figures" is gone from the Finances view. The season's pass sales are in "Season pass", last month's ticket income is in the tooltip of the lift tickets, and the tourist spending is in the Attraction view.
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
-- Trail ends that stop short of another trail are one line in "Worth a look" now, with their number. A click goes from one trail to the next. An end where skiers get across anyway no longer counts, and its trail has no warning mark.
+- Trail ends that stop short of another trail are one line in "Notices" now, with their number. A click goes from one trail to the next. An end where skiers get across anyway no longer counts, and its trail has no warning mark.
 - When the ground rises under a lift line, for example from a new trail, the towers now adjust so that the chairs do not hang too low.
 - At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.
 - The card of a building no longer covers the game's panel when a list of stops or residents stands beside it. At large text sizes, its labels are no longer cut.

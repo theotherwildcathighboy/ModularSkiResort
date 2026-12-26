@@ -36,7 +36,7 @@ function Detail({ m, time, t }: { m: AvalancheMorning; time: string; t: Translat
 }
 
 /** One line of the choice: its name at the left, when the trails open and the price at the right. */
-function Option({ name, value, tip, on, disabled, onSelect }: {
+export function Option({ name, value, tip, on, disabled, onSelect }: {
   name: string; value: JSX.Element | string | null; tip: JSX.Element | string; on: boolean; disabled?: boolean; onSelect: () => void;
 }): JSX.Element {
   return (
@@ -88,14 +88,14 @@ export function MorningRow({ m, hut, t }: { m: AvalancheMorning; hut: boolean; t
   );
 }
 
-/** Another ski area with a choice to make. A click shows it. */
-export function MorningAway({ m, area, t }: { m: AvalancheMorning; area: ResortRow; t: Translate }): JSX.Element {
+/** Another ski area with a choice to make. A click shows it. `head`: of its large blast, or null for its avalanche morning. */
+export function MorningAway({ m, head, area, t }: { m: AvalancheMorning | null; head?: JSX.Element; area: ResortRow; t: Translate }): JSX.Element {
   return (
     <div className={styles.lookRow}>
       <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookMain }} onSelect={() => hubTriggers.selectResort(area.sign)}>
         <Glyph src={WARNING} className={cx(styles.lookIcon, styles.glyphWarnTone)} />
         <div className={styles.lookText}>
-          <div className={styles.lookTitle}><DangerTitle m={m} t={t} /></div>
+          <div className={styles.lookTitle}>{m ? <DangerTitle m={m} t={t} /> : head}</div>
           <div className={styles.lookDetail}><LocText entry={HUB_FMT.lookOtherArea} args={{ AREA: area.name }} /></div>
         </div>
         <div className={styles.lookGo}><Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.lookGoGlyph} /></div>

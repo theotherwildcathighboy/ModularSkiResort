@@ -1,0 +1,2526 @@
+{
+  "name": "SkiPumpHouseIndustrialB",
+  "written_utc": "2026-12-26T16:57:53Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiPumpHouseIndustrialB.fbx": {
+      "bytes": 226780,
+      "sha1": "e3bd7319af5e0b279fff6008b2226000bbfbbde2"
+    },
+    "SkiPumpHouseIndustrialB_LOD1.fbx": {
+      "bytes": 73916,
+      "sha1": "baf2eb7a7cee9f773f490bb366be8b61b8647b97"
+    },
+    "SkiPumpHouseIndustrialB_LOD1_BaseColor.png": {
+      "bytes": 1155258,
+      "sha1": "f4976f02909400df37cfd84a917d1acbcb4d3879"
+    },
+    "SkiPumpHouseIndustrialB_LOD1_ControlMask.png": {
+      "bytes": 58243,
+      "sha1": "f1c6783cacca1ccfc9afa9f8e23db00555136f32"
+    },
+    "SkiPumpHouseIndustrialB_LOD1_MaskMap.png": {
+      "bytes": 387288,
+      "sha1": "2de5040181413edc69984250cee1838d9c46a07a"
+    },
+    "SkiPumpHouseIndustrialB_LOD1_Normal.png": {
+      "bytes": 737942,
+      "sha1": "0ef937df52c9289a28560384172da2017fbd0bbf"
+    },
+    "SkiPumpHouseIndustrialB_LOD1_Win.fbx": {
+      "bytes": 13612,
+      "sha1": "fa414fd973050a2f265bef651ae72a8a8facf8db"
+    },
+    "SkiPumpHouseIndustrialB_LOD2.fbx": {
+      "bytes": 41868,
+      "sha1": "6ae3580aaf8fecbf39589972f5f3b0cf9f0a714b"
+    },
+    "SkiPumpHouseIndustrialB_LOD2_Win.fbx": {
+      "bytes": 13356,
+      "sha1": "3db4e05dc78a5dbc1ef587676b16ec41ad338235"
+    },
+    "SkiPumpHouseIndustrialB_Win.fbx": {
+      "bytes": 13596,
+      "sha1": "f8dbb7bc177ac4a9e3084e989caac4dee95c9515"
+    },
+    "settings.json": {
+      "bytes": 1309,
+      "sha1": "0a04995f36a6d553b1b0c1d47a134cbc89a126fb"
+    }
+  },
+  "shading": {
+    "SkiPumpHouseIndustrialB.fbx": 0.0278,
+    "SkiPumpHouseIndustrialB_LOD1.fbx": 0.0637,
+    "SkiPumpHouseIndustrialB_LOD1_Win.fbx": 0.0,
+    "SkiPumpHouseIndustrialB_LOD2.fbx": 0.039,
+    "SkiPumpHouseIndustrialB_LOD2_Win.fbx": 0.0,
+    "SkiPumpHouseIndustrialB_Win.fbx": 0.0
+  },
+  "generator": "lodge.py",
+  "git_sha": "a30034831",
+  "spec": "bldg-kit-2026-10",
+  "recipe": "pumphouse",
+  "args": {
+    "lodge": null,
+    "school": false,
+    "patrol": null,
+    "recipe": "pumphouse",
+    "out": "assets/staging/r366-scratch",
+    "export": false,
+    "name": null,
+    "letter": "B",
+    "blockout": false,
+    "finish": true,
+    "lods": true,
+    "no_validate": false,
+    "tex": "auto",
+    "interior": "name",
+    "tower": true,
+    "roof_windows": "win",
+    "clock_hands": "paint",
+    "preview": null,
+    "ab": null,
+    "review": null,
+    "review_out": null,
+    "ao_samples": 48,
+    "packer": "calibrated",
+    "weather_sweep": null,
+    "signset": false,
+    "no_signset": false,
+    "no_fine": false,
+    "signset_out": "assets/staging/r366-scratch/signs/B",
+    "signset_letter": null,
+    "tiled": true,
+    "sheet_tex": 4096,
+    "far_tex": 1024,
+    "sheet_layout": "rollout",
+    "finalize": false,
+    "sheet_dir": "assets/staging/r366-scratch/_SkiTileSheetL",
+    "weather_level": "auto",
+    "window_kit": "v2",
+    "window_mode": "auto",
+    "window_family": "auto",
+    "door_kit": "v2",
+    "door_holes": "auto",
+    "door_mode": "auto",
+    "fittings": "v1",
+    "structure": "v1",
+    "trim": "v1",
+    "trim_seg": null,
+    "interior_keyword": null,
+    "sheet_owner_keyword": "CommercialHigh",
+    "sheet_owner_letter": "L",
+    "far_glass": "lod1",
+    "far_win": "lod12",
+    "glass": "win",
+    "lod0_cap": null,
+    "slots": "v2",
+    "ridge": "v2",
+    "flags": "v2",
+    "p1_gear": "firewood",
+    "step_base": "off",
+    "texpass": "v1",
+    "cull": "v2",
+    "look": "built",
+    "ppm_report": false
+  },
+  "prefab": "SkiPumpHouse",
+  "tris": {
+    "0": 3000,
+    "1": 775,
+    "2": 372
+  },
+  "budget": {
+    "lod0_target": 2500,
+    "lod0_cap": 3050,
+    "lod1": 1250,
+    "lod2": 400,
+    "lod2_cap": 500
+  },
+  "parts": 133,
+  "materials_used": [
+    "concrete",
+    "frame",
+    "galv",
+    "glass_dark",
+    "metal_roof_lt",
+    "safety_yellow",
+    "ski_black",
+    "stone_rubble",
+    "timber_heavy",
+    "timber_lap",
+    "timber_vboard",
+    "trim",
+    "trim_grain_s2",
+    "trim_white"
+  ],
+  "materials": {
+    "concrete": {
+      "set": "Concrete034",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/Concrete034_285",
+      "N": 285,
+      "ppm": 95.01,
+      "tile_sq": 3.0,
+      "stack": [
+        1,
+        2
+      ],
+      "tint_lin": [
+        0.58,
+        0.58,
+        0.58
+      ],
+      "set_mean_srgb": [
+        0.723,
+        0.723,
+        0.723
+      ],
+      "target_srgb": null,
+      "slot": 0,
+      "uv_rot": 0,
+      "proj": "box"
+    },
+    "frame": {
+      "set": null,
+      "albedo_lin": [
+        0.6038,
+        0.6038,
+        0.6038
+      ],
+      "target_srgb": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "slot": 3,
+      "proj": "box",
+      "emissive_lin": null
+    },
+    "galv": {
+      "set": "Metal032",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/Metal032_95",
+      "N": 95,
+      "ppm": 47.51,
+      "tile_sq": 2.0,
+      "stack": [
+        1,
+        1
+      ],
+      "tint_lin": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "set_mean_srgb": [
+        0.49,
+        0.536,
+        0.579
+      ],
+      "target_srgb": null,
+      "slot": 0,
+      "uv_rot": 0,
+      "proj": "box"
+    },
+    "glass_dark": {
+      "set": null,
+      "albedo_lin": [
+        0.006,
+        0.0085,
+        0.0116
+      ],
+      "target_srgb": [
+        0.07,
+        0.09,
+        0.11
+      ],
+      "slot": 0,
+      "proj": "box",
+      "emissive_lin": null
+    },
+    "metal_roof_lt": {
+      "set": null,
+      "albedo_lin": [
+        0.262,
+        0.262,
+        0.2495
+      ],
+      "target_srgb": [
+        0.54877,
+        0.54877,
+        0.53661
+      ],
+      "slot": 0,
+      "proj": "inplane",
+      "emissive_lin": null
+    },
+    "safety_yellow": {
+      "set": null,
+      "albedo_lin": [
+        0.7874,
+        0.448,
+        0.0072
+      ],
+      "target_srgb": [
+        0.9,
+        0.7,
+        0.08
+      ],
+      "slot": 0,
+      "proj": "box",
+      "emissive_lin": null
+    },
+    "ski_black": {
+      "set": null,
+      "albedo_lin": [
+        0.0049,
+        0.0049,
+        0.0054
+      ],
+      "target_srgb": [
+        0.06,
+        0.06,
+        0.065
+      ],
+      "slot": 0,
+      "proj": "box",
+      "emissive_lin": null
+    },
+    "stone_rubble": {
+      "set": "PHStoneWall",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/PHStoneWall_304",
+      "N": 304,
+      "ppm": 95.01,
+      "tile_sq": 3.2,
+      "stack": [
+        1,
+        1
+      ],
+      "tint_lin": [
+        0.4673,
+        0.5339,
+        0.6504
+      ],
+      "set_mean_srgb": [
+        0.645,
+        0.581,
+        0.489
+      ],
+      "target_srgb": [
+        0.455,
+        0.435,
+        0.4
+      ],
+      "slot": 0,
+      "uv_rot": 0,
+      "proj": "box",
+      "texpass": {
+        "flatten_m": 0.2,
+        "normal_lean": [
+          0.0,
+          -0.8
+        ]
+      }
+    },
+    "timber_heavy": {
+      "set": "Wood060",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/Wood060_73",
+      "N": 73,
+      "ppm": 95.01,
+      "tile_sq": 0.77,
+      "stack": [
+        1,
+        1
+      ],
+      "tint_lin": [
+        0.4907,
+        0.6129,
+        0.6631
+      ],
+      "set_mean_srgb": [
+        0.423,
+        0.282,
+        0.2
+      ],
+      "target_srgb": [
+        0.3,
+        0.22,
+        0.16
+      ],
+      "slot": 0,
+      "uv_rot": 0,
+      "proj": "along",
+      "texpass": {
+        "normal_gain": 1.0
+      }
+    },
+    "timber_lap": {
+      "set": "PHWeatheredPlankSiding",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/PHWeatheredPlankSiding_228",
+      "N": 228,
+      "ppm": 95.01,
+      "tile_sq": 2.4,
+      "stack": [
+        1,
+        1
+      ],
+      "tint_lin": [
+        0.9639,
+        0.938,
+        0.8723
+      ],
+      "set_mean_srgb": [
+        0.3,
+        0.243,
+        0.199
+      ],
+      "target_srgb": [
+        0.295,
+        0.235,
+        0.185
+      ],
+      "slot": 0,
+      "uv_rot": 0,
+      "proj": "box",
+      "texpass": {
+        "contrast": 0.6,
+        "row_shuffle": 14.0,
+        "row_level": 1.0,
+        "normal_gain": 1.6,
+        "normal_lean": [
+          0.0,
+          4.14
+        ]
+      }
+    },
+    "timber_vboard": {
+      "set": "WoodSiding009",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/WoodSiding009_228",
+      "N": 228,
+      "ppm": 95.01,
+      "tile_sq": 2.4,
+      "stack": [
+        1,
+        2
+      ],
+      "tint_lin": [
+        0.1094,
+        0.0957,
+        0.1013
+      ],
+      "set_mean_srgb": [
+        0.792,
+        0.758,
+        0.628
+      ],
+      "target_srgb": [
+        0.282,
+        0.251,
+        0.208
+      ],
+      "slot": 0,
+      "uv_rot": 90,
+      "proj": "box",
+      "texpass": {
+        "normal_lean": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "trim": {
+      "set": null,
+      "albedo_lin": [
+        0.6038,
+        0.6038,
+        0.6038
+      ],
+      "target_srgb": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "slot": 1,
+      "proj": "box",
+      "emissive_lin": null
+    },
+    "trim_grain_s2": {
+      "set": "WoodSiding009",
+      "filtered_dir": "%USERPROFILE%/AppData/Local/Temp/cs2_bldg_prefilter/WoodSiding009_114",
+      "N": 114,
+      "ppm": 47.51,
+      "tile_sq": 2.4,
+      "stack": [
+        1,
+        2
+      ],
+      "tint_lin": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "set_mean_srgb": [
+        0.792,
+        0.758,
+        0.628
+      ],
+      "target_srgb": null,
+      "slot": 2,
+      "uv_rot": 0,
+      "proj": "box"
+    },
+    "trim_white": {
+      "set": null,
+      "albedo_lin": [
+        0.6921,
+        0.6921,
+        0.6921
+      ],
+      "target_srgb": [
+        0.85,
+        0.85,
+        0.85
+      ],
+      "slot": 0,
+      "proj": "box",
+      "emissive_lin": null
+    }
+  },
+  "cull": {
+    "faces_before": 1305,
+    "faces_removed": 113,
+    "area_before": 662.6,
+    "area_after": 536.0,
+    "wall_area_deleted_by_rays": 0.0,
+    "wall_rule": "contact",
+    "d_min": 25.0,
+    "rays": 24,
+    "ring": 8,
+    "removed_per_part": {
+      "plinthcap_pump": 2,
+      "col_pump0": 2,
+      "col_pump1": 2,
+      "col_pump2": 2,
+      "col_pump3": 2,
+      "roof_pumpA": 3,
+      "fascia_pumpA": 9,
+      "roof_pumpB": 3,
+      "fascia_pumpB": 9,
+      "ridge_pump": 2,
+      "downspout_pumpf": 6,
+      "downspout_pumpb0": 6,
+      "downspout_pumpb1": 6,
+      "pad_pump": 1,
+      "fit_pump0frame": 4,
+      "fit_pump1frame": 4,
+      "door_pump_seam": 2,
+      "sill_bc": 1,
+      "sill_bs": 1,
+      "pipe_blind0": 8,
+      "pipe_wall0": 1,
+      "pipe_blind1": 8,
+      "pipe_wall1": 1,
+      "pipe_blind2": 8,
+      "pipe_wall2": 1,
+      "pipe_blind3": 8,
+      "pipe_wall3": 1,
+      "sill_gw": 1,
+      "fit_gablewframe": 4,
+      "sill_ge": 1,
+      "fit_gableeframe": 4
+    },
+    "cull_kit": {
+      "version": 2,
+      "cams": 1056,
+      "kept_over_v1": 10,
+      "kept_per_part": {
+        "roof_pumpA": 2,
+        "roof_pumpB": 2,
+        "snowguard_pumpf": 2,
+        "downspout_pumpf": 2,
+        "downspout_pumpb0": 2
+      }
+    }
+  },
+  "area_report": {
+    "kept_m2": 536.0,
+    "sum_w2a": 348.2,
+    "k": 0.48,
+    "predicted_ppm_w1": {
+      "1024": 26.34,
+      "2048": 52.68,
+      "4096": 105.36
+    },
+    "predicted_ppm_unweighted": {
+      "1024": 21.23,
+      "2048": 42.46,
+      "4096": 84.92
+    },
+    "by_prefix": {
+      "block_": [
+        2.1,
+        2.1
+      ],
+      "capflange_": [
+        0.7,
+        0.2
+      ],
+      "col_": [
+        9.1,
+        9.1
+      ],
+      "door_": [
+        8.8,
+        19.9
+      ],
+      "downspout_": [
+        3.6,
+        0.9
+      ],
+      "fascia_": [
+        21.1,
+        5.3
+      ],
+      "fit_": [
+        4.3,
+        1.1
+      ],
+      "flange_": [
+        1.8,
+        0.5
+      ],
+      "gutter_": [
+        8.2,
+        2.1
+      ],
+      "head_": [
+        1.4,
+        1.4
+      ],
+      "jamb_": [
+        0.6,
+        0.2
+      ],
+      "louv_": [
+        8.9,
+        2.2
+      ],
+      "main_": [
+        2.9,
+        2.6
+      ],
+      "mull_": [
+        0.5,
+        0.1
+      ],
+      "numplate_": [
+        0.3,
+        0.3
+      ],
+      "pad_": [
+        4.3,
+        4.3
+      ],
+      "pipe_": [
+        1.9,
+        0.5
+      ],
+      "plinthcap_": [
+        11.8,
+        11.8
+      ],
+      "rake_": [
+        18.2,
+        4.5
+      ],
+      "reveal_": [
+        3.1,
+        0.8
+      ],
+      "ridge_": [
+        8.2,
+        2.0
+      ],
+      "ridgevent_": [
+        23.9,
+        7.5
+      ],
+      "roof_": [
+        154.0,
+        55.4
+      ],
+      "sash_": [
+        1.2,
+        0.3
+      ],
+      "sign_": [
+        0.2,
+        0.2
+      ],
+      "sill_": [
+        0.7,
+        0.2
+      ],
+      "snowguard_": [
+        1.6,
+        0.4
+      ],
+      "soffit_": [
+        21.4,
+        1.3
+      ],
+      "wall_": [
+        211.1,
+        211.1
+      ]
+    }
+  },
+  "shipped_density": {
+    "median_w1": 31.67,
+    "median_all": 19.0,
+    "by_weight": {
+      "0.25": 7.92,
+      "0.5": 15.83,
+      "0.6": 19.0,
+      "1": 31.67,
+      "1.5": 47.5
+    }
+  },
+  "tex": 1024,
+  "bake": {
+    "A": 1024,
+    "margin_px": 8,
+    "uncovered_texels": 669769,
+    "seconds": {
+      "pack": 0.16592410020530224,
+      "emit": 0.7553292999509722,
+      "ao": 3.1605221000500023,
+      "total": 6.273521300172433
+    },
+    "files": [
+      "SkiPumpHouseIndustrialB_BaseColor.png",
+      "SkiPumpHouseIndustrialB_Normal.png",
+      "SkiPumpHouseIndustrialB_MaskMap.png",
+      "SkiPumpHouseIndustrialB_ControlMask.png"
+    ],
+    "ao": "self",
+    "pack_px_per_m": {
+      "min": 7.916363922296203,
+      "median": 15.832831534140531,
+      "max": 47.49985955622884
+    }
+  },
+  "pack_margin": {
+    "islands": 588,
+    "margin_px": 8,
+    "contract_px": 16,
+    "packer": "calibrated",
+    "dry_pack_w1_ppm": 31.67
+  },
+  "rooms": {
+    "pump": 12
+  },
+  "rooms_n": 1,
+  "engine_base": {
+    "0": {
+      "verdict": "OK",
+      "ok_edges": 49,
+      "blocked_edges": 0,
+      "below_verts": 0,
+      "ok_parts": [
+        "block_main",
+        "wall_pumpback",
+        "wall_pumpdoor",
+        "wall_pumpeast",
+        "wall_pumpfront",
+        "wall_pumpstone",
+        "wall_pumpwest"
+      ],
+      "mode": "engine"
+    },
+    "1": {
+      "verdict": "OK",
+      "ok_edges": 23,
+      "blocked_edges": 0,
+      "below_verts": 0,
+      "ok_parts": [
+        "block_main",
+        "wall_pumpback",
+        "wall_pumpdoor",
+        "wall_pumpeast",
+        "wall_pumpfront",
+        "wall_pumpstone",
+        "wall_pumpwest"
+      ],
+      "mode": "engine"
+    },
+    "2": {
+      "verdict": "OK",
+      "ok_edges": 19,
+      "blocked_edges": 0,
+      "below_verts": 0,
+      "ok_parts": [
+        "block_main",
+        "wall_pumpback",
+        "wall_pumpdoor",
+        "wall_pumpeast",
+        "wall_pumpfront",
+        "wall_pumpstone",
+        "wall_pumpwest"
+      ],
+      "mode": "engine"
+    }
+  },
+  "lot": {
+    "x": [
+      -5.753,
+      4.6
+    ],
+    "y": [
+      -7.4,
+      6.57
+    ],
+    "z": [
+      0.0,
+      7.238
+    ],
+    "half_lot": [
+      8.0,
+      8.0
+    ],
+    "margin_x": 2.247,
+    "margin_y": 0.6,
+    "warn": []
+  },
+  "mesh_hash": {
+    "LOD0_prebake": "5214c42bfa4f",
+    "Win": "a4c71fd93eb2",
+    "LOD0": "e6177381e5f3",
+    "WinFar": "0823e22ebe17",
+    "LOD1": "90711253a6a5",
+    "LOD2": "33c552b58ae3"
+  },
+  "facing": {
+    "arrival_centroid_x": "3.265",
+    "need": 2.0
+  },
+  "extent_game_m": {
+    "x": 13.97,
+    "y": 7.24,
+    "z": 10.35,
+    "min_y": 0.0
+  },
+  "lod_plan": {
+    "LOD1": {
+      "cap": 1023,
+      "achievable": 775,
+      "target": 775,
+      "dry_run": 775,
+      "protected_tris": 62,
+      "note": "ok"
+    },
+    "LOD2": {
+      "cap": 400,
+      "achievable": 372,
+      "target": 372,
+      "dry_run": 372,
+      "protected_tris": 78,
+      "note": "ok"
+    }
+  },
+  "lod_info": [
+    {
+      "deleted_faces": 807,
+      "after_delete": 775,
+      "after_planar": 775,
+      "protected_tris": 62,
+      "target": 775,
+      "tris": 775,
+      "ratio": 1.0
+    },
+    {
+      "deleted_faces": 999,
+      "after_delete": 372,
+      "after_planar": 372,
+      "protected_tris": 78,
+      "target": 372,
+      "tris": 372,
+      "ratio": 1.0
+    }
+  ],
+  "lod_switch_m": {
+    "csum": 31.560781955718994,
+    "bias": 0.12944163195170308,
+    "distances": [
+      114.48470043562709,
+      225.24607304301185,
+      325.11470226322245
+    ],
+    "switch": {
+      "1": 225.24607304301185,
+      "2": 325.11470226322245
+    },
+    "cull": 6270.588215443884
+  },
+  "panes_off_surface": {
+    "1": [],
+    "2": []
+  },
+  "batches_per_mesh_group": 9,
+  "vram_mb": 5.6,
+  "interior": {
+    "route": "name",
+    "keyword": "Industrial"
+  },
+  "emissive": false,
+  "review_pack": null,
+  "stage_seconds": {
+    "build": 1.2,
+    "parts": 1.6,
+    "cull": 6.5,
+    "bake": 467.2,
+    "lods": 475.1
+  },
+  "total_seconds": 475.2,
+  "window_kit": {
+    "openings": 5,
+    "holes": 5,
+    "faces_cut": 18,
+    "missing": [],
+    "partial": [],
+    "ring_tris_before_merge": 191,
+    "ring_faces_after_merge": 41,
+    "panes_blocked": 0,
+    "mode": "full",
+    "family": "utility",
+    "arrival_authoring": [
+      1.0,
+      -0.0
+    ],
+    "panes_unrecessed_far": 11,
+    "panes": 11
+  },
+  "slots_v2": {
+    "moved": {
+      "head_bc": [
+        "trim",
+        "frame"
+      ],
+      "head_bs": [
+        "trim",
+        "frame"
+      ],
+      "head_ge": [
+        "trim",
+        "frame"
+      ],
+      "head_gw": [
+        "trim",
+        "frame"
+      ],
+      "jamb_bc": [
+        "trim",
+        "frame"
+      ],
+      "jamb_bs": [
+        "trim",
+        "frame"
+      ],
+      "jamb_ge": [
+        "trim",
+        "frame"
+      ],
+      "jamb_gw": [
+        "trim",
+        "frame"
+      ],
+      "reveal_bc": [
+        "trim",
+        "frame"
+      ],
+      "reveal_bs": [
+        "trim",
+        "frame"
+      ],
+      "reveal_ge": [
+        "trim",
+        "frame"
+      ],
+      "reveal_gw": [
+        "trim",
+        "frame"
+      ],
+      "ridgevent_venta": [
+        "metal_roof",
+        "metal_roof_lt"
+      ],
+      "ridgevent_ventb": [
+        "metal_roof",
+        "metal_roof_lt"
+      ],
+      "roof_pumpA": [
+        "metal_roof",
+        "metal_roof_lt"
+      ],
+      "roof_pumpB": [
+        "metal_roof",
+        "metal_roof_lt"
+      ],
+      "sill_bc": [
+        "trim_w",
+        "frame"
+      ],
+      "sill_bs": [
+        "trim_w",
+        "frame"
+      ],
+      "sill_ge": [
+        "trim_w",
+        "frame"
+      ],
+      "sill_gw": [
+        "trim_w",
+        "frame"
+      ]
+    },
+    "by_key": {
+      "metal_roof->metal_roof_lt": 4,
+      "trim->frame": 12,
+      "trim_w->frame": 4
+    }
+  },
+  "ridge": "v2",
+  "flags": "v2",
+  "step_base": {
+    "version": "v1",
+    "recipe_replace": {
+      "budget": "Budget(lod0_target=2500, lod0_cap=3050, lod1=1250, lod2=400, lod2_cap=500)",
+      "ground_prefixes": [
+        "wall_pump",
+        "block_main"
+      ],
+      "lod1_extra": [
+        "pad_",
+        "pipe_",
+        "main_wheel",
+        "main_bolt",
+        "flange_main"
+      ],
+      "lod2_extra": [
+        "pad_",
+        "pipe_",
+        "col_",
+        "soffit_",
+        "main_stem",
+        "main_wheel",
+        "flange_main",
+        "ridgevent_slats"
+      ],
+      "texpass": "{'weather_level': 0, 'drip_skip': ('sill_',)}"
+    }
+  },
+  "texpass_drip_skip": {
+    "sills": [
+      "sill_bc",
+      "sill_bs",
+      "sill_ge",
+      "sill_gw"
+    ]
+  },
+  "door_kit": {
+    "family": "utility",
+    "holes": "all",
+    "mode": "full",
+    "parts": 10,
+    "glass_depths": [
+      0.095
+    ],
+    "leaf_depths": {
+      "pump": -0.08
+    },
+    "hardware": {
+      "pump": [
+        "door_pump0_lever",
+        "door_pump1_lever"
+      ]
+    }
+  },
+  "fittings": {
+    "version": 1,
+    "rows": 2,
+    "items": [
+      {
+        "kind": "roof",
+        "prefab": "ACVentRoofRandom01",
+        "final": [
+          0.6,
+          3.4,
+          4.973
+        ],
+        "on": [
+          "roof_pumpA"
+        ],
+        "above_m": 0.293,
+        "note": "machine room vent, rear slope"
+      },
+      {
+        "kind": "roof",
+        "prefab": "ACVentRoof03",
+        "final": [
+          -4.2,
+          3.4,
+          5.232
+        ],
+        "on": [
+          "roof_pumpA"
+        ],
+        "above_m": 0.765,
+        "note": "generator flue, rear slope"
+      },
+      {
+        "kind": "shoes",
+        "n": 3,
+        "parts": [
+          "downspout_pumpb0",
+          "downspout_pumpb1",
+          "downspout_pumpf"
+        ]
+      },
+      {
+        "kind": "closelook",
+        "gutters": [
+          {
+            "gutter": "gutter_pumpA",
+            "profile": "half",
+            "back_gap_was_mm": 10.0,
+            "segments": [
+              [
+                -6.45,
+                6.45
+              ]
+            ],
+            "length_m": 12.9,
+            "straps": 0,
+            "seat_gap_was_mm": [
+              10.0
+            ]
+          },
+          {
+            "gutter": "gutter_pumpB",
+            "profile": "half",
+            "back_gap_was_mm": 10.0,
+            "segments": [
+              [
+                -6.45,
+                6.45
+              ]
+            ],
+            "length_m": 12.9,
+            "straps": 0,
+            "seat_gap_was_mm": [
+              10.0
+            ]
+          }
+        ],
+        "pipes": [
+          {
+            "pipe": "downspout_pumpf",
+            "moved_mm": 53.0,
+            "neck": true,
+            "nw": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "W_lo": [
+              3.173,
+              5.68
+            ],
+            "W_up": [
+              3.043,
+              5.68
+            ],
+            "jog_over_z": [
+              "over",
+              1.05
+            ],
+            "foot": {
+              "z": 0.02,
+              "on": "grade"
+            },
+            "clips": [],
+            "gutter": "gutter_pumpB"
+          },
+          {
+            "pipe": "downspout_pumpb0",
+            "moved_mm": 53.0,
+            "neck": true,
+            "nw": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "W_lo": [
+              -5.173,
+              -5.68
+            ],
+            "W_up": [
+              -5.043,
+              -5.68
+            ],
+            "jog_over_z": [
+              "over",
+              1.05
+            ],
+            "foot": {
+              "z": 0.02,
+              "on": "grade"
+            },
+            "clips": [],
+            "gutter": "gutter_pumpA"
+          },
+          {
+            "pipe": "downspout_pumpb1",
+            "moved_mm": 53.0,
+            "neck": true,
+            "nw": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "W_lo": [
+              -5.173,
+              5.68
+            ],
+            "W_up": [
+              -5.043,
+              5.68
+            ],
+            "jog_over_z": [
+              "over",
+              1.05
+            ],
+            "foot": {
+              "z": 0.02,
+              "on": "grade"
+            },
+            "clips": [],
+            "gutter": "gutter_pumpA"
+          }
+        ]
+      },
+      {
+        "kind": "audit",
+        "shells": 34,
+        "rows": 2,
+        "violations": 0
+      }
+    ],
+    "shoes": true
+  },
+  "structure": {
+    "version": 1,
+    "parts": 4,
+    "shells": 4,
+    "roles": {
+      "post": 4
+    },
+    "violations": 0,
+    "snaps": [],
+    "unsnapped": 0,
+    "glass": {
+      "panes": 11,
+      "shells": 4,
+      "violations": 0,
+      "declared": []
+    }
+  },
+  "trim": {
+    "version": "v1",
+    "remapped": {
+      "fascia_pumpA": [
+        "trim",
+        "trim_grain_s2"
+      ],
+      "fascia_pumpB": [
+        "trim",
+        "trim_grain_s2"
+      ],
+      "rake_pumpA0": [
+        "trim",
+        "trim_grain_s2"
+      ],
+      "rake_pumpA1": [
+        "trim",
+        "trim_grain_s2"
+      ],
+      "rake_pumpB0": [
+        "trim",
+        "trim_grain_s2"
+      ],
+      "rake_pumpB1": [
+        "trim",
+        "trim_grain_s2"
+      ]
+    },
+    "by_key": {
+      "lux_trim": 0,
+      "trim": 0,
+      "trim_white": 0
+    },
+    "weather_pin": null,
+    "seg_m": null
+  },
+  "weather": {
+    "A": 1024,
+    "N": 349082,
+    "compose_contact": true,
+    "coverage": {
+      "edge": 0.20462,
+      "grime": 0.61174,
+      "grime_cavity": 0.33902,
+      "grime_door": 0.01538,
+      "grime_eave": 0.50465,
+      "grime_ground": 0.11534,
+      "rust": 0.01573,
+      "scuff": 0.0,
+      "snow": 0.0
+    },
+    "doors": [
+      {
+        "bottom_z": 0.06,
+        "id": "door_pump0_",
+        "out": [
+          0.0,
+          -1.0
+        ]
+      },
+      {
+        "bottom_z": 0.06,
+        "id": "door_pump1_",
+        "out": [
+          0.0,
+          -1.0
+        ]
+      },
+      {
+        "bottom_z": 0.05,
+        "id": "door_pump_",
+        "out": [
+          0.0,
+          -1.0
+        ]
+      }
+    ],
+    "fields_MB": 31.1,
+    "fields_seconds": 0.586,
+    "ground": "grade",
+    "guards": {
+      "G1_alpha_kept": true,
+      "G2_msk_GB_kept": true,
+      "G3_worst_full_slot_rel": 0.362085,
+      "G4_worst_floor_gap": -0.0,
+      "G5_ctl_identity": true,
+      "G6_protect_identical": true,
+      "G7_range_ok": true
+    },
+    "intensity": 0.45,
+    "name": "SkiPumpHouseIndustrialB",
+    "perceptual": {
+      "mean_Lstar_before": 37.484,
+      "mean_abs_dLstar": 0.9016,
+      "p95_abs_dLstar": 3.158,
+      "share_dLstar_gt_2": 0.1108,
+      "texels": 271577,
+      "tinted": false
+    },
+    "protect_texels": 0,
+    "role_source": {
+      "material": 93,
+      "override": 29,
+      "prefix": 11
+    },
+    "roles": {
+      "galv": 7655,
+      "masonry": 57228,
+      "none": 5857,
+      "paint": 42005,
+      "paint_metal": 60369,
+      "timber": 175968
+    },
+    "roles_refined": 0,
+    "seconds": {
+      "apply": 0.262,
+      "fields": 0.588,
+      "inner": 0.694,
+      "masks": 0.288,
+      "total": 1.905
+    },
+    "seed": 2113207028,
+    "slot_wear": "free",
+    "snow": 0.0,
+    "sources": {
+      "cover_overflow_cells": 82,
+      "doors": 3,
+      "down_faces": 256,
+      "geo_candidates": 844,
+      "geo_pairs": 139,
+      "lattice_curtain_faces": 0,
+      "lattice_faces": 0,
+      "lattice_skipped": 0,
+      "rust_sources": 32,
+      "traffic_parts": 0
+    },
+    "spec_key": "f8c2a782fc4f9f29fb719f407c67f88989c58c7d",
+    "vanilla": {
+      "VL1_all_covered": 0.05125,
+      "VL1_mean_rel_dL": 0.05072,
+      "VL2_share_rel_dL_gt_0.15": 0.05201,
+      "VL3_max_abs_dsmooth": 0.11093,
+      "VL3_mean_dsmooth": -0.01382,
+      "VL4_max": 0.3416,
+      "VL4_parts": [
+        {
+          "floored": false,
+          "part": "wall_pumpstone",
+          "ratio": 0.3416,
+          "role": "masonry",
+          "std_L": 0.04071,
+          "texels": 38398
+        },
+        {
+          "floored": false,
+          "part": "wall_pumpback",
+          "ratio": 0.0733,
+          "role": "timber",
+          "std_L": 0.0157,
+          "texels": 37504
+        },
+        {
+          "floored": false,
+          "part": "wall_pumpeast",
+          "ratio": 0.0817,
+          "role": "timber",
+          "std_L": 0.01539,
+          "texels": 33204
+        },
+        {
+          "floored": false,
+          "part": "wall_pumpwest",
+          "ratio": 0.0895,
+          "role": "timber",
+          "std_L": 0.01494,
+          "texels": 32614
+        },
+        {
+          "floored": false,
+          "part": "wall_pumpfront",
+          "ratio": 0.0769,
+          "role": "timber",
+          "std_L": 0.0165,
+          "texels": 27100
+        }
+      ],
+      "VL5_snow_share": 0.0,
+      "budget": {
+        "VL1": 0.05,
+        "VL2": 0.08,
+        "VL3_abs": 0.3,
+        "VL3_hi": 0.01,
+        "VL3_lo": -0.06,
+        "VL4": 0.5
+      },
+      "failed": [
+        "VL1"
+      ],
+      "ok": false,
+      "visible_texels": 271577
+    },
+    "recipe_spec": {
+      "intensity": 0.45,
+      "overrides": [
+        [
+          "pad_",
+          {
+            "role": "masonry"
+          }
+        ],
+        [
+          "pipe_",
+          {
+            "role": "galv"
+          }
+        ],
+        [
+          "capflange_",
+          {
+            "role": "galv"
+          }
+        ],
+        [
+          "louv_",
+          {
+            "role": "none"
+          }
+        ]
+      ]
+    }
+  },
+  "sub_objects": {
+    "target_prefab": "SkiPumpHouse",
+    "frame": "game local (gx, gy, gz) = (-y, z, x) of authoring, gx NEGATED (x-sign gate N, 2026-10-15); rotation (x, y, z, w); recipes design rows in the old +y frame, written through rule T (fine_detail.design_row_to_game)",
+    "notes": "ObjectSubObjects on the hand-made prefab: m_GroupIndex 0, m_Probability 100; m_ParentMesh per object (-1 = on the lot, 0 = attached to the main mesh: wall lights, deck props); GUIDs = the variant family's placeholder (design/detail-pass-1.md 1.6), whitelisted in tools/preflight.ps1 at the surgery round",
+    "objects": [
+      {
+        "m_Object": "cfc12fde01d9da24b86ddedd657eaae1",
+        "prefab": "WallLightShortRangeRandom01",
+        "position": [
+          4.2,
+          3.38,
+          3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "m_ParentMesh": 0
+      },
+      {
+        "m_Object": "adb8f5879fe0ae64b886341f8dedd97d",
+        "prefab": "ElectricalBox02",
+        "position": [
+          -1.7,
+          0.0,
+          -5.34
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "b99325ff4ff4dfd459734d8f765c2597",
+        "prefab": "ACVentWallRandom01",
+        "position": [
+          1.7,
+          2.45,
+          -5.0
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "m_ParentMesh": 0
+      },
+      {
+        "m_Object": "c987b53e24a01e744b4a00ee5b1f8a08",
+        "prefab": "LightpoleParkRandom01",
+        "position": [
+          -6.9,
+          0.0,
+          7.1
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "fb4247f7a6f75b1478d9dd01ac88ce86",
+        "prefab": "BarrelRandom01",
+        "position": [
+          -6.55,
+          0.0,
+          -3.6
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068,
+          0.0,
+          0.7071068
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "fb4247f7a6f75b1478d9dd01ac88ce86",
+        "prefab": "BarrelRandom01",
+        "position": [
+          -6.5,
+          0.0,
+          -4.35
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "d957573e1af71534aa71c21216d6d9e8",
+        "prefab": "CableReel01",
+        "position": [
+          -6.85,
+          0.0,
+          1.35
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068,
+          0.0,
+          0.7071068
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "152761541f7b0cc49bf30b1e30456653",
+        "prefab": "PalletRandom01",
+        "position": [
+          6.85,
+          0.0,
+          -3.9
+        ],
+        "rotation": [
+          0.0,
+          0.7071068,
+          0.0,
+          0.7071068
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "41e3c9ba6e1d6b948a6b1bc3499a5397",
+        "prefab": "TrashbinRandom01",
+        "position": [
+          5.78,
+          0.0,
+          3.42
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "m_ParentMesh": -1
+      },
+      {
+        "m_Object": "e334c9885e132684488e4fa21e06d975",
+        "prefab": "ACVentRoofRandom01",
+        "position": [
+          -0.6,
+          4.9727,
+          -3.4
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "m_ParentMesh": 0
+      },
+      {
+        "m_Object": "1ad78f47f5ed32b4a85ae101abc6d7ae",
+        "prefab": "ACVentRoof03",
+        "position": [
+          4.2,
+          5.2317,
+          -3.4
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "m_ParentMesh": 0
+      }
+    ]
+  },
+  "ppm_by_material": {
+    "concrete": {
+      "p10": 28.8,
+      "p50": 31.7,
+      "p90": 34.2,
+      "area_m2": 18.5,
+      "faces": 72
+    },
+    "frame": {
+      "p10": 15.8,
+      "p50": 15.8,
+      "p90": 31.7,
+      "area_m2": 4.9,
+      "faces": 68
+    },
+    "galv": {
+      "p10": 15.8,
+      "p50": 15.8,
+      "p90": 15.8,
+      "area_m2": 33.4,
+      "faces": 419
+    },
+    "metal_roof_lt": {
+      "p10": 19.0,
+      "p50": 19.0,
+      "p90": 19.0,
+      "area_m2": 167.4,
+      "faces": 34
+    },
+    "safety_yellow": {
+      "p10": 15.8,
+      "p50": 15.8,
+      "p90": 15.8,
+      "area_m2": 0.3,
+      "faces": 32
+    },
+    "ski_black": {
+      "p10": 15.8,
+      "p50": 15.8,
+      "p90": 15.8,
+      "area_m2": 13.0,
+      "faces": 91
+    },
+    "stone_rubble": {
+      "p10": 31.7,
+      "p50": 31.7,
+      "p90": 31.7,
+      "area_m2": 38.2,
+      "faces": 11
+    },
+    "timber_heavy": {
+      "p10": 31.7,
+      "p50": 31.7,
+      "p90": 31.7,
+      "area_m2": 9.1,
+      "faces": 60
+    },
+    "timber_lap": {
+      "p10": 7.9,
+      "p50": 7.9,
+      "p90": 7.9,
+      "area_m2": 21.4,
+      "faces": 10
+    },
+    "timber_vboard": {
+      "p10": 31.7,
+      "p50": 31.7,
+      "p90": 31.7,
+      "area_m2": 165.2,
+      "faces": 13
+    },
+    "trim": {
+      "p10": 15.8,
+      "p50": 31.7,
+      "p90": 47.5,
+      "area_m2": 25.4,
+      "faces": 228
+    },
+    "trim_grain_s2": {
+      "p10": 13.7,
+      "p50": 16.1,
+      "p90": 16.2,
+      "area_m2": 39.2,
+      "faces": 138
+    },
+    "trim_white": {
+      "p10": 31.7,
+      "p50": 31.7,
+      "p90": 31.7,
+      "area_m2": 0.1,
+      "faces": 16
+    }
+  },
+  "smooth_by_material": {
+    "concrete": {
+      "A_mean": 0.363,
+      "A_p10": 0.345,
+      "A_p50": 0.365,
+      "A_p90": 0.392,
+      "metal_mean": 0.0,
+      "area_m2": 18.5
+    },
+    "frame": {
+      "A_mean": 0.325,
+      "A_p10": 0.267,
+      "A_p50": 0.333,
+      "A_p90": 0.353,
+      "metal_mean": 0.0,
+      "area_m2": 4.9
+    },
+    "galv": {
+      "A_mean": 0.406,
+      "A_p10": 0.384,
+      "A_p50": 0.404,
+      "A_p90": 0.424,
+      "metal_mean": 0.995,
+      "area_m2": 33.4
+    },
+    "metal_roof_lt": {
+      "A_mean": 0.397,
+      "A_p10": 0.38,
+      "A_p50": 0.396,
+      "A_p90": 0.408,
+      "metal_mean": 0.0,
+      "area_m2": 167.4
+    },
+    "safety_yellow": {
+      "A_mean": 0.315,
+      "A_p10": 0.267,
+      "A_p50": 0.322,
+      "A_p90": 0.341,
+      "metal_mean": 0.0,
+      "area_m2": 0.3
+    },
+    "ski_black": {
+      "A_mean": 0.454,
+      "A_p10": 0.435,
+      "A_p50": 0.455,
+      "A_p90": 0.475,
+      "metal_mean": 0.0,
+      "area_m2": 13.0
+    },
+    "stone_rubble": {
+      "A_mean": 0.23,
+      "A_p10": 0.208,
+      "A_p50": 0.231,
+      "A_p90": 0.247,
+      "metal_mean": 0.0,
+      "area_m2": 38.2
+    },
+    "timber_heavy": {
+      "A_mean": 0.287,
+      "A_p10": 0.267,
+      "A_p50": 0.29,
+      "A_p90": 0.306,
+      "metal_mean": 0.0,
+      "area_m2": 9.1
+    },
+    "timber_lap": {
+      "A_mean": 0.358,
+      "A_p10": 0.353,
+      "A_p50": 0.357,
+      "A_p90": 0.365,
+      "metal_mean": 0.0,
+      "area_m2": 21.4
+    },
+    "timber_vboard": {
+      "A_mean": 0.339,
+      "A_p10": 0.325,
+      "A_p50": 0.337,
+      "A_p90": 0.357,
+      "metal_mean": 0.0,
+      "area_m2": 165.2
+    },
+    "trim": {
+      "A_mean": 0.335,
+      "A_p10": 0.322,
+      "A_p50": 0.337,
+      "A_p90": 0.357,
+      "metal_mean": 0.0,
+      "area_m2": 25.4
+    },
+    "trim_grain_s2": {
+      "A_mean": 0.337,
+      "A_p10": 0.286,
+      "A_p50": 0.341,
+      "A_p90": 0.369,
+      "metal_mean": 0.0,
+      "area_m2": 39.2
+    },
+    "trim_white": {
+      "A_mean": 0.352,
+      "A_p10": 0.337,
+      "A_p50": 0.349,
+      "A_p90": 0.373,
+      "metal_mean": 0.0,
+      "area_m2": 0.1
+    }
+  },
+  "tiled": {
+    "layout": "rollout",
+    "sheet": {
+      "name": "SkiTileSheetB",
+      "workspace": "../_SkiTileSheetL",
+      "A": 4096,
+      "hash": "34668ae0a2fe3425",
+      "owner": "SkiSchoolCommercialHighL",
+      "is_owner": false,
+      "maps": 5,
+      "mb_raw_bc7": 111.85,
+      "shared_prefix": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL",
+      "emissive_bound": false,
+      "repeats": {
+        "deck": 2,
+        "galv": 2,
+        "lux_balrail": 2,
+        "lux_glulam": 4,
+        "lux_paver": 2,
+        "lux_siding_red": 2,
+        "lux_siding_walnut": 2,
+        "lux_stone_tan": 2,
+        "siding_paint": 2,
+        "slate": 2,
+        "timber_heavy": 4
+      },
+      "label_rect": [
+        3072,
+        2560,
+        1024,
+        512
+      ],
+      "label_npz": null
+    },
+    "far": {
+      "A": 1024,
+      "files": [
+        "SkiPumpHouseIndustrialB_LOD1_BaseColor.png",
+        "SkiPumpHouseIndustrialB_LOD1_Normal.png",
+        "SkiPumpHouseIndustrialB_LOD1_MaskMap.png",
+        "SkiPumpHouseIndustrialB_LOD1_ControlMask.png"
+      ],
+      "mb_raw_bc7": 5.59
+    },
+    "tile_mesh": {
+      "strip": {
+        "parts": 7,
+        "patches": 142,
+        "stretched": 48,
+        "segments": 142,
+        "max_len_m": 12.98,
+        "min_along_ppm": 36.98,
+        "max_across_m": 0.3169,
+        "auto_cut_parts": [],
+        "tris_in": 144,
+        "tris_out": 248,
+        "strip_prefixes": [
+          "ridge_"
+        ],
+        "seg_m": null
+      },
+      "tris_before": 1276,
+      "tris_after": 3000,
+      "sliced_tris": 67,
+      "pieces": 1569,
+      "tjunction_inserts": 83,
+      "verts": 2410,
+      "label_rects": {},
+      "label_rect": [
+        3072,
+        2560,
+        1024,
+        512
+      ],
+      "degenerate_removed": 4,
+      "ground_cuts_skipped": 0,
+      "ground_tjunctions_left": 0,
+      "patch_shift": {
+        "patches": 348,
+        "patches_shifted": 65,
+        "axes_uv": [
+          57,
+          9
+        ]
+      },
+      "flat_detail_tris": 163,
+      "flat_prefixes": [
+        "gutter_",
+        "downspout_",
+        "snowguard_",
+        "reveal_",
+        "sash_",
+        "mull_",
+        "jamb_",
+        "head_",
+        "sill_",
+        "door_pump0_kick",
+        "door_pump0_leaf",
+        "door_pump0_lever",
+        "door_pump1_kick",
+        "door_pump1_leaf",
+        "door_pump1_lever",
+        "door_pump_cas",
+        "door_pump_hd",
+        "door_pump_sill",
+        "reveal_dpump",
+        "fit_"
+      ],
+      "weather": {
+        "level": 0,
+        "band_cut_tris": 41,
+        "pieces_by_rule": {
+          "base": 65,
+          "eave": 30,
+          "roof_eave": 10,
+          "valley": 6
+        },
+        "strips": 0,
+        "tris_weathered": 242,
+        "tris_strips": 0
+      },
+      "window_kit_holes": 5,
+      "uv_outside_region": {}
+    },
+    "weather_ladder": [
+      {
+        "level": 0,
+        "tris": 3000
+      }
+    ],
+    "ppm_by_material": {
+      "concrete": {
+        "p10": 269.1,
+        "p50": 320.0,
+        "p90": 320.0,
+        "area_m2": 16.2,
+        "faces": 228
+      },
+      "concrete~w": {
+        "p10": 160.0,
+        "p50": 160.0,
+        "p90": 160.0,
+        "area_m2": 2.3,
+        "faces": 30
+      },
+      "frame": {
+        "p10": 2.6,
+        "p50": 2.6,
+        "p90": 2.6,
+        "area_m2": 4.9,
+        "faces": 136
+      },
+      "galv": {
+        "p10": 2.4,
+        "p50": 66.8,
+        "p90": 117.6,
+        "area_m2": 33.4,
+        "faces": 776
+      },
+      "metal_roof_lt": {
+        "p10": 320.0,
+        "p50": 320.0,
+        "p90": 320.0,
+        "area_m2": 131.4,
+        "faces": 166
+      },
+      "metal_roof_lt~w": {
+        "p10": 160.0,
+        "p50": 160.0,
+        "p90": 160.0,
+        "area_m2": 36.0,
+        "faces": 40
+      },
+      "safety_yellow": {
+        "p10": 2.1,
+        "p50": 2.2,
+        "p90": 2.2,
+        "area_m2": 0.3,
+        "faces": 44
+      },
+      "ski_black": {
+        "p10": 2.2,
+        "p50": 2.2,
+        "p90": 2.2,
+        "area_m2": 13.0,
+        "faces": 180
+      },
+      "stone_rubble": {
+        "p10": 300.0,
+        "p50": 300.0,
+        "p90": 300.0,
+        "area_m2": 8.1,
+        "faces": 36
+      },
+      "stone_rubble~w": {
+        "p10": 150.0,
+        "p50": 150.0,
+        "p90": 150.0,
+        "area_m2": 30.1,
+        "faces": 48
+      },
+      "timber_heavy": {
+        "p10": 155.8,
+        "p50": 155.8,
+        "p90": 155.8,
+        "area_m2": 8.0,
+        "faces": 124
+      },
+      "timber_heavy~w": {
+        "p10": 155.8,
+        "p50": 155.8,
+        "p90": 155.8,
+        "area_m2": 1.1,
+        "faces": 48
+      },
+      "timber_lap": {
+        "p10": 372.2,
+        "p50": 372.2,
+        "p90": 372.2,
+        "area_m2": 21.4,
+        "faces": 62
+      },
+      "timber_vboard": {
+        "p10": 200.0,
+        "p50": 200.0,
+        "p90": 200.0,
+        "area_m2": 121.4,
+        "faces": 232
+      },
+      "timber_vboard~w": {
+        "p10": 200.0,
+        "p50": 200.0,
+        "p90": 200.0,
+        "area_m2": 37.9,
+        "faces": 76
+      },
+      "trim": {
+        "p10": 2.2,
+        "p50": 2.2,
+        "p90": 2.2,
+        "area_m2": 18.2,
+        "faces": 497
+      },
+      "trim_grain_s2": {
+        "p10": 121.6,
+        "p50": 121.6,
+        "p90": 189.8,
+        "area_m2": 39.2,
+        "faces": 240
+      },
+      "trim_white": {
+        "p10": 5.2,
+        "p50": 5.2,
+        "p90": 5.2,
+        "area_m2": 0.1,
+        "faces": 32
+      }
+    },
+    "smooth_by_material": {
+      "concrete": {
+        "A_mean": 0.376,
+        "A_p10": 0.349,
+        "A_p50": 0.38,
+        "A_p90": 0.388,
+        "metal_mean": 0.0,
+        "area_m2": 18.5
+      },
+      "frame": {
+        "A_mean": 0.349,
+        "A_p10": 0.349,
+        "A_p50": 0.349,
+        "A_p90": 0.349,
+        "metal_mean": 0.0,
+        "area_m2": 4.9
+      },
+      "galv": {
+        "A_mean": 0.4,
+        "A_p10": 0.4,
+        "A_p50": 0.4,
+        "A_p90": 0.4,
+        "metal_mean": 1.0,
+        "area_m2": 33.4
+      },
+      "metal_roof_lt": {
+        "A_mean": 0.4,
+        "A_p10": 0.376,
+        "A_p50": 0.392,
+        "A_p90": 0.427,
+        "metal_mean": 0.0,
+        "area_m2": 167.4
+      },
+      "safety_yellow": {
+        "A_mean": 0.349,
+        "A_p10": 0.349,
+        "A_p50": 0.349,
+        "A_p90": 0.349,
+        "metal_mean": 0.0,
+        "area_m2": 0.3
+      },
+      "ski_black": {
+        "A_mean": 0.451,
+        "A_p10": 0.451,
+        "A_p50": 0.451,
+        "A_p90": 0.451,
+        "metal_mean": 0.0,
+        "area_m2": 13.0
+      },
+      "stone_rubble": {
+        "A_mean": 0.256,
+        "A_p10": 0.251,
+        "A_p50": 0.251,
+        "A_p90": 0.29,
+        "metal_mean": 0.0,
+        "area_m2": 38.2
+      },
+      "timber_heavy": {
+        "A_mean": 0.295,
+        "A_p10": 0.282,
+        "A_p50": 0.298,
+        "A_p90": 0.31,
+        "metal_mean": 0.0,
+        "area_m2": 9.1
+      },
+      "timber_lap": {
+        "A_mean": 0.354,
+        "A_p10": 0.341,
+        "A_p50": 0.353,
+        "A_p90": 0.369,
+        "metal_mean": 0.0,
+        "area_m2": 21.4
+      },
+      "timber_vboard": {
+        "A_mean": 0.342,
+        "A_p10": 0.31,
+        "A_p50": 0.349,
+        "A_p90": 0.361,
+        "metal_mean": 0.0,
+        "area_m2": 159.3
+      },
+      "trim": {
+        "A_mean": 0.349,
+        "A_p10": 0.349,
+        "A_p50": 0.349,
+        "A_p90": 0.349,
+        "metal_mean": 0.0,
+        "area_m2": 18.2
+      },
+      "trim_grain_s2": {
+        "A_mean": 0.358,
+        "A_p10": 0.353,
+        "A_p50": 0.357,
+        "A_p90": 0.365,
+        "metal_mean": 0.0,
+        "area_m2": 39.2
+      },
+      "trim_white": {
+        "A_mean": 0.349,
+        "A_p10": 0.349,
+        "A_p50": 0.349,
+        "A_p90": 0.349,
+        "metal_mean": 0.0,
+        "area_m2": 0.1
+      }
+    },
+    "weather_by_material": {
+      "concrete": {
+        "area_m2": 18.5,
+        "weathered_m2": 2.3,
+        "strip_m2": 0.0,
+        "share": 0.124
+      },
+      "metal_roof_lt": {
+        "area_m2": 167.4,
+        "weathered_m2": 36.0,
+        "strip_m2": 0.0,
+        "share": 0.215
+      },
+      "stone_rubble": {
+        "area_m2": 38.2,
+        "weathered_m2": 30.1,
+        "strip_m2": 0.0,
+        "share": 0.789
+      },
+      "timber_heavy": {
+        "area_m2": 9.1,
+        "weathered_m2": 1.1,
+        "strip_m2": 0.0,
+        "share": 0.121
+      },
+      "timber_vboard": {
+        "area_m2": 159.3,
+        "weathered_m2": 37.9,
+        "strip_m2": 0.0,
+        "share": 0.238
+      }
+    },
+    "lod0_tris": 3000,
+    "seconds": 452.0,
+    "texpass": {
+      "version": "v1",
+      "rules": {
+        "weather_level": 0,
+        "drip_skip": [
+          "sill_"
+        ]
+      }
+    },
+    "slots_v2": {
+      "defaults": {
+        "slot1": [
+          0.0625,
+          0.3125,
+          0.25
+        ],
+        "slot2": [
+          0.225,
+          0.15,
+          0.1
+        ],
+        "slot3": [
+          0.0625,
+          0.3125,
+          0.25
+        ]
+      },
+      "x_colours": {
+        "slot1": [
+          0.0625,
+          0.3125,
+          0.25
+        ],
+        "slot2": [
+          0.85,
+          0.25,
+          0.1
+        ],
+        "slot3": [
+          0.69,
+          0.69,
+          0.675
+        ]
+      },
+      "keys_by_slot": {
+        "1": [
+          "trim"
+        ],
+        "2": [
+          "trim_grain_s2"
+        ],
+        "3": [
+          "frame"
+        ]
+      },
+      "ctl_rgb_by_material": {
+        "concrete": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "frame": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "galv": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "metal_roof_lt": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "safety_yellow": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ski_black": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "stone_rubble": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "timber_heavy": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "timber_lap": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "timber_vboard": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "trim": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "trim_grain_s2": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "trim_white": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "fixed": {
+        "accent": null,
+        "metal_roof": "metal_roof_lt"
+      }
+    },
+    "trim": {
+      "version": "v1",
+      "strip_by_material": {
+        "galv": {
+          "across_p10": 120.0,
+          "across_p50": 120.0,
+          "along_p10": 37.2,
+          "along_p50": 37.2,
+          "area_m2": 8.2,
+          "faces": 8
+        },
+        "trim_grain_s2": {
+          "across_p10": 400.0,
+          "across_p50": 400.0,
+          "along_p10": 37.0,
+          "along_p50": 37.0,
+          "area_m2": 39.2,
+          "faces": 240
+        }
+      },
+      "ctl_r_by_material": {
+        "concrete": 0.0,
+        "frame": 0.0,
+        "galv": 0.0,
+        "metal_roof_lt": 0.0,
+        "safety_yellow": 0.0,
+        "ski_black": 0.0,
+        "stone_rubble": 0.0,
+        "timber_heavy": 0.0,
+        "timber_lap": 0.0,
+        "timber_vboard": 0.0,
+        "trim": 1.0,
+        "trim_grain_s2": 0.0,
+        "trim_white": 0.0
+      },
+      "part_sites": {
+        "fascia_pumpA": {
+          "c": [
+            0.0,
+            5.572,
+            3.646
+          ],
+          "n": [
+            0.0,
+            1.0
+          ],
+          "area_m2": 10.53,
+          "len_m": 13.02
+        },
+        "fascia_pumpB": {
+          "c": [
+            0.0,
+            -3.572,
+            3.646
+          ],
+          "n": [
+            0.0,
+            1.0
+          ],
+          "area_m2": 10.53,
+          "len_m": 13.02
+        },
+        "rake_pumpA0": {
+          "c": [
+            -6.51,
+            3.317,
+            4.937
+          ],
+          "n": [
+            1.0,
+            -0.0
+          ],
+          "area_m2": 4.54,
+          "len_m": 4.64
+        },
+        "rake_pumpA1": {
+          "c": [
+            6.51,
+            3.317,
+            4.937
+          ],
+          "n": [
+            -1.0,
+            0.0
+          ],
+          "area_m2": 4.54,
+          "len_m": 4.64
+        },
+        "rake_pumpB0": {
+          "c": [
+            -6.51,
+            -1.317,
+            4.937
+          ],
+          "n": [
+            -1.0,
+            0.0
+          ],
+          "area_m2": 4.54,
+          "len_m": 4.64
+        },
+        "rake_pumpB1": {
+          "c": [
+            6.51,
+            -1.317,
+            4.937
+          ],
+          "n": [
+            -1.0,
+            0.0
+          ],
+          "area_m2": 4.54,
+          "len_m": 4.64
+        },
+        "ridge_pump": {
+          "c": [
+            0.0,
+            1.0,
+            6.392
+          ],
+          "n": [
+            1.0,
+            0.0
+          ],
+          "area_m2": 8.19,
+          "len_m": 12.9
+        }
+      },
+      "strip": {
+        "parts": 7,
+        "patches": 142,
+        "stretched": 48,
+        "segments": 142,
+        "max_len_m": 12.98,
+        "min_along_ppm": 36.98,
+        "max_across_m": 0.3169,
+        "auto_cut_parts": [],
+        "tris_in": 144,
+        "tris_out": 248,
+        "strip_prefixes": [
+          "ridge_"
+        ],
+        "seg_m": null
+      },
+      "strip_cell": "trim_grain",
+      "weather_pin": null,
+      "retired": [
+        "lux_paver~w"
+      ]
+    }
+  }
+}

@@ -2,14 +2,14 @@
 test_carrier_station_sweep.py: the B2 v2 split carriers (lift_chair --split --envelope, generation O) through the
 stations (import prep 2026-11-03, docs/research/art/breakover-twins-2026-11/v2/import-prep.md). The towers' gate is
 test_grip_clearance. This test is the stations' side. It reads the export folders under assets/import (chairs/M, N,
-O). A missing folder FAILS (this gate exists to check those files before an import).
+O, S). A missing folder FAILS (this gate exists to check those files before an import).
 
 CS1 tr, generation-M fixed-grip stations (lift_terminal M3 as it stands: chair_sweep_m + assert_sweep_m, LOD0 + LOD1,
 both lane ends + the top's line-first ends). The chair pair is assembled in the chair's authoring frame: the body at
 its pivot, the grip raised by the pin offset 2.32 - 0.1955 = 2.1245, grip top 2.40 = FG_HANG, body = z <
 CHAIR_BODY_Z. The sweep covers these chairs:
 - The shipped one-piece SkiLiftChair6M and the split N pair, in BOTH facings (as M3 runs the 6M).
-- The O pair, in the REAL facing only. The up lane is chain A, the right one looking uphill (LiftLoopTopology,
+- The O pair, and the S body on the O grip (the body the game shows), in the REAL facing only. The up lane is chain A, the right one looking uphill (LiftLoopTopology,
   StationAlign.UpLaneIsSecond, O1, branch N settled in the 2026-10-15 playtest). So the loop turns left at both
   stations. The turn center is on the chair's LEFT = chair-local +Y (place_chair: y -> up x travel) on both lanes and
   round the wheel: lane s faces f = -s, the arc f = +1.
@@ -55,8 +55,9 @@ FAILS = []
 N_OK = [0]
 TR_GRIP_Z = 2.32 - 0.1955          # body rope - grip rope (carriers.json tr split, SkiCatalog Pivots, CT-17)
 DQ_ROPE = {"grip": 0.3155, "body": 3.08}
-PAIRS_TR = {"6M": ("M", "SkiLiftChair6M", None), "N": ("N", "SkiLiftChair6N", "SkiLiftChair6GripN"),
-            "O": ("O", "SkiLiftChair6O", "SkiLiftChair6GripO")}
+PAIRS_TR = {"6M": ("M", "SkiLiftChair6M", None, None), "N": ("N", "SkiLiftChair6N", "N", "SkiLiftChair6GripN"),
+            "O": ("O", "SkiLiftChair6O", "O", "SkiLiftChair6GripO"),
+            "S": ("S", "SkiLiftChair6S", "O", "SkiLiftChair6GripO")}     # folder and name of the body, of the grip
 DQ_CLASSES = (("rail", ("detrail_",)), ("hanger", ("railhang_",)), ("tirebank", ("tyrebank_",)), ("tire", ("tyre_",)),
               ("machine", ("sheave_bull", "spoke_", "wheelhub", "wheelrope", "haulrope_", "drive_", "tension_")),
               ("nose", ("sheave_guide", "guideframe_")))
@@ -99,7 +100,7 @@ def fbx(letter, name, level=0):
 # --------------------------------------------------------------------------------------
 
 def tr_loader(tag):
-    letter, body, grip = PAIRS_TR[tag]
+    letter, body, grip_letter, grip = PAIRS_TR[tag]
     cache = {}
 
     def load(level=0):
@@ -107,7 +108,7 @@ def tr_loader(tag):
             return cache[level]
         co, tris = read_fbx(fbx(letter, body, level))
         if grip:
-            cg, tg = read_fbx(fbx(letter, grip, level))
+            cg, tg = read_fbx(fbx(grip_letter, grip, level))
             cg[:, 2] += TR_GRIP_Z
             tris = np.vstack([tris, tg + len(co)])
             co = np.vstack([co, cg])
@@ -166,7 +167,7 @@ def cs1():
         kit = LT.fd_kit_rows_m(kind)
         if kit:
             co, tris, names = KR.augment(co, tris, names, kit, LT.m_host)
-        for tag, facing in (("6M", None), ("N", None), ("O", True)):
+        for tag, facing in (("6M", None), ("N", None), ("O", True), ("S", True)):
             rep, err = tr_sweep(kind, co, tris, names, tag, facing)
             out[(kind, tag)] = rep
             check(err is None and rep["poses"] > 700,
@@ -178,11 +179,12 @@ def cs1():
         check(err is not None and "rope machine" in err,
               f"CS1 {kind}: negative - the O pair in the reverse facing (block toward the wheel) fails M3",
               f"(machine {rep['min'].get('machine')} at {rep['where'].get('machine', {}).get('pose')})")
-    check(out[("drive", "O")]["min"]["machine"] >= out[("drive", "N")]["min"]["machine"] - 1e-6
-          and out[("return", "O")]["min"]["machine"] >= out[("return", "N")]["min"]["machine"] - 1e-6,
-          "CS1 the O body keeps at least the N pair's bullwheel clearance on both stations",
-          f"(drive {out[('drive', 'O')]['min']['machine']} vs {out[('drive', 'N')]['min']['machine']}, return "
-          f"{out[('return', 'O')]['min']['machine']} vs {out[('return', 'N')]['min']['machine']})")
+    for tag in ("O", "S"):
+        check(out[("drive", tag)]["min"]["machine"] >= out[("drive", "N")]["min"]["machine"] - 1e-6
+              and out[("return", tag)]["min"]["machine"] >= out[("return", "N")]["min"]["machine"] - 1e-6,
+              f"CS1 the {tag} body keeps at least the N pair's bullwheel clearance on both stations",
+              f"(drive {out[('drive', tag)]['min']['machine']} vs {out[('drive', 'N')]['min']['machine']}, return "
+              f"{out[('return', tag)]['min']['machine']} vs {out[('return', 'N')]['min']['machine']})")
 
 
 # --------------------------------------------------------------------------------------
@@ -322,7 +324,7 @@ def main():
     if FAILS:
         print(f"FAIL test_carrier_station_sweep: {len(FAILS)} failed: {FAILS}")
         sys.exit(1)
-    print(f"PASS test_carrier_station_sweep: CS1 tr (6M / N both facings, O real facing; reverse-facing negative) on both "
+    print(f"PASS test_carrier_station_sweep: CS1 tr (6M / N both facings, O / S real facing; reverse-facing negative) on both "
           f"generation-M stations, CS2 dq (O grip on the letter-C rail, both DQ stations; B-rail and N-grip negatives) "
           f"({N_OK[0]} ok, {dt:.0f} s)")
 

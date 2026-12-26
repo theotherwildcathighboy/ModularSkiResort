@@ -14,7 +14,7 @@ This fold covers the shown ski area and reads the day ledger `skiDay`.
 - Last, a fixed-height slot for the missing line: the level whose skiers most often found no trail of their level from a lift top. C#
   decides it (`SkiResortDayRules.MissingLevel`), and there is none in summer. The slot keeps its height when empty.
 
-## Residents on skis
+## Residents who ski
 
 This fold covers the whole city and reads `residentSkiers`. The header holds the residents who ever skied. The rows are this season's
 skiers and lesson takers, the residents who moved up a level and the residents who grew up here. The values read "–" until the scan

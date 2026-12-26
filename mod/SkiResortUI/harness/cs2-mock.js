@@ -126,6 +126,7 @@
       (c.entity && lift && c.entity.index === lift.index ? Object.assign({}, c, { closed: !!closed, service: closed ? (c.chair > 0 ? 1 : 2) : 0 }) : c)) })); },
     setLiftSummer: (lift, open) => { const g = get("lifts"); if (g) set("lifts", g.map((l) =>
       (l.entity && lift && l.entity.index === lift.index ? Object.assign({}, l, { summer: open ? 1 : 0 }) : l))); },
+    liftMidStation: (way) => { const g = get("liftLine"); if (g && g.midStation) set("liftLine", Object.assign({}, g, { midStation: way })); },
     liftLineToggle: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: !g.active, state: "PickBase", type: "" })); },
     // contract 94 (r29): a lift's Edit opens the lift tool (its first step, PickBase: the section redo); C# also flies the camera there
     editLift: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: true, state: "PickBase", type: "" })); },
@@ -143,7 +144,7 @@
     setRunGroomed: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index && r.kind !== 4
       ? Object.assign({}, r, { kind: on ? 0 : 3, gunSpacingM: on ? 0 : -1, lightSpacingM: on ? 0 : -1, paidSteps: on ? (r.paidSteps | 4) : r.paidSteps }) : r))),
     // contract 70 (1.1 T6): the Trail tile's option rows, each 0 / 1
-    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "ground") set("drawRun", Object.assign({}, g, { catTrack: v > 0, skiWay: v === 2, bowl: false, park: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && ["groomed", "guns", "lights", "signs", "direct", "evenSlope", "trackGuns", "snap"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
+    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "ground") set("drawRun", Object.assign({}, g, { catTrack: v > 0, skiWay: v === 2, bowl: false, park: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && (k === "evenSlope" || k === "smoothRolls")) set("drawRun", Object.assign({}, g, v ? { evenSlope: false, smoothRolls: false } : {}, { [k]: !!v })); else if (g && ["groomed", "guns", "lights", "signs", "direct", "trackGuns", "snap"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
     // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
     setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
     setTrailSigns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { signsOff: !on }) : r))),
@@ -169,6 +170,8 @@
     // The choice of an avalanche morning. Closed keeps the time the trails would open
     avalancheMorning: (sign, choice) => set("avalancheMornings", (get("avalancheMornings") || []).map((m) => (m.sign.index === sign.index
       ? Object.assign({}, m, { choice }, choice === 1 ? { openMin: m.blastMin, blastMin: -1 } : {}) : m))),
+    snowLoad: (trail, state) => set("snowLoads", (get("snowLoads") || []).map((l) => (l.trail.index === trail.index ? Object.assign({}, l, { state }) : l))),
+    closeRecordNews: (sign, key) => set("news", (get("news") || []).filter((x) => !(x.kind === 10 && x.sign.index === sign.index && x.key === key))),
     showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? withoutHint(x, id) : x)).filter((x) => x.ids.length > 0)),
     addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },

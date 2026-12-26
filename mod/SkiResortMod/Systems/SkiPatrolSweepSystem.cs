@@ -434,7 +434,7 @@ namespace SkiResortMod.Systems
                 if (area.Called && !area.Summarized && area.Skip == null && area.HillClosedAt == 0 && !area.ClosedAtCall &&
                     m_Charge.IsAreaClosed(sign))
                     HillClosed(area, now);
-                // the sweep began (its start passed, the call done, someone sent): Today lists it while it runs ("Evening sweep under way")
+                // the sweep began (its start passed, the call done, someone sent): Today lists it while it runs ("Evening sweep started")
                 if (!area.StartNoted && area.Called && area.Step == CallStep.Done && !area.Summarized && area.Skip == null && area.Sent > 0 &&
                     area.HillClosedAt == 0 && area.SweepStart != 0 && SkiLiftDayRules.AtOrAfter(now, area.SweepStart))
                 {

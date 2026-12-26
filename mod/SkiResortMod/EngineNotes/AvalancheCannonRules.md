@@ -31,8 +31,8 @@ buildings and the money).
 - **Why a cannon clears nothing** (`CannonIdle`). C# decides it from the trails, as the shot does. There is no zone in the reach, or the cannon is
   too low. There is no patrol building in the ski area of the trail, or another cannon is nearer. A patrol building that rests for the season counts as there. The hub's row, the
   building card and the line at the cursor read the same answer.
-- **Morning slides.** Before the lifts open, a trail that only a cannon protects can still slide, with a quarter of the chance. A trail of the patrol
-  never slides.
+- **No slide by itself.** On a trail that only a cannon protects no natural slide comes down, in the morning and during the day. It is the same on a trail of
+  the patrol. On a day without a shot such a trail still closes for danger.
 - **The coverage percent** and the hut's hectares show the patrol alone. A cannon stands beside them.
 - **Never destroyed by a slide.** It stands above the zone. The slide's path skips it.
 - **The price.** 25,000 to build and 150 of gas for each trail and morning. The patrol takes 1,500 for the same trail. So a cannon pays after 19 storm

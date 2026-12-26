@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 161;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 168;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -300,13 +300,15 @@ namespace SkiResortMod.Systems
             public bool Active;
             public string State;
             public string Type;
+            public string MidStation;   // the angle offered for a held gondola station: left, straight, right; "" = no offer
 
-            public HubLiftLineState(bool available, bool active, string state, string type = "")
+            public HubLiftLineState(bool available, bool active, string state, string type = "", string midStation = "")
             {
                 Available = available;
                 Active = active;
                 State = state ?? "";
                 Type = type ?? "";
+                MidStation = midStation ?? "";
             }
 
             public void Write(IJsonWriter writer)
@@ -320,12 +322,14 @@ namespace SkiResortMod.Systems
                 writer.Write(State ?? "");
                 writer.PropertyName("type");
                 writer.Write(Type ?? "");
+                writer.PropertyName("midStation");
+                writer.Write(MidStation ?? "");
                 writer.TypeEnd();
             }
 
             public bool Equals(HubLiftLineState other) =>
                 Available == other.Available && Active == other.Active && string.Equals(State, other.State, StringComparison.Ordinal) &&
-                string.Equals(Type, other.Type, StringComparison.Ordinal);
+                string.Equals(Type, other.Type, StringComparison.Ordinal) && string.Equals(MidStation, other.MidStation, StringComparison.Ordinal);
 
             public override bool Equals(object obj) => obj is HubLiftLineState other && Equals(other);
 
@@ -336,7 +340,8 @@ namespace SkiResortMod.Systems
                     int h = Available ? 1 : 0;
                     h = h * 31 + (Active ? 1 : 0);
                     h = h * 31 + (State == null ? 0 : State.GetHashCode());
-                    return h * 31 + (Type == null ? 0 : Type.GetHashCode());
+                    h = h * 31 + (Type == null ? 0 : Type.GetHashCode());
+                    return h * 31 + (MidStation == null ? 0 : MidStation.GetHashCode());
                 }
             }
         }
@@ -541,12 +546,14 @@ namespace SkiResortMod.Systems
             TrailMapExport,                  // save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
+            LiftMidStation,                  // the angle of the next mid station (Text = left, straight, right)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
             SetTrailGround, UndoTrail,       // the trail row's Ground (Int = TrailGround) and Undo
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Int = its count, Bool = hide)
             AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
+            SnowLoad,                        // SkiResortHubUISystem.Load.cs (Entity = trail, Int = LoadHold)
         }
 
         private struct Request
@@ -590,6 +597,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiPlacementInfoviewSystem m_Infoview;
         private SkiGladeToolSystem m_GladeTool;
+        private MidStationSnapSystem m_MidSnap;      // the angle of a mid station (Lifts tab)
         private LiftLineToolSystem m_LiftLineTool;   // the Lifts tab's lift generator (public API only, the lift session owns it)
         private SkiCatTrackDeleteSystem m_CatTrackDelete;
 #if SKI_DEV
@@ -805,6 +813,7 @@ namespace SkiResortMod.Systems
             // The lift generator. Its OnCreate resolves ToolOutputBarrier, TerrainSystem, OverlayRenderSystem, LiftCensusSystem and
             // SkiPrefabCatalogSystem, never this system. So a GetOrCreate here cannot recurse (Mod.cs registers its update phase).
             m_LiftLineTool = World.GetOrCreateSystemManaged<LiftLineToolSystem>();
+            m_MidSnap = World.GetOrCreateSystemManaged<MidStationSnapSystem>();
             m_CatTrackDelete = World.GetOrCreateSystemManaged<SkiCatTrackDeleteSystem>();
             // The Quick runs tool. Its OnCreate resolves Overlay / Terrain / Water / SkiPrefabCatalogSystem / SkiRunOwnershipSystem /
             // Objects.SearchSystem / CameraUpdateSystem / CitySystem / NameSystem / ToolOutputBarrier, never this system. So a
@@ -929,13 +938,17 @@ namespace SkiResortMod.Systems
             AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(m_GoalsBinding = new RawValueBinding(Group, "seasonGoals", GuardWriter("seasonGoals", WriteSeasonGoals)));   // the season goals, panel binding, no Demand (.Goals.cs)
             AddBinding(m_NewsBinding = new RawValueBinding(Group, "news", GuardWriter("news", WriteNews)));   // what happened, panel binding, no Demand (.News.cs)
+            AddBinding(m_RecordsBinding = new RawValueBinding(Group, "records", GuardWriter("records", WriteRecords)));   // the books of records, panel binding, no Demand (.Records.cs)
             AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string, int>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(new TriggerBinding(Group, "newsSeen", OnNewsSeen));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "closeRecordNews", OnCloseRecordNews));
             AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
             AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
+            AddBinding(m_LoadsBinding = new RawValueBinding(Group, "snowLoads", GuardWriter("snowLoads", WriteLoads)));   // always observed, no Demand (.Load.cs)
+            AddBinding(new TriggerBinding<Entity, int>(Group, "snowLoad", OnSnowLoad));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -949,6 +962,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<bool>(Group, "setPisteMap", OnSetPisteMap));
             AddBinding(new TriggerBinding<Entity>(Group, "hoverRun", OnHoverRun));
             AddBinding(new TriggerBinding(Group, "liftLineToggle", OnLiftLineToggle));
+            AddBinding(new TriggerBinding<string>(Group, "liftMidStation", OnLiftMidStation));
             AddBinding(new TriggerBinding(Group, "quickRunsToggle", OnQuickRunsToggle));
             AddBinding(new TriggerBinding<string, int>(Group, "quickRunsSet", OnQuickRunsSet));
             AddBinding(new TriggerBinding<string, int>(Group, "quickLiftsAct", OnQuickLiftsAct));
@@ -1371,6 +1385,7 @@ namespace SkiResortMod.Systems
             Trigger("uiLayout", new Request { Kind = RequestKind.Layout, Text = layout });
 
         private void OnLiftLineToggle() => Trigger("liftLineToggle", new Request { Kind = RequestKind.LiftLineToggle });
+        private void OnLiftMidStation(string way) => Trigger("liftMidStation", new Request { Kind = RequestKind.LiftMidStation, Text = way ?? "" });
 
         private void OnSetPisteMap(bool on) =>
             Trigger("setPisteMap", new Request { Kind = RequestKind.SetPisteMap, Bool = on });
@@ -1668,6 +1683,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.AvalancheMorning:
                     ApplyAvalancheMorning(r);
                     break;
+                case RequestKind.SnowLoad:
+                    ApplySnowLoad(r);
+                    break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
                 case RequestKind.FollowSkier:
@@ -1723,6 +1741,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.TrailMapReliefFailed:
                     ApplyTrailMapReliefFailed("ui" + SourceSuffix(r.Source));
+                    break;
+                case RequestKind.LiftMidStation:
+                    ApplyLiftMidStation(r.Text);
                     break;
                 case RequestKind.PlaceSign:
                     ApplyPlaceSign(r.Text, "hub" + SourceSuffix(r.Source));
@@ -2737,6 +2758,7 @@ namespace SkiResortMod.Systems
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
                 case "avalancheMornings": return m_MorningsBinding;
+                case "snowLoads": return m_LoadsBinding;
                 case "resortStars": return m_StarsBinding;
                 case "mountain": return m_MountainBinding;
                 case "mountainMoves": return m_MountainMovesBinding;
@@ -2769,6 +2791,21 @@ namespace SkiResortMod.Systems
         private static string Cut(string text)
         {
             return text.Length <= Tuning.TextMax ? text : text.Substring(0, Tuning.TextMax) + "…";
+        }
+
+        /// <summary>The Lifts tab offers every item of this lift type, and the player has unlocked them.</summary>
+        internal bool OffersLift(string typeId)
+        {
+            int found = 0;
+            for (int i = 0; i < ItemCount; i++)
+            {
+                if (Items[i].LiftTypeId != typeId)
+                    continue;
+                if (!m_ItemSent[i] || m_ItemPrefabEntity[i] == Entity.Null || !EntityManager.Exists(m_ItemPrefabEntity[i]) || EntityManager.HasEnabledComponent<Locked>(m_ItemPrefabEntity[i]))
+                    return false;
+                found++;
+            }
+            return found > 0;
         }
 
         private static int IndexOfItem(string id)
@@ -3358,6 +3395,20 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"liftLineToggle: {(ok ? "on" : "refused")}";
         }
 
+        private static readonly string[] s_MidStationWays = { "left", "straight", "right" };   // MidBend + 1
+
+        private void ApplyLiftMidStation(string way)
+        {
+            int i = Array.IndexOf(s_MidStationWays, way);
+            if (i < 0 || !m_MidSnap.Offers)
+            {
+                LastTriggerText = $"liftMidStation \"{way}\": refused";
+                return;
+            }
+            m_MidSnap.Choose((MidBend)(i - 1));
+            LastTriggerText = "liftMidStation: " + way;
+        }
+
         private static readonly string[] s_LiftLineStateNames = Enum.GetNames(typeof(LiftLineToolSystem.ToolState));
 
         /// <summary>available = a city is loaded (this system only updates in Game mode) and the tool exists.</summary>
@@ -3369,7 +3420,8 @@ namespace SkiResortMod.Systems
             int i = (int)t.State;
             string state = i >= 0 && i < s_LiftLineStateNames.Length ? s_LiftLineStateNames[i] : "";
             bool inGame = GameManager.instance != null && GameManager.instance.gameMode == GameMode.Game;
-            return new HubLiftLineState(inGame, t.IsActive, state, t.IsActive ? t.PendingTypeName : "");
+            return new HubLiftLineState(inGame, t.IsActive, state, t.IsActive ? t.PendingTypeName : "",
+                m_MidSnap.Offers ? s_MidStationWays[(int)m_MidSnap.Bend + 1] : "");
         }
 
         private HubGladeState GladeNow()
@@ -3433,9 +3485,11 @@ namespace SkiResortMod.Systems
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
             PushMornings();     // the avalanche mornings
+            PushLoads();        // the snow loads
             PushStars();        // the resort stars, while observed
             PushGoals();        // the season goals, while observed
             PushNews();         // the news, while observed
+            PushRecords();      // the records, while observed
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
@@ -4529,6 +4583,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.DigCost);
                 writer.PropertyName("undo");
                 writer.Write(r.Undo);
+                writer.PropertyName("climbM");        // what skiers climb on foot, m
+                writer.Write(r.ClimbM);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

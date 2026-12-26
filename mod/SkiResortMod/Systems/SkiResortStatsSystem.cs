@@ -255,6 +255,7 @@ namespace SkiResortMod.Systems
         public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep, ParkWait, ParkWaitNowCm, ParkWaitNeedCm;
         // The trails its loose top / bottom stops short of (TrailSystem.LooseEndsOf; the row's Join loose end), Entity.Null when none.
         public Entity JoinTop, JoinBottom;
+        public int ClimbM;                     // what skiers climb on foot (TrailSystem.ClimbMetersOf), 0 = none
         public int RoadCost, DigCost;          // what the row's Ground option costs now (TrailSystem.TryRoadPrice), -1 = a road already, or none
         public bool Undo;                      // the trail tool's last undo step is this trail's (the row's Undo)
     }
@@ -2464,6 +2465,7 @@ namespace SkiResortMod.Systems
                     ParkWaitNeedCm = (int)pw.Why == 2 ? (int)math.round(pw.NeedM * 100f) : 0,
                     JoinTop = joinTop,
                     JoinBottom = joinBottom,
+                    ClimbM = trailKind > 0 ? m_FrozenTrails.ClimbMetersOf(row.Entity) : 0,
                     RoadCost = roadCost,
                     DigCost = digCost,
                     Undo = trailKind > 0 && m_FrozenTrails.UndoIsOf(row.Entity),
@@ -2478,7 +2480,7 @@ namespace SkiResortMod.Systems
                 {
                     ControlWords words = DaylightRules.ControlWordsOf(hazardUntil, SkiDayRules.HourOf(m_TimeSystem.normalizedTime), lightSpacing > 0,
                         Daylight.Today, bound && AreaOutOfHours(row.Gate), bound && m_Seasons.IsOverByMorning(row.Gate));
-                    hazardUntil = words == ControlWords.Until ? hazardUntil : words == ControlWords.NoTime ? -2 : -1;
+                    hazardUntil = DaylightRules.HubUntil(words, hazardUntil, SkiHazardSystem.Current.IsHeld(row.Entity));
                 }
                 if (bound && hazard == (int)HazardReason.Danger)
                     m_Work[resort].HazardClosed++;
@@ -2503,7 +2505,7 @@ namespace SkiResortMod.Systems
                 RunGroomWhy groomWhy = RunGroomWhy.None;
                 int gunPct = 0, gunPlace = 0, groomPct = 100;
                 if (gunModel != null)
-                    trailGunWhy = TrailGunWhyOf(row.Entity, gunModel, bound && (catTrack ? trackGunsOn : row.Features.Snowmaking), out gunPct, out gunPlace);
+                    trailGunWhy = TrailGunWhyOf(row.Entity, gunModel, bound && gunModel.Features.Snowmaking, out gunPct, out gunPlace);
                 if (bound && !catTrack)
                     groomWhy = m_Operations.GroomWhyOf(row.Entity, out groomPct);
                 m_RunLiveNext.Add(new RunLiveStats
@@ -2835,7 +2837,7 @@ namespace SkiResortMod.Systems
                     Top = topStation,
                     Below = baseStation != Entity.Null ? m_Mid.LowerBaseOf(baseStation) : Entity.Null,
                     Sights = sights,
-                    Summer = m_Mid.UpperBaseOf(baseStation) == Entity.Null ? -1 : m_Mid.SummerOpen(baseStation) ? 1 : 0,
+                    Summer = !MidStationRules.SummerRides || m_Mid.UpperBaseOf(baseStation) == Entity.Null ? -1 : m_Mid.SummerOpen(baseStation) ? 1 : 0,
                     Sign = resort >= 0 ? m_SignEntities[resort] : Entity.Null,
                     State = state,
                     Sections = c.Sections,
@@ -4131,6 +4133,7 @@ namespace SkiResortMod.Systems
                     LodgesNoRoad = notLinked ? 0 : work.LodgesNoRoad,
                     // the resort-closed lodges are not a problem while the area is off-season.
                     OffSeason = !notLinked && m_OffSeason.IsOffSeason(sign),
+                    SeasonAwaited = !notLinked && m_OffSeason.AwaitsFirstObservation(sign),
                     LodgesClosedByResort = notLinked ? 0 : work.LodgesClosedByResort,
                     NoOpenRun = hasResult && r.SeasonRuns == 0,
                     // From SkiDaySystem's view (else false / 0 / 0).
@@ -4718,6 +4721,7 @@ namespace SkiResortMod.Systems
                 h = MixE(h, r.JoinBottom);
                 h = Mix(h, (uint)r.RoadCost);
                 h = Mix(h, (uint)r.DigCost);
+                h = Mix(h, (uint)r.ClimbM);
                 h = Mix(h, r.Undo ? 1u : 0u);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // the number and the Options switch that shows it
             }

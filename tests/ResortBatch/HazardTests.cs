@@ -19,7 +19,7 @@
 //   HZ-SEASON    the score, the off-season, the staff and the billing never read a hazard (critique M3): a source gate. One read is
 //                allowed: the danger word that opens a closed patrol (PatrolSeasonTests).
 //   HZ-MONEY     the hazard files never reach the feature editor or the money API (a hazard close never charges): a source gate. One
-//                payment is allowed: the blast of an avalanche morning, and only from the player's click.
+//                payment is allowed: the patrol's blast, of an avalanche morning or of a high snow load, and only on the player's click.
 //   DB-1..DB-6   DestroyedRules. DB-SRC: every reader of our buildings still calls its rule (a source gate, so a refactor cannot drop one).
 // Not covered headless: SkiHazardSystem (ECS), the readers' ECS side (test slot 8 in T354A-REPORT).
 
@@ -943,7 +943,8 @@ namespace ResortBatch
                 bool morning = name == "SkiHazardSystem.Morning.cs";
                 foreach (string sym in s_MoneySymbols)
                     Check(Count(code, sym) == 0 || (morning && sym == "PlayerMoney"), "HZ-MONEY", name + " uses " + sym + ": a hazard close must never charge the player");
-                Check(Count(code, "PayBlast(") == (morning ? 2 : 0) && Count(code, "ChooseMorning(") == (morning ? 1 : 0) && Count(code, ".Subtract(") == (morning ? 1 : 0) &&
+                bool load = name == "SkiHazardSystem.Load.cs";   // it pays when an ordered blast goes off
+                Check(Count(code, "PayBlast(") == (morning ? 2 : load ? 1 : 0) && (!load || code.Contains("ordered && !PayBlast(m.Gate, AvalancheMorningRules.BlastCostPerTrail)")) && Count(code, "ChooseMorning(") == (morning ? 1 : 0) && Count(code, ".Subtract(") == (morning ? 1 : 0) &&
                       Count(code.Replace(" ", "").ToLowerInvariant(), "money.add(") == 0,
                     "HZ-MONEY", name + ": a blast is paid outside ChooseMorning, the money moves another way, or ChooseMorning is called by the simulation");
             }
@@ -953,6 +954,9 @@ namespace ResortBatch
                 if (name != "SkiHazardSystem.Morning.cs")
                     Check(Count(StripLineComments(File.ReadAllText(path)), "ChooseMorning(") == (name == "SkiResortHubUISystem.Morning.cs" ? 1 : 0), "HZ-MONEY",
                           name + ": only the hub's click may call ChooseMorning, it can take money");
+                if (name != "SkiHazardSystem.Load.cs")
+                    Check(Count(StripLineComments(File.ReadAllText(path)), "ChooseLoad(") == (name == "SkiResortHubUISystem.Load.cs" ? 1 : 0), "HZ-MONEY",
+                          name + ": only the hub's click may call ChooseLoad, its blast takes money");
             }
             Check(hazardFiles >= 5, "HZ-MONEY", "found only " + hazardFiles + " hazard files; the money check would be empty");
         }

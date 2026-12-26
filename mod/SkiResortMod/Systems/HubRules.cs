@@ -169,6 +169,8 @@ namespace SkiResortMod.Systems
         // switched off.
         public bool OffSeason;
         public int LodgesClosedByResort;
+        // a load has not observed the area's season yet (a paused game never does): who switched the lodges off is not known, so no row says it
+        public bool SeasonAwaited;
         // no trail of the area counts open (the score's SeasonRuns 0), whether it is off-season or waits for snow
         public bool NoOpenRun;
         // Set by the stats system only while ski days are on (not Off) and the area has a view.
@@ -1197,9 +1199,9 @@ namespace SkiResortMod.Systems
             int playerOff = input.Lodges - input.LodgesActive - resortClosed;
             if (input.Lodges == 0)
                 output.Add(Row(HubProblemCode.NoLodge, 3, ifFixed: input.IfOneLodge, buildItem: "lodge"));
-            else if (input.LodgesActive == 0 && resortClosed == 0)
+            else if (input.LodgesActive == 0 && resortClosed == 0 && !input.SeasonAwaited)
                 output.Add(Row(HubProblemCode.LodgesAllOff, 3, count: input.Lodges, ifFixed: input.IfLodgesOn));
-            else if (playerOff > 0)
+            else if (playerOff > 0 && !input.SeasonAwaited)
                 output.Add(Row(HubProblemCode.LodgesSomeOff, 1, count: playerOff));
 
             // 2b. Road edges (the stats rebuild reads Building.m_RoadEdge). The game shows no warning for a sign off the road. Such a sign then gets

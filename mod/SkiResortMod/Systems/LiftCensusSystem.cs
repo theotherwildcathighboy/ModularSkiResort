@@ -169,6 +169,16 @@ namespace SkiResortMod.Systems
         /// <summary>The rows of the last build, read in place (main thread, no copy). ResortLiftBuildSystem's hand-built match reads it.</summary>
         internal IReadOnlyList<LiftCensus.Row> CensusRows => m_Census.Rows;
 
+        /// <summary>Adds the plan positions (base xz, top xz) of every finished lift of the last build.</summary>
+        internal void LiftWays(List<float4> into)
+        {
+            var rows = m_Census.Rows;
+            for (int r = 0; r < rows.Count; r++)
+                if (rows[r].State == LiftCensus.State.Complete && m_StationIndex.TryGetValue(Ent(rows[r].Base), out int b) && m_StationIndex.TryGetValue(Ent(rows[r].Top), out int t) &&
+                    b >= 0 && b < m_Stations.Count && t >= 0 && t < m_Stations.Count)
+                    into.Add(new float4(m_Stations[b].Position.xz, m_Stations[t].Position.xz));
+        }
+
         /// <summary>Copies every row (row order) into <paramref name="into"/> (cleared first).</summary>
         internal int CopyRows(List<LiftCensus.Row> into)
         {
@@ -2112,10 +2122,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The row a line edge belongs to, and the row's plan length.</summary>
-        internal bool TryGetRowOfLine(Entity edge, out int row, out float horizontalM)
+        /// <summary>The row a line edge belongs to, its length along the line (the hub's) and its plan length.</summary>
+        internal bool TryGetRowOfLine(Entity edge, out int row, out float lengthM, out float horizontalM)
         {
             row = RowOfEdge(edge);
+            lengthM = row >= 0 ? m_Census.Rows[row].LengthM : 0f;
             horizontalM = row >= 0 ? m_Census.Rows[row].HorizontalM : 0f;
             return row >= 0;
         }

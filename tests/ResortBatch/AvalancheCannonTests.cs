@@ -1,6 +1,6 @@
 // AvalancheCannonTests - the avalanche cannon (AvalancheCannonRules.cs).
 //   AV-K1  the reach in plan and in height, the nearest cannon, a zone behind the pipe, why a cannon clears nothing
-//   AV-K2  the prices: the gas is a tenth of the patrol's charge, the cannon pays after 10 to 20 storm mornings   AV-K3  a morning slide's chance
+//   AV-K2  the prices: the gas is a tenth of the patrol's charge, the cannon pays after 10 to 20 storm mornings   AV-K3  no natural slide on its trails
 //   AV-K4  source gates: never a closed resort or trail, no second shot, one place that pays, no row in the hub's morning
 //   AV-K5  the ground under it: the slope and its fall line, the pipe down the slope, too gentle, too steep
 //   AV-K6  a cannon never makes a trail more dangerous: at every danger and on any weather the chance to hurt a skier is at most the bare trail's
@@ -50,8 +50,9 @@ namespace ResortBatch
                   "the cannon pays after " + one.ToString("F1") + " storm mornings with one trail and " + pair.ToString("F1") + " with two, want 10 to 20");
             check(SkiCatalog.Cannon.BuildCost == AvalancheCannonRules.BuildCost && SkiCatalog.Cannon.Upkeep == 0, "AV-K2", "the catalog's cannon has another price or a monthly bill");
 
-            check(AvalancheCannonRules.SlideShareOf(true, true) == 0.0 && AvalancheCannonRules.SlideShareOf(true, false) == 0.0 && AvalancheCannonRules.SlideShareOf(false, false) == 1.0 &&
-                  AvalancheCannonRules.SlideShareOf(false, true) > 0.0 && AvalancheCannonRules.SlideShareOf(false, true) < 0.5, "AV-K3", "a cannon's trail slides never, or as often as one without it");
+            for (int hour = 0; hour < 24; hour++)
+                check(HazardSlideRules.Gate(true, true, true, true, hour, false, false, 1.0, false) != SlideGate.Roll &&
+                      HazardWorldRules.DayGate(true, true, true, true, true, hour, true, false, 1.0) != DaySlideGate.Roll, "AV-K3", "a covered trail can slide by itself at " + hour);
 
             foreach (float deg in new[] { 1f, 10f, 14.9f, 15.1f, 30f, 41.9f, 42.1f, 60f })
                 foreach (float yaw in new[] { 0f, 77f, 200f })
@@ -87,7 +88,7 @@ namespace ResortBatch
             foreach (string no in new[] { "FlagDebris", "WithDebris", "DestroyBuilding", "HurtSkiers", "PayBlast" })
                 check(!cannon.Contains(no), "AV-K4", "a shot does harm or takes the patrol's price: " + no);
             string hazard = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.cs")), day = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Daytime.cs"));
-            check(hazard.Contains("m.CannonOnly ? CannonDayRules.Step(") && hazard.Contains("dawn && CannonFiresFor(trail, m)") && day.Contains("CannonDayRules.SafeToday(") && !day.Contains("SlideShareOf"),
+            check(hazard.Contains("m.CannonOnly ? CannonDayRules.Step(") && hazard.Contains("dawn && CannonFiresFor(trail, m)") && day.Contains("m.Covered, hourOfDay, HazardRules.TakesSkiers("),
                   "AV-K6", "the city does not use the rule that this test proves");
         }
 
@@ -112,7 +113,7 @@ namespace ResortBatch
                     walk[k] = at = Math.Min(1.0, Math.Max(0.0, at + (random.NextDouble() - 0.5) * 0.3));
                 paths.Add(walk);
             }
-            int fired = 0, safer = 0, held = 0, old = 0;
+            int fired = 0, safer = 0, held = 0;
             foreach (bool sometimes in new[] { false, true })
                 foreach (double[] h in paths)
                 {
@@ -137,7 +138,7 @@ namespace ResortBatch
                             check(!CannonDayRules.ControlledOn(lost, key) && ((lost.Flags & AvalancheRules.FlagRiskClosed) != 0) == ((bare.Flags & AvalancheRules.FlagRiskClosed) != 0), "AV-K6",
                                   "a shot that did not go off leaves the trail safe, or open where a bare one is closed");
                         }
-                        double pBare = Hurt(bare, false, h[k], hour, key, now), pMine = Hurt(mine, true, h[k], hour, key, now);
+                        double pBare = Hurt(bare, false, h[k], hour, now), pMine = Hurt(mine, true, h[k], hour, now);
                         check(pMine <= pBare, "AV-K6", "at danger " + h[k].ToString("F2") + ", hour " + hour + ", a cannon's trail hurts with the chance " + pMine + ", a bare one with " + pBare);
                         if (!CannonDayRules.ControlledOn(mine, key))
                             held += (AvalancheRules.ReasonOf(mine, now) == HazardReason.None) == (AvalancheRules.ReasonOf(bare, now) == HazardReason.None) ? 0 : 1;
@@ -148,14 +149,12 @@ namespace ResortBatch
                     }
                     safer += hurtMine < hurtBare ? 1 : 0;
                 }
-            for (int d = 50; d <= 100; d++)   // the fault fixture: open all day at a quarter of the hourly chance
-                old += AvalancheCannonRules.SlideShare * HazardWorldRules.DayChance(d / 100.0) > 0.0 ? 1 : 0;
-            check(fired > 1000 && safer > 100 && old == 51, "AV-K6", "the test proves nothing: " + fired + " shots, " + safer + " safer paths, " + old + " dangers of the fault fixture");
+            check(fired > 1000 && safer > 100, "AV-K6", "the test proves nothing: " + fired + " shots, " + safer + " safer paths");
             check(held == 0, "AV-K6", held + " hours in which a cannon's trail is closed and a bare one open, the other way round without a shot, or closed after the first chair with one");
         }
 
-        private static double Hurt(in HazardState s, bool cannon, double h, int hour, int key, uint now) =>
-            HazardWorldRules.DayGate(true, true, true, true, CannonDayRules.SafeToday(false, cannon, s, key), hour, AvalancheRules.ReasonOf(s, now) == HazardReason.None, false, h) == DaySlideGate.Roll
+        private static double Hurt(in HazardState s, bool cannon, double h, int hour, uint now) =>
+            HazardWorldRules.DayGate(true, true, true, true, cannon, hour, AvalancheRules.ReasonOf(s, now) == HazardReason.None, false, h) == DaySlideGate.Roll
                 ? HazardWorldRules.DayChance(h, HazardWorldRules.SkierWeightCap) : 0.0;
     }
 }

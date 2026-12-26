@@ -1354,7 +1354,7 @@ def detail_specs_m():
 TEXPASS_M = None            # None | "v1" (main_m sets it from the args before a part is built)
 IDENTITY_M = None           # None | "shack"
 TEXPASS_CHOICES = ("off", "v1")
-IDENTITY_CHOICES = ("off", "shack")
+IDENTITY_CHOICES = ("off", "shack", "built")
 TP1_ROUGH_PAINT = 0.42
 TP1_ROUGH_HOOD = 0.32
 TP1_GALV_TINT = (2.09, 1.93, 1.76)          # = lift_tower.TEXPASS_MATERIALS v1 FG galv: sRGB 0.70 / 0.715 / 0.73
@@ -1362,6 +1362,7 @@ TP1_CONCRETE = dict(tint=(0.661, 0.625, 0.547), rough=0.76)     # = lift_tower.T
 TP1_HUTCLAD = dict(texture_set="PHWeatheredPlankSiding", metres_per_tile=2.4, metal=0.0)
 TP1_ROLES = {"hood": "paint_metal", "hutclad": "timber"}
 TP1_REKEY = {"shack": {"hut": "hutclad", "house": "hood", "door_house_leaf": "hood"}}
+TP1_REKEY["built"] = __import__("lift_terminal_built").REKEY      # the parts themselves come from lift_terminal_built.rebuild
 # density weights (longest prefix wins) laid over M_DENSITY
 TP1_DENSITY = {
     "pad": 1.0, "houseroof": 1.2, "hutroof": 1.2, "grate_": 0.9, "loaddeck": 1.2, "loadramp": 1.2,
@@ -1406,6 +1407,9 @@ def texpass_materials_m(MS, grey):
         table["hood"] = MS(albedo=grey, metal=0.0, rough=TP1_ROUGH_HOOD, slot=2, recolor_albedo=True,
                            projection="planar")
         table["hutclad"] = MS(**TP1_HUTCLAD)
+    if IDENTITY_M == "built":
+        import lift_terminal_built as BT
+        table.update(BT.materials(MS, sys.modules[__name__], grey))
     return table
 
 
@@ -1428,6 +1432,9 @@ def set_texpass_m(texpass="off", identity="off"):
     if idn and not tp:
         raise SystemExit("--identity needs --texpass v1")
     TEXPASS_M, IDENTITY_M = tp, idn
+    if idn == "built":
+        import lift_terminal_built as BT
+        BT.install(sys.modules[__name__])
 
 
 def texpass_block_m(hook, part_material):
@@ -1469,6 +1476,9 @@ def texpass_detail_specs_m(D):
     }
     if IDENTITY_M == "shack":
         out["hut"] = D()
+    if IDENTITY_M == "built":
+        import lift_terminal_built as BT
+        out.update(BT.details(D))
     return out
 
 
@@ -3774,6 +3784,11 @@ M_SEED = "UVSeed"
 
 def build_station_m(kind):
     parts = build_base_m() if kind == "drive" else build_top_m()
+    if TEXPASS_M and IDENTITY_M == "built":
+        import lift_terminal_built as BT
+        parts = BT.rebuild(sys.modules[__name__], parts, kind)
+        if kind != "drive":
+            BT.close_wheel(sys.modules[__name__], parts)
     names = [o.name for o, _ in parts]
     bad = sorted(n for n in names if "." in n)
     if bad or len(set(names)) != len(names):
@@ -6548,6 +6563,8 @@ def main_m(args):
             t1 = int(round(LOD1_RATIO_M * n0)) - rope_tris
         else:
             fx, t1 = S.lod_fixed(), int(round(LOD1_RATIO_M * n0))
+        import far_shell
+        cs2_asset.lod_close.reset(IDENTITY_M == "built", panes=(win,), protect=M_ENGINE_BASE[kind], far={2: far_shell.fixed_grip})
         lods = cs2_asset.make_lod_chain(t, name, targets=(t1, LOD2_TARGET_M[kind]),
                                         delete_prefixes=(lod1_drop_m(table), lod2_drop_m(table)),
                                         shade_angle=M_SHADE, fixed=fx)   # T62 round 2: WHEEL_LOD

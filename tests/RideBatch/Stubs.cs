@@ -58,6 +58,7 @@ namespace SkiResortMod.Systems
         public int RodeOn;
         public bool Throws;
         public float RiseOf(Entity b) => 100f * b.Index;
+        public void NoteSkierVertical(Entity b, float dayM) { }
         public void NoteRodeOn(Entity b, int count)
         {
             if (Throws)

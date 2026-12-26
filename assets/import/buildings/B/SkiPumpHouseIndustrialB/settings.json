@@ -1,0 +1,22 @@
+{
+  "sharedAssets": {
+    "SkiPumpHouseIndustrialB_BaseColor.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_BaseColor.png",
+    "SkiPumpHouseIndustrialB_Normal.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_Normal.png",
+    "SkiPumpHouseIndustrialB_MaskMap.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_MaskMap.png",
+    "SkiPumpHouseIndustrialB_ControlMask.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_ControlMask.png",
+    "SkiPumpHouseIndustrialB_LOD1_BaseColor.png": "SkiPumpHouseIndustrialB_LOD1_BaseColor.png",
+    "SkiPumpHouseIndustrialB_LOD1_Normal.png": "SkiPumpHouseIndustrialB_LOD1_Normal.png",
+    "SkiPumpHouseIndustrialB_LOD1_MaskMap.png": "SkiPumpHouseIndustrialB_LOD1_MaskMap.png",
+    "SkiPumpHouseIndustrialB_LOD1_ControlMask.png": "SkiPumpHouseIndustrialB_LOD1_ControlMask.png",
+    "SkiPumpHouseIndustrialB_LOD2_BaseColor.png": "SkiPumpHouseIndustrialB_LOD1_BaseColor.png",
+    "SkiPumpHouseIndustrialB_LOD2_Normal.png": "SkiPumpHouseIndustrialB_LOD1_Normal.png",
+    "SkiPumpHouseIndustrialB_LOD2_MaskMap.png": "SkiPumpHouseIndustrialB_LOD1_MaskMap.png",
+    "SkiPumpHouseIndustrialB_LOD2_ControlMask.png": "SkiPumpHouseIndustrialB_LOD1_ControlMask.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

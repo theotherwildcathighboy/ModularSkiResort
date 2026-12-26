@@ -24,7 +24,7 @@ A trail no lift serves counts as backcountry (**40 %** by default). Which trails
    <Icon name="lift-detachable" alt="Detachable lift icon" /> Detachable quad chairlift.
    <Icon name="lift-gondola" alt="Gondola icon" /> Gondola.
    <Icon name="lift-tram" alt="Aerial tram icon" /> Aerial tram.
-2. **First end:** open the lift tool (the **Lift** tile or **Ctrl+Shift+L**). Click the spot for the bottom of the lift, or for the top. The lower end gets the base station.
+2. **First end:** open the lift tool (the **Lift** tile or **Ctrl+Shift+L**). A base station follows the mouse and faces up the slope. Click the spot for the bottom of the lift, or for the top. The station stays there and turns toward the mouse. The lower end gets the base station, so the two stations swap when you go below the first one.
 3. **Second end:** the whole lift follows the mouse: both stations, the towers, its rise, skiers per hour and price. What is wrong is red, and the tooltip says it. Click the spot for the other end.
 4. **Adjust, then build:** press **Enter**. The game checks both stations and the line first. Then all of it is built, or nothing. If something stops the build halfway, the new stations go again and the city gets its money back. The same happens when you take another tool before the lift stands. A wide red band next to a station means that a road or building is in the way there.
 5. **Power:** a road with power at the front of the base station, or a low-voltage line to it.
@@ -70,6 +70,7 @@ The prompt beside the cursor names what the next click does. A line can start at
 | | T-bar | Fixed-grip | Detachable | Gondola | Aerial tram |
 |---|---|---|---|---|---|
 | Steepest slope | 24.2° (45 %) | 38.7° | 42° | 50.2° | 68.2° |
+| Longest lift, along the slope | 1,200 m | 3,000 m | 3,500 m | 6,000 m per section | 6,000 m |
 | Longest span between towers | 50 m | 90 m | 245 m | 245 m | 3,000 m |
 | Steepest rope through one tower | 25° | 38° | 40° | 40° | 55° |
 | Tower starts to lean at a rope slope of | never leans | 12° | 20° | 20° | 30° |
@@ -80,6 +81,8 @@ The prompt beside the cursor names what the next click does. A line can start at
 | Dragged tower snaps to | 2.5 m | 5 m | 5 m | 5 m | 10 m |
 | Closest pin to a station | 12 m | 11.5 m | 11.5 m | 12.6 m | 16 m |
 | Closest pin to another pin | 10 m | 10 m | 10 m | 10 m | 40 m |
+
+A new line stops at the longest length, and the tooltip names it. A longer lift from an older version stays and works as before: you can move its towers and close a gap in its line. Only an open end of it cannot be drawn farther.
 
 Prices, speeds and tower heights: [Lift Types](/reference/lifts/).
 
@@ -120,6 +123,7 @@ Two gondolas can join at a mid station. The cabins run through it, and guests wh
 2. Take a second gondola base station and move it near the front of the lower gondola's top station. It snaps into place, front to front and on one level.
 3. Draw the upper line and place its top station as usual.
 
+- **At an angle:** the upper gondola can turn 30 degrees to the left or right, as seen riding up. Choose it under **Mid station** in the hub's Lifts tab while you hold the station, or rotate the station while it is snapped.
 - **Other way around:** a top station also snaps to the front of a base station. To place a station freely, turn off snapping to existing geometry in the tool options.
 - **Power:** the upper gondola gets its power from the lower one. When the lower one has none, both stop. A power line at the upper base station keeps the upper gondola independent.
 - **Two lifts:** each gondola has its own line, name, upkeep and **Close** button. A storm can stop the upper one alone. The hub's Lifts view shows the two together.
@@ -127,10 +131,8 @@ Two gondolas can join at a mid station. The cabins run through it, and guests wh
 - **Cabin spacing:** both gondolas get the same time between cabins, so one runs a little faster and one a little slower. When the cabins of one are much further apart than those of the other, they turn around instead.
 - **Three gondolas in a row:** the cabins run through the lower mid station and turn around at the upper one.
 - **Way down:** guests can ride down over the mid station. Skiers who end their day there and have their lodge in the valley take the lower gondola down.
-- **Summer:** with a mid station, both gondolas can run for sightseers while no trail is open. They need a lodge near the lower base station, as an aerial tram does. Guests ride to the summit and back.
-- **Open in summer:** this switch is on the lower gondola's card in the Lifts view, with the monthly upkeep of both lifts. It is on for a new mid station. While it is off, or while you closed one of the two lifts, both stand in summer and cost a tenth.
 - **Too steep:** the upper base station cuts a level pad into the hill. When no gondola could leave it, the preview is red.
-- **Older cities:** two gondolas that already stand front to front, on one level and in one line, count as a mid station. Nothing is moved, and they stay closed in summer until you turn on **Open in summer**. Their cabins turn around there as before. Build one of the two stations again, and the cabins run through.
+- **Older cities:** two gondolas that already stand front to front, on one level and in one line, count as a mid station. Nothing is moved. Their cabins turn around there as before. Build one of the two stations again, and the cabins run through.
 
 ## Section Redo
 

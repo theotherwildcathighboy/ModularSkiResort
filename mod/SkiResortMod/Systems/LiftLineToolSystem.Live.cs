@@ -1,6 +1,7 @@
 // The line to the cursor. After the first end is picked, the second end follows the mouse with the real plan: towers, rope, length, rise,
 // price, riders per hour and what is wrong, before the second click. The plan is the one a click there gives (OpenLine), so nothing
-// changes at the click. LiftLivePace says when it is planned again. Where the mouse rests, the game's own preview of the same line stands.
+// changes at the click. LiftLivePace says when it is planned again. The two stations stand as the game's own preview all the time, and
+// where the mouse rests the whole lift does.
 // A mouse over the hub keeps the last plan, so the card there keeps its numbers. A live plan writes no log line.
 
 using Unity.Entities;
@@ -31,14 +32,10 @@ namespace SkiResortMod.Systems
             }
             float now = UnityEngine.Time.unscaledTime;
             float3 at = EndPos(end);
-            if (!(math.distance(at.xz, m_LiveCursor.xz) <= 0.05f))
-            {
-                m_LiveCursor = at;
-                m_LiveStillAt = now;
-            }
+            float still = StillS(at);
             bool same = m_LivePlan && end.Kind == m_Top.Kind && end.Node == m_Top.Node;
             float moved = same ? math.distance(at.xz, EndPos(m_Top).xz) : float.PositiveInfinity;
-            if (LiftLivePace.PlanNow(moved, now - m_LivePlannedAt, m_LivePlanS, now - m_LiveStillAt))
+            if (LiftLivePace.PlanNow(moved, now - m_LivePlannedAt, m_LivePlanS, still))
             {
                 DropLive();
                 m_LivePlannedAt = now;
@@ -59,15 +56,21 @@ namespace SkiResortMod.Systems
                 }
                 if (m_Edit?.Plan == null)
                     DropLive();
+                else
+                    ShowStations();
             }
-            else if (m_LivePlan && !m_Ghost && LiftLivePace.PreviewNow(moved, now - m_LiveStillAt))
+            else if (same && LiftLivePace.FollowNow(moved, now - m_ShownAt))
+            {
+                Follow(end);
+            }
+            else if (m_LivePlan && !m_Ghost && LiftLivePace.PreviewNow(moved, still))
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
+                ClearGhost(null);
                 EmitCourses(true);
                 m_LivePreviews++;
                 m_LiveWorstPreviewS = math.max(m_LiveWorstPreviewS, (float)sw.Elapsed.TotalSeconds);
             }
-            PriceGhost();
         }
 
         /// <summary>One line with the frame cost of the line to the cursor, when it is clicked or dropped.</summary>
@@ -75,10 +78,13 @@ namespace SkiResortMod.Systems
         {
             if (m_LiveCount > 0)
                 Mod.Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "LiftLine [cost]: {0} line to the cursor: {1} plan(s), worst {2:F1} ms at {3:F0} m, mean {4:F1} ms, last {5:F1} ms; {6} preview(s), worst {7:F1} ms",
+                    "LiftLine [cost]: {0} line to the cursor: {1} plan(s), worst {2:F1} ms at {3:F0} m, mean {4:F1} ms, last {5:F1} ms; {6} preview(s), worst {7:F1} ms; " +
+                    "{8} station preview(s), worst {9:F1} ms; mean frame with a new one {10:F1} ms, without {11:F1} ms",
                     m_Type?.Id ?? "?", m_LiveCount, m_LiveWorstS * 1000f, m_LiveWorstM, m_LiveSumS / m_LiveCount * 1000f, m_LivePlanS * 1000f, m_LivePreviews,
-                    m_LiveWorstPreviewS * 1000f));
-            m_LiveCount = m_LivePreviews = 0;
+                    m_LiveWorstPreviewS * 1000f, m_ShownFrames, m_ShownWorstS * 1000f, m_ShownSumS / math.max(1, m_ShownFrames) * 1000f,
+                    m_CalmSumS / math.max(1, m_CalmFrames) * 1000f));
+            m_LiveCount = m_LivePreviews = m_ShownFrames = m_CalmFrames = 0;
+            m_ShownWorstS = m_ShownSumS = m_CalmSumS = 0f;
             m_LiveSumS = m_LiveWorstS = m_LiveWorstM = m_LiveWorstPreviewS = 0f;
         }
 
@@ -103,7 +109,7 @@ namespace SkiResortMod.Systems
                 end = new LineEnd { Kind = LiftLineEndKind.LooseEnd, Node = node, Pos = NodePos(node) };
                 return true;
             }
-            end = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = m_Hit };
+            end = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = m_GroundEnd };
             return true;
         }
 
@@ -136,7 +142,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The game's own preview stands, and with it the game's own price at the cursor.</summary>
-        internal bool GamePreview => m_Ghost;
+        internal bool GamePreview => m_Ghost || m_StationsShown;
 
         /// <summary>A log line of a plan. The line to the cursor plans several times a second and stays silent.</summary>
         private void PlanLog(string line, bool warn = true)

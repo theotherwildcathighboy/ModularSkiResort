@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiPumpRiserB_LOD1_BaseColor.png": "SkiPumpRiserB_BaseColor.png",
+    "SkiPumpRiserB_LOD1_ControlMask.png": "SkiPumpRiserB_ControlMask.png",
+    "SkiPumpRiserB_LOD1_MaskMap.png": "SkiPumpRiserB_MaskMap.png",
+    "SkiPumpRiserB_LOD1_Normal.png": "SkiPumpRiserB_Normal.png",
+    "SkiPumpRiserB_LOD2_BaseColor.png": "SkiPumpRiserB_BaseColor.png",
+    "SkiPumpRiserB_LOD2_ControlMask.png": "SkiPumpRiserB_ControlMask.png",
+    "SkiPumpRiserB_LOD2_MaskMap.png": "SkiPumpRiserB_MaskMap.png",
+    "SkiPumpRiserB_LOD2_Normal.png": "SkiPumpRiserB_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

@@ -367,6 +367,9 @@ namespace SkiResortMod.Systems
         public GradeGuardKind Guard;
         public float2 GuardAt;
         public float2[] Ring;
+        /// <summary>What the profile asks skiers to climb on foot, and the warning's text (empty: none). Never a refusal.</summary>
+        public TrackClimb Climb = TrackClimb.None;
+        public GradeMsg ClimbMsg;
         /// <summary>The quick solve ran (Path and Prof set, or a guard that stops it).</summary>
         public bool Quick;
         /// <summary>The full solve is still out: debounced until DueTicks, then on the worker.</summary>

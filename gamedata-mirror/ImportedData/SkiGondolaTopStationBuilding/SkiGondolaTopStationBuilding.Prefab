@@ -696,7 +696,7 @@
                             "m_Object": $fstrref:"UnityGUID:cfc12fde01d9da24b86ddedd657eaae1",
                             "m_Position": {
                                 "$type": 10,
-                                "x": 4.55,
+                                "x": 4.81,
                                 "y": 2.1,
                                 "z": 7.83
                             },
@@ -895,7 +895,7 @@
             {
                 "$id": 45,
                 "$type": "24|Game.Prefabs.ObjectMeshInfo, Game",
-                "m_Mesh": $fstrref:"CID:32bffa0bc8c70139781f7f2ea4499a65",
+                "m_Mesh": $fstrref:"CID:db2d89d1de4ddf732b78b1ee5f2b8784",
                 "m_Position": {
                     "$type": 10,
                     "x": 0,

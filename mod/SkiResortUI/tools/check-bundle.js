@@ -191,6 +191,7 @@ const PANEL_BINDINGS = new Set([
   "resortStars$",   // the resort stars and what the next one needs
   "seasonGoals$",   // the season goals
   "news$",   // what happened
+  "records$",   // the books of records
   "hiddenHints$",   // the hints the player hid on the Overview
   "mountain$", "mountainMoves$",   // the Overview's painted mountain: C# paints it only while the UI observes it
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
@@ -218,7 +219,7 @@ const PANEL_FILES = new Set([
   "hub/Operations.tsx",
   "hub/ToolCard.tsx",   // the small card while a tool runs
   "hub/SheetNext.tsx",   // in the plan sheet's block, which only the Trails and Lifts views draw
-  "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/MorningRow.tsx", "hub/SeasonNet.tsx", "hub/Mountain.tsx", "hub/ResortStars.tsx", "hub/SeasonGoals.tsx", "hub/SeasonCard.tsx", "hub/NewsView.tsx",   // the first page
+  "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/MorningRow.tsx", "hub/SeasonNet.tsx", "hub/Records.tsx", "hub/Mountain.tsx", "hub/ResortStars.tsx", "hub/SeasonGoals.tsx", "hub/SeasonCard.tsx", "hub/NewsView.tsx",   // the first page
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");
@@ -251,6 +252,7 @@ const ENUM_PAIRS = [
   ["SKI_DAY_EVENT", "Systems/SkiResortDayRules.cs", "SkiDayEventKind"],  // contract 76 (1.1 T342)
   ["LIFT_CLOSED_WHY", "Systems/HubRules.cs", "LiftClosedWhy"],  // contract 88 (T354c)
   ["AVALANCHE_MORNING", "Systems/AvalancheMorningRules.cs", "MorningChoice"],
+  ["SNOW_LOAD", "Systems/SlopeLoadRules.cs", "LoadHold"],
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
   ["BUILDING_KIND", "Systems/BuildingRowRules.cs", "BuildingKind"],  // contract 95 (r30 buildings)
   ["BUILDING_STATE", "Systems/BuildingRowRules.cs", "BuildingState"],  // contract 95

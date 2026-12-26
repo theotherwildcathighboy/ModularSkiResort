@@ -802,6 +802,13 @@ def build(recipe, opts):
     C = load_civic()
     from cs2_bldg import WallRef, WinSpec
     fine = bool(getattr(recipe, "fine_detail", False))
+    built = opts.get("look") == "built"           # lodge.py --look built: the walls of school_built.py
+    door_rows = DOORS
+    if built:
+        import types
+        import school_built as SB
+        names = types.SimpleNamespace(**globals())
+        door_rows = DOORS + (SB.YARD_DOOR,)
     P = []
     gx0, gx1, gy0, gy1 = GF
     ux0, ux1 = UF[0], UF[1]
@@ -860,9 +867,9 @@ def build(recipe, opts):
     # ---- grade band (ground), gaps at the doors ---------------------------------------
     gp = GRADE_PROUD
     gaps_front = sorted((dy - w / 2 - STEP_SIDE, dy + w / 2 + STEP_SIDE)
-                        for _n, s, _x, dy, w, _h in DOORS if s == "+X")
+                        for _n, s, _x, dy, w, _h in door_rows if s == "+X")
     gaps_back = sorted((dy - w / 2 - STEP_SIDE, dy + w / 2 + STEP_SIDE)
-                       for _n, s, _x, dy, w, _h in DOORS if s == "-X")
+                       for _n, s, _x, dy, w, _h in door_rows if s == "-X")
 
     def runs(a0, a1, gaps):
         out, cur = [], a0
@@ -1009,12 +1016,14 @@ def build(recipe, opts):
                       WinSpec(CORRAL_WIN[1] - CORRAL_WIN[0], 1.80, 0.60, lights=3), room="store")
     w6, h6 = WIN6
     uf_front = WallRef("+X", ux1)
-    for k, y in enumerate(UF_FRONT_Y):
+    if built:
+        P += SB.front(names, uf_front) + SB.back(names, WallRef("-X", gx0)) + SB.awning(gx0) + SB.collar(names) + SB.gutters(names)
+    for k, y in enumerate(() if built else UF_FRONT_Y):
         P += K.window_bay(f"uff{k}", uf_front, y - w6 / 2, y + w6 / 2,
                           WinSpec(w6, h6, 4.30, lights=3, rows=2), room="upper")
     back = WallRef("-X", gx0)
     bw, bh, bs, bl, br = BACK_UF_WIN
-    for k, y in enumerate(BACK_Y):
+    for k, y in enumerate(() if built else BACK_Y):
         u = -y
         P += K.window_bay(f"backg{k}", back, u - w6 / 2, u + w6 / 2,
                           WinSpec(w6, h6, 0.90, lights=3, rows=2), room="back")
@@ -1033,14 +1042,16 @@ def build(recipe, opts):
                       room="tower")
     tsouth = WallRef("-Y", ty0)
     P += K.window_bay("tws", tsouth, 1.0, 2.0, WinSpec(1.0, 1.2, 8.6, lights=2), room="tower")
-    for tag, wall, u in (("slits", tsouth, 2.75), ("slitn", WallRef("+Y", ty1), -2.75)):
+    if built:
+        P += SB.slits(names, tsouth, WallRef("+Y", ty1))
+    for tag, wall, u in () if built else (("slits", tsouth, 2.75), ("slitn", WallRef("+Y", ty1), -2.75)):
         P += K.window_bay(tag, wall, u - 0.15, u + 0.15, WinSpec(0.30, 0.90, 4.4, lights=1),
                           room="tower", sill_board=False, head_board=False)
 
     # ---- doors (cs2_kit.door, white) on closed concrete steps --------------------------
     s0, s1, sd = STEP
     step_base = opts.get("step_base") == "v1"       # STEP_BASE_GROUND: steps as engine-base ground parts
-    for nm, side, xw, y, w, hh in DOORS:
+    for nm, side, xw, y, w, hh in door_rows:
         sg = 1.0 if side == "+X" else -1.0
         xs = sorted((xw, xw + sg * sd))
         if step_base:
@@ -1117,6 +1128,12 @@ def build(recipe, opts):
             "ground_prefixes": tuple(recipe.ground_prefixes) + STEP_BASE_GROUND,
             "lod1_extra": tuple(p for p in recipe.lod1_extra if p not in STEP_BASE_GROUND),
             "lod2_extra": tuple(p for p in recipe.lod2_extra if p not in STEP_BASE_GROUND)}
+    if built:
+        replaced = opts.setdefault("recipe_replace", {})
+        replaced["lod1_extra"] = tuple(replaced.get("lod1_extra", recipe.lod1_extra)) + SB.LOD1_GONE
+        replaced["budget"] = SB.budget(recipe.budget)
+        replaced["lod2_extra"] = tuple(replaced.get("lod2_extra", recipe.lod2_extra)) + SB.LOD1_GONE
+        replaced["texpass"] = {**recipe.texpass, "drip_skip": SB.DRIP_SKIP}
     if opts.get("texpass", "off") != "off":     # T278: the v1 emblem on the tower field + the flags (v1_labels)
         opts.setdefault("recipe_replace", {})["labels"] = v1_labels()
     return P

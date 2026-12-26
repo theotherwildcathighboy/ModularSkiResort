@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiDQTopStationI_LOD1_BaseColor.png": "SkiDQTopStationI_BaseColor.png",
+    "SkiDQTopStationI_LOD1_ControlMask.png": "SkiDQTopStationI_ControlMask.png",
+    "SkiDQTopStationI_LOD1_MaskMap.png": "SkiDQTopStationI_MaskMap.png",
+    "SkiDQTopStationI_LOD1_Normal.png": "SkiDQTopStationI_Normal.png",
+    "SkiDQTopStationI_LOD2_BaseColor.png": "SkiDQTopStationI_BaseColor.png",
+    "SkiDQTopStationI_LOD2_ControlMask.png": "SkiDQTopStationI_ControlMask.png",
+    "SkiDQTopStationI_LOD2_MaskMap.png": "SkiDQTopStationI_MaskMap.png",
+    "SkiDQTopStationI_LOD2_Normal.png": "SkiDQTopStationI_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

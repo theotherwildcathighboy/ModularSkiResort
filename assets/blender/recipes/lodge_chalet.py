@@ -305,6 +305,9 @@ def _roof_b(K):
     """Mass B's gable (ridge along Y at x 7.5, 27 deg, plate 6.60): the kit gable_roof
     pieces with the -X eave overhang only north of Mass A's L2 (y >= -6.5)."""
     t, ov, ro, ext = T27, EAVE_OVER, RAKE_OVER, 0.35        # ext = cs2_bldg.RIDGE_EXT
+    sheet = K.RAKE["miter"]         # a bent sheet on slabs cut at the ridge, as on the other roofs of this lodge
+    if sheet:
+        ext = K.RIDGE_GAP
     a_lo, a_hi, a_cut = B_Y0 - ro, B_Y1 + ro, A2_Y1
     r_z = B_RIDGE_Z + ext * t
     tip_w = (B_X0 - ov, L1_TOP - t * ov)                     # (0.80, 5.99)
@@ -312,11 +315,13 @@ def _roof_b(K):
     P = []
     gl = (B_Y0, B_Y1)       # cull kit v2 only (T273): the B0 / B1 gable walls' outer planes, rake undersides -> soffit_
     P += K.roof_slab("BAn", "Y", a_cut, a_hi, tip_w[0], tip_w[1], B_RIDGE_X + ext, r_z,
-                     ROOF_T, wall_line=B_X0, mat="slate", gable_lines=gl)
+                     ROOF_T, wall_line=B_X0, mat="slate", gable_lines=gl,
+                     ridge_x=B_RIDGE_X + ext if sheet else None)
     P += K.roof_slab("BAs", "Y", a_lo, a_cut, B_X0, L1_TOP, B_RIDGE_X + ext, r_z, ROOF_T,
-                     wall_line=None, mat="slate", gable_lines=gl)
+                     wall_line=None, mat="slate", gable_lines=gl, ridge_x=B_RIDGE_X + ext if sheet else None)
     P += K.roof_slab("BB", "Y", a_lo, a_hi, tip_e[0], tip_e[1], B_RIDGE_X - ext, r_z, ROOF_T,
-                     wall_line=B_X1, mat="slate", gable_lines=gl)
+                     wall_line=B_X1, mat="slate", gable_lines=gl,
+                     ridge_x=B_RIDGE_X - ext if sheet else None)
     for nm, a, (ex, ez) in (("BAs0", a_lo - 0.06, (B_X0, L1_TOP)), ("BAn1", a_hi + 0.06, tip_w),
                             ("BB0", a_lo - 0.06, tip_e), ("BB1", a_hi + 0.06, tip_e)):
         P += K.roof_slab(nm, "Y", a - 0.06, a + 0.06, ex, ez - 0.05, B_RIDGE_X, B_RIDGE_Z - 0.02,
@@ -333,7 +338,10 @@ def _roof_b(K):
     zb = cross - 0.03
     zt = max(zb + 0.14, tip + 0.02)
     hw = max(0.225, ext + 0.05)
-    P += K.box_part("ridge_B", (B_RIDGE_X - hw, a_lo, zb), (B_RIDGE_X + hw, a_hi, zt), "galv")
+    if sheet:
+        P += K.ridge_flashing("B", "Y", B_RIDGE_X, B_RIDGE_Z, t, t, ROOF_T, a_lo, a_hi)
+    else:
+        P += K.box_part("ridge_B", (B_RIDGE_X - hw, a_lo, zb), (B_RIDGE_X + hw, a_hi, zt), "galv")
     # shake gable triangles facing -Y / +Y
     P += K.prism_gable("B0", "Y", B_Y0, B_Y0 + 0.3, B_X0, B_X1, L1_TOP, B_RIDGE_Z - 0.02,
                        ridge_at=B_RIDGE_X, mat="timber_shake")
@@ -387,7 +395,7 @@ def _gazebo(K, fine=False):
     P += K.boxes_part("beam_gz", beams, "timber_heavy")
     spec = K.RoofSpec("gable", xs[0], xs[1], ys[0], ys[1], plate, GZ_PITCH, axis="X",
                       overhang=ov, rake_over=ov, thick=0.16, mat="slate")
-    P += K.gable_roof("gz", spec, fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
+    P += K.gable_roof("gz", spec, lap_rake=K.RAKE["miter"], fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
                       walls=False)
     k = 0
     for (x, y) in GZ_POSTS:
@@ -452,7 +460,7 @@ def build_chalet(recipe, opts):
     P += al2
     specA = K.RoofSpec("gable", A2_X0, A_X1, A2_Y0, A2_Y1, L2_TOP, PITCH_DEG, axis="X",
                        overhang=EAVE_OVER, rake_over=RAKE_OVER, thick=ROOF_T, mat="slate")
-    P += K.gable_roof("A", specA, tails=None, snow_guard=1, gutters=True, walls=True,
+    P += K.gable_roof("A", specA, lap_rake=K.RAKE["miter"], tails=None, snow_guard=1, gutters=True, walls=True,
                       wall_mat="timber_shake")
     gzA = L2_TOP - T27 * EAVE_OVER - 0.18
     # close look (2026-10-17): v1's pipes stood at the jettied L2 corner and hung 6.5 m in front of the arcade with
@@ -501,7 +509,7 @@ def build_chalet(recipe, opts):
                   drop=("+Z",))
     specK = K.RoofSpec("gable", KI_X0, KI_X1, KI_Y0, KI_Y1, KI_H, 35.0, axis="Y", overhang=0.40,
                        rake_over=0.30, thick=0.16, mat="slate")
-    P += K.gable_roof("kiosk", specK, fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
+    P += K.gable_roof("kiosk", specK, lap_rake=K.RAKE["miter"], fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
                       walls=True, wall_mat="timber_shake")
     wK = WallRef("-X", KI_X0)
     P += _win(K, "kh", wK, -9.75, 1.2, 0.8, 0.95, "kiosk", lights=1)
@@ -526,7 +534,7 @@ def build_chalet(recipe, opts):
     P += K.beam("porchB", (15.30, -8.42, 3.10), (15.30, -4.58, 3.10), 0.24, 0.24)
     specP = K.RoofSpec("gable", px0, px1, py0, py1, 3.20, 30.0, axis="X", overhang=0.30,
                        rake_over=0.30, thick=0.16, mat="slate")
-    P += K.gable_roof("porchB", specP, fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
+    P += K.gable_roof("porchB", specP, lap_rake=K.RAKE["miter"], fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
                       walls=False)
     rz = 3.20 + math.tan(math.radians(30.0)) * 0.5 * (py1 - py0)
     P += K.prism_gable("porchBf", "X", px1 - 0.30, px1, py0, py1, 3.20, rz - 0.02,
@@ -612,8 +620,14 @@ def build_chalet(recipe, opts):
                                                (A_X1, A2_Y1))]
     P += K.boxes_part("trim_corners", [((x - 0.09, y - 0.09, z0), (x + 0.09, y + 0.09, z1))
                                        for x, y, z0, z1 in cb], "trim")
+    prefixes = PREFIXES
+    if opts.get("look") == "built":                # lodge.py --look built: the walls of lodge_chalet_built.py
+        import types
+        import lodge_chalet_built as CB
+        P = CB.rework(P, types.SimpleNamespace(**globals()), opts)
+        prefixes = PREFIXES + CB.PREFIXES
     # ---- C11 -----------------------------------------------------------------------------------------
-    bad = sorted(o.name for o, _m in P if not o.name.startswith(PREFIXES + K.KIT2_PARTS))  # + window kit v2
+    bad = sorted(o.name for o, _m in P if not o.name.startswith(prefixes + K.KIT2_PARTS))  # + window kit v2
     if bad:
         raise RuntimeError(f"L3: parts outside the prefix table: {bad[:8]}")
     return P

@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
             public bool CatTrack;         // the tool is in Cat track mode
             public bool SkiWay;           // Cat track mode's Dig only check (off at each load)
             public bool EvenSlope;        // Cat track mode: one straight ramp (the option CatTrackGradeConstant, saved)
+            public bool SmoothRolls;      // Cat track mode: never uphill (the option CatTrackSmoothRolls, saved); never on with EvenSlope
             public bool TrackGuns;        // a new cat track gets snowmaking (on at each load)
             public bool Snap;             // the tool snaps to lift stations and built trails (on at start)
             public int GunTrails, Drawn;  // the pending trails that get snow guns, of how many
@@ -72,6 +73,8 @@ namespace SkiResortMod.Systems
                 writer.Write(SkiWay);
                 writer.PropertyName("evenSlope");
                 writer.Write(EvenSlope);
+                writer.PropertyName("smoothRolls");
+                writer.Write(SmoothRolls);
                 writer.PropertyName("trackGuns");
                 writer.Write(TrackGuns);
                 writer.PropertyName("snap");
@@ -105,7 +108,7 @@ namespace SkiResortMod.Systems
                 Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
                 ParkPick == o.ParkPick && Signs == o.Signs && ParkTrail == o.ParkTrail &&
                 ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock && CatTrack == o.CatTrack &&
-                SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && TrackGuns == o.TrackGuns && Snap == o.Snap &&
+                SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && SmoothRolls == o.SmoothRolls && TrackGuns == o.TrackGuns && Snap == o.Snap &&
                 GunTrails == o.GunTrails && Drawn == o.Drawn && GunsHa == o.GunsHa && FeedHa == o.FeedHa && FeedC == o.FeedC && FeedOff == o.FeedOff &&
                 Direct == o.Direct && Picked == o.Picked && PickedName == o.PickedName && PickedKind == o.PickedKind && Op == o.Op;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
@@ -223,6 +226,7 @@ namespace SkiResortMod.Systems
                 CatTrack = m_DrawCatTrack,
                 SkiWay = TrailTool?.SkiWay ?? false,
                 EvenSlope = Mod.Settings?.CatTrackGradeConstant ?? false,
+                SmoothRolls = (Mod.Settings?.CatTrackSmoothRolls ?? false) && !Mod.Settings.CatTrackGradeConstant,
                 TrackGuns = TrailTool?.CatGuns ?? true,
                 Snap = m_DrawSnap,
                 GunTrails = active ? m_TrailTool.GunsPieces : 0,
@@ -240,7 +244,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
-        /// and "ground" (a TrailGround of new trails; both switch the open tool's mode), "evenSlope" (a graded road's Even slope check, saved), "trackGuns"
+        /// and "ground" (a TrailGround of new trails; both switch the open tool's mode), "evenSlope" and "smoothRolls" (a graded road's checks, saved; one turns the other off), "trackGuns"
         /// (snowmaking on new graded roads), "snap" (the tool's snapping), "park" (1 = the picked trail's park features; 0 = back to it),
         /// "direct" (build on release), "create" / "cancel" (the pending trail; the value is ignored), "op" (a TrailOp on the picked trail,
         /// the same again = off) and "deletePicked".</summary>
@@ -317,12 +321,18 @@ namespace SkiResortMod.Systems
                     }
                     break;
                 }
-                case "evenSlope":   // a graded road's Even slope check: the hidden option, so it stays for the next game (UpdateGrade re-solves the pieces)
+                case "evenSlope":   // a graded road's checks: hidden options, so they stay for the next game (UpdateGrade re-solves the pieces)
+                case "smoothRolls":
                 {
                     var settings = Mod.Settings;
-                    if (settings != null && settings.CatTrackGradeConstant != on)
+                    if (settings == null)
+                        break;
+                    bool even = key == "evenSlope" ? on : settings.CatTrackGradeConstant && !on;
+                    bool smooth = key == "smoothRolls" ? on : settings.CatTrackSmoothRolls && !on;
+                    if (settings.CatTrackGradeConstant != even || settings.CatTrackSmoothRolls != smooth)
                     {
-                        settings.CatTrackGradeConstant = on;
+                        settings.CatTrackGradeConstant = even;
+                        settings.CatTrackSmoothRolls = smooth;
                         settings.ApplyAndSave();
                     }
                     break;
@@ -380,7 +390,7 @@ namespace SkiResortMod.Systems
             }
             ApplyDrawToTool();
             Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {TrailTool?.GunsOn}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
-                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {TrailTool?.CatGuns}, snapping {m_DrawSnap} ({source})");
+                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, smooth rolls {Mod.Settings?.CatTrackSmoothRolls ?? false}, track guns {TrailTool?.CatGuns}, snapping {m_DrawSnap} ({source})");
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
         }

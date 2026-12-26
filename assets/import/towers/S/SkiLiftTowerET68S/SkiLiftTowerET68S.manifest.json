@@ -1,0 +1,683 @@
+{
+  "name": "SkiLiftTowerET68S",
+  "written_utc": "2026-12-26T13:21:21Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiLiftTowerET68S.fbx": {
+      "bytes": 235356,
+      "sha1": "f6cfcdbabb1d4cb258a3ea7c21363c335b269967"
+    },
+    "SkiLiftTowerET68S_BaseColor.png": {
+      "bytes": 962679,
+      "sha1": "be27357e02f757599947e7a9a3b3ae0f786cc16c"
+    },
+    "SkiLiftTowerET68S_ControlMask.png": {
+      "bytes": 35818,
+      "sha1": "7ef5c8f253891c32d2f7ba632e933bc2eb9a62bd"
+    },
+    "SkiLiftTowerET68S_LOD1.fbx": {
+      "bytes": 117996,
+      "sha1": "777dc7bb21633ac4e2537053ca6602240c63a4ef"
+    },
+    "SkiLiftTowerET68S_LOD2.fbx": {
+      "bytes": 40828,
+      "sha1": "50b178377ba4dc1f6ab70ff340456b64c12c48d3"
+    },
+    "SkiLiftTowerET68S_MaskMap.png": {
+      "bytes": 477240,
+      "sha1": "79d4b24f8a361279006f25d6c9dd0784a2c3b2c8"
+    },
+    "SkiLiftTowerET68S_Normal.png": {
+      "bytes": 315191,
+      "sha1": "fe4c66437615695be331f0cb847df311f5a20fd4"
+    },
+    "settings.json": {
+      "bytes": 735,
+      "sha1": "5a53817475053a70eaf62aef1f0d02025f14848a"
+    }
+  },
+  "shading": {
+    "SkiLiftTowerET68S.fbx": 0.094,
+    "SkiLiftTowerET68S_LOD1.fbx": 0.4431,
+    "SkiLiftTowerET68S_LOD2.fbx": 0.4863
+  },
+  "generator": "lift_tower.py@9669d3b04",
+  "args": {
+    "variant": "ET68",
+    "out": "assets/import/towers/S",
+    "letter": "S",
+    "name": null,
+    "head": null,
+    "kagelok": "%USERPROFILE%/Documents/ClaudeProjects/ModularSkiResort/assets/external/kagelok-chair-lift/source/Sketchfab_2017_09_02_17_41_10.blend",
+    "preview": null,
+    "ab": null,
+    "review": null,
+    "export": true,
+    "finish": true,
+    "lods": true,
+    "no_validate": false,
+    "atlas": 1024,
+    "ao_samples": 48,
+    "weather": "on",
+    "weather_i": null,
+    "weather_probe": false,
+    "rope_on_crown": false,
+    "wheel_dress": null,
+    "wheels": "v2",
+    "skinned": false,
+    "hosted_lane": null,
+    "skin_views": null,
+    "texpass": "v1",
+    "look": "built",
+    "tipsign": false,
+    "gd_sheaves": null
+  },
+  "spec": "towers-v2 + skeptic",
+  "variant": "ET68",
+  "family": "FG",
+  "role": "terminal",
+  "kind": "support",
+  "head": "yan",
+  "derived_from": null,
+  "tris": {
+    "0": 3092,
+    "1": 1324,
+    "2": 380
+  },
+  "lod_drift_top_m": {
+    "1": 0.0,
+    "2": 0.0
+  },
+  "parts": 126,
+  "axle": 5.84,
+  "gauge": 3.6,
+  "h_top": 1.974,
+  "bounds_m": {
+    "min_z": -4.0,
+    "max_z": 7.814000129699707,
+    "lateral": 1.909999966621399,
+    "travel": 0.9700000882148743
+  },
+  "top_anchor_y": 7.814,
+  "pier": 4.0,
+  "comm_lv_y": null,
+  "atlas": 1024,
+  "ao_samples": 48,
+  "pack_margin_px": 6,
+  "sheave_profile": "lite (lift_tower.lite_sheave, 6 x segs tris)",
+  "wheels": {
+    "generation": "v2 (T62 round 3: cs2_sheaves.wheel, 16 segments, groove, seen hub bosses)",
+    "builder": "cs2_sheaves.wheel",
+    "r": 0.2,
+    "w": 0.13,
+    "segs": 16,
+    "profile": {
+      "groove": 0.18,
+      "groove_min": 0.02,
+      "chamfer": 0.0,
+      "boss_r": 0.45,
+      "boss_top": 0.35,
+      "boss_h": 0.1,
+      "boss_segs": 8,
+      "root_segs": 8
+    },
+    "tris_per_wheel_max": 120,
+    "discs": "n-gon",
+    "groove": "V (max(0.02, 0.18 r))",
+    "hub_boss": "seen faces only",
+    "material": "wheelsteel",
+    "lod": {
+      "1": "flat band on the crest rings + 2 n-gon discs (no boss)",
+      "2": "no wheel"
+    }
+  },
+  "sheaves_per_side": 4,
+  "train_sag_m": 0.0,
+  "density_worst": [
+    {
+      "part": "rail_catwalk_knee",
+      "source_px_per_m": 6947.8,
+      "shipped_px_per_m": 67.5
+    },
+    {
+      "part": "rail_catwalk_top",
+      "source_px_per_m": 6947.8,
+      "shipped_px_per_m": 67.5
+    },
+    {
+      "part": "pier",
+      "source_px_per_m": 1024.0,
+      "shipped_px_per_m": 16.9
+    },
+    {
+      "part": "arrest_0",
+      "source_px_per_m": 1024.0,
+      "shipped_px_per_m": 33.7
+    },
+    {
+      "part": "conduit_0",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 50.6
+    },
+    {
+      "part": "ladder_rung_1",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 50.6
+    },
+    {
+      "part": "ladder_rung_2",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 50.6
+    },
+    {
+      "part": "ladder_rung_4",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 50.6
+    }
+  ],
+  "lod_switch_m": {
+    "csum": 17.574000239372253,
+    "bias": 0.3726149395321237,
+    "distances": [
+      53.05285379635823,
+      81.07454131865242,
+      151.33406385108094
+    ],
+    "switch": {
+      "1": 81.07454131865242,
+      "2": 151.33406385108094
+    },
+    "cull": 2950.0453709003236
+  },
+  "ingest": null,
+  "bake": {
+    "A": 1024,
+    "margin_px": 6,
+    "ao": "self",
+    "uncovered_texels": 599079
+  },
+  "prefab_notes": {
+    "size_y": "ObjectUtils.GetSize y = bounds.max.y (1.6.0f1 ObjectUtils.cs:51-58)",
+    "switch_points": "FG 8/3, 20/3, 32/3; DQ 4/3, 10/3, 16/3 m (M10; Revision 1: FG20 / DQ16 add the last point)",
+    "leg_size_y": "StandingObject.m_LegSize.y = leg zone above the origin (ObjectInitializeSystem.cs:1293); pick it on purpose (FG/ET use the mast height)"
+  },
+  "texpass": {
+    "version": "v1",
+    "materials": {
+      "galv": {
+        "tint": [
+          2.09,
+          1.93,
+          1.76
+        ]
+      },
+      "paint": {
+        "rough": 0.42
+      }
+    },
+    "uv": "flag-off pack (pixels only)",
+    "tris_added": 0,
+    "textures_added_mb": 0.0
+  },
+  "detail_pass_1": {
+    "relief": {
+      "drawn": {
+        "edge_round": 97,
+        "marks:band": 32,
+        "bolts": 178,
+        "grate": 2
+      },
+      "skipped": {}
+    },
+    "tone": {
+      "drawn": {
+        "mottle": 1039,
+        "chalk": 91
+      },
+      "skipped": {}
+    },
+    "tone_gate": {
+      "material": {
+        "galv": {
+          "texels": 97171,
+          "s0": 0.0177,
+          "s1": 0.0294,
+          "want": 0.0264,
+          "delivered": 1.001,
+          "ok": true
+        },
+        "paint": {
+          "texels": 157675,
+          "s0": 0.0104,
+          "s1": 0.0334,
+          "want": 0.023,
+          "delivered": 1.354,
+          "ok": true
+        }
+      },
+      "class": {
+        "arrest": {
+          "texels": 663,
+          "s0": 0.0172,
+          "s1": 0.0239,
+          "want": 0.0262,
+          "delivered": 0.711
+        },
+        "bolt_mastbase": {
+          "texels": 673,
+          "s0": 0.0145,
+          "s1": 0.0232,
+          "want": 0.0248,
+          "delivered": 0.773
+        },
+        "conduit": {
+          "texels": 994,
+          "s0": 0.0177,
+          "s1": 0.042,
+          "want": 0.0264,
+          "delivered": 1.63
+        },
+        "crossarm": {
+          "texels": 41442,
+          "s0": 0.0089,
+          "s1": 0.0364,
+          "want": 0.0225,
+          "delivered": 1.51
+        },
+        "cwbrace": {
+          "texels": 474,
+          "s0": 0.0167,
+          "s1": 0.0455,
+          "want": 0.0259,
+          "delivered": 1.81
+        },
+        "flange_armcap": {
+          "texels": 5765,
+          "s0": 0.0107,
+          "s1": 0.0289,
+          "want": 0.0232,
+          "delivered": 1.147
+        },
+        "flange_mastbase": {
+          "texels": 9322,
+          "s0": 0.007,
+          "s1": 0.0286,
+          "want": 0.022,
+          "delivered": 1.185
+        },
+        "grate_catwalk": {
+          "texels": 13795,
+          "s0": 0.0195,
+          "s1": 0.0262,
+          "want": 0.0274,
+          "delivered": 0.751
+        },
+        "grate_catwalk_lip": {
+          "texels": 3708,
+          "s0": 0.0178,
+          "s1": 0.029,
+          "want": 0.0265,
+          "delivered": 0.978
+        },
+        "gusset_arm": {
+          "texels": 1118,
+          "s0": 0.0048,
+          "s1": 0.0517,
+          "want": 0.0215,
+          "delivered": 2.201
+        },
+        "hanger": {
+          "texels": 7857,
+          "s0": 0.0203,
+          "s1": 0.0253,
+          "want": 0.0279,
+          "delivered": 0.648
+        },
+        "insulator": {
+          "texels": 518,
+          "s0": 0.0088,
+          "s1": 0.0277,
+          "want": 0.0225,
+          "delivered": 1.125
+        },
+        "jbox": {
+          "texels": 2094,
+          "s0": 0.015,
+          "s1": 0.0288,
+          "want": 0.025,
+          "delivered": 1.052
+        },
+        "kick_catwalk": {
+          "texels": 2820,
+          "s0": 0.0169,
+          "s1": 0.0267,
+          "want": 0.026,
+          "delivered": 0.883
+        },
+        "ladder_rail": {
+          "texels": 7585,
+          "s0": 0.0182,
+          "s1": 0.0304,
+          "want": 0.0267,
+          "delivered": 1.038
+        },
+        "ladder_rung": {
+          "texels": 2707,
+          "s0": 0.0205,
+          "s1": 0.0296,
+          "want": 0.028,
+          "delivered": 0.913
+        },
+        "ladder_standoff": {
+          "texels": 219,
+          "s0": 0.0135,
+          "s1": 0.0224,
+          "want": 0.0243,
+          "delivered": 0.763
+        },
+        "liftbar": {
+          "texels": 4778,
+          "s0": 0.0106,
+          "s1": 0.0309,
+          "want": 0.0231,
+          "delivered": 1.241
+        },
+        "liftpost": {
+          "texels": 576,
+          "s0": 0.0058,
+          "s1": 0.0302,
+          "want": 0.0217,
+          "delivered": 1.265
+        },
+        "mast": {
+          "texels": 72128,
+          "s0": 0.0114,
+          "s1": 0.0203,
+          "want": 0.0234,
+          "delivered": 0.717
+        },
+        "pivot": {
+          "texels": 1298,
+          "s0": 0.018,
+          "s1": 0.0321,
+          "want": 0.0266,
+          "delivered": 1.135
+        },
+        "post_catwalk": {
+          "texels": 1512,
+          "s0": 0.0174,
+          "s1": 0.0396,
+          "want": 0.0263,
+          "delivered": 1.519
+        },
+        "rail_catwalk_knee": {
+          "texels": 1770,
+          "s0": 0.0159,
+          "s1": 0.0278,
+          "want": 0.0255,
+          "delivered": 0.973
+        },
+        "rail_catwalk_top": {
+          "texels": 1773,
+          "s0": 0.015,
+          "s1": 0.0334,
+          "want": 0.025,
+          "delivered": 1.274
+        },
+        "rocker_main": {
+          "texels": 17211,
+          "s0": 0.0152,
+          "s1": 0.0309,
+          "want": 0.0251,
+          "delivered": 1.148
+        },
+        "rocker_sub": {
+          "texels": 16416,
+          "s0": 0.0143,
+          "s1": 0.0252,
+          "want": 0.0247,
+          "delivered": 0.884
+        },
+        "sheave_arm": {
+          "texels": 8763,
+          "s0": 0.0179,
+          "s1": 0.0271,
+          "want": 0.0265,
+          "delivered": 0.867
+        },
+        "stiff_armend": {
+          "texels": 2254,
+          "s0": 0.0064,
+          "s1": 0.0223,
+          "want": 0.0218,
+          "delivered": 0.913
+        },
+        "tipdeflector": {
+          "texels": 19916,
+          "s0": 0.0098,
+          "s1": 0.0201,
+          "want": 0.0228,
+          "delivered": 0.752
+        },
+        "yoke_pin": {
+          "texels": 4025,
+          "s0": 0.0145,
+          "s1": 0.0229,
+          "want": 0.0248,
+          "delivered": 0.758
+        }
+      }
+    },
+    "tone_gate_ok": true,
+    "plates": [
+      {
+        "px": [
+          64,
+          142
+        ],
+        "ppm": 400.0,
+        "glyph_px": 57,
+        "cap_px": 0.0,
+        "numeral": null,
+        "rect": [
+          465,
+          529,
+          373,
+          515
+        ]
+      },
+      {
+        "px": [
+          64,
+          141
+        ],
+        "ppm": 400.0,
+        "glyph_px": 57,
+        "cap_px": 0.0,
+        "numeral": null,
+        "rect": [
+          489,
+          553,
+          6,
+          147
+        ]
+      }
+    ],
+    "decal_rects": 4,
+    "numeral": null,
+    "subtexel_fill": {
+      "faces": 0,
+      "texels": 0,
+      "by_class": {},
+      "f3b_faces": 0,
+      "f3b_texels": 0,
+      "f3b_by_class": {},
+      "slivers_unfilled": {},
+      "black_after": 0,
+      "black_after_faces": [],
+      "black_after_lods": {
+        "1": 0,
+        "2": 0
+      }
+    },
+    "pad": {
+      "triangle_texels": 11646,
+      "triangle_edge_fractional": 0.431,
+      "band_texels": 5696,
+      "band_yellow": 2436,
+      "band_black": 2414
+    },
+    "weather": {
+      "intensity": 0.3,
+      "slot_wear": "free",
+      "snow": 0.0,
+      "ok": true,
+      "failed": [],
+      "VL1": 0.04164,
+      "VL2": 0.04943,
+      "VL3": -0.0101,
+      "VL4": 0.2742,
+      "dLstar": 1.146,
+      "share_dLstar_gt_2": 0.2129,
+      "G5_ctl_identity": true,
+      "G6_protect_identical": true,
+      "roles": {
+        "paint_steel": 157675,
+        "pad": 102035,
+        "galv": 97171,
+        "masonry": 12329,
+        "none": 55428
+      },
+      "protect_texels": 43044
+    }
+  },
+  "weather": {
+    "A": 1024,
+    "N": 424638,
+    "compose_contact": false,
+    "coverage": {
+      "edge": 0.10529,
+      "grime": 0.46293,
+      "grime_cavity": 0.30952,
+      "grime_door": 0.0,
+      "grime_eave": 0.17349,
+      "grime_ground": 0.07573,
+      "rust": 0.12572,
+      "scuff": 0.10324,
+      "snow": 0.0
+    },
+    "doors": [],
+    "fields_MB": 37.8,
+    "ground": "grade",
+    "guards": {
+      "G1_alpha_kept": true,
+      "G2_msk_GB_kept": true,
+      "G3_worst_full_slot_rel": 0.41856,
+      "G4_worst_floor_gap": 0.0767283,
+      "G5_ctl_identity": true,
+      "G6_protect_identical": true,
+      "G7_range_ok": true
+    },
+    "intensity": 0.3,
+    "name": "SkiLiftTowerET68S",
+    "perceptual": {
+      "mean_Lstar_before": 67.96,
+      "mean_abs_dLstar": 1.146,
+      "p95_abs_dLstar": 4.518,
+      "share_dLstar_gt_2": 0.2129,
+      "texels": 248657,
+      "tinted": false
+    },
+    "protect_texels": 43044,
+    "role_source": {
+      "material": 118,
+      "override": 8
+    },
+    "roles": {
+      "galv": 97171,
+      "masonry": 12329,
+      "none": 55428,
+      "pad": 102035,
+      "paint_steel": 157675
+    },
+    "roles_refined": 0,
+    "seed": 4156140008,
+    "slot_wear": "free",
+    "snow": 0.0,
+    "sources": {
+      "cover_overflow_cells": 153,
+      "doors": 0,
+      "down_faces": 455,
+      "geo_candidates": 4962,
+      "geo_pairs": 707,
+      "lattice_curtain_faces": 0,
+      "lattice_faces": 52,
+      "lattice_skipped": 0,
+      "rust_sources": 94,
+      "traffic_parts": 0
+    },
+    "spec_key": "7ae38c43dc96da69645ad53f990c85f9bf2e5157",
+    "vanilla": {
+      "VL1_all_covered": 0.03921,
+      "VL1_mean_rel_dL": 0.04164,
+      "VL2_share_rel_dL_gt_0.15": 0.04943,
+      "VL3_max_abs_dsmooth": 0.14405,
+      "VL3_mean_dsmooth": -0.0101,
+      "VL4_max": 0.2742,
+      "VL4_parts": [
+        {
+          "floored": false,
+          "part": "mast",
+          "ratio": 0.0559,
+          "role": "paint_steel",
+          "std_L": 0.16035,
+          "texels": 60856
+        },
+        {
+          "floored": false,
+          "part": "crashpad_outer",
+          "ratio": 0.2742,
+          "role": "pad",
+          "std_L": 0.13528,
+          "texels": 56916
+        },
+        {
+          "floored": false,
+          "part": "crossarm",
+          "ratio": 0.073,
+          "role": "paint_steel",
+          "std_L": 0.11576,
+          "texels": 25043
+        },
+        {
+          "floored": false,
+          "part": "crashpad",
+          "ratio": 0.0819,
+          "role": "pad",
+          "std_L": 0.09983,
+          "texels": 13526
+        },
+        {
+          "floored": false,
+          "part": "tipdeflector",
+          "ratio": 0.2069,
+          "role": "paint_steel",
+          "std_L": 0.0745,
+          "texels": 10178
+        }
+      ],
+      "VL5_snow_share": 0.0,
+      "budget": {
+        "VL1": 0.05,
+        "VL2": 0.08,
+        "VL3_abs": 0.3,
+        "VL3_hi": 0.01,
+        "VL3_lo": -0.06,
+        "VL4": 0.5
+      },
+      "failed": [],
+      "ok": true,
+      "visible_texels": 248657
+    }
+  }
+}

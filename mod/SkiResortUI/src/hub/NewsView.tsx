@@ -1,7 +1,7 @@
 /*
  * src/hub/NewsView.tsx - the page behind "News" on the Overview: the hints that are put aside, with the way back, and what happened in the city's
  * ski areas, one fold per ski season. The newest season and every one with a new entry are open, the hints only while there is no news. A row opens
- * the page or the place it is about. An entry is over: what is wrong now stands on the Overview. The entries are saved (C# SkiNewsSystem); names, guests and money come from the hub's own rows, so they equal the pages.
+ * the page or the place it is about, and a record's row has an x (every other kind would be told again or is a fact to keep). An entry is over: what is wrong now stands on the Overview. The entries are saved (C# SkiNewsSystem); names, guests and money come from the hub's own rows, so they equal the pages.
  * Panel file (gate R11): subscribes news$, resorts$, selectedResort$, lifts$, runs$, history$, hiddenHints$.
  */
 import { useEffect, useLayoutEffect, useMemo } from "react";
@@ -18,20 +18,22 @@ import { BackRow } from "./AttractionView";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { Fold } from "./fit";
 import { lastKeyOf, lengthOf, monthOfKey, seasonOf, seasonTotals, sumAreas, yearOfKey } from "./historyRules";
-import { folds$, isFoldOpen, openFold, seasonPick$, toggleFold, view$ } from "./hubState";
+import { folds$, historyToday$, isFoldOpen, openFold, seasonPick$, toggleFold, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
 import { newsFold, newsSeasons, withFreshFolds } from "./newsRules";
 import { lookLayout } from "./overviewRules";
 import type { LookRow } from "./overviewRules";
-import { AssetIcon, Glyph, InfoLine, LocText, PagePart, SignedNum, cx, numArg } from "./parts";
+import { AssetIcon, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg, useUnits } from "./parts";
+import { recordName, recordValue } from "./Records";
+import { ofAvalanches, recordOfNews } from "./recordRules";
 import { STAR_GLYPH } from "./ResortStars";
 import { SeasonName } from "./SeasonLink";
 import { HintRow } from "./WorthALook";
 import type { LookContext } from "./WorthALook";
 import styles from "./hub.module.scss";
 
-interface City { areas: readonly ResortRow[]; lifts: readonly LiftRow[]; runs: readonly RunRow[]; history: readonly HistoryArea[]; selected: Entity; t: Translate }
+interface City { areas: readonly ResortRow[]; lifts: readonly LiftRow[]; runs: readonly RunRow[]; history: readonly HistoryArea[]; selected: Entity; inches: boolean; t: Translate }
 
 /** Opens a page for a ski area of the news. */
 function openFor(c: City, sign: Entity, view: HubView): void {
@@ -81,8 +83,11 @@ function newsParts(n: NewsRow, c: City): Parts {
     }
     case NEWS.Danger:
       return {
-        icon: warn(false), open: seasonPage, title: n.count > 1 ? <LocText entry={HUB_FMT.newsDanger} args={{ N: count }} /> : t(HUB_LOC.newsDangerOne),
-        detail: <LocText entry={HUB_FMT.newsDangerMost} args={{ N: numArg(n.total, Unit.Integer) }} />,
+        icon: warn(false), open: seasonPage,
+        // On a single day the most trails are all the trails, so the title has the number and there is no second line
+        title: n.count > 1 ? <LocText entry={HUB_FMT.newsDanger} args={{ N: count }} />
+          : n.total > 1 ? <LocText entry={HUB_FMT.newsDangerOne} args={{ N: numArg(n.total, Unit.Integer) }} /> : t(HUB_LOC.newsDangerTrail),
+        detail: n.count > 1 ? <LocText entry={HUB_FMT.newsDangerMost} args={{ N: numArg(n.total, Unit.Integer) }} /> : undefined,
       };
     case NEWS.NoPower:
       return {
@@ -90,6 +95,14 @@ function newsParts(n: NewsRow, c: City): Parts {
         title: n.count > 1 ? <LocText entry={HUB_FMT.newsPower} args={{ NAME: liftName, N: count }} /> : <LocText entry={HUB_FMT.newsPowerOne} args={{ NAME: liftName }} />,
         detail: <LocText entry={HUB_FMT.newsPowerMonths} args={{ N: numArg(n.total, Unit.Integer) }} />,
       };
+    case NEWS.Record: {
+      const r = recordOfNews(n), at = lift ? lift.name : trail ? trail.name : "";
+      return {
+        icon: ofAvalanches(r.kind) ? warn(false) : <AssetIcon src="Media/Game/Icons/Trophy.svg" className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsRecord} args={{ NAME: recordName(r.kind, t) }} />,
+        detail: at !== "" ? <>{at}</> : undefined, worth: recordValue(r.kind, r.value, r.extra, c.inches, t),
+        open: here ? () => { if (!isFoldOpen(folds$.value, "history", "records")) toggleFold("history", "records"); historyToday$.update(false); openFor(c, n.sign, "history"); } : undefined,
+      };
+    }
     case NEWS.BuildingsNeeded:
       return {
         icon: <AssetIcon src={BUILD_ITEM_ICON.groomingShed} className={styles.lookIcon} />, open: () => view$.update("buildings"),
@@ -120,6 +133,13 @@ function NewsLine({ n, c }: { n: NewsRow; c: City }): JSX.Element {
   return (
     <div className={cx(styles.lookRow, n.fresh && styles.newsFresh)}>
       {open ? <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookMain }} onSelect={open}>{inner}</Button> : <div className={styles.lookMain}>{inner}</div>}
+      {n.kind !== NEWS.Record ? <div className={styles.lookClose} /> : (
+        <Tip tip={c.t(HUB_LOC.newsClose)}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookClose }} onSelect={() => hubTriggers.closeRecordNews(n.sign, n.key)}>
+            <Glyph src="Media/Glyphs/Close.svg" className={styles.lookCloseGlyph} />
+          </Button>
+        </Tip>
+      )}
     </div>
   );
 }
@@ -128,7 +148,7 @@ function NewsLine({ n, c }: { n: NewsRow; c: City }): JSX.Element {
 export function NewsView({ look }: { look: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; c: LookContext } | null }): JSX.Element {
   const t = useT();
   const news = useValue(news$), history = useValue(history$), hints = useValue(hiddenHints$);
-  const c: City = { areas: useValue(resorts$), lifts: useValue(lifts$), runs: useValue(runs$), history, selected: useValue(selectedResort$), t };
+  const c: City = { areas: useValue(resorts$), lifts: useValue(lifts$), runs: useValue(runs$), history, selected: useValue(selectedResort$), inches: useUnits().depthImperial, t };
   const all = useMemo(() => sumAreas(history), [history]);
   const own = look ? hints.find((x) => x && sameEntity(x.sign, look.c.sign)) ?? null : null;
   const aside = look ? lookLayout(look.rows, own, () => false).hidden : [];

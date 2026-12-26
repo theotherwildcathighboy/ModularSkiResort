@@ -1,0 +1,24 @@
+{
+  "sharedAssets": {
+    "SkiLodgeSwankyBottomResidentialLowQ_BaseColor.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_BaseColor.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_Normal.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_Normal.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_MaskMap.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_MaskMap.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_ControlMask.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_ControlMask.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_Emissive.png": "../SkiSchoolCommercialHighL/SkiSchoolCommercialHighL_Emissive.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD1_BaseColor.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_BaseColor.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD1_Normal.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_Normal.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD1_MaskMap.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_MaskMap.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD1_ControlMask.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_ControlMask.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD2_BaseColor.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_BaseColor.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD2_Normal.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_Normal.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD2_MaskMap.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_MaskMap.png",
+    "SkiLodgeSwankyBottomResidentialLowQ_LOD2_ControlMask.png": "SkiLodgeSwankyBottomResidentialLowQ_LOD1_ControlMask.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}

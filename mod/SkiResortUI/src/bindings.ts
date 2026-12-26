@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 161;
+export const HUB_CONTRACT = 168;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -456,6 +456,8 @@ export interface DrawRun {
   skiWay: boolean;
   /** A graded road's Even slope check: one straight ramp (C# option CatTrackGradeConstant, saved). */
   evenSlope: boolean;
+  /** Its Smooth rolls check: the track never goes uphill (C# option CatTrackSmoothRolls, saved). One of the two turns the other off. */
+  smoothRolls: boolean;
   /** A new cat track gets snowmaking (on at each load). */
   trackGuns: boolean;
   /** The trail tool snaps to lift stations and built trails (on at start, kept for the session). */
@@ -862,6 +864,9 @@ export interface LiftLineState {
   /** the LiftTypeDef.Id the tool uses (fixedGrip, detachable, gondola, tram): the base station's type once a line
    *  starts, else the preset type (a tile or a lift's Edit), else "" (the tool opened by its key, before the first station). "" while off. */
   type: string;
+  /** The angle of the next mid station as seen riding up: left, straight or right. "" = no gondola station on the tool, none in the city that
+   *  could be its other half, or a loose line end in reach, which the station joins. */
+  midStation: string;
 }
 
 /** One top cluster of the Quick runs preview: `label` is a locale key (QUICK_POD[Beginner], QUICK_POD[MidStation], QUICK_CLUSTER). */
@@ -1662,6 +1667,8 @@ export interface RunRow {
   digCost: number;
   /** The trail tool's last undo step changed this trail (undoTrail takes it back). */
   undo: boolean;
+  /** m, the height skiers climb on foot on a trail or cat track (C# TrackClimbRules). 0 = none. */
+  climbM: number;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -2495,7 +2502,7 @@ export interface SeasonGoalsArea {
 }
 
 /** The kinds of news (C# SkiNewsKind, saved: append only). */
-export const NEWS = { SeasonResult: 1, Star: 2, Goals: 3, FirstRide: 4, Avalanche: 5, Danger: 6, NoPower: 7, BuildingsNeeded: 8, TrailsLost: 9 } as const;
+export const NEWS = { SeasonResult: 1, Star: 2, Goals: 3, FirstRide: 4, Avalanche: 5, Danger: 6, NoPower: 7, BuildingsNeeded: 8, TrailsLost: 9, Record: 10 } as const;
 
 /** `news`: what happened and is over, the newest first, at most 30. */
 export interface NewsRow {
@@ -2509,12 +2516,34 @@ export interface NewsRow {
   sign: Entity;
   /** The lift's base station or the trail, Entity.Null = none or gone. */
   subject: Entity;
-  /** Goals reached, skiers injured, days, hours without power or trails lost. */
+  /** Goals reached, skiers injured, days, hours without power, trails lost or the record. */
   count: number;
-  /** Goals: of how many. Danger: the most trails closed on one day. */
+  /** Goals: of how many. Danger: the most trails closed on one day. Record: RecordRow.extra. */
   total: number;
-  /** The season year (SeasonResult, Goals, Danger), the star, or the month key from which the buildings are needed. */
+  /** The season year (SeasonResult, Goals, Danger), the star, the month key from which the buildings are needed, or the season times 32 plus RECORD. */
   key: number;
+}
+
+/** The kinds of records (C# SkiRecordKind, saved: append only). */
+export const RECORD = { BusiestDay: 1, Rides: 2, Line: 3, Vertical: 4, SeasonGuests: 5, SeasonNet: 6, SeasonMonths: 7, Depth: 8, NewSnow: 9, Avalanche: 10, AvalanchesDay: 11,
+  BuildingsLost: 12, NoInjury: 13 } as const;
+
+/** `records`: the best of each kind, per ski area and for the avalanches outside them. */
+export interface RecordRow {
+  /** The ski area, Entity.Null = outside the ski areas. */
+  sign: Entity;
+  /** RECORD. An unknown kind draws nothing. */
+  kind: number;
+  /** Month key of the record. A season's: its last month with guests. */
+  month: number;
+  /** Skiers, rides, people, m, cm, money, months, avalanches or buildings. Avalanche: the size, 1 to 5. */
+  value: number;
+  /** Avalanche: its length in m. NoInjury: the month key from which nobody was injured until now. Else 0. */
+  extra: number;
+  /** The record as it stood before the season of `month`, 0 = none. */
+  before: number;
+  /** The lift, the trail or the place, "" = none or gone. */
+  name: string;
 }
 
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
@@ -2556,6 +2585,33 @@ export interface AvalancheMorning {
   canPay: boolean;
   /** The trail with the highest danger. */
   trail: Entity;
+}
+
+/** SnowLoad.state and the snowLoad trigger's argument (Ordered or Kept). C# LoadHold. Bare = no patrol and no cannon clears the snow. Auto = closed, and blasted before
+ *  the lifts open. Asks = closed, and the player decides. Kept = the player keeps it closed. Ordered = blasted when nobody is in the way.
+ *  Closed = the player closed the trail, so no blast comes. */
+export const SNOW_LOAD = { Bare: 0, Auto: 1, Asks: 2, Kept: 3, Ordered: 4, Closed: 5 } as const;
+
+/** `snowLoads`: one row per trail whose snow load is high: its next slide or blast can be a large avalanche. */
+export interface SnowLoad {
+  trail: Entity;
+  sign: Entity;
+  name: string;
+  /** SNOW_LOAD. */
+  state: number;
+  /** The size of the avalanche, 3 to 5. For Bare the largest that the slope can carry. */
+  size: number;
+  /** What it reaches: buildings that it destroys, roads and tracks that it buries, lifts that it closes, open trails that it buries (0 under size 4). */
+  buildings: number;
+  roads: number;
+  lifts: number;
+  trails: number;
+  /** The names of the first of the buildings. */
+  names: readonly string[];
+  /** What the blast costs, by a cannon or by the patrol, and whether the city has that. */
+  cost: number;
+  cannon: boolean;
+  canPay: boolean;
 }
 
 /** MountainState.state: being painted and none to show yet, shown, none for this area (nothing on the mountain, or the painting failed). */
@@ -2639,8 +2695,10 @@ export const BINDING = {
   resortStars: "resortStars",  // the resort stars and what the next one needs
   seasonGoals: "seasonGoals",  // the season goals and what the last ones bring
   news: "news",  // what happened, saved with the city
+  records: "records",  // the books of records
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
+  snowLoads: "snowLoads",  // the trails with a high snow load, always observed (the launcher's mark)
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
   mountainMoves: "mountainMoves",  // per lift of `mountain`: it moves now
   guide: "guide",  // the opening guide
@@ -2668,6 +2726,7 @@ export const TRIGGER = {
   uiLayout: "uiLayout",
   setPisteMap: "setPisteMap",
   hoverRun: "hoverRun",
+  liftMidStation: "liftMidStation",  // the angle of the next mid station (left, straight, right)
   liftLineToggle: "liftLineToggle",  // the lift-line generator
   quickRunsToggle: "quickRunsToggle",  // the Quick runs tool
   quickRunsSet: "quickRunsSet",
@@ -2737,7 +2796,9 @@ export const TRIGGER = {
   hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
   showHint: "showHint",  // show a hidden hint again (sign, id)
   newsSeen: "newsSeen",  // the News page shows: its entries stop being new when the hub closes
+  closeRecordNews: "closeRecordNews",  // remove a record's news line (sign, the row's key)
   avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
+  snowLoad: "snowLoad",  // the player's choice for a trail with a high snow load (trail, SNOW_LOAD)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
@@ -2807,7 +2868,7 @@ export const FALLBACK = {
   /** Metric, °C, degrees until C# says otherwise. */
   displayUnits: 0,
   history: EMPTY_HISTORY,
-  liftLine: { available: false, active: false, state: "", type: "" } as LiftLineState,
+  liftLine: { available: false, active: false, state: "", type: "", midStation: "" } as LiftLineState,
   quickRuns: EMPTY_QUICK_RUNS,
   /** Off until C# says otherwise (the option's default). */
   slopeOverlay: false,
@@ -2817,7 +2878,7 @@ export const FALLBACK = {
   joinRefused: { trail: NULL_ENTITY, partly: false, ground: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY, top: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0 } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0 } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } as KeyHints,
   buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,
@@ -2838,8 +2899,10 @@ export const FALLBACK = {
   resortStars: [] as readonly ResortStarsArea[],
   seasonGoals: [] as readonly SeasonGoalsArea[],
   news: [] as readonly NewsRow[],
+  records: [] as readonly RecordRow[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   avalancheMornings: [] as readonly AvalancheMorning[],
+  snowLoads: [] as readonly SnowLoad[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
   mountainMoves: [] as readonly boolean[],
   guide: { steps: false, lift: NULL_ENTITY } as OpeningGuide,
@@ -2950,9 +3013,14 @@ export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(G
 export const mountainMoves$: ValueBinding<readonly boolean[]> = bindValue<readonly boolean[]>(GROUP, BINDING.mountainMoves, FALLBACK.mountainMoves);
 /** The news. Panel only. */
 export const news$: ValueBinding<readonly NewsRow[]> = bindValue<readonly NewsRow[]>(GROUP, BINDING.news, FALLBACK.news);
+
+/** The records. Panel only. */
+export const records$: ValueBinding<readonly RecordRow[]> = bindValue<readonly RecordRow[]>(GROUP, BINDING.records, FALLBACK.records);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The avalanche mornings. Always observed: the launcher shows a mark while one waits for a choice. */
 export const avalancheMornings$: ValueBinding<readonly AvalancheMorning[]> = bindValue<readonly AvalancheMorning[]>(GROUP, BINDING.avalancheMornings, FALLBACK.avalancheMornings);
+/** The trails with a high snow load. Always observed: the launcher shows a mark while one waits for a choice. */
+export const snowLoads$: ValueBinding<readonly SnowLoad[]> = bindValue<readonly SnowLoad[]>(GROUP, BINDING.snowLoads, FALLBACK.snowLoads);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 /** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */
@@ -2990,6 +3058,7 @@ export const hubTriggers = {
   /** Tree tool on/off. */
   gladeToggle: (): void => fire(TRIGGER.gladeToggle),
   /** Lift-line generator on / off: C# LiftLineToolSystem.TryActivate("hub") / Deactivate(). */
+  liftMidStation: (way: string): void => fire(TRIGGER.liftMidStation, way),
   liftLineToggle: (): void => fire(TRIGGER.liftLineToggle),
   /** Quick runs tool on / off: C# QuickRunsToolSystem.TryActivate("hub") / Deactivate(). C# refuses (and logs) while the tool is unavailable. */
   quickRunsToggle: (): void => fire(TRIGGER.quickRunsToggle),
@@ -3005,7 +3074,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */
@@ -3084,8 +3153,11 @@ export const hubTriggers = {
   hideHint: (sign: Entity, id: string, count: number): void => fire(TRIGGER.hideHint, wire(sign), id, count),
   showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
   newsSeen: (): void => fire(TRIGGER.newsSeen),
+  closeRecordNews: (sign: Entity, key: number): void => fire(TRIGGER.closeRecordNews, wire(sign), key),
   /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
   avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
+  /** Blast a trail with a high snow load (Ordered) or keep it closed (Kept). C# checks the money and what lies in the way. */
+  snowLoad: (trail: Entity, choice: number): void => fire(TRIGGER.snowLoad, wire(trail), choice),
   /** Close the free season's notice. The save keeps it closed. */
   operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */

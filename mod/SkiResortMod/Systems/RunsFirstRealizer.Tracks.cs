@@ -455,6 +455,7 @@ namespace SkiResortMod.Systems
 
         private void RealizeTrack(Elem e)
         {
+            SmoothTrack(e);
             GradePath path = GradePath.Build(OffEdge(e, EdgeBlockM + TrackHalfWidthM + EdgeNudgeM), SampleM);
             if (path == null)
             {

@@ -476,6 +476,10 @@ TEXPASS = None
 #   - base: no fins; slim galvanized mullions (R147_MULLION: 5 cm wide, 8 cm proud) at the same 1.25 m rhythm, so the
 #     glass reads as one clean wall with the cabins behind it; four more vanilla RoofLight rows over the back of the hall
 #     (R147_ROOFLIGHTS_Z, each on its own ceiling plate + rod) so the lit hall reads from the village side at night
+# --look built (previews, top only; off = byte-identical): the two ramp blocks stand back under a coping slab (LOOK_COPING:
+# slab height, set-back), so they read as poured walls with a cap, not as cubes. Use it with --texpass stone (formwork concrete)
+LOOK = None
+LOOK_COPING = (0.28, 0.12)
 R147 = None
 R147_CAP = {"base": 16100}
 R147_MULLION = {"half_w": 0.025, "x0": 0.02, "x1": 0.10}       # z half width; x from HALL_X - x0 to HALL_X + x1
@@ -1092,6 +1096,22 @@ class Builder:
         o = cs2_kit.add_box(name, size, loc, open_bottom=open_bottom,
                             drop=tuple(_DROP[d] for d in drop))
         return self.add(o, mat)
+
+    def coped_box(self, name, x0, x1, y0, y1, z0, z1, mat, h, b):
+        """One closed solid: a shaft set back by b on all four sides under a slab of height h that is part of it."""
+        bm = bmesh.new()
+
+        def ring(d, y):
+            return [bm.verts.new(P(*p)) for p in ((x0 + d, y, z0 + d), (x1 - d, y, z0 + d), (x1 - d, y, z1 - d), (x0 + d, y, z1 - d))]
+        rings = [ring(b, y0), ring(b, y1 - h), ring(0.0, y1 - h), ring(0.0, y1)]
+        for lo, hi in zip(rings, rings[1:]):
+            for i in range(4):
+                j = (i + 1) % 4
+                bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+        bm.faces.new(tuple(reversed(rings[0])))
+        bm.faces.new(tuple(rings[-1]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return self.add(_mk(name, bm), mat)
 
     def prism(self, name, bot, top, mat, open_bottom=False, open_top=False):
         """Hexahedron from 4 bottom + 4 top prefab points (same winding)."""
@@ -3056,8 +3076,11 @@ def build_top_ramps(k):
         if PLINTH_TOP:
             # revision 3: the pad continues below grade onto the foundation block. It overhangs the block 0.10 on its outer
             # and back faces (the frozen bound), so it keeps a closed underside
-            k.box(f"pad_{tag}", min(s * x0, s * TOP_PAD_X1), max(s * x0, s * TOP_PAD_X1), PLINTH["seat"], yp, p0, p1,
-                  "concrete")
+            lo, hi = min(s * x0, s * TOP_PAD_X1), max(s * x0, s * TOP_PAD_X1)
+            if LOOK:
+                k.coped_box(f"pad_{tag}", lo, hi, PLINTH["seat"], yp, p0, p1, "concrete", *LOOK_COPING)
+            else:
+                k.box(f"pad_{tag}", lo, hi, PLINTH["seat"], yp, p0, p1, "concrete")
         else:
             k.box(f"pad_{tag}", min(s * x0, s * TOP_PAD_X1), max(s * x0, s * TOP_PAD_X1), 0.0, yp, p0, p1, "concrete",
                   open_bottom=True)
@@ -8004,7 +8027,8 @@ def apply_texpass(args):
 
 def apply_polish(args):
     """r147: R147 follows the run's own args (--polish), every run (main / build_checked)."""
-    global R147
+    global R147, LOOK
+    LOOK = getattr(args, "look", "off") == "built" or None
     R147 = getattr(args, "polish", "off") == "r147" or None
     if R147 and TEXPASS:
         LOD0_CAP.update(R147_CAP)               # after apply_texpass (it resets LOD0_CAP)
@@ -8102,6 +8126,8 @@ def parse_args(argv=None):
     ap.add_argument("--polish", default="off", choices=("off", "r147"),
                     help="r147 (previews): base = no glazing fins, slim galvanized mullions, four more hall RoofLight rows; "
                          "the top is unchanged (its shipped open-air gantry); off = byte-identical")
+    ap.add_argument("--look", default="off", choices=("off", "built"),
+                    help="built (previews): the top's ramp blocks get a coping slab; off = byte-identical")
     ap.add_argument("--rooms", default="on", choices=("on", "off"),
                     help="off: no interior rooms (no `_Win`): the cab / annex / ticket / hut panes stay dark glazing on the "
                          "station's glass material; with --hall-glow clerestory the glow panes are an even warm band on the "
@@ -8116,6 +8142,8 @@ def parse_args(argv=None):
         del a.rooms
     if a.polish == "off":                   # the shipped manifests' args stay as they were (readers use getattr)
         del a.polish
+    if a.look == "off":
+        del a.look
     if a.hall_glow == "off":                # r159: the same (shipped manifests keep their args)
         del a.hall_glow
     elif a.role != "base":

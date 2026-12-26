@@ -1,6 +1,6 @@
 // Runs-first realizer: turns a runs-first plan (RunsFirstResult: centerlines, type names, a log) into what the Quick runs tool reads
 // (AutoPlanResult + ResortPlan): outlines the game accepts, the band the game will show, lift rows the lift queue can build. It adds no
-// planning and never moves a line to make it better. It narrows, trims, splits, extends a junction end by a few meters, or drops, and it
+// planning and moves a line only to smooth it (RunsFirstRealizer.Smooth.cs). It smooths, narrows, trims, splits, extends a junction end by a few meters, or drops, and it
 // reports every loss in a RealizeReport.
 // Order: the lattice and the refusal ladder, the lifts, the pistes and graded pistes (the run that goes through a
 // contact first), the cat tracks (each lift's traverse tree as chains, then the graded tracks, then the links), then groups, the
@@ -51,6 +51,8 @@ namespace SkiResortMod.Systems
         // whose closed outline failed a check (they keep the first outline)
         public int PisteEndsClosed, TrackEndsClosed, CloseFailed;
         public int PisteBendSplits;   // piste stretches whose outline crossed itself and went on as the pieces beside the bend (BendSplit)
+        public int LinesSmoothed;   // elements whose line was smoothed or rounded (RunsFirstRealizer.Smooth.cs)
+        public float SmoothHeldM;   // m of cat track that kept the planner's line there (steep, a climb, or blocked ground beside it)
         public int EdgeNudged;   // elements whose line ran under the edge clearance and was moved in to it (RunsFirstRealizer.OffEdge)
         public int RemnantsKept, RemnantsDropped;   // cut pieces under 50 m down: kept (both ends connect), dropped (a free end) (iteration 3, item 3)
         public int PisteReaches;    // piste ends extended after the track pass to reach a related track or piste (iteration 3, item 2)

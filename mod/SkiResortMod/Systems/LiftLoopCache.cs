@@ -585,7 +585,15 @@ namespace SkiResortMod.Systems
         /// <summary>The loop's turn at a mid station, in both forms. Open, the carriers go straight on from the wheel to
         /// <paramref name="seamIn"/> and come back from <paramref name="seamOut"/>. Closed, they round the wheel in the same time, so they slow down in
         /// the station. Null when that would be too slow (LiftLoopSampler.MaxArcEase) or the loop has no turn there. Changes nothing.</summary>
-        internal static SeamTurn MakeSeamTurn(Loop loop, bool atTop, float3 seamIn, float3 seamOut)
+        internal static SeamTurn MakeSeamTurn(Loop loop, bool atTop, float3 seamIn, float3 seamOut) =>
+            MakeSeamTurn(loop, atTop, seamIn, seamOut, null, null);
+
+        /// <summary>The same at a mid station with an angle: straight to the front of the station, then along <paramref name="bendIn"/> to the seam, and
+        /// back along <paramref name="bendOut"/>.</summary>
+        internal static SeamTurn MakeSeamTurn(Loop loop, bool atTop, Bezier4x3 bendIn, Bezier4x3 bendOut) =>
+            MakeSeamTurn(loop, atTop, bendIn.d, bendOut.a, bendIn, bendOut);
+
+        private static SeamTurn MakeSeamTurn(Loop loop, bool atTop, float3 seamIn, float3 seamOut, Bezier4x3? bendIn, Bezier4x3? bendOut)
         {
             if (loop.m_Seam != null || !TryArc(loop, atTop, out int index, out float3 entry, out float3 exit))
                 return null;
@@ -603,9 +611,13 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 closed = turn.ArcS = open;
-                AppendLine(entry, seamIn, turn.Open, ref open);
+                AppendLine(entry, bendIn?.a ?? seamIn, turn.Open, ref open);
+                if (bendIn != null)
+                    AppendCurve(bendIn.Value, turn.Open, ref open);
                 turn.SeamS = open;
-                AppendLine(seamOut, exit, turn.Open, ref open);
+                if (bendOut != null)
+                    AppendCurve(bendOut.Value, turn.Open, ref open);
+                AppendLine(bendOut?.d ?? seamOut, exit, turn.Open, ref open);
                 turn.ArcM = open - closed;
                 seg.m_ArcEase = LiftLoopSampler.ArcEaseOf(turn.ArcM, turn.PlainArcM);
                 if (!(seg.m_ArcEase >= 0f && seg.m_ArcEase <= LiftLoopSampler.MaxArcEase))
@@ -641,14 +653,19 @@ namespace SkiResortMod.Systems
 
         private static void AppendLine(float3 a, float3 b, Loop loop, ref double cum) => AppendLine(a, b, loop.m_Segments, ref cum);
 
-        private static void AppendLine(float3 a, float3 b, List<Segment> into, ref double cum)
+        private static void AppendLine(float3 a, float3 b, List<Segment> into, ref double cum) =>
+            Append(new Bezier4x3(a, math.lerp(a, b, 1f / 3f), math.lerp(a, b, 2f / 3f), b), math.distance(a, b), into, ref cum);
+
+        private static void AppendCurve(Bezier4x3 curve, List<Segment> into, ref double cum) => Append(curve, MathUtils.Length(curve), into, ref cum);
+
+        private static void Append(Bezier4x3 curve, float length, List<Segment> into, ref double cum)
         {
-            float length = math.max(math.distance(a, b), 0.01f);
+            length = math.max(length, 0.01f);
             into.Add(new Segment
             {
                 m_IsArc = false,
                 m_Owner = Entity.Null,
-                m_Bezier = new Bezier4x3(a, math.lerp(a, b, 1f / 3f), math.lerp(a, b, 2f / 3f), b),
+                m_Bezier = curve,
                 m_Reversed = false,
                 m_Length = length,
                 m_CumStart = cum,

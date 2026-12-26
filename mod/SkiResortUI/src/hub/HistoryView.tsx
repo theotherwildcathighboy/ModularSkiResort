@@ -2,7 +2,7 @@
  * src/hub/HistoryView.tsx - the History view: guests and money month by month, by ski season for long ranges.
  * The first page is the Today card (TodayCard) while the area has a day to show. Controls are local values (hubState.ts, nothing sent).
  * Everything comes from the history rows. Snow is never one number: the Attraction strip's hover names depth and run coverage.
- * Hover: one index shared by every chart of the view. One season's report is a page of its own (SeasonView); its row stands above the charts.
+ * Hover: one index shared by every chart of the view. One season's report is a page of its own (SeasonView); its row stands above the charts. The records (Records.tsx) end the page.
  * Panel file (gate R11): subscribes history$ (this view and SeasonView, so C# builds `history` only while one is shown), resorts$, selectedResort$.
  * Engine notes: EngineNotes/HistoryView.tsx.md
  */
@@ -19,14 +19,15 @@ import type { LocEntry, Translate } from "../l10n";
 import { BarChart, HISTORY_COLOR, Legend, LineStrip, plotFor2Labels } from "./HistoryChart";
 import type { ChartBehind, ChartSeries, ChartSlot } from "./HistoryChart";
 import {
-  HISTORY_RANGES, compareOf, effectiveRange, labelStep, linePoints, monthOfKey, netChange, niceMax, pctChange,
+  HISTORY_RANGES, compareOf, effectiveRange, labelStep, lastKeyOf, linePoints, monthOfKey, netChange, niceMax, pctChange,
   rangeEnabled, seasonIsOneYear, setSeasonFirstMonth0, sumAreas, windowOf, yearOfKey, yearOnYear,
 } from "./historyRules";
 import type { HistoryBucket, HistoryRange } from "./historyRules";
-import { historyRange$, historyScope$ } from "./hubState";
+import { historyRange$, historyScope$, historyToday$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
+import { Records } from "./Records";
 import { currentResort, resortEntries } from "./resortData";
 import { SeasonLink } from "./SeasonLink";
 import { TodayCard, useTodayPageBreak } from "./TodayCard";
@@ -144,6 +145,7 @@ export function HistoryView(): JSX.Element {
   const scope = useValue(historyScope$);
   const rangeRaw = useValue(historyRange$);
   const inches = useUnits().depthImperial;   // snow depth in cm or inches (Options > Weather)
+  const dayFirst = useValue(historyToday$);
   const todayBreak = useTodayPageBreak();   // no break after a summer Today card (TodayCard.useTodayPageBreak)
   const [hover, setHover] = useState(-1);
   const cur = currentResort(resortEntries(resorts), selected);
@@ -393,12 +395,12 @@ export function HistoryView(): JSX.Element {
   return (
     <>
       {/* Today on the mountain is the first page (nothing while the area has no day to show), then a page break */}
-      <TodayCard />
-      {todayBreak && <div className={styles.pageBreak} />}
+      {dayFirst && <TodayCard />}
+      {dayFirst && todayBreak && <div className={styles.pageBreak} />}
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
       {/* in summer the row follows the day's events on one page: a line keeps it apart from them */}
-      {!todayBreak && <Divider />}
+      {dayFirst && !todayBreak && <Divider />}
       {signRow && <SeasonLink sign={signRow.sign} t={t} />}
       {scopeRow}
       {rangeRow}
@@ -407,6 +409,7 @@ export function HistoryView(): JSX.Element {
       {moneyBlock}
       {attractionBlock && <PagePart name={t(HUB_LOC.pageHistoryAttraction)} />}
       {attractionBlock}
+      <Records sign={scope === "city" || !signRow ? null : signRow.sign} nowKey={lastKeyOf(area)} inches={inches} t={t} />
     </>
   );
 }

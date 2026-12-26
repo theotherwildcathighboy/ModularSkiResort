@@ -457,8 +457,6 @@ namespace SkiResortMod.Systems
         public static TrailShape TrailOf(AutoRun run, out byte kind, out int flags)
         {
             RunFeatures f = run == null ? RunFeatures.Unknown : RunFeatures.FromKind((int)run.Kind);
-            if (f.IsCatTrack)
-                f = RunFeatures.FromKind((int)run.Kind, false);   // a planner cat track has no snow guns
             kind = PlannerTrailRules.KindOf(f);
             flags = PlannerTrailRules.FlagsOf(kind, f);
             TrailShape s = kind == TrailRules.TrailUnknown || run.PartOf >= 0 ? null : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);

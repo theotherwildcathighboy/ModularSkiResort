@@ -25,7 +25,7 @@ import { AttractionView } from "./AttractionView";
 import { AreaList } from "./AreaList";
 import { HubHeader } from "./HubHeader";
 import { BuildingsView } from "./BuildingsView";
-import { NO_FOCUS, areaListOpen$, cardOff$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, reshapeRun$, runToolSeen, sendHoverRun, syncCardOpen$, toolOn$, useHubConnection, view$ } from "./hubState";
+import { NO_FOCUS, areaListOpen$, cardOff$, focused$, footerShape$, folds$, historyToday$, openFold, problemsOpen$, resetHoverRun, reshapeRun$, runToolSeen, sendHoverRun, syncCardOpen$, toolOn$, useHubConnection, view$ } from "./hubState";
 import { FitContext, Pager, useViewPager } from "./fit";
 import type { HubConnection } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
@@ -100,6 +100,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const runs = useValue(runs$);
   const lifts = useValue(lifts$);
   const view = useValue(view$);
+  const dayFirst = useValue(historyToday$);
   // Old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
   const convert = useValue(convert$);
   const operations = useValue(operations$);
@@ -197,8 +198,8 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };
   // The Today card is the History view's first page (HistoryView); its end is a page break (styles.pageBreak, fit.tsx breakClass)
   const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && !card && view !== "runs" && view !== "lifts",
-    `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
-    [], [], styles.divider, `${view}|${areaKey}|${card ? "card" : ""}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
+    `${view}|${fold}|${areaKey}|${dayFirst ? "day" : ""}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
+    [], [], styles.divider, `${view}|${areaKey}|${card ? "card" : ""}|${dayFirst ? "day" : ""}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
 
   // Plain markup only: an error-boundary fallback must not be able to throw
   const title = t(LOC.title);

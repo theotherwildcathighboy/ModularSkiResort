@@ -1,6 +1,6 @@
 # OverviewPage.tsx: what the first page ranks, compares and leaves out
 
-## Worth a look
+## Notices
 
 `overviewRules.lookRows` makes one list. It takes the problems, the findings of the last ski season, missed grooming and the avalanche danger.
 It also takes the worst fault of each other area. Faults stand first, by severity. Then the hints stand by what they cost. The page shows three rows. The rest is one click away.

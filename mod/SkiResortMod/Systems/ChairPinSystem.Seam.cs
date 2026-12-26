@@ -94,7 +94,8 @@ namespace SkiResortMod.Systems
                 return "it stood in a save from before cabins ran through";
             if (!mid.TryGetStation(pair.Top, out MidStationRules.Station<Entity> top) || !mid.TryGetStation(pair.Base, out MidStationRules.Station<Entity> bas))
                 return "a station is gone";
-            LiftLoopSeam loops = LiftLoopSeam.Make(lower, upper, top.At.Position, top.Def.FrontLocalZ, bas.At.Position, bas.Def.FrontLocalZ, out string why);
+            LiftLoopSeam loops = LiftLoopSeam.Make(lower, upper, top.At.Position, top.Def.FrontLocalZ, bas.At.Position, bas.Def.FrontLocalZ,
+                pair.Bend, math.mul(top.At.Rotation, math.forward()), math.mul(bas.At.Rotation, math.back()), out string why);
             if (loops != null)
                 m_Seams.Add(new Seam { Top = pair.Top, Base = pair.Base, LowerBase = lower.m_BaseStation, Loops = loops });
             return why;
@@ -227,9 +228,9 @@ namespace SkiResortMod.Systems
                     HoldRiders()?.SeamClosed(seam.LowerBase, seam.Base);
                 }
             }
-            if (loops.State != SeamState.Open || lowerHeld || upperHeld)
+            if (loops.State != SeamState.Open || lowerHeld != upperHeld)
                 return;
-            loops.Crossings(timeS, m_CrossedCabins);
+            loops.Crossings(ClockOf(lower, timeS), ClockOf(upper, timeS), m_CrossedCabins);
             for (int i = 0; i < m_CrossedCabins.Count; i++)
             {
                 (int a, int b) = m_CrossedCabins[i];

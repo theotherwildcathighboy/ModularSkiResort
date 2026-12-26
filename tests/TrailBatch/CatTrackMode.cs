@@ -78,7 +78,7 @@ namespace TrailBatch
                   !TrailRules.ReadoutSkiers("REFUSE_SHORT", TrailRules.TrailGroomed), W, "the skiers line: trails that price, never a cat track");
             string tip = CtSrc("TrailTooltipSystem.cs");
             int rate = tip.IndexOf("if (!PlanShows(dragging || drawing))", StringComparison.Ordinal);
-            Check(rate > 0 && rate < tip.IndexOf("AddMouseTooltip(m_Rating);", StringComparison.Ordinal) && tip.Contains("GradeLines(dragging || drawing, readout ? live.Refusal : null);") &&
+            Check(rate > 0 && rate < tip.IndexOf("AddMouseTooltip(m_Rating);", StringComparison.Ordinal) && tip.Contains("GradeLines(dragging || drawing, readout ? live.Refusal : null, readout ? live : null);") &&
                   tip.Contains("TrailRules.ReadoutSkiers(live.Refusal, live.Kind)"), W, "the rating stays off while the plan line shows; the plan follows the same rule");
         }
 

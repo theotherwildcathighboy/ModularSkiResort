@@ -30,6 +30,7 @@
     <Compile Include="PassPlanTests.cs" />
     <Compile Include="CustodyVehicleTests.cs" />
     <Compile Include="LunchSaveTests.cs" />
+    <Compile Include="TrailLoadLayoutTests.cs" />
     <Compile Include="LiftServiceTests.cs" />
     <Compile Include="TrailLayoutTests.cs" />
     <Compile Include="TrailNumberLayoutTests.cs" />
@@ -47,6 +48,12 @@
     <Compile Include="NewsLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNews.cs" Link="SkiNews.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNewsRules.cs" Link="SkiNewsRules.cs" />
+    <Compile Include="RecordLayoutTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRecord.cs" Link="SkiRecord.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRecordRules.cs" Link="SkiRecordRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonGoalRules.cs" Link="SeasonGoalRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ResortStarRules.cs" Link="ResortStarRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SpecialtyRules.cs" Link="SpecialtyRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
     <Compile Include="MapSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMapSlide.cs" Link="SkiMapSlide.cs" />
@@ -55,6 +62,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAvalancheCannon.cs" Link="SkiAvalancheCannon.cs" />
     <Compile Include="TrailSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSlide.cs" Link="SkiTrailSlide.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailLoad.cs" Link="SkiTrailLoad.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGroomingShed.cs" Link="SkiGroomingShed.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPumpHouse.cs" Link="SkiPumpHouse.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSnowOrder.cs" Link="SkiSnowOrder.cs" />

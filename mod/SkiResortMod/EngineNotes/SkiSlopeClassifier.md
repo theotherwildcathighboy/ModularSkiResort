@@ -276,7 +276,7 @@ The difficulty layer applies AFTER the crux (see `FinishBand`). Each constant fo
 
 ## Near SteepestPatchShown
 
-The tooltip's "Steepest patch (avoidable)" line shows only when ALL of these hold. The classifier keeps this display rule, pure and
+The tooltip's "Steepest spot" line shows only when ALL of these hold. The classifier keeps this display rule, pure and
 Entities-free, so the net8 test host can sweep it (SlopeBatch `TooltipLineTests`).
 
 * (a) `Connected`: with a broken Mask the rating is the P90 fallback, not a crux, so no patch can be called "avoidable" relative to it.

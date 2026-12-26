@@ -15,8 +15,8 @@
 //             than its event's MaxWaitHours is dropped; when the day's cap is reached the rest of the queue is dropped. A roll drops the queue.
 //   Season    SeasonOpenState: the area's history (saved) has no ski day this season and this month has none either. Unknown when the
 //             ledger day is partial (a load after 05:15: the month's earlier ski days are not counted) or the history cannot tell.
-//   Record    RecordBar / RecordCrossed: this month's ski days pass 1.1 x the best month in the history (at least RecordMonthsMin months
-//             with ski days, at least RecordMin ski days), seen as a crossing in this session on a whole ledger day.
+//   Record    RecordCrossed: this month's ski days pass the bar over the busiest day in the book of records (SkiRecordRules.Bar), seen as a
+//             crossing in this session on a whole ledger day.
 // Tests: tests/ResortBatch/ChirpRulesTests.cs (CH-*). System, System.Collections.Generic and SkiMoneyRules / SkiResortDayRules only.
 
 using System;
@@ -121,9 +121,6 @@ namespace SkiResortMod.Systems
         public const int PowderPerSeason = 2;
         /// <summary>Powder at or over this (the powder of SkiDaySystem, 0..1) is "deep": the full powder of a big storm.</summary>
         public const double PowderDeepAt = 1.0;
-        /// <summary>Record: at least this many history months with ski days, and at least RecordMin ski days this month.</summary>
-        public const int RecordMonthsMin = 3;
-        public const int RecordMin = 50;
         /// <summary>Queued candidates kept at most (memory bound; the lowest priority goes first).</summary>
         public const int QueueMax = 16;
         /// <summary>CitizenAge (Game.Citizens): Child 0, Teen 1, Adult 2, Elderly 3. A child or a teen is a "kid" (LocalUpKid).</summary>
@@ -368,30 +365,6 @@ namespace SkiResortMod.Systems
             if (unknown || (prevInSeason && !prevSeen && earlier))
                 return SkiSeasonOpenState.Unknown;
             return SkiSeasonOpenState.NotYet;
-        }
-
-        /// <summary>The record bar: this month's ski days must reach it (strictly more than 1.1 x the best month, and at least RecordMin).
-        /// False while the history holds fewer than RecordMonthsMin months with ski days.</summary>
-        public static bool RecordBar(IReadOnlyList<SkiMonthSkiDays> history, out int bar)
-        {
-            bar = int.MaxValue;
-            if (history == null)
-                return false;
-            int best = 0, months = 0;
-            for (int i = 0; i < history.Count; i++)
-            {
-                SkiMonthSkiDays h = history[i];
-                if (h.Gap || h.SkiDays <= 0)
-                    continue;
-                months++;
-                if (h.SkiDays > best)
-                    best = h.SkiDays;
-            }
-            if (months < RecordMonthsMin)
-                return false;
-            long over = (long)best * 11 / 10 + 1;   // the least whole count over 1.1 x best
-            bar = (int)Math.Min(int.MaxValue, Math.Max(RecordMin, over));
-            return true;
         }
 
         /// <summary>A record is a crossing seen in this session: the last pass was under the bar (and known), this pass is at or over it, on

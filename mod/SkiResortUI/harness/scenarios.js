@@ -70,7 +70,7 @@
     { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, number: 0, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false, closed: false },
   ];
   // no loose trail end in the base fixture (Null hosts)
-  for (const r of runs) { r.joinTop = NULL; r.joinBottom = NULL; r.roadCost = r.trailKind === 1 || r.trailKind === 2 ? 1840 : -1; r.digCost = r.roadCost < 0 ? -1 : 0; r.undo = false; }
+  for (const r of runs) { r.joinTop = NULL; r.joinBottom = NULL; r.roadCost = r.trailKind === 1 || r.trailKind === 2 ? 1840 : -1; r.digCost = r.roadCost < 0 ? -1 : 0; r.undo = false; r.climbM = 0; }
   const runLive = [
     { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
     { entity: E(202), openState: 2, openFactor: 1.0, snowPct: 100, snowEstimated: false, valueNow: 1.6, costMonth: 17600, snowDepthCm: 240, gunWhy: 2, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
@@ -527,12 +527,12 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 161, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 168, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
-    liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
+    liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
-    drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 }, hotels, buildingCard: cardOffer,
+    drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 }, hotels, buildingCard: cardOffer,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, hotels: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, skierCard: skierCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null, selectedPanel: null,
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
@@ -555,7 +555,7 @@
       lifts, problems, history, build: buildItems({ built: ["school"] }) }),
     // hubui round 2: the states no other scenario shows: locked build tiles and tools that are not available (tree tool, lift generator).
     "Ash Flat, locked tiles, tools unavailable": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive,
-      lifts, problems, history, glade: Object.assign({}, glade, { available: false }), liftLine: { available: false, active: false, state: "PickBase", type: "" },
+      lifts, problems, history, glade: Object.assign({}, glade, { available: false }), liftLine: { available: false, active: false, state: "PickBase", type: "", midStation: "" },
       build: buildItems({ built: ["school"], locked: ["lodgeGrand", "patrolHQ", "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram"] }) }),
     // r3/sliders (DECISIONS 676): a luxury lodge counted (tolerance 40), so the price tooltip says ticket tolerance is at its maximum.
     "Ash Flat, luxury lodge (price tolerance at its maximum)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, { lodgeBest: "lodgeSummit", priceTolerance: 40 }), live2],
@@ -563,7 +563,7 @@
     // Drawing a trail (contract 70): the Trail tile active, its option rows (Trail, Groomed on, guns On, lights Off) in place of the run panel.
     "Drawing a run, Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive,
       lifts, problems, history, build: buildItems({ active: "runGroomed", built: ["school"] }),
-      drawRun: { active: true, bowl: false, groomed: true, guns: true, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 } }),
+      drawRun: { active: true, bowl: false, groomed: true, guns: true, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 } }),
     // The Quick runs tool open on a preview with the tree filler on: the Runs view draws every Quick runs row instead of the tree rows.
     "Quick runs open, Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive,
       lifts, problems, history, quickRuns: quickPreview, build: buildItems({ built: ["school"] }) }),
@@ -1001,7 +1001,7 @@
   // lifts. Labels and the legend at their longest.
   window.SkiScenarios["Drawing a bowl, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ active: "runGroomed", built: ["school"] }),
-    drawRun: { active: true, bowl: true, groomed: false, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 } });
+    drawRun: { active: true, bowl: true, groomed: false, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 } });
   // 96 x 96 cells (T6b). The codes come from the same math as C# TrailMapRules.Shade (contract 73, wave 4 R1: three lights at 315, 270 and
   // 0 degrees weighted 0.5 / 0.25 / 0.25, a slope term capped at 40 degrees, one 3 x 3 blur, 12 tone steps centered on flat ground, 3
   // elevation bands; one base-36 character per cell), run over a smooth synthetic mountain: a ridge running north-south with a rounded
@@ -1475,7 +1475,7 @@
     S["Ash Flat, no tool on (runs, lifts, problems), terrain parks"] = Object.assign({}, pick, { runs: parkRuns,
       resortLive: [Object.assign({}, pick.resortLive[0], parkLive), pick.resortLive[1]] });
     S["Ash Flat (runs, lifts, problems), park mode"] = ashWith({ runs: parkRuns, build: buildItems({ active: "runGroomed", built: ["school"] }),
-      drawRun: { active: true, bowl: false, groomed: true, guns: false, lights: false, park: true, parkPick: 1, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 } }, parkLive);
+      drawRun: { active: true, bowl: false, groomed: true, guns: false, lights: false, park: true, parkPick: 1, signs: true, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 } }, parkLive);
     const parkMap = Object.assign({}, trailMapOpen, { trails: trailMapOpen.trails.map((t) => Object.assign({}, t,
       { park: t.entity.index === 201 ? 2 : t.entity.index === 202 ? 1 : 0 })) });
     S["Trail map open, Ash Flat (runs, lifts, problems), terrain parks"] = ashWith({ runs: parkRuns, trailMap: parkMap }, parkLive);
@@ -1490,7 +1490,7 @@
     // r25 hubbuild (contract 93): the build dock of each tool. The tool is on, so the build half opens on its family with the dock; the
     // status line carries the key hints (keyHints: the player's own keys). The park mode opens from the picked trail's bar.
     const dr = (o) => Object.assign({ active: true, bowl: false, groomed: true, guns: true, lights: false, park: false, parkPick: 0, signs: true,
-      parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 }, o);
+      parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL, pickedName: "", pickedKind: 0, op: 0 }, o);
     const onTile = (id) => buildItems({ active: id, built: ["school"] });
     S["r25 dock: trail"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}) });
     S["r25 dock: bowl"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ bowl: true, groomed: false, guns: false }) });
@@ -1509,8 +1509,8 @@
     S["r25 dock: cat track, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true }) });
     S["r25 dock: trees"] = ashWith({ build: buildItems({ built: ["school"] }), glade: Object.assign({}, glade, { active: true }) });
     S["r25 dock: planner"] = ashWith({ build: buildItems({ built: ["school"] }), quickRuns: quickPreview });
-    S["r25 dock: lift tool, towers"] = ashWith({ build: onTile("liftGondola"), liftLine: { available: true, active: true, state: "Edit", type: "gondola" } });
-    S["r25 dock: lift tool, base station"] = ashWith({ build: onTile("lift"), liftLine: { available: true, active: true, state: "PickBase", type: "fixedGrip" } });
+    S["r25 dock: lift tool, towers"] = ashWith({ build: onTile("liftGondola"), liftLine: { available: true, active: true, state: "Edit", type: "gondola", midStation: "" } });
+    S["r25 dock: lift tool, base station"] = ashWith({ build: onTile("lift"), liftLine: { available: true, active: true, state: "PickBase", type: "fixedGrip", midStation: "" } });
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
@@ -1543,8 +1543,9 @@
     // base (r31: C# sends liftLine.type, so the Detachable chip is lit and the others are locked), and the trail tool in its bowl mode (the Trail
     // tile is the dock's tile: no Bowl tile). A sign locked by the progression (the area list's New ski area row shows the lock).
     S["r28 dock: gondola top station"] = ashWith({ build: onTile("topStationGondola") });
-    S["r28 dock: lift tool by its key, no type yet"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "PickBase", type: "" } });
-    S["r28 dock: lift tool by its key, line drawn"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "Edit", type: "detachable" } });
+    S["Dock: gondola base station, mid station to the left"] = ashWith({ build: onTile("baseStationGondola"), liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "left" } });
+    S["r28 dock: lift tool by its key, no type yet"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "PickBase", type: "", midStation: "" } });
+    S["r28 dock: lift tool by its key, line drawn"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "Edit", type: "detachable", midStation: "" } });
     S["r28: sign locked"] = ashWith({ build: buildItems({ built: ["school"], locked: ["sign"] }) });
     // contract 113: two sheds and a pump house (short of a groomer and a pump), both kinds switched off, the season a city from an older
     // version gets without them (the notice), and an area without either
@@ -1681,7 +1682,7 @@
       S["Card, trail not started"] = tool({ build: onTile("runGroomed"), drawRun: dr({}) });
       S["Card, trail drawn"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}) });
       S["Card, trail refused"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1, pendingBlock: "REFUSE_HIGHWAY" }), toolFacts: drawn({ why: "REFUSE_HIGHWAY" }) });
-      S["Card, lift line too steep"] = tool({ build: onTile("lift"), liftLine: { available: true, active: true, state: "Edit", type: "fixedGrip" },
+      S["Card, lift line too steep"] = tool({ build: onTile("lift"), liftLine: { available: true, active: true, state: "Edit", type: "fixedGrip", midStation: "" },
         toolFacts: Object.assign({}, NO_FACTS, { lengthM: 540, heightM: 168, towers: 7, cost: 214000, perHour: 1800, why: "PLAN_STEEP" }) });
       S["Card, trail green and long"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({ cost: 41200 }, [8, 12, 16, 10, 4, 3, 9, 14]) });
       S["Card, trail for experts"] = tool({ build: onTile("runGroomed"), drawRun: dr({}), toolFacts: drawn({ about: true, cost: 9300 }, [30, 64, 71, 44, 26]) });
@@ -1709,6 +1710,15 @@
       S["Overview, avalanche morning, quiet"] = day(morn({ quiet: true, danger: 1, newCm: 74, trails: 3, openMin: 540, later: false, blastTrails: 3, cost: 1500 }), Object.assign({}, high, { dangerLevel: 1 }));
       S["Overview, avalanche morning, not today"] = day(morn({ openMin: -2, later: false, trails: 2, blastTrails: 1, cost: 1500 }), high);
       S["Overview, avalanche morning, no patrol"] = day(morn({ choice: 4, openMin: -1, blastMin: -1, cost: 0, canPay: false, later: false }), high);
+      // The snow load: the question, no money, the ordered blast, a kept trail on its card
+      const heavy = (o) => Object.assign({ trail: one.runs[0].entity, sign: SIGN, name: one.runs[0].name, state: 2, size: 4, buildings: 5, roads: 1, lifts: 1, trails: 2, names: ["Ski lodge", "Ski patrol hut", "Kaiserschmarrn-Panoramahütte Hinterwald"], cost: 1500, cannon: false, canPay: true }, o);
+      S["Overview, snow load"] = day({ snowLoads: [heavy({})] }, high);
+      S["Overview, snow load, ordered"] = day({ snowLoads: [heavy({ state: 4, cannon: true, cost: 150 }), heavy({ trail: one.runs[1].entity, name: "Kaiserschmarrn-Panoramaabfahrt Hinterwald", size: 3, buildings: 0, lifts: 0, trails: 0, names: [], canPay: false })] }, high);
+      S["Overview, snow load on three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r) => heavy({ trail: r.entity, name: r.name })) }, high);
+      S["Overview, snow load, no patrol"] = day({ snowLoads: [heavy({ state: 0, size: 5, cost: 0, canPay: false })] });
+      S["Overview, snow load, no patrol, three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r) => heavy({ trail: r.entity, name: r.name, state: 0, size: 5, cost: 0, canPay: false })) }, high);
+      S["Edit, trail with a snow load, no patrol"] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy({ trail: r.entity, name: r.name, state: 0, size: 5 })) });
+      S["Edit, trail with a snow load"] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy({ trail: r.entity, name: r.name, state: 3 })) });
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] });
       const counted = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
       S["Overview, trails closed for danger"] = day({ operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]), problems: [counted(33, 2), counted(26, 2), counted(34, 1)] });
@@ -1823,6 +1833,15 @@
       S["Overview, news, all read"] = day(Object.assign({}, withStars, { news: newsRows.map((n) => Object.assign({}, n, { fresh: false })) }));
       S["Overview, first news"] = day({ news: [entry(4, 0, 0, { fresh: true, sign: NULL, subject: liftAt(0) })] });
       S["Overview, news without a list"] = Object.assign({}, S["Guide, the sign stands"], { news: [entry(2, 14, 1, { sign: S["Guide, the sign stands"].resorts[0].sign }), entry(4, 25, 0, { fresh: true, sign: NULL })] });
+      // The records: a full book beside the avalanches outside the ski areas, a book of a new area, the best of three areas
+      const rec = (kind, back, value, o) => Object.assign({ sign: SIGN, kind, month: newsNow - back, value, extra: 0, before: 0, name: "" }, o);
+      const book = [rec(1, 2, 1240, { before: 1050 }), rec(2, 2, 9870), rec(3, 13, 184, { name: "Silver Fork Express" }), rec(4, 1, 7315), rec(5, 21, 31204, { before: 22010 }), rec(6, 21, 412350), rec(7, 21, 6), rec(8, 1, 212),
+        rec(9, 12, 64), rec(10, 11, 4, { extra: 620, name: "Ash Flat Meadow" }), rec(11, 12, 3), rec(12, 11, 2, { name: "Ash Flat Meadow" }), rec(13, 20, 9, { extra: newsNow - 14 })];
+      const outside = [rec(10, 14, 5, { sign: NULL, extra: 1430, name: "Riverside" }), rec(11, 14, 2, { sign: NULL }), rec(12, 14, 4, { sign: NULL, name: "Riverside" }), rec(77, 14, 4, { sign: NULL })];
+      const brokenNow = [entry(10, 2, thisSeason * 32 + 1, { fresh: true, count: 1240 }), entry(10, 3, thisSeason * 32 + 10, { subject: one.runs[0].entity, count: 4, total: 620 }), entry(10, 4, thisSeason * 32 + 4, { count: 7315 })];
+      S["Overview, records"] = day(Object.assign({}, withStars, { records: book.concat(outside), news: brokenNow.concat(newsRows) }));
+      S["Overview, first records"] = day({ records: [rec(1, 0, 34), rec(2, 0, 120), rec(8, 0, 41)] });
+      S["Overview, records of three areas"] = Object.assign({}, S["Overview, long name with stars"], { records: book.concat(book.filter((r) => r.kind % 2 === 1).map((r) => Object.assign({}, r, { sign: SIGN2, value: r.value + 5 })), outside) });
       S["Overview, news of three areas"] = Object.assign({}, S["Overview, long name with stars"], { news: newsRows.map((n, i) => (n.sign === SIGN && i % 2 ? Object.assign({}, n, { sign: SIGN2 }) : n)) });
       const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
       S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));

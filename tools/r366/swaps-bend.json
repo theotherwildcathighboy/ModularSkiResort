@@ -1,0 +1,7 @@
+{
+  "doc": "Fifth list: the bend of the angled gondola mid station, a new object. Nothing is swapped: its prefab is made after the import.",
+  "swaps": [],
+  "with": [
+    "SkiGondolaMidBend"
+  ]
+}

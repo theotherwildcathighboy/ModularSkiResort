@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiLiftTowerETDQV_LOD1_BaseColor.png": "SkiLiftTowerETDQV_BaseColor.png",
+    "SkiLiftTowerETDQV_LOD1_ControlMask.png": "SkiLiftTowerETDQV_ControlMask.png",
+    "SkiLiftTowerETDQV_LOD1_MaskMap.png": "SkiLiftTowerETDQV_MaskMap.png",
+    "SkiLiftTowerETDQV_LOD1_Normal.png": "SkiLiftTowerETDQV_Normal.png",
+    "SkiLiftTowerETDQV_LOD2_BaseColor.png": "SkiLiftTowerETDQV_BaseColor.png",
+    "SkiLiftTowerETDQV_LOD2_ControlMask.png": "SkiLiftTowerETDQV_ControlMask.png",
+    "SkiLiftTowerETDQV_LOD2_MaskMap.png": "SkiLiftTowerETDQV_MaskMap.png",
+    "SkiLiftTowerETDQV_LOD2_Normal.png": "SkiLiftTowerETDQV_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

@@ -3210,6 +3210,9 @@ def parse_args(argv=None):
                     help="r4/tex, --style tr --split: texture pass (v1 = the family's light zinc on the galvanized quad)")
     ap.add_argument("--bail", choices=("paint", "galv"), default="paint",
                     help="r4/tex variant, needs --texpass v1: galv = the bail on the galvanized quad (BAIL_PARTS)")
+    ap.add_argument("--look", choices=("classic", "built", "bail"), default="classic",
+                    help="built = the second look of the tr body (lift_chair_built.py), bail = the same with a closed loop "
+                         "around the riders. Both need --split --envelope")
     ap.add_argument("--remap-from", default=None,
                     help="--envelope: the shipped split letter folder (default assets/import/chairs/"
                          + SPLIT_LETTER + ")")
@@ -3243,6 +3246,11 @@ def _resolve(args):
             raise ValueError("--envelope needs --split")
         global ENVELOPE
         ENVELOPE = True
+    if getattr(args, "look", "classic") != "classic":
+        if not ENVELOPE or st.key != "tr":
+            raise ValueError("--look built / bail needs --style tr --split --envelope")
+        global LOOK_BUILT, LOOK_BAIL
+        LOOK_BUILT, LOOK_BAIL = True, args.look == "bail"
     if getattr(args, "thin_jaw", None):
         if not ENVELOPE or st.key != "tr":
             raise ValueError("--thin-jaw needs --split --envelope --style tr")
@@ -3548,6 +3556,8 @@ TEXPASS_GALV_TINT = (1.40, 1.35, 1.29)      # on the atlas quad's DISPLAY values
 #                                           sRGB 0.50 / 0.53 / 0.565 -> 0.70 / 0.715 / 0.73 (the towers' linear 2.09 / 1.93 / 1.76)
 BAIL_GALV = False
 BAIL_PARTS = ("tube_stem", "knuckle", "backrail", "backbar_", "armrest_", "armpost_")
+LOOK_BUILT = False                  # --look built (lift_chair_built.py): a preview of the tr body, nothing shipped uses it
+LOOK_BAIL = False                   # --look bail: the same look with a closed loop (a bail) around the riders
 ENVELOPE = False                    # --envelope (split only)
 ENVELOPE_LETTER = "O"
 ENVELOPE_Z = 0.06                   # m: the jaw band about the rope center the wheels may roll over
@@ -3666,6 +3676,14 @@ def check_envelope(obj, key, rope_z, label):
 def split_plan(key):
     """SPLIT_PLAN[key], with the envelope's LOD2 jaw proxy (+10 tris, pin_detail_lod2) when ENVELOPE."""
     plan = SPLIT_PLAN[key]
+    if LOOK_BUILT:
+        import lift_chair_built as CB
+        body = CB.tally(plan["body_tally"], LOOK_BAIL)
+        extra = sum(t for _n, t in body) - sum(t for _n, t in plan["body_tally"])
+        plan = dict(plan, body_tally=body, segs_detail=plan["segs_detail"] + extra, cap_raise=plan["cap_raise"] + extra)
+        if LOOK_BAIL:
+            plan["body_proxy"] = plan["body_proxy"] + CB.BAIL_PROXY
+            plan["pin_detail_lod2"] += sum(t for _n, t in CB.BAIL_PROXY)
     if not ENVELOPE:
         return plan
     gp = list(plan["grip_proxy"])
@@ -3707,6 +3725,9 @@ def tr_split_stem_points(oz, back_top_z, lat=0.0):
 
     Raises unless both fillets can be |VU| / 2 (they meet: |TV| and |UP4| >= |VU|). Rope frame offset by oz. lat
     (ENVELOPE): T and V at lateral y `lat` (outboard of the wheels), U back on the center line."""
+    if LOOK_BAIL:
+        import lift_chair_built as CB
+        return CB.bail_stem(oz + TR_STEM_TOP_DZ, oz + CB.BAIL_V, oz, lat)
     old = stem_points(oz, back_top_z, top_dz=TR_STEM_TOP_DZ)
     (tx, _ty, tz), (bx, _by, bz) = old[0], old[-1]
     vz = oz + TR_SPLIT_STEM["v_z"]
@@ -3777,8 +3798,8 @@ def _tr_split_rebuild(parts):
             _remove_objects([o])
             lat = ENVELOPE_TR["block_y"] if ENVELOPE else 0.0
             o = K.tube_along("tube_stem", tr_split_stem_points(0.0, _tr_back_top(), lat=lat), p.hanger_radius,
-                             segments=8, caps="none", bend_rings=TR_SPLIT_STEM["bend_rings"])
-            if o["rings"] != TR_SPLIT_STEM_RINGS:
+                             segments=8, caps="none", bend_rings=3 if LOOK_BAIL else TR_SPLIT_STEM["bend_rings"])
+            if o["rings"] != TR_SPLIT_STEM_RINGS and not LOOK_BAIL:
                 raise RuntimeError(f"tr split stem: {o['rings']} rings, want {TR_SPLIT_STEM_RINGS}")
             o["relief"] = relief
         out.append((o, q))
@@ -4055,6 +4076,9 @@ def build_split_parts(style, row, hanger_offset=HANGER_OFFSET):
             parts = _dq_envelope(parts, row)
     else:
         parts = _tr_split_rebuild(parts)
+        if LOOK_BUILT:
+            import lift_chair_built as CB
+            parts = CB.rebuild(sys.modules[__name__], CS, parts, LOOK_BAIL)
     bpy.context.view_layer.update()
     old = [(_dup_part(o, f"old_{o.name}"), q) for o, q in parts]
     z_lo, _z_hi = _z_range(parts)
@@ -4152,6 +4176,9 @@ def build_split_parts(style, row, hanger_offset=HANGER_OFFSET):
                   "r_x": J["r_x"], "z_shift": -z_lo, "axis_dir": [round(float(v), 5) for v in d],
                   "knuckle_r": R, "gap_c": c, "cheek_inner": y_in, "cheek_outer": y_out,
                   "cheek_r": rc})
+    if LOOK_BUILT:
+        import lift_chair_built as CB
+        body = [(o, QUAD_GALV if o.name.startswith(CB.GALV) else q) for o, q in body]
     if BAIL_GALV and style.key == "tr":
         body = [(o, QUAD_GALV if o.name.startswith(BAIL_PARTS) else q) for o, q in body]
         grip = [(o, QUAD_GALV if o.name.startswith(BAIL_PARTS) else q) for o, q in grip]
@@ -4280,6 +4307,9 @@ def split_proxy_parts(style, row, joint, body_top, hanger_offset=HANGER_OFFSET):
             grip.insert(1, (jaw, lambda n: ("grip",)))
         body = [(_add_octa("knuckle", (px, py, pz), J["knuckle_r"], body_top), lambda n: ("knuckle",)),
                 (stem, lambda n: ("tube_stem",)), by["seatblock"], by["backblock"]]
+        if LOOK_BAIL:
+            import lift_chair_built as CB
+            body += CB.bail_proxy(sys.modules[__name__], oz)
     else:
         o = DQ_OUTBOARD
         d = dq_datums(row, hanger_offset)
@@ -4491,7 +4521,9 @@ def _main_split(args, st, row, letter):
     body_name, grip_name = split_names(st, letter)
     remap = None
     write_role = {"body": True, "grip": True}
-    if ENVELOPE:
+    if LOOK_BUILT:                          # new parts, so a new atlas; the grip mesh keeps its shipped files
+        write_role["grip"] = False
+    elif ENVELOPE:
         src = os.path.abspath(args.remap_from or os.path.join(HERE, "..", "import", "chairs", SPLIT_LETTER))
         remap = split_shipped_uvs(st, row, ho, src)
         old_body, old_grip = split_names(st, SPLIT_LETTER)
@@ -4615,8 +4647,10 @@ def _main_split(args, st, row, letter):
                 print(f"[split] {name}: remapped onto {ref['name']}'s atlas: {m['contracts']['finish']['C12']}")
                 cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
                 continue
-            os.makedirs(asset_dir, exist_ok=True)
             m["dir"] = asset_dir
+            if not write_role[role]:
+                continue
+            os.makedirs(asset_dir, exist_ok=True)
             work_dir = os.path.join(work_root, name)
             os.makedirs(work_dir, exist_ok=True)
             cs2_asset.make_texture_set_atlas(work_dir, name, quad_sets, quad_size=ATLAS_QUAD_PX,

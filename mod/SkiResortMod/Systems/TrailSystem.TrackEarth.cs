@@ -25,6 +25,8 @@ namespace SkiResortMod.Systems
             public GradeProfile Prof;
             public GradeParams Params;
             public List<EndJoin> Joins;
+            /// <summary>The climb warning of the preview (empty: none).</summary>
+            public GradeMsg Climb;
         }
 
         private TrackBed m_TrackBed;
@@ -42,6 +44,7 @@ namespace SkiResortMod.Systems
         private void TrackEarthOnLoad()
         {
             m_JoinRefusal = default;
+            m_Climbs.Clear();
             m_TrackBed?.ResetGate();
             GradeNotice = GradeMsg.Empty;
             GradeNoticeFrame = -100000;
@@ -51,6 +54,81 @@ namespace SkiResortMod.Systems
         {
             GradeNotice = msg;
             GradeNoticeFrame = UnityEngine.Time.frameCount;
+        }
+
+        // ---- climbs on foot of the built trails and tracks (the hub's trail row)
+
+        private struct ClimbMemo
+        {
+            public TrailShape Shape;
+            public int Terrain, Lifts, Kind, Meters;
+        }
+
+        private readonly Dictionary<Entity, ClimbMemo> m_Climbs = new Dictionary<Entity, ClimbMemo>();
+
+        /// <summary>The climb on foot of a shape on the ground as it is, and its warning.</summary>
+        private TrackClimb ClimbOnGround(TrailShape shape, byte kind, ClimbHelp help, out GradeMsg msg)
+        {
+            GradePath path = GradePath.Build(CatTrackModeRules.PathPoints(shape), new GradeParams().SampleStepM);
+            TrackClimb c = TrackClimbRules.OnGround(path, HeightFunc(), TrackClimbRules.SpeedCap(kind == TrailRules.TrailCatTrack), help.Lifts, out float[] y);
+            msg = TrackClimbRules.Msg(c, path, y, help);
+            return c;
+        }
+
+        private readonly List<float4> m_LiftWays = new List<float4>();
+        private int m_LiftWaysRevision = int.MinValue;
+        private SkiResortHubUISystem m_HubItems;
+
+        /// <summary>Reads m_LiftWays again when a lift changed.</summary>
+        private void RefreshLiftWays()
+        {
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            int revision = m_LiftCensus != null && m_LiftCensus.IsArmed ? m_LiftCensus.Revision : -1;
+            if (revision == m_LiftWaysRevision)
+                return;
+            m_LiftWaysRevision = revision;
+            m_LiftWays.Clear();
+            if (revision >= 0)
+                m_LiftCensus.LiftWays(m_LiftWays);
+        }
+
+        /// <summary>What can carry skiers up a climb now: the finished lifts, and a T-bar when the Lifts tab offers it.</summary>
+        internal ClimbHelp ClimbHelpNow()
+        {
+            RefreshLiftWays();
+            m_HubItems = m_HubItems ?? World.GetExistingSystemManaged<SkiResortHubUISystem>();
+            return new ClimbHelp { Height = GroundY(), Lifts = m_LiftWays, TBar = m_HubItems != null && m_HubItems.OffersLift("tbar") };
+        }
+
+        /// <summary>The climb notice of a build. A build without a climb takes back the one of the build before.</summary>
+        private void SayClimb(GradeMsg climb)
+        {
+            if (!climb.IsEmpty)
+                SayGrade(climb);
+            else if (TrackClimbRules.IsClimb(GradeNotice) && GradeNoticeFrame != UnityEngine.Time.frameCount)
+                SayGrade(GradeMsg.Empty);
+        }
+
+        /// <summary>The height skiers climb on foot on a built trail or cat track (whole meters), 0 = none, or a bowl. The ground is read only
+        /// when the trail, the terrain (TerrainKey) or a lift changed.</summary>
+        internal int ClimbMetersOf(Entity trail)
+        {
+            int i = IndexOf(trail);
+            if (i < 0)
+                return 0;
+            byte kind = Trails()[i].Trail.m_Kind;
+            if (kind != TrailRules.TrailGroomed && kind != TrailRules.TrailNatural && kind != TrailRules.TrailCatTrack)
+                return 0;
+            TrailShape shape = Trails()[i].Shape;
+            int terrain = TerrainKey;
+            RefreshLiftWays();
+            if (m_Climbs.TryGetValue(trail, out ClimbMemo memo) && memo.Terrain == terrain && memo.Lifts == m_LiftWaysRevision && memo.Kind == kind && TrailJoinRules.Same(memo.Shape, shape))
+                return memo.Meters;
+            TrackClimb c = ClimbOnGround(shape, kind, ClimbHelpNow(), out GradeMsg _);
+            memo = new ClimbMemo { Shape = shape, Terrain = terrain, Lifts = m_LiftWaysRevision, Kind = kind, Meters = c.Warn ? DisplayUnits.Whole(c.ClimbM) : 0 };
+            m_Climbs[trail] = memo;
+            return memo.Meters;
         }
 
         // ---- the tool's preview: reads only
@@ -166,8 +244,13 @@ namespace SkiResortMod.Systems
             TracksGraded += written;
             if (written > 0)
                 Notice("BUILT_TRACK", fee);   // no rating: Create rates the ground as it was before the grading
+            GradeMsg climb = GradeMsg.Empty;   // a stroke built on release never showed its plan: the warning comes with the built note
+            for (int k = 0; k < written && climb.IsEmpty; k++)
+                climb = TrackClimbRules.Built(pieces[k].Climb);
             if (failed)
                 SayGrade(GradeMsg.Of("WRITE_FAILED"));
+            else
+                SayClimb(climb);
             string phases = string.Format(System.Globalization.CultureInfo.InvariantCulture, "ms dry pass {0:F1}, writes {1:F1}, trails {2:F1}", dryMs,
                 writeMs - dryMs, trailsMs - writeMs);
             var lines = new System.Text.StringBuilder();
@@ -383,7 +466,7 @@ namespace SkiResortMod.Systems
                 p.MaxGrade = DisplayUnits.CatTrackMaxGrade(s.CatTrackGradeMaxDeg);
                 p.CutRun = math.clamp(s.CatTrackGradeCutRun, 1f, 3f);
                 p.FillRun = math.clamp(s.CatTrackGradeFillRun, 1f, 4f);
-                p.Mode = s.CatTrackGradeConstant ? GradeProfileMode.ConstantGrade : GradeProfileMode.FollowGround;
+                p.Mode = s.CatTrackGradeConstant ? GradeProfileMode.ConstantGrade : s.CatTrackSmoothRolls ? GradeProfileMode.SmoothRolls : GradeProfileMode.FollowGround;
             }
             return p;
         }

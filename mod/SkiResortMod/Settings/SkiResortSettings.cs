@@ -720,6 +720,11 @@ namespace SkiResortMod.Settings
         [SettingsUIHidden]
         public bool CatTrackGradeConstant { get; set; }
 
+        /// <summary>On = the track follows the ground but never goes uphill between its higher and its lower end. Constant grade wins over it.
+        /// The trail dock's Smooth rolls check writes it (setDrawRun "smoothRolls").</summary>
+        [SettingsUIHidden]
+        public bool CatTrackSmoothRolls { get; set; }
+
         /// <summary>The width Cat track mode starts with = the graded flat top = the trail's width, meters (8-32, default 20 =
         /// GradeParams.DefaultTopWidthM; Ctrl + wheel changes it in the mode).
         /// Renamed from CatTrackGradeWidthM (4-16, default 8) so a saved 8 does not survive the new default.</summary>
@@ -868,6 +873,7 @@ namespace SkiResortMod.Settings
             CatTrackGradeCutRun = 1.5f;
             CatTrackGradeFillRun = 2f;
             CatTrackGradeConstant = false;
+            CatTrackSmoothRolls = false;
             QuickRunsEnabled = DefaultQuickRunsEnabled;
             ShowHubButton = true;
             HubAnimations = true;

@@ -740,7 +740,7 @@ namespace SkiResortMod.Systems
             public const string SnowShed24 = "SkiSnowShed24"; // FencePrefab, item snowShed24
             public const string GroomingShed = "SkiGroomingShed"; // BuildingPrefab, item groomingShed
             public const string PumpHouse = "SkiPumpHouse"; // BuildingPrefab, item pumpHouse
-            public const string AvalancheCannon = "SkiAvalancheCannon"; // BuildingPrefab, item avalancheCannon, pending
+            public const string AvalancheCannon = "SkiAvalancheCannon"; // BuildingPrefab, item avalancheCannon
             // NAMES-END
         }
 
@@ -1217,7 +1217,7 @@ namespace SkiResortMod.Systems
                     new OperationsDef(Names.GroomingShed, "groomingShed", buildCost: 60000, upkeep: 1500, expected: true),
                     new OperationsDef(Names.PumpHouse, "pumpHouse", buildCost: 45000, upkeep: 1500, expected: true),
                 };
-                cannon = new OperationsDef(Names.AvalancheCannon, "avalancheCannon", buildCost: AvalancheCannonRules.BuildCost, upkeep: 0, expected: false);
+                cannon = new OperationsDef(Names.AvalancheCannon, "avalancheCannon", buildCost: AvalancheCannonRules.BuildCost, upkeep: 0, expected: true);
 
                 // Sign: SkiResortGate.Prefab:25 PlaceableObject m_ConstructionCost must equal this 12000. LiftBatch CT-12 fails on any
                 // difference. The hub writes one "[items] drift" WARN per load while the two disagree.

@@ -1,14 +1,15 @@
-// Tests for one lift as an order (LiftOrder, LiftActRules, LiftLivePace). Where-tags `lift-act/...`, LA-1..LA-14. Pinned:
+// Tests for one lift as an order (LiftOrder, LiftActRules, LiftLivePace). Where-tags `lift-act/...`, LA-1..LA-17. Pinned:
 // - the price: line and stations, less a station that stands, never below 0, the same sum the planner writes
 // - the station of an open end: the opposite of the other end's station, else the lower end is the base, in either click order
-// - the stations of a drawn line stand with their stubs on its two ends, for every lift type and direction
-// - a failed build in one act leaves nothing it placed, and never takes a station that stood before
+// - the stations of a drawn line stand with their stubs on its two ends. A failed build in one act takes only what it placed
 // - the pace of the line under the cursor: a still mouse plans nothing, a slow plan never takes more than its share
 // - the queue plans a drawn line between the same ends. The ghost leaves out the spans beside stations that are not built, and only those
+// - the first station alone faces up the slope, turns the short way, and holds still for small changes
 // - every reason key of the queue gives the player a sentence about the right part, and the player's towers survive a second drawing
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -16,6 +17,108 @@ namespace LiftBatch
 {
     public static class LiftActTests
     {
+        /// <summary>LA-16: the longest lift of each type, on five kinds of ground: the second end stops where the built line has that length. LA-17: an
+        /// older, longer lift, and a T-bar pulled out to 5 km.</summary>
+        private static void Longest(Func<bool, string, string, bool> check)
+        {
+            const string w = "lift-act/longest";
+            var grounds = new (string Name, Func<float, float> H)[]
+            {
+                ("flat", s => 500f),
+                ("slope", s => 500f + 0.25f * s),
+                ("steep", s => 500f + 0.42f * s),
+                ("rolls", s => 500f + 0.2f * s + 60f * math.sin(s / 330f) + 5f * math.sin(s / 41f)),
+                ("valley", s => 900f - 350f * math.sin(math.min(s, 2400f) / 2400f * math.PI)),
+            };
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                float max = LiftLengthRules.MaxM(type.Id);
+                LiftTowerPlanConstants c = LiftTowerPlanConstants.For(type);
+                check(max == (type.Id == "tbar" ? 1200f : type.Id == "fixedGrip" ? 3000f : type.Id == "detachable" ? 3500f : 6000f), w, $"LA-16 {type.Id}: the table ({max:F0} m)");
+                foreach (var (name, h) in grounds)
+                {
+                    float[] ground = Enumerable.Range(0, 700).Select(i => h(i * LiftLengthRules.StepM)).ToArray();
+                    float at = LiftLengthRules.FitM(ground, 9000f, c.MaxSpanM, max);
+                    check(LiftLengthRules.LineM(ground, at, c.MaxSpanM) <= max && LiftLengthRules.LineM(ground, at + 3f, c.MaxSpanM) > max, w, $"LA-16 {type.Id} on {name}: the end is at the limit ({at:F0} m)");
+                    check(LiftLengthRules.FitM(ground, at - 1f, c.MaxSpanM, max) == at - 1f, w, $"LA-16 {type.Id} on {name}: just under the limit nothing is cut");
+                    check(math.abs(LiftLengthRules.FitM(ground, at + 3f, c.MaxSpanM, max) - at) < 1f, w, $"LA-16 {type.Id} on {name}: just over the limit the end stops at it");
+                    LiftTowerPlan plan = LineOf(type, c, h, at, out _);
+                    float built = plan != null ? LiftLineInput.BuiltLengthM(plan) : float.NaN;
+                    check(built <= max && built > 0.97f * max, w, $"LA-16 {type.Id} on {name}: a lift at the limit is {built:F0} m of {max:F0} m");
+                }
+                for (uint seed = 30; seed <= 41; seed++)   // rough slopes: the number the hub shows (0.1 km or 0.1 mi) never passes the limit's
+                {
+                    var rng = new Unity.Mathematics.Random(seed * 7919u);
+                    float grade = rng.NextFloat(-0.4f, 0.4f), wave = rng.NextFloat(0f, 90f), waveM = rng.NextFloat(150f, 700f), bump = rng.NextFloat(0f, 12f), bumpM = rng.NextFloat(20f, 80f);
+                    Func<float, float> h = s => 3000f + grade * s + wave * math.sin(s / waveM) + bump * math.sin(s / bumpM);
+                    float at = LiftLengthRules.FitM(Enumerable.Range(0, 700).Select(i => h(i * LiftLengthRules.StepM)).ToArray(), 9000f, c.MaxSpanM, max);
+                    LiftTowerPlan plan = LineOf(type, c, h, at, out _);
+                    float built = plan != null ? LiftLineInput.BuiltLengthM(plan) : float.NaN;
+                    check(math.round(built / 100f) <= math.round(max / 100f) && math.round(built / 160.9344f) <= math.round(max / 160.9344f), w, $"LA-16 {type.Id} on rough slope {seed}: {built:F0} m shows more than {max:F0} m");
+                }
+                check(LiftLengthRules.RoomM(type.Id, 8000f, false) == 0f && LiftLengthRules.RoomM(type.Id, 8000f, true) == max, w, $"LA-17 {type.Id}: an older lift of 8 km gets no longer, but its gaps close");
+                check(LiftLengthRules.RoomM(type.Id, 0.75f * max, false) == 0.25f * max, w, $"LA-17 {type.Id}: a line on a built one has what is left");
+                check(LiftLengthRules.PlannedMaxM(type.Id) < max, w, $"LA-16 {type.Id}: the planner stays under the limit");
+            }
+            LiftTypeDef tbar = SkiCatalog.Lifts.First(l => l.Id == "tbar");
+            Func<float, float> hill = s => 500f + 0.3f * s;
+            float cut = LiftLengthRules.FitM(Enumerable.Range(0, 700).Select(i => hill(i * LiftLengthRules.StepM)).ToArray(), 5000f, TBarRules.SpanMaxM, LiftLengthRules.MaxM("tbar"));
+            LiftTowerPlan pulled = LineOf(tbar, LiftTowerPlanConstants.For(tbar), hill, cut, out _);
+            check(cut < 1200f && pulled != null && pulled.LengthM < 1200f && pulled.LineTowers < 40, w, $"LA-17 a T-bar pulled out to 5 km is planned at {cut:F0} m only");
+        }
+
+        private static LiftTowerPlan LineOf(LiftTypeDef type, LiftTowerPlanConstants c, Func<float, float> h, float lengthM, out LiftLineEdit edit) =>
+            LiftLineInput.PlanQueueLine(c, SkiCatalog.StationOf(type.Index, StationRole.Base), SkiCatalog.StationOf(type.Index, StationRole.Top),
+                                        LiftOrder.FromTips("test", type, 0f, new float2(lengthM, 0f), 0L).Bottom, LiftOrder.FromTips("test", type, 0f, new float2(lengthM, 0f), 0L).Top,
+                                        p => h(p.x), null, out _, out _, out edit);
+
+        /// <summary>LA-15: the first station alone.</summary>
+        private static void Start(Func<bool, string, string, bool> check)
+        {
+            const string w = "lift-act/start";
+            float Deg(float2 a, float2 b) => math.degrees(math.acos(math.clamp(math.dot(a, b), -1f, 1f)));
+            var at = new float2(312f, -87f);
+            for (int k = 0; k < 24; k++)
+            {
+                float ang = k * math.PI / 12f + 0.07f;
+                var up = new float2(math.cos(ang), math.sin(ang));
+                Func<float2, float> hill = p => 600f + 0.3f * math.dot(p, up) + 1.5f * math.sin(p.x * 0.4f) * math.cos(p.y * 0.3f);   // rolls of 1.5 m on it
+                float2 found = LiftStartRules.Uphill(at, hill, float2.zero);
+                check(math.abs(math.length(found) - 1f) < 1e-3f && Deg(found, up) < 8f, w, $"LA-15 slope {k}: the station faces up the slope (off {Deg(found, up):F1} deg)");
+                var near = new float2(math.cos(ang + 0.1f), math.sin(ang + 0.1f));
+                check(LiftStartRules.Uphill(at, hill, near).Equals(near), w, $"LA-15 slope {k}: a turn of 6 degrees is not made");
+                float2 turned = -up;
+                float before = 180f;
+                int steps = 0;
+                for (; steps < 100 && !turned.Equals(up); steps++)
+                {
+                    turned = LiftStartRules.Turn(turned, up, 4f);
+                    float off = Deg(turned, up);
+                    if (off > before + 0.05f || math.abs(math.length(turned) - 1f) > 1e-3f)
+                        break;
+                    before = off;
+                }
+                check(turned.Equals(up) && steps >= 44 && steps <= 46, w, $"LA-15 slope {k}: a half turn in steps of 4 degrees, never back ({steps} steps)");
+            }
+            var held = new float2(0f, 1f);
+            check(LiftStartRules.Uphill(at, p => 500f + 0.01f * p.x, held).Equals(held) && LiftStartRules.Uphill(at, p => 500f, float2.zero).Equals(float2.zero), w,
+                  "LA-15 flat ground keeps the facing, and gives none");
+            check(LiftStartRules.Uphill(at, p => float.NaN, held).Equals(held), w, "LA-15 no ground: the facing stays");
+            check(LiftStartRules.Turn(float2.zero, held, 1f).Equals(held), w, "LA-15 the first facing is taken at once");
+            StationRole role = StationRole.Base;
+            var seen = new List<StationRole>();
+            foreach (float y in new[] { 100f, 99.5f, 98.9f, 99.5f, 100.2f, 99.5f })
+                seen.Add(role = LiftStartRules.Role(role, 100f, y));
+            check(string.Join(",", seen) == "Base,Base,Top,Top,Base,Base", w, "LA-15 the role follows the cursor's height and holds within a meter: " + string.Join(",", seen));
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                StationDef b = SkiCatalog.StationOf(type.Index, StationRole.Base), t = SkiCatalog.StationOf(type.Index, StationRole.Top);
+                StationAlign.LiftPose near = LiftActRules.PoseFromTips(at, at + LiftStartRules.PoseM * held, b, t), far = LiftActRules.PoseFromTips(at, at + 900f * held, b, t);
+                check(near.Valid && math.distance(near.BasePosition.xz, far.BasePosition.xz) < 0.02f && math.distance(near.BaseTip.xz, at) < 0.01f, w,
+                      $"LA-15 {type.Id}: the station alone stands where it stands with its line");
+            }
+        }
+
         public static void Run(Func<bool, string, string, bool> check)
         {
             foreach (LiftTypeDef type in SkiCatalog.Lifts)
@@ -50,6 +153,8 @@ namespace LiftBatch
             Guards(check);
             Errors(check);
             Price(check);
+            Start(check);
+            Longest(check);
             check(LiftActRules.Cost(null, 100f, true, true) == -1 && LiftActRules.Cost(SkiCatalog.Lifts[0], float.NaN, true, true) == -1, "lift-act",
                   "LA-1 no type or no length: no price");
             check(!new LiftOrder("T", null, 0f, 1f, 5).Known, "lift-act", "LA-1 no type: not known");
@@ -81,7 +186,8 @@ namespace LiftBatch
             check(!LiftLivePace.PlanNow(0f, 10f, 0f, 10f), pw, "LA-5 a still mouse plans nothing");
             check(!LiftLivePace.PlanNow(3f, 10f, 0f, 0f), pw, "LA-5 a short move waits for the rest");
             check(LiftLivePace.PlanNow(3f, 10f, 0f, 1f), pw, "LA-5 the rest after a short move plans once more");
-            check(!LiftLivePace.PlanNow(50f, 0.1f, 0f, 0f), pw, "LA-5 at most five plans a second");
+            check(!LiftLivePace.PlanNow(50f, 0.09f, 0f, 0f), pw, "LA-5 at most ten plans a second");
+            check(LiftLivePace.FollowNow(2f, 0.06f) && !LiftLivePace.FollowNow(2f, 0.04f) && !LiftLivePace.FollowNow(0.4f, 1f), pw, "LA-5 the stations follow a moving mouse 20 times a second at most");
             check(!LiftLivePace.PlanNow(50f, 0.5f, 0.1f, 0f) && LiftLivePace.PlanNow(50f, 0.81f, 0.1f, 0f), pw, "LA-5 a slow plan waits eight times as long");
             check(!LiftLivePace.PlanNow(float.NaN, 10f, 0f, 10f), pw, "LA-5 a bad number plans nothing");
             check(LiftLivePace.PreviewNow(0f, 1f) && !LiftLivePace.PreviewNow(0f, 0.1f) && !LiftLivePace.PreviewNow(5f, 1f), pw, "LA-5 the game's preview stands only at rest");

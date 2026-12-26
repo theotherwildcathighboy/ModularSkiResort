@@ -162,6 +162,9 @@ namespace SkiResortMod.Systems
         public static int NewFlags(byte kind, int flags, bool guns) =>
             kind != TrailGroomed && kind != TrailCatTrack ? flags & ~FeatureMask : guns ? flags | FlagSnowmaking : flags & ~FlagSnowmaking;
 
+        /// <summary>The hub's Add snow guns takes this trail: a groomed trail or a cat track that has none.</summary>
+        public static bool TakesGuns(byte kind, int flags) => (kind == TrailGroomed || kind == TrailCatTrack) && (flags & FlagSnowmaking) == 0;
+
         /// <summary>The build fee of a trail: the 1.0.x one-time run fee (SkiRunFees) by plan area = width x length, every feature step
         /// it has included. -1 for an unknown kind. The same rule as the refund table, so a converted run's paid fee and a
         /// drawn trail's fee agree within rounding.</summary>

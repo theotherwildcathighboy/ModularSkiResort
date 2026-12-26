@@ -715,6 +715,11 @@ namespace ResortBatch
             Expect("P7e off-season, the one off lodge was closed by the resort", x, o);
             x.LodgesClosedByResort = 0;
             Expect("P7f off-season, the one off lodge is the player's", x, o, P(HubProblemCode.LodgesSomeOff, 1, count: 1));
+            x.OffSeason = false;   // just loaded: nobody knows yet who switched them off
+            x.SeasonAwaited = true;
+            Expect("P7g season not observed yet, some off", x, o);
+            x.LodgesActive = 0;
+            Expect("P7h season not observed yet, all off", x, o);
 
             // P9 lift mix
             x = In(1, 1, 100, 4, 2);

@@ -305,7 +305,7 @@ namespace SkiResortMod.Systems
             float2 b = lifts[L].Bottom.xz, t = lifts[L].Top.xz;
             float rise = RawH(g, t) - RawH(g, b), run = math.distance(b, t), len = math.sqrt(run * run + rise * rise);
             string type = len < 810f ? null : rise >= 100f && rise / run <= 1.15f ? "gondola" : rise >= 225f && rise / run <= 2.4f ? "tram" : null;
-            if (type == null || Enumerable.Range(0, lifts.Count).Any(M => M != L && Aerial(lifts[M].Type) && SegCrossScore(lifts[M].Bottom.xz, lifts[M].Top.xz, b, t)))
+            if (type == null || len > MaxLenM(type) || Enumerable.Range(0, lifts.Count).Any(M => M != L && Aerial(lifts[M].Type) && SegCrossScore(lifts[M].Bottom.xz, lifts[M].Top.xz, b, t)))
                 return null;
             return type;
         }

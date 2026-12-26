@@ -697,17 +697,17 @@ const TO_SCN = "Big resort, notes (runs being checked, Tourism Overhaul, trip pl
 const R2TOURISM = [
   ["r2t-01-overview-group-closed-1080", 1080, { scenario: ASH, view: 8 }],
   ["r2t-02-overview-group-open-1080", 1080, { scenario: ASH, view: 8, fold: 1 }],
-  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending drawn" }],
-  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending" }],
+  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourism bonus" }],
   ["r2t-05-tip-tourists-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at resort hotels" }],
+  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at nearby hotels" }],
   ["r2t-07-guests-no-estimate-1080", 1080, { scenario: ASH, view: 4 }],
   ["r2t-08-overview-tourism-overhaul-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1 }],
   ["r2t-09-tip-tourists-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Tourism bonus" }],
   // the city tourist income row under Tourism Overhaul (shown since the in-game check: the statistic counts under TO)
   ["r2t-11-money-also-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2 }],
-  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending drawn" }],
+  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending" }],
   ["r2t-13-tip-money-spending-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2, hover: "Tourist spending" }],
 ];
 
@@ -928,7 +928,7 @@ const SEATS = [
 ];
 const HUBLIFE = [];
 {
-  const SK = "Skiers today|City residents who ski";
+  const SK = "Skiers today|Residents who ski";
   const S = (tag) => `${ASH}, ${tag}`;
   HUBLIFE.push(
     ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],
@@ -1252,12 +1252,12 @@ const LEGEND_BOXES = `(() => { const r = parseFloat(getComputedStyle(document.do
   return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / r * 10) / 10); };
   const head = document.querySelector('[class*="sr-avaHead"]');
   return { panel: box(document.querySelector("#h-infoview .active-infoview-panel_aTq")), legend: box(head && head.parentElement), toolbar: Math.round(innerHeight / r) - 100 }; })()`;
-// The graded road's fold page: Snapping, Signs, Even slope and Build on release, off and on, with pieces waiting, and a check's tooltip. `--list=r304`.
+// The graded road's fold page: Smooth rolls or Even slope, Snapping, Lights and Build on release, off and on, with pieces waiting, and a check's tooltip. `--list=r304`.
 const R304 = [];
 for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
   const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (4)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
-    [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="evenSlope"] button' })]);
+    [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="slope"] button' })]);
 }
 // Every view, dock, overlay and card at the largest text, and at 1.3 (the legacy interface's own step). `--list=largest [--only=<regex>]
 // [--probe]` (the probe prints the faults).
@@ -1307,6 +1307,16 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
     [`r393-5-news-link-${tag}`, h, { scenario: "Overview, news", view: 0, fs }], [`r393-6-news-${tag}`, h, { scenario: "Overview, news", view: 9, fs }], [`r393-7-older-${tag}`, h, { scenario: "Overview, news, all read", view: 9, fold: 1, fs }],
     [`r393-8-badge-${tag}`, h, { scenario: "Overview, news", view: 1, fs }], [`r393-9-areas-${tag}`, h, { scenario: "Overview, news of three areas", view: 9, fs }], [`r393-a-first-${tag}`, h, { scenario: "Overview, first news", view: 9, fs }],
     [`r393-b-no-list-${tag}`, h, { scenario: "Overview, news without a list", view: 0, fs }]);
+}
+
+// The records at the end of the History page, for one ski area and for three, and their lines in the news. `steps`: buttons in turn, by how their
+// text begins. `--list=r401`.
+const R401 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`, end = fs === 1.5 ? 4 : 3, at = (name, scenario, steps) => [`r401-${name}-${tag}`, h, { scenario, view: 6, page: end, fs, steps }];
+  R401.push(at("1-closed", "Overview, records", []), at("2-open", "Overview, records", ["Records"]), at("3-more", "Overview, records", ["Records", "More records"]),
+    at("4-outside", "Overview, records", ["Records", "Avalanches outside"]), at("5-city", "Overview, records of three areas", ["Whole city", "Records"]), at("6-first", "Overview, first records", ["Records"]),
+    [`r401-7-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs }], [`r401-8-from-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs, steps: ["New record: Most skiers"] }]);
 }
 
 // Trails counted without the cat tracks (tiles, list, area card), and the plan sheet after the build. `--list=r396`.
@@ -1412,6 +1422,16 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   MORNING.push([`morn-01-ask-${tag}`, h, at("")], [`morn-02-blasted-${tag}`, h, at(", blasted")], [`morn-03-closed-${tag}`, h, at(", stay closed")], [`morn-04-late-${tag}`, h, at(", closed past the time")],
     [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-09-quiet-${tag}`, h, at(", quiet")], [`morn-10-quiet-tip-${tag}`, h, at(", quiet", { hover: "Send the patrol to blast" })], [`morn-11-not-today-${tag}`, h, at(", not today", { hover: "Send the patrol to blast" })],
     [`morn-08-tip-${tag}`, h, at("", { hover: "Send the patrol to blast" })]);
+}
+
+// The snow load: the question before a large blast, the order, a kept trail's card. `--list=load`.
+const LOAD = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, snow load${n}`, view: 0, fs }, o);
+  LOAD.push([`load-01-ask-${tag}`, h, at("")], [`load-02-ordered-${tag}`, h, at(", ordered")], [`load-03-whole-${tag}`, h, at("", { whole: 1 })],
+    [`load-04-card-${tag}`, h, { scenario: "Edit, trail with a snow load", clickRun: "Trail 2", fs }], [`load-05-many-${tag}`, h, at(" on three trails")],
+    [`load-06-bare-${tag}`, h, at(", no patrol")], [`load-07-bare-many-${tag}`, h, at(", no patrol, three trails")], [`load-08-names-${tag}`, h, at("", { hover: "Buildings: 5" })],
+    [`load-09-card-bare-${tag}`, h, { scenario: "Edit, trail with a snow load, no patrol", clickRun: "Trail 2", hover: "Snow load", fs }]);
 }
 
 // The avalanche cannon: its tile, its dock, its rows, its card. `--list=cannon`.
@@ -1726,7 +1746,7 @@ const R214 = [];
     const t = `fs${String(fs).replace(".", "")}`;
     R214.push(
       [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
-      [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends stop short", fs }],
+      [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends not connected", fs }],
       [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
       [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
@@ -1854,12 +1874,18 @@ async function shots(b, base, dir, list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
     const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    delete p.steps; delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
     const m = await evalAsync(b, `(async () => { const p = new URLSearchParams(${JSON.stringify(new URLSearchParams(Object.assign({ clean: 1 }, p)).toString())});
       await window.SkiLayout.shot(p); return document.body.getAttribute("data-shot-ready"); })()`, 60000);
+    for (const want of p0.steps || []) {
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(want)};
+        const el = Array.from(document.querySelectorAll('.h-panel button')).find((e) => (e.textContent || '').trim().startsWith(want));
+        if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
+      if (!ok) console.log(`shot ${file}: button "${want}" not found`);
+    }
     for (const want of [clickRange, click]) {
       if (!want) continue;
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(want)};
@@ -1867,7 +1893,7 @@ async function shots(b, base, dir, list) {
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: button "${want}" not found`);
     }
-    if (hideHint) {   // the x of the first rows of "Worth a look". Prints each row: its text, its height before and after
+    if (hideHint) {   // the x of the first rows of "Notices". Prints each row: its text, its height before and after
       const rows = await evalAsync(b, `(async () => { const xs = Array.from(document.querySelectorAll('.h-panel button[class*="sr-lookClose_"]')).slice(0, ${hideHint});
         const cards = xs.map((x) => x.parentElement), high = cards.map((c) => c.offsetHeight);
         for (const x of xs) { x.click(); await new Promise((r) => setTimeout(r, 200)); }
@@ -2183,9 +2209,11 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
     if (shotsArg && process.argv.includes("--list=cannon")) { await shots(b, base, path.resolve(shotsArg), CANNON); return 0; }
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
+    if (shotsArg && process.argv.includes("--list=load")) { await shots(b, base, path.resolve(shotsArg), LOAD); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r396")) { await shots(b, base, path.resolve(shotsArg), R396); return 0; }
+    if (shotsArg && process.argv.includes("--list=r401")) { await shots(b, base, path.resolve(shotsArg), R401); return 0; }
     if (shotsArg && process.argv.includes("--list=r393")) { await shots(b, base, path.resolve(shotsArg), R393); return 0; }
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }

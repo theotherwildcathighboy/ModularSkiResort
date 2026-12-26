@@ -621,6 +621,7 @@ FIT_PREFIXES = ("gutter_", "downspout_", "snowguard_", "chim_", "chimcap_", "fit
 # declared embeds of a fitting into a NON-fitting part: (fitting prefix, part prefixes, max depth m | None = through,
 # reason). Anything else that crosses is a violation. A listed pair deeper than its cap is one too.
 EMBEDS = (
+    ("snowguard_", ("icebelt_",), 0.02, "the bracket foot goes through the eave metal into the slab"),
     ("chim_", ("roof_", "ridge_", "rake_"), None, "a chimney stack passes through its roof"),
     ("chim_", ("soffit_",), None, "a chimney stack passes through its rake overhang (cull kit v2 soffit_ strips)"),
     ("vent_", ("roof_", "ridge_"), None, "a vent stack passes through its roof"),

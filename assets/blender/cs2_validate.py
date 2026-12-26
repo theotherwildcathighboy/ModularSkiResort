@@ -60,6 +60,7 @@ Engine facts relied on (decompile 1.6.2):
 
 import argparse
 import datetime
+import glob
 import hashlib
 import json
 import math
@@ -111,6 +112,10 @@ DENSITY_FLOOR_PX_M = {"prop": (30.0, 120.0), "tower": (2.0, 0.0)}   # kind -> (E
 # Texture floor (REDO, 2026-10-17): the wiki's "minimum 512x512 ... anything smaller is unsupported" (Asset Creation Guide,
 # docs/research/wiki/asset-creation-guide.md). DEFAULT_SPEC min_texture = 512, an ERROR for every kind (it was 128, with only
 # a hero WARN below 512).
+
+
+SHADE_SHARE_MAX = 0.12         # wrongly shaded area of a file without a scene value
+SHADE_DRIFT_MAX = 0.02         # file against scene
 
 
 class AssetValidationError(RuntimeError):
@@ -814,6 +819,28 @@ def _fbx_model_name_ok(path, stem):
     return good, bool(dotted)
 
 
+def check_shading(me, fname, asset_dir, rep):
+    """The file must be shaded like the scene it came from. The scene's share comes from the export of this run or from the
+    manifest (`shading`). A folder without it (built before the check) gets the fixed limit as a warning: a six-sided pipe
+    passes it honestly."""
+    got = cs2_asset.wrong_shading_share(me)
+    want = cs2_asset.EXPORT_SHADING.get(fname)
+    if want is None:
+        for man in glob.glob(os.path.join(glob.escape(asset_dir), "*.manifest.json")):
+            with open(man, encoding="utf-8") as fh:
+                want = (json.load(fh).get("shading") or {}).get(fname, want)
+    if want is None:
+        if got > SHADE_SHARE_MAX:
+            rep.warn("fbx-shading", f"{fname}: {got:.3f} of the area has a corner normal more than {cs2_asset.SHADE_ANGLE_DEG:.0f} deg "
+                                    f"off its triangle (limit {SHADE_SHARE_MAX}, no scene value to compare with). Round low-side "
+                                    f"parts do that too; flat faces must not")
+    elif got > want + SHADE_DRIFT_MAX:
+        rep.error("fbx-shading", f"{fname}: wrongly shaded area {got:.3f}, in the scene {want:.3f} (drift limit {SHADE_DRIFT_MAX}). "
+                                 f"The export moved the corner normals (cs2_asset.EXPORT_KEEP_NORMALS)")
+    else:
+        rep.info("fbx-shading", f"{fname}: wrongly shaded area {got:.3f}, in the scene {want:.3f}")
+
+
 def inspect_fbx(path, expected_stem, rep, spec, kind_hint=None, part_table=None):
     """
     Round-trip one FBX. Returns dict(objs, obj, tris, extent_raw, raw_min, has_normals) or
@@ -882,6 +909,8 @@ def inspect_fbx(path, expected_stem, rep, spec, kind_hint=None, part_table=None)
     if not me.has_custom_normals:
         rep.error("fbx-normals", f"{fname}: no custom normals in the file; the importer "
                                  f"consumes FBX normals verbatim")
+    else:
+        check_shading(me, fname, os.path.dirname(path), rep)
     if me.color_attributes:
         rep.error("fbx-colors", f"{fname}: color attributes {[a.name for a in me.color_attributes]} "
                                 f"exported")
@@ -1251,6 +1280,16 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
                     rep.warn("lod-bounds", f"LOD{lvl} bounds drift {drift / RAW_UNITS_PER_M:.3f} m "
                                            f"vs LOD0 (LOD prefabs carry their own m_Bounds)")
 
+        # what hangs in the air on a lower level: a flag without its pole, a pane without its dormer
+        if kind == "building" and 0 in tris:
+            import lod_loose
+            full = lod_loose.triangles([v["obj"] for k, v in imported.items() if k[1] == 0], _import_matrix())
+            for lvl in sorted(tris):
+                if lvl:
+                    T = lod_loose.triangles([v["obj"] for k, v in imported.items() if k[1] == lvl], _import_matrix())
+                    for at, size in lod_loose.loose(full, T, lvl):
+                        rep.error("lod-loose", f"LOD{lvl}: a piece of {size} m at {at} touches nothing, LOD0 holds it")
+
         # engine base on buildings (re-imported LOD0, mapped back to meters / Z up)
         main0 = imported.get(("lod", 0))
         if main0 is not None and kind == "building":
@@ -1351,6 +1390,9 @@ def write_manifest(asset_dir, name, data):
         "blender": bpy.app.version_string,
         "files": files,
     }
+    shading = {f: round(cs2_asset.EXPORT_SHADING[f], 4) for f in files if f in cs2_asset.EXPORT_SHADING}
+    if shading:
+        manifest["shading"] = shading
     manifest.update(data or {})
     path = os.path.join(asset_dir, f"{name}.manifest.json")
     with open(path, "w", encoding="utf-8") as fh:

@@ -4,10 +4,11 @@
  * tools/test-hub-rules.js holds the oracles.
  */
 import { SKI_DAY_LIMIT, STAR_NEED, sameEntity } from "../bindings";
-import type { HistoryArea, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed } from "../bindings";
+import type { HistoryArea, RecordRow, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed } from "../bindings";
 import type { Entity } from "cs2/utils";
-import { monthBuckets, seasonFirstKey, seasonTotals, seasonsOf, sumRange } from "./historyRules";
+import { monthBuckets, seasonFirstKey, seasonTotals } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
+import { seasonAhead } from "./recordRules";
 
 export const MAX_STARS = 5;
 /** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM. */
@@ -102,21 +103,16 @@ function lossless(area: HistoryArea, year: readonly HistoryBucket[]): boolean {
 }
 
 /** The card of one season, null without a guest in it. */
-export function seasonCardOf(area: HistoryArea | null, season: number, watch: readonly SeasonWatchMonth[]): SeasonCard | null {
-  const totals = seasonTotals(area, season), range = seasonsOf(area);
-  if (!area || !totals || !range || !(totals.now.guests > 0)) return null;
+export function seasonCardOf(area: HistoryArea | null, season: number, watch: readonly SeasonWatchMonth[], records: readonly RecordRow[]): SeasonCard | null {
+  const totals = seasonTotals(area, season);
+  if (!area || !totals || !(totals.now.guests > 0)) return null;
   const first = seasonFirstKey(season);
   const year = monthBuckets(area, first, first + 11), withGuests = year.map((m) => !m.none && m.guests > 0);
   const months = year.slice(withGuests.indexOf(true), withGuests.lastIndexOf(true) + 1);
-  let most = 0;
-  for (let s = range.first; s < season; s++) {
-    const old = sumRange(area, "season", s, seasonFirstKey(s), seasonFirstKey(s) + 11);
-    if (!old.none) most = Math.max(most, old.guests);
-  }
   return {
     season, guests: totals.now.guests, net: totals.now.net, rides: ridesOf(area, watch, totals.now), best: totals.best,
     before: totals.before ? { guests: totals.before.guests, net: totals.before.net, rides: ridesOf(area, watch, totals.before) } : null,
-    record: most > 0 ? Math.max(0, totals.now.guests - most) : 0,
+    record: seasonAhead(records, area.sign, season, totals.now.guests),
     noLoss: lossless(area, year), months,
   };
 }

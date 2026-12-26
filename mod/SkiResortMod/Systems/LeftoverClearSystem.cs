@@ -55,16 +55,18 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiSnowOrder>(),
                     ComponentType.ReadOnly<SkiMapSlide>(),
                     ComponentType.ReadOnly<SkiAvalancheCannon>(),
+                    ComponentType.ReadOnly<SkiTrailLoad>(),
                     ComponentType.ReadOnly<SkiSeasonMonth>(),
                     ComponentType.ReadOnly<SkiSetting>(),
                     ComponentType.ReadOnly<SkiNews>(),
+                    ComponentType.ReadOnly<SkiRecord>(),
                 },
                 None = new[]
                 {
                     ComponentType.ReadOnly<PrefabRef>(),
                     ComponentType.ReadOnly<PrefabData>(),
                     ComponentType.ReadOnly<SkiTrail>(),
-                    ComponentType.ReadOnly<Game.City.City>(),   // SkiSetting, SkiMapSlide and SkiNews stand on it, and it has no PrefabRef
+                    ComponentType.ReadOnly<Game.City.City>(),   // SkiSetting, SkiMapSlide, SkiNews and SkiRecord stand on it, and it has no PrefabRef
                 },
                 Options = EntityQueryOptions.IncludeDisabledEntities,
             };

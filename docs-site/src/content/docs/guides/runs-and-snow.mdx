@@ -24,6 +24,7 @@ Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a 
 - **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
 - **Length:** a trail is at least **30 m** long. A shorter trail is not built.
 - **City limits:** you can build a trail only on map tiles that your city owns. The trail turns red where it leaves them, and the tooltip tells you to buy the tile first. The same rule holds for cat tracks, bowls and halfpipes. A trail that already lies outside stays. You can still edit it, but not move it onto more land outside.
+- **Hike-out:** skiers go from the higher end to the lower one. The tooltip warns when they must climb **10 m** or more on foot, for example out of a valley. An amber bar marks the place. A hike-out is allowed, and the trail works as any other. Rolls and flat benches that skiers cross with their speed do not count. The tooltip also says what helps: a T-bar where the climb is long and even enough for one, otherwise a way around it. Where a finished lift goes up beside the climb, there is no warning. The same warning is there for cat tracks, not for bowls.
 - **Money:** the fee row turns red when the city cannot pay it, and the tooltip says so. The trail is not built then.
 
 <Shot src="run-draw.jpg" label="A trail being drawn: each stretch in the color of its slope, the steepest 30 m marked, and the tooltip." />
@@ -40,14 +41,14 @@ Skiers change trails only where trails meet. Two trails meet when their edges co
 
 - **Loose end:** a trail end that nothing holds. It is not at a lift station of its role, not on another trail, and skiers do not get across there. A trail top belongs at a top station, a bottom at a base station.
 - **When you build:** a new trail or cat track bends the loose ends of existing trails that lie within reach of it onto itself. **Ctrl+Z** takes the trail and its joins back in one step. A join is free. The trail keeps what it paid and its rating.
-- **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The tooltip of the triangle names the end and the trail it could join. "Worth a look" in the hub counts these ends in one line, and a click goes from one trail to the next.
+- **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The tooltip of the triangle names the end and the trail it could join. The list *Notices* in the hub counts these ends in one line, and a click goes from one trail to the next.
 - **Connect:** on the selected trail, joins every loose end that has a trail in reach. It is free and one undo step, and it works on trails from older saves and after later edits.
 - **Cat tracks:** a new trail does not bend an existing cat track. **Connect** does: it joins a loose end to the trail or cat track in reach and grades only the new stretch. It is refused where that stretch would be too steep, cross a highway or reach a building's lot, and the trail's row gives the reason. An end beside a lift station, a lodge or another building of the resort is not loose.
 - **Never moved:** the ends of a bowl. A bowl takes no joins. The trails of one converted run do not join each other.
 
 ## Rating
 
-Rating = slope of the **hardest unavoidable pitch**: the crux of the easiest line from trail top to trail bottom. A flat runout cannot hide a steep pitch, and one corner on a bank cannot make a double black.
+Rating = slope of the **steepest pitch** that skiers cannot avoid: the crux of the easiest line from trail top to trail bottom. A flat runout cannot hide a steep pitch, and one corner on a bank cannot make a double black.
 
 | Slope of that pitch | North American | European | Worth (before size and type) |
 |---|---|---|---|
@@ -95,7 +96,7 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
     <Icon name="run-cat-track" alt="Cat track icon" />
     **Role:** link across the hill. It carries lift service to the trails it meets lower down (see [Lift Service](#lift-service)). Graded no steeper than **14°** by the [cat track tool](#cat-track-tool), so always rated **green** (European: green or blue). It counts **a quarter** of a trail its size in score and capacity, and crosses other trails without changing them.
     **Pricing:** as groomed. **Upkeep**, per ha of plan area per month: grooming **150** while its guns can run. Snowmaking **+87.50** for the part of the track where the guns make snow now. Lights add **300** in its snow season, guns on or off, and change only the look.
-    **Snow guns:** on one side of the track. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
+    **Snow guns:** on from the start on every new cat track, also in the planner. Turn them off in its row. They stand on one side of the track. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
   </TabItem>
 </Tabs>
 
@@ -168,9 +169,9 @@ Snow guns need water from a **pump house** (hub > **Services** family). It needs
 - **Pumps:** one comes with the pump house. Buy and sell the others in its row in the [Buildings](/guides/hub-panel/#buildings) view. Prices: [Grooming Shed and Pump House](/reference/buildings/#grooming-shed-and-pump-house).
 - **Default order:** green trails, cat tracks, blue, black, double black. Within a color, trails with a lift first, then the smaller ones.
 - **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
-- **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail of the ski area that has none, for the price it shows. Click it twice.
+- **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail and cat track of the ski area that has none, for the price it shows. Cat tracks get them free. Click it twice.
 - **Enough pumps:** the tooltips of that button and of the **Snowmaking** check show the area with snow guns and the area that the pumps feed.
-- **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house in this ski area*.
+- **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house*.
 
 Temperature, season and depth: [Snow Conditions](#snow-conditions).
 
@@ -191,7 +192,12 @@ A cat track is a trail on a graded road. Draw it and let go. The tool cuts and f
 
 - **Cost:** grading is free, like vanilla terraforming. The track pays the cat track fee.
 - **Refused:** land outside the city limits, a path that cannot stay under 14° (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
-- **Even slope:** a check under **More options**, off by default and kept for the next game. On, the track has one slope from end to end. Off, it follows the ground and moves as little earth as it can.
+- **Hike-out:** the tool warns when skiers must climb **10 m** or more on foot ([Drawing](#drawing)). The warning names **Smooth rolls** or **Even slope** when that removes the climb. Skiers are slower on a cat track, so a roll stops them sooner than on a trail.
+- **Smooth rolls:** a button under **More options**, off by default and kept for the next game. On, the track follows the ground but never goes uphill from its higher end to its lower one. It cuts through humps and fills dips. Ends of about the same height give a nearly flat track.
+  - The track moves at most **20 m** up or down from the line it would take without Smooth rolls. A deeper valley stays a climb, and the warning says so.
+  - Near a crossed trail or a building the ground cannot move much. The track can still go up a little there.
+  - With **Dig only** it cuts through humps, but it fills nothing. A valley lower than the lower end of the track stays a climb.
+- **Even slope:** a button under **More options**, off by default and kept for the next game. On, the track has one slope from end to end. Off, it follows the ground and moves as little earth as it can. Smooth rolls and Even slope are never on together: one turns the other off.
 - **Crossing trails:** the crossed trail keeps its own slope and difficulty. It is graded at most **2 m** along the track, fading out toward its edges, and the grading fades in over the **15 m** before the trail. If that would change the trail's difficulty, the tool grades less or refuses. Where 2 m is not enough the plan turns red: cross more level, not down the fall line.
 - **Terrain:** trees in the corridor are removed (not inside a crossed trail). Trails are rated again after the terrain changes.
 - **Under a lift:** a track can cut into the ground under a lift line. Where it would need fill close to the rope, build the track first, then the lift over it.
@@ -253,9 +259,9 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 - **Cat tracks:** the same open and close depths as a trail, without the top-to-bottom rule. Its made snow is not drawn but counts. It builds and melts by the trail rule. So a cat track and a trail over the same height open and close together, at any game speed.
 - **Powder day:** fresh snow in the last 24 hours. More locals go skiing. See [Passes and Lessons](/guides/passes-and-lessons/).
 - **Units:** the docs are metric. The hub shows snow depth and temperature in the units of option **Units: temperature and snow depth** (Auto follows the game's setting).
-- **Trail text:** *Open · 100 %*, *Patchy: 45 % of it has enough snow to ski*, or *Closed: 40 % of it has 50 cm of snow. It opens at 60%*. Once the depth is reached: *It opens in the morning*.
-- **Estimated snow:** after a save load, or for a new sign, snow is estimated from the day's temperature until the first measurement. Marked **≈**, and the trail line says *estimated from the day's temperature*.
-- **No open trail:** the ski area counts as summer sightseeing. Lodges and lifts count at a reduced share. After one game hour with no open trail, T-bars, chairlifts and gondolas stop. The aerial tram keeps running as sightseeing. So do two gondolas with a [mid station](/guides/lifts/#mid-station) that you have open in summer.
+- **Trail text:** *Open · 100 %*, *Patchy: enough snow on 45 % of it*, or *Closed: 50 cm of snow on 40 % of it. It opens at 60%*. Once the depth is reached: *It opens in the morning*.
+- **Estimated snow:** after a save load, or for a new sign, snow is estimated from the day's temperature until the first measurement. Marked **≈**, and the trail line says *Estimated from the temperature*.
+- **No open trail:** the ski area counts as summer sightseeing. Lodges and lifts count at a reduced share. After one game hour with no open trail, T-bars, chairlifts and gondolas stop. The aerial tram keeps running as sightseeing.
 
 <Shot src="snow-guns.jpg" label="Early season: snow guns build a base on the lower trails while natural snow covers only the summit." />
 
@@ -287,7 +293,7 @@ The snow report is a board with two columns, **Summit** and **Base**. They are t
 |---|---|
 | **Temperature** | The air now at that elevation. Higher is colder. |
 | **Snowfall now** | How hard it snows at that elevation at the moment: *None*, *Light*, *Steady* or *Heavy*. Rain counts as *None*. |
-| **Snow depth** | The snow on the ground at that point, as the trails read it: fresh snow packed down, not as it fell. After a load it reads *Snow depth is not measured yet.* until the first measurement. |
+| **Snow depth** | The snow on the ground at that point, as the trails read it: fresh snow packed down, not as it fell. After a load it reads *No snow depth yet.* until the first measurement. |
 | **New snow, 24 hours** | The snow that fell in the last 24 game hours at that elevation, shown as it lies now. It is never more than the depth row. It can exceed the day's rise in depth, because the older snow packs down under the new. |
 | **Season snowfall** | All the snow that fell since the first day of the ski season, as it fell: melt and packing do not reduce it. The note under the board names the day, for example *October 1*. It is never less than the depth row. |
 

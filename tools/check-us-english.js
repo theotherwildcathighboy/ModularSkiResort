@@ -546,6 +546,7 @@ const PY_LITERAL_ALLOW = {
   "assets/blender/tests/test_dress_kit.py": ["colour"], // reads that same registry / manifest key
   "assets/blender/cs2_liftdress.py": ["grey"], // INK palette key
   "assets/blender/lift_terminal_detach.py": ["tyre"], // object-name prefix of the tyre_* / tyrebank_* meshes (hidden / LOD1 / bounds tables)
+  "assets/blender/far_shell.py": ["tyre"], // the same object-name prefix, in the list of parts that the last level drops
   "assets/blender/tests/test_bldg_kit.py": ["storey"], // builder name: K.storey, the keys of the builder tables
 };
 const pyCounts = {};

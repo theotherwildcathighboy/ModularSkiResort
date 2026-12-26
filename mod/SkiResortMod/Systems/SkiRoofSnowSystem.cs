@@ -48,15 +48,23 @@ namespace SkiResortMod.Systems
             public RoofWrite Kind;
         }
 
+        /// <summary>The piece of a mid station at an angle takes the values of its station.</summary>
+        private struct Copy
+        {
+            public Entity From, To;
+        }
+
         private SkiPrefabCatalogSystem m_Catalog;
         private SkiSnowInjectionSystem m_Ground;
         private SkiSeasonDressSystem m_Dress;
+        private MidStationSystem m_Mid;
         private EntityQuery m_Buildings;
 
         private NativeParallelHashSet<Entity> m_Ours;
         private NativeList<Found> m_Found;
         private NativeList<Entity> m_Others;
         private NativeList<Write> m_Writes;
+        private NativeList<Copy> m_Copies;
         private NativeArray<int> m_City;   // the game's own two values, from the last write job that saw another building. -1: not known yet
         private JobHandle m_Jobs;
 
@@ -78,6 +86,7 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Ground = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_Dress = World.GetOrCreateSystemManaged<SkiSeasonDressSystem>();
+            m_Mid = World.GetOrCreateSystemManaged<MidStationSystem>();
             m_Buildings = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -96,6 +105,7 @@ namespace SkiResortMod.Systems
             m_Found = new NativeList<Found>(64, Allocator.Persistent);
             m_Others = new NativeList<Entity>(SampleCount, Allocator.Persistent);
             m_Writes = new NativeList<Write>(64, Allocator.Persistent);
+            m_Copies = new NativeList<Copy>(4, Allocator.Persistent);
             m_City = new NativeArray<int>(2, Allocator.Persistent);
             Mod.Log.Info($"{nameof(SkiRoofSnowSystem)} created");
         }
@@ -107,6 +117,7 @@ namespace SkiResortMod.Systems
             m_Found.Dispose();
             m_Others.Dispose();
             m_Writes.Dispose();
+            m_Copies.Dispose();
             m_City.Dispose();
             base.OnDestroy();
         }
@@ -161,11 +172,15 @@ namespace SkiResortMod.Systems
                     m_Jobs.Complete();   // perf-sync-ok: once per load, so that the first pass already knows our buildings
                 }
                 Plan(!m_Scanned);
+                m_Copies.Clear();
+                for (int i = 0; i < m_Mid.Bends.Count; i++)
+                    m_Copies.Add(new Copy { From = m_Mid.Bends[i].Base, To = m_Mid.Bends[i].Prop });
                 m_Scanned = true;
                 JobHandle write = new WriteJob
                 {
                     Others = m_Others.AsArray(),
                     Writes = m_Writes.AsArray(),
+                    Copies = m_Copies.AsArray(),
                     City = m_City,
                     Surfaces = GetComponentLookup<Surface>(false),
                 }.Schedule(Dependency);
@@ -334,6 +349,7 @@ namespace SkiResortMod.Systems
         {
             [ReadOnly] public NativeArray<Entity> Others;
             [ReadOnly] public NativeArray<Write> Writes;
+            [ReadOnly] public NativeArray<Copy> Copies;
             public NativeArray<int> City;
             public ComponentLookup<Surface> Surfaces;
 
@@ -366,6 +382,9 @@ namespace SkiResortMod.Systems
                                                                          RoofSnowRules.CityFor(s.m_AccumulatedSnow, City[1], slow), w.Roof, w.Dress);
                     Surfaces[w.Building] = s;
                 }
+                for (int i = 0; i < Copies.Length; i++)
+                    if (Surfaces.HasComponent(Copies[i].To) && Surfaces.TryGetComponent(Copies[i].From, out Surface of))
+                        Surfaces[Copies[i].To] = of;
             }
         }
     }
