@@ -14,7 +14,7 @@ namespace BindingBatch
 {
     internal static class BuildingRowTests
     {
-        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=";
+        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=.idle=";
 
         private static EntityRef E(int i) => new EntityRef(i, 1);
 
@@ -124,6 +124,7 @@ namespace BindingBatch
                 Own(ash, 401, BuildingKind.Lodge, "lodgeMid", 0),
                 Merged(none, 434, "Botanical Garden", 1, MergeRules.State.NoArea, 0, int.MaxValue),
                 Own(big, 451, BuildingKind.School, "school", 1),
+                Units(Own(ash, 440, BuildingKind.Cannon, "avalancheCannon", 0), 3),
                 Units(Own(ash, 448, BuildingKind.PumpHouse, "pumpHouse", 0), 2),
                 Units(Own(ash, 447, BuildingKind.GroomingShed, "groomingShed", 0, BuildingState.Off), 4),
                 Units(Own(ash, 446, BuildingKind.GroomingShed, "groomingShed", 0), 1),
@@ -134,13 +135,13 @@ namespace BindingBatch
             foreach (var r in rows)
                 order.Add(r.Building.Index);
             string got = string.Join(",", order);
-            check(got == "401,402,432,431,441,442,443,444,445,446,447,448,412,451,452,434,461", W,
-                "order: rank, then lodges, merged by name, school, patrol (huts and HQ by entity), depot, grooming sheds, pump house; Not linked last: " + got);
+            check(got == "401,402,432,431,441,442,443,444,445,446,447,448,440,412,451,452,434,461", W,
+                "order: rank, then lodges, merged by name, school, patrol (huts and HQ by entity), depot, grooming sheds, pump house, avalanche cannon; Not linked last: " + got);
             var numbers = new List<string>();
             foreach (var r in rows)
                 numbers.Add(r.Building.Index + ":" + r.Number);
             got = string.Join(",", numbers);
-            check(got == "401:0,402:0,432:0,431:0,441:0,442:1,443:2,444:0,445:0,446:1,447:2,448:0,412:1,451:0,452:0,434:0,461:0", W,
+            check(got == "401:0,402:0,432:0,431:0,441:0,442:1,443:2,444:0,445:0,446:1,447:2,448:0,440:0,412:1,451:0,452:0,434:0,461:0", W,
                 "numbers: two Ash Flat huts and two sheds 1 and 2, the HQ and the lone school / depot / big hut none, the saved lodge number kept: " + got);
             var twice = new List<BuildingRowRules.Row>(rows);
             BuildingRowRules.NumberServices(twice);
@@ -159,7 +160,10 @@ namespace BindingBatch
             hired.Staff++;
             check(!hired.SameAs(rows[0]), W, "SameAs sees a hire");
             check(!Units(rows[0], 3).SameAs(rows[0]), W, "SameAs sees a bought groomer or pump");
-            check((int)BuildingKind.GroomingShed == 5 && (int)BuildingKind.PumpHouse == 6, W, "enum literals of the grooming shed and the pump house");
+            var idle = rows[0];
+            idle.Idle = CannonIdle.TooLow;
+            check(!idle.SameAs(rows[0]), W, "SameAs sees why a cannon fires for no trail");
+            check((int)BuildingKind.GroomingShed == 5 && (int)BuildingKind.PumpHouse == 6 && (int)BuildingKind.Cannon == 7, W, "enum literals of the grooming shed, the pump house and the avalanche cannon");
 
             // ---- shape: every kind, one shape, the guard's shape check passes
             var wire = new WireWriter();
@@ -170,9 +174,9 @@ namespace BindingBatch
             bool oneShape = true;
             foreach (string s in shapes)
                 oneShape &= s == Shape;
-            check(oneShape, W, "every row kind writes the fourteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
+            check(oneShape, W, "every row kind writes the fifteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
             check(text.StartsWith("A" + rows.Count + "(", StringComparison.Ordinal) && text.EndsWith("a;", StringComparison.Ordinal), W, "one array of the rows");
-            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;"), W,
+            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;.idle=i0;"), W,
                 "a merged row writes item \"\", its name, NotCounted, its tier and merge state");
             check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;.jobs=i9;.staff=i7;.carried=i5;"), W,
                 "an own lodge with no custom name writes name \"\" (never null), tier and merge -1");

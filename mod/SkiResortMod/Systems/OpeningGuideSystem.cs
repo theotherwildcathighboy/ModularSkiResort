@@ -127,6 +127,8 @@ namespace SkiResortMod.Systems
             EntityManager.TryGetSetting(city, SkiSetting.NoticesClosed, out int closed);
             EntityManager.SetSetting(city, SkiSetting.NoticesClosed, closed | SkiSetting.NoticeOpeningGuide);   // perf-sync-ok: once per city
             m_Saved = true;
+            if (m_Guide.Now == OpeningGuide.Phase.Rode && m_Lift != Entity.Null)
+                SkiNewsSystem.Current?.NoteFirstRide(m_Lift);
         }
 
         /// <summary>A month on a Welcome Sign, stored or in progress, had skiers.</summary>

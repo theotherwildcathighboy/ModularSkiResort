@@ -40,7 +40,9 @@ namespace SkiResortMod.Systems
             string report = m_Asset.Report.Replace('"', '\'').Replace('\\', '/');
             var b = new StringBuilder("{");
             b.Append($"\"armed\":{(m_Armed && m_ArmLogged && !m_Disabled ? "true" : "false")},\"report\":\"{report}\",\"camera\":{P(camera)}");
-            b.Append($",\"loops\":{m_Loops.Length},\"towers\":{m_Towers.Length},\"passes\":{m_Count[1]},\"refills\":{m_Refills},\"kinds\":[");
+            b.Append($",\"loops\":{m_Loops.Length},\"towers\":{m_Towers.Length},\"passes\":{m_Count[1]},\"refills\":{m_Refills},\"blasts\":{m_BlastsHeard},\"blastsWaiting\":{m_Blasts.Waiting},\"kinds\":[");
+            if (m_BlastsHeard > 0)
+                at.Add(m_BlastAt);
             for (int k = 0; k < m_Rows.Length; k++)
             {
                 SFX sfx = m_Asset.SfxOf(k);
@@ -81,7 +83,7 @@ namespace SkiResortMod.Systems
                     continue;
                 all++;
                 float3 p = a.transform.position;
-                if (a.clip == null || !ours.Contains(a.clip) || !at.Any(x => math.distance(x, p) < 1f))
+                if (a.clip == null || !(ours.Contains(a.clip) || a.clip.name.StartsWith("ski-", StringComparison.Ordinal)) || !at.Any(x => math.distance(x, p) < 1f))
                     continue;   // the vanilla clips play on trams and trains too
                 a.GetOutputData(samples, 0);
                 b.Append($"{(n++ > 0 ? "," : "")}{{\"clip\":\"{a.clip.name}\",\"at\":{P(p)},\"m\":{N(math.distance(camera, p))},\"volume\":{N(a.volume)},\"pitch\":{N(a.pitch)}" +

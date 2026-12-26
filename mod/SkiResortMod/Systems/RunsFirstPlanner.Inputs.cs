@@ -41,6 +41,9 @@ namespace SkiResortMod.Systems
         /// RailClearanceM). This list keeps a planned station's whole lot clear of them (PlanGeometry.LotClearOfRail): a station center on
         /// an open cell could still have its lot on the track. Derived from the blocked shapes, so the fingerprint needs no more.</summary>
         public readonly List<float2[]> Rail = new List<float2[]>();
+        /// <summary>The existing lifts' lines, 2 points each. A planned station's lot keeps PlanGeometry.LotLineClearanceM from them; the
+        /// blocked corridor alone is only as wide as the rope. In the blocked shapes too, so the fingerprint needs no more.</summary>
+        public readonly List<float2[]> Lines = new List<float2[]>();
         /// <summary>The wet texels of the snapshot (HeightSnapshot.Wet) block their cells: a cell is wet when any of its texels is.</summary>
         public bool Water;
         /// <summary>Road samples and the Welcome Sign near the region, sorted (AutoPlanInput.Access). The way-to-the-bottom pass reads them: flat
@@ -128,6 +131,7 @@ namespace SkiResortMod.Systems
             }
             g.Stations = inp.Stations.Count > 0 ? inp.Stations.ToArray() : null;
             g.Rail = inp.Rail.Count > 0 ? inp.Rail.ToArray() : null;
+            g.Ropes = inp.Lines.Count > 0 ? inp.Lines.ToArray() : null;
             int blocked = 0;
             if (inp.Water && g.S.Wet != null)
             {

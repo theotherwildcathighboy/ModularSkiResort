@@ -1615,7 +1615,7 @@ namespace SkiResortMod.Systems
 
         public static GradeMsg Of(string key, params (string, float)[] args) => new GradeMsg(key, args);
 
-        /// <summary>How an {ARG} is shown: LENGTH and SHORT are meters (the game's length unit), MAX and LIMIT are
+        /// <summary>How an {ARG} is shown: LENGTH and SHORT are meters (the game's length unit), CLIMB is a height, MAX and LIMIT are
         /// slopes already in degrees (DisplayUnits.Deg1), CUT and FILL are earthwork in m³ (m³ or yd³). Anything else is a whole number.</summary>
         public static GradeArgUnit UnitOf(string name)
         {
@@ -1624,6 +1624,8 @@ namespace SkiResortMod.Systems
                 case "LENGTH":
                 case "SHORT":
                     return GradeArgUnit.Length;
+                case "CLIMB":
+                    return GradeArgUnit.Height;
                 case "MAX":
                 case "LIMIT":
                     return GradeArgUnit.Degrees;
@@ -1657,6 +1659,7 @@ namespace SkiResortMod.Systems
         Length,
         Degrees,
         Volume,
+        Height,
     }
 
     /// <summary>The edit model: the clicked points and an undo stack of point snapshots (pure, the LiftLineEdit pattern).</summary>

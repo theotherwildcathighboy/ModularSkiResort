@@ -29,7 +29,7 @@ import { compareSeason, lastKeyOf, monthBuckets, seasonFirstKey, setSeasonFirstM
 import type { HistoryBucket } from "./historyRules";
 import {
   bandRowsOf, bandRowsShown, dangerShown, factorRowsOf, foldBandRows, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, passFold,
-  passesShown, planOf, planWindow, priceTurnedShown, todaySummer,
+  passesShown, planOf, planWindow, priceTurnedShown, todaySummer, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { NetRowId } from "./hubRules";
 import { folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, view$ } from "./hubState";
@@ -42,6 +42,7 @@ import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
 } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
+import { NewsView } from "./NewsView";
 import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
 import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
@@ -49,7 +50,8 @@ import { ResortStars } from "./ResortStars";
 import { SeasonGoals } from "./SeasonGoals";
 import { cardSeason } from "./starRules";
 import { SyncCard, SyncLine } from "./SyncCard";
-import { WorthALook } from "./WorthALook";
+import { LookHead, WorthALook } from "./WorthALook";
+import type { LookContext } from "./WorthALook";
 import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
@@ -118,7 +120,7 @@ function attractionWhy(row: ResortRow, l: ResortLive | null, t: Translate): JSX.
     case "noLodge": return t(HUB_LOC.ovWhyNoLodge);
     case "closed": return t(HUB_LOC.ovWhyClosed);
     case "efficiency": return <LocText entry={HUB_FMT.ovWhyEfficiency} args={{ PCT: numArg(l ? l.efficiencyPct : -1, Unit.Percentage), N: numArg(l ? l.attractionFull : -1, Unit.Integer) }} />;
-    case "trails": return <LocText entry={HUB_FMT.ovWhyTrails} args={{ OPEN: numArg(l ? l.runsOpen : -1, Unit.Integer), TOTAL: numArg(row.runs, Unit.Integer) }} />;
+    case "trails": return <LocText entry={HUB_FMT.ovWhyTrails} args={{ OPEN: numArg(l ? trailsBySnow(l).open : -1, Unit.Integer), TOTAL: numArg(trailsOf(row), Unit.Integer) }} />;
     case "all": return t(HUB_LOC.ovWhyAll);
     default: return null;
   }
@@ -161,8 +163,10 @@ function Month({ row, l, city, last, loss, t }: {
     <>
       <PagePart name={monthName(city.month, t)} />
       <div className={cx(styles.infoLine, styles.infoHeader)}>
-        <div className={styles.infoLabel}><LocText entry={HUB_FMT.moneyColMonth} args={{ MONTH: monthName(city.month, t) }} /></div>
-        <div className={styles.scoreMonth}>{last ? monthName(city.month, t, 1) : t(HUB_LOC.ovFirstMonth)}</div>
+        <div className={styles.infoLabel}>{t(HUB_LOC.ovThisMonth)}</div>
+        <StableWidth samples={samples} align="end" className={cx(styles.scoreNow, styles.scoreMonth)}>{monthName(city.month, t)}</StableWidth>
+        <StableWidth samples={samples} align="end" className={cx(styles.scoreLast, styles.scoreMonth)}>{last ? monthName(city.month, t, 1) : ""}</StableWidth>
+        <div className={styles.scoreMonthEnd} />
       </div>
       {summer ? (
         <>
@@ -238,7 +242,8 @@ function FirstRide({ lift, t }: { lift: LiftRow; t: Translate }): JSX.Element {
   );
 }
 
-export function OverviewPage(): JSX.Element {
+/** `news`: the News page in place of the sections. It brings back the hints that are put aside, so it needs the same rows. */
+export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
@@ -274,6 +279,7 @@ export function OverviewPage(): JSX.Element {
   }, [area]);
 
   if (!row) return <div className={styles.dimLine}>{DASH}</div>;
+  if (news && !sign) return <NewsView look={null} />;
   if (syncOpen) return <SyncCard sign={sign} />;   // in place of the sections
   if (!sign) {
     return (
@@ -281,6 +287,7 @@ export function OverviewPage(): JSX.Element {
         <PagePart name={t(HUB_LOC.pageOverviewMountain)} />
         <SyncLine sign={null} />
         <UnlinkedArea />
+        <LookHead hidden={null} t={t} />
       </>
     );
   }
@@ -298,7 +305,10 @@ export function OverviewPage(): JSX.Element {
     firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
+  const context: LookContext = { live: l, lifts: areaLifts, factors, sign, t };
+  if (news) return <NewsView look={settled ? { rows, c: context } : null} />;
   const areaKey = `${sign.index}:${sign.version}`;   // another area: its own numbers, and its own count
+  const list = (!steps || rows.faults.length + rows.hints.length > 0) && settled;
   const empty = steps && row.runs <= 0 && row.liftRows <= 0;
   return (
     <>
@@ -315,9 +325,10 @@ export function OverviewPage(): JSX.Element {
       )}
       {!steps && <ResortStars sign={sign} t={t} />}
       {!steps && <SeasonGoals sign={sign} t={t} />}
-      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
+      {list && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={context} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
+      {steps && !list && <LookHead hidden={null} t={t} />}
       {!steps && year.some((x) => !x.none) && (
         <>
           <PagePart name={t(HUB_LOC.pageSeasonYear)} />

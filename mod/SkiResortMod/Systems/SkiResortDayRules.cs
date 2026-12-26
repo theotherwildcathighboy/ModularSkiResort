@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
         MapSlide = 24,          // an avalanche outside the ski areas destroyed Count buildings and damaged Total (Subject = the district, the
                                 // street or the building; in the nearest ski area's ledger)
         AvalancheBlast = 25,    // the player had Count waiting trails of this area blasted (Subject = the sign)
+        AvalancheCannon = 26,   // the cannons of this area fired for Count trails (Subject = the sign)
     }
 
     /// <summary>The roll between two day starts.</summary>
@@ -79,7 +80,8 @@ namespace SkiResortMod.Systems
     /// <summary>One lift's day (per base station).</summary>
     public struct SkiDayLift
     {
-        public int Rides;
+        public int Rides;           // boardings
+        public int Carried;         // boardings, and the riders who came on their seat from the lift below (a mid station)
         public int MaxLine;         // the most people in this lift's line at one boarding today (the line before those riders boarded)
         public int MaxLineMinute;   // when that line stood (its boarding), -1 none
     }
@@ -187,11 +189,24 @@ namespace SkiResortMod.Systems
             if (t.Rides == 0)
                 t.MaxLineMinute = -1;
             t.Rides += count;
+            t.Carried += count;
             if (line > t.MaxLine)
             {
                 t.MaxLine = line;
                 t.MaxLineMinute = minute;
             }
+            Lifts[lift] = t;
+        }
+
+        /// <summary><paramref name="count"/> riders went on with this lift on their seats, over a mid station. Their boarding counted at the lift below, so the
+        /// day's rides stay.</summary>
+        public void NoteRodeOn(long lift, int count)
+        {
+            if (count <= 0)
+                return;
+            if (!Lifts.TryGetValue(lift, out SkiDayLift t))
+                t.MaxLineMinute = -1;
+            t.Carried += count;
             Lifts[lift] = t;
         }
 
@@ -265,16 +280,16 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The lift with the most rides today (ties: the lower key). False when nobody rode.</summary>
+        /// <summary>The lift that carried the most riders today (ties: the lower key). False when nobody rode.</summary>
         public bool Busiest(out long lift, out int rides)
         {
             lift = 0;
             rides = 0;
             foreach (KeyValuePair<long, SkiDayLift> p in Lifts)
-                if (p.Value.Rides > rides || (p.Value.Rides == rides && rides > 0 && p.Key < lift))
+                if (p.Value.Carried > rides || (p.Value.Carried == rides && rides > 0 && p.Key < lift))
                 {
                     lift = p.Key;
-                    rides = p.Value.Rides;
+                    rides = p.Value.Carried;
                 }
             return rides > 0;
         }

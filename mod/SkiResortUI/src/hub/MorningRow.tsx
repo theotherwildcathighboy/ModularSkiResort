@@ -80,7 +80,7 @@ export function MorningRow({ m, hut, t }: { m: AvalancheMorning; hut: boolean; t
           )}
           <Option name={t(wait[0])} on={!closed} onSelect={choose(C.Wait)}
             tip={<TipLines lines={[t(wait[1]), !m.quiet && (m.later || m.openMin < -1) && t(HUB_LOC.mornLaterTip)]} />}
-            value={m.openMin >= 0 ? <LocText entry={HUB_FMT.mornOpens} args={{ TIME: time(m.openMin) }} /> : null} />
+            value={m.openMin >= 0 ? <LocText entry={HUB_FMT.mornOpens} args={{ TIME: time(m.openMin) }} /> : m.openMin < -1 && !m.quiet ? t(HUB_LOC.mornNotToday) : null} />
           {!m.quiet && <Option name={t(HUB_LOC.mornClosed)} on={closed} onSelect={choose(C.Closed)} tip={t(HUB_LOC.mornClosedTip)} value={null} />}
         </div>
       )}

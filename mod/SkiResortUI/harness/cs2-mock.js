@@ -94,6 +94,7 @@
   }
   function get(name) { const b = bindings.get(key("skiResort", name)); return b ? b.value : undefined; }
   function set(name, value) { if (name === "infoviewPanel") { setInfoviewPanel(value); return; } if (name === "selectedPanel") { setSelectedPanel(value); return; } if (name === "lightingState" || name === "simulationPaused") { window["cs2/bindings"].time[name + "$"].update(value); return; } bindValue("skiResort", name, value).update(value); }
+  function withoutHint(x, id) { const rest = (l) => l.filter((_, i) => x.ids[i] !== id); return { sign: x.sign, ids: rest(x.ids), until: rest(x.until), counts: rest(x.counts) }; }
   function sameEntity(a, b) { return (a ? a.index : 0) === (b ? b.index : 0) && (a ? a.version : 0) === (b ? b.version : 0); }
   function showArea(id) {
     const g = get("trailMap");
@@ -162,12 +163,13 @@
       const order = a.order.slice(); order[i] = a.order[j]; order[j] = a.order[i];
       return Object.assign({}, a, { order });
     }) })); },
-    hideHint: (sign, id) => { const a = (get("hiddenHints") || []).filter((x) => x.sign.index !== sign.index), o = (get("hiddenHints") || []).find((x) => x.sign.index === sign.index);
-      set("hiddenHints", a.concat([{ sign, ids: (o ? o.ids : []).filter((x) => x !== id).concat([id]) }])); },
+    // C#: avalanche rows (p33, p34) for today = -1, the others until the next opening, here Dec 2033
+    hideHint: (sign, id, count) => { const all = get("hiddenHints") || [], o = withoutHint(all.find((x) => x.sign.index === sign.index) || { sign, ids: [], until: [], counts: [] }, id);
+      set("hiddenHints", all.filter((x) => x.sign.index !== sign.index).concat([{ sign, ids: o.ids.concat([id]), until: o.until.concat([id === "p33" || id === "p34" ? -1 : 24407]), counts: o.counts.concat([count]) }])); },
     // The choice of an avalanche morning. Closed keeps the time the trails would open
     avalancheMorning: (sign, choice) => set("avalancheMornings", (get("avalancheMornings") || []).map((m) => (m.sign.index === sign.index
       ? Object.assign({}, m, { choice }, choice === 1 ? { openMin: m.blastMin, blastMin: -1 } : {}) : m))),
-    showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? { sign, ids: x.ids.filter((y) => y !== id) } : x)).filter((x) => x.ids.length > 0)),
+    showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? withoutHint(x, id) : x)).filter((x) => x.ids.length > 0)),
     addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },

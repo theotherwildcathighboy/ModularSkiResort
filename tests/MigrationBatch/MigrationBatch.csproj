@@ -60,6 +60,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailJoinRules.cs" Link="TrailJoinRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEndRules.cs" Link="TrailEndRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
@@ -82,6 +83,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />

@@ -165,8 +165,16 @@ namespace SkiResortMod.Systems
                 GearItem it = m_Table[i];
                 if (m_Riders.GearModeNow(it.Body, it.Vehicle) == it.Mode)
                     continue;
+                bool wears = m_Riders.GearRiderOf(it.Body, out GearRider now);
+                if (wears && now.Mode == RiderGearRules.ModeCabin && it.Mode == RiderGearRules.ModeCabin)
+                {
+                    // From cabin to cabin at a mid station: the same skis go along
+                    it.Vehicle = now.Vehicle;
+                    m_Table.Set(i, it);
+                    continue;
+                }
                 Remove(i);
-                if (m_Riders.GearRiderOf(it.Body, out GearRider now))
+                if (wears)
                     Add(now);
             }
         }

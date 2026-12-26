@@ -7,14 +7,14 @@
 //   * Points every TrailRules.PointStepM of arc (both ends kept exactly), control nodes at both ends and about every ControlEveryM (the
 //     rule of TrailEditRules.FromLine, the grade tool's trail), widths clamped to the trail tool's range.
 //   * The kind and flags from the realizer's run kind, the conversion's mapping (TrailConvertRules.TrailKindOf / FlagsOf): a cat track base
-//     is TrailCatTrack + FlagTwoWay, a groomed piste TrailGroomed with its snowmaking and lights, an ungroomed one TrailNatural. Never a band
+//     is TrailCatTrack + FlagTwoWay + FlagSnowmaking, a groomed piste TrailGroomed with its snowmaking and lights, an ungroomed one TrailNatural. Never a band
 //     pin: a planner trail is rated from its own shape, like a drawn one.
 //   * The ends are snapped the way the trail tool snaps a stroke's ends (TrailEditRules.SnapStart / SnapEnd: a lift station within
 //     SnapLiftM, a trail's end point within SnapEndM, a spine within half its width + SnapTrailMarginM), in result order, against the plan's
 //     other trails and the live ones. So the realizer's junctions (a piste end extended into another run's outline, the pieces of a split
 //     source) become trail junctions within TrailEditRules.HoldM (FindJunctions), which the run graph and the signs read. A snapped
-//     end replaces the points behind its projection on the spine (no fold back), and the line is resampled. A snap that would leave a
-//     shape the trail rules refuse (too short) is not applied.
+//     end replaces the points behind its projection on the spine. A snap that would leave a shape the trail rules refuse is not applied.
+//   * An end that skiers still cannot pass then joins the trail its corridor touches (JoinEnds). Last, sharp corners are rounded (RoundCorners).
 // No terrain write and no grading anywhere: the realizer's graded elements are painted (the grade tool grades).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-PL*) and tests/AutoGenBatch (realizer runs).
 
@@ -94,14 +94,14 @@ namespace SkiResortMod.Systems
             return f.Groomed ? TrailRules.TrailGroomed : TrailRules.TrailNatural;
         }
 
-        /// <summary>The trail flags of a realized run: its snowmaking and lights (groomed trails and cat tracks only), two-way for a cat
-        /// track. Never the band pin, never "signs off" (a planner trail gets its signs).</summary>
+        /// <summary>The trail flags of a realized run: its snowmaking and lights (groomed trails and cat tracks only). A cat track is two-way and
+        /// always has snow guns, as one drawn by hand (TrailStrokeToolSystem.CatGuns); they cost nothing to build. Never the band pin, never "signs off" (a planner trail gets its signs).</summary>
         public static int FlagsOf(byte kind, RunFeatures f)
         {
             int flags = 0;
             if (kind == TrailRules.TrailGroomed || kind == TrailRules.TrailCatTrack)
             {
-                if (f.Snowmaking)
+                if (f.Snowmaking || kind == TrailRules.TrailCatTrack)
                     flags |= TrailRules.FlagSnowmaking;
                 if (f.Lights)
                     flags |= TrailRules.FlagLights;
@@ -167,7 +167,239 @@ namespace SkiResortMod.Systems
             return moved;
         }
 
-        private static bool Goes(TrailShape c, Func<TrailShape, bool> refused) => c != null && TrailRules.Refusal(c) == null && !refused(c);
+        /// <summary>Passes over the plan at most: a join can move the trail another end was judged against.</summary>
+        private const int JoinPasses = 3;
+        /// <summary>Trails an end tries at most, nearest first.</summary>
+        private const int JoinTries = 3;
+
+        /// <summary>Joins every planned end that skiers cannot pass (SkiLinkRules.Passes) onto a trail its corridor touches, the hub's Connect
+        /// (TrailEditRules.JoinLooseEnd), run after SnapEnds. The nearest trail that lets them pass takes it; an end that no join helps keeps its
+        /// place. <paramref name="to"/>: Trails, Kinds and Boxes are ignored, the plan's and the live trails take their place.
+        /// <paramref name="refused"/>: as in SnapEnds. <paramref name="blocked"/> (null: none): a point no trail may lead over; it is asked for the
+        /// points a join moved. Returns the ends joined, <paramref name="left"/> = the ends still loose with a trail in reach.</summary>
+        public static int JoinEnds(IList<TrailShape> planned, IReadOnlyList<byte> kinds, IReadOnlyList<TrailShape> live, IReadOnlyList<byte> liveKinds,
+                                   SkiLinkInputs to, Func<TrailShape, bool> refused, Func<float2, bool> blocked, out int left)
+        {
+            left = 0;
+            int np = planned?.Count ?? 0, nl = live?.Count ?? 0, joined = 0;
+            var all = new List<TrailShape>(np + nl);
+            var allKinds = new List<byte>(np + nl);
+            for (int i = 0; i < np + nl; i++)
+            {
+                all.Add(i < np ? planned[i] : live[i - np]);
+                allKinds.Add(i < np ? kinds[i] : liveKinds[i - np]);
+            }
+            List<TrailBox> boxes = TrailBox.Of(all);
+            to.Trails = all;
+            to.Kinds = allKinds;
+            to.Boxes = boxes;
+            var hosts = new List<TrailShape>(all.Count);
+            for (int pass = 0; pass < JoinPasses; pass++)
+            {
+                left = 0;
+                int before = joined;
+                for (int i = 0; i < np; i++)
+                    for (int e = 0; e < 2; e++)
+                    {
+                        TrailShape s = all[i];
+                        if (s == null || s.Count < 2 || SkiLinkRules.Passes(s, i, e == 0, to))
+                            continue;
+                        hosts.Clear();
+                        for (int k = 0; k < all.Count; k++)
+                            hosts.Add(allKinds[k] == TrailRules.TrailBowl ? null : all[k]);
+                        bool near = false, done = false;
+                        for (int t = 0; t < JoinTries && !done; t++)
+                        {
+                            TrailShape c = TrailEditRules.JoinLooseEnd(s, e == 0, hosts, i, out SnapPoint snap, boxes);
+                            if (c == null || !snap.Snapped || snap.DistanceM <= TrailEditRules.HoldM)
+                                break;
+                            near = true;
+                            hosts[snap.Target] = null;
+                            if (!Goes(c, refused) || Crosses(s, c, blocked) || !SkiLinkRules.Passes(c, i, e == 0, to))
+                                continue;
+                            all[i] = planned[i] = c;
+                            boxes[i] = TrailBox.Of(c);
+                            joined++;
+                            done = true;
+                        }
+                        if (near && !done)
+                            left++;
+                    }
+                if (joined == before)
+                    break;
+            }
+            return joined;
+        }
+
+        private const int RoundTries = 8;
+
+        /// <summary>Rounds the sharp corners of the planned trails, run after JoinEnds: a join, a narrow place or the planner's own line leaves them.
+        /// The ends stay, no place gets steeper than the steepest of the trail and a little (a cat track: than the planner's limits), its rating stays, and near an end that
+        /// lies on the trail, or that skiers pass, the trail keeps its line when rounding would part them. Parameters as in JoinEnds.
+        /// Returns the trails rounded.</summary>
+        public static int RoundCorners(IList<TrailShape> planned, IReadOnlyList<byte> kinds, IReadOnlyList<TrailShape> live, IReadOnlyList<byte> liveKinds,
+                                       SkiLinkInputs to, Func<TrailShape, bool> refused, Func<float2, bool> blocked)
+        {
+            int np = planned?.Count ?? 0, nl = live?.Count ?? 0, rounded = 0;
+            var all = new List<TrailShape>(np + nl);
+            var allKinds = new List<byte>(np + nl);
+            for (int i = 0; i < np + nl; i++)
+            {
+                all.Add(i < np ? planned[i] : live[i - np]);
+                allKinds.Add(i < np ? kinds[i] : liveKinds[i - np]);
+            }
+            List<TrailBox> boxes = TrailBox.Of(all);
+            to.Trails = all;
+            to.Kinds = allKinds;
+            to.Boxes = boxes;
+            for (int i = 0; i < np; i++)
+            {
+                TrailShape s = all[i];
+                bool track = allKinds[i] == TrailRules.TrailCatTrack;
+                var keep = new List<float3>();   // x, z and how much of the line beside it stays, m
+                TrailShape c = s == null || allKinds[i] == TrailRules.TrailBowl ? null : Rounded(s, track, to.GroundY, blocked, keep);
+                if (!Goes(c, refused))
+                    continue;
+                SlopeBand band = track ? SlopeBand.DoubleBlack : TrailRules.Profile(s, to.GroundY).Band;
+                // the ends that lie on this trail or let skiers through beside it, before and after
+                var on = new List<(int K, bool Start, bool Held)>();
+                float reach = 0.5f * boxes[i].MaxWidthM + SkiLinkRules.JoinMarginM + LineSmoothRules.SmoothMaxM;
+                float4 b = boxes[i].Box;
+                for (int k = 0; k < all.Count; k++)
+                    for (int e = 0; e < 2 && all[k] != null && all[k].Count >= 2 && allKinds[k] != TrailRules.TrailBowl; e++)
+                    {
+                        float2 p = e == 0 ? all[k].Pos[0] : all[k].Pos[all[k].Count - 1];
+                        if (k != i && (p.x < b.x - reach || p.y < b.y - reach || p.x > b.z + reach || p.y > b.w + reach))
+                            continue;
+                        if (SkiLinkRules.Passes(all[k], k, e == 0, to))
+                            on.Add((k, e == 0, false));
+                        if (k != i && TrailRules.DistanceToSpine(s, p, out _, out _) <= TrailEditRules.HoldM)
+                            on.Add((k, e == 0, true));
+                    }
+                for (int round = 0; round < RoundTries && Goes(c, refused); round++)
+                {
+                    all[i] = c;
+                    boxes[i] = TrailBox.Of(c);
+                    bool parted = false;
+                    void Keep(float2 p)
+                    {
+                        parted = true;
+                        int k = keep.FindIndex(q => q.xy.Equals(p));
+                        if (k < 0)
+                            keep.Add(new float3(p, LineSmoothRules.SampleM));
+                        else
+                            keep[k] += new float3(0f, 0f, 2f * LineSmoothRules.SampleM);
+                    }
+                    foreach ((int K, bool Start, bool Held) x in on)
+                    {
+                        float2 end = x.Start ? all[x.K].Pos[0] : all[x.K].Pos[all[x.K].Count - 1];
+                        if (!(x.Held ? TrailRules.DistanceToSpine(c, end, out _, out _) <= TrailEditRules.HoldM : SkiLinkRules.Passes(all[x.K], x.K, x.Start, to)))
+                            Keep(end);
+                    }
+                    TrailProfile now = track ? default : TrailRules.Profile(c, to.GroundY);
+                    if (now.Band > band)
+                    {
+                        // the point of the old line beside the steepest place, so that a second look finds the same one
+                        float2 steep = TrailRules.PointAt(c.Pos, TrailRules.Arc(c.Pos), 0.5f * (now.SteepFromM + now.SteepToM));
+                        TrailRules.DistanceToSpine(s, steep, out float along, out _);
+                        float[] arc = TrailRules.Arc(s.Pos);
+                        Keep(s.Pos[TrailRules.SegmentAt(arc, along)]);
+                    }
+                    if (!parted)
+                    {
+                        planned[i] = c;
+                        rounded++;
+                        break;
+                    }
+                    all[i] = s;
+                    boxes[i] = TrailBox.Of(s);
+                    c = Rounded(s, track, to.GroundY, blocked, keep);
+                }
+            }
+            return rounded;
+        }
+
+        /// <summary>The trail with its sharp corners rounded (LineSmoothRules), null when it has none. The widths stay where they are along it, and
+        /// so does its line beside each point of <paramref name="keep"/>.</summary>
+        private static TrailShape Rounded(TrailShape s, bool track, Func<float2, float> groundY, Func<float2, bool> blocked, List<float3> keep)
+        {
+            float2[] raw = LineSmoothRules.Even(s.Pos, LineSmoothRules.SampleM);
+            if (raw == null || raw.Length < 5)
+                return null;
+            var held = new bool[raw.Length];
+            foreach (float3 k in keep)
+            {
+                float2 p = k.xy;
+                float near = float.MaxValue;
+                foreach (float2 q in raw)
+                    near = Math.Min(near, math.distance(p, q));
+                for (int i = 0; i < raw.Length; i++)
+                    held[i] |= math.distance(p, raw[i]) <= near + k.z;
+            }
+            float2[] line = LineSmoothRules.Smoothed(raw, false, p => blocked != null && blocked(p) ? LineSmoothRules.Blocked : LineSmoothRules.Free, groundY,
+                                                     track ? LineSmoothRules.TrackPitchMax : 0f, track ? LineSmoothRules.TrackClimbMax : 0f, out _, held);
+            if (line == null)
+                return null;
+            // the trail's own points stay where the line did not move; new ones about a point step apart stand between them
+            float[] arc = TrailRules.Arc(s.Pos);
+            float perM = (raw.Length - 1) / arc[arc.Length - 1];
+            var pos = new List<float2> { s.Pos[0] };
+            var wid = new List<float> { s.Width[0] };
+            bool Moved(int a, int b)   // the line between two points of the trail
+            {
+                for (int i = Math.Max(0, (int)math.floor(arc[a] * perM)); i <= Math.Min(raw.Length - 1, (int)math.ceil(arc[b] * perM)); i++)
+                    if (math.distance(line[i], raw[i]) > 0.05f)
+                        return true;
+                return false;
+            }
+            for (int a = 0, b; a < s.Count - 1; a = b)
+            {
+                b = a + 1;
+                if (Moved(a, b))
+                {
+                    while (b < s.Count - 1 && Moved(b, b + 1))
+                        b++;
+                    var part = new List<float2> { s.Pos[a] };
+                    for (int i = (int)math.floor(arc[a] * perM) + 1; i < arc[b] * perM - 0.01f; i++)
+                        part.Add(line[i]);
+                    part.Add(s.Pos[b]);
+                    float2[] pts = part.ToArray();
+                    float[] at = TrailRules.Arc(pts);
+                    float len = at[at.Length - 1];
+                    int steps = Math.Max(1, (int)math.round(len / TrailRules.PointStepM));
+                    for (int k = 1; k < steps; k++)
+                    {
+                        pos.Add(TrailRules.PointAt(pts, at, len * k / steps));
+                        wid.Add(WidthAt(arc, s.Width, math.lerp(arc[a], arc[b], (float)k / steps)));
+                    }
+                }
+                pos.Add(s.Pos[b]);
+                wid.Add(s.Width[b]);
+            }
+            var c = new TrailShape(pos.Count);
+            int every = Math.Max(1, (int)math.round(TrailRules.ControlEveryM / TrailRules.PointStepM));
+            for (int k = 0; k < pos.Count; k++)
+            {
+                c.Pos[k] = pos[k];
+                c.Width[k] = wid[k];
+                c.Flags[k] = k == 0 || k == pos.Count - 1 || k % every == 0 ? TrailRules.PointControl : 0;
+            }
+            return c;
+        }
+
+        /// <summary>Does the shape lead over a blocked point where <paramref name="old"/> did not have it?</summary>
+        private static bool Crosses(TrailShape old, TrailShape s, Func<float2, bool> blocked)
+        {
+            if (blocked == null)
+                return false;
+            var had = new HashSet<float2>(old.Pos);
+            foreach (float2 p in s.Pos)
+                if (!had.Contains(p) && blocked(p))
+                    return true;
+            return false;
+        }
+
+        private static bool Goes(TrailShape c, Func<TrailShape, bool> refused) => c != null && TrailRules.Refusal(c) == null && (refused == null || !refused(c));
 
         /// <summary>The shape with its ends on the snaps, without a fold: a snapped end replaces the points behind its projection onto the
         /// spine (a start pulled 20 m down a trail drops the points it passed instead of doubling back over them), then the line is
@@ -199,7 +431,7 @@ namespace SkiResortMod.Systems
             return ShapeOf(pts.ToArray(), h, h, 0f, 0f);
         }
 
-        private static float WidthAt(float[] arc, List<float> wid, float d)
+        private static float WidthAt(float[] arc, IReadOnlyList<float> wid, float d)
         {
             int k = TrailRules.SegmentAt(arc, d);
             float seg = arc[k + 1] - arc[k];

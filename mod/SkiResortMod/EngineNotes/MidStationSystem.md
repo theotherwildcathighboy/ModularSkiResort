@@ -1,11 +1,11 @@
 # MidStationSystem and MidStationSnapSystem: a gondola with a mid station
 
-Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-10 tests them (`LIFTBATCH_ONLY=mid`).
+Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-12 tests them (`LIFTBATCH_ONLY=mid`).
 
 ## The pair
 
 A mid station is the top station of a lower gondola and the base station of an upper gondola, front to front. They stay two lifts: two base
-stations, two lines, two services, two bills. Of the pair only the player's choice for the summer is saved. `MidStationSystem` finds the pairs again from the places of the
+stations, two lines, two services, two bills. Only two answers of the pair are saved, on the lower base station. One is the player's choice for the summer. The other one is whether its cabins may run through. `MidStationSystem` finds the pairs again from the places of the
 stations, at each census build and every 32 frames.
 
 | | Limit |
@@ -55,7 +55,8 @@ span in the first 90 m that is too low or too steep refuses the place. `StationF
 
 ## The guests
 
-The two lifts stay two loops. A guest changes in the line, never in a cabin.
+The two lifts stay two loops. While the cabins run through (below), a guest who goes on keeps the seat. Else it changes in the line, by this table.
+The same rules decide who goes on in both cases.
 
 | Who | Where | Goes to | Code |
 |---|---|---|---|
@@ -69,6 +70,9 @@ The two lifts stay two loops. A guest changes in the line, never in a cabin.
 - A guest whose lodge is nearer to the mid station than to the valley goes home from there (`MidStationRules.GoesOnDown`).
 - When the lower lift takes nobody down (storm, no power, ruin), the hidden way home stands in, as at every top.
 - A family keeps the hidden way, up and down. That is the rule of the ride down.
+
+**In 1.2 this is off** (`MidStationRules.SummerRides` = false). Every gondola stands in summer, and the hub shows no choice. Each new pair
+is saved as closed in summer. The rest of this part describes the way with the switch on.
 
 Off-season both halves run like a tram (`LiftCharge.Sights`) while the pair is open in summer and both lifts are complete and open
 (`MidStationRules.RunsInSummer`). A lodge near the lift's own base station sends the sightseers, or the lower lift brings them. The lift is then
@@ -112,12 +116,43 @@ then says that the lower lift feeds it (`LiftPowerCause.LowerLift`). `MidStation
 as a wire. So the game's "not connected" icon goes and the ring is green. Before the first pass of a load it reads the saved feed. A change tags
 the station `Updated`, so `PowerBridgeSystem` reads its supply again.
 
-## Developer test: cabins that run through
+## Cabins that run through
 
-`ChairPinSystem.Seam.cs` and `MidSeamRules`. The switch is off in every release and after every load. Only the test bridge sets it (op `midseam`).
+`LiftLoopSeam` and `MidSeamRules` (no entities, MoverBench B-10 drives them), `ChairPinSystem.Seam.cs` (stations, holds, clock),
+`SkiRiderSystem.Through.cs` (guests).
 
-- The turn at the lower top and the turn at the upper base become two straight runs to the seam between the stations.
-- A cabin jumps at the seam from its way up to its way down. In the same frame a cabin of the other loop jumps the other way.
-- Both loops get the same seconds between cabins. Each speed changes by at most 10 %, else the cabins turn as before.
-- While one of the two lifts stands, the cabins of both turn as before. The change moves every cabin of the two lifts once.
-- Guests still get off and on at the stations.
+The two loops stay two loops. The seam is the plane between the two fronts. While it is open, a cabin of the lower loop jumps there from its way up to
+its way down. In the same frame a cabin of the upper loop jumps the other way round. The eye sees two cabins that drive on.
+
+- **Same beat.** Both loops get the same seconds between cabins. Each speed is at most 15 % off the type's, else the cabins turn. The speed is in
+  `Loop.m_SpeedMps`. `m_NominalMps` is the speed without the short catch-up. Ride time and capacity in the hub, the lines and the sounds read it.
+- **One length.** A loop has two forms of the turn: around the wheel, and straight to the seam and back. Both have the same length. So a change
+  of form moves no cabin outside the turn. Around the wheel the way is stretched (`ArcEase`): the cabins are slower there.
+- **States.** Turning, Syncing (the upper loop runs 12 % faster or slower until both are in step), InStep, Open. The form changes only while no cabin of
+  either loop is in the turn. After a load a pair starts in step.
+- **Stops.** Two lifts that stop together (no power below) stop in one frame, keep the seam and start in one frame. When one has to stop alone,
+  it runs on for a few seconds until the turn is clear, the seam closes, and then it stops. A station that is gone closes the seam at once.
+- **A build** keeps every cabin and the state when nothing moved both loops. Else the cabins turn first and get in step again.
+- **Three gondolas in a row.** A loop has room for one seam. The pair with the lowest lower base station gets it (`MidSeamRules.Order`), so a load changes nothing.
+
+**Order in a frame.** The hold poll, `SeamStep`, the move pass. `SeamStep` swaps the guests (`CrossSeam`) and the number plates in the same
+frame in which the cabins jump.
+
+**Guests.** A guest decides at the station, where it would change: 14 m before the station's origin. The seam is 16 m in front of it. One who goes on is
+marked `Through` and changes the cabin at the seam: same seat, or a free one when somebody has it. Everybody else gets off as at any station, and
+the line boards the free seats. A seam that closes takes the mark away, and the guest gets off in the next pass. So does each pass that finds no open seam ahead of the cabin
+(`DropMissedSeams`). A cabin that stood for long just behind the seam keeps its guests past the upper base (`ComesOverSeam`). After a load a guest in a
+cabin gets off at the next station, as in any lift.
+
+**What counts.** One boarding is one ride, counted at the lift where the guest got on. The second lift adds its height, and it counts in what that lift carried
+(`SkiDayLift.Carried`, a lift's `SkiSeasonMonth.m_Rides`): "busiest lift" and "months without a rider" read that. The fare is paid at the
+lodge on arrival, not at a lift, so nobody pays twice.
+
+**Saves.** `SkiSetting.RideThrough` = 0 on the lower base station: the cabins turn. The first pass after a load writes it for a pair without a summer choice.
+That pair is from a save from before mid stations. A pair that forms in play clears it. So two gondolas that stood together before look as they did, until one of
+the two stations is built again.
+
+**Errors.** `CrossSeam` and `SeamClosed` run inside the mover's pass. They never throw: an error stops the guests (`StopCustody`), not the lifts.
+RideBatch tests the guests' side.
+
+The test bridge's op `midseam` reads all this. Its `off` makes the cabins turn until the next load.

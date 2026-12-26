@@ -38,8 +38,19 @@ namespace SkiResortMod.Systems
             public float3 m_ArcU;       // unit: center -> arc entry point
             public float3 m_ArcB;       // unit: travel direction at arc entry (bulge side)
             public float m_ArcRadius;
+            public float m_ArcEase;     // arc segments only: LiftLoopSampler.ArcAngle, 0 = at the loop's speed all the way
             public float m_Length;
             public double m_CumStart;
+        }
+
+        /// <summary>The turn of one loop at a mid station, in two forms of the same length: around the wheel, and straight on to the seam between
+        /// the two stations and back. A place along the loop means the same in both, outside the part from ArcS to ArcS + ArcM.</summary>
+        internal sealed class SeamTurn
+        {
+            public readonly List<Segment> Closed = new List<Segment>(), Open = new List<Segment>();
+            public double Length, PlainLength;   // the loop's length with this turn, and with the turn that a lift alone has
+            public double ArcS, ArcM, PlainArcM; // where the two forms part, for how long, and the same part in a lift alone
+            public double SeamS;                 // open: a carrier jumps from one lane to the other here
         }
 
         internal sealed class Loop
@@ -59,6 +70,11 @@ namespace SkiResortMod.Systems
             public int m_TypeIndex = -1;
             /// <summary>Carrier speed along this loop, m/s (ChairPinSystem sets it from the row). 0 = not moving.</summary>
             public double m_SpeedMps;
+            /// <summary>The speed the loop has when nothing pulls it into step: the hub's number.</summary>
+            public double m_NominalMps;
+            /// <summary>The loop's turn at a mid station (ChairPinSystem.Seam.cs). Null = a lift alone.</summary>
+            public SeamTurn m_Seam;
+            public bool m_SeamOpen;   // m_Segments has the open form
             /// <summary>The up-lane rule decided this loop (false = the two chains could not be told apart: kept as found). The second
             /// field says whether it swapped the chain order found.</summary>
             public bool m_UpLaneDecided, m_UpLaneSwapped;
@@ -548,60 +564,87 @@ namespace SkiResortMod.Systems
             return first > 0;
         }
 
-        /// <summary>Where the turn at one station starts and ends, and the height of its wheel (developer test, ChairPinSystem.Seam.cs).</summary>
-        internal static bool TryTurn(Loop loop, bool atTop, out float3 from, out float3 to, out float wheelY)
+        /// <summary>The arc of the turn at one station: where the rope meets the wheel and where it leaves it.</summary>
+        internal static bool TryArc(Loop loop, bool atTop, out int index, out float3 entry, out float3 exit)
         {
-            from = to = default;
-            wheelY = 0f;
+            entry = exit = default;
+            index = -1;
             if (!TurnOf(loop, atTop, out int first, out int last))
                 return false;
-            List<Segment> segs = loop.m_Segments;
-            Segment before = segs[first - 1], after = segs[(last + 1) % segs.Count];
-            from = before.m_Reversed ? before.m_Bezier.a : before.m_Bezier.d;
-            to = after.m_Reversed ? after.m_Bezier.d : after.m_Bezier.a;
-            wheelY = 0.5f * (from.y + to.y);
-            for (int i = first; i <= last; i++)
-                if (segs[i].m_IsArc)
-                    wheelY = segs[i].m_ArcCenter.y;
+            for (int i = first; i <= last && index < 0; i++)
+                if (loop.m_Segments[i].m_IsArc)
+                    index = i;
+            if (index < 0)
+                return false;
+            Segment arc = loop.m_Segments[index];
+            entry = arc.m_ArcCenter + arc.m_ArcRadius * arc.m_ArcU;
+            exit = arc.m_ArcCenter - arc.m_ArcRadius * arc.m_ArcU;
             return true;
         }
 
-        /// <summary>Replaces the turn by a straight run to <paramref name="seamIn"/> and one back from <paramref name="seamOut"/>. A carrier jumps from one
-        /// to the other at <paramref name="seamS"/> along the loop (developer test, ChairPinSystem.Seam.cs).</summary>
-        internal static bool OpenTurn(Loop loop, bool atTop, float3 seamIn, float3 seamOut, out double seamS)
+        /// <summary>The loop's turn at a mid station, in both forms. Open, the carriers go straight on from the wheel to
+        /// <paramref name="seamIn"/> and come back from <paramref name="seamOut"/>. Closed, they round the wheel in the same time, so they slow down in
+        /// the station. Null when that would be too slow (LiftLoopSampler.MaxArcEase) or the loop has no turn there. Changes nothing.</summary>
+        internal static SeamTurn MakeSeamTurn(Loop loop, bool atTop, float3 seamIn, float3 seamOut)
         {
-            seamS = 0.0;
-            if (!TryTurn(loop, atTop, out float3 from, out float3 to, out _) || !TurnOf(loop, atTop, out int first, out int last))
-                return false;
-            var old = new List<Segment>(loop.m_Segments);
-            loop.m_Segments.Clear();
-            double cum = 0.0;
-            for (int i = 0; i < old.Count; i++)
+            if (loop.m_Seam != null || !TryArc(loop, atTop, out int index, out float3 entry, out float3 exit))
+                return null;
+            var turn = new SeamTurn { PlainLength = loop.m_Length, PlainArcM = loop.m_Segments[index].m_Length };
+            double closed = 0.0, open = 0.0;
+            for (int i = 0; i < loop.m_Segments.Count; i++)
             {
-                if (i == first)
+                Segment seg = loop.m_Segments[i];
+                if (i != index)
                 {
-                    AppendLine(from, seamIn, loop, ref cum);
-                    seamS = cum;
-                    AppendLine(seamOut, to, loop, ref cum);
-                }
-                if (i >= first && i <= last)
+                    seg.m_CumStart = open;
+                    turn.Closed.Add(seg);
+                    turn.Open.Add(seg);
+                    open += seg.m_Length;
                     continue;
-                Segment seg = old[i];
-                seg.m_CumStart = cum;
-                loop.m_Segments.Add(seg);
-                cum += seg.m_Length;
+                }
+                closed = turn.ArcS = open;
+                AppendLine(entry, seamIn, turn.Open, ref open);
+                turn.SeamS = open;
+                AppendLine(seamOut, exit, turn.Open, ref open);
+                turn.ArcM = open - closed;
+                seg.m_ArcEase = LiftLoopSampler.ArcEaseOf(turn.ArcM, turn.PlainArcM);
+                if (!(seg.m_ArcEase >= 0f && seg.m_ArcEase <= LiftLoopSampler.MaxArcEase))
+                    return null;
+                seg.m_CumStart = closed;
+                seg.m_Length = (float)turn.ArcM;
+                turn.Closed.Add(seg);
             }
-            loop.m_Length = cum;
-            return true;
+            turn.Length = open;
+            return turn;
         }
+
+        /// <summary>Gives the loop its turn at the mid station, closed or open. The length and every place outside the turn stay when only the form
+        /// changes.</summary>
+        internal static void SetTurn(Loop loop, SeamTurn turn, bool open)
+        {
+            loop.m_Seam = turn;
+            loop.m_SeamOpen = open;
+            loop.m_Length = turn.Length;
+            loop.m_Segments.Clear();
+            loop.m_Segments.AddRange(open ? turn.Open : turn.Closed);
+        }
+
+        /// <summary>A place along this loop as a place along the same loop without a mid station, and back.</summary>
+        internal static double ToPlain(SeamTurn turn, double s) => turn == null ? s : MidSeamRules.Map(s, turn.ArcS, turn.ArcM, turn.PlainArcM);
+
+        internal static double FromPlain(SeamTurn turn, double s) => turn == null ? s : MidSeamRules.Map(s, turn.ArcS, turn.PlainArcM, turn.ArcM);
+
+        internal static double PlainLength(Loop loop) => loop.m_Seam != null ? loop.m_Seam.PlainLength : loop.m_Length;
 
         private static string Fmt(float3 v) => $"({v.x:F1},{v.y:F1},{v.z:F1})";
 
 
-        private static void AppendLine(float3 a, float3 b, Loop loop, ref double cum)
+        private static void AppendLine(float3 a, float3 b, Loop loop, ref double cum) => AppendLine(a, b, loop.m_Segments, ref cum);
+
+        private static void AppendLine(float3 a, float3 b, List<Segment> into, ref double cum)
         {
             float length = math.max(math.distance(a, b), 0.01f);
-            loop.m_Segments.Add(new Segment
+            into.Add(new Segment
             {
                 m_IsArc = false,
                 m_Owner = Entity.Null,
@@ -654,20 +697,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static void AppendLine(float3 a, float3 b, Path path, ref double cum)
-        {
-            float length = math.max(math.distance(a, b), 0.01f);
-            path.m_Segments.Add(new Segment
-            {
-                m_IsArc = false,
-                m_Owner = Entity.Null,
-                m_Bezier = new Bezier4x3(a, math.lerp(a, b, 1f / 3f), math.lerp(a, b, 2f / 3f), b),
-                m_Reversed = false,
-                m_Length = length,
-                m_CumStart = cum,
-            });
-            cum += length;
-        }
+        private static void AppendLine(float3 a, float3 b, Path path, ref double cum) => AppendLine(a, b, path.m_Segments, ref cum);
 
         /// <summary>Semicircle from 'from' to 'to', bulging along the incoming travel
         /// tangent (into the station, around the bullwheel).</summary>
@@ -780,7 +810,7 @@ namespace SkiResortMod.Systems
 
             if (seg.m_IsArc)
             {
-                float theta = d / math.max(seg.m_ArcRadius, 1e-3f);
+                float theta = LiftLoopSampler.ArcAngle(d, seg.m_Length, seg.m_ArcRadius, seg.m_ArcEase);
                 math.sincos(theta, out float sin, out float cos);
                 position = seg.m_ArcCenter + seg.m_ArcRadius * (seg.m_ArcU * cos + seg.m_ArcB * sin);
                 travelTangent = seg.m_ArcB * cos - seg.m_ArcU * sin;

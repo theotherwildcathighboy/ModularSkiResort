@@ -221,7 +221,7 @@ namespace SkiResortMod.Systems
             bool changed = ClearDebrisIfDone(trail, ref hz, now);
             bool debrisNow = (hz.m_Flags & AvalancheRules.FlagDebris) != 0 && AvalancheRules.FrameAfter(hz.m_DebrisUntilFrame, now);
             bool decided = hz.SlideDecidedOn(dayKey);
-            SlideGate g = HazardSlideRules.Gate(true, SkiResortSettings.AvalanchesOn, NaturalDisastersOn, m.Covered, hourOfDay, decided, debrisNow,
+            SlideGate g = HazardSlideRules.Gate(true, SkiResortSettings.AvalanchesOn, NaturalDisastersOn, m.Covered && !m.CannonOnly, hourOfDay, decided, debrisNow,
                                                 m.H, false);
             if (g == SlideGate.DisastersOff && m.H >= HazardSlideRules.SlideFrom && HazardSlideRules.InWindow(hourOfDay) && !m.Covered &&
                 !debrisNow && m.Gate != Entity.Null && (!m_DisastersOffDay.TryGetValue(m.Gate, out int logged) || logged != dayKey))
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
                 return changed;
             }
             // the dice first (one roll a day, the same answer at every pass): no path and no building scan on the many days without a slide
-            double chance = HazardSlideRules.Chance(m.H), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
+            double chance = HazardSlideRules.Chance(m.H) * AvalancheCannonRules.SlideShareOf(false, m.CannonOnly), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
             bool slides = m.HasRelease && dice < chance;
             byte size = slides ? RolledSize(trail, m, dayKey, 0) : (byte)0;
             TrailMemo aimed = size > 0 ? Aimed(trail, m, size) : m;
@@ -400,6 +400,8 @@ namespace SkiResortMod.Systems
                 HazardSlideRules.Footprint(pos, m_AllTransforms[i].m_Rotation, blo, bhi, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
                 if (!m.Snow.Hits(c0, c1, c2, c3))
                     continue;
+                if (m_PrefabCatalog.CannonPrefabSet.Contains(prefab))
+                    continue;   // it stands above the snow, and the slide passes it
                 bool station = m_PrefabCatalog.IsStation(prefab);
                 into.Add(new PathBuilding
                 {
@@ -488,8 +490,11 @@ namespace SkiResortMod.Systems
                     lost++;
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // the ledger kind 15
+            bool roads = false;
             if (AvalancheSizeRules.Harms(size))
-                RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the snow (SkiHazardSystem.Roads.cs)
+                roads = RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the snow (SkiHazardSystem.Roads.cs)
+            if (m_PendingHurt > 0 || lost > 0 || roads || lifts.Count > 0 || m.Crossed?.Count > 0)   // every slide closes its own trail: that alone is no news
+                SkiNewsSystem.Current?.NoteAvalanche(m.Gate, trail, m_PendingHurt);
             return changed;
         }
 

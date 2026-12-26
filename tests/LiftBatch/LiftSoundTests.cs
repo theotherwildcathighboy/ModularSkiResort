@@ -1,5 +1,6 @@
 // The lift sounds (LiftSoundRules, LS387-1 to LS387-13): the table and the catalog (1, 2), passes at the towers (3, 4, 8, 9),
 // who gets a voice and when it stops (5 to 7, 12), the samples (10), the source text (11) and the first frames after a load (13).
+// The bang of an avalanche blast (LS394-1 to LS394-3): the times of a series, its clips and where it is played.
 
 using System;
 using System.Collections.Generic;
@@ -36,6 +37,9 @@ namespace LiftBatch
             Samples();
             Wav();
             Source();
+            BlastTimes();
+            BlastClips();
+            BlastSource();
         }
 
         private static void Table()
@@ -47,20 +51,102 @@ namespace LiftBatch
             {
                 LiftSoundDef d = R.Table[i];
                 Check((int)d.Kind == i, W, $"row {i} is {d.Kind}: the job reads a row by its kind");
-                Check(d.Volume > 0f && d.Volume <= 0.4f, W, $"{d.Kind} volume {d.Volume}: a lift is a quiet sound");
-                Check(d.Pitch >= 0.3f && d.Pitch <= 1.5f && d.MinM >= 1f && d.MaxM > d.MinM && d.MaxM <= 120f, W, $"{d.Kind} pitch or reach");
+                bool blast = d.Kind == LiftSoundKind.Blast;
+                Check(d.Volume > 0f && d.Volume <= (blast ? 0.6f : 0.4f), W, $"{d.Kind} volume {d.Volume}: a lift is a quiet sound");
+                Check(d.Pitch >= 0.3f && d.Pitch <= 1.5f && d.MinM >= 1f && d.MaxM > d.MinM && d.MaxM <= (blast ? 1000f : 120f), W, $"{d.Kind} pitch or reach");
                 Check(d.Priority > 128, W, $"{d.Kind} priority {d.Priority}: the game's own effects use up to 128, ours must lose first");
                 Check(d.Loop == (d.Kind < LiftSoundKind.PassChair), W, $"{d.Kind} loops: {d.Loop}");
                 Check(!d.Loop || d.FadeInS >= 0.5f && d.FadeOutS >= 0.5f, W, $"{d.Kind} starts or stops hard");
-                Check(!string.IsNullOrEmpty(d.Vanilla) && d.Id.All(c => c == '-' || c >= 'a' && c <= 'z'), W, $"{d.Kind} names");
+                Check(string.IsNullOrEmpty(d.Vanilla) == blast && d.Id.All(c => c == '-' || c >= 'a' && c <= 'z'), W, $"{d.Kind} names");
             }
             Check(R.Table.Select(d => d.Id).Distinct().Count() == R.Table.Length, W, "two kinds share one file name");
             Check(R.Table[(int)LiftSoundKind.DriveTBar].Volume < R.Table[(int)LiftSoundKind.DriveChair].Volume &&
                   R.Table[(int)LiftSoundKind.PassTBar].Volume < R.Table[(int)LiftSoundKind.PassChair].Volume, W, "the T-bar is not the softer one");
             // Unity mixes 32 sources at once in this game: the city must keep most of them
             Check(R.VoiceCount <= 14, W, $"{R.VoiceCount} voices");
+            Check(R.MaxReachM <= 120f, W, $"a lift is heard from {R.MaxReachM} m: the blast must not widen the search for lifts");
             Check(R.PassSource == R.Table[(int)LiftSoundKind.PassChair].Vanilla, W, "the pass kinds name another source than the one that is cut");
             Report.Add($"{R.Table.Length} kinds, {R.VoiceCount} looping voices, reach {R.MaxReachM} m");
+        }
+
+        /// <summary>LS394-1: a bang comes with the time the sound takes, many blasts at once become a short series, and nothing stays over.</summary>
+        private static void BlastTimes()
+        {
+            const string W = "LS394-1";
+            float reach = R.Table[(int)LiftSoundKind.Blast].MaxM;
+            var b = new BlastSoundRules();
+            Check(!b.Next(0.0, out _), W, "a bang without a blast");
+            Check(b.Add(new float3(0f, 340f, 0f), float3.zero, reach, 10.0) && !b.Next(10.9, out _) && b.Next(11.01, out float3 at) && at.y == 340f && b.Waiting == 0, W,
+                "a blast 340 m away is not heard one second later");
+            Check(!b.Add(new float3(reach + 1f, 0f, 0f), float3.zero, reach, 20.0) && b.Waiting == 0, W, "a blast beyond the reach waits for nothing");
+            var rnd = new System.Random(394);
+            for (int run = 0; run < 300; run++)
+            {
+                b.Clear();
+                double last = double.NegativeInfinity, minGap = double.MaxValue;
+                int heard = 0, blasts = 0, most = 0;
+                for (int frame = 0; frame < 60 * 60; frame++)
+                {
+                    double now = frame / 60.0;
+                    if (frame < 40 * 60 && rnd.Next(run % 2 == 0 ? 20 : 400) == 0)
+                    {
+                        blasts++;
+                        b.Add(new float3((float)rnd.NextDouble() * reach, 0f, 0f), float3.zero, reach, now);
+                    }
+                    most = math.max(most, b.Waiting);
+                    if (!b.Next(now, out _))
+                        continue;
+                    heard++;
+                    minGap = math.min(minGap, now - last);
+                    last = now;
+                }
+                bool ok = most <= BlastSoundRules.MostWaiting && minGap >= BlastSoundRules.GapS - 0.02 && b.Waiting == 0 && heard > 0 && heard <= blasts && last < 50.0;
+                if (!ok || run < 2)
+                    Check(ok, W, $"run {run}: {heard} bangs of {blasts} blasts, gap {minGap:F2} s, {most} waited, the last at {last:F1} s");
+            }
+        }
+
+        /// <summary>LS394-2: the clips are ready to play, not too long, and a dull thump rather than a crack.</summary>
+        private static void BlastClips()
+        {
+            const string W = "LS394-2";
+            int n = 0;
+            for (int v = 1; v <= R.MaxVariants; v++)
+            {
+                string file = "mod/SkiResortMod/Sounds/blast" + (v == 1 ? "" : "-" + v) + ".wav";
+                if (!File.Exists(file))
+                    continue;
+                n++;
+                float[] x = R.ReadWav(File.ReadAllBytes(file), out int channels, out int rate, out string problem);
+                if (!Check(x != null && channels == 1 && rate == 44100, W, $"{file}: {problem}, {channels} channel(s), {rate} Hz"))
+                    continue;
+                double seconds = x.Length / (double)rate, all = 0, early = 0, dull = 0, low = 0;
+                double k = 1.0 - Math.Exp(-2.0 * Math.PI * 250.0 / rate);
+                for (int i = 0; i < x.Length; i++)
+                {
+                    low += k * (x[i] - low);
+                    all += x[i] * x[i];
+                    dull += low * low;
+                    early += i < 0.3 * rate ? x[i] * x[i] : 0;
+                }
+                Check(seconds >= 2.0 && seconds <= 3.5, W, $"{file}: {seconds:F1} s");
+                Check(early > 0.7 * all && early < 0.95 * all, W, $"{file}: {100 * early / all:F0} % of the energy in the first 0.3 s, the rest is the echoes");
+                Check(dull > 0.6 * all, W, $"{file}: {100 * dull / all:F0} % of the energy is low");
+                Check(math.abs(x[0]) < 0.02f && math.abs(x[x.Length - 1]) < 0.002f, W, $"{file}: starts or ends with a click");
+            }
+            Check(n >= 2, W, $"{n} clip(s): a series would sound like one record");
+        }
+
+        /// <summary>LS394-3: both ways of a controlled release bang once, and a natural slide does not.</summary>
+        private static void BlastSource()
+        {
+            const string W = "LS394-3";
+            string dir = "mod/SkiResortMod/Systems/", look = File.ReadAllText(dir + "SkiHazardSystem.Look.cs"), sys = File.ReadAllText(dir + "LiftSoundSystem.cs");
+            Check(look.Split(new[] { " Bang(path);" }, StringSplitOptions.None).Length == 3, W, "the release and the bridge's test release bang, each once");
+            Check(!File.ReadAllText(dir + "SkiHazardSystem.Slide.cs").Contains("Bang("), W, "a natural slide has no blast");
+            int silent = look.IndexOf("            if (silent)\n                return;", StringComparison.Ordinal);
+            Check(silent > 0 && silent < look.IndexOf(" Bang(path);", StringComparison.Ordinal), W, "a release that comes back with a load must stay silent");
+            Check(sys.IndexOf("DropLostClips();   //", StringComparison.Ordinal) < sys.IndexOf("PlayBlast();", StringComparison.Ordinal), W, "a destroyed clip must be found before the bang");
         }
 
         private static void Types()
@@ -386,6 +472,19 @@ namespace LiftBatch
                 time += Dt;
             }
             Check(least >= R.TowerGapS - 1e-3f && least < 1f, W, $"one tower sounds again after {least:F2} s");
+
+            // the sound begins PassLeadS before the carrier is at the tower
+            towers[0].LastS = -99f;
+            w.Loops[0].Count = 1;
+            w.Loops[0].Phase = 0.0;
+            w.Loops[0].Step = 2.5 * Dt;
+            b = 1f;
+            for (int i = 0; i < 1800 && Frame(float3.zero, time, Dt, ref b) == 0; i++, time += Dt)
+                w.Loops[0].Phase = R.Wrap(w.Loops[0].Phase + w.Loops[0].Step, 100);
+            double early = (50.0 - w.Loops[0].Phase) / 2.5, lead = R.PassLeadS(w.Loops[0].Pass);
+            Check(math.abs(early - lead) < 0.05, W, $"the sound starts {early:F2} s before the tower, not {lead:F2} s");
+            w.Loops[0].Count = offsets.Length;
+            w.Loops[0].Step = 5.0 * 8 * Dt;
 
             int Quiet(Action change, float3 camera)
             {

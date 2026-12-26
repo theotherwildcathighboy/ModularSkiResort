@@ -195,7 +195,7 @@ namespace SkiResortMod.Systems
     {
         public static bool Warns(CatalogKind kind) =>
             kind == CatalogKind.Station || kind == CatalogKind.Lodge || kind == CatalogKind.School || kind == CatalogKind.Patrol ||
-            kind == CatalogKind.Depot || kind == CatalogKind.Sign || kind == CatalogKind.Operations;
+            kind == CatalogKind.Depot || kind == CatalogKind.Sign || kind == CatalogKind.Operations || kind == CatalogKind.Cannon;
 
         /// <summary>The Welcome Sign's lot is named as the sign: its custom name is the resort's ("Mt Corwen"), which reads as the
         /// mountain. Every other building keeps its custom or asset name (TrailBatch TB-LOT10).</summary>

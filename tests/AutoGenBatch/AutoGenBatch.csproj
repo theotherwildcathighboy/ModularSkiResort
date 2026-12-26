@@ -60,6 +60,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.Learning.cs" Link="RunsFirstPlanner.Learning.cs" />
     <Compile Include="RealizerTests.cs" />
     <Compile Include="RailTests.cs" />
+    <Compile Include="PlanFieldTests.cs" />
     <Compile Include="RealizerHost.cs" />
     <Compile Include="RealizerHost.Seen.cs" />
     <Compile Include="GamePlans.cs" />
@@ -80,6 +81,11 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Lifts.cs" Link="RunsFirstRealizer.Lifts.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Graph.cs" Link="RunsFirstRealizer.Graph.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Close.cs" Link="RunsFirstRealizer.Close.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Smooth.cs" Link="RunsFirstRealizer.Smooth.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LineSmoothRules.cs" Link="LineSmoothRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowCapacityRules.cs" Link="SnowCapacityRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomCapacityRules.cs" Link="GroomCapacityRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomNetwork.cs" Link="GroomNetwork.cs" />
     <!-- The resort plan types (the realizer fills them) and the height snapshot -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Plan.cs" Link="SkiRunAutoPlanner.Plan.cs" />
@@ -88,11 +94,13 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrackClimbRules.cs" Link="TrackClimbRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRatingRules.cs" Link="SkiRunRatingRules.cs" />
     <!-- Score terms (SizeFactor, BandValueOf, VerticalRefM) and RunKind -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolRule.cs" Link="SchoolRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
@@ -115,6 +123,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <!-- T7: the planner builds trails (PlannerTrails.cs): the trail shape rules, the snap and junction rules -->
     <Compile Include="PlannerTrails.cs" />
+    <Compile Include="PlannerCorners.cs" />
     <Compile Include="ChoiceHost.cs" />
     <Compile Include="ChoiceTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlanChoiceRules.cs" Link="PlanChoiceRules.cs" />
@@ -124,6 +133,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailJoinRules.cs" Link="TrailJoinRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEndRules.cs" Link="TrailEndRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSourceRules.cs" Link="RunSourceRules.cs" />
   </ItemGroup>
   <ItemGroup>

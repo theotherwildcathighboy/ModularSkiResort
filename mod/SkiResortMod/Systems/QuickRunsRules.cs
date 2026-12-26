@@ -23,6 +23,26 @@ namespace SkiResortMod.Systems
         public QuickRegionState State;
     }
 
+    /// <summary>A print of the obstacles per group, so a build can say what changed since the scan.</summary>
+    public struct ObstaclePrint
+    {
+        /// <summary>Areas = surfaces and unowned map tiles, Runs = our trails, runs and cat tracks.</summary>
+        public ulong Areas, Runs, Rail;
+
+        public ulong All => ((Areas ^ (Runs * 1099511628211UL)) * 1099511628211UL ^ Rail) * 1099511628211UL;
+
+        /// <summary>The groups that differ from an earlier print, "" = none.</summary>
+        public string Changed(in ObstaclePrint before)
+        {
+            string s = Areas != before.Areas ? "areas" : string.Empty;
+            if (Runs != before.Runs)
+                s += (s.Length > 0 ? ", " : string.Empty) + "runs";
+            if (Rail != before.Rail)
+                s += (s.Length > 0 ? ", " : string.Empty) + "rail";
+            return s;
+        }
+    }
+
     /// <summary>The preview totals over the enabled candidates. Count / Target are indexed by SlopeBand (0 Flat .. 4 DoubleBlack).</summary>
     public sealed class QuickTotals
     {
@@ -62,6 +82,39 @@ namespace SkiResortMod.Systems
 
     public static class QuickRunsRules
     {
+        /// <summary>Puts the obstacles in an order of their own (kind, then the ring's print) and prints them. They come in the order of the
+        /// game's entity chunks, and that order moves while the game is paused (a component added to a rail edge is enough): the same world
+        /// then printed differently, and the first Build click only scanned again. The planner reads the list in this order too.</summary>
+        public static ObstaclePrint SortObstacles(List<AutoObstacle> obstacles)
+        {
+            const ulong Offset = 14695981039346656037UL, Prime = 1099511628211UL;
+            var keys = new KeyValuePair<ulong, AutoObstacle>[obstacles.Count];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                ulong h = Offset;
+                foreach (float2 p in obstacles[i].Ring)
+                {
+                    h = (h ^ (uint)math.asint(p.x)) * Prime;
+                    h = (h ^ (uint)math.asint(p.y)) * Prime;
+                }
+                keys[i] = new KeyValuePair<ulong, AutoObstacle>(h, obstacles[i]);
+            }
+            Array.Sort(keys, (a, b) => a.Value.Kind != b.Value.Kind ? a.Value.Kind.CompareTo(b.Value.Kind) : a.Key.CompareTo(b.Key));
+            var print = new ObstaclePrint { Areas = Offset, Runs = Offset, Rail = Offset };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                AutoObstacleKind kind = keys[i].Value.Kind;
+                obstacles[i] = keys[i].Value;
+                ref ulong h = ref print.Areas;
+                if (kind == AutoObstacleKind.ExistingRun || kind == AutoObstacleKind.CatTrack)
+                    h = ref print.Runs;
+                else if (kind == AutoObstacleKind.Rail)
+                    h = ref print.Rail;
+                h = ((h ^ (ulong)kind) * Prime ^ keys[i].Key) * Prime;
+            }
+            return print;
+        }
+
         /// <summary>The size line turns amber from this share of the cap.</summary>
         public const float NearCapShare = 0.85f;
 
@@ -283,16 +336,130 @@ namespace SkiResortMod.Systems
                         t.Count[(int)SlopeBand.Black] + t.Count[(int)SlopeBand.DoubleBlack] > 0;
         }
 
+        /// <summary>A piece shorter than this is no trail to a skier.</summary>
+        public const float ShortTrailM = 100f;
+        /// <summary>The ends of two pieces of one planned run lie this far apart at most (the gap another run cut), of two different runs so
+        /// near that the trail tool would snap them.</summary>
+        public const float SameRunGapM = 40f, NextRunGapM = TrailEditRules.SnapEndM;
+        private const float ConnectorWidthM = 12f, PartTurnCos = 0.5f;
+
+        /// <summary>No short stubs with a name and a number. A piece under ShortTrailM that goes on where another piece ends (or ends where one
+        /// starts) becomes part of it: the longer one takes its line (AutoRun.PartOf). Two pieces of one planned run join over the gap another
+        /// run cut in it, with nothing in the gap that stops skiers (<paramref name="blocked"/>); pieces of two runs join when the ends meet,
+        /// run on straight enough, and the short one is no harder. A short piste that is left only joins two others from the side: a cat
+        /// track, so the way stays, without a number and in no trail count. Returns how many joined a neighbor and how many became tracks.</summary>
+        public static (int Joined, int Tracks) TidyShort(AutoPlanResult r, Func<float2, bool> blocked)
+        {
+            int joined = 0, tracks = 0, n = r.Runs.Count;
+            bool Whole(int i) => r.Runs[i].PartOf < 0 && r.Runs[i].Centerline != null && r.Runs[i].Centerline.Length >= 2;
+            bool Short(int i) => r.Runs[i].LengthM < ShortTrailM;
+            var last = new int[n];   // the last piece of its planned run each one holds, and in Segment the first
+            for (int i = 0; i < n; i++)
+                last[i] = r.Runs[i].Segment;
+            while (true)
+            {
+                float best = float.PositiveInfinity;
+                int up = -1, down = -1;
+                for (int a = 0; a < n; a++)
+                    for (int b = 0; b < n && Whole(a); b++)
+                        if (a != b && Whole(b) && (Short(a) || Short(b)) && GoesOn(r.Runs[a], last[a], r.Runs[b], blocked, out float gap) && gap < best)
+                            (best, up, down) = (gap, a, b);
+                if (up < 0)
+                    break;
+                AutoRun u = r.Runs[up], d = r.Runs[down];
+                bool upKeeps = u.LengthM >= d.LengthM;
+                AutoRun host = upKeeps ? u : d, part = upKeeps ? d : u;
+                int at = upKeeps ? up : down, gone = upKeeps ? down : up;
+                bool widths = Widths(u) && Widths(d);
+                (host.HalfLeft, host.HalfRight) = (widths ? Both(u.HalfLeft, d.HalfLeft) : null, widths ? Both(u.HalfRight, d.HalfRight) : null);
+                host.Centerline = Both(u.Centerline, d.Centerline);
+                (host.TopY, host.BottomY) = (Math.Max(u.TopY, d.TopY), Math.Min(u.BottomY, d.BottomY));
+                host.DropM = host.TopY - host.BottomY;
+                last[at] = d.Source == host.Source ? last[down] : last[up];
+                host.Segment = u.Source == host.Source ? u.Segment : host.Segment;
+                host.LengthM += part.LengthM;
+                host.AreaM2 += part.AreaM2;
+                host.TouchesBase |= part.TouchesBase;
+                foreach (AutoRun x in r.Runs)
+                    if (x.PartOf == gone)
+                        x.PartOf = at;
+                part.PartOf = at;
+                Uncount(r, part);
+                joined++;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                AutoRun run = r.Runs[i];
+                if (!Whole(i) || !Short(i) || RunFeatures.FromKind((int)run.Kind).IsCatTrack)
+                    continue;
+                Uncount(r, run);
+                run.Kind = RunFeatures.Of(RunBase.CatTrack, true, false, false).SnowKind;
+                run.HalfLeft = run.HalfRight = null;
+                run.AreaM2 = Math.Min(run.AreaM2, run.LengthM * ConnectorWidthM);
+                tracks++;
+            }
+            return (joined, tracks);
+        }
+
+        /// <summary>Takes a run that is no trail of its own out of the band counts. The cat tracks are not in them.</summary>
+        private static void Uncount(AutoPlanResult r, AutoRun run)
+        {
+            int band = (int)run.Band;
+            if (band >= 0 && band < r.BandCount.Length && !RunFeatures.FromKind((int)run.Kind).IsCatTrack)
+                r.BandCount[band]--;
+        }
+
+        /// <summary>Run b goes on where a ends, as one trail: see TidyShort.</summary>
+        private static bool GoesOn(AutoRun a, int lastOfA, AutoRun b, Func<float2, bool> blocked, out float gap)
+        {
+            float2 end = a.Centerline[a.Centerline.Length - 1], start = b.Centerline[0];
+            gap = math.distance(end, start);
+            bool same = a.Source == b.Source && lastOfA + 1 == b.Segment;
+            if (a.Kind != b.Kind || gap > (same ? SameRunGapM : NextRunGapM))
+                return false;
+            AutoRun shorter = a.LengthM < b.LengthM ? a : b, longer = shorter == a ? b : a;
+            if (!same && shorter.Band > longer.Band)
+                return false;
+            float2 da = Heading(a.Centerline, true), db = Heading(b.Centerline, false);
+            if (math.dot(da, db) < PartTurnCos || (gap > 5f && math.dot(da, (start - end) / gap) < PartTurnCos))
+                return false;
+            if (blocked != null)
+                for (float s = 0f; s <= gap; s += 2f)
+                    if (blocked(math.lerp(end, start, s / Math.Max(gap, 1e-3f))))
+                        return false;
+            return true;
+        }
+
+        /// <summary>The direction of a line's last (or first) 20 m.</summary>
+        private static float2 Heading(float2[] line, bool atEnd)
+        {
+            int n = line.Length, k = atEnd ? n - 1 : 0, step = atEnd ? -1 : 1;
+            float2 from = line[k];
+            int j = k + step;
+            while (j + step >= 0 && j + step < n && math.distance(line[j], from) < 20f)
+                j += step;
+            return math.normalizesafe(atEnd ? from - line[j] : line[j] - from);
+        }
+
+        private static bool Widths(AutoRun run) =>
+            run.HalfLeft != null && run.HalfRight != null && run.HalfLeft.Length == run.Centerline.Length && run.HalfRight.Length == run.Centerline.Length;
+
+        private static T[] Both<T>(T[] a, T[] b)
+        {
+            var c = new T[a.Length + b.Length];
+            a.CopyTo(c, 0);
+            b.CopyTo(c, a.Length);
+            return c;
+        }
+
         /// <summary>The trail a planned run is built as, before its ends are snapped, with its trail kind and flags. Null: the run has no
-        /// centerline or is shorter than a trail may be, so it is not built and counts nowhere.</summary>
+        /// centerline, is shorter than a trail may be, or is part of another run's trail, so it is not built and counts nowhere.</summary>
         public static TrailShape TrailOf(AutoRun run, out byte kind, out int flags)
         {
             RunFeatures f = run == null ? RunFeatures.Unknown : RunFeatures.FromKind((int)run.Kind);
-            if (f.IsCatTrack)
-                f = RunFeatures.FromKind((int)run.Kind, false);   // a planner cat track has no snow guns
             kind = PlannerTrailRules.KindOf(f);
             flags = PlannerTrailRules.FlagsOf(kind, f);
-            TrailShape s = kind == TrailRules.TrailUnknown ? null : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
+            TrailShape s = kind == TrailRules.TrailUnknown || run.PartOf >= 0 ? null : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
             return TrailRules.Refusal(s) == null ? s : null;
         }
 

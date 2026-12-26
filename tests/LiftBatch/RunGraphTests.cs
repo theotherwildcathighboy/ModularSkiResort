@@ -58,6 +58,7 @@ namespace LiftBatch
             Rg17HomeThroughLifts();
             Rg18OpenSplit();
             Rg19Split();
+            RgLink();
             Rg19Fixpoint();
             Rg19ForkPick();
             Rg19SkierMove();
@@ -231,6 +232,26 @@ namespace LiftBatch
 
         private static List<GraphLift> SplitLifts() =>
             new List<GraphLift> { LT(0, 0, 1000, 1000, 1400), new GraphLift { Base = new float2(720, -320), BaseY = 900, Top = new float2(900, 600), TopY = 1300 } };
+
+        /// <summary>The hub's loose end and the planner's joins (SkiLinkRules, PlanChoiceRules) use the skiers' own reaches.</summary>
+        private static void RgLink()
+        {
+            const string W = "rungraph/RG-link";
+            s_Check(SkiLinkRules.LiftReachM == SkiCarrierRules.BottomReachM && SkiLinkRules.LiftReachM == SkiCarrierRules.GlideMaxM && SkiLinkRules.RunOutM == SkiCarrierRules.RunOutM &&
+                    SkiLinkRules.RunOutClimbM == SkiCarrierRules.RunOutClimbM && SkiLinkRules.MinRunM == SkiCarrierRules.MinRunM && SkiLinkRules.EntryClimbM == SkiCarrierRules.EntryAboveStationM, W,
+                    "a reach of SkiLinkRules is not the skiers'");
+            // PlanChoiceRules is not in this host: its numbers are read from the source
+            string plan = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/PlanChoiceRules.cs"));
+            s_Check(plan.Contains("LodgeWalkM = 1500f, LodgeExtraM = 150f;") && SkiLiftDayRules.LiftReachM == 1500f && SkiLiftSpreadRules.EntryExtraM == 150f, W, "the planner's lodge walk is not the skiers'");
+            // one end, two answers from one rule: the graph's exits and Passes agree on both sides of the reach
+            foreach (float off in new[] { 26f, 28f })
+            {
+                List<GraphRun> runs = Groups(R(250, 600, 250, off, 1400), R(0, 0, 600, 0, 1200));
+                bool exit = SkiRunGraphRules.Build(runs, new List<GraphLift>()).First(0, RunExitKind.Run).Kind == RunExitKind.Run;
+                var link = new SkiLinkInputs { Trails = new[] { runs[0].Shape, runs[1].Shape }, GroundY = p => p.x == 600f ? 1200f : 1400f };
+                s_Check(exit == (off < 27f) && SkiLinkRules.Passes(runs[0].Shape, 0, false, link) == exit, W, $"{off} m off a 30 m trail: the graph says {exit}, the end does not");
+            }
+        }
 
         private static void Rg19Split()
         {

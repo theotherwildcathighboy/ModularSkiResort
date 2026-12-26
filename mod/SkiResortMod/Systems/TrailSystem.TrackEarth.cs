@@ -25,6 +25,8 @@ namespace SkiResortMod.Systems
             public GradeProfile Prof;
             public GradeParams Params;
             public List<EndJoin> Joins;
+            /// <summary>The climb warning of the preview (empty: none).</summary>
+            public GradeMsg Climb;
         }
 
         private TrackBed m_TrackBed;
@@ -42,6 +44,7 @@ namespace SkiResortMod.Systems
         private void TrackEarthOnLoad()
         {
             m_JoinRefusal = default;
+            m_Climbs.Clear();
             m_TrackBed?.ResetGate();
             GradeNotice = GradeMsg.Empty;
             GradeNoticeFrame = -100000;
@@ -51,6 +54,50 @@ namespace SkiResortMod.Systems
         {
             GradeNotice = msg;
             GradeNoticeFrame = UnityEngine.Time.frameCount;
+        }
+
+        // ---- climbs on foot of the built trails and tracks (the hub's trail row)
+
+        private struct ClimbMemo
+        {
+            public TrailShape Shape;
+            public int Terrain, Kind, Meters;
+        }
+
+        private readonly Dictionary<Entity, ClimbMemo> m_Climbs = new Dictionary<Entity, ClimbMemo>();
+
+        /// <summary>The climb on foot of a shape on the ground as it is.</summary>
+        private TrackClimb ClimbOnGround(TrailShape shape, byte kind) =>
+            TrackClimbRules.OnGround(GradePath.Build(CatTrackModeRules.PathPoints(shape), new GradeParams().SampleStepM), HeightFunc(),
+                TrackClimbRules.SpeedCap(kind == TrailRules.TrailCatTrack));
+
+        /// <summary>The climb notice of a build. A build without a climb takes back the one of the build before.</summary>
+        private void SayClimb(GradeMsg climb)
+        {
+            if (!climb.IsEmpty)
+                SayGrade(climb);
+            else if (TrackClimbRules.IsClimb(GradeNotice) && GradeNoticeFrame != UnityEngine.Time.frameCount)
+                SayGrade(GradeMsg.Empty);
+        }
+
+        /// <summary>The height skiers climb on foot on a built trail or cat track (whole meters), 0 = none, or a bowl. The ground is read only
+        /// when the trail or the terrain changed (TerrainKey).</summary>
+        internal int ClimbMetersOf(Entity trail)
+        {
+            int i = IndexOf(trail);
+            if (i < 0)
+                return 0;
+            byte kind = Trails()[i].Trail.m_Kind;
+            if (kind != TrailRules.TrailGroomed && kind != TrailRules.TrailNatural && kind != TrailRules.TrailCatTrack)
+                return 0;
+            TrailShape shape = Trails()[i].Shape;
+            int terrain = TerrainKey;
+            if (m_Climbs.TryGetValue(trail, out ClimbMemo memo) && memo.Terrain == terrain && memo.Kind == kind && TrailJoinRules.Same(memo.Shape, shape))
+                return memo.Meters;
+            TrackClimb c = ClimbOnGround(shape, kind);
+            memo = new ClimbMemo { Shape = shape, Terrain = terrain, Kind = kind, Meters = c.Warn ? DisplayUnits.Whole(c.ClimbM) : 0 };
+            m_Climbs[trail] = memo;
+            return memo.Meters;
         }
 
         // ---- the tool's preview: reads only
@@ -164,8 +211,15 @@ namespace SkiResortMod.Systems
             }
             double trailsMs = sw.Elapsed.TotalMilliseconds;
             TracksGraded += written;
+            if (written > 0)
+                Notice("BUILT_TRACK", fee);   // no rating: Create rates the ground as it was before the grading
+            GradeMsg climb = GradeMsg.Empty;   // a stroke built on release never showed its plan: the warning comes with the built note
+            for (int k = 0; k < written && climb.IsEmpty; k++)
+                climb = pieces[k].Climb;
             if (failed)
                 SayGrade(GradeMsg.Of("WRITE_FAILED"));
+            else
+                SayClimb(climb);
             string phases = string.Format(System.Globalization.CultureInfo.InvariantCulture, "ms dry pass {0:F1}, writes {1:F1}, trails {2:F1}", dryMs,
                 writeMs - dryMs, trailsMs - writeMs);
             var lines = new System.Text.StringBuilder();

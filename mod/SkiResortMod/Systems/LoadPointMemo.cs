@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
                 LiftLoopCache.Segment a = entry.Segments[i], b = loop.m_Segments[i];
                 // Every field LiftLoopCache.Sample reads (m_Owner is not one).
                 if (a.m_IsArc != b.m_IsArc || a.m_Reversed != b.m_Reversed || a.m_Length != b.m_Length || a.m_CumStart != b.m_CumStart ||
-                    a.m_ArcRadius != b.m_ArcRadius || !a.m_ArcCenter.Equals(b.m_ArcCenter) || !a.m_ArcU.Equals(b.m_ArcU) || !a.m_ArcB.Equals(b.m_ArcB) ||
+                    a.m_ArcRadius != b.m_ArcRadius || a.m_ArcEase != b.m_ArcEase || !a.m_ArcCenter.Equals(b.m_ArcCenter) || !a.m_ArcU.Equals(b.m_ArcU) || !a.m_ArcB.Equals(b.m_ArcB) ||
                     !a.m_Bezier.a.Equals(b.m_Bezier.a) || !a.m_Bezier.b.Equals(b.m_Bezier.b) ||
                     !a.m_Bezier.c.Equals(b.m_Bezier.c) || !a.m_Bezier.d.Equals(b.m_Bezier.d))
                     return false;

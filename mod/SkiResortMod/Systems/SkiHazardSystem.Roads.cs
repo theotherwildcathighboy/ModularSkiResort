@@ -116,10 +116,10 @@ namespace SkiResortMod.Systems
                 ? agg.m_Aggregate : edge;
 
         /// <summary>Slide: debris on every road edge in the snow (tunnels and shed-covered edges spared). One scan of the road edges.</summary>
-        private void RoadDebrisFor(Entity trail, in TrailMemo m, double hours, uint now)
+        private bool RoadDebrisFor(Entity trail, in TrailMemo m, double hours, uint now)
         {
             if (m.Runout == null || m.Runout.Length == 0)
-                return;
+                return false;
             m_RoadScans++;
             m_GroundMissing = false;
             float reach = m.HalfWidthM + 5f;
@@ -202,13 +202,14 @@ namespace SkiResortMod.Systems
                     SlowTrackLanes(edge, trail, fallback, "tram road");   // the tram lanes of a hit road (no TrackLane: nothing)
                 }
             }
-            TrackDebrisFor(trail, m, lo, hi, fallback, samples, inSnow, ground, sheds, onGround, decks, bridges);   // train / tram edges and paths (SkiHazardSystem.Tracks.cs)
+            bool tracks = TrackDebrisFor(trail, m, lo, hi, fallback, samples, inSnow, ground, sheds, onGround, decks, bridges);   // train / tram edges and paths (SkiHazardSystem.Tracks.cs)
             if (changed)
                 RefreshCutOff("debris on a road");
             NoteRoadsHit(trail, m.Gate, hit);
             int until = AvalancheRules.FrameIn(now, hours);
             LayDecks(trail, m.Slide.Until(until), m.Anchor, until, loaded: false);
             bridges.Log(NameOf(trail), m_GroundMissing);
+            return changed || tracks;
         }
 
         /// <summary>The query's edges and their curves; for a map slide only those the avalanche map found in its path (m_OnlyEdges).</summary>

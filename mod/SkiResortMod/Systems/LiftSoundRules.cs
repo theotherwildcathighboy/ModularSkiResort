@@ -11,11 +11,11 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>One sound of the lifts. The loops come first, the pass sounds (one shot) last.</summary>
+    /// <summary>One sound of the lifts. The loops come first, then the pass sounds (one shot), last the bang of an avalanche blast.</summary>
     public enum LiftSoundKind : byte
     {
         DriveChair = 0, DriveTBar = 1, DriveGondola = 2, DriveTram = 3, StationRoll = 4, CabinRoll = 5,
-        PassChair = 6, PassCabin = 7, PassTBar = 8, None = 255,
+        PassChair = 6, PassCabin = 7, PassTBar = 8, Blast = 9, None = 255,
     }
 
     /// <summary>One row of the table.</summary>
@@ -23,7 +23,7 @@ namespace SkiResortMod.Systems
     {
         public LiftSoundKind Kind;
         public string Id;            // the file name of a recording: Sounds/<Id>.wav, <Id>-2.wav, ... in the mod folder
-        public string Vanilla;       // the effect prefab whose clip plays while there is no recording
+        public string Vanilla;       // the effect prefab whose clip plays while there is no recording (empty: silent without one)
         public float Volume;         // 0 to 1, before the distance and the game's sliders
         public float Pitch;          // the vanilla clip's speed. A recording plays at 1
         public float MinM, MaxM;     // full volume up to MinM, silent from MaxM on (a straight line between them)
@@ -56,6 +56,8 @@ namespace SkiResortMod.Systems
                 Volume = 0.20f, Pitch = 0.75f, MinM = 5f, MaxM = 70f, Priority = 190 },
             new LiftSoundDef { Kind = LiftSoundKind.PassTBar, Id = "pass-tbar", Vanilla = PassSource,
                 Volume = 0.11f, Pitch = 1.10f, MinM = 4f, MaxM = 45f, Priority = 200 },
+            new LiftSoundDef { Kind = LiftSoundKind.Blast, Id = "blast", Vanilla = string.Empty,
+                Volume = 0.50f, Pitch = 1f, MinM = 60f, MaxM = 800f, Priority = 140 },
         };
 
         /// <summary>The vanilla loop that the stand-in pass sound is cut from: train wheels over a rail joint (CutHit).</summary>
@@ -65,6 +67,9 @@ namespace SkiResortMod.Systems
 
         public const int MaxVariants = 4;           // recordings per pass kind
         public const float PassPitchSpread = 0.05f; // each pass plays up to 5 % faster or slower, so a row of chairs is no machine gun
+
+        /// <summary>A pass sound starts this long before the carrier reaches the tower, so that the wheels are loudest at the tower.</summary>
+        public static float PassLeadS(LiftSoundKind kind) => kind == LiftSoundKind.PassChair ? 1.3f : kind == LiftSoundKind.PassCabin ? 1.6f : 0.15f;
 
         public const float TowerGapS = 0.9f;        // one side of one tower: at most one pass sound in this time (speed 8 of the game)
         public const float PassesPerS = 3f;         // all towers together, on average ...
@@ -86,13 +91,14 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The farthest a lift is heard. The blast is no lift: it is heard from farther away.</summary>
         public static float MaxReachM
         {
             get
             {
                 float m = 0f;
                 foreach (LiftSoundDef d in Table)
-                    m = math.max(m, d.MaxM);
+                    m = d.Kind == LiftSoundKind.Blast ? m : math.max(m, d.MaxM);
                 return m;
             }
         }
@@ -360,8 +366,9 @@ namespace SkiResortMod.Systems
                 if (loop.Near == 0 || loop.On == 0 || loop.Pass == LiftSoundKind.None || !(loop.Step > 0.0))
                     continue;
                 Row row = rows[(int)loop.Pass];
+                double lead = dt > 0f ? loop.Step / dt * PassLeadS(loop.Pass) : 0.0;
                 if (row.Ready == 0 || !(math.distancesq(camera, tower.Position) < row.MaxM * row.MaxM) || now - tower.LastS < TowerGapS ||
-                    !Passes(offsets + loop.First, loop.Count, loop.Length, loop.Phase, loop.Step, tower.S))
+                    !Passes(offsets + loop.First, loop.Count, loop.Length, loop.Phase, loop.Step, Wrap(tower.S - lead, loop.Length)))
                     continue;
                 if (budget < 1f)
                     return n;

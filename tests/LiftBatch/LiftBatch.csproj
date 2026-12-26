@@ -40,6 +40,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMoneyRules.cs" Link="SkiMoneyRules.cs" />
     <!-- The pure prefab catalog (StationAlign and LiftServedRule alias it). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="CatalogTests.cs" />
     <!-- The typed census / served-rule rows. -->
     <Compile Include="LiftTypeTests.cs" />
@@ -114,6 +115,7 @@
     <Compile Include="SkiCarrierTests.cs" />
     <!-- The run graph (1.1 S1b): chains, merges, bowls, run-outs, the closure, picks by ability and reach, traffic (RG-1..RG-10). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
     <Compile Include="RunGraphTests.cs" />
     <!-- r62: the lift spread (explore, lines, the favorite, the base area, the entry spread, the feed log): LS-1..LS-8, LS-P, LS-SRC. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftSpreadRules.cs" Link="SkiLiftSpreadRules.cs" />
@@ -289,6 +291,7 @@
     <Compile Include="PitchTests.cs" />
     <!-- The lift sounds: the table, the voices, the tower passes, the samples (LS387-*). The rules take pointers: the Burst job calls them. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftSoundRules.cs" Link="LiftSoundRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BlastSoundRules.cs" Link="BlastSoundRules.cs" />
     <Compile Include="LiftSoundTests.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -16,6 +16,7 @@ namespace SkiResortMod.Systems
         private const int OpsRefreshFrames = 30;
 
         private SkiOperationsSystem m_Operations;
+        private SkiAvalancheCannonSystem m_Cannons;
         private RawValueBinding m_OpsBinding;
         private OperationsRowRules.State m_OpsState = new OperationsRowRules.State(), m_OpsScratch = new OperationsRowRules.State();
         private readonly List<Entity> m_OpsSigns = new List<Entity>(4), m_OpsOrder = new List<Entity>(16);
@@ -60,6 +61,7 @@ namespace SkiResortMod.Systems
                 }
                 case RequestKind.OperationsNoticeClose:
                     m_Operations.CloseGraceNotice(source);
+                    SkiNewsSystem.Current?.NoteBuildingsNeeded(HiddenHintRules.NextOpening(NowMonthKey, SeasonWindowRules.FreeUntilMonth(m_Seasons.SavedOf(m_SelectedResort))));
                     LastTriggerText = "operationsNoticeClose";
                     break;
             }
@@ -174,6 +176,34 @@ namespace SkiResortMod.Systems
                     Staff = -1,
                     Units = u.Count,
                     Rank = RankOf(u.Gate),
+                });
+            }
+        }
+
+        /// <summary>The avalanche cannons as rows of `buildings`.</summary>
+        private void AddCannonRows(List<BuildingRowRules.Row> rows)
+        {
+            m_Cannons.Read();
+            foreach (SkiAvalancheCannonSystem.Cannon c in m_Cannons.Cannons)
+            {
+                string raw = m_NameSystem.TryGetCustomName(c.Building, out string custom) ? custom : null;
+                bool known = SkiHazardSystem.CannonUse(c.Building, c.At, c.Turn, out CannonWork work);
+                rows.Add(new BuildingRowRules.Row
+                {
+                    Sign = LiftCensusSystem.Ref(c.Gate),
+                    Building = LiftCensusSystem.Ref(c.Building),
+                    Kind = BuildingKind.Cannon,
+                    Item = SkiCatalog.Cannon.BuildItemId,
+                    RawName = raw,
+                    Name = LodgeNumberRule.DisplayName(raw),
+                    State = BuildingRowRules.OwnState(true, c.On, c.Destroyed, false),
+                    Tier = -1,
+                    Merge = -1,
+                    Jobs = -1,
+                    Staff = -1,
+                    Units = known ? work.Own : -1,
+                    Idle = known ? work.Idle : CannonIdle.None,
+                    Rank = RankOf(c.Gate),
                 });
             }
         }

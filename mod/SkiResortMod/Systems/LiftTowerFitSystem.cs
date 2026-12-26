@@ -7,7 +7,7 @@
 // Triggered by LiftCensusSystem.OnCensusBuilt after a quiet period, one line per update (a load's lines never all fit in one frame). On
 // the load build a line that stands as a fit built it (Built) is kept as saved, not re-fitted. It is a fixed point, with a write guard.
 // Tool lines (LiftToolLines) are fitted heights-only. A BUILT line is judged at its towers' feet (node y - E), never on the ground our own
-// cut sank under them (a reload would write a tram tower lower). Logs: silence is impossible. An exception disables the system until the next load.
+// cut sank under them. A line whose ground rose is fitted again (GroundRose). An exception disables the system until the next load.
 // Engine notes: EngineNotes/LiftTowerFitSystem.md
 
 using System;
@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<EntityRef> m_StationNodes = new HashSet<EntityRef>();   // the last census build's station connection nodes
         // Queued lines, fitted one per update. Load = queued by the load (baseline) census build: a built line is kept as saved.
         private readonly List<(List<LiftCensus.Edge> Comp, bool Load)> m_Pending = new List<(List<LiftCensus.Edge> Comp, bool Load)>();
+        private readonly HashSet<Entity> m_Rose = new HashSet<Entity>();   // edges whose line the next census build queues again (GroundRose)
         private int m_LoadKept, m_LoadFitted;   // this load's baseline lines: kept as saved / fitted (one summary line when the last is done)
         private readonly Dictionary<Entity, int2> m_Writes = new Dictionary<Entity, int2>();   // first inner node -> (count, first frame)
         // Each line tower's train kind as last classified (it feeds m_Planner.PreviousKinds, which drives the heads): the hysteresis input (LiftAlignMath.KindHystDeg)
@@ -77,6 +78,7 @@ namespace SkiResortMod.Systems
             m_Frame = m_LastQueueFrame = 0;
             m_Seen.Clear();
             m_Pending.Clear();
+            m_Rose.Clear();
             m_Writes.Clear();
             m_Kinds.Clear();
             m_Fitted = m_Written = m_Short = 0;
@@ -132,17 +134,30 @@ namespace SkiResortMod.Systems
                 List<List<LiftCensus.Edge>> comps = LiftTowerDiagSystem.Components(new List<LiftCensus.Edge>(edges));
                 for (int c = 0; c < comps.Count; c++)
                 {
-                    if (m_Seen.Add(LiftTowerDiagSystem.Signature(comps[c]) ^ StationKey(comps[c])))
+                    bool rose = m_Rose.Count > 0 && comps[c].Exists(e => m_Rose.Contains(LiftCensusSystem.Ent(e.Id)));
+                    if (m_Seen.Add(LiftTowerDiagSystem.Signature(comps[c]) ^ StationKey(comps[c])) || rose)
                     {
-                        m_Pending.Add((comps[c], baseline));
+                        m_Pending.Add((comps[c], baseline && !rose));
                         m_LastQueueFrame = m_Frame;
                     }
                 }
+                m_Rose.Clear();
             }
             catch (Exception e)
             {
                 Fail(e);
             }
+        }
+
+        /// <summary>LiftClearanceSystem: the carriers of these edges pass lower than before, as the ground under them rose (a trail, a lot or the
+        /// player's terrain tool). The census build it asks for next queues their lines, also one the load kept as saved. The fit judges a built
+        /// line at its feet, or at the ground where that is higher, and never writes a worse one.</summary>
+        internal void GroundRose(List<Entity> edges)
+        {
+            if (!m_Armed || m_Disabled)
+                return;
+            m_Rose.UnionWith(edges);
+            Mod.Log.Info($"Towers [fit]: {edges.Count} span(s) hang too low over the ground, first edge {SkiLog.Ent(edges[0])}: their lines are fitted again");
         }
 
         /// <summary>The station ends of a line, hashed (0 = none): the node index of every station connection node it touches.</summary>

@@ -24,12 +24,12 @@ namespace TrailBatch
             OverlaySteepOrder();
         }
 
-        // TB-OV8: DrawSteepest queues every rim step, then every color step (a rim after a color step covers its round cap: stacked arcs)
+        // TB-OV8: DrawBar (the steepest window, a climb on foot) queues every rim step, then every color step (a rim after a color step covers its round cap: stacked arcs)
         private static void OverlaySteepOrder()
         {
             const string W = "TB-OV8";
             string src = CtSrc("TrailStrokeToolSystem.cs");
-            int at = src.IndexOf("private static void DrawSteepest(", StringComparison.Ordinal);
+            int at = src.IndexOf("private static void DrawBar(", StringComparison.Ordinal);
             int end = at < 0 ? -1 : src.IndexOf("\n        }\n", at, StringComparison.Ordinal);
             string body = at < 0 || end < 0 ? "" : src.Substring(at, end - at);
             int rim = body.IndexOf("buffer.DrawLine(rim, rim,", StringComparison.Ordinal), color = body.IndexOf("buffer.DrawLine(c, c,", StringComparison.Ordinal);

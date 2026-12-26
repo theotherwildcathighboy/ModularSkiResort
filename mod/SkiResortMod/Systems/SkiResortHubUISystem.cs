@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 154;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 163;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -545,7 +545,7 @@ namespace SkiResortMod.Systems
             SetTrailGround, UndoTrail,       // the trail row's Ground (Int = TrailGround) and Undo
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
-            HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
+            HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Int = its count, Bool = hide)
             AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
         }
 
@@ -899,6 +899,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // panel binding, no Demand (.Signs.cs)
             AddBinding(m_ToolFactsBinding = new ValueBinding<HubToolFacts>(Group, "toolFacts", HubToolFacts.None));   // panel binding, no Demand (.ToolFacts.cs)
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            m_Cannons = World.GetOrCreateSystemManaged<SkiAvalancheCannonSystem>();
             m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
 
@@ -927,10 +928,12 @@ namespace SkiResortMod.Systems
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
             AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(m_GoalsBinding = new RawValueBinding(Group, "seasonGoals", GuardWriter("seasonGoals", WriteSeasonGoals)));   // the season goals, panel binding, no Demand (.Goals.cs)
+            AddBinding(m_NewsBinding = new RawValueBinding(Group, "news", GuardWriter("news", WriteNews)));   // what happened, panel binding, no Demand (.News.cs)
             AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
-            AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
+            AddBinding(new TriggerBinding<Entity, string, int>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
+            AddBinding(new TriggerBinding(Group, "newsSeen", OnNewsSeen));
             AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
             AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
@@ -1111,6 +1114,7 @@ namespace SkiResortMod.Systems
                 m_Catalog.Demand = false;
                 m_Stats.Demand = false;
                 m_HubOpen.Update(false);   // a new city starts with the hub closed
+                m_NewsRead = false;
             }
             catch (Exception e)
             {
@@ -1929,6 +1933,7 @@ namespace SkiResortMod.Systems
                 CloseConvertCardWithHub();
                 CloseTrailMapWithHub();
             }
+            NewsHub(open);
             Mod.Log.Info($"Hub [{(open ? "open" : "close")}] {why}");
             LastTriggerText = why + (open ? ": opened" : ": closed");
         }
@@ -3067,6 +3072,8 @@ namespace SkiResortMod.Systems
                     what = "upgrade building";
                 else if (m_PrefabCatalog.OperationsPrefabSet.Contains(prefabRef.m_Prefab))
                     what = "grooming shed or pump house";
+                else if (m_PrefabCatalog.CannonPrefabSet.Contains(prefabRef.m_Prefab))
+                    what = "avalanche cannon";
                 else if (EntityManager.HasComponent<SkiMergedLodge>(building))   // the Merged buildings fold
                     what = "merged building";
             }
@@ -3428,6 +3435,7 @@ namespace SkiResortMod.Systems
             PushMornings();     // the avalanche mornings
             PushStars();        // the resort stars, while observed
             PushGoals();        // the season goals, while observed
+            PushNews();         // the news, while observed
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
@@ -3591,7 +3599,7 @@ namespace SkiResortMod.Systems
         /// <summary>The six optional item numbers, read once at arm time (prefab data does not change in a session). Run fees and rates
         /// need no prefab. A missing building prefab sends cost −1. The code sends a uint above int.MaxValue as int.MaxValue. By the row's
         /// kind: Line = its lift type's row (LinePerKm, FixedPerMonth, PerKmPerMonth: the fixed-grip row is what those consts alias,
-        /// CG-1). Station / Sign / Lodge / School / Patrol / Operations = PlaceableObjectData.m_ConstructionCost. Run: base fee and rates. Also
+        /// CG-1). Station / Sign / Lodge / School / Patrol / Operations / Cannon = PlaceableObjectData.m_ConstructionCost. Run: base fee and rates. Also
         /// the upgrade items' lock facts (ForbidMultiple from the row, the luxury label from the lodge row for the DUMP). Also one
         /// drift WARN per item per load when a FOUND prefab's cost differs from its SkiCatalog row (informational mirror: "the prefab
         /// wins").</summary>
@@ -3657,6 +3665,13 @@ namespace SkiResortMod.Systems
                             m_ItemCost[i] = ClampCost(placeable.m_ConstructionCost);
                         OperationsDef operations = SkiCatalog.OperationsByPrefab(item.Prefab);
                         rowCost = operations != null ? operations.BuildCost : -1;
+                        break;
+                    }
+                    case BuildItemKind.Cannon:
+                    {
+                        if (live && EntityManager.TryGetComponent(prefab, out PlaceableObjectData placeable))
+                            m_ItemCost[i] = ClampCost(placeable.m_ConstructionCost);
+                        rowCost = SkiCatalog.Cannon.BuildCost;
                         break;
                     }
                     case BuildItemKind.Lodge:
@@ -3942,6 +3957,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.CapacityPerHour));
                 writer.PropertyName("ratedPerHour");
                 writer.Write(Fin(r.RatedPerHour));
+                writer.PropertyName("catTracks");
+                writer.Write(Fin(r.CatTracks));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4296,6 +4313,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.RunsClosed);
                 writer.PropertyName("liftsClosed");
                 writer.Write(r.LiftsClosed);
+                writer.PropertyName("catTracksOpen");
+                writer.Write(r.CatTracksOpen);
+                writer.PropertyName("catTracksPartly");
+                writer.Write(r.CatTracksPartly);
+                writer.PropertyName("catTracksClosed");
+                writer.Write(r.CatTracksClosed);
                 // The terrain park term. Every path writes every field.
                 writer.PropertyName("parkValue");
                 writer.Write(Fin(r.ParkValue));
@@ -4506,6 +4529,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.DigCost);
                 writer.PropertyName("undo");
                 writer.Write(r.Undo);
+                writer.PropertyName("climbM");        // what skiers climb on foot, m
+                writer.Write(r.ClimbM);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

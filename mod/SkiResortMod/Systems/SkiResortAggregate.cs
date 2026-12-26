@@ -20,6 +20,7 @@ namespace SkiResortMod.Systems
             public byte RateState;      // 0 pending, 1 rated, 2-4 cannot be rated (SkiRunCatalogSystem.RunRow.RateState)
             public sbyte Band;          // −1 not rated, else 0..4
             public bool EuGreen;        // display only: a Green-band run whose European class is green (crux under 15 %)
+            public bool CatTrack;       // in Runs, but no trail: apart from every count shown under that word
             public float LengthM, AreaM2, TopM, BottomM;
             public float CostMonth;     // >= 0
             public float SnowHa;        // >= 0
@@ -47,9 +48,11 @@ namespace SkiResortMod.Systems
         public struct Agg
         {
             public bool HasAny;
-            public int Runs, Rated, Flat, Green, Blue, Black, DoubleBlack;
+            public int Runs;        // every run, cat tracks too (the rules' number)
+            public int CatTracks;   // of Runs. The trails a player sees counted = Runs - CatTracks
+            public int Rated, Flat, Green, Blue, Black, DoubleBlack;   // trails only
             public int EuGreen;     // of Green: the runs European grading shows green (the rest of Green shows blue). Display only
-            public int Unrateable;  // RateState 2/3/4 (C# only. The UI counts band -2 rows)
+            public int Unrateable;  // trails only: RateState 2/3/4 (C# only. The UI counts band -2 rows)
             public float RunLengthM, AreaM2, VerticalM;
             public bool VerticalApprox;
             public int Lifts, LiftsRunning, LiftsOpen, Chairs;
@@ -95,7 +98,12 @@ namespace SkiResortMod.Systems
                     ref Agg a = ref result[Row(r.Resort, resortCount)];
                     a.HasAny = true;
                     a.Runs++;
-                    if (r.RateState == 1)
+                    if (r.CatTrack)
+                    {
+                        a.CatTracks++;
+                        a.VerticalApprox |= r.RateState == 0;
+                    }
+                    else if (r.RateState == 1)
                     {
                         a.Rated++;
                         switch (r.Band)

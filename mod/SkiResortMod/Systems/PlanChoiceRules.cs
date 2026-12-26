@@ -2,7 +2,7 @@
 // mountain. The two smaller plans are parts of it, so they cost no second scan, and a smaller plan grows into the next one.
 // A part is a set of lifts with their trails, plus every trail and cat track those lifts need: the way down of each trail, the way
 // to a lift that starts up the mountain, and one way home per lift where the whole plan has one. It reads ResortPlan.Graph.
-// A size that is not clearly different from the next one is left out, so flat or small ground gives one or two plans.
+// Left out: a lift that no guest could reach (RoadFed, Net.Reach), and a size that is not clearly different from the next one.
 // What the player switches after the pick: PlanChoiceRules.Changes.cs.
 // Pure (System, Unity.Mathematics), on the scan's worker thread (QuickRunsScanJob). Linked into tests/AutoGenBatch.
 // Engine notes: EngineNotes/ResortPlanner.md (Plans to pick from)
@@ -43,13 +43,58 @@ namespace SkiResortMod.Systems
         private const double WaitsFactor = 1.6;      // the smaller plans avoid a lift the build queue leaves to the player
         private const float TransferM = 80f;         // a lift that starts this close to another lift's top is reached without a trail
 
-        /// <summary>The plans of a result, smallest first. Empty without a plan, one entry (Whole) when no smaller part stands on its own.</summary>
-        public static PlanChoice[] Of(AutoPlanResult r)
+        /// <summary>A lodge feeds the lifts in this walk (SkiLiftDayRules.LiftReachM) whose base lies at most this much farther than its nearest one
+        /// (SkiLiftSpreadRules.EntryExtraM). LiftBatch RG-link ties the numbers.</summary>
+        public const float LodgeWalkM = 1500f, LodgeExtraM = 150f;
+        private const float ExistingRunM = 40f;      // a trail that stands this near a lift's base brings its skiers there
+
+        /// <summary>Which lifts of the plan get guests without a trail of the plan: a lodge on a road near (<see cref="AutoPlanInput.LodgeRoads"/>)
+        /// has no nearer lift, or a lift or trail that stands leads there. null = no road is known, so nothing is left out.</summary>
+        public static bool[] RoadFed(AutoPlanInput input, ResortPlan plan)
+        {
+            float2[] roads = input?.LodgeRoads;
+            if (roads == null || roads.Length == 0 || plan == null)
+                return null;
+            var fed = new bool[plan.Lifts.Length];
+            var standing = new List<float2>();
+            foreach (PinnedLift p in input.Pinned ?? new List<PinnedLift>())
+                foreach (float2 s in new[] { p.Bottom.xz, p.Top.xz })
+                    if (math.all(math.isfinite(s)))
+                    {
+                        if (s.Equals(p.Bottom.xz))
+                            standing.Add(s);
+                        for (int l = 0; l < fed.Length; l++)
+                            fed[l] |= math.distance(s, plan.Lifts[l].Bottom.xz) <= LodgeExtraM;
+                    }
+            foreach (AutoObstacle ob in input.Obstacles ?? new List<AutoObstacle>())
+                if (ob?.Ring != null && ob.Ring.Length >= 3 && ob.Kind == AutoObstacleKind.ExistingRun)
+                    for (int l = 0; l < fed.Length; l++)
+                        fed[l] |= GradeRaster.Inside(ob.Ring, plan.Lifts[l].Bottom.xz) || PlanGeometry.PointRingDistance(ob.Ring, plan.Lifts[l].Bottom.xz) <= ExistingRunM;
+            foreach (float2 road in roads)
+            {
+                float nearest = float.PositiveInfinity;
+                foreach (float2 s in standing)
+                    nearest = math.min(nearest, math.distance(road, s));
+                for (int l = 0; l < fed.Length; l++)
+                    nearest = math.min(nearest, math.distance(road, plan.Lifts[l].Bottom.xz));
+                for (int l = 0; l < fed.Length && nearest <= LodgeWalkM; l++)
+                {
+                    float d = math.distance(road, plan.Lifts[l].Bottom.xz);
+                    fed[l] |= d <= LodgeWalkM && d - nearest <= LodgeExtraM;
+                }
+            }
+            return fed;
+        }
+
+        /// <summary>The plans of a result, smallest first. Empty without a plan, one entry (Whole) when no smaller part stands on its own.
+        /// <paramref name="fed"/>: RoadFed, null = every lift counts as reached.</summary>
+        public static PlanChoice[] Of(AutoPlanResult r, bool[] fed = null)
         {
             ResortPlan plan = r?.Resort;
             if (plan == null || r.Status != AutoPlanStatus.Ok || r.Runs.Count == 0)
                 return new PlanChoice[0];
             var net = new Net(r);
+            net.Reach(fed);
             PlanChoice whole = net.Whole();
             var list = new List<PlanChoice>();
             PlanChoice first = net.First(whole);
@@ -118,6 +163,8 @@ namespace SkiResortMod.Systems
             private readonly float[] m_Cost;     // meters, a harder run counts longer: a way home prefers the easy side
             private readonly int[] m_Group;      // the run's lift, -1 = links and ways home
             private readonly int[] m_Fee;
+            private bool[] m_Reached;            // null: every lift is reached
+            private bool[] m_Skied;              // with m_Reached: the runs their skiers get to
 
             public Net(AutoPlanResult r)
             {
@@ -181,10 +228,42 @@ namespace SkiResortMod.Systems
                 var lifts = new bool[m_L];
                 var runs = new bool[m_A];
                 for (int l = 0; l < m_L; l++)
-                    lifts[l] = true;
+                    lifts[l] = Reached(l);
                 for (int i = 0; i < m_A; i++)
-                    runs[i] = true;
+                    runs[i] = m_Reached == null || m_Skied[i] || (m_Group[i] >= 0 && m_Reached[m_Group[i]]);
                 return Make(PlanSize.Whole, lifts, runs);
+            }
+
+            private bool Reached(int lift) => m_Reached == null || m_Reached[lift];
+
+            /// <summary>The lifts guests get to: the fed ones and every lift their trails and tops lead to. All of them when none is fed (the
+            /// player has yet to build the road) or none is left out.</summary>
+            public void Reach(bool[] fed)
+            {
+                if (fed == null || Array.IndexOf(fed, true) < 0)
+                    return;
+                var lifts = (bool[])fed.Clone();
+                bool[] seen;
+                bool grew;
+                do
+                {
+                    grew = false;
+                    seen = Seen(lifts, i => true, out int[] _);
+                    for (int l = 0; l < m_L; l++)
+                    {
+                        bool get = lifts[l];
+                        for (int i = 0; i < m_A && !get; i++)
+                            get = seen[i] && m_ToLift[i].Contains(l);
+                        for (int from = 0; from < m_L && !get; from++)
+                            get = lifts[from] && Transfer(from, l);
+                        grew |= get != lifts[l];
+                        lifts[l] = get;
+                    }
+                } while (grew);
+                if (Array.IndexOf(lifts, false) < 0)
+                    return;
+                m_Reached = lifts;
+                m_Skied = seen;
             }
 
             /// <summary>One lift from the valley with up to FirstTrails trails: the cheapest, where easy trails count for more.</summary>
@@ -194,7 +273,7 @@ namespace SkiResortMod.Systems
                 double bestScore = double.PositiveInfinity;
                 for (int l = 0; m_L >= 2 && l < m_L; l++)
                 {
-                    if (!m_Base[l])
+                    if (!m_Base[l] || !Reached(l))
                         continue;
                     PlanChoice c = Part(PlanSize.First, new List<int> { l }, FirstTrails, null);
                     if (c == null || c.Trails < FirstTrailsMin || !Steps(c, whole))
@@ -231,7 +310,7 @@ namespace SkiResortMod.Systems
                     int add = -1;
                     for (int l = 0; l < m_L; l++)
                     {
-                        if (set.Contains(l))
+                        if (set.Contains(l) || !Reached(l))
                             continue;
                         set.Add(l);
                         PlanChoice c = Part(PlanSize.Growing, set, most, first);
@@ -296,6 +375,9 @@ namespace SkiResortMod.Systems
             public PlanChoice Make(PlanSize size, bool[] lifts, bool[] runs)
             {
                 var c = new PlanChoice { Size = size, Lifts = lifts, Runs = runs };
+                for (int i = 0; i < m_A; i++)
+                    if (m_R.Runs[i].PartOf >= 0)
+                        runs[i] = runs[m_R.Runs[i].PartOf];
                 for (int l = 0; l < m_L; l++)
                     if (lifts[l])
                     {
@@ -393,7 +475,8 @@ namespace SkiResortMod.Systems
                 if (keep[i])
                     return 0;
                 keep[i] = true;
-                return m_Track[i] || !m_Built[i] ? 0 : 1;
+                int part = m_R.Runs[i].PartOf;   // a short piece: the trail it is part of is built, the piece with it
+                return part >= 0 ? Take(part, keep) : m_Track[i] || !m_Built[i] ? 0 : 1;
             }
 
             private int TakeRoute(int i, int[] next, bool[] keep)

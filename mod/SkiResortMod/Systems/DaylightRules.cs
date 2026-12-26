@@ -190,5 +190,16 @@ namespace SkiResortMod.Systems
         /// Outside the lift hours the whole hill: that is what opens in the morning.</summary>
         public static double RunsCapacityNow(double allRuns, double litRuns, double hour, double dayClose) =>
             litRuns > 0.0 && hour >= Math.Max(dayClose, SkiDayRules.LiftsOpenHour) && hour < SkiDayRules.NightCloseHour ? litRuns : allRuns;
+
+        /// <summary>What a frame without room for one more guest counts in the area's month (SkiSeasonMonth.m_FullFrames). 0 while the unlit trails are closed for the
+        /// dark: the guests of the day fill the lit ones. In daylight the area's lift hours over the daylight ones, so the month's sum against all its lift hours is
+        /// the full share of the daylight, with night skiing or without.</summary>
+        public static double FullWeight(double hour, bool nightRunOpen, in Daylight day)
+        {
+            double close = DayCloseHour(day);
+            return hour >= SkiDayRules.LiftsOpenHour && close > 0.0 && !TrailDark(false, PhaseOf(hour, day))
+                ? (SkiDayRules.CloseHourOf(nightRunOpen, close) - SkiDayRules.LiftsOpenHour) / (close - DayOpenHour(day))
+                : 0.0;
+        }
     }
 }

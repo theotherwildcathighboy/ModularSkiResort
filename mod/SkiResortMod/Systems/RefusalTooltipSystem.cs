@@ -22,6 +22,12 @@ namespace SkiResortMod.Systems
         public const string KeyMidStationRefused = "SkiResort.MidStation.REFUSED";
         public const string KeyMidStationSnapped = "SkiResort.MidStation.SNAPPED";
 
+        public const string KeyCannonSteep = "SkiResort.Tooltip.CANNON_STEEP";
+        public const string KeyCannonFlat = "SkiResort.Tooltip.CANNON_FLAT";
+        public const string KeyCannonTurned = "SkiResort.Tooltip.CANNON_TURNED";
+
+        private CannonAimSystem m_CannonAim;
+        private StringTooltip m_CannonSteepLine, m_CannonFlatLine, m_CannonTurnedLine;
         private MidStationSnapSystem m_MidSnap;
         private StringTooltip m_MidRefusedLine, m_MidSnappedLine;
         private PowerJoinRefusalSystem m_PowerJoin;
@@ -43,6 +49,10 @@ namespace SkiResortMod.Systems
             m_MidSnap = World.GetOrCreateSystemManaged<MidStationSnapSystem>();
             m_MidRefusedLine = Line("skiMidStationRefused", KeyMidStationRefused);
             m_MidSnappedLine = new StringTooltip { path = "skiMidStationSnapped", value = LocalizedString.Id(KeyMidStationSnapped), color = TooltipColor.Success };
+            m_CannonAim = World.GetOrCreateSystemManaged<CannonAimSystem>();
+            m_CannonSteepLine = Line("skiCannonSteep", KeyCannonSteep);
+            m_CannonFlatLine = new StringTooltip { path = "skiCannonFlat", value = LocalizedString.Id(KeyCannonFlat), color = TooltipColor.Warning };
+            m_CannonTurnedLine = new StringTooltip { path = "skiCannonTurned", value = LocalizedString.Id(KeyCannonTurned), color = TooltipColor.Warning };
             Mod.Log.Info($"{nameof(RefusalTooltipSystem)} created");
         }
 
@@ -84,6 +94,9 @@ namespace SkiResortMod.Systems
                         AddMouseTooltip(m_MidRefusedLine);
                     else if (m_MidSnap.Snapped && !m_StationFacing.RefusingNow)
                         AddMouseTooltip(m_MidSnappedLine);
+                    CannonSpot spot = m_CannonAim.Spot;
+                    if (spot == CannonSpot.Steep || spot == CannonSpot.Flat || spot == CannonSpot.Turned)
+                        AddMouseTooltip(spot == CannonSpot.Steep ? m_CannonSteepLine : spot == CannonSpot.Flat ? m_CannonFlatLine : m_CannonTurnedLine);
                 }
                 catch (Exception ex)
                 {

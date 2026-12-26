@@ -40,6 +40,9 @@ namespace SkiResortMod.Systems
         public const int Stars = 8;
         /// <summary>Base station of a lift: the stars of its Welcome Sign that was bulldozed (ResortStarRules.KeptRow), until a new sign takes them.</summary>
         public const int StarsKept = 11;
+        /// <summary>The records behind the stars of a Welcome Sign that was bulldozed, two numbers (ResortStarRules.PackGood, PackBest). Base station of a lift:
+        /// they stand beside StarsKept. Sign: it took them, and its own months count on from there.</summary>
+        public const int StarsGood = 19, StarsBest = 20;
         /// <summary>Base station of the lower gondola of a mid station: 1 = the pair runs for sightseers off-season, 0 = it stands. No row = not
         /// chosen yet (MidStationRules.OpensInSummer).</summary>
         public const int SummerOpen = 9;
@@ -49,6 +52,9 @@ namespace SkiResortMod.Systems
         public const int GoalBuild = 13, GoalGuests = 14, GoalRun = 15;
         /// <summary>Sign: the goals of the season before. What was reached there is this season's reward.</summary>
         public const int LastGoalBuild = 16, LastGoalGuests = 17, LastGoalRun = 18;
+        /// <summary>Base station of the lower gondola of a mid station: 0 = its cabins turn there and the guests change. A save from before cabins ran
+        /// through brought the pair. No row = they run through (MidStationSystem.RidesThrough).</summary>
+        public const int RideThrough = 21;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

@@ -593,6 +593,25 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 163 (climbs on foot): `runs` rows have `climbM` after `undo`: the height skiers climb on foot on a trail or cat track (`TrackClimbRules`), whole meters, 0 = none.
+- 161 (what fills a month): a month of `resortStars` has `fullBy` (`SkiDayLimit`): what set the room when the area was full last. `full` counts
+  daylight only (`DaylightRules.FullWeight`).
+- 160 (avalanche cannons): `buildings` rows have `idle` (`CannonIdle`): why a cannon fires for no trail. `units` of a cannon is the number of trails it
+  fires for. The building card has two more facts (39, 40).
+- 159 (trails without cat tracks, what comes after the build): `resorts` rows have `catTracks` (of `runs`), and `rated` and the bands
+  leave them out. `resortLive` has `catTracksOpen`, `catTracksPartly` and `catTracksClosed` (of the three run counts). Each text that
+  counts trails shows runs minus cat tracks (hubRules.ts `trailsOf`, `trailsBySnow`). The rules still read the run counts. A plan sheet row
+  has `need` (`SHEET_NEED`) and `station`: what the base station of a built lift lacks.
+- 158 (news seen): trigger `newsSeen`, the News page shows. `SetOpen(false)` ends `fresh` only after it, so a closed hub without a look at the page
+  keeps the entries new.
+- 157 (news): binding `news`, the entries of `SkiNewsSystem` (saved, `SkiNews` on the city), the newest first. `kind` = `SkiNewsKind`, `fresh` =
+  new for the player, `month` and `key` as saved. Guests and money of a season are not in it: the hub
+  reads them from `history`, so they equal the season page.
+- 156 (hints for today): `hiddenHints` rows have `until` (month key, -1 = the next day) and `counts` (-1 = none), one number per id. `hideHint` is
+  (sign, id, count). The hub shows a hint again when it counts more than at the click. The ids `p33` and `p34` are put aside for the ski day only.
+- 155 (what the stars need): `resortStars` rows have `waits` and `months`. With `waits` old runs wait for their conversion, so there are no needs.
+  `months` holds the newest months with guests, at most four, as `{ month, guests, open, full, good }`. `STAR_NEED` has more kinds, one of them for
+  each trail color. `seasonGoals` rows have `from`: the month from which the goals of a coming season count.
 - 154 (season goals and specialties): new binding `seasonGoals`, one row `{ sign, season, goals, last, crowdDue }` per ski area with goals. `goals` and `last` are rows of
   `SeasonGoalRow` `{ kind, goal, now, holds, reached, atEnd }`. `kind` is `SeasonGoalKind`. `last` is the season before, empty in the first one.
   `ResortStarsArea.specialties` = what the area is known for (`Specialty`, at most two).
@@ -740,8 +759,9 @@ Appended fields and bindings by contract:
 - 104 (loose trail ends): `RunRow` appends `joinTop` and `joinBottom`: the trails the row's loose top / bottom stops short of
   (TrailSystem.LooseEndsOf, rule TrailJoinRules.LooseEnds), Entity.Null when none. New trigger `joinLooseEnd` (trail): the row's Join
   loose end (TrailSystem.RequestJoinLooseEnds, free, one undo step). A cat track's row carries them too. Its Connect grades the end stretch
-  again (EngineNotes/TrailSystem.TrackEarth.md). Problem code 37 `TrailLooseEnd`: `detail` 0 top / 1 bottom,
-  `subject` the trail, `subjectTop` the other trail, at most TrailSystem.MaxLooseRows per area. Every path writes every field.
+  again (EngineNotes/TrailSystem.TrackEarth.md). Problem code 37 `TrailLooseEnd`: one row per area, `count` its
+  loose ends, `subject` the first trail, `subjectTop` the trail beside it, `detail` 0 top / 1 bottom. An end that skiers pass as it is does
+  not count (SkiLinkRules.Passes). The row's click goes to the next such trail. Every path writes every field.
 - 103 (season lodge base): `ResortLive` appends `lodgeSeason`: the season of the lodge base (SkiResortScore.LodgeSeason).
   0 is full and 1 is summer with a lift running. 2 is spring, 3 is the fall, 4 is summer with no lift running, 5 is a winter
   with no counted run. Seasons 2-5 draw OffSeasonLodgeShare of the winter base. The receipt label names the season. -1 is

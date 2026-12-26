@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
             m_SeasonBases.Clear();
             if (m_SeasonReport != null)
             {
-                m_SeasonReport.CopyMonths(row.Sign, Entity.Null, m_SeasonWatch);
+                m_SeasonReport.CopyMonths(row.Sign, Entity.Null, m_SeasonWatch, SeasonReportRules.HubMonths);
                 m_SeasonReport.CopyLifts(row.Sign, m_SeasonLifts, m_SeasonBases);
                 m_SeasonSign = row.Sign;
                 m_SeasonPassKept ??= SeasonPassKept;

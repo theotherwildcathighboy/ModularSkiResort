@@ -6,10 +6,10 @@
  * tools/test-hub-rules.js holds the oracles.
  */
 import { AVALANCHE_MORNING, LIFT_STATE, PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
-import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
+import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HiddenHintsArea, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
-import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer } from "./hubRules";
+import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer, trailsBySnow, trailsOf } from "./hubRules";
 import type { BandRow, NetRowId } from "./hubRules";
 import { liftsOf } from "./resortData";
 import { CARD_HINT } from "./starRules";
@@ -141,12 +141,37 @@ export function lookRows(x: LookInput): { faults: LookRow[]; hints: LookRow[] } 
   return { faults, hints: order.map((o) => o.r) };
 }
 
+/** The rows that count trails, lodges or ski schools. */
+const COUNTED: readonly number[] = [PROBLEM.RunsUnserved, PROBLEM.RunsUnrateable, PROBLEM.RunsFlat, PROBLEM.TrailLooseEnd, PROBLEM.HazardClosed, PROBLEM.HazardDebris,
+  PROBLEM.LodgesSomeOff, PROBLEM.FreeLodges, PROBLEM.LodgeNotSlopeside, PROBLEM.SummitLodgeNotLiftServed, PROBLEM.SchoolsNotLinked];
+
+/** How many trails, lodges or ski schools a hint counts, -1 = none. A hint that is put aside shows again when there are more. */
+export function hintCount(r: LookRow): number {
+  return r.kind === "problem" && COUNTED.indexOf(r.band.row.code) >= 0 ? Math.max(r.band.group.length, r.band.row.count, 1) : -1;
+}
+
+/** Trails closed for avalanches: the x puts the row aside for today only. C# HiddenHintRules.ForToday. */
+export function forToday(r: LookRow): boolean {
+  return r.kind === "problem" && (r.band.row.code === PROBLEM.HazardClosed || r.band.row.code === PROBLEM.HazardDebris);
+}
+
+/** How long a hint is put aside. `until`: the month key it comes back in, -1 = the next day */
+export interface PutAside { until: number }
+
+/** The hint is put aside now: the player's x, and no more trails or buildings since. null = it shows. */
+export function putAside(r: LookRow, area: Pick<HiddenHintsArea, "ids" | "until" | "counts"> | null): PutAside | null {
+  const i = area && !r.fault ? area.ids.indexOf(r.id) : -1;
+  if (!area || i < 0) return null;
+  return area.counts[i] >= 0 && hintCount(r) > area.counts[i] ? null : { until: area.until[i] };
+}
+
 /** What the list draws: the rows at the top, the ones under "N more", the hidden ones. With a fault of this area on the list
- *  the hints step back. */
-export function lookLayout(rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }, hidden: readonly string[]): {
+ *  the hints step back. `fresh`: put aside since the page opened. Such a row keeps its place, for Undo. */
+export function lookLayout(rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }, area: Parameters<typeof putAside>[1], fresh: (id: string) => boolean): {
   top: LookRow[]; more: LookRow[]; hidden: LookRow[];
 } {
-  const gone = rows.hints.filter((r) => hidden.indexOf(r.id) >= 0), hints = rows.hints.filter((r) => hidden.indexOf(r.id) < 0);
+  const away = (r: LookRow): boolean => putAside(r, area) !== null && !fresh(r.id);
+  const gone = rows.hints.filter(away), hints = rows.hints.filter((r) => !away(r));
   const all: LookRow[] = [...rows.faults, ...hints];
   const own = rows.faults.some((r) => r.kind !== "area");
   const cut = own ? Math.min(rows.faults.length, LOOK_ROWS) : LOOK_ROWS;
@@ -358,8 +383,8 @@ export function scoreWhy(row: ResortRow, l: ResortLive | null, summer: boolean):
   if (row.lodges <= 0) return "noLodge";
   if (summer || (l.runsOpen === 0 && row.runs > 0)) return "closed";
   if (l.efficiencyPct >= 0 && l.efficiencyPct < 95 && l.attractionFull > l.attraction) return "efficiency";
-  if (l.runsOpen >= 0 && l.runsOpen < row.runs) return "trails";
-  return row.runs > 0 ? "all" : null;
+  if (l.runsOpen >= 0 && trailsBySnow(l).open < trailsOf(row)) return "trails";
+  return trailsOf(row) > 0 ? "all" : null;
 }
 
 /** The twelve chart months from season month 0 on: is each a ski month? Null while the dates are not known or no month is closed. */

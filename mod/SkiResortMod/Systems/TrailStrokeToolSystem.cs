@@ -73,6 +73,10 @@ namespace SkiResortMod.Systems
             public string LotPrefab, LotCustomName;
             /// <summary>The first lot is the Welcome Sign's (TrailLotKinds.NamedAsSign): the line names the sign, not the resort.</summary>
             public bool LotSign;
+            /// <summary>What skiers climb on foot (a cat track: once the stroke is graded), and the warning's text (empty: none).</summary>
+            public TrackClimb Climb = TrackClimb.None;
+            public GradeMsg ClimbMsg;
+            public float ClimbPathM;
         }
 
         /// <summary>A built trail's overlay on the ground: the spine and both walls, each thinned in plan (TrailOverlayRules.Keep); Colors[j]
@@ -810,6 +814,8 @@ namespace SkiResortMod.Systems
                 live.GunsShare = g;
             }
             LotsOf(live, shape);   // a crossed resort building lot: the readout's warning (TrailLotRules)
+            if (height != null)
+                ClimbOf(live, height);
             return live;
         }
 
@@ -1237,6 +1243,7 @@ namespace SkiResortMod.Systems
                 return;
             DrawShape(buffer, Lines(ref m_LiveLines, ref hd, live.Shape), 0.85f, live.Refusal != null && live.Refusal != "REFUSE_SHORT");
             DrawSteepest(buffer, ref hd, live.Shape, live.Profile);
+            DrawClimb(buffer, ref hd, live);
         }
 
         /// <summary>The overlay's lines of the last frame (the hot loops only: built trails, raw stroke, live / pending / dragged / park
@@ -1450,20 +1457,24 @@ namespace SkiResortMod.Systems
         {
             if (s == null || s.Count < 2 || !(p.SteepToM > p.SteepFromM))
                 return;
-            var projected = OverlayRenderSystem.StyleFlags.Projected;
-            var round = new float2(1f, 1f);
             UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)p.Band, p.MaxGrade, SlopeBandColors.EuNow);
             c.a = 1f;
+            DrawBar(buffer, ref hd, s, TrailRules.Arc(s.Pos), p.SteepFromM, p.SteepToM, c);
+        }
+
+        private static void DrawBar(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, float[] arc, float fromM, float toM, UnityEngine.Color c)
+        {
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var round = new float2(1f, 1f);
             var rim = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
-            float[] arc = TrailRules.Arc(s.Pos);
             const float stepM = 2f;
             s_SteepPts.Clear();
-            s_SteepPts.Add(RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, p.SteepFromM)));
-            for (float at = p.SteepFromM + stepM; ; at += stepM)
+            s_SteepPts.Add(RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, fromM)));
+            for (float at = fromM + stepM; ; at += stepM)
             {
-                float d = math.min(at, p.SteepToM);
+                float d = math.min(at, toM);
                 s_SteepPts.Add(RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, d)));
-                if (d >= p.SteepToM)
+                if (d >= toM)
                     break;
             }
             for (int i = 1; i < s_SteepPts.Count; i++)

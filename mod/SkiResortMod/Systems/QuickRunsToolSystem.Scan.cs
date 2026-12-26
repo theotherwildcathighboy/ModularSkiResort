@@ -33,7 +33,8 @@ namespace SkiResortMod.Systems
         private HeightSnapshot m_Snap;                                        // the latest snapshot taken (one of m_SnapBuf)
         private readonly HeightSnapshot[] m_SnapBuf = new HeightSnapshot[2];
         private HeightSnapshot m_PlannerSnap;                                 // the buffer the planner holds (never rewritten)
-        private ulong m_SnapPrint, m_ObstaclePrint;
+        private ulong m_SnapPrint;
+        private ObstaclePrint m_ObstaclePrint;
         private bool m_SnapTooLarge;   // the last TakeSnapshot failed on the scan cap (PlanGeometry.SnapshotTooLarge)
         private AutoPlanKnobs m_Knobs = AutoPlanKnobs.Default(0);
         private string m_ScanWhy;
@@ -102,7 +103,7 @@ namespace SkiResortMod.Systems
             m_NextTag = "region";
             RunsFirstOptions options = RunsFirstOptions.ForDensity(m_Knobs.Density);
             RunsFirstInputs inputs = QuickRunsScanJob.InputsFrom(input, bare);
-            ulong key = QuickRunsScanJob.PlanKey(m_SnapPrint, m_ObstaclePrint, region, input.Pinned, input.Access, options, bare);
+            ulong key = QuickRunsScanJob.PlanKey(m_SnapPrint, m_ObstaclePrint.All, region, input.Pinned, input.Access, input.LodgeRoads, options, bare);
             QuickRunsScanJob.Planned cached = CachedPlan(key);
             var job = new QuickRunsScanJob(input, options, inputs, cached, tag);
             m_Refused.Clear();
@@ -287,7 +288,6 @@ namespace SkiResortMod.Systems
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Obstacles = new List<AutoObstacle>();
             Bounds2 area = SnapBounds();
-            ulong h = 14695981039346656037UL;
             using (var areas = m_AreaQuery.ToEntityArray(Allocator.Temp))
             using (var prefabs = m_AreaQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
@@ -313,12 +313,6 @@ namespace SkiResortMod.Systems
                     if (ring == null || !MathUtils.Intersect(b, area))
                         continue;
                     m_Obstacles.Add(new AutoObstacle { Kind = kind, Ring = ring });
-                    h = (h ^ (ulong)kind) * 1099511628211UL;
-                    for (int k = 0; k < ring.Length; k++)
-                    {
-                        h = (h ^ (ulong)(uint)math.asint(ring[k].x)) * 1099511628211UL;
-                        h = (h ^ (ulong)(uint)math.asint(ring[k].y)) * 1099511628211UL;
-                    }
                 }
             }
             // Our trails are runs too (no area entity): an existing run, or a soft cat track, by their outline ring
@@ -340,22 +334,16 @@ namespace SkiResortMod.Systems
                 AutoObstacleKind kind = v.Features.IsCatTrack ? AutoObstacleKind.CatTrack : AutoObstacleKind.ExistingRun;
                 float2[] ring = (float2[])v.Outline.Clone();   // the planner may hold it past the next trail change
                 m_Obstacles.Add(new AutoObstacle { Kind = kind, Ring = ring });
-                h = (h ^ (ulong)kind) * 1099511628211UL;
-                for (int k = 0; k < ring.Length; k++)
-                {
-                    h = (h ^ (ulong)(uint)math.asint(ring[k].x)) * 1099511628211UL;
-                    h = (h ^ (ulong)(uint)math.asint(ring[k].y)) * 1099511628211UL;
-                }
             }
-            h = CollectRail(area, h);
-            m_ObstaclePrint = h;
+            CollectRail(area);
+            m_ObstaclePrint = QuickRunsRules.SortObstacles(m_Obstacles);
             m_ObstacleMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Every at-grade rail edge in the snapshot rectangle (PlanGeometry.RailAtGrade: Game.Net.Elevation and the
         /// composition's Tunnel flag, as SkiHazardSystem.TunnelEdge reads them) as quads of its composition's width (NetCompositionData.m_Width,
-        /// PlanGeometry.RailRings). Returns the print with them hashed in.</summary>
-        private ulong CollectRail(Bounds2 area, ulong h)
+        /// PlanGeometry.RailRings).</summary>
+        private void CollectRail(Bounds2 area)
         {
             var rings = new List<float2[]>();
             using (var edges = m_RailQuery.ToEntityArray(Allocator.Temp))
@@ -382,17 +370,8 @@ namespace SkiResortMod.Systems
                     rings.Clear();
                     PlanGeometry.RailRings(bz.a.xz, bz.b.xz, bz.c.xz, bz.d.xz, curve.m_Length, halfWidth, rings);
                     foreach (float2[] ring in rings)
-                    {
                         m_Obstacles.Add(new AutoObstacle { Kind = AutoObstacleKind.Rail, Ring = ring });
-                        h = (h ^ (ulong)AutoObstacleKind.Rail) * 1099511628211UL;
-                        for (int k = 0; k < ring.Length; k++)
-                        {
-                            h = (h ^ (ulong)(uint)math.asint(ring[k].x)) * 1099511628211UL;
-                            h = (h ^ (ulong)(uint)math.asint(ring[k].y)) * 1099511628211UL;
-                        }
-                    }
                 }
-            return h;
         }
 
         private Bounds2 SnapBounds()
@@ -407,7 +386,9 @@ namespace SkiResortMod.Systems
         private bool WorldUnchanged(out string what)
         {
             what = null;
-            ulong snap = m_SnapPrint, obstacles = m_ObstaclePrint;
+            ulong snap = m_SnapPrint;
+            ObstaclePrint obstacles = m_ObstaclePrint;
+            int count = m_Obstacles.Count;
             float2[] region = m_Input.Region;
             if (region == null || !TakeSnapshot(region, out string failure))
             {
@@ -417,8 +398,8 @@ namespace SkiResortMod.Systems
             CollectObstacles(region);
             if (m_SnapPrint != snap)
                 what = "the terrain or water changed";
-            else if (m_ObstaclePrint != obstacles)
-                what = "areas, runs or rail changed";
+            else if (m_ObstaclePrint.All != obstacles.All)
+                what = $"{m_ObstaclePrint.Changed(in obstacles)} changed, {count} obstacle(s) then, {m_Obstacles.Count} now";
             return what == null;
         }
 
@@ -435,6 +416,9 @@ namespace SkiResortMod.Systems
                 m_EnabledByIndex = new bool[n];
             for (int i = 0; i < n; i++)
                 m_EnabledByIndex[i] = !m_Refused.Contains(r.Runs[i].Id) && MakesTrail(i) && SwitchedOn(i);
+            for (int i = 0; i < n; i++)
+                if (r.Runs[i].PartOf >= 0)
+                    m_EnabledByIndex[i] = m_EnabledByIndex[r.Runs[i].PartOf];   // drawn and planted around like the trail it is part of
             QuickRunsRules.Sum(n > 0 ? r : null, m_EnabledByIndex, m_Totals, n > 0 ? PlanFees() : null);
             RefreshWarnings();
             m_DrawDirty = true;
@@ -452,6 +436,8 @@ namespace SkiResortMod.Systems
                 Say($"QuickRuns [toggle]: no run at ({hit.x:F0}, {hit.y:F0})");
                 return;
             }
+            if (r.Runs[i].PartOf >= 0)
+                i = r.Runs[i].PartOf;
             AutoRun run = r.Runs[i];
             if (!MakesTrail(i))
             {
@@ -492,7 +478,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < r.Runs.Count; i++)
                 {
                     m_GateOf[i] = Entity.Null;
-                    if (!IsEnabled(i))
+                    if (!IsEnabled(i) || r.Runs[i].PartOf >= 0)
                         continue;
                     AutoRun run = r.Runs[i];
                     float2 c = QuickRunsRules.Centroid(run.Ring);

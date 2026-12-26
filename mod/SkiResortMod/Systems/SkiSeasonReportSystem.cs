@@ -18,8 +18,8 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiSeasonReportSystem : GameSystemBase
     {
         private const int PassFrames = 512;
-        /// <summary>Months kept on a Welcome Sign and on a lift.</summary>
-        private const int AreaMonths = 36, LiftMonths = 24;
+        /// <summary>Months kept on a lift; on a Welcome Sign SeasonReportRules.AreaMonths.</summary>
+        private const int LiftMonths = 24;
 
         internal static SkiSeasonReportSystem Current { get; private set; }
 
@@ -41,6 +41,8 @@ namespace SkiResortMod.Systems
         private struct AreaNow
         {
             public bool InHours, NoTrail, DepotIdle;
+            public double FullWeight;   // DaylightRules.FullWeight while it is full, else 0
+            public SkiDayLimit FullBy;
             public int Lifts, StormHeld, Off, Closed, Rides, Depots;   // Closed = of Off, by the player
         }
 
@@ -49,6 +51,7 @@ namespace SkiResortMod.Systems
         private readonly List<SkiLiftChargeSystem.LiftSeasonRow> m_Lifts = new List<SkiLiftChargeSystem.LiftSeasonRow>(32);
         private readonly List<SeasonLift> m_LiftPool = new List<SeasonLift>(32);   // CopyLifts' rows, used again
         private readonly Dictionary<Entity, int> m_Rides = new Dictionary<Entity, int>();   // boarded since the last pass, by base station
+        private readonly Dictionary<Entity, int> m_RodeOn = new Dictionary<Entity, int>();   // came on their seat from the lift below a mid station
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => PassFrames;
 
@@ -86,10 +89,11 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_FrameKnown = false;
             m_Rides.Clear();
+            m_RodeOn.Clear();
             m_Armed = mode == GameMode.Game;
             if (m_Armed)
                 SkiLog.Armed("Season report", $"Season report: ARMED (lift hours, hours without a trail, storm hours, hours without a lift, riders and full billing per month, saved on the " +
-                             $"Welcome Sign for {AreaMonths} months and on a lift for {LiftMonths}; a pass every {PassFrames} frames)");
+                             $"Welcome Sign for {SeasonReportRules.AreaMonths} months and on a lift for {LiftMonths}; a pass every {PassFrames} frames)");
         }
 
         /// <summary>SkiRiderSystem.BoardFrom: riders who boarded from the line at this base station.</summary>
@@ -99,6 +103,15 @@ namespace SkiResortMod.Systems
                 return;
             m_Rides.TryGetValue(baseStation, out int n);
             m_Rides[baseStation] = n + count;
+        }
+
+        /// <summary>SkiRiderSystem.CrossSeam: riders who went on with this lift on their seats. The lift had riders, the area no more rides.</summary>
+        internal void NoteRodeOn(Entity baseStation, int count)
+        {
+            if (!m_Armed || m_Disabled || count <= 0)
+                return;
+            m_RodeOn.TryGetValue(baseStation, out int n);
+            m_RodeOn[baseStation] = n + count;
         }
 
         protected override void OnUpdate()
@@ -126,6 +139,7 @@ namespace SkiResortMod.Systems
                 Lifts(key, passed);
                 Store(key, passed);
                 m_Rides.Clear();
+                m_RodeOn.Clear();
             }
             catch (Exception e)
             {
@@ -140,6 +154,7 @@ namespace SkiResortMod.Systems
             m_Areas.Clear();
             m_Attractiveness.CopySigns(m_Signs);
             double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose;
+            Daylight today = m_Daylight.Today;
             foreach (Entity sign in m_Signs)
             {
                 if (!EntityManager.LiveObject(sign))
@@ -147,11 +162,12 @@ namespace SkiResortMod.Systems
                 m_SkiDays.TryNightRunOpen(sign, out bool night);
                 bool scored = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && !v.WriteHeld;
                 bool idle = DepotIdle(sign);
+                double weight = m_SkiDays.IsFull(sign, out SkiDayLimit limit) ? DaylightRules.FullWeight(hour, night, today) : 0.0;
                 m_Areas[sign] = new AreaNow
                 {
                     InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
                     NoTrail = scored && v.Result.SeasonRuns == 0,
-                    DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
+                    FullWeight = weight, FullBy = weight > 0.0 ? limit : SkiDayLimit.None, DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
                 };
             }
         }
@@ -166,6 +182,7 @@ namespace SkiResortMod.Systems
                     continue;
                 bool closed = lift.PlayerClosed, storm = !closed && SkiHazardSystem.StormHeld(lift.Base), off = closed || (!storm && lift.NoPower);
                 m_Rides.TryGetValue(lift.Base, out int rides);
+                m_RodeOn.TryGetValue(lift.Base, out int rodeOn);
                 int trails = 0, open = 0;
                 if (a.InHours && !a.NoTrail)
                     m_Carriers?.TrailCountAtTop(lift.Top, out trails, out open);
@@ -178,7 +195,7 @@ namespace SkiResortMod.Systems
                 int day = a.InHours ? passed : 0;
                 Add(lift.Base, LiftMonths, lift.Sign, new SkiSeasonMonthRow
                 {
-                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides,
+                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides + rodeOn,
                 });
             }
         }
@@ -192,10 +209,12 @@ namespace SkiResortMod.Systems
                 int day = a.InHours ? passed : 0;
                 SkiSeasonMonthRow row = SeasonReportRules.AreaHours(day, a.NoTrail, a.Lifts, a.StormHeld, a.Off, a.Closed);
                 row.Key = key;
+                row.Full = (int)Math.Round(day * a.FullWeight);
+                row.FullBy = a.FullBy;
                 row.Depot = a.DepotIdle ? passed : 0;
                 row.DepotCents = (int)Math.Round(depotCents * a.Depots);
                 row.Rides = a.Rides;
-                Add(kv.Key, AreaMonths, Entity.Null, row);
+                Add(kv.Key, SeasonReportRules.AreaMonths, Entity.Null, row);
             }
         }
 
@@ -225,14 +244,14 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------ the hub's reads
 
         /// <summary>The watched months of a Welcome Sign (<paramref name="area"/> Null), or of a base station while its lift belonged to
-        /// <paramref name="area"/>, oldest first. Clears <paramref name="into"/>.</summary>
-        internal void CopyMonths(Entity owner, Entity area, List<SkiSeasonMonthRow> into)
+        /// <paramref name="area"/>, oldest first, of its newest <paramref name="newest"/> rows. Clears <paramref name="into"/>.</summary>
+        internal void CopyMonths(Entity owner, Entity area, List<SkiSeasonMonthRow> into, int newest = int.MaxValue)
         {
             into.Clear();
             if (owner == Entity.Null || !EntityManager.HasBuffer<SkiSeasonMonth>(owner))
                 return;
             DynamicBuffer<SkiSeasonMonth> rows = EntityManager.GetBuffer<SkiSeasonMonth>(owner, isReadOnly: true);
-            for (int i = 0; i < rows.Length; i++)
+            for (int i = Math.Max(0, rows.Length - newest); i < rows.Length; i++)
             {
                 SkiSeasonMonth m = rows[i];
                 if (m.m_Area != area)
@@ -240,7 +259,7 @@ namespace SkiResortMod.Systems
                 into.Add(new SkiSeasonMonthRow
                 {
                     Key = m.m_MonthKey, Day = m.m_DayFrames, Snow = m.m_SnowFrames, Storm = m.m_StormFrames, Off = m.m_OffFrames, Closed = m.m_ClosedFrames, Full = m.m_FullFrames,
-                    Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides,
+                    Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides, FullBy = m.FullBy,
                 });
             }
         }

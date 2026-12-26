@@ -101,6 +101,41 @@ namespace ResortBatch
                   "the lit trails carry the evening's capacity; at night and without a lit trail the count stays the whole hill's");
             Check(DaylightRules.RunsCapacityNow(400.0, 100.0, 12.0, 0.0) == 100.0 && DaylightRules.RunsCapacityNow(400.0, 100.0, 8.0, 0.0) == 400.0, "DL-3",
                   "a day without daylight: the lit trails from the first chair");
+            FullHours(winter, north, summer, none);
+        }
+
+        /// <summary>One month's share of full hours, a pass every 512 frames: what SkiSeasonReportSystem adds up and ResortStarRules.Look reads.</summary>
+        private static int FullPct(in Daylight day, bool night, Func<double, bool> full)
+        {
+            double close = SkiDayRules.CloseHourOf(night, DaylightRules.DayCloseHour(day));
+            var row = new SkiSeasonMonthRow { Key = 24360 };
+            for (int pass = 0; pass < 512; pass++)
+            {
+                double hour = pass * 24.0 / 512;
+                if (!SkiResortDayRules.InLiftHours(hour, night, close))
+                    continue;
+                row.Day += 512;
+                row.Full += full(hour) ? (int)Math.Round(512 * DaylightRules.FullWeight(hour, night, day)) : 0;
+            }
+            return ResortStarRules.Look(new StarMonth { Key = 24360, Guests = 1543 }, new System.Collections.Generic.List<SkiSeasonMonthRow> { row }).FullPct;
+        }
+
+        private static void FullHours(Daylight winter, Daylight north, Daylight summer, Daylight none)
+        {
+            // A long test game: 1,359 guests at 15:27, room for 1,433 with every trail open and for 207 on the lit ones
+            Daylight dec = Sun(7.6, 15.45);
+            Func<double, bool> dusk = hour => 1359 >= DaylightRules.RunsCapacityNow(1433, 207, hour, 15.45);
+            Check(!dusk(15.4) && dusk(15.5) && dusk(21.9), "DL-3", "the case itself: full from sunset on, never before");
+            Check(FullPct(dec, true, dusk) == 0, "DL-3", "an evening on the lit trails is not full");
+            Check(FullPct(dec, true, _ => true) >= 99 && FullPct(dec, false, _ => true) >= 99, "DL-3", "full all day is full, with night skiing or without");
+            int with = FullPct(dec, true, hour => hour >= 14.6), without = FullPct(dec, false, hour => hour >= 14.6);
+            Check(Math.Abs(with - 13) <= 1 && Math.Abs(with - without) <= 1, "DL-3", $"full from 14:36 on: {with} % with night skiing, {without} % without");
+            int noon = FullPct(dec, true, hour => hour >= 12.0);
+            Check(Math.Abs(noon - 53) <= 1 && ResortStarRules.GoodMonth(5, new StarMonthLook { Guests = 1543, OpenPct = 100, FullPct = with }) &&
+                  !ResortStarRules.GoodMonth(5, new StarMonthLook { Guests = 1543, OpenPct = 100, FullPct = noon }), "DL-3", $"full from noon on: {noon} %, no good month; the hours before sunset alone are one");
+            Check(DaylightRules.FullWeight(12.0, false, winter) == 1.0 && DaylightRules.FullWeight(8.9, true, winter) == 0.0 && DaylightRules.FullWeight(16.2, true, winter) == 0.0, "DL-3", "without night skiing an hour is an hour");
+            Check(DaylightRules.FullWeight(9.5, true, north) == 0.0 && Math.Abs(DaylightRules.FullWeight(12.0, true, north) - 13.0 / 4.2) < 1e-9, "DL-3", "before a late sunrise the unlit trails are shut");
+            Check(DaylightRules.FullWeight(21.9, true, summer) == 1.0 && DaylightRules.FullWeight(12.0, true, none) == 0.0, "DL-3", "no dark in the lift hours, and no daylight");
         }
 
         private static void SkiDay()

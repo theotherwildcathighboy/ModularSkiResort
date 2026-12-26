@@ -229,6 +229,9 @@ namespace AutoGenBatch
                 Check(res.Resort != null && res.Resort.Lifts.Length == plan.Lifts.Count, where, "the plan does not carry one PlanLift per planner lift");
                 RealizerInvariants(where, res, input, rep);
                 PlannerTrailsGate(where, res);   // T7: the planner builds these as trails
+                Console.WriteLine($"REPORT {where} -> {PlanCornerLine(plan)}; {rep.LinesSmoothed} line(s) smoothed, {rep.SmoothHeldM:F0} m of track held");
+                PlannerClimbs(where, res, snap, id == "Steep1 full" ? 1 : 0, id == "Benched1 full" ? 2 : id == "Steep1 full" ? 1 : 0);
+                PlannerLooseEnds(where, res, input, c);
                 // the way to the bottom: the planner's read and the realized plan's (the realizer's graph), per lift
                 var (reach, skiing) = PlannerBottom(plan);
                 Console.WriteLine($"REPORT realizer {id} way to the bottom: planner {reach}/{skiing}, landing class {LandingClass(plan)}, realized {rep.BottomRealized}/{rep.BottomWayDown}, realizer band top {rep.BottomTop:F0} m; " +

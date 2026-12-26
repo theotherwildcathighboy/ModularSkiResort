@@ -18,7 +18,7 @@ import type { Translate } from "../l10n";
 import {
   RULE_DIST_M, bonusCapped, bonusParts, bonusMax, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
-  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
+  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer, isCatTrackRow, trailsOf,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
@@ -52,16 +52,16 @@ function shownCounts(row: ResortRow, eu: boolean): number[] {
   return eu ? euCounts(bandCounts(row), row.euGreen) : bandCounts(row);
 }
 
-/** Runs of the shown area whose rating can never finish (band -2). */
+/** Trails of the shown area whose rating can never finish (band -2). */
 function unrateableCount(runs: readonly RunRow[]): number {
   let n = 0;
-  for (const r of runs) if (r.band === BAND.Unrateable) n++;
+  for (const r of runs) if (r.band === BAND.Unrateable && !isCatTrackRow(r)) n++;
   return n;
 }
 
-/** "Being rated" = runs - rated - unrateable (never negative). */
+/** "Being rated" = trails - rated - unrateable (never negative). */
 function pendingCount(row: ResortRow, unrateable: number): number {
-  return Math.max(0, (row.runs | 0) - (row.rated | 0) - unrateable);
+  return Math.max(0, trailsOf(row) - (row.rated | 0) - unrateable);
 }
 
 /** One segment per non-zero band (flex-grow = count), then being rated, then cannot be rated.
@@ -487,7 +487,7 @@ function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element 
   );
 }
 
-/** The tourism group. "Tourist spending drawn" (the area's share of what tourists spend in
+/** The tourism group. "Tourist spending" (the area's share of what tourists spend in
  *  the city, when the Money view's estimate row exists; never added to the resort's net, it is not city money), then the resort tourism bonus as a fold whose rows are the city's tourists (day mean)
  *  and the area's resort hotels (merged buildings, their own row). */
 function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t: Translate }): JSX.Element {
@@ -540,7 +540,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
 }
 
 /** The way back, at the top of the page: the Overview is one step up. */
-function BackRow({ t }: { t: Translate }): JSX.Element {
+export function BackRow({ t }: { t: Translate }): JSX.Element {
   return (
     <div className={styles.backRow}>
       <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} onSelect={() => view$.update("overview")}>
@@ -601,7 +601,7 @@ export function AttractionView(): JSX.Element {
       <BackRow t={t} />
       <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} areaLifts={areaLifts} waiting={waiting} t={t} />
       {/* One rule system. A divider stands above the total (Attraction) and above every uppercase lead
-          (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending drawn" joins the result group above. */}
+          (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending" joins the result group above. */}
       <PagePart name={t(HUB_LOC.pageOverviewTourism)} />
       <TourismGroup l={l} city={city} t={t} />
       <PagePart name={t(HUB_LOC.pageOverviewMountain)} />

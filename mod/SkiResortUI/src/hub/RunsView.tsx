@@ -8,19 +8,20 @@
  * locals focused$ and reshapeRun$.
  * Engine notes: EngineNotes/RunsView.tsx.md
  */
-import { useCallback, useEffect, useMemo } from "react";
+import { Fragment, useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
+import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailListOrder, trailNightMin } from "./hubRules";
+import { areaTrailsNight, isCatTrackRow, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailListOrder, trailNightMin } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
-import { HUB_LOC } from "./hubText";
-import { CheckBox, Divider, Tip, cx, useNumberSamples, useRowRename } from "./parts";
+import { HUB_FMT, HUB_LOC } from "./hubText";
+import { CheckBox, Divider, LocText, Tip, cx, numArg, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
@@ -65,7 +66,8 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     hubTriggers.focusRun(row.entity);
   }, []);
 
-  const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number
+  const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number, the cat tracks last
+  const firstTrack = rows.findIndex(isCatTrackRow);   // their group's heading stands above it: the trail counts leave them out
   const areaLive = useValue(resortLive$);
   const seasonLive = isNullEntity(selected) ? null : liveOf(areaLive, selected);
   const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
@@ -133,8 +135,9 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
           {rows.map((row, i) => {
             const id = row.entity ? entityId(row.entity) : `row-${i}`;
             return (
+              <Fragment key={id}>
+              {i === firstTrack && <div className={styles.dimLine}><LocText entry={HUB_FMT.mountainCatTracks} args={{ N: numArg(rows.length - i, Unit.Integer) }} /></div>}
               <RunLine
-                key={id}
                 row={row}
                 live={liveMap.get(id)}
                 liftName={row.served ? liftNames.get(entityId(row.servedBy)) : undefined}
@@ -153,6 +156,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 onRename={onRename}
                 onRenameClose={onRenameClose}
               />
+              </Fragment>
             );
           })}
         </div>

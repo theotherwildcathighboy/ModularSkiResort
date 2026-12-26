@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
             if (catalog != null)
             {
                 foreach (HashSet<Entity> set in new[] { catalog.LodgePrefabSet, catalog.SchoolPrefabSet, catalog.PatrolPrefabSet, catalog.DepotPrefabSet,
-                             catalog.SignPrefabSet, catalog.StationPrefabSet })
+                             catalog.SignPrefabSet, catalog.StationPrefabSet, catalog.CannonPrefabSet })
                     if (set != null)
                         foreach (Entity e in set)
                             m_OurPrefabs.Add(e);

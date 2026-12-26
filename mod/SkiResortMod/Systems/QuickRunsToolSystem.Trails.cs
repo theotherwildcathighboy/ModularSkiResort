@@ -1,9 +1,10 @@
 // Quick runs tool (the Resort Planner): the build makes spine trails, not run areas.
 //   * The plan's trails: for the published result, each run's trail shape (PlannerTrailRules.ShapeOf from the realizer's centerline and
 //     half widths), kind and flags (the conversion's mapping), ends snapped like the trail tool's strokes (against the plan's other trails,
-//     the live trails and the existing lift stations), and the fee TrailSystem will charge (TrailRules.Fee on the shape). Computed once per
-//     published result on the main thread (cheap: ~170 shapes); the totals, the pod rows and the money check read these fees, so the
-//     preview total is what the build charges.
+//     the live trails and the existing lift stations), an end that skiers could not pass joined onto the trail beside it
+//     (PlannerTrailRules.JoinEnds), and the fee TrailSystem will charge (TrailRules.Fee on the shape). Computed once per published result
+//     on the main thread (cheap: ~170 shapes); the totals, the pod rows and the money check read these fees, so the preview total is what
+//     the build charges.
 //   * The build: the enabled runs, cat tracks first, TrailChunkRuns per frame. Each is one TrailSystem.RequestPlanned (applied at PostTool:
 //     the trail rules, the fee into m_Paid, the sign link, a name; no trail-tool undo step, no trail-tool notice). The frame after, the made
 //     entities come back (TakePlanned, matched by tag = the build's tag base + the result index); a refused one (too short, the city ran out
@@ -59,7 +60,7 @@ namespace SkiResortMod.Systems
             return m_PlanFees;
         }
 
-        /// <summary>The planned run is long enough to become a trail. One that is not counts nowhere and is not built.</summary>
+        /// <summary>The planned run becomes a trail of its own. One that is too short, or part of another run's trail, counts nowhere.</summary>
         internal bool MakesTrail(int run)
         {
             EnsurePlanTrails();
@@ -79,13 +80,19 @@ namespace SkiResortMod.Systems
             m_PlanFlags = new int[n];
             m_PlanFees = new int[n];
             m_PlanNoShape = 0;
+            int parts = 0;
             for (int i = 0; i < n; i++)
             {
                 shapes[i] = QuickRunsRules.TrailOf(r.Runs[i], out m_PlanKinds[i], out m_PlanFlags[i]);
-                if (shapes[i] == null)
+                if (shapes[i] != null)
+                    continue;
+                if (r.Runs[i].PartOf >= 0)
+                    parts++;
+                else
                     m_PlanNoShape++;
             }
             var live = new List<TrailShape>();
+            var liveKinds = new List<byte>();
             var tops = new List<float2>();
             var bottoms = new List<float2>();
             if (n > 0)
@@ -93,20 +100,42 @@ namespace SkiResortMod.Systems
                 IReadOnlyList<TrailSystem.Entry> trails = TrailSys.Trails();
                 for (int j = 0; j < trails.Count; j++)
                     if (trails[j].Trail.m_Kind != TrailRules.TrailBowl)
+                    {
                         live.Add(trails[j].Shape);
+                        liveKinds.Add(trails[j].Trail.m_Kind);
+                    }
                 TrailSys.LiftStations(tops, bottoms);
             }
             var list = new List<TrailShape>(shapes);
             IReadOnlyList<float2[]> roads = n > 0 ? TrailSys.MajorRoads() : null;
             CityLand land = n > 0 ? TrailSys.Land() : null;
             // what TrailSystem.Create will ask: a snap never makes a planned trail one that the build refuses
-            m_PlanSnapped = PlannerTrailRules.SnapEnds(list, live, tops, bottoms, s => (TrailRules.Refusal(s, roads) ?? CityLand.Refusal(land, s)) != null);
+            System.Func<TrailShape, bool> refused = s => (TrailRules.Refusal(s, roads) ?? CityLand.Refusal(land, s)) != null;
+            m_PlanSnapped = PlannerTrailRules.SnapEnds(list, live, tops, bottoms, refused);
+            int joined = 0, loose = 0, rounded = 0;
+            if (n > 0)
+            {
+                var link = new SkiLinkInputs { GroundY = TrailSys.GroundY() };
+                var liftTops = new List<float3>();
+                var liftBases = new List<float3>();
+                TrailSys.LiftStations(liftTops, liftBases);
+                foreach (PlanLift l in r.Resort?.Lifts ?? new PlanLift[0])
+                {
+                    liftTops.Add(l.Top);
+                    liftBases.Add(l.Bottom);
+                }
+                link.LiftTops = liftTops;
+                link.LiftBases = liftBases;
+                AutoPlanInput input = m_Input;
+                joined = PlannerTrailRules.JoinEnds(list, m_PlanKinds, live, liveKinds, link, refused, p => QuickRunsScanJob.Blocked(input, p), out loose);
+                rounded = PlannerTrailRules.RoundCorners(list, m_PlanKinds, live, liveKinds, link, refused, p => QuickRunsScanJob.Blocked(input, p));
+            }
             m_PlanShapes = list.ToArray();
             for (int i = 0; i < n; i++)
                 m_PlanFees[i] = m_PlanShapes[i] == null ? -1 : PlannerTrailRules.FeeOf(m_PlanShapes[i], m_PlanKinds[i], m_PlanFlags[i]);
             if (n > 0)
-                Mod.Log.Info($"QuickRuns [trails]: {n - m_PlanNoShape} of {n} planned run(s) as trails ({m_PlanNoShape} too short or without " +
-                             $"a centerline: not built), {m_PlanSnapped} end(s) snapped onto a trail or lift station ({live.Count} live trail(s), " +
+                Mod.Log.Info($"QuickRuns [trails]: {n - m_PlanNoShape - parts} of {n} planned run(s) as trails ({parts} short piece(s) in a neighbor's trail, " +
+                             $"{m_PlanNoShape} too short or without a centerline: not built), {m_PlanSnapped} end(s) snapped onto a trail or lift station, {joined} joined where skiers could not pass, {loose} left loose, {rounded} with a corner rounded ({live.Count} live trail(s), " +
                              $"{tops.Count} lift top(s))");
         }
 
@@ -121,6 +150,8 @@ namespace SkiResortMod.Systems
             {
                 if (!IsEnabled(i))
                     continue;
+                if (r.Runs[i].PartOf >= 0)
+                    continue;   // the run it is part of carries it
                 if (i >= m_PlanShapes.Length || m_PlanShapes[i] == null)
                 {
                     noShape++;

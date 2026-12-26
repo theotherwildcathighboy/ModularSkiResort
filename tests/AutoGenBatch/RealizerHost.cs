@@ -325,6 +325,7 @@ namespace AutoGenBatch
                     $"({(rep.TrackKmPlanned > 0 ? 100 * (rep.TrackKmOwn + rep.TrackKmShared) / rep.TrackKmPlanned : 100):F1} %), merged chain relations linked {rep.MergedLinks}/{rep.MergedRelations}, self-splits {rep.TrackSelfSplits}, spurs {rep.TrackSpurs}",
                 $"  junctions: relations {rep.Relations}, linked {rep.RelationLinks} ({rep.RelationVia} through the area that cut the end), missed {rep.RelationMisses}; extensions {rep.Extensions}, track ends reached {rep.TrackReaches}, piste ends reached {rep.PisteReaches}, remnants kept {rep.RemnantsKept} dropped {rep.RemnantsDropped}, converging junctions {rep.ConvergeJunctions}; unlinked ends " +
                     $"{rep.UnlinkedEnds} ({rep.UnlinkedBlocked} blocked) of {ends} ({(ends > 0 ? 100.0 * rep.UnlinkedEnds / ends : 0):F2} %)",
+                "  " + Program.CornerLine(Program.PlannerShapes(res, out List<byte> kinds, out _), kinds, new List<TrailShape>(), out _) + "; " + Program.PlanCornerLine(plan) + $"; {rep.LinesSmoothed} line(s) smoothed, {rep.SmoothHeldM:F0} m of track held",
                 $"  graph: unserved {rep.UnservedAreas}, dead ends {rep.DeadEnds}, bottom reach {rep.BottomReach}/{rep.Lifts}, no way to bottom {rep.NoWayToBottom}; " +
                     $"way to the bottom: planner {plan.Lifts.Count(l => l.ToBottom == RunsFirstBottom.Reaches)}/{plan.Lifts.Count(l => l.ToBottom != RunsFirstBottom.NoSkiing)} " +
                     $"({string.Join(", ", plan.Lifts.Where(l => l.ToBottom != RunsFirstBottom.Reaches).Select(l => $"L{l.Id} {l.ToBottom}"))})",
@@ -340,6 +341,13 @@ namespace AutoGenBatch
             };
             foreach (string l in lines)
                 Console.WriteLine(l);
+            foreach (string l in plan.Log.Where(x => x.StartsWith("station lots", StringComparison.Ordinal)))
+                Console.WriteLine($"LOTS {id}: {l}");
+            Program.ShortTrailsReport(id, res, plan);
+            AutoPlanResult tidy = RunsFirstRealizer.Realize(plan, InputOf(snap, ring), null);
+            var (joined, tracks) = QuickRunsRules.TidyShort(tidy, null);
+            Console.WriteLine($"SHORT {id}: tidied, {joined} joined a neighbor, {tracks} became cat tracks");
+            Program.ShortTrailsReport(id + " tidied", tidy, plan);
             SeenReport(id, res, snap, ring, outDir, lines);   // the plan as a player sees it (RealizerHost.Seen.cs)
             if (Environment.GetEnvironmentVariable("RZ_DEBUG") == "1")
                 foreach (RunsFirstResult.Lift l in plan.Lifts)

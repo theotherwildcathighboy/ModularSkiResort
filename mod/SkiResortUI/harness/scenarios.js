@@ -13,7 +13,7 @@
     "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram",
     "runGroomed", "safetyFence", "ropeLine",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
     "snowShed08", "snowShed16", "snowShed24",   // nets with a price per km (SnowShedRules.CostPerKm), no upkeep
-    "groomingShed", "pumpHouse"];
+    "groomingShed", "pumpHouse", "avalancheCannon"];
   function buildItems(opts) {
     const o = opts || {};
     return IDS.map((id) => {
@@ -43,7 +43,7 @@
         it.monthlyPerKm = o.fencePriced ? 500 : 0;
       } else {
         it.cost = { sign: 25000, lodge: 180000, lodgeHut: 60000, lodgeMid: 320000, lodgeSummit: 540000, lodgeGrand: 1400000, busDepot: 60000,
-          school: 260000, patrolHut: 45000, patrolHQ: 210000, groomingShed: 60000, pumpHouse: 45000, baseStation: 150000, topStation: 120000,
+          school: 260000, patrolHut: 45000, patrolHQ: 210000, groomingShed: 60000, pumpHouse: 45000, avalancheCannon: 25000, baseStation: 150000, topStation: 120000,
           baseStationDetachable: 380000, topStationDetachable: 300000, baseStationGondola: 520000, topStationGondola: 440000,
           baseStationTram: 900000, topStationTram: 760000 }[id] ?? -1;
         it.monthly = it.cost > 0 ? Math.round(it.cost / 80) : -1;
@@ -70,7 +70,7 @@
     { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, number: 0, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false, closed: false },
   ];
   // no loose trail end in the base fixture (Null hosts)
-  for (const r of runs) { r.joinTop = NULL; r.joinBottom = NULL; r.roadCost = r.trailKind === 1 || r.trailKind === 2 ? 1840 : -1; r.digCost = r.roadCost < 0 ? -1 : 0; r.undo = false; }
+  for (const r of runs) { r.joinTop = NULL; r.joinBottom = NULL; r.roadCost = r.trailKind === 1 || r.trailKind === 2 ? 1840 : -1; r.digCost = r.roadCost < 0 ? -1 : 0; r.undo = false; r.climbM = 0; }
   const runLive = [
     { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
     { entity: E(202), openState: 2, openFactor: 1.0, snowPct: 100, snowEstimated: false, valueNow: 1.6, costMonth: 17600, snowDepthCm: 240, gunWhy: 2, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
@@ -87,7 +87,7 @@
     { entity: E(303), top: E(313), sign: SIGN, name: "Lift 3", customName: false, state: 3, sections: 1, towers: 3, chairs: 0, chairsRiding: 0, gaps: 1, towersRemoved: 0, lengthM: 520, riseM: 300, horizontalM: 424, alignKnown: false, alignOffsetM: 0, alignYawDeg: 0, capacityPerHour: 0, hasBase: true, hasTop: false, powered: false, counted: false, status: 3, rideTimeS: 0, runsServed: 0, costMonth: 0, billedReduced: false, type: "gondola", seats: 8, speedMps: 6.0, lastRideMin: -1, costRunning: -1, costClosed: -1, billedClosed: false },
   ];
   const resorts = [
-    { sign: SIGN, kind: 0, name: "Ash Flat", customName: true, runs: 5, rated: 4, flat: 1, green: 2, euGreen: 1, blue: 1, black: 1, doubleBlack: 0, areaM2: 333000, verticalM: 610, verticalApprox: false, lodges: 3, freeLodges: 1, liftRows: 3, liftLengthM: 3140, capacityPerHour: 2400, ratedPerHour: 4200 },
+    { sign: SIGN, kind: 0, name: "Ash Flat", customName: true, runs: 5, catTracks: 1, rated: 4, flat: 0, green: 2, euGreen: 1, blue: 1, black: 1, doubleBlack: 0, areaM2: 333000, verticalM: 610, verticalApprox: false, lodges: 3, freeLodges: 1, liftRows: 3, liftLengthM: 3140, capacityPerHour: 2400, ratedPerHour: 4200 },
     { sign: SIGN2, kind: 0, name: "Resort 2", customName: false, runs: 0, rated: 0, flat: 0, green: 0, euGreen: 0, blue: 0, black: 0, doubleBlack: 0, areaM2: 0, verticalM: 0, verticalApprox: true, lodges: 0, freeLodges: 0, liftRows: 0, liftLengthM: 0, capacityPerHour: 0, ratedPerHour: 0 },
     // C# always sends the Not linked row last (bindings.ts ResortRow.kind). Run 6 is bound to no sign, so that row counts 1 run
     // and the header selector lists it.
@@ -137,7 +137,7 @@
     terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, dangerCause: 0, patrolCoveragePct: -1,
     // Contract 89 (r15): closures in the Trails and Lifts tiles. Lift 2 has no power, so it takes no riders (the tile reads 1 / 3)
     // and adds no capacity (C# HubRules.LiftCapacityShown / LiftCapacityNow): the area's 2,400/h is Meadow Quad's alone
-    runsClosed: 0, liftsClosed: 1,
+    runsClosed: 0, liftsClosed: 1, catTracksOpen: 1, catTracksPartly: 0, catTracksClosed: 0,
     // Contract 92 (r23/hub): the street of a cut-off area (none in the base scenarios)
     cutOffRoad: "",
     // Contract 102 (r152): lifts held for the season in summer (none in the base scenarios)
@@ -278,7 +278,7 @@
   // pod's runs and bands, one lift switched off, the Lifts knob at Auto and Way home on Green.
   // Contract 42 (round R2-b): a sheet row also says how its line builds (flagged / waits) and holds the flagged tower of a built line
   const sheetRow = (key, name, typeKey, lengthM, riseM, cost, on, state, step, reasonKey, extra) => Object.assign({ key, name, typeKey, lengthM, riseM, cost, on, state, step, reasonKey,
-    flagged: false, waits: false, overLimitTowers: 0, overLimitTower: -1, overLimitAlongM: 0, overLimitBendDeg: 0, overLimitCapDeg: 0 }, extra);
+    flagged: false, waits: false, overLimitTowers: 0, overLimitTower: -1, overLimitAlongM: 0, overLimitBendDeg: 0, overLimitCapDeg: 0, need: 0, station: NULL }, extra);
   const podRow = (id, letter, cls, runs, kept, count, liftId, homeKey, on, tracks) => ({ id, key: -1000 - id, letter, classKey: "SkiResort.Tooltip.QUICK_CLASS[" + cls + "]",
     runs, enabledRuns: kept, tracks: tracks === undefined ? 3 : tracks, count, euGreen: Math.floor((count[1] | 0) / 2), skiers: kept * 210, fee: kept * 160000, on, liftId, homeKey });
   const liftRow = (id, origin, ordinal, typeKey, pod, lengthM, riseM, serves, homeKey, on, fit) => ({ id, key: 500 + id, origin, ordinal, typeKey, pod, lengthM, riseM,
@@ -337,10 +337,15 @@
     sheetRow(611, "P2", "gondola", 2480, 780, 5200000, true, "Refused", "", WHY("MONEY")),
     sheetRow(612, "P3", "fixedGrip", 640, 210, 900000, true, "Proposed", "", ""),
   ], { notice: "SkiResort.Tooltip.QUICK_LIFTS_NOTICE[RunsBusy]" }) });
+  // Built, and the bases without power: E(301) is the Meadow Quad's base station, the others are in no lift row (their plan names)
   const quickSheetBuilt = Object.assign({}, quickRuns, { sheet: sheetOf([
-    sheetRow(620, "P1", "detachable", 1320, 540, 2400000, true, "Built", "", ""),
-    sheetRow(621, "P2", "gondola", 2480, 780, 5200000, true, "Built", "", ""),
+    sheetRow(620, "P1", "detachable", 1320, 540, 2400000, true, "Built", "", "", { need: 1, station: E(301) }),
+    sheetRow(621, "P2", "gondola", 2480, 780, 5200000, true, "Built", "", "", { need: 2, station: E(302) }),
+    sheetRow(622, "P3", "fixedGrip", 640, 210, 900000, true, "Built", "", "", { need: 0, station: E(303) }),
   ], {}) });
+  const quickSheetNext8 = Object.assign({}, quickRuns, { sheet: sheetOf(Array.from({ length: 8 }, (_, i) =>
+    sheetRow(630 + i, "P" + (i + 1), "detachable", 1320, 540, 2400000, true, "Built", "", "", { need: 1, station: E(i < 3 ? 301 + i : 630 + i) })), {}) });
+  const quickSheetFed = Object.assign({}, quickRuns, { sheet: sheetOf([sheetRow(620, "P1", "detachable", 1320, 540, 2400000, true, "Built", "", "", { station: E(301) })], {}) });
 
   // R2-b (contract 42): a runs-first plan at its largest. 15 lifts (each with its own group of runs, the longest class text), "Other runs", cat tracks
   // counted apart, two lifts that build with a flagged tower and two that wait for a hand fit. The sheet of the same plan: every state again, two built
@@ -419,7 +424,7 @@
   // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
   // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
   // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
-  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0 }, o);
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0, idle: 0 }, o);
   const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
   const buildings = [
     bRow(SIGN, E(401), 0, "lodgeMid", { jobs: 17, staff: 15, carried: 9 }),
@@ -522,7 +527,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 154, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 163, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -586,6 +591,10 @@
       runs, runLive, lifts, problems, history, quickRuns: quickSheet15, build: buildItems({ built: ["school"] }) }),
     "Resort Planner lifts, all built, Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
       runs, runLive, lifts, problems, history, quickRuns: quickSheetBuilt, build: buildItems({ built: ["school"] }) }),
+    "Resort Planner lifts, all built, 8 bases without power": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
+      runs, runLive, lifts, problems, history, quickRuns: quickSheetNext8, build: buildItems({ built: ["school"] }) }),
+    "Resort Planner lifts, all built with power": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
+      runs, runLive, lifts, problems, history, quickRuns: quickSheetFed, build: buildItems({ built: ["school"] }) }),
     // A staged build in flight (progress line and Stop, every knob grayed), then a planting in flight (the tree counts line turns into
     // "Planting trees 2,400 / 9,000").
     "Quick runs building, Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs,
@@ -653,6 +662,9 @@
     "Ash Flat, building card, patrol": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 238, 240], [1, 33, 12], [2, 20, 9000], [3, 28]], { item: "patrolHQ" }) }),
     "Ash Flat, building card, grooming shed": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 1184, 1200], [1, 33, 4], [2, 20, 48000], [3, 29]], { item: "groomingShed" }) }),
     "Ash Flat, building card, pump house": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 27, 300, 412], [2, 20, 22000], [3, 30]], { item: "pumpHouse" }) }),
+    "Ash Flat, building card, avalanche cannon": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 2], [1, 36, 6], [2, 37, 150]], { item: "avalancheCannon" }) }),
+    "Ash Flat, building card, avalanche cannon, no start zone": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 38, 150]], { item: "avalancheCannon" }) }),
+    "Ash Flat, building card, avalanche cannon too low": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 39]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, bus depot": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 31, 0, 3], [2, 20, 4000], [3, 32]], { area: "", item: "busDepot" }) }),
     "Ash Flat, building card, closed school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 19, 1], [2, 20, 600]], { item: "school" }) }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({}) }),
@@ -1356,11 +1368,11 @@
     // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
     S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
     // Trail 2's bottom stops short of the Cat Track. The picked trail's title row has Connect (its tip names the
-    // cat track). C# sends the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track); the band leaves it out.
+    // cat track). C# sends the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track).
     S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"] = Object.assign({}, pick, {
       runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { joinBottom: E(205) }) : r)),
       problems: [
-        { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: -1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
+        { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: 1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
       ] });
     // Connect left the end as it was: the picked trail's title has the reason under it (Trail 2: the city limits; the Cat Track: a fixed one, one with a length)
     const looseEnd = S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"];
@@ -1372,13 +1384,12 @@
     S["Ash Flat, no tool on (runs, lifts, problems), trail not graded"] = Object.assign({}, pick, {
       runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { undo: true }) : r)),
       joinRefused: { trail: E(202), partly: false, ground: true, why: "TOO_STEEP", shortM: 640 } });
-    // Ten loose trail ends in one area (a converted Corwen save). C# sends at most MaxBandRows (8) rows and `count` = all ten on each: the band
-    // leaves them out, the Trails list marks the trails.
+    // Ten loose trail ends in one area (a converted Corwen save): one row with the count, and the Trails list marks the trails.
     S["Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends"] = Object.assign({}, pick, {
       // the rows carry the joins C# sends (RunRow.joinTop / joinBottom): the Runs list marks them
       runs: pick.runs.map((r) => (r.entity.index === 206 ? r : Object.assign({}, r, { joinTop: r.entity.index % 2 ? E(205) : NULL, joinBottom: r.entity.index % 2 ? NULL : E(201) }))),
-      problems: [201, 202, 203, 204, 205, 206, 201, 202].map((n, i) => ({ sign: SIGN, code: 37, severity: 1, subject: E(n), subjectTop: E(n === 205 ? 201 : 205),
-        name: "", count: 10, pct: -1, factor: "", more: 0, detail: i % 2, ifFixed: -1, buildItem: "" })) });
+      problems: [{ sign: SIGN, code: 37, severity: 1, subject: E(201), subjectTop: E(205),
+        name: "", count: 10, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" }] });
     // a long lift name on a trail's detail (the serving lift's value is one ellipsis line, the full name its tooltip)
     S["Ash Flat, no tool on (runs, lifts, problems), long lift name"] = Object.assign({}, pick, {
       lifts: pick.lifts.map((l) => (l.entity.index === 301 ? Object.assign({}, l, { name: "Village Gondola Express to the Summit Lodge" }) : l)) });
@@ -1559,6 +1570,15 @@
       runLive: opsLive({ 201: { gunWhy: 4, gunPct: 0 }, 202: { gunWhy: 4 }, 204: { gunWhy: 4 } }),
       operations: Object.assign({}, operations, { open: false, gunSeason: false, areas: [Object.assign({}, opsArea, { sheds: 0, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 0, pumpHouses: 0, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 3, airC: 14,
         guestLossPct: 0, costing: [] })] }) });
+    // Avalanche cannons: one that covers two trails, one that reaches no start zone, one switched off, one too low, one whose trails another one covers; and the
+    // same in an area whose patrol building is off
+    const cannonRows = (noPatrol) => { const at = buildings.findIndex((r) => r.sign !== SIGN);
+      return buildings.slice(0, at).map((r) => (noPatrol && r.kind === 2 ? Object.assign({}, r, { state: 2 }) : r)).concat(
+        [[2, 0, 0], [0, 0, 1], [1, 2, 0], [0, 0, 2], [0, 0, 4]].map(([units, state, idle], i) => bRow(SIGN, E(8451 + i), 7, "avalancheCannon",
+          noPatrol && units > 0 ? { number: i + 1, units: 0, state, idle: 3 } : { number: i + 1, units, state, idle })), buildings.slice(at)); };
+    S["Ash Flat (runs, lifts, problems), avalanche cannons"] = ashWith({ buildings: cannonRows(false) });
+    S["Ash Flat (runs, lifts, problems), avalanche cannons without a patrol"] = ashWith({ buildings: cannonRows(true) });
+    S["r25 dock: avalanche cannon"] = ashWith({ build: onTile("avalancheCannon") });
     S["Ash Flat (runs, lifts, problems), pump house, no snow guns"] = ashWith({ buildings: opsRows({}),
       operations: Object.assign({}, operations, { areas: [Object.assign({}, opsArea, { order: [E(204)], pumpWantHa: 0, pumpHa: 0, gunsCost: 61400, canBuyGuns: true,
         gunless: [E(201), E(202), E(205)], gunsSome: false, gunsHa: 17.6, feedHa: 15, feedC: -6 })] }) });
@@ -1625,7 +1645,7 @@
     const of = (rows, months) => rows.reduce((a, k) => a + months.reduce((b, m) => b + h[k][h.flags.length - 12 + ((m + 6) % 12)], 0), 0);
     const guestsIn = (months) => of(["tourists", "residents"], months), costIn = (months) => of(["liftCost", "runCost", "buildingsCost", "wagesCost"], months);
     const spring = [2, 3, 4], lossIn = (months) => Math.round((costIn(months) - of(["ticketIncome", "lodgeIncome", "lessonIncome"], months)) * 0.8 / 100) * 100;
-    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { hiddenHints: [{ sign: SIGN, ids: ["seasoncard"] }], history: [h, S["Ash Flat, closed for the summer"].history[1]],
+    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { hiddenHints: [{ sign: SIGN, ids: ["seasoncard"], until: [24400], counts: [-1] }], history: [h, S["Ash Flat, closed for the summer"].history[1]],
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
       seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
@@ -1689,7 +1709,9 @@
       S["Overview, avalanche morning, quiet"] = day(morn({ quiet: true, danger: 1, newCm: 74, trails: 3, openMin: 540, later: false, blastTrails: 3, cost: 1500 }), Object.assign({}, high, { dangerLevel: 1 }));
       S["Overview, avalanche morning, not today"] = day(morn({ openMin: -2, later: false, trails: 2, blastTrails: 1, cost: 1500 }), high);
       S["Overview, avalanche morning, no patrol"] = day(morn({ choice: 4, openMin: -1, blastMin: -1, cost: 0, canPay: false, later: false }), high);
-      S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"] }] });
+      S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] });
+      const counted = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
+      S["Overview, trails closed for danger"] = day({ operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]), problems: [counted(33, 2), counted(26, 2), counted(34, 1)] });
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });
       const noTrail = okLifts.map((l) => Object.assign({}, l, { status: 0, capacityPerHour: 0, costMonth: Math.round(l.costMonth / 10) }));
       const april = S["Ash Flat, one ski area in April, season report"];
@@ -1764,19 +1786,44 @@
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
       // The resort stars and the season card: a season that is over, with and without a record
       const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
-      const starred = (stars, needs, specialties) => ({ resortStars: [{ sign: SIGN, stars, needs, specialties: specialties || [] }] });
-      S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
-      S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, { done: true }), need(9, 71, 80, { months: 12, monthsNeeded: 12 })]));
+      const starred = (stars, needs, specialties, o) => ({ resortStars: [Object.assign({ sign: SIGN, stars, waits: false, needs, months: [], specialties: specialties || [] }, o)] });
+      const has = { done: true }, starMonth = (month, guests, open, full, good, fullBy) => ({ month, guests, open, full, fullBy: fullBy || 0, good: !!good });
+      S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(3, 18, 18, has), need(1, 5, 5, has), need(2, 3, 3, has), need(13, 1, 1, has), need(15, 4, 4, has), need(10, 1, 1, has), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
+      S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, has), need(3, 26, 30), need(1, 8, 8, has), need(2, 5, 5, has), need(13, 1, 2), need(15, 3, 8), need(14, 0, 1)], [2, 4],
+        { months: [starMonth(0, 1133, 88, 41, false, 1), starMonth(1, 1016, 91, 12, true), starMonth(2, 1049, 71, 5, false), starMonth(3, 690, 84, 0, false)] }));
+      S["Overview, stars, much is missing"] = day(starred(3, [need(5, 108, 150), need(6, 310, 500), need(3, 11, 18), need(1, 3, 5), need(2, 2, 3), need(13, 0, 1), need(15, 1, 4), need(10, 0, 1), need(8, -48000, 0, { months: 7, monthsNeeded: 12 })], [],
+        { months: [starMonth(11, 120, -1, 0, false), starMonth(0, 310, 83, 0, true), starMonth(1, 280, 64, 0, false)] }));
+      S["Overview, stars, no green trail"] = day(starred(2, [need(5, 208, 100, has), need(6, 1133, 250, has), need(3, 17, 10, has), need(1, 9, 3, has), need(2, 5, 2, has), need(16, 0, 1), need(17, 1, 1, has), need(18, 1, 1, has), need(11, 1, 1, has), need(12, 1, 1, has)], [2, 4]));
+      S["Overview, no star, a short trail"] = day(starred(0, [need(1, 0, 1), need(2, 1, 1, has), need(3, 0, 1), need(4, 0, 1)]));
+      S["Overview, stars, two good months left"] = day(starred(3, [need(5, 208, 150, has), need(15, 2, 4), need(13, 0, 1)], [], { months: [starMonth(11, 320, -1, 0, true), starMonth(0, 410, 83, 38, true), starMonth(1, 380, 64, 12, false)] }));
+      S["Overview, stars wait for old runs"] = day(starred(0, [], [], { waits: true }));
       S["Overview, five stars"] = day(starred(5, []));
-      const manyStars = { resortStars: [[SIGN, 3, [1, 3]], [SIGN2, 5, [2, 4]], [SIGN3, 1, []]].map(([sign, stars, specialties]) => ({ sign, stars, needs: [], specialties })) };
+      const manyStars = { resortStars: [[SIGN, 3, [1, 3]], [SIGN2, 5, [2, 4]], [SIGN3, 1, []]].map(([sign, stars, specialties]) => ({ sign, stars, waits: false, needs: [], months: [], specialties })) };
       S["Overview, three areas with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars);
       S["Overview, long name with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars, { selectedResort: SIGN2 });
       // The season goals: a new season, a season nearly there with last season's reward, and the card with and without its last season
-      const goal = (kind, now, goal, o) => Object.assign({ kind, goal, now, holds: false, reached: false, atEnd: kind >= 12 }, o), got = { holds: true, reached: true };
-      const goalsRow = (season, goals, last, crowdDue) => ({ seasonGoals: [{ sign: SIGN, season, goals, last, crowdDue: !!crowdDue }] });
+      const goal = (kind, now, goal, o) => Object.assign({ kind, goal, now, holds: false, reached: false, atEnd: kind >= 12 && kind <= 15 }, o), got = { holds: true, reached: true };
+      const goalsRow = (season, goals, last, crowdDue, from) => ({ seasonGoals: [{ sign: SIGN, season, from: from === undefined ? -1 : from, goals, last, crowdDue: !!crowdDue }] });
       const thisSeason = one.seasonReport[0].season;
       S["Overview, new season goals"] = day(Object.assign(starred(3, [need(5, 122, 150), need(6, 410, 500)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(12, -42000, 0)], [])));
+      S["Overview, goals, a full month at a loss"] = day(Object.assign(starred(3, [need(5, 122, 150)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(13, 1, 0)], [])));
+      S["Overview, goals for next season"] = day(Object.assign(starred(2, [need(3, 7, 10), need(17, 1, 1, has)]), goalsRow(thisSeason + 1, [goal(16, 7, 10), goal(9, 0, 1050), goal(12, 0, 0)], [], false, 6)));
       S["Overview, season goals nearly there"] = day(Object.assign(starred(5, [], [2, 4]), goalsRow(thisSeason, [goal(8, 7, 7, got), goal(10, 921, 970), goal(15, 1312000, 1501000)], [goal(1, 0, 9, got), goal(9, 0, 6750, got), goal(14, 0, 85, got)], true)));
+      // The news: three seasons with every kind, the first row of a new city, areas with a long name, a lift and a trail that are gone, a kind of a later build
+      const newsNow = one.history[0].firstMonthKey + one.history[0].flags.length - 1;
+      const entry = (kind, back, key, o) => Object.assign({ kind, fresh: false, month: newsNow - back, sign: SIGN, subject: NULL, count: 0, total: 0, key }, o);
+      const liftAt = (i) => one.lifts.filter((x) => x.sign.index === SIGN.index)[i].entity;
+      const newsRows = [
+        entry(7, 1, thisSeason, { fresh: true, subject: liftAt(0), count: 5, total: 3 }), entry(6, 1, thisSeason, { fresh: true, count: 2, total: 5 }), entry(3, 1, thisSeason, { fresh: true, count: 1, total: 3 }),
+        entry(5, 2, 9001, { subject: one.runs[0].entity, count: 2 }), entry(8, 4, newsNow + 10), entry(1, 9, thisSeason - 1), entry(2, 10, 3), entry(3, 11, thisSeason - 1, { count: 2, total: 3 }),
+        entry(5, 12, 8001, { subject: NULL, count: 1 }), entry(6, 12, thisSeason - 1, { count: 1, total: 3 }), entry(9, 13, 0, { sign: NULL, count: 4 }), entry(1, 21, thisSeason - 2), entry(2, 23, 2),
+        entry(7, 23, thisSeason - 2, { fresh: true, subject: NULL, count: 1, total: 1 }), entry(2, 23, 4, { fresh: true, sign: { index: 99999, version: 1 } }), entry(4, 25, 0, { sign: NULL, subject: liftAt(1) }), entry(77, 25, 0, { fresh: true })];
+      const withStars = Object.assign(starred(3, [need(5, 122, 150), need(6, 410, 500), need(3, 17, 20)]), goalsRow(thisSeason, [goal(1, 5, 5, got), goal(9, 310, 800), goal(12, -42000, 0)], []));
+      S["Overview, news"] = day(Object.assign({}, withStars, { news: newsRows, hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] }));
+      S["Overview, news, all read"] = day(Object.assign({}, withStars, { news: newsRows.map((n) => Object.assign({}, n, { fresh: false })) }));
+      S["Overview, first news"] = day({ news: [entry(4, 0, 0, { fresh: true, sign: NULL, subject: liftAt(0) })] });
+      S["Overview, news without a list"] = Object.assign({}, S["Guide, the sign stands"], { news: [entry(2, 14, 1, { sign: S["Guide, the sign stands"].resorts[0].sign }), entry(4, 25, 0, { fresh: true, sign: NULL })] });
+      S["Overview, news of three areas"] = Object.assign({}, S["Overview, long name with stars"], { news: newsRows.map((n, i) => (n.sign === SIGN && i % 2 ? Object.assign({}, n, { sign: SIGN2 }) : n)) });
       const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
       S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));
       const lateReport = report(over.history[0], false, []);

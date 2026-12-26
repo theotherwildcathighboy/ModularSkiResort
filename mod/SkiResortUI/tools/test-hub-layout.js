@@ -697,17 +697,17 @@ const TO_SCN = "Big resort, notes (runs being checked, Tourism Overhaul, trip pl
 const R2TOURISM = [
   ["r2t-01-overview-group-closed-1080", 1080, { scenario: ASH, view: 8 }],
   ["r2t-02-overview-group-open-1080", 1080, { scenario: ASH, view: 8, fold: 1 }],
-  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending drawn" }],
-  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending" }],
+  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourism bonus" }],
   ["r2t-05-tip-tourists-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at resort hotels" }],
+  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at nearby hotels" }],
   ["r2t-07-guests-no-estimate-1080", 1080, { scenario: ASH, view: 4 }],
   ["r2t-08-overview-tourism-overhaul-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1 }],
   ["r2t-09-tip-tourists-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Tourism bonus" }],
   // the city tourist income row under Tourism Overhaul (shown since the in-game check: the statistic counts under TO)
   ["r2t-11-money-also-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2 }],
-  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending drawn" }],
+  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending" }],
   ["r2t-13-tip-money-spending-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2, hover: "Tourist spending" }],
 ];
 
@@ -928,7 +928,7 @@ const SEATS = [
 ];
 const HUBLIFE = [];
 {
-  const SK = "Skiers today|City residents who ski";
+  const SK = "Skiers today|Residents who ski";
   const S = (tag) => `${ASH}, ${tag}`;
   HUBLIFE.push(
     ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],
@@ -1291,10 +1291,43 @@ const R391 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R391.push([`r391-1-line-${tag}`, h, { scenario: "Overview, new season goals", view: 0, fs }], [`r391-2-open-${tag}`, h, { scenario: "Overview, new season goals", view: 0, fold: 0, fs }],
+    [`r391-9-loss-${tag}`, h, { scenario: "Overview, goals, a full month at a loss", view: 0, fold: 0, fs, hover: "No full ski month at a loss" }],
     [`r391-3-near-${tag}`, h, { scenario: "Overview, season goals nearly there", view: 0, fold: 0, fs }],
     [`r391-4-card-${tag}`, h, { scenario: "Season card, goals so far", view: 7, fs }], [`r391-5-final-${tag}`, h, { scenario: "Season card, goals final", view: 7, fs }],
     [`r391-8-card-more-${tag}`, h, { scenario: "Season card, goals so far", view: 7, page: 2, fs }],
     [`r391-6-areas-${tag}`, h, { scenario: "Overview, three areas with stars", view: 0, areas: 1, fs, hover: "Garmisch-Partenkirchener Zugspitzgebiet" }], [`r391-7-name-${tag}`, h, { scenario: "Overview, long name with stars", view: 0, fs }]);
+}
+
+// Hints that are put aside: avalanche rows for today, a counted one until there are more, one without a count. The News page and its number. `--list=r393`.
+const R393 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R393.push([`r393-1-danger-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs }], [`r393-2-aside-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs, hideHint: 2 }],
+    [`r393-3-winter-${tag}`, h, { scenario: "Overview, winter day", view: 0, fs, hideHint: 3 }], [`r393-4-list-${tag}`, h, { scenario: "Overview, hidden hints", view: 9, fs }],
+    [`r393-5-news-link-${tag}`, h, { scenario: "Overview, news", view: 0, fs }], [`r393-6-news-${tag}`, h, { scenario: "Overview, news", view: 9, fs }], [`r393-7-older-${tag}`, h, { scenario: "Overview, news, all read", view: 9, fold: 1, fs }],
+    [`r393-8-badge-${tag}`, h, { scenario: "Overview, news", view: 1, fs }], [`r393-9-areas-${tag}`, h, { scenario: "Overview, news of three areas", view: 9, fs }], [`r393-a-first-${tag}`, h, { scenario: "Overview, first news", view: 9, fs }],
+    [`r393-b-no-list-${tag}`, h, { scenario: "Overview, news without a list", view: 0, fs }]);
+}
+
+// Trails counted without the cat tracks (tiles, list, area card), and the plan sheet after the build. `--list=r396`.
+const R396 = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R396.push([`r396-1-trails-list-${tag}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 1, fs }], [`r396-1-overview-${tag}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 0, fs }],
+    [`r396-1-area-${tag}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 8, fs }],
+    [`r396-4-next-3-${tag}`, h, { scenario: "Resort Planner lifts, all built, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", fs }],
+    [`r396-4-next-8-${tag}`, h, { scenario: "Resort Planner lifts, all built, 8 bases without power", view: 1, tab: "runs", fs }],
+    [`r396-4-done-${tag}`, h, { scenario: "Resort Planner lifts, all built with power", view: 1, tab: "runs", fs }]);
+}
+
+// What the next star needs: the nearest three, the fold, the good months with their tip, old runs that wait, the goals of a coming season. `--list=r392`.
+const R392 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R392.push([`r392-1-near-${tag}`, h, { scenario: "Overview, stars, much is missing", view: 0, fs }], [`r392-2-all-${tag}`, h, { scenario: "Overview, stars, much is missing", view: 0, fold: 0, fs }],
+    [`r392-3-months-${tag}`, h, { scenario: "Overview, four stars, a loss", view: 0, fold: 0, fs, hover: "Good months" }], [`r392-4-green-${tag}`, h, { scenario: "Overview, stars, no green trail", view: 0, fs, hover: "Resort stars" }],
+    [`r392-5-wait-${tag}`, h, { scenario: "Overview, stars wait for old runs", view: 0, fs }], [`r392-6-next-${tag}`, h, { scenario: "Overview, goals for next season", view: 0, fold: 0, fs }],
+    [`r392-7-first-${tag}`, h, { scenario: "Overview, no star, a short trail", view: 0, fs }], [`r392-8-four-${tag}`, h, { scenario: "Overview, stars, two good months left", view: 0, fs, hover: "Good months" }]);
 }
 
 // The resort stars on the Overview, the row of the season card and the card. `--list=r381`.
@@ -1363,7 +1396,7 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-06b-station-${tag}`, h, at({ scenario: "Overview, a station alone" })], [`r369-06c-dark-${tag}`, h, at({ scenario: "Overview, a first lift without power" })],
     [`r369-03b-warm-${tag}`, h, at({ scenario: "Overview, warm week in January" })], [`r369-02b-off-${tag}`, h, at({ scenario: "Overview, skiing stopped by an error" })],
     [`r369-07-two-areas-${tag}`, h, at({ scenario: "Overview, two areas" })], [`r369-08-open-${tag}`, h, at({ scenario: "Overview, winter day", allFolds: 1 })],
-    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 hidden" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
+    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", view: 9 })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
     [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
     [`r369-13-page2-${tag}`, h, at({ scenario: "Overview, winter day", page: 2 })]);
   R369.push([`r369-20-card-trail-${tag}`, h, { scenario: "Card, trail drawn", fs }], [`r369-21-card-refused-${tag}`, h, { scenario: "Card, trail refused", fs }],
@@ -1377,8 +1410,20 @@ const MORNING = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, avalanche morning${n}`, view: 0, fs }, o);
   MORNING.push([`morn-01-ask-${tag}`, h, at("")], [`morn-02-blasted-${tag}`, h, at(", blasted")], [`morn-03-closed-${tag}`, h, at(", stay closed")], [`morn-04-late-${tag}`, h, at(", closed past the time")],
-    [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-09-quiet-${tag}`, h, at(", quiet")], [`morn-10-quiet-tip-${tag}`, h, at(", quiet", { hover: "Blast now" })], [`morn-11-not-today-${tag}`, h, at(", not today", { hover: "Blast now" })],
-    [`morn-08-tip-${tag}`, h, at("", { hover: "Blast now" })]);
+    [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-09-quiet-${tag}`, h, at(", quiet")], [`morn-10-quiet-tip-${tag}`, h, at(", quiet", { hover: "Send the patrol to blast" })], [`morn-11-not-today-${tag}`, h, at(", not today", { hover: "Send the patrol to blast" })],
+    [`morn-08-tip-${tag}`, h, at("", { hover: "Send the patrol to blast" })]);
+}
+
+// The avalanche cannon: its tile, its dock, its rows, its card. `--list=cannon`.
+const CANNON = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, rows = `${ASH}, avalanche cannons`;
+  CANNON.push([`can-01-safety-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", fs }], [`can-02-dock-${tag}`, h, { scenario: "r25 dock: avalanche cannon", view: 8, fs }],
+    [`can-03-rows-${tag}`, h, { scenario: rows, view: 3, foldText: "Avalanche cannon 1", fs }], [`can-04-no-patrol-${tag}`, h, { scenario: `${rows} without a patrol`, view: 3, fs }],
+    [`can-05-card-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon", whole: 1, fs, selPanel: "household" }],
+    [`can-06-card-none-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon, no start zone", whole: 1, fs, selPanel: "household" }],
+    [`can-07-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", hover: "Cannon", whole: 1, fs }],
+    [`can-08-card-low-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon too low", whole: 1, fs, selPanel: "household" }]);
 }
 
 // What moves and answers: the numbers after a while away. `--list=joy`.
@@ -1681,6 +1726,7 @@ const R214 = [];
     const t = `fs${String(fs).replace(".", "")}`;
     R214.push(
       [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
+      [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends not connected", fs }],
       [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
       [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
@@ -1807,8 +1853,8 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
@@ -1820,6 +1866,13 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button')).find((e) => (e.textContent || '').trim() === want);
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: button "${want}" not found`);
+    }
+    if (hideHint) {   // the x of the first rows of "Notices". Prints each row: its text, its height before and after
+      const rows = await evalAsync(b, `(async () => { const xs = Array.from(document.querySelectorAll('.h-panel button[class*="sr-lookClose_"]')).slice(0, ${hideHint});
+        const cards = xs.map((x) => x.parentElement), high = cards.map((c) => c.offsetHeight);
+        for (const x of xs) { x.click(); await new Promise((r) => setTimeout(r, 200)); }
+        return cards.map((c, i) => c.textContent + " | " + high[i] + " -> " + c.offsetHeight); })()`, 10000);
+      console.log(`shot ${file}: ${JSON.stringify(rows)}`);
     }
     if (p.dockMore) await evalAsync(b, `(async () => { const el = document.querySelector('.h-panel button[class*="sr-dockMore_"]'); if (el) { el.click(); await new Promise((r) => setTimeout(r, 300)); } return !!el; })()`, 10000);   // the dock's second page
     if (chevron) {   // hubui: close the build strip with its chevron
@@ -2128,9 +2181,13 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }
     if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
+    if (shotsArg && process.argv.includes("--list=cannon")) { await shots(b, base, path.resolve(shotsArg), CANNON); return 0; }
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
+    if (shotsArg && process.argv.includes("--list=r396")) { await shots(b, base, path.resolve(shotsArg), R396); return 0; }
+    if (shotsArg && process.argv.includes("--list=r393")) { await shots(b, base, path.resolve(shotsArg), R393); return 0; }
+    if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
     if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }

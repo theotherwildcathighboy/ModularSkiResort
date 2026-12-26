@@ -3,8 +3,8 @@
  * (ResortStarRules); here is only what of it the hub draws. The card's numbers come from the history rows and the watched months.
  * tools/test-hub-rules.js holds the oracles.
  */
-import { STAR_NEED, sameEntity } from "../bindings";
-import type { HistoryArea, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarNeed } from "../bindings";
+import { SKI_DAY_LIMIT, STAR_NEED, sameEntity } from "../bindings";
+import type { HistoryArea, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { monthBuckets, seasonFirstKey, seasonTotals, seasonsOf, sumRange } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
@@ -12,6 +12,10 @@ import type { HistoryBucket } from "./historyRules";
 export const MAX_STARS = 5;
 /** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM. */
 export const SPECIALTY_PCT = 15, EXPERT_VERTICAL_M = 400, BIG_VERTICAL_M = 600;
+/** C# ResortStarRules: CountFromM, GoodMonthGuests of the fourth and of the fifth star, LiftOpenPct, FullMaxPct. HotelWalkRules: WalkM. */
+export const COUNT_FROM_M = 300, GOOD_GUESTS: readonly number[] = [300, 750], LIFT_OPEN_PCT = 80, FULL_MAX_PCT = 25, HOTEL_WALK_M = 900;
+/** The hub shows so many of the open conditions, the others behind a click. */
+export const NEEDS_SHOWN = 3;
 /** The hint of the Overview that opens the season card (C# HiddenHintRules.IsId: small letters and digits). */
 export const CARD_HINT = "seasoncard";
 
@@ -27,9 +31,33 @@ export function starMarks(stars: number): boolean[] {
 
 const KINDS: readonly number[] = Object.values(STAR_NEED);
 
-/** What is still missing for the next star. A kind this build does not know draws nothing. */
+const known = (area: ResortStarsArea | null): StarNeed[] => (area ? area.needs.filter((n) => KINDS.indexOf(n.kind) >= 0) : []);
+
+/** A thing that is there or not: its row says "None yet" instead of a number and a bar. */
+export function isOneThing(n: StarNeed): boolean {
+  return n.goal === 1 && n.monthsNeeded === 0;
+}
+
+/** How near a missing condition is, 0 to 1. One thing to build is near, whatever stands today. */
+const nearness = (n: StarNeed): number => (isOneThing(n) && n.kind !== STAR_NEED.FirstGuest ? 0.8 : needShare(n));
+
+/** What is still missing for the next star, the nearest first. A kind this build does not know draws nothing. */
 export function missingNeeds(area: ResortStarsArea | null): StarNeed[] {
-  return area ? area.needs.filter((n) => !n.done && KINDS.indexOf(n.kind) >= 0) : [];
+  return known(area).filter((n) => !n.done).map((n, i) => ({ n, i })).sort((a, b) => nearness(b.n) - nearness(a.n) || a.i - b.i).map((x) => x.n);
+}
+
+/** What the next star asks for and the area has. */
+export function doneNeeds(area: ResortStarsArea | null): StarNeed[] {
+  return known(area).filter((n) => n.done);
+}
+
+/** What made a month fall short of a good one, by weight. */
+export type MonthWhy = "good" | "guests" | "lifts" | "full" | "fullTrails" | "fullLodges" | "fullLifts";
+const FULL_WHY: Readonly<Record<number, MonthWhy>> = { [SKI_DAY_LIMIT.Runs]: "fullTrails", [SKI_DAY_LIMIT.Lodges]: "fullLodges", [SKI_DAY_LIMIT.Lifts]: "fullLifts" };
+export function monthWhy(m: StarMonth, star: number): MonthWhy {
+  if (m.good) return "good";
+  if (m.guests < GOOD_GUESTS[star >= MAX_STARS ? 1 : 0]) return "guests";
+  return m.open >= 0 && m.open < LIFT_OPEN_PCT ? "lifts" : FULL_WHY[m.fullBy] || "full";
 }
 
 /** The filled part of a need's bar, 0 to 1. A profit has twelve months to fill, then the money decides: 0 until it is above zero. */
@@ -51,7 +79,7 @@ export interface SeasonCard {
   before: { guests: number; net: number; rides: number } | null;
   /** Guests above the best season so far. 0 = no record, or no season to beat. */
   record: number;
-  /** Every month of the net, three or more of them with guests, ended without a loss, and all their costs are on record. */
+  /** Its full ski months (two or more) ended without a loss, and all their costs are on record. The goal NoLoss counts the same months. */
   noLoss: boolean;
   /** The months from the first to the last one with guests. */
   months: HistoryBucket[];
@@ -64,11 +92,13 @@ function ridesOf(area: HistoryArea, watch: readonly SeasonWatchMonth[], span: Hi
   return watch.reduce((sum, m) => (m.key >= span.firstKey && m.key <= span.lastKey ? sum + Math.max(0, m.rides) : sum), 0);
 }
 
-/** Every month of `span` that the area has is on record with all its costs, and none made a loss. */
-function lossless(area: HistoryArea, span: HistoryBucket): boolean {
-  const cost = (row: readonly number[], key: number): number => row[key - area.firstMonthKey];
-  return monthBuckets(area, Math.max(span.firstKey, area.firstMonthKey), span.lastKey).every((m) =>
-    !m.none && m.net >= 0 && cost(area.buildingsCost, m.key) >= 0 && cost(area.wagesCost, m.key) >= 0);
+/** The full ski months of `year`: those between its first and its last month with skiers. Two or more, on record with all their costs, none with a loss.
+ *  A month that does not know its ski days (-1) has skiers when it has guests. */
+function lossless(area: HistoryArea, year: readonly HistoryBucket[]): boolean {
+  const at = (row: readonly number[], key: number): number => row[key - area.firstMonthKey];
+  const ski = year.map((m) => !m.none && (at(area.skiDays, m.key) > 0 || (at(area.skiDays, m.key) < 0 && m.guests > 0)));
+  const full = year.slice(ski.indexOf(true) + 1, Math.max(0, ski.lastIndexOf(true)));
+  return full.length >= 2 && full.every((m) => !m.none && m.net >= 0 && at(area.buildingsCost, m.key) >= 0 && at(area.wagesCost, m.key) >= 0);
 }
 
 /** The card of one season, null without a guest in it. */
@@ -87,7 +117,7 @@ export function seasonCardOf(area: HistoryArea | null, season: number, watch: re
     season, guests: totals.now.guests, net: totals.now.net, rides: ridesOf(area, watch, totals.now), best: totals.best,
     before: totals.before ? { guests: totals.before.guests, net: totals.before.net, rides: ridesOf(area, watch, totals.before) } : null,
     record: most > 0 ? Math.max(0, totals.now.guests - most) : 0,
-    noLoss: withGuests.filter(Boolean).length >= 3 && lossless(area, totals.now), months,
+    noLoss: lossless(area, year), months,
   };
 }
 

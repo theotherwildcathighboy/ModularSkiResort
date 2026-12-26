@@ -53,6 +53,7 @@ namespace SkiResortMod.Systems
         public float3 TopLoadPoint, TopLoadDir;   // a gondola's mirror of it: nearest the top on the down side (SkiRiderSystem.Down.cs)
         public bool TopLoadKnown;
         public float LengthM;               // one way, base to top (0 = unknown: the station distance)
+        public float SpeedMps;              // a loop's own rope speed (0 = the type's, SkiRiderSystem.SpeedOf)
     }
 
     /// <summary>The signature of a CopyRideLoops list (RideRevisionRules): everything a reader of the rider revision copies. The chair and
@@ -74,6 +75,7 @@ namespace SkiResortMod.Systems
                     keys[v] = RideRevisionRules.CarrierKey(r.Vehicles[v].Index, r.Vehicles[v].Version);
                 sigs[l] = RideRevisionRules.LoopSignature(r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, r.LengthM,
                                                           r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z, keys, n);
+                sigs[l] = RideRevisionRules.MixSpeed(sigs[l], r.SpeedMps);
                 if (r.TopLoadKnown)
                     sigs[l] = RideRevisionRules.MixTopLoad(sigs[l], r.TopLoadPoint.x, r.TopLoadPoint.y, r.TopLoadPoint.z, r.TopLoadDir.x, r.TopLoadDir.y, r.TopLoadDir.z);
             }
@@ -163,6 +165,8 @@ namespace SkiResortMod.Systems
             public int GatePlace = -1;
             public bool WalkRetry;
             public int WalkRetryMember = -1, WalkTries;
+            public bool Through;       // it stays seated at the mid station ahead (SkiRiderSystem.Through.cs)
+            public byte Leg;           // LegOnly, LegCounted, LegSecond
             public uint RunDownTo;     // = ReadyAt while its hidden way is a run down from the top (the skier card). Memory only
             public uint WaitCheckAt;   // it stayed in a waiting line for a near opening: asked again from this frame (SkiRiderSystem.WaitOut.cs)
         }
@@ -1106,6 +1110,7 @@ namespace SkiResortMod.Systems
         {
             EntityManager em = EntityManager;
             uint now = m_Simulation.frameIndex;
+            DropMissedSeams();
             bool synced = false;   // the first Transform read waits for the Transform writers (SkiWaitProbe.ProximityWaitMs)
             for (int l = 0; l < m_Loops.Count; l++)
             {
@@ -1325,7 +1330,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && RideDownRules.OffAtBase(r.Down, comingDown, r.BoardedAt, now, rideFrames))
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && !r.Through && RideDownRules.OffAtBase(r.Down, comingDown, r.BoardedAt, now, rideFrames) && !ComesOverSeam(r))
                     m_Scratch.Add(r);
             if (m_Scratch.Count == 0)
                 return;
@@ -1334,7 +1339,7 @@ namespace SkiResortMod.Systems
             {
                 try
                 {
-                    if (!RiderLive(r))
+                    if (!RiderLive(r) || StayDown(loop, r))
                         continue;
                     m_OffAtBase++;
                     OffAtBase(loop, r, line, now);
@@ -1434,7 +1439,7 @@ namespace SkiResortMod.Systems
                     bool ridesDown = RidesDown(loop);   // a gondola or tram: who can ride down stays in, up and back down (SkiRiderSystem.Down.cs)
                     m_Scratch.Clear();
                     foreach (Rider r in m_Riders.Values)
-                        if (r.State == CustodyState.Chair && !r.RideOn && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l &&
+                        if (r.State == CustodyState.Chair && !r.RideOn && !r.Through && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l &&
                             !(ridesDown && (r.Down || RideDownRules.Fits(r.Day, PartyOfRider(r.Body) == null))))
                             m_Scratch.Add(r);
                     if (m_Scratch.Count == 0)
@@ -1475,7 +1480,7 @@ namespace SkiResortMod.Systems
         {
             m_Scratch.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && !r.Down)
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && !r.Down && !r.Through)
                     m_Scratch.Add(r);
             foreach (Rider r in m_Scratch)
             {
@@ -1483,9 +1488,8 @@ namespace SkiResortMod.Systems
                 {
                     if (!RiderLive(r))
                         continue;
-                    NoteRide(loop.Base, r.BoardedAt);   // the observed ride of this lift
-                    if (r.Day)
-                        m_CardBook.Ride(r.Citizen, SkiResortDaySystem.Current?.RiseOf(loop.Base) ?? 0f);
+                    CountRideUp(loop, r);
+                    uint boardedAt = r.BoardedAt;
                     r.BoardedAt = 0;
                     // An area closed for the season hands nobody to a ski carrier (a summer tram's sightseers never ski the grass, a
                     // cat track included): a day rider takes the hidden way down, any other is released at the top
@@ -1502,6 +1506,11 @@ namespace SkiResortMod.Systems
                             continue;   // lunch at a lodge linked to this top (SkiRiderSystem.Lunch.cs)
                         if (handoff != null && (exit == TopExit.Lap || LastRun(loop, r)) && handoff(r.Body, loop.Top))
                         {
+                            if (r.Through)
+                            {
+                                r.BoardedAt = boardedAt;
+                                continue;   // it stays seated at this mid station (SkiCarrierSystem.OnTopHandoff, StayUp)
+                            }
                             if (exit == TopExit.Leave)
                                 m_LastRuns++;
                             NoteOnCarrier(r, loop.Base);   // HandOff removed it from the table: keep its day for TakeIntoLine
@@ -1510,7 +1519,11 @@ namespace SkiResortMod.Systems
                             continue;
                         }
                         if (RideOnUp(loop, r, exit))
-                            continue;   // a sightseer at a mid station: the line of the upper lift (SkiRiderSystem.Down.cs)
+                        {
+                            if (r.Through)
+                                r.BoardedAt = boardedAt;
+                            continue;   // a sightseer at a mid station: on with the upper lift, seated or from its line (SkiRiderSystem.Down.cs)
+                        }
                         if (RideDown(loop, r, exit))
                             continue;   // no way to ski from a gondola or tram top: the line for the ride down (SkiRiderSystem.Down.cs)
                         if (DayAtTop(loop, r, exit))
@@ -1518,7 +1531,10 @@ namespace SkiResortMod.Systems
                     }
                     else if (handoff != null && handoff(r.Body, loop.Top))
                     {
-                        NoteOnCarrier(r, loop.Base);
+                        if (r.Through)
+                            r.BoardedAt = boardedAt;
+                        else
+                            NoteOnCarrier(r, loop.Base);
                         continue;   // a ski carrier took it (HandOff removed it from the table)
                     }
                     ReleaseRider(r, null, loop.Top);   // unloaded at the top: the top station's walk lanes; none in reach -> the base lane
@@ -1759,6 +1775,8 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             Entity c = r.Body;
             ClearGate(r);   // a new place: the line layout and the gate start over (SkiRiderSystem.Gate.cs)
+            r.Through = false;
+            r.Leg = LegOnly;
             em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand between our vehicles (seated by Board)
             em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = turn, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(c))

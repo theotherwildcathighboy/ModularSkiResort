@@ -192,6 +192,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <!-- SkiResortScore.cs's pure dependencies (the set tests/SaveBatch links) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
@@ -217,6 +218,8 @@
     <!-- StrokeJoin.cs, TB-SJ1..TB-SJ10: a trail drawn in several strokes joins into one; a stroke end snaps where the corridors touch -->
     <Compile Include="StrokeJoin.cs" />
     <Compile Include="LooseJoin.cs" />
+    <Compile Include="LooseSkiers.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
     <Compile Include="SnapBox.cs" />
     <Compile Include="PropPlanCost.cs" />
     <!-- OverlayThin.cs, TB-OV1..TB-OV7: the trail tool overlay draws fewer lines for the same picture (TrailOverlayRules.cs), its draw job draws the managed loop's lines (TrailOverlayKernel.cs) -->
@@ -237,11 +240,13 @@
     <Compile Include="CatTrackMode.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackModeRules.cs" Link="CatTrackModeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrackClimbRules.cs" Link="TrackClimbRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeSolve.cs" Link="CatTrackGradeSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeHold.cs" Link="CatTrackGradeHold.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LineSmoothRules.cs" Link="LineSmoothRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.Derived.cs" Link="TrailSignRules.Derived.cs" />

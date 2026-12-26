@@ -2,6 +2,7 @@
 // - a hand-made plan with three lifts: the way to a lift up the mountain, the way down over another lift's trail, the switches
 // - scans of the synthetic regions: every plan stands on its own (ChoiceCheck, its own walk over the graph), the sizes differ
 // - no plan, one lift: no choice between sizes
+// - a lift that no guest could reach is in no plan (RoadFed)
 // - the player's changes (PlanChoiceRules.Changes): every lift of every plan switched, single trails, another scan, the warnings
 
 using System;
@@ -18,6 +19,7 @@ namespace AutoGenBatch
         {
             Check(PlanChoiceRules.Of(null).Length == 0 && PlanChoiceRules.Of(new AutoPlanResult { Status = AutoPlanStatus.NoRuns }).Length == 0, "choices", "no plan: no choice");
             HandMadeChoices();
+            HandMadeRoads();
             HandMadeChanges();
             int three = 0, plans = 0;
             foreach (V2Case c in V2Fixtures.Synthetic().Take(6))
@@ -221,6 +223,32 @@ namespace AutoGenBatch
                 RunLift = new[] { 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 0, 0 }, RunPod = Enumerable.Repeat(-1, A).ToArray(), Graph = g.ToArray(),
             };
             return r;
+        }
+
+        /// <summary>The lifts of a plan and the roads near: a base that no lodge feeds and no trail leads to stays out.</summary>
+        private static void HandMadeRoads()
+        {
+            const string W = "choices and roads";
+            AutoPlanResult r = HandMade();
+            string Fed(AutoPlanInput input) => string.Concat((PlanChoiceRules.RoadFed(input, r.Resort) ?? new bool[0]).Select(x => x ? '1' : '0'));
+            float2 valley = new float2(0, -200), far = new float2(5000, -1400);
+            Check(Fed(new AutoPlanInput()) == "" && Fed(new AutoPlanInput { LodgeRoads = new float2[0] }) == "", W, "no road known: nothing is left out");
+            Check(Fed(new AutoPlanInput { LodgeRoads = new[] { valley } }) == "100" && Fed(new AutoPlanInput { LodgeRoads = new[] { valley, far } }) == "101", W, "a road feeds the bases in a lodge's walk");
+            var near = new AutoPlanInput { LodgeRoads = new[] { far }, Pinned = new List<PinnedLift> { new PinnedLift { Bottom = new float3(5000, 0, -1200), Top = new float3(5600, 200, -600), Complete = true } } };
+            Check(Fed(near) == "000", W, "a lift that stands nearer to the road takes the lodge's skiers");
+            near.Pinned[0] = new PinnedLift { Bottom = new float3(9000, 0, 0), Top = new float3(5100, 200, 0), Complete = true };
+            Check(Fed(near) == "001", W, "the top of a standing lift beside the base brings its skiers");
+            var run = new AutoPlanInput { LodgeRoads = new[] { valley }, Obstacles = new List<AutoObstacle> { new AutoObstacle { Kind = AutoObstacleKind.ExistingRun, Ring = new[] { new float2(4980, 900), new float2(5020, 900), new float2(5020, 30), new float2(4980, 30) } } } };
+            Check(Fed(run) == "101", W, "a trail that stands and ends at the base brings its skiers");
+
+            Check(PlanChoiceRules.Of(r, new[] { true, false, false }).Last().LiftCount == 3, W, "trails of the fed lift lead to both others: the whole plan has all three");
+            Check(PlanChoiceRules.Of(r, new[] { false, false, false }).Last().LiftCount == 3, W, "no lift is fed (the road is still to come): nothing is left out");
+            r.Resort.Graph = r.Resort.Graph.Where(e => e.To != 5).ToArray();   // no trail ends at lift 2 now
+            PlanChoice[] list = PlanChoiceRules.Of(r, new[] { true, false, false });
+            PlanChoice whole = list.Last();
+            Check(whole.Lifts[0] && whole.Lifts[1] && !whole.Lifts[2] && list.All(c => !c.Lifts[2]), W, "lift 2, which nobody reaches, is in no plan");
+            Check(whole.Runs[7] && !whole.Runs[8] && !whole.Runs[9] && !whole.Runs[10] && whole.Runs[11], W, "its trails stay out, but not the one that lift 1's skiers come down");
+            Check(PlanChoiceRules.Of(r, new[] { true, false, true }).Last().LiftCount == 3 && PlanChoiceRules.Of(r).Last().LiftCount == 3, W, "with a road at its base it is in the plan");
         }
 
         private static void HandMadeChoices()

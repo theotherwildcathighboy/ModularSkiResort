@@ -26,24 +26,21 @@ namespace SkiResortMod.Systems
             public TrailShape Shape;
         }
 
-        /// <summary>One loose end of an area's band row: the trail, the trail it could join and whether it is its top.</summary>
+        /// <summary>One loose end: the trail, the trail it could join and whether it is its top.</summary>
         internal struct LooseEndRow
         {
             public Entity Trail, Host;
             public bool Top;
         }
 
-        /// <summary>The most loose-end rows the band keeps per ski area: the rows of one folded code (HubRules.FoldedCodes) the band cut keeps,
-        /// which the folded line's tooltip names. The line's own count is the area's whole number (LooseEndsOfGate's total).</summary>
-        internal const int MaxLooseRows = HubRules.MaxBandRows;
-
         private readonly List<float2> m_JoinTops = new List<float2>(), m_JoinBottoms = new List<float2>();
+        private readonly List<float3> m_LinkTops = new List<float3>(), m_LinkBases = new List<float3>();
         private readonly List<TrailShape> m_JoinShapes = new List<TrailShape>();
         private readonly List<byte> m_JoinKinds = new List<byte>();
         private readonly List<long> m_JoinGroups = new List<long>();
         private List<LooseJoin> m_Loose = new List<LooseJoin>();
         private readonly Dictionary<Entity, int> m_LooseFirst = new Dictionary<Entity, int>();
-        private int m_LooseVersion = -1, m_LooseCensus = int.MinValue, m_LooseLots = -1;
+        private int m_LooseVersion = -1, m_LooseCensus = int.MinValue, m_LooseLots = -1, m_LooseTerrain;
         private SkiResortAttractivenessSystem m_LotSource;
 
         // ------------------------------------------------------------------------------------------------------------ queries
@@ -66,8 +63,8 @@ namespace SkiResortMod.Systems
             return r;
         }
 
-        /// <summary>The live trails' loose ends another trail could take (TrailJoinRules.LooseEnds), rebuilt when the trails, the lift
-        /// census or the resort buildings changed. Host and Trail index Trails().</summary>
+        /// <summary>The live trails' loose ends another trail could take (TrailJoinRules.LooseEnds) and that skiers do not pass as they are,
+        /// rebuilt when the trails, the lift census, the resort buildings or the terrain changed. Host and Trail index Trails().</summary>
         internal IReadOnlyList<LooseJoin> LooseEnds()
         {
             if (LooseEndsCurrent)
@@ -75,10 +72,11 @@ namespace SkiResortMod.Systems
             m_LooseVersion = Version;
             m_LooseCensus = LiftCensusRevision();
             m_LooseLots = BuildingLotsRevision();
+            m_LooseTerrain = TerrainKey;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             JoinInputs();
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-            m_Loose = TrailJoinRules.LooseEnds(m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms, true, m_LotSource?.BuildingLots);
+            m_Loose = TrailJoinRules.LooseEnds(m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms, true, m_LotSource?.BuildingLots, SkiersPass());
             LooseInputsMs = SkiFrameCost.TicksMs(t1 - t0);
             LoosePassMs = SkiFrameCost.TicksMs(System.Diagnostics.Stopwatch.GetTimestamp() - t1);
             m_LooseFirst.Clear();
@@ -92,8 +90,9 @@ namespace SkiResortMod.Systems
         internal double LooseInputsMs { get; private set; }
         internal double LoosePassMs { get; private set; }
 
-        /// <summary>True when LooseEnds() would answer from its cache (no trail, lift census or resort building change since its last pass).</summary>
-        internal bool LooseEndsCurrent => m_LooseVersion == Version && m_LooseCensus == LiftCensusRevision() && m_LooseLots == BuildingLotsRevision();
+        /// <summary>True when LooseEnds() would answer from its cache (no trail, lift census, resort building or terrain change since its last pass).</summary>
+        internal bool LooseEndsCurrent => m_LooseVersion == Version && m_LooseCensus == LiftCensusRevision() && m_LooseLots == BuildingLotsRevision() &&
+                                          m_LooseTerrain == TerrainKey;
 
         /// <summary>The hosts of a trail's loose ends (Entity.Null where that end has none): what its "Join loose end" joins.</summary>
         internal void LooseEndsOf(Entity trail, out Entity topHost, out Entity bottomHost)
@@ -112,24 +111,32 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The loose ends of the trails linked to <paramref name="gate"/> (the band's rows), at most <paramref name="max"/>, in
-        /// Trails() order: the trail, its host and which end. <paramref name="total"/> = every loose end of the area, past the cap too.</summary>
-        internal void LooseEndsOfGate(Entity gate, int max, List<LooseEndRow> into, out int total)
+        /// <summary>The loose ends of the trails linked to <paramref name="gate"/> (the band's row): how many, and the first in Trails() order.</summary>
+        internal int LooseEndsOfGate(Entity gate, out LooseEndRow first)
         {
-            into.Clear();
-            total = 0;
+            first = default;
+            int total = 0;
             if (gate == Entity.Null)
-                return;
+                return 0;
             IReadOnlyList<LooseJoin> ends = LooseEnds();
             IReadOnlyList<Entry> trails = Trails();
             foreach (LooseJoin j in ends)
             {
                 if (trails[j.Trail].Gate != gate)
                     continue;
-                total++;
-                if (into.Count < max)
-                    into.Add(new LooseEndRow { Trail = trails[j.Trail].Entity, Host = trails[j.Host].Entity, Top = j.AtStart });
+                if (total++ == 0)
+                    first = new LooseEndRow { Trail = trails[j.Trail].Entity, Host = trails[j.Host].Entity, Top = j.AtStart };
             }
+            return total;
+        }
+
+        /// <summary>Do skiers get through at an end of the join inputs' trails (SkiLinkRules.Passes on today's stations and terrain)? After
+        /// JoinInputs.</summary>
+        private System.Func<TrailShape, int, bool, bool> SkiersPass()
+        {
+            LiftStations(m_LinkTops, m_LinkBases);
+            var link = new SkiLinkInputs { Trails = m_JoinShapes, Kinds = m_JoinKinds, Boxes = TrailBox.Of(m_JoinShapes), LiftTops = m_LinkTops, LiftBases = m_LinkBases, GroundY = GroundY() };
+            return (s, i, atStart) => SkiLinkRules.Passes(s, i, atStart, link);
         }
 
         /// <summary>Trails() as the join rules read it: shapes, kinds, groups (m_Source, else m_Link, else the trail: one old run's
@@ -249,7 +256,7 @@ namespace SkiResortMod.Systems
                     return r;
                 };
             int n = i < 0 ? 0 : TrailJoinRules.LooseEndsOf(i, m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms,
-                                                            new List<TrailShape>(), new List<int>(), found, true, buildings: m_LotSource?.BuildingLots, refused: leaves);
+                                                            new List<TrailShape>(), new List<int>(), found, true, buildings: m_LotSource?.BuildingLots, refused: leaves, passes: SkiersPass());
             if (n > 0 && m_JoinKinds[i] == TrailRules.TrailCatTrack)
             {
                 JoinTrackEnds(e, found, trails, source);   // TrailSystem.TrackEarth.cs

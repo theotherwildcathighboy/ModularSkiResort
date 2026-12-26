@@ -8,10 +8,10 @@
 import type { Entity } from "cs2/utils";
 import {
   BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKIING_OFF, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
-  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, isNullEntity, sameEntity,
+  SHEET_NEED, TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, isNullEntity, sameEntity,
 } from "../bindings";
 import type {
-  BuildItem, BuildItemId, CityStats, ConvertState, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
+  BuildItem, BuildItemId, CityStats, ConvertState, LiftRow, LodgeSeatRow, ProblemRow, QuickRunsSheet, QuickRunsSheetRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
 } from "../bindings";
 
 
@@ -87,7 +87,7 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
+  | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut"
   | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
 
@@ -139,9 +139,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
     case PROBLEM.LiftOut: return "liftOut";
     case PROBLEM.SkiingOff: return SKIING_OFF_VARIANT[p.detail] ?? "skiingOff";
-    // no band row: a loose end stood there all year and pushed the real problems into "more". The trail's own row marks it (RunRow.joinTop /
-    // joinBottom: the warning glyph, its tooltip and Connect)
-    case PROBLEM.TrailLooseEnd: return null;
+    case PROBLEM.TrailLooseEnd: return "trailLooseEnd";
     default: return null;
   }
 }
@@ -182,7 +180,7 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   return { kind: "glyph", src: GLYPH_INFO, tone: "info" };
 }
 
-export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
+export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "looseTrail" | null;
 
 /** What a click on a band row does. "sign" = fly to `subject`. The subject is a building: the sign, or for
  *  LodgeNoRoad the lodge. By code:
@@ -195,6 +193,7 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
  *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
+ *  TrailLooseEnd (37) goes to the next trail with a loose end (nextLooseTrail), one per click.
  *  SkiingOff (40) has no click: it is an error of the mod, and no place in the city can end it. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
@@ -214,6 +213,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
     case PROBLEM.RunsFlat: case PROBLEM.HazardClosed: case PROBLEM.HazardDebris:
       return "runsView";
+    case PROBLEM.TrailLooseEnd: return "looseTrail";
     default: return null;
   }
 }
@@ -229,9 +229,16 @@ export function bandSlots<T>(rows: readonly T[]): { slots: Array<T | null>; more
 }
 
 
-/** Codes whose rows fold into one band line, which lists the lift names. TrailLooseEnd is here for the C# mirror (HubRules.FoldedCodes, the cut to
- *  MaxBandRows); it has no band row (problemVariant). */
-export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing, PROBLEM.TrailLooseEnd];
+/** Codes whose rows fold into one band line, which lists the lift names (C# mirror: HubRules.FoldedCodes, the cut to MaxBandRows). */
+export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing];
+
+/** The trail the loose-end row's click goes to: the first of `rows` (the Trails list's order) with a loose end after the one the last click went
+ *  to (`last`, its entityId), round again at the end. null = none has one. */
+export function nextLooseTrail<T extends Pick<RunRow, "entity" | "joinTop" | "joinBottom">>(rows: readonly T[], last: string): T | null {
+  const loose = (r: T): boolean => !isNullEntity(r.joinTop) || !isNullEntity(r.joinBottom);
+  const at = rows.findIndex((r) => entityId(r.entity) === last);
+  return rows.find((r, i) => i > at && loose(r)) ?? rows.find(loose) ?? null;
+}
 
 /** One band row as drawn. `row` is the first row of its code, so the rank is C#'s. `group` holds every row it stands for, in C#'s
  *  order (length 1 for a plain row). */
@@ -301,11 +308,24 @@ export function liftsIdleNow(lifts: readonly LiftRow[], nightIds: ReadonlySet<st
 }
 
 
-/** The counts an area's selector item shows: runs and lodges. `lodges` already holds the Not linked row's free lodges (C#
+/** How many trails the area has: every count shown under that word leaves the cat tracks out (they are roads for groomers, not trails). */
+export function trailsOf(row: { runs: number; catTracks?: number }): number {
+  return Math.max(0, (row.runs | 0) - Math.max(0, (row.catTracks ?? 0) | 0));
+}
+
+/** The trails (no cat tracks) that are open and partly open by their snow, and of the open ones those closed now by the player, a hazard or
+ *  the dark. All -1 while C# does not know the counts. */
+export function trailsBySnow(l: ResortLive): { open: number; partly: number; closed: number } {
+  if (!(l.runsOpen >= 0)) return { open: -1, partly: -1, closed: -1 };
+  const less = (n: number, tracks: number | undefined): number => Math.max(0, (n | 0) - Math.max(0, (tracks ?? 0) | 0));
+  return { open: less(l.runsOpen, l.catTracksOpen), partly: less(l.runsPartly, l.catTracksPartly), closed: less(l.runsClosed, l.catTracksClosed) };
+}
+
+/** The counts an area's selector item shows: trails and lodges. `lodges` already holds the Not linked row's free lodges (C#
  *  SkiResortAggregate counts every lodge of the row in Lodges, the free ones again in FreeLodges), so they are not added twice. */
 export function resortListCounts(row: ResortRow | null | undefined): { runs: number; lodges: number } {
   if (!row) return { runs: 0, lodges: 0 };
-  return { runs: Math.max(0, row.runs | 0), lodges: Math.max(0, row.lodges | 0) };
+  return { runs: trailsOf(row), lodges: Math.max(0, row.lodges | 0) };
 }
 
 export type ResortCountsVariant = "many" | "runOne" | "lodgeOne" | "one";
@@ -325,11 +345,11 @@ export function statusVariant(row: ResortRow | null, live: ResortLive | null): S
   if (!row || !live) return "unknown";
   // runsOpen -1 on a real row: the numbers are not known yet (a city loaded paused, HubRules.LoadSettleFrames): one sentence, not dashes.
   if (live.runsOpen < 0) return "settling";
-  if ((row.runs | 0) <= 0 || live.status === RESORT_STATUS.NoRuns) return "noRuns";
-  const one = (row.runs | 0) === 1;
+  if (trailsOf(row) <= 0 || live.status === RESORT_STATUS.NoRuns) return "noRuns";
+  const one = trailsOf(row) === 1, now = trailsBySnow(live);
   // No run fully open but some partly open -> count the partly open ones. That way the word
   // ("Partly open") and the number never contradict each other ("Partly open · 0 of 7 runs open").
-  if ((live.runsOpen | 0) <= 0 && (live.runsPartly | 0) > 0) {
+  if (now.open <= 0 && now.partly > 0) {
     if (live.snowEstimated) return one ? "partlyOneEst" : "partlyEst";
     return one ? "partlyOne" : "partly";
   }
@@ -375,7 +395,8 @@ export function statusWord(status: number): StatusWord {
 }
 
 export function closedRuns(row: ResortRow, live: ResortLive): number {
-  return Math.max(0, (row.runs | 0) - Math.max(0, live.runsOpen | 0) - Math.max(0, live.runsPartly | 0));
+  const now = trailsBySnow(live);
+  return Math.max(0, trailsOf(row) - Math.max(0, now.open) - Math.max(0, now.partly));
 }
 
 /** Powder >= 0.5 = SkiDayRules.PowderMarkAt × 100. HubRulesTests tests the parity (H16). Powder takes
@@ -575,7 +596,7 @@ export function familyOfKind(kind: string | undefined, liftType = ""): BuildFami
     case "run": return "trails";
     case "lodge": return "lodges";
     case "depot": case "school": case "operations": return "services";
-    case "patrol": case "shed": case "fence": return "safety";
+    case "patrol": case "cannon": case "shed": case "fence": return "safety";
     default: return null;
   }
 }
@@ -1623,7 +1644,7 @@ export function cityIncomeShown(l: ResortLive | null, _city: CityStats): boolean
   return !!l && l.cityIncomeEst >= 0;
 }
 
-/** "Tourist spending drawn" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
+/** "Tourist spending" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
  *  statistic is money tourists bring minus money they take home (HouseholdInitializeSystem :242, HouseholdMoveAwaySystem :173), so it
  *  is their spending at city businesses, not city money: it is never added to the resort's net.
  *  null when the Money row is not drawn (no figure). */
@@ -1632,7 +1653,7 @@ export function touristSpendingDrawn(l: ResortLive | null, city: CityStats): num
   return l.cityIncomeEst;
 }
 
-/** The "Staying at resort hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
+/** The "Staying at nearby hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
 export function hotelShown(l: ResortLive | null): boolean {
   return !!l && typeof l.hotelGuests === "number" && l.hotelGuests >= 0;
 }
@@ -1766,10 +1787,10 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
   }
 }
 
-export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | "lifts" | "cutOff" | null;
+export type SkiDayTip = "off" | "noLodge" | "runs" | "dark" | "lodges" | "parking" | "lifts" | "cutOff" | null;
 
 /** The state line's tooltip: why it is off, what a ski-day lodge needs, or which limit binds
- *  (Room and Full). null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */
+ *  (Room and Full); "dark": the unlit trails are closed for the dark and the lit ones are the limit. null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */
 export function skiDayTip(l: ResortLive | null): SkiDayTip {
   if (!l) return null;
   switch (l.skiDaysState) {
@@ -1777,7 +1798,7 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
     case SKI_DAY_STATE.NoLodge: return "noLodge";
     case SKI_DAY_STATE.CutOff: return "cutOff";
     case SKI_DAY_STATE.Room: case SKI_DAY_STATE.Full:
-      return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "runs" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
+      return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? (l.dark && !l.outOfHours ? "dark" : "runs") : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
         : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "lifts" : null;
     default: return null;
   }
@@ -1905,11 +1926,16 @@ export const RULE_DIST_M = {
   catTrackLink: 125,
   /** a patrol building covers trail tops within this (C# SkiCatalog.Patrol.RadiusM) */
   patrol: 1000,
+  /** an avalanche cannon covers a start zone within this (C# AvalancheCannonRules.ReachM) */
+  cannon: 150,
   /** the slope colors' radius around the cursor (C# SkiSlopeOverlaySystem.Tuning.RadiusM) */
   slopeOverlay: 300,
   /** The widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
   plannerScanSide: 10000,
 } as const;
+
+/** The gas an avalanche cannon burns for one trail on one morning (C# AvalancheCannonRules.GasPerTrail). */
+export const CANNON_GAS = 150;
 
 /** How far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;
@@ -2297,8 +2323,9 @@ export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number
  *  not open (runsClosed). Null while runsOpen is unknown (-1). */
 export function runsTile(row: ResortRow, live: ResortLive | null): { open: number; total: number; closed: number } | null {
   if (!live || !(live.runsOpen >= 0)) return null;
-  const closed = Math.min(live.runsOpen, Math.max(0, live.runsClosed | 0));
-  return { open: live.runsOpen - closed, total: Math.max(0, row.runs | 0), closed };
+  const now = trailsBySnow(live);
+  const closed = Math.min(now.open, now.closed);
+  return { open: now.open - closed, total: trailsOf(row), closed };
 }
 
 /** A lift row's shown status. A Running row whose lift takes no riders now (LiftRiderCount.closedWhy, its base
@@ -2745,9 +2772,9 @@ export function runsMissing(row: ResortRow, l: ResortLive | null | undefined, ar
   { closed: number; patchy: number; noLift: number } | null {
   if (!l || !(l.runsOpen >= 0) || !(l.runsPartly >= 0)) return null;
   let noLift = 0;
-  for (const r of areaRuns ?? []) if (r && r.member && !r.served) noLift++;
+  for (const r of areaRuns ?? []) if (r && r.member && !r.served && !isCatTrackRow(r)) noLift++;
   const closed = closedRuns(row, l);
-  const patchy = Math.max(0, l.runsPartly | 0);
+  const patchy = trailsBySnow(l).partly;
   return closed + patchy + noLift > 0 ? { closed, patchy, noLift } : null;
 }
 
@@ -2936,8 +2963,7 @@ export function mountainFacts(runs: readonly RunRow[] | null | undefined, lifts:
   let pistes = 0, catTracks = 0, longestM = -1, longestName = "", nightRuns = 0, area = 0, gunArea = 0;
   for (const r of runs ?? []) {
     if (!r) continue;
-    // The longest of every trail the frame counts (its Trails cell counts cat tracks too), so a long green cat track in the list is
-    // never longer than the "longest trail"
+    // The longest line in the list, so a long green cat track there is never longer than the "longest trail"
     if (r.lengthM > longestM) { longestM = r.lengthM; longestName = r.name ?? ""; }
     if (r.kind === RUN_KIND.CatTrack) { catTracks++; continue; }
     pistes++;
@@ -3167,7 +3193,7 @@ export function liftsLimited(r: LiftReasons, s: TodayLifts): boolean {
   return r.parts.some((p) => p.kind === "storm" || p.kind === "noPower" || p.kind === "debris" || p.kind === "stopped" || p.kind === "other");
 }
 
-/** The empty Events list's words. "calm" ("Nothing unusual today.") only while nothing is wrong now. With a lift out for any reason but
+/** The empty Events list's words. "calm" ("No events today.") only while nothing is wrong now. With a lift out for any reason but
  *  a plain close (liftReasons), or a band row of severity 2 (`bandSevere`), "none" ("No events listed yet."): the calm line stood under a
  *  "no power" band while riders hung on a stopped chair. */
 export function noEventsWord(r: LiftReasons, bandSevere: boolean): "calm" | "none" {
@@ -3515,7 +3541,7 @@ export function snowStake(depthCm: number, newCm: number, inches: boolean): Snow
 }
 
 /** The Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical
- *  skied, Lessons, Groomed last night, Busiest lift, Longest line, the events list and its "Nothing unusual today." line) show the dash while the
+ *  skied, Lessons, Groomed last night, Busiest lift, Longest line, the events list and its "No events today." line) show the dash while the
  *  ledger has no row for the area (the ledger is off, not ready, or the area is not listed): `a` is null. The New snow row shows the snow
  *  report's number (SkiSnowReportSystem, the same one the ledger copies hourly as newSnowCm), and the card holds it back with the ledger: a
  *  day card whose ledger is off claims nothing about the day. Lifts and Last ride come from the lift rows (status, lastRideMin), never from
@@ -3568,11 +3594,25 @@ export function todayEvents(a: SkiDayArea | null): { rows: SkiDayArea["events"];
   return { rows, more: Math.max(0, all.length - rows.length) + Math.max(0, a.moreEvents | 0) };
 }
 
+/** The plan sheet as the hub draws it. A lift that stands leaves the list once the queue is done (the Lifts view has it), and what its base
+ *  station still lacks makes the one line under it. Neither = nothing to draw. */
+export function sheetParts(s: Pick<QuickRunsSheet, "rows" | "running">): { list: QuickRunsSheetRow[]; next: QuickRunsSheetRow[] } {
+  return {
+    list: s.running ? s.rows : s.rows.filter((r) => r.state !== "Built"),
+    next: s.running ? [] : s.rows.filter((r) => r.state === "Built" && r.need !== SHEET_NEED.None && !isNullEntity(r.station)),
+  };
+}
+
+/** The Next line's jumps: one button per base station up to this many (each goes when its station has power, so the rest follow). */
+export const NEXT_JUMPS_MAX = 6;
+
 /** the Trails list order. Numbered trails by their shown number ("7 Lower Chickadee" before "10 Clear Creek"), then the
- *  unnumbered rows (cat tracks, bowls, unlinked: number 0) in C#'s order (SkiRunCatalogSystem.DisplayOrder: top height). A copy; ties keep C#'s
- *  order (index tie-break, no reliance on a stable sort). */
-export function trailListOrder<T extends { number: number }>(rows: readonly T[]): T[] {
+ *  unnumbered rows (bowls, unlinked: number 0) in C#'s order (SkiRunCatalogSystem.DisplayOrder: top height), and the cat tracks last, a
+ *  group of their own that no trail count holds. A copy; ties keep C#'s order (index tie-break, no reliance on a stable sort). */
+export function trailListOrder<T extends { number: number; kind: number; trailKind: number }>(rows: readonly T[]): T[] {
   return rows.map((r, i) => ({ r, i })).sort((a, b) => {
+    const ta = isCatTrackRow(a.r) ? 1 : 0, tb = isCatTrackRow(b.r) ? 1 : 0;
+    if (ta !== tb) return ta - tb;
     const na = a.r.number > 0 ? a.r.number : Number.MAX_SAFE_INTEGER;
     const nb = b.r.number > 0 ? b.r.number : Number.MAX_SAFE_INTEGER;
     return na !== nb ? na - nb : a.i - b.i;

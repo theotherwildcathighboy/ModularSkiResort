@@ -532,7 +532,7 @@ namespace SkiResortMod.Systems
                                     jl.GripWrite = (byte)(heldGrips ? 1 : 0);
                                     SwingInputs(loop, timeS, out jl.Pivots, out jl.Omega, out jl.RampM, out jl.Wind, out jl.Limits, out jl.GustClock,
                                                 out jl.SwayShift, out jl.SwayScale);
-                                    jl.SpeedF = (float)loop.m_SpeedMps;
+                                    jl.SpeedF = (float)loop.m_NominalMps;
                                     anyActive = true;
                                 }
                                 else
@@ -656,7 +656,7 @@ namespace SkiResortMod.Systems
                         {
                             SwingInputs(loop, timeS, out jl.Pivots, out jl.Omega, out jl.RampM, out jl.Wind, out jl.Limits, out jl.GustClock,
                                         out jl.SwayShift, out jl.SwayScale);
-                            jl.SpeedF = (float)loop.m_SpeedMps;
+                            jl.SpeedF = (float)loop.m_NominalMps;
                         }
                         anyActive = true;
                     }

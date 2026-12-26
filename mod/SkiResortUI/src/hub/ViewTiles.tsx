@@ -6,7 +6,7 @@
  * Not linked: Runs and Lifts show totals, and Buildings shows the count of buildings in no area.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$, convert$, city$ (the month's name in the Guests tooltip), the local
  * view$, lifts$ and liftRiders$ (the Lifts tip's "Open without riders", hubRules.liftsOpenNoRiders) and buildings$ (the Buildings tile's
- * open-of-all count, buildingRules.buildingsTile; "–" before the first building rows: buildingsTileShown).
+ * open-of-all count, buildingRules.buildingsTile; "–" before the first building rows), news$ (the number on the Overview tile).
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
@@ -14,15 +14,16 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { NULL_ENTITY, buildings$, city$, convert$, liftRiders$, lifts$, resortLive$, resorts$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, buildings$, city$, convert$, liftRiders$, lifts$, resortLive$, news$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, tilesOffSeason, trailsOpenNow, unfinishedLifts } from "./hubRules";
+import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, tilesOffSeason, trailsBySnow, trailsOf, trailsOpenNow, unfinishedLifts } from "./hubRules";
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { freshNews } from "./newsRules";
 import { monthKnown } from "./overviewRules";
 import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
@@ -38,6 +39,7 @@ const CAPTION: Readonly<Record<HubView, LocEntry>> = {
   history: HUB_LOC.tileHistory,   // no tile
   season: HUB_LOC.tileHistory,    // no tile
   attraction: HUB_LOC.tileOverview,   // no tile
+  news: HUB_LOC.tileOverview,   // no tile
 };
 
 const DASH = <span>{"–"}</span>;
@@ -62,12 +64,12 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       // No number: the page behind it has all of them. A mountain in the text color
       return <svg className={styles.tileMountain} viewBox="0 0 18 16"><path d="M1 15L7 4L10 9L12 6L17 15Z" fill="#ffffff" /></svg>;
     case "runs": {
-      if (unlinked) return numArgEl(row.runs);
+      if (unlinked) return numArgEl(trailsOf(row));
       // Open now / all; a trail that a hazard, the player's Close or the dark keeps shut is not open. While the area takes no
       // skier (summer, no lift running: hubRules.areaShut) none is open; the tip names the trails with snow to open
       const rt = runsTile(row, l);
       if (rt && off) return numArgEl(rt.total);
-      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : numArgEl(row.runs);   // how many are open is not known yet
+      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : numArgEl(trailsOf(row));   // how many are open is not known yet
     }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);
@@ -111,12 +113,12 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         l && l.efficiencyPct >= 0 && <LocText key="s" entry={HUB_FMT.tileTipStaffing} args={{ PCT: numArg(l.efficiencyPct, Unit.Percentage) }} />,
         l && l.attractionFull >= 0 && <LocText key="f" entry={HUB_FMT.tileTipFull} args={{ N: numArg(l.attractionFull, Unit.Integer) }} />,
         l && l.attractionHeld && t(HUB_LOC.tileTipHeld)]} />;
-    // The Not linked tiles show totals (row.runs, row.liftRows). So their second line is UNLINKED_NOTE, not the
+    // The Not linked tiles show totals (the trails, row.liftRows). So their second line is UNLINKED_NOTE, not the
     // "fully open" / "counted of complete" meaning of a sign's tile.
     case "runs":
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(off ? HUB_LOC.tileTipOffSeason : HUB_LOC.tileTipRuns),
-        !unlinked && l && l.runsPartly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(l.runsPartly, Unit.Integer) }} />,
-        !unlinked && l && l.runsClosed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(l.runsClosed, Unit.Integer) }} />,
+        !unlinked && l && trailsBySnow(l).partly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(trailsBySnow(l).partly, Unit.Integer) }} />,
+        !unlinked && l && trailsBySnow(l).closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(trailsBySnow(l).closed, Unit.Integer) }} />,
         !unlinked && areaShut(row, l) && (runsTile(row, l)?.open ?? 0) > 0 &&
           <LocText key="r" entry={HUB_FMT.tileTipReady} args={{ N: numArg(runsTile(row, l)?.open ?? 0, Unit.Integer) }} />]} />;
     case "lifts": {
@@ -166,6 +168,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const buildingRows = useValue(buildings$);
   const allLifts = useValue(lifts$);
   const riders = useValue(liftRiders$);
+  const unread = freshNews(useValue(news$), resorts);
   const waiting = convertWaiting(useValue(convert$));
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;
@@ -178,8 +181,8 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   return (
     <div ref={tilesRef} className={styles.tileRow}>
       {HUB_TILES.map((v) => {
-        // The attraction's page, the season and the history are behind the Overview: its tile stays lit and leads back
-        const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history"));
+        // The attraction's page, the season, the history and the news are behind the Overview: its tile stays lit and leads back
+        const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history" || view === "news"));
         const mark = tileMark(v, l, unlinked);
         return (
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders, bt, off) : undefined}>
@@ -205,6 +208,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
                 <>
                   <div className={styles.tileCaption}>{t(captionOf(v, unlinked))}</div>
                   <div className={styles.tileMark}>{mark}</div>
+                  {v === "overview" && !on && unread > 0 && <div className={styles.tileBadge}>{numArgEl(unread)}</div>}
                 </>
               )}
             </Button>

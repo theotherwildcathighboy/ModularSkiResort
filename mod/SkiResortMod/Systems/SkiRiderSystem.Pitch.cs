@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
         {
             LiftTypeDef def = SkiCatalog.LiftByIndex(loop.TypeIndex);
             int riding = loop.Shuttle || loop.Vehicles == null ? 0 : loop.Vehicles.Length;
-            float pitch = LiftPitchRules.RidePitchM(riding, 2.0 * loop.LengthM, def);
+            float pitch = LiftPitchRules.RidePitchM(riding, 2.0 * loop.LengthM, def, loop.SpeedMps);
             double oneWay = loop.LengthM > 0f ? loop.LengthM : stationDistanceM >= 0f ? stationDistanceM : StationDistanceM(loop);
             return LiftPitchRules.LineWaitS(ridersAhead, def, oneWay, pitch);
         }

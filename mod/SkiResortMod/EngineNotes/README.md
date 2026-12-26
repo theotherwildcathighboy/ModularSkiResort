@@ -117,7 +117,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiDaySystem.md`](SkiDaySystem.md) -> SkiDaySystem: scheduling anchor, the pass, claim writes into vanilla state, tracking and the cost measurement
 - [`SkiDayTiming.md`](SkiDayTiming.md) -> SkiDayTiming: how a ski-day claim's end is told apart from the traces vanilla leaves
 - [`SkierClear.md`](SkierClear.md) -> SkierClear, SkierClearBake, SkierClearSystem: how skiers pass jumps, halfpipe walls, signs and trees on a run
-- [`SkierFolds.tsx.md`](SkierFolds.tsx.md) -> SkierFolds.tsx: the rows of "Skiers today" and "Residents on skis"
+- [`SkierFolds.tsx.md`](SkierFolds.tsx.md) -> SkierFolds.tsx: the rows of "Skiers today" and "Residents who ski"
 - [`SkierRibbonRules.md`](SkierRibbonRules.md) -> SkierRibbonRules: how skier gear follows the drawn ribbon's lift (shared LiftAt, mesh blend, joined ends)
 - [`SkiGladeCleanupSystem.md`](SkiGladeCleanupSystem.md) -> SkiGladeCleanupSystem: how the game cascades Deleted to owned sub-objects, and where our tree cascade hooks in
 - [`SkiGladeCompose.md`](SkiGladeCompose.md) -> SkiGladeCompose: how a glade apply turns a density level into plant, remove and fell lists
@@ -215,6 +215,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TowerNumberTiles.md`](TowerNumberTiles.md) -> TowerNumberTiles: the tower number rule, tile prefab layout and the plate frame the tiles are placed in
 - [`TowerNumberTileSystem.md`](TowerNumberTileSystem.md) -> TowerNumberTileSystem: how number tile objects are created under towers and swept again by the engine
 - [`TrailConvertSystem.md`](TrailConvertSystem.md) -> TrailConvertSystem: old-run conversion: phases, guard, load pass and apply rules
+- [`TrackClimbRules.md`](TrackClimbRules.md) -> TrackClimbRules: how far skiers climb on foot on a cat track or trail that goes uphill
 - [`TrackBed.md`](TrackBed.md) -> TrackBed: the cat track grade's obstacles, solve inputs, plan and verified heightmap write
 - [`TrailLightLookSystem.md`](TrailLightLookSystem.md) -> TrailLightLookSystem: how mast and groomer light looks are written onto our prefabs and reach the renderer
 - [`TrailLightRules.md`](TrailLightRules.md) -> TrailLightRules: why the authored mast spots draw hard pools, the soft inner-cone look, the three-spot wash and its light-count cost

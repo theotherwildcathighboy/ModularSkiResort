@@ -14,7 +14,7 @@
 //               06:00 or 07:00 (the day's dice on the trail's top, as the slides roll), only when nobody of ours is on the trail
 //               (SkiCarrierSystem.CarriersOn == 0, the slide's own occupancy read; else the next pass tries again until the closure
 //               ends). It shows the small look (AvalancheLookRules.SlideControlled) on the slope's own path (ControlRunMinM..MaxM of
-//               runout by the danger), with the cloud. It lasts as long as the closure: the pile sinks over the
+//               runout by the danger), with the bang and the cloud. It lasts as long as the closure: the pile sinks over the
 //               last SinkControlledH game hour, the rest goes when the trail reopens. Memory only (m_ControlLook): the first pass of
 //               a load inside the window brings the look back without a cloud. Gates: "Mountain hazards" and "Avalanches" on. The
 //               city's Natural disasters setting does not gate it (the patrol's work, it harms nothing).
@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly Dictionary<Entity, ControlLook> m_ControlLook = new Dictionary<Entity, ControlLook>();
+        private LiftSoundSystem m_Sounds;
 
         private readonly Dictionary<Entity, float> m_LookPace = new Dictionary<Entity, float>();   // trail -> its natural slide's pace (memory only)
 
@@ -76,9 +77,8 @@ namespace SkiResortMod.Systems
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
                 bool patrol = known && m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
                 pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, patrol, look.SizeClass));
-                if (m_SlideFrame.TryGetValue(trail, out uint released))
-                    Stage(ref look, ref pile, ref moving, released, now, m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f);
-                return true;
+                return !m_SlideFrame.TryGetValue(trail, out uint released) ||
+                       Stage(ref look, ref pile, ref moving, released, now, m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f);
             }
             if (m_ControlLook.TryGetValue(trail, out ControlLook c) && AvalancheRules.FrameAfter(c.UntilFrame, now) && SkiResortSettings.AvalanchesOn)
             {
@@ -86,8 +86,7 @@ namespace SkiResortMod.Systems
                     return false;
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
                 pile = AvalancheLookRules.Sink(HoursLeft(c.UntilFrame, now), AvalancheLookRules.SinkHours(look.Kind, true));
-                Stage(ref look, ref pile, ref moving, c.Frame, now, c.Pace);
-                return true;
+                return Stage(ref look, ref pile, ref moving, c.Frame, now, c.Pace);
             }
             return false;
         }
@@ -121,21 +120,21 @@ namespace SkiResortMod.Systems
             if (s == null || !s.m_SlideFrame.TryGetValue(trail, out uint released))
                 return true;
             int frames = (int)(s.m_Simulation.frameIndex - released);
-            return frames < 0 || AvalancheCloudRules.StoryS(frames, s.m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f) >=
+            return AvalancheCloudRules.StoryS(frames, s.m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f) >=
                 AvalancheCloudRules.StaggerS(lengthM) * math.saturate(alongM / math.max(1f, lengthM));
         }
 
         /// <summary>The motion's stage <paramref name="released"/>..now on the simulation clock (AvalancheLookRules.Motion; the front's
-        /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.</summary>
-        private static void Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now, float pace)
+        /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.
+        /// False: the release is still to come, so there is no slide to draw.</summary>
+        private static bool Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now, float pace)
         {
             int frames = (int)(now - released);
-            if (frames < 0)
-                return;
             float frontS = AvalancheCloudRules.StaggerS(look.ToM - look.FromM + AvalancheLookRules.StartZoneM);
             AvalancheLookRules.Motion(AvalancheCloudRules.StoryS(frames, pace), frontS, look.FromM, out float shownToM, out float rise, out moving);
             look.ShownToM = shownToM;
             pile = math.min(pile, rise);
+            return frames >= 0;
         }
 
         /// <summary>The controlled release of one trail at this pass (file header: Control). A look only.</summary>
@@ -165,7 +164,7 @@ namespace SkiResortMod.Systems
             bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
             if (trail != m_BlastNow && IsBlastDue(trail))
                 return;   // BlastTick releases these one after the other
-            bool blast = trail == m_BlastNow || (silent && MorningChoiceOf(m.Gate, dayKey) == MorningChoice.Blast);
+            bool blast = trail == m_BlastNow || (silent && (m.Cannon != Entity.Null || MorningChoiceOf(m.Gate, dayKey) == MorningChoice.Blast));
             double releaseHour = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey ^ 0x2C7) < 0.5 ? 6.0 : 7.0;
             if (!blast && hourOfDay < releaseHour)
                 return;
@@ -182,7 +181,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             float pace = PaceOf();
-            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : now, Pace = pace, UntilFrame = s.UntilFrame };
+            uint start = SkiAvalancheCloudSystem.Current?.Mouth != null ? now + (uint)AvalancheCloudRules.MouthLead(pace) : now;   // a cannon: its puff first
+            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : start, Pace = pace, UntilFrame = s.UntilFrame };
             if (silent)
                 return;
             m_ControlReleases++;
@@ -191,12 +191,25 @@ namespace SkiResortMod.Systems
                          "skiers this load");
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide, pace);
+                float3[] path = CloudPath(slide);
+                Bang(path);
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), path, slide, pace);
             }
             catch (Exception ex)
             {
                 Mod.Log.Warn("Hazard [cloud] \"" + NameOf(trail) + "\": no cloud for the controlled release (" + ex.GetType().Name + ": " + ex.Message + ")");
             }
+        }
+
+        /// <summary>The bang of the blast that starts a release: at the mouth of the cannon that fires, else where the patrol throws, at the top of
+        /// the start zone. It sounds without a cloud too.</summary>
+        private void Bang(float3[] path)
+        {
+            float3? mouth = SkiAvalancheCloudSystem.Current?.Mouth?.At;
+            if (mouth == null && path.Length == 0)
+                return;
+            m_Sounds ??= World.GetExistingSystemManaged<LiftSoundSystem>();
+            m_Sounds?.Blast(mouth ?? path[0]);
         }
 
         /// <summary>The dev bridge's read (hazard look): the look of <paramref name="trail"/> now as JSON.</summary>
@@ -279,7 +292,9 @@ namespace SkiResortMod.Systems
             int until = AvalancheRules.FrameAfter(s.UntilFrame, now) ? s.UntilFrame : AvalancheRules.FrameIn(now, 2.0);
             float pace = PaceOf();
             m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = now, Pace = pace, UntilFrame = until };
-            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide, pace) ?? "no cloud system";
+            float3[] path = CloudPath(slide);
+            Bang(path);
+            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), path, slide, pace) ?? "no cloud system";
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0} m down the slope (forced); cloud: {1}", slide.LengthM, cloud);
         }
     }

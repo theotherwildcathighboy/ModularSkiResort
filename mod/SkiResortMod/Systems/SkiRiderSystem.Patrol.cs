@@ -113,8 +113,7 @@ namespace SkiResortMod.Systems
             if (!m_BaseLoop.TryGetValue(baseStation, out int l))
                 return 0u;
             RideLoop loop = m_Loops[l];
-            float speed = loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count ? SkiCatalog.Lifts[loop.TypeIndex].SpeedMps : 0f;
-            return SkiLiftDayRules.RideFrames(LengthOf(loop), speed);
+            return SkiLiftDayRules.RideFrames(LengthOf(loop), SpeedOf(loop));
         }
 
         /// <summary>The known lifts: base and top station per ride loop (a loop without a top is left out). Clears both lists.</summary>

@@ -10,8 +10,8 @@
 // When that set changes, the pass asks LiftCensusSystem for a coalesced build. The build reads the set into LiftCensus.Edge.Low*.
 // When: after each census build (its edge list), when a lift edge is Updated (a tower moved: its lanes are rebuilt this frame), and every
 // RemeasureFrames (terrain raised under a line updates no lift entity). A pass measures whole edges until SliceSamples terrain samples per
-// frame (a sample costs about 1 us), so a big resort never stalls one frame. A new trigger mid-pass starts it over.
-// Never: Temp or Deleted edges and lanes, the Editor. Warn only: the line, its towers and the lift state are unchanged.
+// frame (about 1 us each). A new trigger mid-pass starts it over. A span that sank goes to LiftTowerFitSystem.GroundRose (its line is fitted again).
+// Never: Temp or Deleted edges and lanes, the Editor. This pass changes no line itself.
 // Log discipline: one line when the set changes (with the worst span), a one-shot "!!!" catch.
 // Mod.cs: UpdateAfter<LiftClearanceSystem, LiftCensusSystem>(Modification4B).
 
@@ -255,6 +255,13 @@ namespace SkiResortMod.Systems
                                                 $"({w.At.x:F0}, {w.At.z:F0}) [{DetailText(we)}]" : string.Empty) +
                              $"; {m_PassLanes} rope lane(s), {m_PassSamples} samples, {ms:F2} ms over {m_PassFrames} frame(s), at most {maxMs:F2} " +
                              "ms in one (hub: LiftLowSpan)");
+                // m_LowNext holds the last pass now
+                var sank = new List<Entity>();
+                foreach (KeyValuePair<Entity, Low> kv in m_Low)
+                    if (LiftTowerPlanner.SpanSank(m_LowNext.TryGetValue(kv.Key, out Low was) ? was.ClearM : float.NaN, kv.Value.ClearM))
+                        sank.Add(kv.Key);
+                if (sank.Count > 0)
+                    World.GetExistingSystemManaged<LiftTowerFitSystem>()?.GroundRose(sank);
                 m_Census?.RequestBuild("low spans");
             }
         }

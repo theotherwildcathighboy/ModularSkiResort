@@ -51,8 +51,8 @@ export interface HubPanelProps {
   onClose: () => void;
 }
 
-/** Right side, near the top */
-export const HUB_PANEL_INITIAL_POSITION = { x: 0.98, y: 0.15 };
+/** Right side, clear of the game's own buttons: the two at the top right and the column at the right edge */
+export const HUB_PANEL_INITIAL_POSITION = { x: 0.965, y: 0.23 };
 
 /** The backdrop of the two overlays (area list, problems popover): a click anywhere else in the content closes them */
 function OverlayBackdrop(): JSX.Element | null {
@@ -228,6 +228,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       case "history": shownView = <HistoryView />; break;
       case "season": shownView = <SeasonView />; break;
       case "attraction": shownView = <AttractionView />; break;
+      case "news": shownView = <OverviewPage news />; break;
       default: shownView = <OverviewPage />; break;
     }
     body = (

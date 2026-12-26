@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
                      {
                          m_PrefabCatalog.StationPrefabSet, m_PrefabCatalog.SignPrefabSet, m_PrefabCatalog.LodgePrefabSet, m_PrefabCatalog.PatrolPrefabSet,
                          m_PrefabCatalog.SchoolPrefabSet, m_PrefabCatalog.DepotPrefabSet, m_PrefabCatalog.OperationsPrefabSet,
+                         m_PrefabCatalog.CannonPrefabSet,
                      })
                 buildings.AddRange(set);
             using (NativeArray<Entity> merged = m_MergedQuery.ToEntityArray(Allocator.Temp))

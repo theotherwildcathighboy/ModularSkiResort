@@ -449,7 +449,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>What snow guns on this trail cost now, as SetFeatures charges it. False for a trail that has them or cannot have them: a
-        /// natural trail, a bowl and a cat track (its guns are its own row's switch).</summary>
+        /// natural trail and a bowl. A cat track gets them for nothing.</summary>
         internal bool TrySnowGunsPrice(Entity e, out int charge)
         {
             charge = 0;
@@ -461,7 +461,7 @@ namespace SkiResortMod.Systems
             t = EntityManager.GetComponentData<SkiTrail>(e);
             charge = newPaid = 0;
             free = true;
-            if (t.m_Kind != TrailRules.TrailGroomed || (t.m_Flags & TrailRules.FlagSnowmaking) != 0)
+            if (!TrailRules.TakesGuns(t.m_Kind, t.m_Flags))
                 return false;
             int flags = t.m_Flags | TrailRules.FlagSnowmaking;
             float area = TrailRules.AreaM2(ShapeOf(e));
@@ -781,6 +781,34 @@ namespace SkiResortMod.Systems
                     continue;
                 (st.IsBase ? bottoms : tops).Add(st.Position.xz);
             }
+        }
+
+        /// <summary>The same stations with their heights (the skiers' reach, SkiLinkRules).</summary>
+        internal void LiftStations(List<float3> tops, List<float3> bottoms)
+        {
+            tops.Clear();
+            bottoms.Clear();
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null || !m_LiftCensus.IsArmed)
+                return;
+            for (int i = 0; i < m_LiftCensus.StationCount; i++)
+            {
+                LiftCensus.Station st = m_LiftCensus.StationAt(i);
+                if (math.all(math.isfinite(st.Position)))
+                    (st.IsBase ? bottoms : tops).Add(st.Position);
+            }
+        }
+
+        /// <summary>The terrain height at a plan point, for a pure rule that asks for a few (0 without height data).</summary>
+        internal System.Func<float2, float> GroundY()
+        {
+            TerrainHeightData hd = m_Terrain.GetHeightData();
+            return p =>
+            {
+                TerrainHeightData h = hd;
+                return h.isCreated ? TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y)) : 0f;
+            };
         }
 
         /// <summary>The lift stations' solid ground (StationGroundRules), from the census. Empty when it is not armed.</summary>

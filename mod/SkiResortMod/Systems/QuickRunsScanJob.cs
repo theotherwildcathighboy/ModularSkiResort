@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
         /// <summary>The plans to pick from, smallest first (PlanChoiceRules.Of).</summary>
         public PlanChoice[] Choices = new PlanChoice[0];
         public Exception ChoicesError;   // the result is good without them
+        public (int Joined, int Tracks) ShortPieces;   // QuickRunsRules.TidyShort
         public bool FromCache, Canceled, Refused;
         public double PrecheckMs, RealizeMs, ChoicesMs, TotalMs;
 
@@ -150,11 +151,12 @@ namespace SkiResortMod.Systems
             else
             {
                 Result = res;
-                // 4. The plans to pick from: parts of this result, no second plan
+                // 4. Short pieces go to their neighbor, then the plans to pick from: parts of this result, no second plan
                 long tc = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
-                    PlanChoice[] choices = PlanChoiceRules.Of(res);
+                    ShortPieces = QuickRunsRules.TidyShort(res, Blocked);
+                    PlanChoice[] choices = PlanChoiceRules.Of(res, PlanChoiceRules.RoadFed(Input, res.Resort));
                     foreach (PlanChoice c in choices)
                         c.Map = PlanChoiceMap.Of(res, Input.Region, c.Runs, c.Lifts);
                     Choices = choices;
@@ -166,6 +168,22 @@ namespace SkiResortMod.Systems
                 ChoicesMs = SkiFrameCost.Ms(tc);
             }
             Finish(t0);
+        }
+
+        private bool Blocked(float2 p) => Blocked(Input, p);
+
+        /// <summary>What no trail may lead over where the realizer cut a run: a surface, an unowned tile, a rail track, water.</summary>
+        public static bool Blocked(AutoPlanInput input, float2 p)
+        {
+            if (input?.Obstacles != null)
+                foreach (AutoObstacle ob in input.Obstacles)
+                    if (ob?.Ring != null && ob.Ring.Length >= 3 && ob.Kind != AutoObstacleKind.CatTrack && ob.Kind != AutoObstacleKind.ExistingRun && GradeRaster.Inside(ob.Ring, p))
+                        return true;
+            HeightSnapshot s = input?.Snapshot;
+            if (s?.Wet == null)
+                return false;
+            int2 t = (int2)math.round((p + s.Offset.xz) * s.Scale.xz) - new int2(s.X0, s.Z0);
+            return math.all(t >= 0) && t.x < s.Width && t.y < s.Depth && s.Wet[t.y * s.Width + t.x] != 0;
         }
 
         private void Finish(long t0)
@@ -202,7 +220,7 @@ namespace SkiResortMod.Systems
         /// Obstacles: Surface areas with SurfaceClearanceM, unowned tiles with UnownedClearanceM, rail with RailClearanceM, existing runs with the density's gap
         /// (PlanGeometry.ClearanceOf, the realizer's clearances), cat tracks none (passable). Water: the snapshot's wet layer. Existing lifts:
         /// each station lot (StationSpot: its center and the disc that holds it, blocked ground and a RunsFirstInputs.Station) and each
-        /// chord (ExistingLiftCorridorM). A row with no chord (stations with no line yet) still gives its stations.</summary>
+        /// chord (ExistingLiftCorridorM; a planned station's lot keeps more from it, RunsFirstInputs.Lines). A row with no chord (stations with no line yet) still gives its stations.</summary>
         public static RunsFirstInputs InputsFrom(AutoPlanInput input, bool bare)
         {
             if (bare || input == null)
@@ -231,7 +249,10 @@ namespace SkiResortMod.Systems
                     }
                     if (lift.Chords != null)
                         for (int c = 0; c + 1 < lift.Chords.Length; c += 2)
+                        {
                             inp.Blocked.Add(new RunsFirstInputs.Shape { Pts = new[] { lift.Chords[c], lift.Chords[c + 1] }, ClearM = ExistingLiftCorridorM });
+                            inp.Lines.Add(new[] { lift.Chords[c], lift.Chords[c + 1] });
+                        }
                 }
             return inp;
         }
@@ -283,7 +304,7 @@ namespace SkiResortMod.Systems
         /// <summary>FNV-1a 64 over what decides the plan: the snapshot print, the region, the obstacle print, the existing lifts, the
         /// access points, the options and the bare flag. The snapshot and obstacle prints are the tool's (heights and water, obstacle rings).</summary>
         public static ulong PlanKey(ulong snapPrint, ulong obstaclePrint, float2[] region, List<PinnedLift> pinned, float2[] access,
-            RunsFirstOptions options, bool bare)
+            float2[] lodgeRoads, RunsFirstOptions options, bool bare)
         {
             ulong h = 14695981039346656037UL;
             void U(uint v)
@@ -326,6 +347,10 @@ namespace SkiResortMod.Systems
             U((uint)(access?.Length ?? 0));
             if (access != null)
                 foreach (float2 p in access)
+                    P(p);
+            U((uint)(lodgeRoads?.Length ?? 0));
+            if (lodgeRoads != null)
+                foreach (float2 p in lodgeRoads)
                     P(p);
             L(options?.Fingerprint() ?? 0UL);
             U(bare ? 1u : 0u);

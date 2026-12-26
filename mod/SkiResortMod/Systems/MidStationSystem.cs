@@ -84,12 +84,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>The player has the pair above this lower base open in summer (SkiSetting.SummerOpen).</summary>
         internal bool SummerOpen(Entity lowerBase) =>
-            EntityManager.TryGetSetting(lowerBase, SkiSetting.SummerOpen, out int open) && open != 0;
+            MidStationRules.SummerRides && EntityManager.TryGetSetting(lowerBase, SkiSetting.SummerOpen, out int open) && open != 0;
 
         internal void SetSummerOpen(Entity lowerBase, bool open)
         {
             EntityManager.SetSetting(lowerBase, SkiSetting.SummerOpen, open ? 1 : 0);   // perf-sync-ok: a click, and once per pair
             SummerRevision++;
+        }
+
+        /// <summary>The cabins of the pair with this upper base may run through (ChairPinSystem.Seam.cs). Two gondolas that stood together in a save from
+        /// before that stay as they were, until one of the two stations is built or moved there again.</summary>
+        internal bool RidesThrough(Entity upperBase)
+        {
+            Entity lower = LowerBaseOf(upperBase);
+            return lower != Entity.Null && !(EntityManager.TryGetSetting(lower, SkiSetting.RideThrough, out int through) && through == 0);
         }
 
         /// <summary>This lift is half of a pair that the player has open in summer.</summary>
@@ -151,6 +159,7 @@ namespace SkiResortMod.Systems
                 m_Wait = PollFrames;
                 ReadStations();
                 FindPairs();
+                SetRideThrough();
                 SetSummer();
                 Feed();
                 m_Passed = true;
@@ -207,6 +216,24 @@ namespace SkiResortMod.Systems
             SummerRevision++;
         }
 
+        /// <summary>Which pairs keep their old way (RidesThrough): written before SetSummer gives the pair its row, which no save from before mid
+        /// stations has.</summary>
+        private void SetRideThrough()
+        {
+            for (int i = 0; i < m_Pairs.Count; i++)
+            {
+                Entity lower = LowerBaseOf(m_Pairs[i].Base);
+                if (lower == Entity.Null)
+                    continue;
+                bool known = m_Passed && m_Last.Exists(p => p.Top == m_Pairs[i].Top && p.Base == m_Pairs[i].Base);
+                bool chosen = EntityManager.TryGetSetting(lower, SkiSetting.SummerOpen, out _);
+                bool old = EntityManager.TryGetSetting(lower, SkiSetting.RideThrough, out int through) && through == 0;
+                bool keeps = MidStationRules.KeepsTurning(old, firstPass: !m_Passed, known, chosen);
+                if (keeps != old)
+                    EntityManager.SetSetting(lower, SkiSetting.RideThrough, keeps ? 0 : 1);   // perf-sync-ok: once per pair
+            }
+        }
+
         /// <summary>A pair that appears in play is open in summer. One that a save brings without the choice was built before there was one:
         /// it stays closed until the player opens it. Written once per pair.</summary>
         private void SetSummer()
@@ -239,7 +266,8 @@ namespace SkiResortMod.Systems
                   .Append($" at ({bas.At.Position.x:F1}, {bas.At.Position.y:F1}, {bas.At.Position.z:F1}): gap {gap:F2} m, aside {lateral:F2} m, turned {yaw:F2} deg, step {step:F2} m")
                   .Append(", lower lift ").Append(LowerBaseOf(m_Pairs[i].Base) == Entity.Null ? "not complete" : "base " + SkiLog.Ent(LowerBaseOf(m_Pairs[i].Base)))
                   .Append(m_Fed.Contains(m_Pairs[i].Base) ? ", power from the lower lift" : HasOwnPower(m_Pairs[i].Base) ? ", own power" : ", no power")
-                  .Append(SummerOpen(LowerBaseOf(m_Pairs[i].Base)) ? ", open in summer" : ", closed in summer");
+                  .Append(SummerOpen(LowerBaseOf(m_Pairs[i].Base)) ? ", open in summer" : ", closed in summer")
+                  .Append(RidesThrough(m_Pairs[i].Base) ? ", cabins may run through" : ", cabins turn");
             }
             return sb.ToString();
         }

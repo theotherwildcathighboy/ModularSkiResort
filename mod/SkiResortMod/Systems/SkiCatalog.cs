@@ -19,8 +19,9 @@ namespace SkiResortMod.Systems
     /// <summary>APPEND ONLY.
     /// Grip = a carrier's grip (the carrier grip round): a sub-object like the carriers, NOT a carrier (no roster, census or count).
     /// Shed = a snow shed net (FencePrefab, one per width class), placed from the hub only.
-    /// Operations = the grooming shed and the pump house: buildings with no sign link, no score and no jobs.</summary>
-    public enum CatalogKind : byte { Line = 0, Carrier = 1, Marker = 2, Station = 3, Lodge = 4, Sign = 5, Run = 6, School = 7, Patrol = 8, Fence = 9, Depot = 10, Grip = 11, Shed = 12, Operations = 13 }
+    /// Operations = the grooming shed and the pump house: buildings with no sign link, no score and no jobs.
+    /// Cannon = the avalanche cannon, the same way.</summary>
+    public enum CatalogKind : byte { Line = 0, Carrier = 1, Marker = 2, Station = 3, Lodge = 4, Sign = 5, Run = 6, School = 7, Patrol = 8, Fence = 9, Depot = 10, Grip = 11, Shed = 12, Operations = 13, Cannon = 14 }
 
     /// <summary>SkiPrefabCatalogSystem's next step for a query (NextAction; LiftBatch CT-10).</summary>
     public enum CatalogAction : byte { Serve = 0, Validate = 1, Resolve = 2 }
@@ -38,7 +39,7 @@ namespace SkiResortMod.Systems
     public enum LodgeRoadRule : byte { Base = 0, Mountain = 1, None = 2, RoadOptional = 3 }
 
     /// <summary>The build strip's item kinds (bindings.ts BuildItemMeta.kind, lower camel). APPEND ONLY.</summary>
-    public enum BuildItemKind : byte { Sign = 0, Lodge = 1, School = 2, Patrol = 3, Station = 4, Line = 5, Run = 6, Fence = 7, Depot = 8, Shed = 9, Operations = 10 }
+    public enum BuildItemKind : byte { Sign = 0, Lodge = 1, School = 2, Patrol = 3, Station = 4, Line = 5, Run = 6, Fence = 7, Depot = 8, Shed = 9, Operations = 10, Cannon = 11 }
 
     /// <summary>One prefab name of the catalog: the PrefabID (type + name), its hub build item id and its Expected flag.</summary>
     public readonly struct CatalogName
@@ -739,6 +740,7 @@ namespace SkiResortMod.Systems
             public const string SnowShed24 = "SkiSnowShed24"; // FencePrefab, item snowShed24
             public const string GroomingShed = "SkiGroomingShed"; // BuildingPrefab, item groomingShed
             public const string PumpHouse = "SkiPumpHouse"; // BuildingPrefab, item pumpHouse
+            public const string AvalancheCannon = "SkiAvalancheCannon"; // BuildingPrefab, item avalancheCannon, pending
             // NAMES-END
         }
 
@@ -855,6 +857,8 @@ namespace SkiResortMod.Systems
         public static readonly IReadOnlyList<SchoolDef> Schools;   // 1 row
         public static readonly IReadOnlyList<PatrolDef> Patrols;   // 2 rows
         public static readonly IReadOnlyList<OperationsDef> Operations;   // 2 rows: the grooming shed, the pump house
+        /// <summary>The avalanche cannon. Its gas is AvalancheCannonRules.GasPerTrail, so the building has no monthly upkeep.</summary>
+        public static readonly OperationsDef Cannon;
         public static readonly IReadOnlyList<SignDef> Signs;       // 2 rows: the straight sign and the angled one (both are the gate)
         /// <summary>Natural 3 "runNatural", Groomed 0, Snowmaking 1, Night 2 (the NAMES-block order).</summary>
         public static readonly IReadOnlyList<RunDef> Runs;
@@ -910,6 +914,7 @@ namespace SkiResortMod.Systems
             new BuildItemDef("snowShed24", Names.SnowShed24, BuildItemKind.Shed, "", -1),
             new BuildItemDef("groomingShed", Names.GroomingShed, BuildItemKind.Operations, "", -1),
             new BuildItemDef("pumpHouse", Names.PumpHouse, BuildItemKind.Operations, "", -1),
+            new BuildItemDef("avalancheCannon", Names.AvalancheCannon, BuildItemKind.Cannon, "", -1),
             // BUILD-ITEMS-END
         };
 
@@ -942,6 +947,7 @@ namespace SkiResortMod.Systems
             SchoolDef[] schools = new SchoolDef[0];
             PatrolDef[] patrols = new PatrolDef[0];
             OperationsDef[] operations = new OperationsDef[0];
+            OperationsDef cannon = null;
             SignDef[] signs = new SignDef[0];
             RunDef[] runs = new RunDef[0];
             BuildItemDef[] items = s_BuildItemTable ?? new BuildItemDef[0];
@@ -1211,6 +1217,7 @@ namespace SkiResortMod.Systems
                     new OperationsDef(Names.GroomingShed, "groomingShed", buildCost: 60000, upkeep: 1500, expected: true),
                     new OperationsDef(Names.PumpHouse, "pumpHouse", buildCost: 45000, upkeep: 1500, expected: true),
                 };
+                cannon = new OperationsDef(Names.AvalancheCannon, "avalancheCannon", buildCost: AvalancheCannonRules.BuildCost, upkeep: 0, expected: false);
 
                 // Sign: SkiResortGate.Prefab:25 PlaceableObject m_ConstructionCost must equal this 12000. LiftBatch CT-12 fails on any
                 // difference. The hub writes one "[items] drift" WARN per load while the two disagree.
@@ -1239,7 +1246,7 @@ namespace SkiResortMod.Systems
                                    new KeyValuePair<string, string>(Names.SnowShed08, "snowShed08"),
                                    new KeyValuePair<string, string>(Names.SnowShed16, "snowShed16"),
                                    new KeyValuePair<string, string>(Names.SnowShed24, "snowShed24"),
-                               }, operations);
+                               }, operations, cannon);
                 for (int i = 0; i < all.Count; i++)
                 {
                     if (all[i].Expected)
@@ -1312,6 +1319,7 @@ namespace SkiResortMod.Systems
             Schools = Array.AsReadOnly(schools);
             Patrols = Array.AsReadOnly(patrols);
             Operations = Array.AsReadOnly(operations);
+            Cannon = cannon;
             Signs = Array.AsReadOnly(signs);
             Runs = Array.AsReadOnly(runs);
             BuildItems = Array.AsReadOnly(items);
@@ -1357,7 +1365,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The name list in NAMES-block order. The order is: each lift type's line, then its carriers and its grip, the marker,
         /// the stations, the lodges, the bus depot, the school, the patrol huts (School and Patrol rows sit between the lodges and the
-        /// sign), the sign, the runs, the fences, the snow sheds, the operations buildings. Internal: LiftBatch CT-16 builds its twin's names
+        /// sign), the sign, the runs, the fences, the snow sheds, the operations buildings, the avalanche cannon. Internal: LiftBatch CT-16 builds its twin's names
         /// with it.</summary>
         internal static List<CatalogName> NameList(IReadOnlyList<LiftTypeDef> lifts, string marker, IReadOnlyList<StationDef> stations,
                                                    IReadOnlyList<LodgeDef> lodges, IReadOnlyList<SchoolDef> schools,
@@ -1365,7 +1373,7 @@ namespace SkiResortMod.Systems
                                                    IReadOnlyList<RunDef> runs, IReadOnlyList<CatalogName> fences = null,
                                                    IReadOnlyList<DepotDef> depots = null,
                                                    IReadOnlyList<KeyValuePair<string, string>> sheds = null,
-                                                   IReadOnlyList<OperationsDef> operations = null)
+                                                   IReadOnlyList<OperationsDef> operations = null, OperationsDef cannon = null)
         {
             var all = new List<CatalogName>(40);
             for (int i = 0; i < lifts.Count; i++)
@@ -1401,6 +1409,8 @@ namespace SkiResortMod.Systems
                 all.Add(new CatalogName(sheds[i].Key, TypeShed, CatalogKind.Shed, sheds[i].Value, true));
             for (int i = 0; operations != null && i < operations.Count; i++)
                 all.Add(new CatalogName(operations[i].Prefab, TypeBuilding, CatalogKind.Operations, operations[i].BuildItemId, operations[i].Expected));
+            if (cannon != null)
+                all.Add(new CatalogName(cannon.Prefab, TypeBuilding, CatalogKind.Cannon, cannon.BuildItemId, cannon.Expected));
             return all;
         }
 
@@ -1720,6 +1730,7 @@ namespace SkiResortMod.Systems
                 case BuildItemKind.Depot: return name == CatalogKind.Depot;
                 case BuildItemKind.Shed: return name == CatalogKind.Shed;
                 case BuildItemKind.Operations: return name == CatalogKind.Operations;
+                case BuildItemKind.Cannon: return name == CatalogKind.Cannon;
                 default: return false;
             }
         }

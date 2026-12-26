@@ -42,6 +42,18 @@ namespace SkiResortMod.Systems
             return m_MajorRoads;
         }
 
+        /// <summary>A road prefab with highway rules, or as fast (TrailRules.MajorRoad).</summary>
+        internal bool IsMajorRoad(Entity prefab)
+        {
+            if (!m_MajorPrefab.TryGetValue(prefab, out bool major))
+            {
+                major = EntityManager.TryGetComponent(prefab, out RoadData rd) &&
+                        TrailRules.MajorRoad((rd.m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0, rd.m_SpeedLimit);
+                m_MajorPrefab[prefab] = major;
+            }
+            return major;
+        }
+
         private void ReadMajorRoads()
         {
             if (!m_RoadQueryMade)
@@ -61,13 +73,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < edges.Length; i++)
                 {
                     Entity prefab = prefabs[i].m_Prefab;
-                    if (!m_MajorPrefab.TryGetValue(prefab, out bool major))
-                    {
-                        major = em.TryGetComponent(prefab, out RoadData rd) &&
-                                TrailRules.MajorRoad((rd.m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0, rd.m_SpeedLimit);
-                        m_MajorPrefab[prefab] = major;
-                    }
-                    if (!major)
+                    if (!IsMajorRoad(prefab))
                         continue;
                     Entity e = edges[i];
                     bool hasElevation = em.TryGetComponent(e, out Elevation el);

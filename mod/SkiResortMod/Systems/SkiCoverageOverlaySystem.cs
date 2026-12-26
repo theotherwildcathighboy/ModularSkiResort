@@ -1,5 +1,6 @@
 // The coverage colors on the trails while a grooming shed or a pump house is placed or selected: green = covered already, bright blue = by
 // the first groomer or pump of this building, light blue = by all four, gray = not covered (SkiOperationsSystem.Coverage, CoverageColors).
+// An avalanche cannon colors the trails with a start zone: blue = this one reaches it, green = another one does (SkiHazardSystem.CannonLooks).
 // As vanilla colors the roads around a service building (CoveragePreviewSystem, NetColorSystem): new colors only when the building moved, and
 // the old ones stay until they are ready. The lines go through the trail tool's draw job (TrailOverlayBurst) with an empty trail list.
 // Only with the object tool or the default tool, so it never lies on the trail tool's own lines. Moving a standing building shows nothing.
@@ -31,6 +32,8 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiOperationsSystem m_Operations;
+        private readonly Dictionary<Entity, CoverageLook> m_CannonLook = new Dictionary<Entity, CoverageLook>(), m_CannonNext = new Dictionary<Entity, CoverageLook>();
+        private int m_CannonLookVersion = 1;   // Draw gets it negative: never a look version of the sheds
         private TrailSystem m_Trails;
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
@@ -48,10 +51,20 @@ namespace SkiResortMod.Systems
         private NativeArray<int> m_RanBurst;
         private NativeList<TrailOverlayCmd> m_Queue;
         private JobHandle m_DrawJob;
-        private int m_BuiltLook = -1, m_BuiltTrails = -1;
+        private int m_BuiltLook = int.MinValue, m_BuiltTrails = int.MinValue;
         private float m_BuiltScale;
         private bool m_Game, m_Disabled, m_On;
         private ErrorLatch m_Error;
+
+        /// <summary>The avalanche cannon in the hand, for the line at the cursor.</summary>
+        internal struct CannonGhost
+        {
+            public bool Shown;
+            public CannonWork Work;
+            public int Gained;   // the trails in its reach that no other cannon reaches
+        }
+
+        internal CannonGhost Ghost { get; private set; }
 
         protected override void OnCreate()
         {
@@ -99,9 +112,11 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode == GameMode.Game;
             m_Disabled = m_On = false;
-            m_BuiltLook = m_BuiltTrails = -1;
+            m_BuiltLook = m_BuiltTrails = int.MinValue;
+            m_CannonLook.Clear();
+            Ghost = default;
             if (m_Game)
-                SkiLog.Armed("Coverage", "Coverage: ARMED, colors the trails while a grooming shed or a pump house is placed or selected");
+                SkiLog.Armed("Coverage", "Coverage: ARMED, colors the trails while a grooming shed, a pump house or an avalanche cannon is placed or selected");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -119,31 +134,57 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                if (m_Rendering.hideOverlay || !TryBuilding(out bool shed, out float2 door, out Entity selected))
+                Ghost = default;
+                bool any = TryBuilding(out bool shed, out bool cannon, out float3 at, out quaternion turn, out float2 door, out Entity selected);
+                if (m_On && (!any || cannon || m_Rendering.hideOverlay))
                 {
-                    if (m_On)
-                        m_Operations.CoverageOff();
+                    m_Operations.CoverageOff();
                     m_On = false;
-                    return;
                 }
-                m_On = true;
-                IReadOnlyDictionary<Entity, CoverageLook> looks = m_Operations.Coverage(shed, door, selected);
-                if (looks.Count == 0)
+                if (cannon)
+                    TakeCannon(at, turn, selected);   // the line at the cursor stands without the colors too
+                if (!any || m_Rendering.hideOverlay)
+                    return;
+                m_On = !cannon;
+                IReadOnlyDictionary<Entity, CoverageLook> looks = cannon ? m_CannonLook : m_Operations.Coverage(shed, door, selected);
+                if (looks.Count == 0 && !cannon)
                     return;
                 float zoom = m_Camera.activeCameraController != null ? m_Camera.activeCameraController.zoom : 0f;
-                Draw(looks, VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom));
+                Draw(looks, cannon ? -m_CannonLookVersion : m_Operations.LookVersion, VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom), cannon, at);
             }
             catch (Exception e)
             {
                 m_Disabled = true;
+                Ghost = default;
                 m_Error.Fail(nameof(SkiCoverageOverlaySystem), " — no coverage colors on the trails until the next game load", e);
             }
         }
 
-        /// <summary>The shed or pump house in question: the object tool's ghost, or the selected building.</summary>
-        private bool TryBuilding(out bool shed, out float2 door, out Entity selected)
+        private void TakeCannon(float3 at, quaternion turn, Entity selected)
         {
-            shed = false;
+            SkiHazardSystem.CannonLooks(at, selected, m_CannonNext, out int gained);
+            bool same = m_CannonNext.Count == m_CannonLook.Count;
+            foreach (KeyValuePair<Entity, CoverageLook> k in m_CannonNext)
+                same &= m_CannonLook.TryGetValue(k.Key, out CoverageLook was) && was == k.Value;
+            if (!same)
+            {
+                m_CannonLook.Clear();
+                foreach (KeyValuePair<Entity, CoverageLook> k in m_CannonNext)
+                    m_CannonLook.Add(k.Key, k.Value);
+                m_CannonLookVersion++;
+            }
+            if (selected == Entity.Null && SkiHazardSystem.CannonUse(Entity.Null, at, turn, out CannonWork work))
+                Ghost = new CannonGhost { Shown = true, Work = work, Gained = gained };
+        }
+
+        private bool IsOurs(Entity prefab) => m_PrefabCatalog.OperationsPrefabSet.Contains(prefab) || m_PrefabCatalog.CannonPrefabSet.Contains(prefab);
+
+        /// <summary>The building in question: the object tool's ghost, or the selected one.</summary>
+        private bool TryBuilding(out bool shed, out bool cannon, out float3 at, out quaternion turn, out float2 door, out Entity selected)
+        {
+            shed = cannon = false;
+            at = default;
+            turn = quaternion.identity;
             door = default;
             selected = Entity.Null;
             Entity building = Entity.Null, prefab = Entity.Null;
@@ -151,12 +192,11 @@ namespace SkiResortMod.Systems
             {
                 if (m_Ghosts.IsEmptyIgnoreFilter)
                     return false;
-                HashSet<Entity> ours = m_PrefabCatalog.OperationsPrefabSet;
                 m_PrefabRO.Update(this);
                 m_TempRO.Update(this);
                 using (NativeArray<Entity> ghosts = m_Ghosts.ToEntityArray(Allocator.Temp))
                     for (int i = 0; i < ghosts.Length && building == Entity.Null; i++)
-                        if (ours.Contains(m_PrefabRO[ghosts[i]].m_Prefab) && m_TempRO[ghosts[i]].m_Original == Entity.Null)
+                        if (IsOurs(m_PrefabRO[ghosts[i]].m_Prefab) && m_TempRO[ghosts[i]].m_Original == Entity.Null)
                         {
                             building = ghosts[i];
                             prefab = m_PrefabRO[building].m_Prefab;
@@ -168,7 +208,7 @@ namespace SkiResortMod.Systems
                 if (e == Entity.Null || !EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e))
                     return false;
                 m_PrefabRO.Update(this);
-                if (!m_PrefabRO.TryGetComponent(e, out PrefabRef p) || !m_PrefabCatalog.OperationsPrefabSet.Contains(p.m_Prefab))
+                if (!m_PrefabRO.TryGetComponent(e, out PrefabRef p) || !IsOurs(p.m_Prefab))
                     return false;
                 building = selected = e;
                 prefab = p.m_Prefab;
@@ -179,17 +219,20 @@ namespace SkiResortMod.Systems
             if (!m_TransformRO.TryGetComponent(building, out Transform t) || !math.all(math.isfinite(t.m_Position)))
                 return false;
             shed = m_PrefabSystem.GetPrefabName(prefab) == SkiCatalog.Names.GroomingShed;
+            cannon = m_PrefabCatalog.CannonPrefabSet.Contains(prefab);
+            at = t.m_Position;
+            turn = t.m_Rotation;
             door = EntityManager.HasComponent<BuildingData>(prefab)
                 ? BuildingUtils.CalculateFrontPosition(t, EntityManager.GetComponentData<BuildingData>(prefab).m_LotSize.y).xz : t.m_Position.xz;
             return true;
         }
 
-        private void Draw(IReadOnlyDictionary<Entity, CoverageLook> looks, float scale)
+        private void Draw(IReadOnlyDictionary<Entity, CoverageLook> looks, int version, float scale, bool ring, float3 at)
         {
             // the widths follow the zoom in steps of a tenth
-            if (m_Operations.LookVersion != m_BuiltLook || m_Trails.Version != m_BuiltTrails || math.abs(scale - m_BuiltScale) > 0.1f * m_BuiltScale)
+            if (version != m_BuiltLook || m_Trails.Version != m_BuiltTrails || math.abs(scale - m_BuiltScale) > 0.1f * m_BuiltScale)
             {
-                m_BuiltLook = m_Operations.LookVersion;
+                m_BuiltLook = version;
                 m_BuiltTrails = m_Trails.Version;
                 m_BuiltScale = scale;
                 m_Shapes.Clear();
@@ -201,10 +244,14 @@ namespace SkiResortMod.Systems
                 m_Queue.Clear();
                 foreach (TrailOverlayCmd c in m_Lines)
                     m_Queue.Add(c);
+                if (ring)
+                    m_Queue.Add(default);   // the ring moves with the cursor: set below
             }
             if (m_Queue.Length == 0)
                 return;
             m_DrawJob.Complete();       // last frame's: the renderer waited for it
+            if (ring)
+                m_Queue[m_Queue.Length - 1] = CoverageColors.Reach(at, m_BuiltScale);
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
             var job = new TrailOverlayBurst.DrawJob
             {

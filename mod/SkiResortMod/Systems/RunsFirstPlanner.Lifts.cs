@@ -606,6 +606,9 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        // two stations this near are one spot: the spread gives each a pad of its own (SpreadMinM), clear of the other's line
+        private const float SharedStationM = 44f;
+
         /// <summary>A station of the new lift under (within clearM of) a placed lift's rope, or a placed station under the new rope
         /// (away from the stations the two share).</summary>
         [MethodImpl(Hot)]
@@ -616,10 +619,10 @@ namespace SkiResortMod.Systems
             {
                 float2 b0 = lf.Bottom.xz, b1 = lf.Top.xz;
                 foreach (float2 st in new[] { a0, a1 })
-                    if (SegDist(st, b0, b1) < clearM && math.distance(st, b0) > 60f && math.distance(st, b1) > 60f)
+                    if (SegDist(st, b0, b1) < clearM && math.distance(st, b0) > SharedStationM && math.distance(st, b1) > SharedStationM)
                         return true;
                 foreach (float2 st in new[] { b0, b1 })
-                    if (SegDist(st, a0, a1) < clearM && math.distance(st, a0) > 60f && math.distance(st, a1) > 60f)
+                    if (SegDist(st, a0, a1) < clearM && math.distance(st, a0) > SharedStationM && math.distance(st, a1) > SharedStationM)
                         return true;
             }
             return false;

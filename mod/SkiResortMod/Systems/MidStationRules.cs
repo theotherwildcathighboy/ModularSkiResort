@@ -79,9 +79,18 @@ namespace SkiResortMod.Systems
         /// (<paramref name="staysOut"/>), and the upper lift takes guests and brings it up in time.</summary>
         public static bool GoesOnUp(bool seasonClosed, bool staysOut, bool upperTakes, bool inTime) => seasonClosed && staysOut && upperTakes && inTime;
 
+        /// <summary>Gondolas with a mid station carry sightseers in summer. Off: every gondola stands in summer, the hub offers no choice, and
+        /// each new pair is saved as closed in summer.</summary>
+        public static readonly bool SummerRides = false;
+
         /// <summary>The choice of a pair that has none yet: open in summer, unless the first pass of a load found it (<paramref name="firstPass"/>).
         /// That pair is from a save without the choice. It would start to cost its full upkeep in summer, and nobody asked for that.</summary>
-        public static bool OpensInSummer(bool firstPass) => !firstPass;
+        public static bool OpensInSummer(bool firstPass) => SummerRides && !firstPass;
+
+        /// <summary>Whether the cabins of a pair go on turning at the mid station. <paramref name="old"/>: they did so far. The first pass of a load
+        /// (<paramref name="firstPass"/>) finds it without a summer choice (<paramref name="chosen"/> false): it comes from a save from before mid
+        /// stations, and nobody asked for the change. A pair that forms in play (not <paramref name="known"/>) runs through.</summary>
+        public static bool KeepsTurning(bool old, bool firstPass, bool known, bool chosen) => firstPass ? old || !chosen : old && known;
 
         /// <summary>The pair runs for sightseers off-season: the player has it open in summer, and both lifts are complete and open.</summary>
         public static bool RunsInSummer(bool openInSummer, bool lowerComplete, bool upperComplete, bool lowerClosed, bool upperClosed) =>
@@ -156,12 +165,14 @@ namespace SkiResortMod.Systems
             return any;
         }
 
-        /// <summary><paramref name="p"/> after its station went from one place to the other, as a rigid body.</summary>
+        /// <summary><paramref name="p"/> after its station went from one place to the other, as a rigid body. The station's own place gives the new
+        /// one to the last bit. The game finds the owner of a part only by an equal place (FindOwnersSystem.cs:83), and a net without an owner
+        /// crashes the game when it is built (SubNetReferencesSystem.cs:64).</summary>
         public static float3 Carry(float3 p, in Pose from, in Pose to) =>
-            to.Position + math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), p - from.Position));
+            p.Equals(from.Position) ? to.Position : to.Position + math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), p - from.Position));
 
         public static quaternion Carry(quaternion r, in Pose from, in Pose to) =>
-            math.normalize(math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), r)));
+            r.Equals(from.Rotation) ? to.Rotation : math.normalize(math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), r)));
 
         // The test line over the hill behind an upper base: its length, how far the real ground counts, and the part near the station.
         private const float TestLineM = 260f, TestGroundM = 160f, TestLevelM = 40f, NearM = 90f;

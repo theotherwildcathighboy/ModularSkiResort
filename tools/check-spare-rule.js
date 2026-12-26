@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Spare-rule types and their own files. A new persisted type with reserved fields adds itself here.
-const TYPES = { SkiCustodyVehicle: 'SkiCustodyVehicle.cs', SkiLiftService: 'SkiLiftService.cs', SkiTrail: 'SkiTrail.cs', SkiTrailPoint: 'SkiTrailPoint.cs', SkiTrailSnow: 'SkiTrailSnow.cs', SkiConverted: 'SkiConverted.cs', SkiAbility: 'SkiAbility.cs', SkiTrailHazard: 'SkiTrailHazard.cs', SkiTrailNumber: 'SkiTrailNumber.cs', SkiTrailFeature: 'SkiTrailFeature.cs', SkiLiftNumber: 'SkiLiftNumber.cs', SkiMapArea: 'SkiMapArea.cs', SkiMapLift: 'SkiMapArea.cs', SkiGroomingShed: 'SkiGroomingShed.cs', SkiPumpHouse: 'SkiPumpHouse.cs', SkiTrailSlide: 'SkiTrailSlide.cs', SkiSnowOrder: 'SkiSnowOrder.cs', SkiMapSlide: 'SkiMapSlide.cs', SkiSeasonMonth: 'SkiSeasonMonth.cs' };
+const TYPES = { SkiCustodyVehicle: 'SkiCustodyVehicle.cs', SkiLiftService: 'SkiLiftService.cs', SkiTrail: 'SkiTrail.cs', SkiTrailPoint: 'SkiTrailPoint.cs', SkiTrailSnow: 'SkiTrailSnow.cs', SkiConverted: 'SkiConverted.cs', SkiAbility: 'SkiAbility.cs', SkiTrailHazard: 'SkiTrailHazard.cs', SkiTrailNumber: 'SkiTrailNumber.cs', SkiTrailFeature: 'SkiTrailFeature.cs', SkiLiftNumber: 'SkiLiftNumber.cs', SkiMapArea: 'SkiMapArea.cs', SkiMapLift: 'SkiMapArea.cs', SkiGroomingShed: 'SkiGroomingShed.cs', SkiPumpHouse: 'SkiPumpHouse.cs', SkiTrailSlide: 'SkiTrailSlide.cs', SkiSnowOrder: 'SkiSnowOrder.cs', SkiMapSlide: 'SkiMapSlide.cs', SkiSeasonMonth: 'SkiSeasonMonth.cs', SkiNews: 'SkiNews.cs', SkiAvalancheCannon: 'SkiAvalancheCannon.cs' };
 const MARK = /\/\/\s*SPARE-OK:\s*\S/;
 
 function findings(file, text) {

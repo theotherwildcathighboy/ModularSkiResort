@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 154;
+export const HUB_CONTRACT = 163;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -163,7 +163,7 @@ export const PROBLEM = {
   HazardDebris: 34,  // trails a slide buried (sev 1). Uses `count`
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
-  TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
+  TrailLooseEnd: 37,  // trail ends that stop short of another trail and that skiers do not pass (sev 1), one row per area. `count` = how many, `subject` = the first trail, `subjectTop` = the trail beside it, `detail` 0 = its top, 1 = its bottom
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
   DepotNoLine: 39,  // a bus depot with a road stands and no line serves a lodge of any ski area (sev 1). `subject` = the first such depot
   SkiingOff: 40,  // guests do not ski after an error of the mod. `detail` = SKIING_OFF. sev 3 (all) or 2 (the way down only). `subject` = the sign
@@ -208,7 +208,7 @@ export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const
 
 /** BuildingRow.kind. C# BuildingKind (BuildingRowRules.cs). Lodge = one of our five lodge tiers, Merged = a city
  *  building merged as a lodge. */
-export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6 } as const;
+export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6, Cannon: 7 } as const;
 
 /** Why a built park feature waits (C# ParkWait; RunRow.parkWait): the halfpipe's snow guns are off, or the snow under it is under the trail's open depth. */
 export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
@@ -216,6 +216,8 @@ export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
 /** BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
  *  deactivated it, NotCounted = a merged building that adds nothing now (BuildingRow.merge says why). */
 export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
+/** BuildingRow.idle (C# CannonIdle): no start zone in its reach, it stands below one, no patrol building works there, another cannon covers its trails. */
+export const CANNON_IDLE = { None: 0, NoZone: 1, TooLow: 2, NoPatrol: 3, Taken: 4 } as const;
 
 /** RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier (skiing a trail) and DeckSeat (a lunch seat) mirror the enum; RiderRow never carries them. */
@@ -224,7 +226,7 @@ export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckS
 /** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
-/** Build-strip ids: the 37 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
+/** Build-strip ids: the 38 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
  *  BUILD_ITEM_ICON with that table. C# owns what each id launches and which ids it SENDS. C# does not send a pending prefab
  *  that is not imported, and it does not send any item of a Shuttle lift type. The strip draws
@@ -240,7 +242,7 @@ export type BuildItemId =
   | "runNatural" | "runGroomed" | "runSnowmaking" | "runNight" | "runCatTrack"
   | "safetyFence" | "ropeLine"
   | "snowShed08" | "snowShed16" | "snowShed24"
-  | "groomingShed" | "pumpHouse";
+  | "groomingShed" | "pumpHouse" | "avalancheCannon";
 export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot",
   "school", "patrolHut", "patrolHQ",
@@ -252,7 +254,7 @@ export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack",
   "safetyFence", "ropeLine",
   "snowShed08", "snowShed16", "snowShed24",
-  "groomingShed", "pumpHouse",
+  "groomingShed", "pumpHouse", "avalancheCannon",
 ];
 
 /** Display only: the prefab behind each id (rule R16 compares it with the C# table row's Names.X value). */
@@ -294,6 +296,7 @@ export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
   snowShed24: "SkiSnowShed24",
   groomingShed: "SkiGroomingShed",
   pumpHouse: "SkiPumpHouse",
+  avalancheCannon: "SkiAvalancheCannon",
 };
 
 /** LiftRow.type: C# SkiCatalog.Lifts[i].Id, APPEND ONLY (Lifts[0] = fixedGrip forever). "" = unknown. Display only:
@@ -740,6 +743,7 @@ export const CARD_FACT = {
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
+  CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
@@ -979,7 +983,15 @@ export interface QuickRunsSheetRow {
   overLimitAlongM: number;
   overLimitBendDeg: number;
   overLimitCapDeg: number;
+  /** SHEET_NEED of a Built row. */
+  need: number;
+  /** Its base station. Entity.Null while none stands. */
+  station: Entity;
 }
+
+/** QuickRunsSheetRow.need, C# SheetNeed: what a built lift's base station still lacks. Supply = no road that carries electricity and no wire;
+ *  Power = it has one, and no power comes. */
+export const SHEET_NEED = { None: 0, Supply: 1, Power: 2 } as const;
 
 /** The plan sheet and the lift build queue. Empty and zero while the sheet is empty, and while the hub shows another area
  *  than the sheet's with the planner closed and the queue idle (C# HubRules.PlanSheetShown). */
@@ -1169,8 +1181,9 @@ export interface ResortRow {
   /** The sign's custom name, else "Ski area N" (C#). The UI ignores it on the Not linked row. */
   name: string;
   customName: boolean;
+  /** Every run, cat tracks too. The trails a player reads = runs - catTracks (hubRules.trailsOf). */
   runs: number;
-  /** Runs with a rating (band >= 0). "being rated" = runs - rated - unrateable (counted from runs). */
+  /** Trails with a rating (band >= 0). "being rated" = trails - rated - unrateable (counted from runs). No cat track in it or in the bands. */
   rated: number;
   flat: number;
   green: number;
@@ -1195,6 +1208,8 @@ export interface ResortRow {
   capacityPerHour: number;
   /** Sum of every complete lift's rated capacity, open or closed: the mountain's figure, the same on the saved poster. -1 none. */
   ratedPerHour: number;
+  /** Of runs, the cat tracks. */
+  catTracks: number;
 }
 
 /** Per-area values that move (same order and count as `resorts`, joined by `sign`). Score fields
@@ -1203,6 +1218,7 @@ export interface ResortLive {
   sign: Entity;
   /** RESORT_STATUS. */
   status: number;
+  /** Cat tracks too, as runsPartly and runsClosed; -1 unknown. The counts shown as trails: hubRules.trailsBySnow. */
   runsOpen: number;
   runsPartly: number;
   snowEstimated: boolean;
@@ -1479,6 +1495,10 @@ export interface ResortLive {
   /** Of liftsComplete, the lifts that take no riders now (no open run, the player's Close, a blocked top, a storm
    *  hold, debris, a ruin). The Lifts tile shows liftsComplete - liftsClosed. -1 unknown. */
   liftsClosed: number;
+  /** The cat tracks in runsOpen, runsPartly and runsClosed. 0 while those are unknown. */
+  catTracksOpen: number;
+  catTracksPartly: number;
+  catTracksClosed: number;
   /** The terrain park term of the score (8 / 12 / 16 for the best park by size, 4 for each other, at most 24) and
    *  the parks that count. 0 / 0 before a result or without a park. */
   parkValue: number;
@@ -1633,7 +1653,7 @@ export interface RunRow {
   parkWait: number;
   parkWaitNowCm: number;
   parkWaitNeedCm: number;
-  /** The trails its loose top / bottom stops short of (C# TrailSystem.LooseEndsOf: the corridors touch, nothing holds the end): the
+  /** The trails its loose top / bottom stops short of (C# TrailSystem.LooseEndsOf: the corridors touch, skiers do not get across): the
    *  row's Join loose end (joinLooseEnd). Null when none. */
   joinTop: Entity;
   joinBottom: Entity;
@@ -1642,6 +1662,8 @@ export interface RunRow {
   digCost: number;
   /** The trail tool's last undo step changed this trail (undoTrail takes it back). */
   undo: boolean;
+  /** m, the height skiers climb on foot on a trail or cat track (C# TrackClimbRules). 0 = none. */
+  climbM: number;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -1865,7 +1887,7 @@ export interface RiderRow {
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
 /** SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
-export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24, AvalancheBlast: 25 } as const;
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24, AvalancheBlast: 25, AvalancheCannon: 26 } as const;
 
 /** One notable event of today (newest first, at most 12; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
@@ -2086,8 +2108,10 @@ export interface BuildingRow {
   staff: number;
   /** Of `jobs`, the ones it carries for its ski area: the lifts', the patrol's and those of buildings without a road. */
   carried: number;
-  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). 0 for every other kind. */
+  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). The trails an avalanche cannon fires for (-1 = not known). 0 for every other kind. */
   units: number;
+  /** CANNON_IDLE: why an avalanche cannon fires for no trail. 0 for every other kind. */
+  idle: number;
 }
 
 /** One ski area's grooming and snowmaking (C# OperationsRowRules.Area). Counts are of the working buildings, Off counts the switched-off ones. */
@@ -2389,7 +2413,10 @@ export interface ToolFacts {
 }
 
 /** One thing a resort star needs (C# StarNeedKind). */
-export const STAR_NEED = { Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, Grades: 7, YearProfit: 8, LiftHours: 9 } as const;
+export const STAR_NEED = {
+  Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, YearProfit: 8, MountainLodge: 10, School: 11, Patrol: 12, Extra: 13, Hotel: 14, GoodMonths: 15,
+  Green: 16, Blue: 17, Black: 18,
+} as const;
 
 export interface StarNeed {
   /** STAR_NEED. An unknown kind draws nothing. */
@@ -2397,10 +2424,24 @@ export interface StarNeed {
   /** What the area has and what the star asks for. YearProfit: the result of the months on record, goal 0. */
   now: number;
   goal: number;
-  /** YearProfit, LiftHours: the months it counts so far of the ones it needs. Else 0. */
+  /** YearProfit: the months it counts so far of the ones it needs. Else 0. */
   months: number;
   monthsNeeded: number;
   done: boolean;
+}
+
+/** One month with guests, for the tip of the good months. */
+export interface StarMonth {
+  /** 0 = January. */
+  month: number;
+  guests: number;
+  /** The lifts' hours open, and the part of the daylight hours without room for one more guest, in percent. open -1 = nobody watched the month. */
+  open: number;
+  full: number;
+  /** What set the room when the month was full last (SKI_DAY_LIMIT), 0 = not known. Never Parking: full lots stop only guests who drive. */
+  fullBy: number;
+  /** A good month for the next star. */
+  good: boolean;
 }
 
 /** What a ski area can be known for (C# Specialty). */
@@ -2411,8 +2452,12 @@ export interface ResortStarsArea {
   sign: Entity;
   /** 0 to 5. They never fall. */
   stars: number;
+  /** Old runs wait for their conversion: no star counts yet, `needs` and `months` are empty. */
+  waits: boolean;
   /** What the next star needs. Empty at five stars. */
   needs: StarNeed[];
+  /** The newest months with guests, at most four, oldest first. */
+  months: StarMonth[];
   /** What the area is known for, at most two (SPECIALTY). */
   specialties: number[];
 }
@@ -2420,12 +2465,13 @@ export interface ResortStarsArea {
 /** One kind of season goal (C# SeasonGoalKind). */
 export const SEASON_GOAL = {
   Guns: 1, Green: 2, Blue: 3, Black: 4, School: 5, Park: 6, Lit: 7, Lifts: 8, Guests: 9, MonthGuests: 10, Rides: 11, Profit: 12, NoLoss: 13, LiftHours: 14, Net: 15,
+  Trails: 16, Lodges: 17, MountainLodge: 18, Patrol: 19,
 } as const;
 
 export interface SeasonGoalRow {
   /** SEASON_GOAL. An unknown kind draws nothing. */
   kind: number;
-  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the months at a loss so far. 0 in `last`. */
+  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the full ski months at a loss so far. 0 in `last`. */
   goal: number;
   now: number;
   /** True as things stand. */
@@ -2441,6 +2487,8 @@ export interface SeasonGoalsArea {
   sign: Entity;
   /** The season year of `goals`. `last` is the one before. */
   season: number;
+  /** The calendar month (0 = January) from which the goals of a coming season count. The one to build counts at once. -1 = the season runs. */
+  from: number;
   goals: SeasonGoalRow[];
   /** Empty in the first season with goals. */
   last: SeasonGoalRow[];
@@ -2448,10 +2496,37 @@ export interface SeasonGoalsArea {
   crowdDue: boolean;
 }
 
+/** The kinds of news (C# SkiNewsKind, saved: append only). */
+export const NEWS = { SeasonResult: 1, Star: 2, Goals: 3, FirstRide: 4, Avalanche: 5, Danger: 6, NoPower: 7, BuildingsNeeded: 8, TrailsLost: 9 } as const;
+
+/** `news`: what happened and is over, the newest first, at most 30. */
+export interface NewsRow {
+  /** NEWS. An unknown kind draws nothing. */
+  kind: number;
+  /** Written since the hub was closed last. */
+  fresh: boolean;
+  /** Month key (year * 12 + month). */
+  month: number;
+  /** The ski area, Entity.Null = the city. */
+  sign: Entity;
+  /** The lift's base station or the trail, Entity.Null = none or gone. */
+  subject: Entity;
+  /** Goals reached, skiers injured, days, hours without power or trails lost. */
+  count: number;
+  /** Goals: of how many. Danger: the most trails closed on one day. */
+  total: number;
+  /** The season year (SeasonResult, Goals, Danger), the star, or the month key from which the buildings are needed. */
+  key: number;
+}
+
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
 export interface HiddenHintsArea {
   sign: Entity;
   ids: string[];
+  /** Per id the month key it comes back in, -1 = the next day. */
+  until: number[];
+  /** Per id the trails or buildings at the click, -1 = it counts nothing. With more of them the hint shows again (overviewRules.ts putAside). */
+  counts: number[];
 }
 
 /** AvalancheMorning.choice and the avalancheMorning trigger's argument. C# MorningChoice. None = nobody chose: the trails open as Wait says.
@@ -2565,6 +2640,7 @@ export const BINDING = {
   hubMotion: "hubMotion",  // the option "Animations in the hub"
   resortStars: "resortStars",  // the resort stars and what the next one needs
   seasonGoals: "seasonGoals",  // the season goals and what the last ones bring
+  news: "news",  // what happened, saved with the city
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
@@ -2660,8 +2736,9 @@ export const TRIGGER = {
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
-  hideHint: "hideHint",  // hide a hint of the Overview until the next ski season (sign, id)
+  hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
   showHint: "showHint",  // show a hidden hint again (sign, id)
+  newsSeen: "newsSeen",  // the News page shows: its entries stop being new when the hub closes
   avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
@@ -2762,6 +2839,7 @@ export const FALLBACK = {
   hubMotion: false,
   resortStars: [] as readonly ResortStarsArea[],
   seasonGoals: [] as readonly SeasonGoalsArea[],
+  news: [] as readonly NewsRow[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   avalancheMornings: [] as readonly AvalancheMorning[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
@@ -2872,6 +2950,8 @@ export const seasonGoals$: ValueBinding<readonly SeasonGoalsArea[]> = bindValue<
 export const guide$: ValueBinding<OpeningGuide> = bindValue<OpeningGuide>(GROUP, BINDING.guide, FALLBACK.guide);
 export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(GROUP, BINDING.mountain, FALLBACK.mountain);
 export const mountainMoves$: ValueBinding<readonly boolean[]> = bindValue<readonly boolean[]>(GROUP, BINDING.mountainMoves, FALLBACK.mountainMoves);
+/** The news. Panel only. */
+export const news$: ValueBinding<readonly NewsRow[]> = bindValue<readonly NewsRow[]>(GROUP, BINDING.news, FALLBACK.news);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The avalanche mornings. Always observed: the launcher shows a mark while one waits for a choice. */
 export const avalancheMornings$: ValueBinding<readonly AvalancheMorning[]> = bindValue<readonly AvalancheMorning[]>(GROUP, BINDING.avalancheMornings, FALLBACK.avalancheMornings);
@@ -3001,9 +3081,11 @@ export const hubTriggers = {
   /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
   addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
-  /** Hide a hint of a ski area until its next ski season opens. `id`: letters and digits (overviewRules.ts hintId). */
-  hideHint: (sign: Entity, id: string): void => fire(TRIGGER.hideHint, wire(sign), id),
+  /** Put a hint of a ski area aside: until its next ski season opens, avalanche rows for today. `id`: letters and digits (overviewRules.ts hintId),
+   *  `count`: the trails or buildings it counts, -1 = none (hintCount). */
+  hideHint: (sign: Entity, id: string, count: number): void => fire(TRIGGER.hideHint, wire(sign), id, count),
   showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
+  newsSeen: (): void => fire(TRIGGER.newsSeen),
   /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
   avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
   /** Close the free season's notice. The save keeps it closed. */

@@ -33,12 +33,17 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftMoverMath.cs" Link="LiftMoverMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationAlign.cs" Link="StationAlign.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationJoinRules.cs" Link="StationJoinRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <!-- B-6: the riders' gear pose and the skiers' pole counter-rotation at 500 riders -->
     <Compile Include="RiderGearBench.cs" />
+    <!-- B-10: cabins that run through a mid station -->
+    <Compile Include="SeamBench.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MidSeamRules.cs" Link="MidSeamRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopSeam.cs" Link="LiftLoopSeam.cs" />
     <Compile Include="ChairNumberBench.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberRules.cs" Link="ChairNumberRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberGlyphs.cs" Link="ChairNumberGlyphs.cs" />
