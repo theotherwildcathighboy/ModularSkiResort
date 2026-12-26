@@ -5,6 +5,7 @@ Files:
 - `LiftSoundAsset.cs`: the effect prefabs and the clips.
 - `LiftSoundSystem.cs`: the system and its Burst job. `LiftSoundSystem.Debug.cs`: the machine check of a dev build.
 - `ChairPinSystem.Sound.cs`, `TramShuttleSystem.Sound.cs`: the data from the lifts.
+- `LiftSoundSystem.Blast.cs`, `BlastSoundRules.cs`: the bang of an avalanche blast.
 
 Engine citations are the 1.7.0f1 decompile.
 
@@ -47,6 +48,17 @@ Engine citations are the 1.7.0f1 decompile.
 - Tower: the change of the rope's owner from one net entity to the next (`LiftSoundRules.TowersOf`). Each side of a tower is one place.
 - Aerial tram: the drive at the base dock and the two cabins, while they travel.
 - The travel of a loop is added up from the rope speed, like the bullwheels. A held loop adds nothing. A new loop cache gives the places again.
+
+## Blast
+- A controlled release bangs once: by the patrol at the top of the start zone, by a cannon at the mouth of its pipe. A natural slide does not.
+- `SkiHazardSystem.Bang` reports the place. The bang sounds even when the cloud has no room.
+- It is one more one shot of the table. It uses the same clips folder, the same refill and the same mixer group.
+- It has no vanilla stand-in. Without its files it is silent.
+- The bang comes later by the distance to the camera, 340 m in a second. The game does the same with its thunder (`PlayLightningSFX`).
+- Two bangs have at least 1.1 s between them, and at most 3 wait. The others are left out, so 30 trails in one minute are a series.
+- The clock of the bangs counts real seconds, because a clip plays in real seconds. It stands while the city is paused.
+- The blast is heard up to 800 m. `MaxReachM` leaves it out, so the search for near lifts stays as small as before.
+- `tools/make-blast-sound.js` computes the clips. It also prints the level and the spectrum of every clip in the folder.
 
 ## Clips
 - The game has no lift sound. The first version uses vanilla motors and wheels as stand-ins.

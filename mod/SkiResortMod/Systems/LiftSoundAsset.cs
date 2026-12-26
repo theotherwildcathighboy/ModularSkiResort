@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
         {
             var vanilla = new Dictionary<string, AudioClip>();
             foreach (LiftSoundDef d in LiftSoundRules.Table)
-                vanilla[d.Vanilla] = null;
+                vanilla[d.Vanilla] = null;   // the empty name of the blast finds nothing
             using (NativeArray<Entity> es = effectPrefabs.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity e in es)
@@ -185,10 +185,13 @@ namespace SkiResortMod.Systems
             return clip;
         }
 
+        /// <summary>A pass sound without a recording. The blast has no stand-in.</summary>
+        private static bool WaitsForCut(Slot slot) => slot != null && slot.Def.Vanilla == LiftSoundRules.PassSource && slot.Clips.Count == 0;
+
         private bool CutsMissing()
         {
             foreach (Slot slot in m_Slots)
-                if (slot != null && !slot.Def.Loop && slot.Clips.Count == 0)
+                if (WaitsForCut(slot))
                     return true;
             return false;
         }
@@ -220,7 +223,7 @@ namespace SkiResortMod.Systems
                 else
                     foreach (Slot slot in m_Slots)
                     {
-                        if (slot == null || slot.Def.Loop || slot.Clips.Count > 0)
+                        if (!WaitsForCut(slot))
                             continue;
                         Add(slot, cut, channels, rate);
                         slot.Pitch = slot.Def.Pitch;

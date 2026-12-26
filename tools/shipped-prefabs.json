@@ -349,6 +349,7 @@
     { "name": "SkiLiftSoundCabinRoll", "type": "EffectPrefab", "maker": "LiftSoundAsset.cs", "since": "1.2.0", "why": "its instances are the never-saved voice entities of LiftSoundSystem (an EffectInstance is skipped by the saver)" },
     { "name": "SkiLiftSoundPassChair", "type": "EffectPrefab", "maker": "LiftSoundAsset.cs", "since": "1.2.0", "why": "its instances are the never-saved voice entities of LiftSoundSystem (an EffectInstance is skipped by the saver)" },
     { "name": "SkiLiftSoundPassCabin", "type": "EffectPrefab", "maker": "LiftSoundAsset.cs", "since": "1.2.0", "why": "its instances are the never-saved voice entities of LiftSoundSystem (an EffectInstance is skipped by the saver)" },
+    { "name": "SkiLiftSoundBlast", "type": "EffectPrefab", "maker": "LiftSoundAsset.cs", "since": "1.2.0", "why": "its instances are the never-saved voice entities of LiftSoundSystem (an EffectInstance is skipped by the saver)" },
     { "name": "SkiLiftSoundPassTBar", "type": "EffectPrefab", "maker": "LiftSoundAsset.cs", "since": "1.2.0", "why": "its instances are the never-saved voice entities of LiftSoundSystem (an EffectInstance is skipped by the saver)" }
   ]
 }

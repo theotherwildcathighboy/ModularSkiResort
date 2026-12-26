@@ -14,7 +14,7 @@
 //               06:00 or 07:00 (the day's dice on the trail's top, as the slides roll), only when nobody of ours is on the trail
 //               (SkiCarrierSystem.CarriersOn == 0, the slide's own occupancy read; else the next pass tries again until the closure
 //               ends). It shows the small look (AvalancheLookRules.SlideControlled) on the slope's own path (ControlRunMinM..MaxM of
-//               runout by the danger), with the cloud. It lasts as long as the closure: the pile sinks over the
+//               runout by the danger), with the bang and the cloud. It lasts as long as the closure: the pile sinks over the
 //               last SinkControlledH game hour, the rest goes when the trail reopens. Memory only (m_ControlLook): the first pass of
 //               a load inside the window brings the look back without a cloud. Gates: "Mountain hazards" and "Avalanches" on. The
 //               city's Natural disasters setting does not gate it (the patrol's work, it harms nothing).
@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly Dictionary<Entity, ControlLook> m_ControlLook = new Dictionary<Entity, ControlLook>();
+        private LiftSoundSystem m_Sounds;
 
         private readonly Dictionary<Entity, float> m_LookPace = new Dictionary<Entity, float>();   // trail -> its natural slide's pace (memory only)
 
@@ -190,12 +191,25 @@ namespace SkiResortMod.Systems
                          "skiers this load");
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide, pace);
+                float3[] path = CloudPath(slide);
+                Bang(path);
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), path, slide, pace);
             }
             catch (Exception ex)
             {
                 Mod.Log.Warn("Hazard [cloud] \"" + NameOf(trail) + "\": no cloud for the controlled release (" + ex.GetType().Name + ": " + ex.Message + ")");
             }
+        }
+
+        /// <summary>The bang of the blast that starts a release: at the mouth of the cannon that fires, else where the patrol throws, at the top of
+        /// the start zone. It sounds without a cloud too.</summary>
+        private void Bang(float3[] path)
+        {
+            float3? mouth = SkiAvalancheCloudSystem.Current?.Mouth?.At;
+            if (mouth == null && path.Length == 0)
+                return;
+            m_Sounds ??= World.GetExistingSystemManaged<LiftSoundSystem>();
+            m_Sounds?.Blast(mouth ?? path[0]);
         }
 
         /// <summary>The dev bridge's read (hazard look): the look of <paramref name="trail"/> now as JSON.</summary>
@@ -278,7 +292,9 @@ namespace SkiResortMod.Systems
             int until = AvalancheRules.FrameAfter(s.UntilFrame, now) ? s.UntilFrame : AvalancheRules.FrameIn(now, 2.0);
             float pace = PaceOf();
             m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = now, Pace = pace, UntilFrame = until };
-            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide, pace) ?? "no cloud system";
+            float3[] path = CloudPath(slide);
+            Bang(path);
+            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), path, slide, pace) ?? "no cloud system";
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0} m down the slope (forced); cloud: {1}", slide.LengthM, cloud);
         }
     }

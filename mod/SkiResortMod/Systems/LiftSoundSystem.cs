@@ -1,5 +1,5 @@
 // The sound of the lifts: a motor hum at the drive station, wheels that roll in the stations, a short clack when a carrier passes a tower,
-// and the hum and wheels of the aerial tram. A lift that stands is silent. LiftSoundRules.Table is the one table of volume, pitch and reach.
+// and the hum and wheels of the aerial tram. Also the bang of an avalanche blast (LiftSoundSystem.Blast.cs). A lift that stands is silent. LiftSoundRules.Table is the one table of volume, pitch and reach.
 // Never saved: the serializer skips every entity with an EffectInstance (Game.Serialization/SerializerSystem.cs:203-211).
 // Structural changes: the voices, once per load. Per frame none. Never: Editor.
 // Mod.cs: UpdateAfter<LiftSoundSystem, ChairPinSystem>(Modification4B), once: a second anchor would run the system twice a frame.
@@ -127,6 +127,7 @@ namespace SkiResortMod.Systems
             m_LastClockS = -1.0;
             m_FadeClockS = 0.0;
             m_Arming = new LiftSoundRules.Arming();
+            ClearBlasts();
             m_Sources.Clear();
             m_Loops.Clear();
             m_Towers.Clear();
@@ -265,11 +266,14 @@ namespace SkiResortMod.Systems
                 if (m_Refills < 20 && m_Asset.Refill() > 0 && m_Refills++ == 0)
                     Mod.Log.Info("Lifts [sound]: the game had freed our sound data; written again (logged once per load)");
             }
-            if (!near && m_Count[0] == 0)
-                return;   // no lift in reach and no voice that plays or fades
+            bool blast = NextBlast();
+            if (!near && m_Count[0] == 0 && !blast)
+                return;   // no lift in reach, no voice that plays or fades, and no blast
 
             m_Asset.Shuffle(ref m_Random);
             DropLostClips();   // after the last change of a clip
+            if (blast)
+                PlayBlast();
             m_Instances.Update(this);
             var job = new SoundJob
             {
