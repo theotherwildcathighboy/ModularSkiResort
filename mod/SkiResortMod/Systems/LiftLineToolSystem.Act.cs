@@ -634,14 +634,32 @@ namespace SkiResortMod.Systems
 
         private bool TryAgain(ref LineEnd e) => e.Kind == LiftLineEndKind.Station ? ScriptStationEnd(e.Station, out e, out _) : EndAlive(e);
 
-        /// <summary>The line of a failed act leaves the tool before its stations go.</summary>
+        private bool m_DropAct;   // DropAct was asked, this tool's next update does it
+
+        /// <summary>The line of a failed act leaves the tool before its stations go. The build queue asks at UIUpdate, where ToolOutputBarrier is
+        /// closed, so this only notes it. The next frame's ToolUpdate drops the line and clears its preview (ToolOutputSystem, SystemOrder.cs:736),
+        /// and LiftActUndoSystem runs after that, at PostTool (ToolSystem.cs:255-257). A line that was never picked is not in the tool.</summary>
         internal void DropAct(ScriptTicket t)
         {
             if (!IsActive || t == null || m_Script != t)
                 return;
             m_Script = null;
+            m_DropAct = t.Picked;
+        }
+
+        /// <summary>The act's line was applied this frame: it stands, though its ticket is not Built yet.</summary>
+        internal bool LineApplied(ScriptTicket t) => t != null && m_Script == t && t.Picked && m_State == ToolState.Applying;
+
+        private bool DropNotedAct()
+        {
+            if (!m_DropAct)
+                return false;
+            m_DropAct = false;
+            applyMode = ApplyMode.None;
+            m_Ghost |= m_State == ToolState.Emitted;   // a line on its way to the game has a preview too
             ClearGhost("the act takes its stations back");
             Reset("act taken back");
+            return true;
         }
 
         private static LocalizedString ReasonNotice(string reasonKey)
