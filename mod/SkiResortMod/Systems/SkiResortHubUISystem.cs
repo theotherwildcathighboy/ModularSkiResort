@@ -411,6 +411,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(value.BackcountryPct));
                 writer.PropertyName("ticketPrice");
                 writer.Write(Fin(value.TicketPrice));
+                writer.PropertyName("ticketAuto");
+                writer.Write(value.TicketAuto);
                 writer.PropertyName("snowGating");
                 writer.Write(value.SnowGating);
                 writer.PropertyName("snowmakingMarginC");
@@ -461,7 +463,7 @@ namespace SkiResortMod.Systems
             public override bool Equals(CityStats a, CityStats b)
             {
                 return a.Known == b.Known && a.DaysPerYear == b.DaysPerYear && a.ScaleK == b.ScaleK &&
-                       a.BackcountryPct == b.BackcountryPct && a.TicketPrice == b.TicketPrice && a.SnowGating == b.SnowGating &&
+                       a.BackcountryPct == b.BackcountryPct && a.TicketPrice == b.TicketPrice && a.TicketAuto == b.TicketAuto && a.SnowGating == b.SnowGating &&
                        a.SnowmakingMarginC.Equals(b.SnowmakingMarginC) && a.SnowVisualsOff == b.SnowVisualsOff &&
                        a.TourismOverhaul == b.TourismOverhaul && a.RealisticWorkplaces == b.RealisticWorkplaces &&
                        a.TripPlanner == b.TripPlanner && a.TripPlannerBlocksSkiDays == b.TripPlannerBlocksSkiDays &&
@@ -481,6 +483,7 @@ namespace SkiResortMod.Systems
                     h = h * 31 + c.ScaleK;
                     h = h * 31 + c.BackcountryPct;
                     h = h * 31 + c.TicketPrice;
+                    h = h * 31 + (c.TicketAuto ? 1 : 0);
                     h = h * 31 + (c.SnowGating ? 1 : 0);
                     h = h * 31 + c.SnowmakingMarginC.GetHashCode();
                     h = h * 31 + (c.SnowVisualsOff ? 1 : 0);
@@ -1800,7 +1803,8 @@ namespace SkiResortMod.Systems
         private SkiLiftTicketSystem m_LiftTicket;
 
         /// <summary>Trigger setTicketPrice writes the Options setting LiftTicketPrice (one price for every ski
-        /// area) and saves the options file, as the Options page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
+        /// area without its own) and turns LiftTicketAutomatic off, or on with a price below 0. It saves the options file, as the Options
+        /// page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
         /// SkiLiftTicketSystem and the stats read the setting live, so the city binding shows the new price at the next stats pass.</summary>
         private void ApplyTicketPrice(int price, string source)
         {
@@ -1812,13 +1816,15 @@ namespace SkiResortMod.Systems
                 return;
             }
             int was = settings.LiftTicketPrice;
-            int now = SkiMoneyRules.SnapTicketPrice(price);
-            LastTriggerText = $"setTicketPrice({price}) -> {now}";
-            if (now == was)
+            bool wasAuto = settings.LiftTicketAutomatic, auto = price < 0;
+            int now = auto ? was : SkiMoneyRules.SnapTicketPrice(price);
+            LastTriggerText = $"setTicketPrice({price}) -> {(auto ? "automatic" : now.ToString())}";
+            if (now == was && auto == wasAuto)
                 return;
+            settings.LiftTicketAutomatic = auto;
             settings.LiftTicketPrice = now;
             settings.ApplyAndSave();
-            Mod.Log.Info($"Hub: lift ticket price {was} -> {now} (Options LiftTicketPrice saved, every ski area){SourceSuffix(source)}");
+            Mod.Log.Info($"Hub: default lift ticket {(wasAuto ? "automatic" : was.ToString())} -> {(auto ? "automatic" : now.ToString())} (Options saved, every ski area without its own){SourceSuffix(source)}");
         }
 
         /// <summary>The Money view's season pass slider writes the Options setting SeasonPassPrice (money,

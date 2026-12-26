@@ -320,6 +320,7 @@ namespace SkiResortMod.Systems
     {
         public bool Known; public int DaysPerYear;
         public int ScaleK, BackcountryPct, TicketPrice;
+        public bool TicketAuto;   // the Options LiftTicketAutomatic: an area without its own ticket does not use TicketPrice
         public bool SnowGating; public float SnowmakingMarginC; public bool SnowVisualsOff;
         public bool TourismOverhaul, RealisticWorkplaces;
         // "" = the game's own trip systems all run. Else the known replacement(s), joined ", ", or "?" (SkiTripSystems.UnknownLabel =
@@ -344,7 +345,7 @@ namespace SkiResortMod.Systems
         public bool Equals(CityStats o)
         {
             return Known == o.Known && DaysPerYear == o.DaysPerYear && ScaleK == o.ScaleK && BackcountryPct == o.BackcountryPct &&
-                   TicketPrice == o.TicketPrice && SnowGating == o.SnowGating && SnowmakingMarginC.Equals(o.SnowmakingMarginC) &&
+                   TicketPrice == o.TicketPrice && TicketAuto == o.TicketAuto && SnowGating == o.SnowGating && SnowmakingMarginC.Equals(o.SnowmakingMarginC) &&
                    SnowVisualsOff == o.SnowVisualsOff && TourismOverhaul == o.TourismOverhaul &&
                    RealisticWorkplaces == o.RealisticWorkplaces && TripPlanner == o.TripPlanner &&
                    TripPlannerBlocksSkiDays == o.TripPlannerBlocksSkiDays &&
@@ -368,6 +369,7 @@ namespace SkiResortMod.Systems
                 h = h * 31 + ScaleK;
                 h = h * 31 + BackcountryPct;
                 h = h * 31 + TicketPrice;
+                h = h * 31 + (TicketAuto ? 1 : 0);
                 h = h * 31 + (SnowGating ? 1 : 0);
                 h = h * 31 + SnowmakingMarginC.GetHashCode();
                 h = h * 31 + (SnowVisualsOff ? 1 : 0);
@@ -3961,6 +3963,7 @@ namespace SkiResortMod.Systems
                 ScaleK = math.clamp(k, SkiResortScore.MinK, SkiResortScore.MaxK),
                 BackcountryPct = math.clamp(backcountry, 0, 100),
                 TicketPrice = SkiMoneyRules.ClampTicketPrice(ticket),
+                TicketAuto = settings == null || settings.LiftTicketAutomatic,
                 SnowGating = m_SnowLine.IsSnowGatingEnabled(),
                 SnowmakingMarginC = m_SnowLine.GetSnowmakingMarginC(),
                 SnowVisualsOff = m_Injection.GetSnowSummary().SnowVisualsOff,
@@ -4817,7 +4820,7 @@ namespace SkiResortMod.Systems
                   .Append(ResortsRevision).Append('/').Append(ResortLiveRevision).Append('/').Append(RunsRevision).Append('/')
                   .Append(RunLiveRevision).Append('/').Append(LiftsRevision).Append('/').Append(ProblemsRevision)
                   .Append("; city known ").Append(c.Known).Append(", days/year ").Append(c.DaysPerYear).Append(", K ").Append(c.ScaleK)
-                  .Append(", backcountry ").Append(c.BackcountryPct).Append(" %, ticket ").Append(c.TicketPrice)
+                  .Append(", backcountry ").Append(c.BackcountryPct).Append(" %, default ticket ").Append(c.TicketAuto ? "automatic" : c.TicketPrice.ToString())
                   .Append(", gating ").Append(c.SnowGating ? "on" : "off").Append(", margin ").Append(F(c.SnowmakingMarginC, "F0"))
                   .Append(" C, snow visuals ").Append(c.SnowVisualsOff ? "off" : "on").Append(", Tourism Overhaul ").Append(c.TourismOverhaul)
                   .Append(", Realistic Workplaces ").Append(c.RealisticWorkplaces)

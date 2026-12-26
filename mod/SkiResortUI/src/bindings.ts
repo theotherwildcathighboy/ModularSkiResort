@@ -2172,7 +2172,10 @@ export interface CityStats {
   daysPerYear: number;
   scaleK: number;
   backcountryPct: number;
+  /** The Options default ticket. Not in use while ticketAuto is on. */
   ticketPrice: number;
+  /** An area without its own ticket follows its attraction (C# SkiMoneyRules.AutoTicket). ResortLive.areaTicket has the price. */
+  ticketAuto: boolean;
   snowGating: boolean;
   snowmakingMarginC: number;
   snowVisualsOff: boolean;

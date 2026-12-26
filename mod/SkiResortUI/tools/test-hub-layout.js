@@ -1294,7 +1294,8 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
   R381.push([`r381-1-three-${tag}`, h, { scenario: "Overview, three stars", view: 0, fs }], [`r381-2-four-${tag}`, h, { scenario: "Overview, four stars, a loss", view: 0, fs }],
     [`r381-3-five-${tag}`, h, { scenario: "Overview, five stars", view: 0, fs }], [`r381-4-waits-${tag}`, h, { scenario: "Overview, season card waits", view: 0, fs }],
     [`r381-5-card-${tag}`, h, { scenario: "Overview, season card waits", view: 7, fs }], [`r381-6-record-${tag}`, h, { scenario: "Season card, a record", view: 7, fs }],
-    [`r381-7-long-${tag}`, h, { scenario: "Season card, long name, season report", view: 7, fs }], [`r381-8-score-${tag}`, h, { scenario: ASH, view: 8, fs }]);
+    [`r381-7-long-${tag}`, h, { scenario: "Season card, long name, season report", view: 7, fs }], [`r381-8-score-${tag}`, h, { scenario: ASH, view: 8, fs }],
+    [`r381-9-auto-${tag}`, h, { scenario: "Finances, automatic ticket", view: 5, fs, hover: "Automatic ticket" }], [`r381-10-own-${tag}`, h, { scenario: "Finances, own ticket", view: 5, fs }]);
 }
 
 // Fold headings with their result: Finances with every fold closed, as it opens, with the season pass open, and Guests. `--list=r362`.

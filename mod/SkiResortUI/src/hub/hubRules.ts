@@ -1194,6 +1194,7 @@ export const PASS_PRICE_MIN = 20;
 export const PASS_PRICE_MAX = 3000;
 export const PASS_PRICE_STEP = 20;
 /** The automatic price in day tickets and its top (C# PassAutoTickets, PassAutoMax), and what it is at the default ticket (C# PassPriceDefault). */
+export const TICKET_AUTO_MIN = 100;   // the lowest automatic day ticket (C# SkiMoneyRules.AutoTicket, TicketPriceDefault)
 export const PASS_AUTO_TICKETS = 6;
 export const PASS_AUTO_MAX = 1200;
 export const PASS_PRICE_DEFAULT = 600;

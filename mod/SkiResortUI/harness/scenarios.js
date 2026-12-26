@@ -52,7 +52,7 @@
     });
   }
 
-  const city = { known: true, daysPerYear: 365, scaleK: 4, backcountryPct: 40, ticketPrice: 65, snowGating: true,
+  const city = { known: true, daysPerYear: 365, scaleK: 4, backcountryPct: 40, ticketPrice: 65, ticketAuto: false, snowGating: true,
     snowmakingMarginC: 2, snowVisualsOff: false, tourismOverhaul: false, realisticWorkplaces: false,
     tripPlanner: "", tripPlannerBlocksSkiDays: false, passShare: 50, passPrice: 260, month: 1,
     // Contract 50 (T226 / T225): Ash Flat's 2.9 % of a 10 % cap, a day mean of 2,430 tourists.
@@ -1666,6 +1666,10 @@
       for (const k of ["ticketIncome", "lodgeIncome", "passIncome", "lessonIncome", "liftCost", "runCost", "buildingsCost", "wagesCost"]) small[k] = small[k].map((v) => Math.round(v * 0.2));
       S["Overview, two areas"] = day({ resorts: [row(), Object.assign({}, row(), { sign: SIGN2, name: "Resort 2", customName: false })], resortLive: [Object.assign({}, one.resortLive[0], calm), moneyFrom(Object.assign({}, one.resortLive[0], calm, { sign: SIGN2, guestsThisMonth: 694 }), small)], history: [one.history[0], small],
         problems: [...hints, Object.assign({}, one.problems[0], { sign: SIGN2, subject: E(901), subjectTop: E(902), name: "Summit Express" })] });
+      // The automatic ticket: an area that follows its attraction, and one with a price of the player's
+      const autoCity = Object.assign({}, one.city, { ticketAuto: true, ticketPrice: 100, passPrice: 0 }), grand = { dayWorthPct: 208, priceTolerance: 40, areaTicket: 205, passTicket: 205, seasonPassTicket: 205, lessonDefault: 308, areaLesson: 308, lessonOwn: false };
+      S["Finances, automatic ticket"] = Object.assign({}, one, { city: autoCity, resortLive: [Object.assign({}, one.resortLive[0], grand, { ticketOwn: false }), one.resortLive[1]] });
+      S["Finances, own ticket"] = Object.assign({}, one, { city: autoCity, resortLive: [Object.assign({}, one.resortLive[0], grand, { ticketOwn: true, areaTicket: 130, passTicket: 130, seasonPassTicket: 130 }), one.resortLive[1]] });
       // The list of ski areas: a long name, a new area, and a loose trail that costs money
       const SIGN3 = { index: 77, version: 1 }, two = S["Overview, two areas"], loose = one.resorts.find((r) => r.kind === 1), idleLive = S["Overview, new ski area"].resortLive[0];
       S["Overview, three areas and a loose lift"] = Object.assign({}, two, { resorts: [two.resorts[0], Object.assign({}, two.resorts[1], { name: "Garmisch-Partenkirchener Zugspitzgebiet", customName: true }), Object.assign({}, one.resorts[1], { sign: SIGN3, name: "Ski area 3" }), Object.assign({}, loose, { liftRows: 1 })],

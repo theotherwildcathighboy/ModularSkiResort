@@ -481,6 +481,9 @@ export const HUB_LOC = {
   moneyPriceTipOwn: ["SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price."],
   moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the ticket price from the Options."],
   moneyUseDefaultTicket: ["SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price"],
+  moneyUseAutoTicket: ["SkiResort.Hub.MONEY_USE_DEFAULT[AutoTicket]", "Use the automatic ticket price"],
+  moneyTicketName: ["SkiResort.Hub.MONEY_TICKET_NAME", "Ticket"],
+  moneyTicketNameAuto: ["SkiResort.Hub.MONEY_TICKET_NAME[Auto]", "Automatic ticket"],
   moneyUseDefaultPass: ["SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan"],
   // the area's lesson price (LessonPrice.tsx)
   moneyUseDefaultLesson: ["SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price"],
@@ -1646,14 +1649,16 @@ export const HUB_FMT = {
   moneyRowLessons: ["SkiResort.Hub.MONEY_ROW[Lessons]", "Lessons · {N}"],
   moneyFactBus: ["SkiResort.Hub.MONEY_FACT[Bus]", "Depots {N} · guests by bus {GUESTS} · bill {RATE}"],
   moneyTicketsPrice: ["SkiResort.Hub.MONEY_TICKETS_PRICE", "Lift ticket price now: {PRICE}"],
-  /* {PRICE} = the slider price (Money), {WORD} = the plain demand words (GUESTS_WORD / BUYERS_WORD) */
-  moneyPriceLine: ["SkiResort.Hub.MONEY_PRICE_LINE", "Ticket {PRICE} · {WORD}"],
+  /* {NAME} = moneyTicketName or moneyTicketNameAuto, {PRICE} = the slider price (Money), {WORD} = the plain demand words (GUESTS_WORD / BUYERS_WORD) */
+  moneyPriceLine: ["SkiResort.Hub.MONEY_PRICE_LINE", "{NAME} {PRICE} · {WORD}"],
+  /* {MIN} = TICKET_AUTO_MIN */
+  moneyPriceTipAuto: ["SkiResort.Hub.MONEY_PRICE_TIP[Auto]", "The automatic price is the attraction with everything open, at least {MIN}."],
   /* summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare) */
-  moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}"],
+  moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "{NAME} {PRICE} · tram rides {FARE}"],
   /* summer without a tram: nothing sells rides */
-  moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season"],
+  moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "{NAME} {PRICE} · off-season"],
   /* the open season with no open trail and no tram running */
-  moneyPriceLineSnow: ["SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow"],
+  moneyPriceLineSnow: ["SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "{NAME} {PRICE} · waiting for snow"],
   /* the lesson slider's line ({WORD} = BUYERS_WORD, or MONEY_LESSON_LINE[More] below the default price) and its example ({FULL} = the default price) */
   moneyLessonLine: ["SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE} · {WORD}"],
   moneyLessonTipExample: ["SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}."],

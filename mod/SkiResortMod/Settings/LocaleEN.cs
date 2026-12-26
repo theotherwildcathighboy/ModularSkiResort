@@ -218,6 +218,16 @@ namespace SkiResortMod.Settings
                     "While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 °C is the " +
                     "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTicketAutomatic)),
+                    "Automatic lift ticket price"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketAutomatic)),
+                    "A ski area with no price of its own asks ¢1 per point of attraction with everything open, at least ¢100. " +
+                    "Its season pass price follows the ticket. The hub's Finances view sets a price for one ski area. Turn this " +
+                    "off to set one default price for all others. Default on."
+                },
                 // "About 30% fewer at 100, 80% fewer at 200" = 1 - PriceFactor. 40 is SkiDayRules' price edge at a worth of 1
                 // (HubRulesTests H17 holds them). The gate (Welcome Sign working, an open run) and the household with no money are in the hub's ticket notes.
                 {

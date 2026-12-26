@@ -1956,6 +1956,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the ticket price from the Options." },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price" },
+                { "SkiResort.Hub.MONEY_USE_DEFAULT[AutoTicket]", "Use the automatic ticket price" },
+                { "SkiResort.Hub.MONEY_TICKET_NAME", "Ticket" },
+                { "SkiResort.Hub.MONEY_TICKET_NAME[Auto]", "Automatic ticket" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price" },
                 { "SkiResort.Hub.MONEY_LESSON_LINE[Off]", "Lessons off" },
@@ -2723,10 +2726,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[SoFar]", "{RATE} per month at today's staff and budget. {SHARE} of the month so far. An estimate: it moves with staff and lodges." },
                 { "SkiResort.Hub.MONEY_TICKETS_PRICE", "Lift ticket price now: {PRICE}" },
                 // The price line (PRICE = the slider price, WORD = a GUESTS_WORD).
-                { "SkiResort.Hub.MONEY_PRICE_LINE", "Ticket {PRICE} · {WORD}" },
-                { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
-                { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season" },   // summer without a tram: nothing sells rides
-                { "SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow" },
+                { "SkiResort.Hub.MONEY_PRICE_LINE", "{NAME} {PRICE} · {WORD}" },   // {NAME} = MONEY_TICKET_NAME, [Auto] while the area follows its attraction
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Auto]", "The automatic price is the attraction with everything open, at least {MIN}." },
+                { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "{NAME} {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
+                { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "{NAME} {PRICE} · off-season" },   // summer without a tram: nothing sells rides
+                { "SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "{NAME} {PRICE} · waiting for snow" },
                 { "SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE} · {WORD}" },
                 { "SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}." },
                 // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).

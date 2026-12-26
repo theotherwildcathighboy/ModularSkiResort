@@ -592,6 +592,8 @@ Appended fields and bindings by contract:
 - 170 (resort stars): new binding `resortStars`, one row `{ sign, stars, needs }` per ski area with a score. `needs` is what the next star needs, rows of
   `StarNeed` `{ kind, now, goal, months, monthsNeeded, done }`, none at five stars. `kind` is `StarNeedKind`. `ResortLive` has `bonusStars` in place of
   `bonusLiftLines` and `bonusTierPoints`. `SeasonWatchMonth` ends with `rides`.
+  `CityStats.ticketAuto` = the Options `LiftTicketAutomatic`. While it is on, `ticketPrice` is not in use and `areaTicket` has the price.
+  `setTicketPrice` turns the switch off, and on with a price below 0.
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

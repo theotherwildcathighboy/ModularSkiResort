@@ -59,7 +59,8 @@ namespace SkiResortMod
         /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier; automatic when he never changed it), once
         /// (SeasonPassPriceMigrated).
         /// the cold tourism on / off option becomes the threshold slider (on = -30, off = -10), once (ColdThresholdMigrated).
-        /// A lodge spend the player had set gets the default's raise, once (SkiMoneyRules.LodgeSpendFromOldScale, LodgeSpendMigrated).</summary>
+        /// A lodge spend the player had set gets the default's raise, once (SkiMoneyRules.LodgeSpendFromOldScale, LodgeSpendMigrated).
+        /// A default ticket the player had set stays: the automatic ticket starts only at the untouched default, once (LiftTicketMigrated).</summary>
         private static void MigrateSettings()
         {
             try
@@ -95,6 +96,13 @@ namespace SkiResortMod
                     Settings.LodgeSpendMigrated = true;
                     Settings.ApplyAndSave();
                     Log.Info($"Options: lodge spend per guest {was} moved to {Settings.LodgeSpendPerGuest} (default {SkiMoneyRules.LodgeSpendDefault}, 0 = off)");
+                }
+                if (!Settings.LiftTicketMigrated)
+                {
+                    Settings.LiftTicketAutomatic = SkiMoneyRules.AutoTicketFromOld(Settings.LiftTicketPrice);
+                    Settings.LiftTicketMigrated = true;
+                    Settings.ApplyAndSave();
+                    Log.Info($"Options: default lift ticket {(Settings.LiftTicketAutomatic ? "is automatic now" : $"stays at {Settings.LiftTicketPrice}, set by the player")}");
                 }
             }
             catch (Exception e)

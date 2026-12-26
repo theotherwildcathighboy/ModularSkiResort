@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
         {
             bool has = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
-            int optTicket = ReadPrice(), optPass = ReadPassPrice();
+            int optTicket = DefaultTicketOf(sign), optPass = ReadPassPrice();
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
             AreaWorth worth = WorthOf(sign, SkiPassPlanRules.TicketOf(has, c.m_Flags, c.m_TicketPrice, optTicket), ps);
             int early = SkiPassPlanRules.DefaultEarly(optPass, worth.SeasonTicket);
@@ -280,7 +280,7 @@ namespace SkiResortMod.Systems
             SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
             bool has = EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
-            int optTicket = ReadPrice(), optPass = ReadPassPrice();
+            int optTicket = DefaultTicketOf(sign), optPass = ReadPassPrice();
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
             AreaWorth worth = WorthOf(sign, SkiPassPlanRules.TicketOf(has, c.m_Flags, c.m_TicketPrice, optTicket), ps);
             SkiPassPlanRules.Resolved r = SkiPassPlanRules.Resolve(has, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
@@ -296,7 +296,7 @@ namespace SkiResortMod.Systems
                     break;
                 case AreaEdit.TicketDefault:
                     c.m_Flags = (byte)(c.m_Flags & ~SkiPassPlanRules.FlagOwnTicket);
-                    what = $"lift ticket {r.Ticket} -> the Options default {optTicket}";
+                    what = $"lift ticket {r.Ticket} -> the default, {(ReadAutomatic() ? "automatic" : "Options")} {optTicket}";
                     break;
                 case AreaEdit.PassEarly:
                 case AreaEdit.PassRise:

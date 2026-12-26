@@ -212,6 +212,7 @@ shape CityStats.seasonFirstMonth : number
 shape CityStats.snowGating : boolean
 shape CityStats.snowVisualsOff : boolean
 shape CityStats.snowmakingMarginC : number
+shape CityStats.ticketAuto : boolean
 shape CityStats.ticketPrice : number
 shape CityStats.tourismBonusCapPct : number
 shape CityStats.tourismBonusPct : number

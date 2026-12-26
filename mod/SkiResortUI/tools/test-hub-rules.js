@@ -4851,6 +4851,10 @@ function run(srcDir) {
       [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, []), ST.seasonCardOf(null, 2027, [])], [0, null, -1, false, null, null]);
     const rep = (season, over) => ({ sign: A, season, over, months: 5, net: 0, findings: [], noPower: [], watch: [] });
     const next = Object.assign({}, area, { tourists: area.tourists.slice(0, 15).map((v, i) => (i === 14 ? 30 : v)), firstMonthKey: first });
+    const moneyRules = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiMoneyRules.cs"), "utf8"), moneyView = fs.readFileSync(path.join(__dirname, "..", "src/hub/MoneyView.tsx"), "utf8");
+    eq("T-ticket.1 the lowest automatic ticket is the C# default; the line names it only while the area follows its attraction and the slider rests",
+      [R.TICKET_AUTO_MIN, moneyView.includes("t(auto && !own && now === price ? HUB_LOC.moneyTicketNameAuto : HUB_LOC.moneyTicketName)"), moneyView.includes("own={!!l && l.ticketOwn} auto={city.ticketAuto}")],
+      [Number(moneyRules.match(/TicketPriceDefault = (\d+);/)[1]), true, true]);
     eq("T-star.5 the card waits from the end of the season to the first guest of the next one, also after the season year turned",
       [ST.cardSeason(area, rep(2027, 2027)), ST.cardSeason(area, rep(2027, 2026)), ST.cardSeason(Object.assign({}, area, { tourists: area.tourists.map((v, i) => (i < 12 ? v : 0)) }), rep(2027, 2026)), ST.cardSeason(next, rep(2027, 2026)), ST.cardSeason(area, null), ST.cardSeason(null, rep(2027, 2027))],
       [{ season: 2027, guests: 600 }, null, { season: 2026, guests: 500 }, null, null, null]);
