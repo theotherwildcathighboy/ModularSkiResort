@@ -50,7 +50,7 @@ The custody rules (the custody section of the pipeline doc) hold here without ex
 - Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats`. MoveJob picks the frame of the
   squat from the turn, the speed and the level (`SkiPoseRules.md`), and `SkiRiderComposeSystem` writes it. The pole grips follow the
   hands of that frame. Boarders get the relabeled glide clip (relabeled in `SetUpPrefab`, once per load).
-- With `SkiPoseRules.Posture` off, and with a bridge override, the still frame comes back: frame 42 of 357, knees 58 deg, hands at the
+- With `SkiPoseRules.Posture` off, and with a bridge override, a skier on its run holds one frame. It is frame 42 of 357: knees 58 deg, hands at the
   hips. `RiderGearRules.StanceVariant` moves it one frame either way, and the grips follow `StanceHand`.
 - The relabel and its restore write the label fields only (`SkiStance.WithLabel`, `ClipLabelRules`). They never write `m_InfoIndex`,
   the renderer's slot of the loaded clip. A restore of the whole element writes a stale -1 over a loaded clip (`AnimatedSystem:1490`).

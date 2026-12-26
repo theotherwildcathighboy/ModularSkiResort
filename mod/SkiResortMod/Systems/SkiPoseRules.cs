@@ -21,6 +21,9 @@ namespace SkiResortMod.Systems
         /// <summary>Off switch: false = every skier holds the one still frame of before (RiderGearRules.SquatPinT).</summary>
         public static readonly bool Posture = true;
 
+        /// <summary>That still frame, by StanceVariant.</summary>
+        public static float StillFrame(int variant) => 41.1f + variant;
+
         /// <summary>The clips a skier can show in place of its squat (SkierLook.Clip).</summary>
         public const byte ClipNone = 0, ClipIdle = 1, ClipSit = 2, ClipCheer = 3;
 

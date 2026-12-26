@@ -1,14 +1,4 @@
-// The skiers' bodies on a run (SkiPoseRules). Where-tags `pose/SP-n`.
-// - SP-1  whole runs of 400 skiers through the real line and pose: the knees go down in every turn and up between two, more with the level,
-//         lower when fast, inside the part of the clip with both feet planted, and never faster than a person bends them.
-// - SP-2  the lean always points to the middle of the turn, at every level and speed.
-// - SP-3  the poles: at every frame the grips are in the hands and the tips keep their margin over the snow, on slopes and rolls.
-// - SP-4  the hands' table has no step; the boarders' clip time runs and stays inside the loop.
-// - SP-5  a stop at the side of the trail: no jump in the clip's time, the blend or the hands from the last turn to the next one; Idle plays
-//         only while it has all of the body.
-//         A cheer: the same, and the arms come down before the skier goes on.
-// - SP-6  a fall: the same, and the second clip changes only while it has no weight; the crouch never uses the frames where the feet leave the
-//         skis; it always gets up before it goes on; the poles lie flat on the snow. How often: rarer on an easy trail than on a hard one.
+// The skiers' bodies on a run (SkiPoseRules) and at a stop (SkiStopRules). Where-tags `pose/SP-n`; what each pins stands at its method.
 
 using System;
 using System.Collections.Generic;
@@ -34,6 +24,8 @@ namespace LiftBatch
             Falls();
         }
 
+        // SP-6: a fall: no jump, and the second clip changes only while it has no weight; the crouch never uses the frames where the feet leave the
+        // skis; it always gets up before it goes on; the poles lie flat on the snow. How often: rarer on an easy trail than on a hard one.
         private static void Falls()
         {
             const float dt = 1f / 60f;
@@ -85,6 +77,8 @@ namespace LiftBatch
             Report.Add($"a fall: the clip at most {mostT:F2} times its speed, the blend {mostW:F1} a second; on its feet after {longest:F1} s at most");
         }
 
+        // SP-5: a stop at the side of the trail: no jump in the clip's time, the blend or the hands from the last turn to the next one; Idle plays
+        // only while it has all of the body. A cheer: the same, and the arms come down before the skier goes on.
         private static void Stands()
         {
             const float dt = 1f / 60f;
@@ -153,6 +147,9 @@ namespace LiftBatch
             return UniformSpine.Of(ref source);
         }
 
+        // SP-1: whole runs of 400 skiers through the real line and pose: the knees go down in every turn and up between two, more with the level,
+        // lower when fast, inside the part of the clip with both feet planted, and never faster than a person bends them.
+        // SP-2: the lean always points to the middle of the turn, at every level and speed.
         private static void Runs()
         {
             var most = new float[4];
@@ -203,6 +200,7 @@ namespace LiftBatch
             Report.Add($"knees: frames {least[0]:F1}-{most[0]:F1} (green) to {least[3]:F1}-{most[3]:F1} (double black) of the squat, at most {fastest:F0} frames a second");
         }
 
+        // SP-3: at every frame the grips are in the hands and the tips keep their margin over the snow, on slopes and rolls.
         private static void Poles()
         {
             // the still stance of before had its lower tip up to 0.11 m under the plane at the steepest roll on flat ground
@@ -233,6 +231,7 @@ namespace LiftBatch
             Report.Add($"poles: grips within {worstGrip * 1000f:F1} mm of the hands, the lowest tip {math.min(worstTip, low):F3} m over the snow");
         }
 
+        // SP-4: the hands' table has no step; the boarders' clip time runs and stays inside the loop.
         private static void Tables()
         {
             float3 was = SkiPoseRules.Hand(30f);

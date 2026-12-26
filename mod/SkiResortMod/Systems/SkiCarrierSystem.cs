@@ -157,7 +157,7 @@ namespace SkiResortMod.Systems
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
             public bool BoardFlip;
-            public bool Posture;       // the body works (SkiPoseRules); false = one held frame
+            public bool Posture;       // the body works (SkiStance.Working); false = one held frame
             public float ClockS;       // movement seconds this load
             // the boot walk's carry (body frame): skis, a regular board, a goofy board
             public float3 SkisCarry, BoardCarry;
@@ -274,9 +274,12 @@ namespace SkiResortMod.Systems
                 if (Posture)
                 {
                     float own = SkiPoseRules.Own(c.Body.Index, c.Body.Version);
-                    float frame = SkiPoseRules.Frame(p.SpeedMps, SkiPoseRules.Turn(c.Line, c.Path, c.S), c.Line.Tier, own);
-                    c.Look = new SkierLook { T = board == SkiCarrierRules.BoardNone ? frame / SkiPoseRules.Fps : SkiPoseRules.BoardTime(ClockS, own) };
-                    tilt = SkiPoseRules.TiltRad(p.SpeedMps, tilt);
+                    bool works = SkiPoseRules.Posture;   // off: the still frame, but a stop still has its own body
+                    float frame = works ? SkiPoseRules.Frame(p.SpeedMps, SkiPoseRules.Turn(c.Line, c.Path, c.S), c.Line.Tier, own)
+                                        : SkiPoseRules.StillFrame(RiderGearRules.StanceVariant(c.Body.Index, c.Body.Version));
+                    c.Look = new SkierLook { T = board == SkiCarrierRules.BoardNone ? frame / SkiPoseRules.Fps : works ? SkiPoseRules.BoardTime(ClockS, own) : 0f };
+                    if (works)
+                        tilt = SkiPoseRules.TiltRad(p.SpeedMps, tilt);
                     if (fall)
                         c.Look = SkiPoseRules.Fall(c.Rest.At, c.S, frame, stoodS, LeaveS(c) - ClockS, own, out hand, out lie);
                     else if (rests && board == SkiCarrierRules.BoardNone)

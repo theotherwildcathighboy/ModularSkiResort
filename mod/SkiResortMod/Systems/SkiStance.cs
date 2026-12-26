@@ -100,9 +100,9 @@ namespace SkiResortMod.Systems
             return (ActivityType)Activity;
         }
 
-        /// <summary>The bodies work (SkiPoseRules): every value is the production one. A bridge override of the held frame or the blend, or the
-        /// off switch, brings the still frame back.</summary>
-        internal static bool Working => SkiPoseRules.Posture && On && PinT == SquatT0 && MixW == SquatMixW && BoardPinT == BoardT0 && BoardMixW == BoardMixW0 &&
+        /// <summary>The bodies work (SkiPoseRules): every value is the production one. A bridge override of the held frame or the blend brings the
+        /// still frame back.</summary>
+        internal static bool Working => On && PinT == SquatT0 && MixW == SquatMixW && BoardPinT == BoardT0 && BoardMixW == BoardMixW0 &&
                                         Activity == (byte)ActivityType.Squats;
 
         internal static bool Pinning => On && (PinT >= 0f || MixW > 0f || BoardPinT >= 0f || BoardMixW > 0f);

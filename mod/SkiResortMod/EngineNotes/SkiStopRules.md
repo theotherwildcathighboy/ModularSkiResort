@@ -48,12 +48,19 @@ closer than the bindings.
 
 ## Falls
 
-Now and then a skier falls at such a place and gets up again. Nobody is hurt, and nothing else in the city hears of it. How often per
-trail: 1 in 150 on a trail below its level, 1 in 40 at its level, 1 in 12 on a harder one. A fall takes a free place for itself, so all
+Now and then a skier falls at such a place and gets up again. Nobody is hurt, and nothing else in the city hears of it.
+
+How often per trail:
+
+- a trail below its level: 1 in 150
+- a trail at its level: 1 in 40
+- a harder trail: 1 in 12
+
+A fall takes a free place for itself. So all
 rules above hold: no lift ramp, no halfpipe, no road, no line of others. A party stops beside the one who fell and goes on with it.
 
-The skier brakes with 5 m/s2 and goes down over the last 5 m. It ends with the skis across the slope and the hill on its left, because
-`Ground_SitDown` puts the left hand on the ground and no clip can be mirrored. The body lies 38 deg toward the hill, the skis edge
+The skier brakes with 5 m/s2 and goes down over the last 5 m. It ends with the skis across the slope and the hill on its left.
+`Ground_SitDown` puts the left hand on the ground, and no clip can be mirrored. The body lies 38 deg toward the hill, the skis edge
 15 deg. The clip gives only frames 0 to 19: from frame 20 on the feet leave the skis. It sits 2.6 to 4 s and gets up with the clip played
 backward. The poles lie flat on the downhill side (`RiderGearRules.LyingPoles`).
 
@@ -65,7 +72,7 @@ Half of the groups of two or more cheer in the last 4 s of their stop. A party a
 with `Mood_Celebration`, frames 28 to 44, twice down and up, while the poles stand in the snow. The second clip of a blend changes only at
 weight 0, so Idle fades first. The skiers of a group cheer one after another, because each leaves 0.7 s after the last.
 
-The game has no clip that waves, and the arms cannot move alone. A cheer at the end of a trail would need a halt at the lift line, so there
+The game has no clip that waves, and the arms cannot move alone. A cheer at the end of a trail would need a stop at the lift line, so there
 is none. A boarder stands by and does not cheer.
 
 ## Traffic and cost

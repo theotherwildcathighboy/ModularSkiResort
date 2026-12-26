@@ -291,7 +291,7 @@ type Game.Net.LaneConnection struct 57a8e08db4 burst:r:SkiLodgeParkingSystem m_S
 type Game.Net.LaneConnectionSystem class f9cbb1555f
 type Game.Net.LaneObject struct a939e531c6 burst:r:SkiLodgeParkingSystem m_LaneObject:Entity m_CurvePosition:float2
 type Game.Net.LaneSystem class e6b55be89d
-type Game.Net.Layer enum c1b20ca837 Road=1 PowerlineLow=2 PowerlineHigh=4 WaterPipe=8 SewagePipe=16 StormwaterPipe=32 TrainTrack=64 Pathway=128 Waterway=256 Taxiway=512 TramTrack=1024 SubwayTrack=2048 Fence=4096 MarkerPathway=8192 MarkerTaxiway=16384 PublicTransportRoad=32768 LaneEditor=65536 ResourceLine=131072 NetFence=262144 None=0 All=uint.MaxValue
+type Game.Net.Layer enum c1b20ca837 burst:r:SkiGroomerSystem Road=1 PowerlineLow=2 PowerlineHigh=4 WaterPipe=8 SewagePipe=16 StormwaterPipe=32 TrainTrack=64 Pathway=128 Waterway=256 Taxiway=512 TramTrack=1024 SubwayTrack=2048 Fence=4096 MarkerPathway=8192 MarkerTaxiway=16384 PublicTransportRoad=32768 LaneEditor=65536 ResourceLine=131072 NetFence=262144 None=0 All=uint.MaxValue
 type Game.Net.Marker struct b059276ae4
 type Game.Net.NetUtils class 1c84d72904
 type Game.Net.Node struct 03ee534cde burst:r:SkiCarrierSystem m_Position:float3 m_Rotation:quaternion
