@@ -159,15 +159,31 @@ Notes...
 - The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
 - A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
+- A lift base station at a road now takes its power from the road, like a house. It needs a low-voltage wire only away from a road. In a saved city, a station with a wire keeps it, and a station at a road without a wire starts to run.
+- The tooltip of a lift without power now says what is missing: power in its road, enough power from its wire, or any road or wire.
 - A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
+- You can now build a whole lift in one go: click the bottom, click the top, press Enter. The lift tool places both stations and the line. If a part cannot be built, nothing is, and the city keeps its money.
+- The lift tool now shows the whole lift while you move the mouse to its second end: stations, towers, rise, skiers per hour, price and what is wrong.
+- The lift tool now says so when a lift would stand outside the city limits.
+- Single base and top stations are now behind the Parts tile of the Lifts family.
+- Snow now builds up on the roofs of your lift stations, lodges and other resort buildings. It follows the snow on the ground beside each building and melts with it. Until now the roofs stayed bare unless it was freezing and snowing in the city.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 - A line at the cursor now says what the Ski Bus Depot is for while you place it.
 - A new trail that starts at the end of a built trail no longer bends that trail. To move the end, hold Alt and drag it.
+- When you draw several trails at once, only the ones you cannot build turn red.
 - The tooltip of the trail tool never has more than five lines.
 
 **Hub:**
+- The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
+- The list "Worth a look" names each problem and what it costs you. You can hide a hint, but not a problem.
+- In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
+- A new ski area in a city that already had skiers shows what is missing too.
+- Ctrl+Shift+J opens and closes the hub. You can set another key in the options.
+- The Attraction view now opens from the Attraction row of the Overview.
+- The list of ski areas now shows how each one is doing, with its guests and its net this month.
+- While you draw a trail or a lift, the hub shrinks to a small card, so you can see the mountain. For a trail, the card shows the difficulty, the price, the length and the slope from the side. The button "Full panel" brings the whole hub back.
 - Each ski season has a page now: the year as a chart, its totals against the season before, the best month, and how much of the lift hours the lifts were open.
 - The season page names up to three things to improve after the last season, for example months that cost more than they earned or a lift without snow.
 - The row "Ski season" in the Finances view and above the History charts opens the page. The block "This season so far" moved there.

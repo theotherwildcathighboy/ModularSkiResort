@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub glyph. The Parts tile of the lifts: a lower and an upper station, apart. Drawn as a mask (the build strip), so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M2 14.5l4.5-3.5 4.5 3.5V21H2z M13 6.5L17.5 3 22 6.5V13h-9z" fill="rgb(240,251,255)"/>
+</svg>

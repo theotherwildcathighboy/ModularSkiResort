@@ -529,7 +529,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftBuildAids)),
                     "A guide line and the distance show while you place a station. A selected lift shows its planned towers. A ring " +
-                    "marks where a base station takes power. The bulldozer warns what a click removes. Default on."
+                    "marks where a base station takes a wire, orange while neither a wire nor a road feeds it. The bulldozer warns what a click removes. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTowerPlanner)),
@@ -688,6 +688,17 @@ namespace SkiResortMod.Settings
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
+                // The hub
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleHubBinding)),
+                    "Hub: toggle"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleHubBinding)),
+                    "Opens or closes the hub. Works with the Ski Resort button hidden too. Default Ctrl+Shift+J."
+                },
+                { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleHub), "Toggle the hub" },
+                { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleHub), "Ski Resort hub" },
                 // The trail tool
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),

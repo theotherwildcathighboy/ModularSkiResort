@@ -93,7 +93,7 @@
     return v;
   }
   function get(name) { const b = bindings.get(key("skiResort", name)); return b ? b.value : undefined; }
-  function set(name, value) { if (name === "infoviewPanel") { setInfoviewPanel(value); return; } if (name === "selectedPanel") { setSelectedPanel(value); return; } bindValue("skiResort", name, value).update(value); }
+  function set(name, value) { if (name === "infoviewPanel") { setInfoviewPanel(value); return; } if (name === "selectedPanel") { setSelectedPanel(value); return; } if (name === "lightingState" || name === "simulationPaused") { window["cs2/bindings"].time[name + "$"].update(value); return; } bindValue("skiResort", name, value).update(value); }
   function sameEntity(a, b) { return (a ? a.index : 0) === (b ? b.index : 0) && (a ? a.version : 0) === (b ? b.version : 0); }
   function showArea(id) {
     const g = get("trailMap");
@@ -356,6 +356,8 @@
     game: { activeGameScreen$: bindLocalValue(0), activeGamePanel$: bindLocalValue(null), blockingPanelActive$: bindLocalValue(false) },
     toolbar: { selectedAssetMenu$: bindLocalValue({ index: 0, version: 0 }) },
     infoview: { infoviews$: bindLocalValue([]) },
+    // the scenario keys `lightingState` (LightingState: 2 = day) and `simulationPaused`
+    time: { lightingState$: bindLocalValue(2), simulationPaused$: bindLocalValue(false) },
   };
   // A stand-in for the game's Disaster Control panel, in the game's own markup and classes (index.js ActiveInfoviewPanel, InfoviewMenu), so
   // index.css gives it its real place, width and height. The scenario key `infoviewPanel`: null, or { menu: the info view menu is open,

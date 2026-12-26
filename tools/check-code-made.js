@@ -104,6 +104,14 @@ function derive(sys) {
     out.push({ name: constString(av, 'CarrierName'), type: 'TransformPrefab', maker: 'AvalancheCloudAsset.cs', saved: false });
     out.push({ name: constString(av, 'RumbleEffectName'), type: 'EffectPrefab', maker: 'AvalancheCloudAsset.cs', saved: false });
     out.push({ name: constString(av, 'RumbleCarrierName'), type: 'TransformPrefab', maker: 'AvalancheCloudAsset.cs', saved: false });
+
+    // the lift sounds: one EffectPrefab per row of LiftSoundRules.Table, named prefix + kind
+    const ls = rd('LiftSoundAsset.cs');
+    need(/CreateInstance<EffectPrefab>\(\)/.test(ls) && /prefab\.name = PrefabName\(def\.Kind\)/.test(ls) && /PrefabName\(LiftSoundKind kind\) => PrefabPrefix \+ kind;/.test(ls) && /AddPrefab\(/.test(ls), 'LiftSoundAsset makes one EffectPrefab per kind, named prefix + kind');
+    const soundKinds = [...rd('LiftSoundRules.cs').matchAll(/new LiftSoundDef \{ Kind = LiftSoundKind\.(\w+)/g)].map((m) => m[1]);
+    need(soundKinds.length > 0, 'LiftSoundRules.Table lists its kinds');
+    for (const k of soundKinds)
+        out.push({ name: constString(ls, 'PrefabPrefix') + k, type: 'EffectPrefab', maker: 'LiftSoundAsset.cs', saved: false });
     return out;
 }
 
@@ -160,14 +168,14 @@ function selfTest() {
     fs.mkdirSync(sys, { recursive: true });
     const put = (f, s) => fs.writeFileSync(path.join(sys, f), s);
     const real = (f) => fs.readFileSync(path.join(SYS, f), 'utf8');
-    for (const f of ['SkiSkierCarrier.cs', 'LiftLineIconAsset.cs', 'SkiChirpRules.cs', 'SkiChirpCatalog.cs', 'AvalancheCloudAsset.cs']) put(f, real(f));
+    for (const f of ['SkiSkierCarrier.cs', 'LiftLineIconAsset.cs', 'SkiChirpRules.cs', 'SkiChirpCatalog.cs', 'AvalancheCloudAsset.cs', 'LiftSoundAsset.cs', 'LiftSoundRules.cs']) put(f, real(f));
     const base = derive(sys);
     t('derives the real source', base.length >= 24 && base.some((e) => e.name === 'SkiSkierCarrierA') && base.some((e) => e.name === 'SkiLiftLineNeeded'));
     t('22 chirp-family names (20 kinds + 2 accounts)', base.filter((e) => e.maker === 'SkiChirpCatalog.cs').length === 22);
     t('chirp types follow AccountOf', base.find((e) => e.name === 'SkiChirpLocalUp').type === 'ChirpPrefab' && base.find((e) => e.name === 'SkiChirpSeasonOpen').type === 'ServiceChirpPrefab');
     const saved = base.filter((e) => e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));
     const unsaved = base.filter((e) => !e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));
-    const files = ['AvalancheCloudAsset.cs', 'LiftLineIconAsset.cs', 'SkiChirpCatalog.cs', 'SkiSkierCarrier.cs'];
+    const files = ['AvalancheCloudAsset.cs', 'LiftLineIconAsset.cs', 'LiftSoundAsset.cs', 'SkiChirpCatalog.cs', 'SkiSkierCarrier.cs'];
     t('a matching list passes', compare(base, saved, unsaved, files).code === 0);
     // rename a chirp prefix: every pinned chirp is gone, and new names appear
     put('SkiChirpRules.cs', real('SkiChirpRules.cs').replace('ChirpPrefix = "SkiChirp"', 'ChirpPrefix = "SkiTweet"'));

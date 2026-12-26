@@ -27,8 +27,8 @@ namespace SkiResortMod.Systems
     internal sealed class TrailMapLiveImage
     {
         /// <summary>The image names in the URL path (unique: the bridge's live:// spike answers names containing "SkiResortTrailMap"; no name
-        /// contains another). A painted picture's name is PanoramaName and its number.</summary>
-        public const string Name = "SkiResortRelief", PanoramaName = "SkiResortPanorama";
+        /// contains another). A painted picture's name is PanoramaName, or MountainName, and its number.</summary>
+        public const string Name = "SkiResortRelief", PanoramaName = "SkiResortPanorama", MountainName = "SkiResortMountain";
 
         /// <summary>The URLs the map's &lt;img&gt; shows (bindings.ts TrailMapState.relief, .pano): a lowercase host, the name as the path.</summary>
         public const string Url = "live://skiresort/" + Name;

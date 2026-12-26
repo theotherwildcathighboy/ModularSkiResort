@@ -1,5 +1,5 @@
 a01-start-card-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a01-start-card-1080 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a01-start-card-1080 | control | h-btn.segButton "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a01-start-card-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
@@ -17,14 +17,15 @@ a01-start-card-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a01-start-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a01-start-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a01-start-card-1080 | font | 12 | buildLeadText buildStatusLine.buildLineNormal buildTileLabel famLabel mergeTierFee pickerLabel
-a01-start-card-1080 | font | 14 | h-btn.actionButton.startButton.fitText infoLabel infoValue startNum startText
+a01-start-card-1080 | font | 14 | h-btn.segButton infoLabel infoValue
 a01-start-card-1080 | font | 16 | busCardTitle h-btn.actionButton.mergeAction.fitText plainTitle
 a01-start-card-1080 | font | 22 | h-panel-close
-a01-start-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-btn.actionButton.startButton.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel startText
-a01-start-card-1080 | color | rgb(75, 195, 241) | busCardTitle plainTitle startNum
+a01-start-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel
+a01-start-card-1080 | color | rgb(255, 255, 255) | h-btn.segButton
+a01-start-card-1080 | color | rgb(75, 195, 241) | busCardTitle plainTitle
 a01-start-card-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel mergeTierFee pickerLabel
 a01-start-card-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a01-start-card-2160 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a01-start-card-2160 | control | h-btn.segButton "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a01-start-card-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
@@ -42,11 +43,12 @@ a01-start-card-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" |
 a01-start-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a01-start-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a01-start-card-2160 | font | 12 | buildLeadText buildStatusLine.buildLineNormal buildTileLabel famLabel mergeTierFee pickerLabel
-a01-start-card-2160 | font | 14 | h-btn.actionButton.startButton.fitText infoLabel infoValue startNum startText
+a01-start-card-2160 | font | 14 | h-btn.segButton infoLabel infoValue
 a01-start-card-2160 | font | 16 | busCardTitle h-btn.actionButton.mergeAction.fitText plainTitle
 a01-start-card-2160 | font | 22 | h-panel-close
-a01-start-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-btn.actionButton.startButton.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel startText
-a01-start-card-2160 | color | rgb(75, 195, 241) | busCardTitle plainTitle startNum
+a01-start-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel
+a01-start-card-2160 | color | rgb(255, 255, 255) | h-btn.segButton
+a01-start-card-2160 | color | rgb(75, 195, 241) | busCardTitle plainTitle
 a01-start-card-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel mergeTierFee pickerLabel
 a02-not-connected-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a02-not-connected-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
@@ -2665,7 +2667,7 @@ a22-trail-map-panorama-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText c
 a23-skier-card-1080 | control | skierCardPlace "Meadow Quad" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a23-skier-card-1080 | control | skierCardPlace "Long Meadow" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a23-skier-card-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a23-skier-card-1080 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a23-skier-card-1080 | control | h-btn.segButton "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a23-skier-card-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a23-skier-card-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a23-skier-card-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
@@ -2678,16 +2680,17 @@ a23-skier-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12;
 a23-skier-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a23-skier-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a23-skier-card-1080 | font | 12 | buildLeadText buildStatusLine.buildLineNormal buildTileLabel famLabel
-a23-skier-card-1080 | font | 14 | h-btn.actionButton.startButton.fitText infoLabel infoValue infoValueName startNum startText
+a23-skier-card-1080 | font | 14 | h-btn.segButton infoLabel infoValue infoValueName
 a23-skier-card-1080 | font | 16 | div plainTitle
 a23-skier-card-1080 | font | 22 | h-panel-close
-a23-skier-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-btn.actionButton.startButton.fitText h-panel-close infoLabel infoValue startText
-a23-skier-card-1080 | color | rgb(75, 195, 241) | infoValueName plainTitle startNum
+a23-skier-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-panel-close infoLabel infoValue
+a23-skier-card-1080 | color | rgb(255, 255, 255) | h-btn.segButton
+a23-skier-card-1080 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a23-skier-card-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel
 a23-skier-card-2160 | control | skierCardPlace "Meadow Quad" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a23-skier-card-2160 | control | skierCardPlace "Long Meadow" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a23-skier-card-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a23-skier-card-2160 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a23-skier-card-2160 | control | h-btn.segButton "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a23-skier-card-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a23-skier-card-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a23-skier-card-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
@@ -2700,16 +2703,17 @@ a23-skier-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12;
 a23-skier-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a23-skier-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a23-skier-card-2160 | font | 12 | buildLeadText buildStatusLine.buildLineNormal buildTileLabel famLabel
-a23-skier-card-2160 | font | 14 | h-btn.actionButton.startButton.fitText infoLabel infoValue infoValueName startNum startText
+a23-skier-card-2160 | font | 14 | h-btn.segButton infoLabel infoValue infoValueName
 a23-skier-card-2160 | font | 16 | div plainTitle
 a23-skier-card-2160 | font | 22 | h-panel-close
-a23-skier-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-btn.actionButton.startButton.fitText h-panel-close infoLabel infoValue startText
-a23-skier-card-2160 | color | rgb(75, 195, 241) | infoValueName plainTitle startNum
+a23-skier-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-panel-close infoLabel infoValue
+a23-skier-card-2160 | color | rgb(255, 255, 255) | h-btn.segButton
+a23-skier-card-2160 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a23-skier-card-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel
 a24-skier-card-fs150-1080 | control | skierCardPlace "Meadow Quad" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a24-skier-card-fs150-1080 | control | skierCardPlace "Long Meadow" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a24-skier-card-fs150-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a24-skier-card-fs150-1080 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=39; pad=6 12 6 12; font=28.7; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a24-skier-card-fs150-1080 | control | h-btn.segButton "Place Welcome Sign" | h=39; pad=6 12 6 12; font=28.7; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a24-skier-card-fs150-1080 | control | buildTile "Trail" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a24-skier-card-fs150-1080 | control | buildTile "Trees" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a24-skier-card-fs150-1080 | control | buildTile "Planner" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
@@ -2724,15 +2728,16 @@ a24-skier-card-fs150-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; fo
 a24-skier-card-fs150-1080 | font | 21.4 | buildStatusLine.buildLineNormal
 a24-skier-card-fs150-1080 | font | 22 | h-panel-close
 a24-skier-card-fs150-1080 | font | 24.9 | buildLeadText buildTileLabel famLabel
-a24-skier-card-fs150-1080 | font | 28.7 | h-btn.actionButton.startButton.fitText infoLabel infoValue infoValueName startNum startText
+a24-skier-card-fs150-1080 | font | 28.7 | h-btn.segButton infoLabel infoValue infoValueName
 a24-skier-card-fs150-1080 | font | 30.4 | div plainTitle
-a24-skier-card-fs150-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-btn.actionButton.startButton.fitText h-panel-close infoLabel infoValue startText
-a24-skier-card-fs150-1080 | color | rgb(75, 195, 241) | infoValueName plainTitle startNum
+a24-skier-card-fs150-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-panel-close infoLabel infoValue
+a24-skier-card-fs150-1080 | color | rgb(255, 255, 255) | h-btn.segButton
+a24-skier-card-fs150-1080 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a24-skier-card-fs150-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel
 a24-skier-card-fs150-2160 | control | skierCardPlace "Meadow Quad" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a24-skier-card-fs150-2160 | control | skierCardPlace "Long Meadow" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a24-skier-card-fs150-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a24-skier-card-fs150-2160 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=39; pad=6 12 6 12; font=28.7; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a24-skier-card-fs150-2160 | control | h-btn.segButton "Place Welcome Sign" | h=39; pad=6 12 6 12; font=28.7; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a24-skier-card-fs150-2160 | control | buildTile "Trail" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a24-skier-card-fs150-2160 | control | buildTile "Trees" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a24-skier-card-fs150-2160 | control | buildTile "Planner" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
@@ -2747,8 +2752,9 @@ a24-skier-card-fs150-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; fo
 a24-skier-card-fs150-2160 | font | 21.7 | buildStatusLine.buildLineNormal
 a24-skier-card-fs150-2160 | font | 22 | h-panel-close
 a24-skier-card-fs150-2160 | font | 24.9 | buildLeadText buildTileLabel famLabel
-a24-skier-card-fs150-2160 | font | 28.7 | h-btn.actionButton.startButton.fitText infoLabel infoValue infoValueName startNum startText
+a24-skier-card-fs150-2160 | font | 28.7 | h-btn.segButton infoLabel infoValue infoValueName
 a24-skier-card-fs150-2160 | font | 30.4 | div plainTitle
-a24-skier-card-fs150-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-btn.actionButton.startButton.fitText h-panel-close infoLabel infoValue startText
-a24-skier-card-fs150-2160 | color | rgb(75, 195, 241) | infoValueName plainTitle startNum
+a24-skier-card-fs150-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNormal buildTileLabel div famLabel h-panel-close infoLabel infoValue
+a24-skier-card-fs150-2160 | color | rgb(255, 255, 255) | h-btn.segButton
+a24-skier-card-fs150-2160 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a24-skier-card-fs150-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel

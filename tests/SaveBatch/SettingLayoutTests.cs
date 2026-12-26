@@ -24,7 +24,7 @@ namespace SaveBatch
 
         private static readonly (string Name, int Key)[] Keys =
         {
-            ("MapStyle", 1), ("LessonPrice", 2), ("SeasonOpenMonth", 3), ("SeasonCloseMonth", 4), ("NoticesClosed", 5), ("OperationsLastFreeKey", 6), ("Stars", 7),
+            ("MapStyle", 1), ("LessonPrice", 2), ("SeasonOpenMonth", 3), ("SeasonCloseMonth", 4), ("NoticesClosed", 5), ("OperationsLastFreeKey", 6), ("Stars", 8),   // 7 = AvalancheMorning
         };
 
         public static void Run(Func<bool, string, string, bool> check, string root)
@@ -89,6 +89,7 @@ namespace SaveBatch
                 check(keys.TryGetValue(name, out int k) && k == key, "SL-ST4", "the key " + name + " is gone or no longer " + key + ": saved values would change their meaning");
             check(keys.Values.All(k => k > 0) && keys.Values.Distinct().Count() == keys.Count, "SL-ST4", "two settings share a key, or a key is not above 0");
             check(SkiSetting.NoticeOperationsGrace == 1, "SL-ST4", "the bit of the closed operations notice moved");
+            check(SkiSetting.NoticeOpeningGuide == 2, "SL-ST4", "the bit of the opening guide moved");
             Program.Info("SL-ST Setting v1 = 9 B a row, " + keys.Count + " keys");
         }
 

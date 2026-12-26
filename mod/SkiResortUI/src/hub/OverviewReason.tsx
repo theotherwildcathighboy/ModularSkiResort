@@ -2,16 +2,16 @@
  * src/hub/OverviewReason.tsx - the Overview's line under the status: why the ski area is as it is. It stands in the place of the problems
  * band, because the page lists every problem itself (WorthALook.tsx). The first that fits: what the first ski day still costs, the worst
  * fault (`fault`, from StatusBlock.tsx), what the off-season saves, that no trail is open, the temperature at the top and the last ride of the day.
- * Panel file (gate R11): subscribes build$, history$.
+ * Panel file (gate R11): subscribes build$, history$, guide$.
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { build$, history$ } from "../bindings";
+import { build$, guide$, history$ } from "../bindings";
 import type { LiftRow, ResortLive, ResortRow } from "../bindings";
 import type { Translate } from "../l10n";
-import { closedSeasonLine, todayLastRide, todaySummer } from "./hubRules";
+import { todayLastRide } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { everRan, firstCost, stepsMissing } from "./overviewRules";
+import { firstCost, offSeasonNow, stepsMissing, stepsShown } from "./overviewRules";
 import { LocText, numArg, useTwelveHour } from "./parts";
 import { clockText } from "./trailMapRules";
 
@@ -21,13 +21,14 @@ export function OverviewReason({ row, l, fault, lifts, t }: {
   const twelve = useTwelveHour();
   const build = useValue(build$);
   const history = useValue(history$);
-  if (stepsMissing(row) && !everRan(history, row.sign)) {
-    const cost = firstCost(row, build);
+  const guide = useValue(guide$);
+  if (stepsMissing(row, lifts) && stepsShown(guide, row, lifts, history)) {
+    const cost = firstCost(row, lifts, build);
     return cost > 0 ? <LocText entry={HUB_FMT.ovFirstCost} args={{ MONEY: numArg(Math.round(cost), Unit.Money) }} /> : fault;
   }
   if (fault) return fault;
   if (!l || l.runsOpen < 0) return null;
-  if (todaySummer(l) && closedSeasonLine(l, false) !== "snow") return <>{t(HUB_LOC.ovSummer)}</>;
+  if (offSeasonNow(l)) return <>{t(HUB_LOC.ovSummer)}</>;
   const noTrail = l.runsOpen === 0 && row.runs > 0;
   if (noTrail) return l.topTempKnown ? <LocText entry={HUB_FMT.ovNoTrail} args={{ TEMP: numArg(l.topTempC, Unit.Temperature, false, false) }} /> : <>{t(HUB_LOC.seasonHoursNoTrail)}</>;
   const TIME = clockText(todayLastRide(lifts), twelve);

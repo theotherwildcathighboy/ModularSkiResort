@@ -243,10 +243,11 @@ function PassesMonthRow({ l, city, samples, t }: { l: ResortLive | null; city: C
   );
 }
 
-/** The Season pass fold's last rows: the passes in force (the number of the fold's heading) and what this season's sales paid, the part households bought at home (the hourly sale), the pass holders skiing. */
+/** The Season pass fold's last rows: the valid passes (the number of the fold's heading) with what this season's sales paid, the part of them
+ *  sold before the season, and the pass holders who came this month. */
 function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: string; samples: NumberSamples; t: Translate }): JSX.Element {
   const sold = l ? l.passesSoldSeason : -1, held = l ? l.passesInForce : -1;
-  const paid = l && !(sold === 0 && held > 0) ? l.passIncomeSeason : -1;   // the sales are counted since the load: none of them is not "0 paid"
+  const paid = l && !(sold === 0 && held > 0) ? l.passIncomeSeason : -1;   // valid passes without a counted sale (a city whose month was not saved): what they paid is not known, not 0
   const holders = l ? l.passHoldersThisMonth : -1;
   return (
     <>

@@ -32,6 +32,7 @@ namespace SkiResortMod.Settings
     [SettingsUIKeyboardAction(ActToggleQuickRuns)]
     [SettingsUIKeyboardAction(ActToggleSlopeOverlay)]
     [SettingsUIKeyboardAction(ActToggleTrailTool)]
+    [SettingsUIKeyboardAction(ActToggleHub)]
     public sealed class SkiResortSettings : ModSetting
     {
         public const string TabGeneral = "General";
@@ -69,6 +70,7 @@ namespace SkiResortMod.Settings
         public const string ActToggleQuickRuns = "ToggleQuickRunsTool";
         public const string ActToggleSlopeOverlay = "ToggleSlopeOverlay";
         public const string ActToggleTrailTool = "ToggleTrailTool";
+        public const string ActToggleHub = "ToggleHub";
 
         public const int DefaultAttractivenessScaleK = 4;
         public const int DefaultBackcountryValuePercent = 40;
@@ -563,6 +565,12 @@ namespace SkiResortMod.Settings
 
         // Key bindings must stay public get+set ProxyBinding (ModSetting.cs:32-34). Defaults come from the attribute via the base
         // constructor: never assign these in SetDefaults.
+
+        /// <summary>Opens or closes the hub (HubHotkeySystem polls the key in a loaded city). Default Ctrl+Shift+J: J is the one letter that neither
+        /// the game nor an audited mod binds in any modifier family (EngineNotes/SkiResortSettings.md, Default chords).</summary>
+        [SettingsUIKeyboardBinding(BindingKeyboard.J, ActToggleHub, ctrl: true, shift: true)]
+        [SettingsUISection(TabSupport, GroupKeybindings)]
+        public ProxyBinding ToggleHubBinding { get; set; }
 
         /// <summary>Opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
         /// Default Ctrl+Shift+T. Checked against every vanilla binding (1.7.0f1

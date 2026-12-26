@@ -128,10 +128,10 @@ namespace PanoramaBatch
         /// <summary>PanoramaPlan's stages over w: single steps on this thread, each row pass on <paramref name="threads"/> threads (row i
         /// on thread i % n), up to stage <paramref name="stop"/> (a picture dropped there). Returns the ms per stage.</summary>
         public static double[] Paint(ref HWork w, float az, int width, int height, int threads, out PanoramaState st, bool release = false,
-            List<Dictionary<string, long>> held = null, int stop = int.MaxValue)
+            List<Dictionary<string, long>> held = null, int stop = int.MaxValue, float bottom = 0f)
         {
             var ms = new double[PanoramaPlan.Kind.Length];
-            st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, AzDeg = az, Width = width, Height = height };
+            st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, AzDeg = az, Width = width, Height = height, Bottom = bottom };
             for (int s = 0; s < PanoramaPlan.Kind.Length; s++)
             {
                 var sw = Stopwatch.StartNew();

@@ -198,6 +198,7 @@
       if (o.r - o.l > 1 && o.b - o.t > 1 && s.visibility !== "hidden" && s.opacity !== "0") items.push(o);
     };
     for (const e of qa("*", p)) {
+      if (e.closest(`${cls("mtStage")}, ${cls("mtEdge")}`)) continue;   // the painted mountain lies under the status block's words (T-mountain.14)
       const texts = Array.from(e.childNodes).filter((n) => n.nodeType === 3 && n.nodeValue.trim());
       for (const n of texts) { const range = document.createRange(); range.selectNodeContents(n); add(e, range.getBoundingClientRect(), n.nodeValue.trim(), true); }
       if (texts.length || e.textContent.trim() || (e.tagName !== "BUTTON" && e.children.length) || (e.tagName !== "svg" && e.closest("svg"))) continue;
@@ -341,6 +342,12 @@
     const b = q(cls("cardSwitch"));
     if (b && !!q(cls("panelCard")) !== want) { b.click(); await settle(); }
   }
+  /** The cut texts of the panel as it stands. A line may cut a name the player chose. */
+  function cutNow(name) {
+    const out = { clipped: {} };
+    clippedText(name, out);
+    return Object.values(out.clipped).filter((c) => !c.playerName || c.kind !== "cut").map((c) => `${c.cls}: ${c.text}`);
+  }
   /** The small card: it fits, it is much lower than the panel, and neither the families nor the dock move when it opens or closes. */
   async function toolCardPass(opts) {
     const fails = [], done = [];
@@ -351,9 +358,8 @@
       const shown = () => qa(":scope > div", panel()).reduce((a, e) => a + e.getBoundingClientRect().height, 0);
       const say = (what) => fails.push(`${name} fs ${fs}: ${what}`);
       if (!q(cls("panelCard"))) { say("no card"); continue; }
-      const m = measure(), small = shown(), place = at(), cut = [];
+      const m = measure(), small = shown(), place = at(), cut = cutNow(name);
       if (m.overPx > 0 && !/planner/.test(name)) say(`over by ${m.overPx} px`);
-      clippedText(name, cut);
       if (cut.length) say("cut text " + JSON.stringify(cut.slice(0, 3)));
       await cardOf(false);
       if (q(cls("panelCard"))) say("the switch does not open the panel");
@@ -366,11 +372,51 @@
     }
     return { fails, done };
   }
+  /** Edit of a built trail or of its park: the full panel stays with the trail's own rows, on every page, and there is no switch to the card.
+   *  The next new trail has the card again. */
+  async function editPass(opts) {
+    const fails = [], done = [], name = "Edit, trail and its park, long name";
+    const act = (text, nth) => qa("button", panel()).filter((b) => b.textContent.trim() === text)[nth || 0];
+    for (const fs of opts.scales || [1, 1.5]) for (const what of ["trail", "park"]) {
+      const say = (s) => fails.push(`edit ${what} fs ${fs}: ${s}`);
+      setScale(fs);
+      await applyScenario("Card, trail not started");   // the choice of the player is the card
+      if (!q(cls("panelCard"))) say("no card before");
+      await applyScenario(name);
+      qa(cls("tile"), panel())[1].click(); await settle();
+      const rowNow = () => qa(cls("runRow"), panel()).find((e) => /Kaiserschmarrn/.test(e.textContent));
+      const fly = rowNow() && q('button[class*="runFly"]', rowNow());
+      if (!fly) { say("no trail row"); continue; }
+      fly.click(); await settle();
+      const edit = act("Edit", what === "park" ? 1 : 0);
+      if (!edit) { say("no Edit button"); continue; }
+      edit.click(); await settle();
+      const full = (at) => {
+        if (!H().get("drawRun").active) say(`${at}: the tool is not on`);
+        if (q(cls("panelCard")) || q(cls("toolCard")) || !q(cls("viewSlot"), panel()).getClientRects().length) say(`${at}: the card stands in the place of the panel`);
+        if (q(cls("cardSwitch"))) say(`${at}: a switch to the card`);
+      };
+      full("after Edit");
+      if (!act("Edit")) say("the trail's own rows are gone");
+      const cut = cutNow(name);
+      if (cut.length) say("cut text " + JSON.stringify(cut.slice(0, 3)));
+      qa(cls("tile"), panel())[0].click(); await settle();
+      full("another page");
+      // the tool ends on that page, then a new trail starts
+      const draw = H().get("drawRun");
+      H().set("drawRun", Object.assign({}, draw, { active: false, park: false })); await settle();
+      H().set("drawRun", Object.assign({}, draw, { active: true, park: false })); await settle();
+      if (!q(cls("panelCard"))) say("no card for the next trail");
+      H().set("drawRun", Object.assign({}, draw, { active: false, park: false })); await settle();
+      done.push(`${what} fs ${fs}`);
+    }
+    return { fails, done };
+  }
   /** The motion: with the option on every page ends in the same place as with it off; the numbers count once from what the hub showed last;
    *  the slot, the row and the other rows stand still meanwhile; opening and closing make one sound each. */
   async function motionPass() {
     const fails = [], done = [], say = (what) => fails.push(what);
-    const places = () => qa("*", panel()).filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2).join(","); }).join(" ");
+    const places = () => qa("*", panel()).filter((e) => e.offsetParent && !e.closest(cls("mtStage"))).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2).join(","); }).join(" ");
     const still = async (on, view) => {
       H().set("hubMotion", on);
       await applyScenario("Overview, winter day");
@@ -1725,7 +1771,7 @@
   }
 
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Guide, (the sign stands|a lift without power|all built, no snow|the first skier)|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**
@@ -1846,5 +1892,5 @@
     }
   }
 
-  window.SkiLayout = { run, cardPass, toolCardPass, motionPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
+  window.SkiLayout = { run, cardPass, toolCardPass, editPass, motionPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();

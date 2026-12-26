@@ -32,6 +32,7 @@ binding drawRun : DrawRun
 binding follow : number
 binding glade : GladeState
 binding gradeScheme : number
+binding guide : OpeningGuide
 binding hiddenHints : readonly HiddenHintsArea[]
 binding history : readonly HistoryArea[]
 binding hubMotion : boolean
@@ -46,6 +47,8 @@ binding lodgeSeats : readonly LodgeSeatRow[]
 binding mergeCard : MergeCardState
 binding mergeOverlay : MergeOverlayState
 binding mergedLodges : readonly MergedLodgeRow[]
+binding mountain : MountainState
+binding mountainMoves : readonly boolean[]
 binding operations : OperationsState
 binding pisteMap : boolean
 binding problems : readonly ProblemRow[]
@@ -304,6 +307,7 @@ shape KeyHints.build : string
 shape KeyHints.glade : string
 shape KeyHints.gladeDensity : string
 shape KeyHints.gladeTarget : string
+shape KeyHints.hub : string
 shape KeyHints.liftLine : string
 shape KeyHints.planner : string
 shape KeyHints.slope : string
@@ -416,6 +420,16 @@ shape MergedLodgeRow.name : string
 shape MergedLodgeRow.sign : Entity
 shape MergedLodgeRow.state : number
 shape MergedLodgeRow.tier : number
+shape MountainLift.entity : Entity
+shape MountainLift.pts : number[]
+shape MountainLift.top : Entity
+shape MountainState.lifts : MountainLift[]
+shape MountainState.lodges : number[]
+shape MountainState.sign : Entity
+shape MountainState.state : number
+shape MountainState.url : string
+shape OpeningGuide.lift : Entity
+shape OpeningGuide.steps : boolean
 shape OperationsArea.airC : number
 shape OperationsArea.canBuyGuns : boolean
 shape OperationsArea.costing : readonly Entity[]
@@ -1032,6 +1046,8 @@ shape ToolFacts.grades : readonly number[]
 shape ToolFacts.ground : readonly number[]
 shape ToolFacts.heightM : number
 shape ToolFacts.lengthM : number
+shape ToolFacts.perHour : number
+shape ToolFacts.pieces : number
 shape ToolFacts.towers : number
 shape ToolFacts.why : string
 shape TrailMapArea.id : number

@@ -190,6 +190,7 @@ const PANEL_BINDINGS = new Set([
   "hubMotion$",   // the option "Animations in the hub"
   "resortStars$",   // the resort stars and what the next one needs
   "hiddenHints$",   // the hints the player hid on the Overview
+  "mountain$", "mountainMoves$",   // the Overview's painted mountain: C# paints it only while the UI observes it
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
 /**
@@ -214,8 +215,7 @@ const PANEL_FILES = new Set([
   "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
   "hub/Operations.tsx",
   "hub/ToolCard.tsx",   // the small card while a tool runs
-  "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/SeasonNet.tsx", "hub/ResortStars.tsx",   // the first page
-  "hub/SeasonCard.tsx",
+  "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/SeasonNet.tsx", "hub/Mountain.tsx", "hub/ResortStars.tsx", "hub/SeasonCard.tsx",   // the first page
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");

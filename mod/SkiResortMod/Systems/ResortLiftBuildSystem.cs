@@ -201,13 +201,14 @@ namespace SkiResortMod.Systems
                 SayNotice("Off");
                 return "refused: the lift build is not armed (not in a game, or disabled after an error)";
             }
+            string startRefusal = LiftActRules.StartRefusal(ActRuns, plannerBusy);
             switch (action)
             {
                 case "buildAll":
-                    if (plannerBusy)
+                    if (startRefusal != null)
                     {
-                        SayNotice("RunsBusy");
-                        return PlannerBusy;
+                        SayNotice(startRefusal);
+                        return ActRuns ? ActBusy : PlannerBusy;
                     }
                     if (m_Sheet.BuildAllKeys().Count == 0)
                     {
@@ -221,10 +222,10 @@ namespace SkiResortMod.Systems
                     }
                     return "queued";
                 case "build":
-                    if (plannerBusy)
+                    if (startRefusal != null)
                     {
-                        SayNotice("RunsBusy");
-                        return PlannerBusy;
+                        SayNotice(startRefusal);
+                        return ActRuns ? ActBusy : PlannerBusy;
                     }
                     if (!BuildOne(key, "hub"))
                     {
@@ -268,6 +269,7 @@ namespace SkiResortMod.Systems
         private void Fail(Exception e, string where)
         {
             m_Disabled = true;
+            AbortAct(e, where);
             m_Error.Fail(nameof(ResortLiftBuildSystem), $" in {where} — the planner's lift build is disabled until the next game load. " +
                                                         "Please report this stack", e);
         }

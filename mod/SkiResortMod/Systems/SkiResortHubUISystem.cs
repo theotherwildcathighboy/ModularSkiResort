@@ -931,6 +931,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_JoinRefused = new ValueBinding<HubJoinRefused>(Group, "joinRefused", default));
             AddBinding(m_DrawRunBinding = new ValueBinding<HubDrawRun>(Group, "drawRun",
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // the Run tile's option row (.DrawRun.cs)
+            AddBinding(m_GuideBinding = new ValueBinding<HubGuide>(Group, "guide", default));   // the opening guide, panel binding, no Demand (.Guide.cs)
             AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // panel binding, no Demand (.KeyHints.cs)
             AddBinding(m_Merged);         // panel binding (the Overview fold), no Demand
             AddBinding(m_MergeCard = new ValueBinding<HubMergeCardState>(Group, "mergeCard", default));   // always observed, like busCard
@@ -982,6 +983,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
             AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
+            AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
+            AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
@@ -1319,6 +1322,8 @@ namespace SkiResortMod.Systems
         }
 
         private void OnToggleHub() => Trigger("toggleHub", new Request { Kind = RequestKind.ToggleHub });
+        /// <summary>The hub's key (HubHotkeySystem).</summary>
+        internal void ToggleByKey() => Trigger("toggleHub (key)", new Request { Kind = RequestKind.ToggleHub });
 
         private void OnSetHubOpen(bool open) =>
             Trigger("setHubOpen", new Request { Kind = RequestKind.SetHubOpen, Bool = open });
@@ -2760,6 +2765,8 @@ namespace SkiResortMod.Systems
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
                 case "resortStars": return m_StarsBinding;
+                case "mountain": return m_MountainBinding;
+                case "mountainMoves": return m_MountainMovesBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
                 default: return null;
             }
@@ -3000,11 +3007,12 @@ namespace SkiResortMod.Systems
         private int ActiveItemIndex()
         {
             ToolBaseSystem tool = m_ToolSystem.activeTool;
-            if (tool == null || tool == m_DefaultTool)
+            LiftTypeDef building = LiftBuildSys()?.ActType;   // a lift the player confirmed: other tools place its stations
+            if (building == null && (tool == null || tool == m_DefaultTool))
                 return -1;
-            if (m_LiftLineTool != null && tool == m_LiftLineTool)   // The lift tool lights its type's line tile
+            if (building != null || (m_LiftLineTool != null && tool == m_LiftLineTool))   // The lift tool lights its type's line tile
             {
-                LiftTypeDef t = m_LiftLineTool.PresetType;
+                LiftTypeDef t = building ?? m_LiftLineTool.PresetType;
                 for (int i = 0; t != null && i < ItemCount; i++)
                     if (IsLineItem(i) && Items[i].LiftTypeId == t.Id)
                         return i;
@@ -3525,10 +3533,12 @@ namespace SkiResortMod.Systems
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
             PushStars();        // the resort stars, while observed
+            PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushToolFacts();    // the small card's numbers, while observed
             PushKeyHints();     // the player's keys for the dock's status line, while observed
+            PushGuide();        // the opening guide, while observed
             PushSignTool();     // the Signs dock, while observed
 
             if (cityActive)
@@ -5520,6 +5530,7 @@ namespace SkiResortMod.Systems
                 sb.Append(" no station carries an ElectricityConsumer");
             sb.Append('\n');
             // The station LV icon state and the mountain jobs on the signs.
+            World.GetExistingSystemManaged<PowerBridgeSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvIconSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvMarkerSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LiftLineIconSystem>()?.AppendDump(sb);
