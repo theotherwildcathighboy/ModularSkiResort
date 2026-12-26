@@ -50,7 +50,7 @@ export function problemWorth(band: BandRow, attraction: number, lifts: readonly 
   const p = band.row;
   if (attraction >= 0 && gainShown(p.ifFixed, attraction)) return { kind: "attraction", value: p.ifFixed - attraction };
   switch (p.code) {
-    case PROBLEM.LiftNoRiders: case PROBLEM.LiftNoPower: case PROBLEM.LiftUnfinished: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftChairsStopped: {
+    case PROBLEM.LiftOut: case PROBLEM.LiftNoRiders: case PROBLEM.LiftNoPower: case PROBLEM.LiftUnfinished: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftChairsStopped: {
       const cost = liftsCost(band, lifts);
       return cost > 0 ? { kind: "month", value: -cost } : null;
     }
@@ -162,13 +162,14 @@ export function areasTotal(signs: readonly ResortRow[], live: readonly ResortLiv
   return { guests, net };
 }
 
-/** The worst fault of each other ski area (kind 0 rows), in the areas' order. */
+/** The worst fault of each other ski area (kind 0 rows), in the areas' order. SkiingOff is the same in every area: the shown one says it. */
 export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonly ProblemRow[], lifts: readonly LiftRow[], live: readonly ResortLive[],
   shown: ResortRow | null): Array<{ area: ResortRow; problem: ProblemRow }> {
   const out: Array<{ area: ResortRow; problem: ProblemRow }> = [];
+  const own = shown && shown.kind === 0 ? problems.filter((p) => p.code !== PROBLEM.SkiingOff) : problems;
   for (const area of resorts) {
     if (area.kind !== 0 || (shown && sameEntity(area.sign, shown.sign))) continue;
-    const worst = areaFault(area, problems, liftsOf(lifts, area.sign), liveOf(live, area.sign), null);
+    const worst = areaFault(area, own, liftsOf(lifts, area.sign), liveOf(live, area.sign), null);
     if (worst) out.push({ area, problem: worst.row });
   }
   return out;

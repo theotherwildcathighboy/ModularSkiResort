@@ -164,6 +164,14 @@ export const HUB_LOC = {
   problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or a trail that ends there. Closed, it costs a tenth."],
   // the long-line row's tip: the fact (the same figure the rider rows show), then the one lever that the pace test confirms (PaceSimTests PD-6)
   problemTipLiftLongLine: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity."],
+  // C# HubProblemCode SkiingOff (detail = SKIING_OFF) and LiftOut
+  problemSkiingOffForNow: ["SkiResort.Hub.PROBLEM[SkiingOffForNow]", "Skiing is off. It starts again in a few hours"],
+  problemSkiingOff: ["SkiResort.Hub.PROBLEM[SkiingOff]", "Skiing is off until you load the city again"],
+  problemTrailsOffForNow: ["SkiResort.Hub.PROBLEM[TrailsOffForNow]", "Nobody skis down. This starts again in a few hours"],
+  problemTrailsOff: ["SkiResort.Hub.PROBLEM[TrailsOff]", "Nobody skis down until you load the city again"],
+  problemTipSkiingOff: ["SkiResort.Hub.PROBLEM_TIP[SkiingOff]", "The mod had an error, so all skiers went home."],
+  problemTipTrailsOff: ["SkiResort.Hub.PROBLEM_TIP[TrailsOff]", "The mod had an error, so guests go home from the top of the lifts."],
+  problemTipLiftOut: ["SkiResort.Hub.PROBLEM_TIP[LiftOut]", "The mod had an error at this lift. The other lifts still take guests."],
   problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it."],
   problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each."],
   problemTipRunsRating: ["SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating."],
@@ -859,6 +867,8 @@ export const HUB_LOC = {
   lookChairs: ["SkiResort.Hub.LOOK[Chairs]", "It still scores but carries nobody."],
   lookRiders: ["SkiResort.Hub.LOOK[Riders]", "It costs its full upkeep and carries nobody."],
   lookLine: ["SkiResort.Hub.LOOK[Line]", "The wait is longer than 15 minutes."],
+  lookSkiingOff: ["SkiResort.Hub.LOOK[SkiingOff]", "Guests visit only the lodges."],
+  lookTrailsOff: ["SkiResort.Hub.LOOK[TrailsOff]", "Guests only ride up and then go home."],
   lookEfficiency: ["SkiResort.Hub.LOOK[Efficiency]", "It lowers the attraction of the whole ski area."],
   lookNoLodge: ["SkiResort.Hub.LOOK[NoLodge]", "Without a lodge the attraction is 0."],
   lookSummit: ["SkiResort.Hub.LOOK[Summit]", "They score less until a lift or a trail reaches them."],
@@ -1437,6 +1447,7 @@ export const HUB_FMT = {
   problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders"],
   /* C# HubProblemCode LiftLongLine: {N} = detail, the people in line */
   problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line"],
+  problemLiftOut: ["SkiResort.Hub.PROBLEM[LiftOut]", "{NAME}: no guests until you load the city again"],
   joinWhyTooSteep: ["SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback."],
   trailJoinEndTop: ["SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}."],
   trailJoinEndBottom: ["SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Bottom ends short of {NAME}."],

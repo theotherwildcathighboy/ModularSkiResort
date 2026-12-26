@@ -1466,7 +1466,9 @@ function run(srcDir) {
     // page 2690: the first page (OverviewPage, OverviewReason, WorthALook, SeasonNet). It reads as sentences: each fault and hint says what it costs, and
     // of the 30 such sentences at most three stand on the page at once.
     // build 3645 -> 3960: the small card while a tool runs: its switch and what is wrong with the drawn trail or lift line (one line shows).
-    const HUB_TEXT_BUDGET = { page: 2690, overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
+    // page 2690 -> 2760, overview 19790 -> 20200: skiing that an error stopped, for everybody or on the trails, for some hours or until the next load, and a
+    // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
+    const HUB_TEXT_BUDGET = { page: 2760, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
     const VIEW_FILES = {
       page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
@@ -4512,6 +4514,25 @@ function run(srcDir) {
           text.includes('"{NAME}: {N} in line"'), text.includes('"To shorten the line, add a lift beside it."'),
           text.includes('"The line holds more skiers than a quarter of the lift\'s hourly capacity."')],
         [true, true, true, true, true]);
+    }
+    // The mod's own errors: every SkiingOff detail and LiftOut has a row, a tip and a cost line, and the click goes to the lift or nowhere
+    {
+      const off = [1, 2, 3, 4].map((detail) => P(A, BIND.PROBLEM.SkiingOff, detail <= 2 ? 3 : 2, { detail })), out = P(A, BIND.PROBLEM.LiftOut, 2);
+      eq("T-off.1 codes 40 SkiingOff and 41 LiftOut: the C# values, one variant per detail, no click and the lift, warning glyphs",
+        [/SkiingOff = (\d+),/.exec(hubRulesCs)?.[1], /LiftOut = (\d+),/.exec(hubRulesCs)?.[1], BIND.PROBLEM.SkiingOff, BIND.PROBLEM.LiftOut, off.map(R.problemVariant), R.problemVariant(out),
+          off.map(R.problemClick), R.problemClick(out), [...off, out].every((p) => R.problemIcon(p).tone === "warn")],
+        ["40", "41", 40, 41, ["skiingOffForNow", "skiingOff", "trailsOffForNow", "trailsOff"], "liftOut", [null, null, null, null], "lift", true]);
+      const status = read(path.join("hub", "StatusBlock.tsx")), looks = read(path.join("hub", "WorthALook.tsx")), tips = status.slice(status.indexOf("function problemTip("));
+      const variants = [...off.map(R.problemVariant), "liftOut"];
+      eq("T-off.2 each of them has its row text, its tip and its cost line in the Overview",
+        [variants.filter((v) => !status.includes(`case "${v}": return`)), variants.filter((v) => !tips.includes(`case "${v}":`)), variants.filter((v) => !looks.includes(`\n  ${v}: HUB_LOC.`))], [[], [], []]);
+      const text = read(path.join("hub", "hubText.ts")), keys = ["PROBLEM[SkiingOffForNow]", "PROBLEM[SkiingOff]", "PROBLEM[TrailsOffForNow]", "PROBLEM[TrailsOff]", "PROBLEM[LiftOut]", "PROBLEM_TIP[SkiingOff]", "PROBLEM_TIP[TrailsOff]", "PROBLEM_TIP[LiftOut]"];
+      const lines = keys.map((k) => { const at = text.indexOf(`["SkiResort.Hub.${k}", "`); return at < 0 ? k + " is missing" : text.slice(at, text.indexOf("],", at)); });
+      eq("T-off.3 their texts name no file, log or other word of the program", lines.filter((l) => /is missing|\blog\b|exception|custody|code/i.test(l)), []);
+      const area = (index) => ({ sign: { index, version: 1 }, kind: 0, name: "x", liftRows: 1, runs: 1, lodges: 1 }), all = [7, 8].map((index) => P({ index, version: 1 }, BIND.PROBLEM.SkiingOff, 3, { detail: 2 }));
+      eq("T-off.4 skiing is off in every area at once: the Overview says it once, the list of areas in each row",
+        [OV.otherAreaFaults([area(7), area(8)], all, [], [], area(7)).length, OV.otherAreaFaults([area(7), area(8)], all, [], [], null).length,
+          [7, 8].map((i) => OV.areaFault(area(i), all, [], null, null)?.row.code)], [0, 2, [40, 40]]);
     }
     // r143: the line levels are C#'s (LiftRiderRules): minutes of loading and floors in people, one pure rule on each side
     eq("T-r143.1 the line levels are C#'s: row 8 / 6 min, band 15 / 10 min of loading; floors 6 / 4 (row), 12 / 8 (band)",
