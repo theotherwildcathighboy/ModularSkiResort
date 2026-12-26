@@ -79,7 +79,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiDetachableHV]", "Detachable Quad Chairlift" },
                 { "Assets.DESCRIPTION[SkiDetachableHV]", "Four-seat chairs that detach from the rope in the stations." },
                 { "Assets.NAME[SkiGondolaHV]", "Gondola" },
-                { "Assets.DESCRIPTION[SkiGondolaHV]", "Eight-seat cabins on a long-span rope. Stops in summer, while no trail is open." },
+                { "Assets.DESCRIPTION[SkiGondolaHV]", "Eight-seat cabins on a long-span rope. With a mid station it also takes sightseers in summer." },
                 { "Assets.NAME[SkiTramHV]", "Aerial Tram" },
                 { "Assets.DESCRIPTION[SkiTramHV]", "Two large cabins shuttle between the base and top terminals. Keeps running in summer for sightseers." },
                 { "Assets.NAME[SkiDQBaseStationBuilding]", "Detachable Quad Chairlift: Base Station" },
@@ -1638,7 +1638,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms." },
                 { "SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms." },
-                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station." },
+                { "SkiResort.Hub.LIFT_MID_STATION", "Mid station" },
+                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift belongs to its base station's ski area." },
                 // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives." },
@@ -1648,6 +1649,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_CLOSE_TIP[Day]", "A lift closed for a full day also costs less at night, and adds no attraction." },
                 { "SkiResort.Hub.LIFT_COST_WHILE[Running]", "Upkeep, running" },
                 { "SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed and empty" },
+                { "SkiResort.Hub.LIFT_SUMMER", "Open in summer" },
+                { "SkiResort.Hub.LIFT_SUMMER[Tip]", "Both lifts carry sightseers, if a lodge is near a base station." },
+                { "SkiResort.Hub.LIFT_SUMMER[Cost]", "Upkeep in summer, both" },
                 { "SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing" },
                 { "SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed" },
                 { "SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding" },
@@ -1733,6 +1737,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Road]", "Its road has no power." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Wire]", "Its wire brings too little." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.None]", "It needs a road or a wire." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.LowerLift]", "The lower lift feeds it." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftSectionMissing]", "A section was removed or is being redrawn. Until the line is complete, the lift adds no points and pays a quarter of its upkeep." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet." },
                 { "SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet." },
@@ -2494,7 +2499,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_LINE_SNOW[Temp]", "Closed: waiting for snow · {TEMP} at the top" },
                 { "SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens in the morning." },
                 { "SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air." },
-                { "SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow." },
+                { "SkiResort.Hub.TODAY[WinterTram]", "Only sightseeing lifts are open. The trails wait for snow." },
                 { "SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day." },
                 { "SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. One game day stands for a whole month. A powder day brings more skiers." },
                 { "SkiResort.Hub.TODAY[Groomed]", "Groomed last night" },
@@ -2592,9 +2597,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today" },
                 { "SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended." },
                 { "SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}." },
-                { "SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}." },
+                { "SkiResort.Hub.TODAY_FMT[SummerTram]", "Only sightseeing lifts are open in summer. The ski season can open in {MONTH}." },
                 { "SkiResort.Hub.TODAY_FMT[Autumn]", "The ski season can open in {MONTH}." },
-                { "SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only trams are open, for sightseeing. The ski season can open in {MONTH}." },
+                { "SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only sightseeing lifts are open. The ski season can open in {MONTH}." },
                 { "SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power" },
                 { "SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} open again" },
                 { "SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow" },
@@ -2677,8 +2682,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_WORD[Limited]", "Limited" },
                 { "SkiResort.Hub.TODAY[RunsUntil]", "Lifts open until" },
                 { "SkiResort.Hub.CONVERT_CARD[MapRated]", "On the map: each old run shows as the trails it becomes, in its rating color. Violet: a bowl. Red: cannot convert." },
-                { "SkiResort.Hub.GUESTS_GROUP[TramRides]", "Tram rides today" },
-                { "SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's trams today. In summer the riders are sightseers: they ride up and back and do not ski." },
+                { "SkiResort.Hub.GUESTS_GROUP[TramRides]", "Lift rides today" },
+                { "SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's lifts today. In summer the riders are sightseers: they ride up and back and do not ski." },
                 { "SkiResort.Hub.TODAY_EVENT[SweepStartOne]", "Evening sweep under way: the open trail" },
                 { "SkiResort.Hub.TODAY_EVENT[StormEasing]", "{NAME} open again: storm easing" },
                 { "SkiResort.Hub.TODAY_EVENT[RidersReleased]", "{NAME}: {N} riders evacuated" },
@@ -2776,7 +2781,7 @@ namespace SkiResortMod
                 // The price line (PRICE = the slider price, WORD = a GUESTS_WORD).
                 { "SkiResort.Hub.MONEY_PRICE_LINE", "{NAME} {PRICE} · {WORD}" },   // {NAME} = MONEY_TICKET_NAME, [Auto] while the area follows its attraction
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Auto]", "The automatic price is the attraction with everything open, at least {MIN}." },
-                { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "{NAME} {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
+                { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "{NAME} {PRICE} · lift rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
                 { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "{NAME} {PRICE} · off-season" },   // summer without a tram: nothing sells rides
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "{NAME} {PRICE} · waiting for snow" },
                 { "SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE} · {WORD}" },
@@ -3258,6 +3263,9 @@ namespace SkiResortMod
                 { "SkiResort.PowerJoin.REFUSED", "A power line cannot connect to a ski lift." },
                 // RefusalTooltipSystem: a station snapped onto a lift line end facing away from it is refused (red preview).
                 { "SkiResort.StationFacing.REFUSED", "This station faces away from the lift line, so the line would run back through the building. Turn the station around." },
+                // RefusalTooltipSystem: a gondola station snaps front to front with another one (MidStationSnapSystem).
+                { "SkiResort.MidStation.SNAPPED", "Mid station: guests change gondolas here" },
+                { "SkiResort.MidStation.REFUSED", "Cannot build a mid station here: the hill behind it is too steep. End the lower gondola on flatter ground." },
 
                 // --- Lift line tool ----------------------------------------------------------------------------
                 // LiftLineTooltipSystem / LiftLineToolSystem through LocalizedString.Id(key, args); the log keeps the full detail. Every

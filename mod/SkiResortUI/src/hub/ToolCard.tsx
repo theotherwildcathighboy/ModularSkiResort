@@ -3,15 +3,15 @@
  * A trail: its difficulty sign, which turns over when the rating changes, the price, the length, the drop and the slope from the side in the
  * rating colors. Cat track and lift line: rows. The planner: its own rows. Every other tool has its facts in the dock.
  * Everything stands from the start with a dash, so the card keeps its height while the player draws.
- * Panel file (gate R11): subscribes toolFacts$, gradeScheme$, hubMotion$.
+ * Panel file (gate R11): subscribes toolFacts$, drawRun$, runs$, gradeScheme$, hubMotion$.
  * Engine notes: EngineNotes/HubPanel.tsx.md
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { gradeScheme$, hubMotion$, toolFacts$ } from "../bindings";
-import type { ToolFacts } from "../bindings";
+import { drawRun$, gradeScheme$, hubMotion$, runs$, sameEntity, toolFacts$ } from "../bindings";
+import type { RunRow, ToolFacts } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
 import { GLYPH_WARNING } from "./hubRules";
@@ -106,12 +106,37 @@ function CostLabel({ pieces, tracks }: { pieces: number; tracks?: boolean }): JS
   return tracks ? <LocText entry={HUB_FMT.toolCostTracks} args={{ N }} /> : <LocText entry={HUB_FMT.toolCostTrails} args={{ N }} />;
 }
 
+/** A trail the player clicked, until a new line is drawn: its name, rating, length and drop from the trail list. */
+function PickedCard({ row }: { row: RunRow }): JSX.Element {
+  const t = useT();
+  const scheme = useValue(gradeScheme$);
+  return (
+    <div className={styles.toolCard}>
+      <div className={styles.toolHead}>
+        <DifficultySign band={row.band} gradePct={row.gradePct} />
+        <div className={styles.lookText}>
+          <div className={styles.toolTitle}>{row.name}</div>
+          <div className={styles.lookDetail}>{row.band >= 0 ? t(bandEntry(row.band, scheme, row.gradePct)) : "–"}</div>
+        </div>
+      </div>
+      <div className={styles.toolFactRow}>
+        <CardFact label={t(HUB_LOC.colLength)}>{num(row.lengthM, Unit.Length)}</CardFact>
+        <CardFact label={t(HUB_LOC.colDrop)}>{num(row.dropM, Unit.Height)}</CardFact>
+      </div>
+    </div>
+  );
+}
+
 function TrailCard(): JSX.Element {
   const t = useT();
   const f = useValue(toolFacts$);
+  const draw = useValue(drawRun$);
+  const runs = useValue(runs$);
   const scheme = useValue(gradeScheme$);
   const units = useUnits();
   const rated = f.band >= 0;
+  const picked = f.lengthM < 0 && draw.pickedName !== "" ? runs.find((row) => sameEntity(row.entity, draw.picked)) : undefined;
+  if (picked) return <PickedCard row={picked} />;
   return (
     <div className={styles.toolCard}>
       <div className={styles.toolHead}>

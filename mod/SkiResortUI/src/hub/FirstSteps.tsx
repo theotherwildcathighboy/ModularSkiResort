@@ -33,6 +33,7 @@ function LiftWhy({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     if (p.detail === POWER_CAUSE.RoadDead) return <>{t(HUB_LOC.problemTipLiftNoPowerRoad)}</>;
     if (p.detail === POWER_CAUSE.WireDead) return <>{t(HUB_LOC.problemTipLiftNoPowerWire)}</>;
     if (p.detail === POWER_CAUSE.NoSupply) return <>{t(HUB_LOC.problemTipLiftNoPowerNone)}</>;
+    if (p.detail === POWER_CAUSE.LowerLift) return <>{t(HUB_LOC.problemTipLiftNoPowerLower)}</>;
   }
   return <ProblemText p={p} t={t} />;
 }

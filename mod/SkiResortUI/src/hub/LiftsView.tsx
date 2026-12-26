@@ -1,13 +1,14 @@
 /*
  * src/hub/LiftsView.tsx - the Lifts view: the shown area's lifts (LiftLine2 rows, LiftTable.tsx) and two always-shown totals.
  * React key = liftId (entity/top) plus "#n" for a repeat: two unfinished lines from one station are two census rows with one key.
+ * The lifts of a gondola with a mid station stand together (hubRules.liftGroups), with one line between them that says so.
  * One list, no pager: this view and the Runs view may scroll.
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$ (summer), lifts$, liftRiders$, problems$ (each lift's
  * geometry facts in its tooltip), skiDay$ (rides today pick the clock word) and liftLine$.
  * editLift$ remembers which lift's Edit opened the lift tool, so only that Edit is lit; the tool closing by any path clears it.
  * Engine notes: EngineNotes/LiftsView.tsx.md
  */
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
@@ -15,8 +16,8 @@ import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, 
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
-  liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
-  LIFTS_OPEN_MIN, seasonDone, skiDayOf, todaySummer,
+  liftFactsOf, liftGroups, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
+  LIFTS_OPEN_MIN, seasonDone, skiDayOf, summerPairCost, todaySummer,
 } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
@@ -145,8 +146,46 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     },
   } : null;
   const detail = !focusedRow || !edit ? null
-    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} />
+    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} pairCost={summerPairCost(focusedRow, lifts)} />
     : <LiftEditRow edit={edit} />;
+
+  const rowOf = ({ l, id, seen }: { l: LiftRow; id: string; seen: number }): JSX.Element => {
+    const line = (
+      <LiftLine2
+        key={seen === 0 ? id : `${id}#${seen}`}
+        row={l}
+        partner={partnerPlaced(l, lone)}
+        t={t}
+        words={words}
+        why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
+        opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}
+        feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
+        service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}
+        typeWords={typeWords}
+        summer={summer}
+        rodeToday={rode}
+        areaNight={areaNight}
+        seasonDone={done}
+        areaOpen={!!liveNow && !liveNow.summer}
+        unlitOpenMin={liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN}
+        lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}
+        facts={factsByName.get(l.name)}
+        focused={id === focusedId}
+        renaming={seen === 0 && id === renaming}
+        onPick={onPick}
+        onPen={onPen}
+        onRename={onRename}
+        onRenameClose={onRenameClose}
+      />
+    );
+    if (!detail || seen !== 0 || id !== focusedId) return line;
+    return (
+      <div key={id} className={styles.liftOpen}>
+        {line}
+        <div className={styles.liftDetail}>{detail}</div>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -155,45 +194,21 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
         <div className={styles.dimLine}>{t(HUB_LOC.liftsEmpty)}</div>
       ) : (
         <div ref={listRef} className={cx(styles.list, styles.listAll)}>
-          {lifts.map((l) => {
+          {liftGroups(lifts).map((group) => group.map((l) => {
             const id = liftId(l);
             const seen = keyCount.get(id) ?? 0;
             keyCount.set(id, seen + 1);
             return { l, id, seen };
-          }).map(({ l, id, seen }) => {
-            const line = (
-              <LiftLine2
-                key={seen === 0 ? id : `${id}#${seen}`}
-                row={l}
-                partner={partnerPlaced(l, lone)}
-                t={t}
-                words={words}
-                why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
-                opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}
-                feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
-                service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}
-                typeWords={typeWords}
-                summer={summer}
-                rodeToday={rode}
-                areaNight={areaNight}
-                seasonDone={done}
-                areaOpen={!!liveNow && !liveNow.summer}
-                unlitOpenMin={liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN}
-                lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}
-                facts={factsByName.get(l.name)}
-                focused={id === focusedId}
-                renaming={seen === 0 && id === renaming}
-                onPick={onPick}
-                onPen={onPen}
-                onRename={onRename}
-                onRenameClose={onRenameClose}
-              />
-            );
-            if (!detail || seen !== 0 || id !== focusedId) return line;
+          })).map((group) => {
+            if (group.length < 2) return rowOf(group[0]);
             return (
-              <div key={id} className={styles.liftOpen}>
-                {line}
-                <div className={styles.liftDetail}>{detail}</div>
+              <div key={`mid ${group[0].id}`} className={styles.liftPair}>
+                {group.map((r, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <div className={styles.liftPairMid}>{t(HUB_LOC.liftMidStation)}</div>}
+                    {rowOf(r)}
+                  </Fragment>
+                ))}
               </div>
             );
           })}

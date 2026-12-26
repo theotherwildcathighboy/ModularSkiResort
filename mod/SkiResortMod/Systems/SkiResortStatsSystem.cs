@@ -309,6 +309,12 @@ namespace SkiResortMod.Systems
         public bool LowSpan; public int LowFrom, LowTo, LowTenths; public Entity LowEdge;
         // The same for the LiftLongLine row: the lift's line held long (LiftRiderRules.LongLineStep) and the people in it.
         public bool LongLine; public int Line;
+        // The base station of the lift that ends at this lift's base station, front to front (MidStationSystem). Null = no mid station here.
+        public Entity Below;
+        // It runs for sightseers while its area is closed for the season (SkiLiftChargeSystem.LiftCharge.Sights).
+        public bool Sights;
+        // The lower lift of a mid station: 1 = the player has the pair open in summer, 0 = closed. -1 = every other lift.
+        public int Summer;
     }
 
     /// <summary>bindings.ts ProblemRow. Grouped by area in resorts order (ch5 §5.6).</summary>
@@ -480,6 +486,7 @@ namespace SkiResortMod.Systems
         private SkiSeasonSystem m_Seasons;          // each area's dates in force and its gun season
         private SkiSnowInjectionSystem m_Injection;
         private LiftCensusSystem m_Census;
+        private MidStationSystem m_Mid;
         private ChairPinSystem m_ChairPin;
         private NameSystem m_NameSystem;
         private CitySystem m_CitySystem;
@@ -866,6 +873,7 @@ namespace SkiResortMod.Systems
             m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
+            m_Mid = World.GetOrCreateSystemManaged<MidStationSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
@@ -2734,7 +2742,7 @@ namespace SkiResortMod.Systems
                 // carriers agree. Read before Carries.
                 int costMonth = -1, costRunning = -1, costClosed = -1;
                 bool reduced = false, billedClosed = false;
-                bool closed = false, seasonClosed = false, nightElsewhere = false;
+                bool closed = false, seasonClosed = false, nightElsewhere = false, sights = false;
                 if (m_LiftCharge.TryGetLift(id, topStation, out SkiLiftChargeSystem.LiftCharge lc))
                 {
                     costMonth = RoundToInt(lc.RatePerMonth);
@@ -2748,6 +2756,7 @@ namespace SkiResortMod.Systems
                     }
                     closed = lc.Closed;
                     nightElsewhere = lc.NightElsewhere;
+                    sights = lc.Sights;
                     seasonClosed = lc.SeasonClosed;   // its area is closed for the season (the summer tram included)
                 }
                 bool carries = LiftServedRule.Carries(complete, powered, closed);
@@ -2798,6 +2807,9 @@ namespace SkiResortMod.Systems
                 {
                     Entity = id,
                     Top = topStation,
+                    Below = baseStation != Entity.Null ? m_Mid.LowerBaseOf(baseStation) : Entity.Null,
+                    Sights = sights,
+                    Summer = m_Mid.UpperBaseOf(baseStation) == Entity.Null ? -1 : m_Mid.SummerOpen(baseStation) ? 1 : 0,
                     Sign = resort >= 0 ? m_SignEntities[resort] : Entity.Null,
                     State = state,
                     Sections = c.Sections,
@@ -4223,7 +4235,7 @@ namespace SkiResortMod.Systems
         {
             bool ruin = IsRuin(lift.Entity) || IsRuin(lift.Top);
             StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply, out bool stubRoad);
-            return StationLvRule.Cause(ruin, supply, stubRoad);
+            return StationLvRule.Cause(ruin, supply, stubRoad, MidStationSystem.IsFed(EntityManager, lift.Entity));
         }
 
         private bool IsRuin(Entity station) => EntityManager.Exists(station) && EntityManager.HasComponent<Game.Common.Destroyed>(station);
@@ -4717,6 +4729,8 @@ namespace SkiResortMod.Systems
                 LiftStats r = rows[i];
                 h = MixE(h, r.Entity);
                 h = MixE(h, r.Top);
+                h = MixE(h, r.Below);
+                h = Mix(h, (r.Sights ? 1u : 0u) | (uint)(r.Summer + 1) << 1);
                 h = MixE(h, r.Sign);
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.State | (r.CustomName ? 1u << 8 : 0u) | (r.AlignKnown ? 1u << 9 : 0u) | (r.HasBase ? 1u << 10 : 0u) |

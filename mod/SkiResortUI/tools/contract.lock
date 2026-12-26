@@ -123,6 +123,7 @@ trigger setAreaUseDefault (Entity, 1 | 2 | 3)
 trigger setDrawRun ("bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
+trigger setLiftSummer (Entity, boolean)
 trigger setPassPrice (number)
 trigger setPisteMap (boolean)
 trigger setRunGroomed (Entity, boolean)
@@ -373,6 +374,7 @@ shape LiftRidersState.sign : Entity
 shape LiftRow.alignKnown : boolean
 shape LiftRow.alignOffsetM : number
 shape LiftRow.alignYawDeg : number
+shape LiftRow.below : Entity
 shape LiftRow.billedClosed : boolean
 shape LiftRow.billedReduced : boolean
 shape LiftRow.capacityPerHour : number
@@ -397,10 +399,12 @@ shape LiftRow.riseM : number
 shape LiftRow.runsServed : number
 shape LiftRow.seats : number
 shape LiftRow.sections : number
+shape LiftRow.sights : boolean
 shape LiftRow.sign : Entity
 shape LiftRow.speedMps : number
 shape LiftRow.state : number
 shape LiftRow.status : number
+shape LiftRow.summer : number
 shape LiftRow.top : Entity
 shape LiftRow.towers : number
 shape LiftRow.towersRemoved : number

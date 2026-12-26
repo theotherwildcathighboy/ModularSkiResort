@@ -163,10 +163,13 @@ namespace SkiResortMod.Systems
         internal bool TakeIntoLineWalkHome(Entity creature, Entity fromCarrier, Entity baseStation)
         {
             if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation) || !OnCarrier(creature, fromCarrier) ||
-                BootWalkStart == null || BootRouteLength == null || !m_OnCarrier.TryGetValue(creature, out CarrierDay d) || !d.Day ||
-                !Live(d.Lodge))
+                !m_OnCarrier.TryGetValue(creature, out CarrierDay d) || !d.Day || !Live(d.Lodge))
                 return false;
             uint now = m_Simulation.frameIndex;
+            if (GoesOnDown(creature, d.Lodge, baseStation, true, out _))
+                return RideHomeFromMid(creature, fromCarrier, baseStation, d, now);
+            if (BootWalkStart == null || BootRouteLength == null)
+                return false;
             float m = BootRouteLength(d.Lodge, baseStation);
             uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), LiftDeadlineAt(baseStation, d.Deadline)) - now;
             if (m < 0f || !BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
@@ -184,6 +187,25 @@ namespace SkiResortMod.Systems
             Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), Game.Prefabs.ActivityType.Standing);
             m_DirtyLines.Add(baseStation);
             m_Handoffs++;
+            return true;
+        }
+
+        /// <summary>The run ended at the upper base of a mid station: the way home is the lift below. A day skier goes from its carrier into
+        /// the upper base's line and from there into that lift's top line, in this frame. Should the lift refuse after all, the hidden way
+        /// home from the line.</summary>
+        private bool RideHomeFromMid(Entity creature, Entity fromCarrier, Entity upperBase, in CarrierDay d, uint now)
+        {
+            Anchor a = AnchorAt(upperBase, SkiCustodyRules.KindLineAnchor);
+            if (a == null)
+                return false;
+            Rider r = Adopted(creature, fromCarrier, upperBase, CustodyState.Line);
+            TakeDayNote(r, d);
+            m_CardBook.EndLap(r.Citizen);
+            m_OnCarrier.Remove(creature);
+            r.ReadyAt = now;
+            Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), Game.Prefabs.ActivityType.Standing);
+            m_Handoffs++;
+            StartLeaving(r, now, upperBase);
             return true;
         }
 

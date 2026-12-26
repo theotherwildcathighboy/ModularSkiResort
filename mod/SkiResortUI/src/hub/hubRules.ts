@@ -287,11 +287,16 @@ export function bandRowsShown(rows: readonly ProblemRow[], idleIds: ReadonlySet<
   return rows.filter((p) => !(p.code === PROBLEM.LiftNoPower && idleIds.has(entityId(p.subject))));
 }
 
+/** The lift runs for sightseers while its area is closed for the season: a tram, or a gondola with a mid station (LiftRow.sights). */
+export function runsInSummer(row: { type?: string | null; sights?: boolean } | null | undefined): boolean {
+  return !!row && (row.type === "tram" || row.sights === true);
+}
+
 /** The base stations (entityId) of the lifts that would not run now whatever their power: closed for the night (nightIds), and in the
- *  closed season (todaySummer) every lift but a tram (only a tram runs in summer, for sightseeing). */
+ *  closed season (todaySummer) every lift that does not run for sightseers. */
 export function liftsIdleNow(lifts: readonly LiftRow[], nightIds: ReadonlySet<string>, closedSeason: boolean): Set<string> {
   const s = new Set<string>(nightIds);
-  if (closedSeason) for (const l of lifts) if (l && l.type !== "tram") s.add(entityId(l.entity));
+  if (closedSeason) for (const l of lifts) if (l && !runsInSummer(l)) s.add(entityId(l.entity));
   return s;
 }
 
@@ -1107,10 +1112,10 @@ export function liftRowClosing(shown: { status: number; word: "storm" | "debris"
   return shown.status === LIFT_STATUS.Closed && shown.word === null && service === LIFT_SERVICE.Closing;
 }
 
-/** The picked lift's riders are sightseers: a tram in an area closed for the summer (the lift row's "sightseeing" line, liftLine2Shown).
+/** The picked lift's riders are sightseers: a lift that runs in an area closed for the summer (the row's "sightseeing" line, liftLine2Shown).
  *  The rider rows then drop Skiing (nobody skis from it) and the foot button follows a rider. */
-export function liftRidersSightseeing(summer: boolean, type: string | null | undefined): boolean {
-  return summer && type === "tram";
+export function liftRidersSightseeing(summer: boolean, row: { type?: string | null; sights?: boolean } | null | undefined): boolean {
+  return summer && runsInSummer(row);
 }
 
 /** the short month name rule of hubText.monthShortName. "June" -> "Jun", "Sept" -> "Sep", "Aug" stays; a name that does
@@ -2175,6 +2180,44 @@ export function loneStations(rows: readonly LiftRow[] | null | undefined): { bas
     else if (r.hasTop && !r.hasBase) top = true;
   }
   return { base, top };
+}
+
+/** What a mid station's two lifts cost a month off-season, and the two sums behind it: both running, both standing. Which of them runs
+ *  is C#'s answer (LiftRow.sights). null = no mid station above this lift, or one of the two is not complete. */
+export function summerPairCost(row: LiftRow, lifts: readonly LiftRow[]): { now: number; running: number; closed: number } | null {
+  const id = entityId(row.entity);
+  const upper = row.summer >= 0 ? lifts.find((l) => !!l && l.hasBase && !!l.below && entityId(l.below) === id) : undefined;
+  if (!upper || [row, upper].some((l) => !(l.costRunning >= 0 && l.costClosed >= 0))) return null;
+  const cost = (l: LiftRow): number => (l.sights ? l.costRunning : l.costClosed);
+  return { now: cost(row) + cost(upper), running: row.costRunning + upper.costRunning, closed: row.costClosed + upper.costClosed };
+}
+
+/** The rows of an area as groups: the lifts of a gondola with a mid station together (LiftRow.below), the lowest first, every other lift alone.
+ *  A group stands where its lowest lift stood in the list. A lower lift that is not in the list leaves its upper lift alone. No row is lost. */
+export function liftGroups(rows: readonly LiftRow[]): LiftRow[][] {
+  const above = new Map<string, LiftRow>(), here = new Set<string>();
+  for (const r of rows) if (r && r.hasBase) here.add(entityId(r.entity));
+  const under = (r: LiftRow): string => {
+    const id = r.hasBase && r.below ? entityId(r.below) : "";
+    return id !== "" && id !== entityId(r.entity) && here.has(id) ? id : "";
+  };
+  for (const r of rows) {
+    const id = r ? under(r) : "";
+    if (id !== "" && !above.has(id)) above.set(id, r);
+  }
+  const uppers = new Set(above.values()), done = new Set<LiftRow>();
+  const out: LiftRow[][] = [];
+  const take = (first: LiftRow): void => {
+    const group: LiftRow[] = [];
+    for (let r: LiftRow | undefined = first; r && !done.has(r); r = r.hasBase ? above.get(entityId(r.entity)) : undefined) {
+      done.add(r);
+      group.push(r);
+    }
+    if (group.length > 0) out.push(group);
+  };
+  for (const r of rows) if (r && !uppers.has(r)) take(r);
+  for (const r of rows) if (r) take(r);   // a ring of pairs has no lowest lift
+  return out;
 }
 
 /** The distinct lift types (LiftRow.type, "" and non-strings skipped) of some rows, first-seen order. The
@@ -3306,12 +3349,12 @@ export function todayLastRide(lifts: readonly LiftRow[], ids?: ReadonlySet<strin
  *  today (the ski day rolls at 05:00). "opens": closed for the night before any ride today (LIFTS_OPEN_MIN). null: no clock (a lift
  *  stopped, closed for another reason, unfinished, or no time known). `why` = LiftRiderCount.closedWhy of its base station,
  *  `unlitOpenMin` = ResortLive.unlitOpenMin (a lift with unlit trails only opens with them; -1 = not today). `done` = seasonDone of the
- *  area: only a tram still says when it opens, it runs for sightseers. */
+ *  area: only a lift that runs for sightseers still says when it opens. */
 export type LiftClock = { kind: "closes" | "lastRide" | "opens"; min: number } | null;
 
 export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNight = false, unlitOpenMin = LIFTS_OPEN_MIN, done = false): LiftClock {
   const c = liftClockAnyDay(row, why, rodeToday, areaNight, unlitOpenMin);
-  return done && c && c.kind === "opens" && row.type !== "tram" ? null : c;
+  return done && c && c.kind === "opens" && !runsInSummer(row) ? null : c;
 }
 
 function liftClockAnyDay(row: LiftRow, why: number, rodeToday: boolean, areaNight: boolean, unlitOpenMin: number): LiftClock {
@@ -3333,7 +3376,7 @@ function liftClockAnyDay(row: LiftRow, why: number, rodeToday: boolean, areaNigh
 
 /** The Today card's clock row, the same rule as the rows: while a lift runs, "close" = the latest posted last ride of the
  *  running lifts; with none running, "last" = the latest posted last ride once the area had rides today, else "open" (the first chair)
- *  while it is closed for the night and opens again (`over` = ResortLive.seasonOver: only a tram of `nightIds` does, as in
+ *  while it is closed for the night and opens again (`over` = ResortLive.seasonOver: only a sightseeing lift of `nightIds` does, as in
  *  liftClock). null = the dash (closed for another reason before any ride, or no time known). */
 export type TodayClock = { kind: "close" | "last" | "open"; min: number } | null;
 
@@ -3348,7 +3391,7 @@ export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, running
     const m = todayLastRide(lifts);
     return m >= 0 ? { kind: "last", min: m } : null;
   }
-  const opens = !over || lifts.some((x) => !!x && x.type === "tram" && x.status === LIFT_STATUS.Running && !!nightIds && nightIds.has(entityId(x.entity)));
+  const opens = !over || lifts.some((x) => runsInSummer(x) && x.status === LIFT_STATUS.Running && !!nightIds && nightIds.has(entityId(x.entity)));
   return state.kind === "night" && opens ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
 }
 
@@ -3372,14 +3415,14 @@ export function areaCapacityShown(areaSum: number | null | undefined, lifts: rea
   return liftsCapacitySum(lifts);
 }
 
-/** the total reads "riders/h" instead of "skiers/h" when the lifts that carry are trams only in summer (only a sightseeing tram
- *  runs then: its row says riders/h too). False with no lift that carries. Used by the Lifts view's total. */
+/** the total reads "riders/h" instead of "skiers/h" when the lifts that carry all run for sightseers in summer (their
+ *  rows say riders/h too). False with no lift that carries. Used by the Lifts view's total. */
 export function capacityInRiders(lifts: readonly LiftRow[], summer: boolean): boolean {
   if (!summer) return false;
   let any = false;
   for (const l of lifts) {
     if (!l || !(l.capacityPerHour >= 0) || !Number.isFinite(l.capacityPerHour)) continue;
-    if (l.type !== "tram") return false;
+    if (!runsInSummer(l)) return false;
     any = true;
   }
   return any;
@@ -3624,14 +3667,14 @@ export function seasonOpenMonth(l: { seasonFirstMonth: number; winterStart: numb
 
 /** A lift row's line 2 as shown. The census variant (liftLine2), except: a closed row (the shown status Closed: held, the player's
  *  Close, the night, a storm) or one that carries nobody (capacity -1: no power) reads "state": the clock or the reason
- *  (liftClosedLine), never "– skiers/h · no trails"; a tram open in summer reads "sightseeing" (riders, not skiers). */
+ *  (liftClosedLine), never "– skiers/h · no trails"; a lift open in summer reads "sightseeing" (riders, not skiers). */
 export type LiftLine2Shown = LiftLine2 | "state" | "sightseeing";
 export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: number, why: number, summer: boolean): LiftLine2Shown {
   const v = liftLine2(row, partnerPlaced, feed);
   if (v !== "detail" && v !== "detailOne" && v !== "detailNone" && v !== "noRidersWay" && v !== "noRidersUnfed") return v;
   const shown = liftRowShown(row.status, why);
   if (shown.status !== LIFT_STATUS.Running || !(row.capacityPerHour >= 0)) return "state";
-  if (summer && row.type === "tram") return "sightseeing";
+  if (summer && runsInSummer(row)) return "sightseeing";
   return v;
 }
 

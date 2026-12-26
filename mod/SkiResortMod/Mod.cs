@@ -258,6 +258,9 @@ namespace SkiResortMod
             // adds to a wired station stub or takes from one without a wire then count on the same frame.
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(
                 SystemUpdatePhase.Modification4B);
+            // Mid stations: which gondola stations stand front to front, and the power of an upper base from the lower lift. BEFORE
+            // PowerBridgeSystem, which reads the supply of a station that gained or lost that power this frame.
+            updateSystem.UpdateBefore<MidStationSystem, PowerBridgeSystem>(SystemUpdatePhase.Modification4B);
 
             // Line-first reconnection: marks the stub's net entities Updated on station events. It runs directly before LaneSystem inside
             // Modification4 (the SubNet buffer is filled there). LaneSystem consumes the tags later in that phase.
@@ -570,6 +573,9 @@ namespace SkiResortMod
             // reason as PowerJoinRefusalSystem's. The error map must be written after ValidationSystem fills it and before Components reads
             // it.
             updateSystem.UpdateBefore<StationFacingRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
+            // A gondola station snaps front to front with another one. Anchor is load-bearing: it moves the tool's definitions of this frame, and
+            // StationJoinSystem and CourseSplitSystem must read the new place.
+            updateSystem.UpdateBefore<MidStationSnapSystem, StationJoinSystem>(SystemUpdatePhase.PostTool);
             // A station joins the end of a lift line in its reach, and nothing else. Anchor is load-bearing: the tool's definitions exist since
             // ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides the game's own joins.
             updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
