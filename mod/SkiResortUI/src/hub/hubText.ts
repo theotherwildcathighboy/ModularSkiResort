@@ -2336,7 +2336,7 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   // the tool tiles (buildItems.ts TOOL_TILE_GLYPH): Trees and Planner in Trails, Merge in Lodges
   trees: ["SkiResort.Hub.BUILD_LABEL[Trees]", "Trees"],
   planner: ["SkiResort.Hub.BUILD_LABEL[Planner]", "Planner"],
-  merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Use as lodge"],
+  merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "As lodge"],
   signs: ["SkiResort.Hub.BUILD_LABEL[Signs]", "Signs"],   // the Safety family's Signs tile
 };
 

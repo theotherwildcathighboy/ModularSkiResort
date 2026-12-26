@@ -737,7 +737,7 @@ function run(srcDir) {
     eq("T17.7c the tile Use as lodge: a Lodges tool tile (ok panel, a sign exists or armed) that arms / disarms the overlay; arming ends the tool that runs; the status line has no merge toggle",
       [strip.includes('if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;'),
         strip.includes("if (mergeOn) { hubTriggers.armMergeOverlay(false); return; }"), strip.includes("cancelEngaged(false);\n    hubTriggers.armMergeOverlay(true);"),
-        dock.includes('data-tool="merge"'), dock.includes("armMergeOverlay"), text.includes('merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Use as lodge"]')],
+        dock.includes('data-tool="merge"'), dock.includes("armMergeOverlay"), text.includes('merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "As lodge"]')],
       [true, true, true, false, false, true]);
   }
   eq("T14.9 BUILD_ITEMS covers every id once, table order = BUILD_ITEM_IDS", META.map((m) => m.id), BIND.BUILD_ITEM_IDS);

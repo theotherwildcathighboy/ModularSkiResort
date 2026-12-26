@@ -440,19 +440,19 @@ const MERGE = [
   ["merge-04-tab-buildings-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["merge-05-tab-buildings-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
   ["merge-06-card-viewport-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1 }],
-  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Use as lodge" }],
+  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "As lodge" }],
   ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, building card, too far", view: 8, tab: "buildings", whole: 1 }],
   ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, building card, no trails yet", view: 8, tab: "buildings", whole: 1 }],
   ["merge-10-tab-buildings-armed-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings" }],
   ["merge-12-tab-buildings-armed-no-geometry-1080-fs125", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", fs: 1.25 }],
-  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "Use as lodge" }],
+  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "As lodge" }],
 ];
 // 2026-11-06 follow-up: the Buildings tab in two rows with the Mergeable buildings toggle (`--list=merge2`).
 const MERGE2 = [
   ["buildings-idle-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["buildings-hover-lodge-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Chalet" }],
   ["buildings-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
-  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Use as lodge" }],
+  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "As lodge" }],
   ["buildings-idle-1080-fs125", 1080, { scenario: ASH, view: 8, tab: "buildings", fs: 1.25 }],
   ["runs-tab-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "runs" }],
 ];
@@ -1069,7 +1069,7 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
     [`r28-20-safety-shed-${tag}`, h, { scenario: "r25 dock: snow shed 24 m", view: 8, fs }],
     [`r28-30-lodges-merge-armed-${tag}`, h, { scenario: "Ash Flat, merge overlay armed", view: 8, fs }],
     [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, fs }],
-    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "Use as lodge", fs }],
+    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "As lodge", fs }],
     [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 8, fs }],
     [`r28-41-trails-pending-${tag}`, h, { scenario: "r25 dock: trail, pending", view: 8, fs }],   // Create / Cancel at 1.25 too
     [`r28-42-trails-pending-create-tip-${tag}`, h, { scenario: "r25 dock: trail, pending, no money", view: 8, hover: "Create", fs }],

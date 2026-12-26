@@ -2732,6 +2732,8 @@ $tabH: calc(24rem * var(--fontScale));
   flex-direction: column;
   flex-grow: 1;
   flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 0;
 }
 
 .cardLine {
@@ -2742,6 +2744,7 @@ $tabH: calc(24rem * var(--fontScale));
 .cardRow {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;   // a long value goes under its name at large text
   justify-content: space-between;
 }
 

@@ -2299,7 +2299,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}" },
                 { "SkiResort.Hub.BUILD_LABEL[Trees]", "Trees" },
                 { "SkiResort.Hub.BUILD_LABEL[Planner]", "Planner" },
-                { "SkiResort.Hub.BUILD_LABEL[Merge]", "Use as lodge" },
+                { "SkiResort.Hub.BUILD_LABEL[Merge]", "As lodge" },
                 { "SkiResort.Hub.BUILD_LABEL[Signs]", "Signs" },
                 // The tiles' visible labels.
                 { "SkiResort.Hub.BUILD_LABEL[Base]", "Base" },

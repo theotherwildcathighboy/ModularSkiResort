@@ -19,6 +19,7 @@ import { hintEntry, nameEntry } from "./buildTiles";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
+import { areaHa } from "./units";
 
 /** SkiCatalog.Lodges order: tier index -> its build item id (the LODGE_TIER word). */
 export const MERGE_TIER_ITEM: readonly BuildItemId[] = ["lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand"];
@@ -56,8 +57,8 @@ const row = (name: LocEntry, value: (l: BuildingCardLine, imperial: boolean) => 
 };
 const count = (l: BuildingCardLine): JSX.Element | string => int(l.a);
 const aOfB = (l: BuildingCardLine): JSX.Element => ofTotal(int(l.a), int(l.b));
-/** Two areas in tenths of a hectare. */
-const ofArea = (l: BuildingCardLine, imperial: boolean): JSX.Element => ofTotal(areaArg(l.a / 10, imperial), areaArg(l.b / 10, imperial));
+/** Two areas in tenths of a hectare. The unit stands once, after the second. */
+const ofArea = (l: BuildingCardLine, imperial: boolean): JSX.Element => ofTotal(numArg(areaHa(l.a / 10, imperial), Unit.FloatSingleFraction), areaArg(l.b / 10, imperial));
 const tierName = (tier: number, t: Translate): string => {
   const entry = LODGE_TIER[MERGE_TIER_ITEM[tier]];
   return entry ? t(entry) : "";
