@@ -42,6 +42,7 @@ namespace SkiResortMod.Systems
         private readonly List<BendProp> m_Bends = new List<BendProp>(2);
         private string m_BendName = BendPrefab;
         private bool m_BendLooked;            // the prefab was looked up in this load
+        private bool m_BendLot = true;        // false = the test bridge wants a piece that levels nothing
         private EntityQuery m_ObjectPrefabs;
         private GearPrefab m_Bend;            // Prefab = Null: there is none
 
@@ -51,6 +52,7 @@ namespace SkiResortMod.Systems
             m_Bends.Clear();
             m_BendLooked = false;
             m_BendName = BendPrefab;
+            m_BendLot = true;
         }
 
         /// <summary>One piece for every pair at an angle whose halves stand close enough to the exact place.</summary>
@@ -94,12 +96,16 @@ namespace SkiResortMod.Systems
                 Entity bas = m_Pairs[i].Base;
                 if (m_Pairs[i].Bend == MidBend.Straight || m_Bends.Exists(b => b.Base == bas) || !WantsBend(bas, out MidStationRules.Pose at) || !HasBendPrefab())
                     continue;
+                Mod.Log.Info($"MidStation [bend]: {m_BendName} goes between {SkiLog.Ent(m_Pairs[i].Top)} and {SkiLog.Ent(bas)}");
                 Entity prop = PrefabLookup.SpawnLiveProp(EntityManager, m_Bend.Prefab, m_Bend.Live, m_Bend.Archetype, new Transform(at.Position, at.Rotation), 1);   // perf-sync-ok: once per mid station at an angle
                 EntityManager.AddComponentData(prop, EntityManager.TryGetComponent(bas, out Surface snow) ? snow : default);   // perf-sync-ok: once per mid station at an angle
-                EntityManager.AddComponent<Game.Buildings.Lot>(prop);   // perf-sync-ok: once per mid station at an angle
+                if (m_BendLot)
+                    EntityManager.AddComponent<Game.Buildings.Lot>(prop);   // perf-sync-ok: once per mid station at an angle
                 m_Bends.Add(new BendProp { Base = bas, Prop = prop, At = at });
-                RedrawGround(at);
-                Mod.Log.Info($"MidStation [bend]: the piece between the halves stands at ({at.Position.x:F1}, {at.Position.y:F1}, {at.Position.z:F1})");
+                if (m_BendLot)
+                    RedrawGround(at);
+                Mod.Log.Info($"MidStation [bend]: the piece between the halves {SkiLog.Ent(prop)} stands at ({at.Position.x:F1}, {at.Position.y:F1}, {at.Position.z:F1})" +
+                             (m_BendLot ? "" : ", without level ground"));
             }
         }
 
@@ -149,6 +155,8 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"MidStation [bend]: no prefab {m_BendName}, the ground between two halves at an angle stays open");
                 return false;
             }
+            if (!m_BendLot)
+                return true;
             // Without this the game levels nothing under an object that is no building (BuildingUtils.CalculateLotInfo). The game makes the data of
             // a prefab again at every start.
             var pad = new BuildingTerraformData
@@ -163,14 +171,19 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The test bridge, by reflection: another prefab as a stand-in for the piece until the next load ("" = the real one).</summary>
-        internal string DevBend(string prefab)
+        /// <summary>The test bridge, by reflection: another prefab as a stand-in for the piece until the next load ("" = the real one, "off" =
+        /// none), with or without level ground.</summary>
+        internal string DevBend(string prefab, bool lot)
         {
+            Mod.Log.Info($"MidStation [bend]: test: {m_Bends.Count} piece(s) go, then '{prefab}', level ground {lot}");
             RemoveBends();
-            m_BendLooked = false;
+            m_BendLot = lot;
             m_BendName = string.IsNullOrEmpty(prefab) ? BendPrefab : prefab;
+            m_Bend = default;
+            m_BendLooked = prefab == "off";
             StandBends();
-            return $"{m_Bends.Count} piece(s) of {m_BendName}";
+            Mod.Log.Info($"MidStation [bend]: test: {m_Bends.Count} piece(s) of {m_BendName} stand");
+            return $"{m_Bends.Count} piece(s) of {m_BendName}, level ground {(lot ? "on" : "off")}";
         }
     }
 }

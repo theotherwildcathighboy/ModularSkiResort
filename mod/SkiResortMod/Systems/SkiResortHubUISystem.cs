@@ -3381,7 +3381,7 @@ namespace SkiResortMod.Systems
                 LastTriggerText = $"liftMidStation \"{way}\": refused";
                 return;
             }
-            m_MidSnap.Bend = (MidBend)(i - 1);
+            m_MidSnap.Choose((MidBend)(i - 1));
             LastTriggerText = "liftMidStation: " + way;
         }
 

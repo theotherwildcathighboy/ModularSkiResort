@@ -55,7 +55,19 @@ namespace SkiResortMod.Systems
         internal Entity Partner { get; private set; }
 
         /// <summary>The angle of the next mid station, as seen riding up. Straight again when the station is put away.</summary>
-        internal MidBend Bend { get; set; }
+        internal MidBend Bend { get; private set; }
+
+        /// <summary>The hub's choice. The tool makes its preview again in its next pass, so the new angle shows with the mouse at rest, and a click
+        /// builds what is seen. Setting the snap is the game's own way to ask for that (ObjectToolSystem.selectedSnap).</summary>
+        internal void Choose(MidBend bend)
+        {
+            if (bend == Bend)
+                return;
+            Bend = bend;
+            Snap keep = m_ObjectTool.selectedSnap;
+            m_ObjectTool.selectedSnap = keep ^ Snap.ExistingGeometry;
+            m_ObjectTool.selectedSnap = keep;
+        }
 
         /// <summary>A gondola station is on the tool, and a station in the city could be its other half: the hub offers the angle.</summary>
         internal bool Offers { get; private set; }

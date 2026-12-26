@@ -42,6 +42,10 @@ Its color and its snow follow the upper base station. A color that the player ga
 game's `Surface` to the piece, and `SkiRoofSnowSystem` copies the station's values after each of its passes. Its lamps are purpose 34: the stations' 72
 (`BuildingActive`) stays dark on an object that is no building (`ObjectInterpolateSystem.AnimateStaticLight`).
 
+The piece needs its lot: on a hill, the ground between the two halves stands above the floor. Every job of the game that takes a `Lot` was read
+for a prop that is no building. They ask for building data first and go on without it. The one that levels has a way for plain objects
+(`TerrainSystem.cs:897`, pillars use it).
+
 The ground under it, from the decompile (not seen in the game yet):
 
 | What happens | The ground |
@@ -65,12 +69,15 @@ tool's definitions of this frame, as `StationJoinSystem` does for the stub. The 
 
 - The station's own definition has no `OwnerDefinition` (`ObjectToolBaseSystem.UpdateObject` :1117). It gets the mate's place.
 - Its nets and surfaces have one (`CreateSubNet` :1597, `UpdateSubAreas` :2012). They are carried along as a rigid body.
+- **The owner's place must be equal to the last bit.** `FindOwnersSystem.cs:83` finds the owner of a part by `Equals` on position and rotation.
+  A place that is off by a rounding leaves the part without an owner. The preview hides that. When it is built, `SubNetReferencesSystem.cs:64` reads
+  the net list of no entity, and the game crashes (0xC0000005). So `MidStationRules.Carry` returns the station's new place itself for its old one.
 - A net that does not hang on the mesh keeps its height over the ground. The game took that height from the ground at the old place.
 - The old stub of a moved station has a delete definition without an owner. It stays as it is.
 - The tool makes definitions only when something changed. In between the preview stands, and so does the answer (`Snapped`).
 
 The preview, the validation and the building read the definitions. So the check for overlaps runs at the snapped place, and the game builds what
-it shows. The tool's own point stays at the cursor.
+it shows. A choice in the hub makes the tool build its preview again (`Choose`), so a click with the mouse at rest builds the new angle too. The tool's own point stays at the cursor.
 
 The mate takes the partner's height. The game puts a station at the ground under its front edge, and the two fronts share that edge.
 
