@@ -624,9 +624,7 @@ namespace SkiResortMod.Systems
             var r = new List<float3>(raw);
             if (r.Count == 0)
                 return r;
-            if (end.Snapped && r.Count == 1)
-                r.Add(new float3(end.Pos, r[0].z));
-            int n = r.Count;
+            int n = r.Count;   // one sample stays one: two snaps alone draw no trail
             var arc = new float[n];
             for (int i = 1; i < n; i++)
                 arc[i] = arc[i - 1] + math.distance(r[i - 1].xy, r[i].xy);

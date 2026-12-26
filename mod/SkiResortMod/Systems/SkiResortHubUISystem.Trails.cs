@@ -4,7 +4,7 @@
 // Groomed stays setRunGroomed (SkiRunReemitSystem already routes a trail to TrailSystem.RequestGroomed). A cat track keeps deleteCatTrack
 // (SkiCatTrackDeleteSystem routes a trail cat track to TrailSystem itself).
 // Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
-// TrailSignSystem re-plans from the flag).
+// TrailSignSystem re-plans from the flag). The Ground option and the row's Undo: TrailSystem.Ground.cs.
 // Every request is queued: TrailSystem applies it at its PostTool update, so no Deleted tag is added from UIUpdate (gate UIPHASEDEL).
 // Closed sets or clears the trail's FlagClosed (TrailSystem.RequestClosed: the features edit
 // with the mask FlagClosed alone, free, undoable, any trail kind). The readers were there before the writer: HazardRules.TakesSkiers (the
@@ -51,6 +51,12 @@ namespace SkiResortMod.Systems
 
         private void OnSetTrailClosed(Entity trail, bool closed) =>
             Trigger("setTrailClosed", new Request { Kind = RequestKind.SetTrailClosed, Entity = trail, Bool = closed });
+
+        private void OnSetTrailGround(Entity trail, int ground) =>
+            Trigger("setTrailGround", new Request { Kind = RequestKind.SetTrailGround, Entity = trail, Int = ground });
+
+        private void OnUndoTrail(Entity trail) =>
+            Trigger("undoTrail", new Request { Kind = RequestKind.UndoTrail, Entity = trail });
 
         private void OnJoinLooseEnd(Entity trail) =>
             Trigger("joinLooseEnd", new Request { Kind = RequestKind.JoinLooseEnd, Entity = trail });
@@ -256,6 +262,22 @@ namespace SkiResortMod.Systems
                     LastTriggerText = $"setTrailClosed {SkiLog.Ent(r.Entity)} {r.Bool}: queued";
                     break;
                 }
+                case RequestKind.SetTrailGround:
+                {
+                    string what = r.Int >= 0 && r.Int <= (int)TrailGround.DigOnly ? trails.RequestGround(r.Entity, (TrailGround)r.Int, source) : "refused: no such value";
+                    Mod.Log.Info($"Hub [trail] ground {r.Int} on {SkiLog.Ent(r.Entity)}: {what} ({r.Source})");
+                    LastTriggerText = $"setTrailGround {SkiLog.Ent(r.Entity)} {r.Int}: {what}";
+                    break;
+                }
+                case RequestKind.UndoTrail:
+                {
+                    bool can = trails.UndoIsOf(r.Entity);
+                    if (can)
+                        trails.RequestUndo(source, trails.UndoTop - 1);   // that step only
+                    Mod.Log.Info($"Hub [trail] undo on {SkiLog.Ent(r.Entity)}: {(can ? "queued" : "refused, the last step is another trail's")} ({r.Source})");
+                    LastTriggerText = $"undoTrail {SkiLog.Ent(r.Entity)}: {(can ? "queued" : "refused")}";
+                    break;
+                }
                 case RequestKind.JoinLooseEnd:
                 {
                     trails.LooseEndsOf(r.Entity, out Entity top, out Entity bottom);
@@ -284,7 +306,8 @@ namespace SkiResortMod.Systems
                         return;
                     }
                     bool bowl = t.m_Kind == TrailRules.TrailBowl;
-                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode)   // from park mode, Edit switches to the trail
+                    // from park mode, or with another trail picked, Edit switches to this trail
+                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode && (bowl || tool.Picked == r.Entity))
                     {
                         tool.Deactivate(source);   // the Edit button is a toggle, like the tile
                         LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: tool closed";
@@ -295,8 +318,10 @@ namespace SkiResortMod.Systems
                     string why = "hub edit" + SourceSuffix(r.Source);
                     tool.DropKeptForTiles(why);   // the player wants this trail now, not the pending one from before a map tile purchase
                     string opened = bowl ? tool.ActivateArea(0f, why) : tool.ActivateStroke(why);
+                    if (!bowl)
+                        tool.PickTrail(r.Entity, why);   // its handles show
                     m_DrawBowl = bowl;
-                    ApplyFocusRun(r.Entity, r.Source);   // fly to it: the handles show under the cursor
+                    ApplyFocusRun(r.Entity, r.Source);
                     Mod.Log.Info($"Hub [trail] edit {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source}; {SinceClick(r)})");
                     LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: {opened}";
                     PushDrawRun();

@@ -1,4 +1,4 @@
-// Pure rules of merging an existing building into a ski area as a lodge. The building
+// Pure rules of a city building used as a lodge ("Use as lodge", one switch and one price; the code says merge). The building
 // keeps its own prefab and vanilla behavior. A saved tag (SkiMergedLodge) names a lodge tier. That tier's catalog row then supplies score,
 // skier room, jobs and attraction share as if the player had built the tier there. ADD ALONGSIDE, NEVER STRIP what vanilla cannot give
 // back: the building's own WorkProvider, an AttractivenessProvider that came with its prefab, renters, prefab flags.
@@ -8,7 +8,7 @@
 //   (Owner), company and extractor buildings, our own prefabs, and transient states. A placeholder lot (PlaceholderBuildingData, vanilla
 //   BuildingType.ExtractorBuilding: ObjectColorSystem.cs:1590) and a building with an industrial, extractor or storage property
 //   (the prefab property setup, 1.7.0f1 Game.Prefabs building-properties component lines 72-90; an office excepted) are refused as Industrial, signature or not.
-// - Size: a tier needs a lot of at least MinCells (first values, not tuned).
+// - Size: the lot decides the tier (TierForLot). An older tag keeps its chosen tier while the lot still fits it (MinCells).
 // - Cost parity: once max(0, tier build cost - own construction cost), and monthly max(0, tier upkeep - own city-billed upkeep). A
 //   signature's upkeep is paid by its renters (BuildingUpkeepSystem.cs:175-226), so its city-billed upkeep is 0. No refund.
 // - Jobs: the tier's jobs (Workplace + sign-carried) less the building's own WorkplaceData jobs ride on the area's job carrier.
@@ -171,17 +171,17 @@ namespace SkiResortMod.Systems
             return lotCells >= MinCells(tier);
         }
 
-        /// <summary>Bit i set = tier i allowed by the lot, for <paramref name="tiers"/> tiers.</summary>
-        public static int AllowedMask(int lotCells, int tiers)
+        /// <summary>The tier a building gets when the player uses it as a lodge: the biggest its lot fits. -1 = too small. Never the Summit
+        /// Lodge: it earns its price on a mountain top, and a city building stands in town.</summary>
+        public static int TierForLot(int lotCells)
         {
-            int mask = 0;
-            for (int i = 0; i < tiers && i < 31; i++)
-            {
-                if (TierAllowed(i, lotCells))
-                    mask |= 1 << i;
-            }
-            return mask;
+            for (int i = 0; i < s_ByLot.Length; i++)
+                if (TierAllowed(s_ByLot[i], lotCells))
+                    return s_ByLot[i];
+            return -1;
         }
+
+        private static readonly int[] s_ByLot = { 4, 2, 0, 1 };
 
         /// <summary>The tier kept after the lot changed (a prefab swap). It is the same tier if it still fits. Otherwise it is the allowed
         /// tier with the highest base B below it (ties to the lower index). Otherwise it is -1 (nothing fits).</summary>
@@ -218,12 +218,6 @@ namespace SkiResortMod.Systems
         public static int OwnCityUpkeep(Kind kind, int prefabUpkeep)
         {
             return kind == Kind.Park ? Math.Max(0, prefabUpkeep) : 0;
-        }
-
-        /// <summary>A tier change charges the new fee less what was paid so far. Never a refund.</summary>
-        public static int TierChangeCharge(int newFee, int feePaid)
-        {
-            return Math.Max(0, newFee - Math.Max(0, feePaid));
         }
 
         /// <summary>All the jobs a tier brings: its own Workplace plus the sign-carried ones (A-frame 4, Hut 4, Chalet 12, Summit 8, Grand 18).</summary>
@@ -328,26 +322,25 @@ namespace SkiResortMod.Systems
         /// <summary>How the overlay tints a building near a ski area. Appended only.</summary>
         public enum OverlayTint : byte
         {
-            None = 0,      // not drawn: a kind that can never be merged, or already merged
-            Allowed = 1,   // green: at least one tier fits the lot
-            TooSmall = 2,  // gray: the kind qualifies, but no tier fits the lot (AllowedMask 0)
+            None = 0,      // not drawn: a kind that can never be used, or one used already
+            Allowed = 1,   // green: the building can be used as a lodge
+            TooSmall = 2,  // gray: the kind qualifies, but the lot is too small
+            Hotel = 3,     // blue: a hotel that belongs to a ski area by its walk (HotelWalkRules)
         }
 
-        /// <summary>The tint of one building from its Classify result and lot. Already merged buildings are not tinted (the Overview's
-        /// Merged buildings fold lists them). A kind that qualifies only fails Classify on the lot (TooSmall). Therefore the gray case is
-        /// "allowed kind, AllowedMask 0", whichever of the two says it.</summary>
-        public static OverlayTint TintOf(Kind kind, Refusal refusal, int allowedMask, bool merged)
+        /// <summary>The tint of one building from its Classify result. A building used already is not tinted (the Buildings view lists it). A
+        /// building that can be used is green, a hotel too: the click is what the overlay is for.</summary>
+        public static OverlayTint TintOf(Kind kind, Refusal refusal, bool merged, bool hotel)
         {
             if (merged)
                 return OverlayTint.None;
-            bool kindOk = kind != Kind.None || refusal == Refusal.TooSmall;
-            if (!kindOk)
-                return OverlayTint.None;
-            return allowedMask != 0 && kind != Kind.None ? OverlayTint.Allowed : OverlayTint.TooSmall;
+            if (kind != Kind.None)
+                return OverlayTint.Allowed;
+            return hotel ? OverlayTint.Hotel : refusal == Refusal.TooSmall ? OverlayTint.TooSmall : OverlayTint.None;
         }
 
         /// <summary>The overlay's armed state after one frame's events. The hub button sets <paramref name="request"/> (1 arm, 0 disarm, -1
-        /// none). Escape or a right click in the world (<paramref name="escape"/>), a merge (or tier change) and a load always disarm, whatever
+        /// none). Escape or a right click in the world (<paramref name="escape"/>), a merge and a load always disarm, whatever
         /// the button said in the same frame. Arming needs a Welcome Sign in the city.</summary>
         public static bool NextArmed(bool armed, int request, bool escape, bool merged, bool loaded, bool hasSign)
         {
@@ -387,12 +380,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>617: a first merge is refused "too far" when some ski area has a run outline or a lift station (<paramref name="geometry"/>)
         /// and the building is not within SkiDayRules.SlopesideMaxM of one of the area it joins (<paramref name="near"/>: SlopesideIndex.WouldCount,
-        /// the test of the overlay, the card and the count). It would be billed and never count. The hub card's mergeGate says "far" for the same case. A merged building
-        /// changes its tier freely, like the card ("open"). With no geometry at all the card refuses on its own ("noGeometry"); MergeCore leaves
+        /// the test of the overlay, the card and the count). It would be billed and never count. With no geometry at all the card offers nothing; MergeCore leaves
         /// that case alone, so a merge right after a load (before the first recompute publishes the geometry) is not refused.</summary>
-        public static bool FirstMergeTooFar(bool merged, bool geometry, bool near)
+        public static bool FirstMergeTooFar(bool geometry, bool near)
         {
-            return !merged && geometry && !near;
+            return geometry && !near;
         }
 
         /// <summary>609: the fewest frames between two rebuilds that a move asks for. A drag (Move It, the vanilla relocate) writes the

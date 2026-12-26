@@ -862,17 +862,14 @@ export type LiftStep = "PickBase" | "PickTop" | "Edit" | string;
 /** A tool's key hints, at most KEY_HINTS_MAX: the tool's own mouse and keys. A hint whose action the player unbound is left out (it never
  *  prints a default: keys can be rebound). Fixed keys (the mouse, Ctrl + wheel, Ctrl+Z, Esc, 1-8) are the tools' own raw input. */
 export const KEY_HINTS_MAX = 4;
-export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep; parkPicking?: boolean } = {}): KeyHint[] {
+export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep } = {}): KeyHint[] {
   const k = (cap: string, mouse: KeyHint["mouse"], word: string): KeyHint => ({ cap, mouse, word });
   let out: KeyHint[];
   switch (tool) {
     case "trail":
     case "catTrack": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "stepBack"), k("Ctrl+Z", "", "undo")]; break;
     case "bowl": out = [k("", "LMB", "paint"), k("Shift", "LMB", "cut"), k("Ctrl", "wheel", "size"), k("Ctrl+Z", "", "undo")]; break;
-    case "park":
-      out = opts.parkPicking ? [k("", "LMB", "trail")]
-        : [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")];
-      break;
+    case "park": out = [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")]; break;
     case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;
     case "planner": out = [k("", "LMB", "corner"), k(keys.build, "", "scan"), k("", "RMB", "back")]; break;
     case "signs": out = [k("", "LMB", "place"), k("", "RMB", "rotate"), k("Esc", "", "back")]; break;
@@ -884,27 +881,6 @@ export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { lif
     default: out = [];
   }
   return out.filter((h) => h.cap !== "" || h.mouse !== "").slice(0, KEY_HINTS_MAX);
-}
-
-/** The merge card's gate for a building that is not merged yet. A merged building changes tier freely ("open"). With no run
- *  outline and no lift station anywhere nothing is near ("noGeometry": the card warns, Merge is off). Out of reach of existing geometry
- *  ("far": Merge is off, the status line says it). Otherwise "open". A merge past this gate would be billed and never count. */
-export type MergeGate = "open" | "noGeometry" | "far";
-export function mergeGate(merged: boolean, geometry: boolean, near: boolean): MergeGate {
-  if (merged) return "open";
-  if (!geometry) return "noGeometry";
-  return near ? "open" : "far";
-}
-
-/** The tier a first merge starts with: the allowed one with the lowest fee, on a tie the lower monthly cost. -1 = none is allowed. */
-export function firstMergeTier(allowed: readonly number[], charge: readonly number[], monthly: readonly number[]): number {
-  const at = (v: readonly number[], t: number): number => v[t] ?? Infinity;
-  return allowed.reduce((a, t) => (a < 0 || at(charge, t) < at(charge, a) || (at(charge, t) === at(charge, a) && at(monthly, t) < at(monthly, a)) ? t : a), -1);
-}
-
-/** The city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
-export function mergeAffordable(affordMask: number, tier: number): boolean {
-  return tier >= 0 && tier < 31 && (affordMask & (1 << tier)) !== 0;
 }
 
 /** The open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
@@ -1651,7 +1627,7 @@ export function touristSpendingDrawn(l: ResortLive | null, city: CityStats): num
   return l.cityIncomeEst;
 }
 
-/** The "Staying at resort hotels" row: drawn when the area has a merged hotel (C# sends -1 without one). */
+/** The "Staying at resort hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
 export function hotelShown(l: ResortLive | null): boolean {
   return !!l && typeof l.hotelGuests === "number" && l.hotelGuests >= 0;
 }

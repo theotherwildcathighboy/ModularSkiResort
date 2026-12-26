@@ -15,7 +15,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  build$, city$, guide$, history$, hubTriggers, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
+  AVALANCHE_MORNING, PROBLEM, avalancheMornings$, build$, city$, guide$, history$, hubTriggers, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
 } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { CityStats, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
@@ -23,7 +23,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { UnlinkedArea } from "./AttractionView";
 import { guestLossShown, operationsAreaOf, snowmakingMisses } from "./buildingRules";
-import { BUILD_ITEM_ICON } from "./buildItems";
+import { BUILD_ITEM_ICON, findBuildItem } from "./buildItems";
 import { FirstSteps } from "./FirstSteps";
 import { compareSeason, lastKeyOf, monthBuckets, seasonFirstKey, setSeasonFirstMonth0 } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
@@ -36,7 +36,7 @@ import { folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, 
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import {
-  firstSteps, largestCost, liftDone, lookRows, monthKnown, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
+  firstSteps, largestCost, liftDone, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
 } from "./overviewRules";
 import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
@@ -249,6 +249,7 @@ export function OverviewPage(): JSX.Element {
   const city = useValue(city$);
   const build = useValue(build$);
   const operations = useValue(operations$);
+  const mornings = useValue(avalancheMornings$);
   const history = useValue(history$);
   const guide = useValue(guide$);
   if (history.length > 0) setSeasonFirstMonth0(history[0].seasonFirstMonth0);
@@ -290,9 +291,10 @@ export function OverviewPage(): JSX.Element {
   const loss = guestLossShown(ops) ? ops.guestLossPct : 0;
   const card = cardSeason(area, report);
   const factors: readonly ProblemRow[] = factorRowsOf(problems, sign);
+  const morning = morningsOf(mornings, resorts, sign), bare = !!morning.own && morning.own.choice === AVALANCHE_MORNING.NoPatrol;
   const rows = lookRows({
-    band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l)))),
-    findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: dangerShown(l),
+    band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
+    findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
     firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
@@ -313,7 +315,7 @@ export function OverviewPage(): JSX.Element {
       )}
       {!steps && <ResortStars sign={sign} t={t} />}
       {!steps && <SeasonGoals sign={sign} t={t} />}
-      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
+      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
       {!steps && year.some((x) => !x.none) && (

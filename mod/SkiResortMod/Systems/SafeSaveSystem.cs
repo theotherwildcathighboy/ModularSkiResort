@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             var v = new SafeSaveValues { BodyFlags = (uint)r.m_Flags, SeatFlags = (uint)s.m_Flags, PathState = (uint)PathFlags.Obsolete };
             if (EntityManager.TryGetComponent(c, out PathOwner path))
                 v.PathState = (uint)path.m_State;
-            if (EntityManager.TryGetComponent(c, out Blocker b))
+            if (EntityManager.TryGetComponent(c, out Blocker b))   // main-thread ok: only in the frame of a save, which waits for the jobs anyway
             {
                 v.Blocker = SkiFaultBook.Key(b.m_Blocker.Index, b.m_Blocker.Version);
                 v.BlockerKind = (uint)b.m_Type << 8 | b.m_MaxSpeed;

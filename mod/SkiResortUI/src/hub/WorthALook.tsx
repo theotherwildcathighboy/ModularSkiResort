@@ -2,6 +2,7 @@
  * src/hub/WorthALook.tsx - the Overview's one list of faults and hints: what is wrong or idle and what that costs (overviewRules.lookRows).
  * A row opens the page or the place it is about. A fault has no x: it stays until it is repaired. A hint has one: C# keeps it hidden until the
  * next ski season, and "N hidden" brings it back. The folds "more" and "hidden" belong to the view "overview".
+ * An avalanche morning stands above the list (MorningRow.tsx).
  * Panel file (gate R11): subscribes hiddenHints$, folds$. The rows come from OverviewPage.tsx.
  */
 import { useValue } from "cs2/api";
@@ -9,13 +10,14 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { SEASON_FINDING, hiddenHints$, hubTriggers, sameEntity } from "../bindings";
-import type { LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
+import type { AvalancheMorning, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { folds$, historyBack$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
+import { MorningAway, MorningRow } from "./MorningRow";
 import { lookLayout } from "./overviewRules";
 import type { LookRow, LookWorth } from "./overviewRules";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg } from "./parts";
@@ -173,7 +175,10 @@ function Row({ r, c, hidden }: { r: LookRow; c: LookContext; hidden?: boolean })
   );
 }
 
-export function WorthALook({ rows, c }: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; c: LookContext }): JSX.Element {
+/** `hut`: a patrol hut can be placed now. */
+export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArray<{ m: AvalancheMorning; area: ResortRow }>; hut: boolean }
+
+export function WorthALook({ rows, morning, c }: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; morning: LookMornings; c: LookContext }): JSX.Element {
   const folds = useValue(folds$);
   const area = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, c.sign));
   const { top, more, hidden } = lookLayout(rows, area ? area.ids : NO_IDS);
@@ -188,7 +193,9 @@ export function WorthALook({ rows, c }: { rows: { faults: readonly LookRow[]; hi
           <Glyph src={hiddenOpen ? GLYPH_LESS : GLYPH_MORE} className={styles.headLinkGlyph} />
         </Button>
       )} />
-      {top.length === 0 && (
+      {morning.own && <MorningRow m={morning.own} hut={morning.hut} t={t} />}
+      {morning.away.map((x) => <MorningAway key={`${x.area.sign.index}`} m={x.m} area={x.area} t={t} />)}
+      {top.length === 0 && !morning.own && morning.away.length === 0 && (
         <div className={styles.lookNone}>
           <Glyph src="Media/Glyphs/Checkmark.svg" className={styles.lookNoneGlyph} />
           <div>{t(HUB_LOC.problemNone)}</div>

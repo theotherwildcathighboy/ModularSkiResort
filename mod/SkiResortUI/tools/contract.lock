@@ -20,10 +20,11 @@ core toggleHub
 core uiError
 core uiHello
 binding avalancheLegend : AvalancheLegendState
+binding avalancheMornings : readonly AvalancheMorning[]
 binding build : readonly BuildItem[]
 binding buildStamp : string
+binding buildingCard : BuildingCardState
 binding buildings : readonly BuildingRow[]
-binding busCard : BusCardState
 binding city : CityStats
 binding contract : number
 binding convert : ConvertState
@@ -35,6 +36,7 @@ binding gradeScheme : number
 binding guide : OpeningGuide
 binding hiddenHints : readonly HiddenHintsArea[]
 binding history : readonly HistoryArea[]
+binding hotels : readonly HotelRow[]
 binding hubMotion : boolean
 binding hubOpen : boolean
 binding joinRefused : JoinRefused
@@ -44,9 +46,7 @@ binding liftRiders : LiftRidersState
 binding lifts : readonly LiftRow[]
 binding lodgeParking : readonly LodgeParkingRow[]
 binding lodgeSeats : readonly LodgeSeatRow[]
-binding mergeCard : MergeCardState
 binding mergeOverlay : MergeOverlayState
-binding mergedLodges : readonly MergedLodgeRow[]
 binding mountain : MountainState
 binding mountainMoves : readonly boolean[]
 binding operations : OperationsState
@@ -69,13 +69,13 @@ binding skiDay : SkiDayState
 binding skierCard : SkierCardState
 binding slopeOverlay : boolean
 binding snowCard : SnowCardState
-binding staffCard : StaffCardState
 binding sync : SyncState
 binding toolFacts : ToolFacts
 binding trailMap : TrailMapState
 binding worldPick : WorldPick
 trigger addAreaGuns (Entity)
 trigger armMergeOverlay (boolean)
+trigger avalancheMorning (Entity, number)
 trigger convertCard (boolean)
 trigger convertKeep ()
 trigger convertRun ()
@@ -98,7 +98,7 @@ trigger hoverRun (Entity)
 trigger joinLooseEnd (Entity)
 trigger launch (BuildItemId)
 trigger liftLineToggle ()
-trigger mergeBuilding (Entity, number)
+trigger makeLodge (Entity)
 trigger openLift (Entity, Entity)
 trigger openTrail (Entity)
 trigger operationsNoticeClose ()
@@ -120,7 +120,7 @@ trigger setAreaPassRise (Entity, number)
 trigger setAreaSeason (Entity, number)
 trigger setAreaTicket (Entity, number)
 trigger setAreaUseDefault (Entity, 1 | 2 | 3)
-trigger setDrawRun ("bowl" | "catTrack" | "skiWay" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", number)
+trigger setDrawRun ("bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
 trigger setPassPrice (number)
@@ -131,12 +131,14 @@ trigger setRunLightSpacing (Entity, number)
 trigger setSlopeOverlay (boolean)
 trigger setTicketPrice (number)
 trigger setTrailClosed (Entity, boolean)
+trigger setTrailGround (Entity, number)
 trigger setTrailGuns (Entity, boolean)
 trigger setTrailLights (Entity, boolean)
 trigger setTrailPark (Entity, boolean)
 trigger setTrailSigns (Entity, boolean)
 trigger showHint (Entity, string)
 trigger snowOrderMove (Entity, boolean)
+trigger stopLodge (Entity)
 trigger syncCard (Entity, boolean)
 trigger syncInclude (Entity, boolean)
 trigger syncKeep (Entity)
@@ -157,12 +159,25 @@ trigger trailMapView (number)
 trigger uiError (string)
 trigger uiHello (number, string)
 trigger uiLayout (string)
-trigger unmergeBuilding (Entity)
+trigger undoTrail (Entity)
 shape AvalancheLegendState.computing : boolean
 shape AvalancheLegendState.large : string
 shape AvalancheLegendState.shown : boolean
 shape AvalancheLegendState.small : string
 shape AvalancheLegendState.veryLarge : string
+shape AvalancheMorning.blastMin : number
+shape AvalancheMorning.blastTrails : number
+shape AvalancheMorning.canPay : boolean
+shape AvalancheMorning.choice : number
+shape AvalancheMorning.cost : number
+shape AvalancheMorning.danger : number
+shape AvalancheMorning.later : boolean
+shape AvalancheMorning.newCm : number
+shape AvalancheMorning.openMin : number
+shape AvalancheMorning.quiet : boolean
+shape AvalancheMorning.sign : Entity
+shape AvalancheMorning.trail : Entity
+shape AvalancheMorning.trails : number
 shape BuildItem.active : boolean
 shape BuildItem.cost? : number
 shape BuildItem.costPerKm? : number
@@ -183,6 +198,18 @@ shape BuildItem.naturalPrice? : number
 shape BuildItem.price? : number
 shape BuildItem.pricePerHa? : number
 shape BuildItem.reason : string
+shape BuildingCardLine.a : number
+shape BuildingCardLine.b : number
+shape BuildingCardLine.c : number
+shape BuildingCardLine.fact : number
+shape BuildingCardLine.slot : number
+shape BuildingCardState.action : number
+shape BuildingCardState.area : string
+shape BuildingCardState.building : Entity
+shape BuildingCardState.item : BuildItemId | ""
+shape BuildingCardState.kind : number
+shape BuildingCardState.lines : readonly BuildingCardLine[]
+shape BuildingCardState.payable : boolean
 shape BuildingRow.building : Entity
 shape BuildingRow.carried : number
 shape BuildingRow.item : string
@@ -197,12 +224,6 @@ shape BuildingRow.staff : number
 shape BuildingRow.state : number
 shape BuildingRow.tier : number
 shape BuildingRow.units : number
-shape BusCardState.area : string
-shape BusCardState.billMonth : number
-shape BusCardState.distanceM : number
-shape BusCardState.guestsMonth : number
-shape BusCardState.shown : boolean
-shape BusCardState.state : BusCardStateName
 shape CityStats.backcountryPct : number
 shape CityStats.daysPerYear : number
 shape CityStats.known : boolean
@@ -253,6 +274,7 @@ shape ConvertState.undone : boolean
 shape DrawRun.active : boolean
 shape DrawRun.bowl : boolean
 shape DrawRun.catTrack : boolean
+shape DrawRun.direct : boolean
 shape DrawRun.drawn : number
 shape DrawRun.evenSlope : boolean
 shape DrawRun.feedC : number
@@ -263,13 +285,16 @@ shape DrawRun.gunTrails : number
 shape DrawRun.guns : boolean
 shape DrawRun.gunsHa : number
 shape DrawRun.lights : boolean
+shape DrawRun.op : number
 shape DrawRun.park : boolean
 shape DrawRun.parkPick : number
-shape DrawRun.parkPicking : boolean
 shape DrawRun.parkTrail : Entity
 shape DrawRun.parkTrailName : string
 shape DrawRun.pending : boolean
 shape DrawRun.pendingBlock : string
+shape DrawRun.picked : Entity
+shape DrawRun.pickedKind : number
+shape DrawRun.pickedName : string
 shape DrawRun.signs : boolean
 shape DrawRun.skiWay : boolean
 shape DrawRun.snap : boolean
@@ -300,6 +325,14 @@ shape HistoryArea.ticketIncome : number[]
 shape HistoryArea.ticketsPaid : number[]
 shape HistoryArea.tourists : number[]
 shape HistoryArea.wagesCost : number[]
+shape HotelRow.building : Entity
+shape HotelRow.name : string
+shape HotelRow.people : number
+shape HotelRow.rented : number
+shape HotelRow.rooms : number
+shape HotelRow.sign : Entity
+shape HotelRow.skiing : number
+shape JoinRefused.ground : boolean
 shape JoinRefused.partly : boolean
 shape JoinRefused.shortM : number
 shape JoinRefused.trail : Entity
@@ -395,32 +428,12 @@ shape LodgeSeatRow.seats : number
 shape LodgeSeatRow.sign : Entity
 shape LodgeSeatRow.sinceLoad : boolean
 shape LodgeSeatRow.skiers : number
-shape MergeCardState.affordMask : number
-shape MergeCardState.allowedMask : number
-shape MergeCardState.area : string
-shape MergeCardState.building : Entity
-shape MergeCardState.charge : readonly number[]
-shape MergeCardState.geometry : boolean
-shape MergeCardState.monthly : readonly number[]
-shape MergeCardState.name : string
-shape MergeCardState.near : boolean
-shape MergeCardState.outcome : number
-shape MergeCardState.reachM : number
-shape MergeCardState.refusal : number
-shape MergeCardState.shown : boolean
-shape MergeCardState.state : number
-shape MergeCardState.tier : number
 shape MergeOverlayState.allowed : number
 shape MergeOverlayState.armed : boolean
 shape MergeOverlayState.geometry : boolean
+shape MergeOverlayState.hotels : number
 shape MergeOverlayState.reachM : number
 shape MergeOverlayState.tooSmall : number
-shape MergedLodgeRow.building : Entity
-shape MergedLodgeRow.monthly : number
-shape MergedLodgeRow.name : string
-shape MergedLodgeRow.sign : Entity
-shape MergedLodgeRow.state : number
-shape MergedLodgeRow.tier : number
 shape MountainLift.entity : Entity
 shape MountainLift.pts : number[]
 shape MountainLift.top : Entity
@@ -866,6 +879,7 @@ shape RunRow.bandValue : number
 shape RunRow.bound : boolean
 shape RunRow.closed : boolean
 shape RunRow.customName : boolean
+shape RunRow.digCost : number
 shape RunRow.dropM : number
 shape RunRow.entity : Entity
 shape RunRow.gradePct : number
@@ -888,6 +902,7 @@ shape RunRow.parkUpkeep : number
 shape RunRow.parkWait : number
 shape RunRow.parkWaitNeedCm : number
 shape RunRow.parkWaitNowCm : number
+shape RunRow.roadCost : number
 shape RunRow.served : boolean
 shape RunRow.servedBy : Entity
 shape RunRow.servedFactor : number
@@ -897,6 +912,7 @@ shape RunRow.sizeFactor : number
 shape RunRow.steepestPct : number
 shape RunRow.trailKind : number
 shape RunRow.typeFactor : number
+shape RunRow.undo : boolean
 shape RunRow.valueFull : number
 shape SeasonFinding.cost : number
 shape SeasonFinding.guests : number
@@ -1026,10 +1042,6 @@ shape SnowReport.summitSeasonCm : number
 shape SnowReport.summitSnowNow : number
 shape SnowReport.summitTempC : number
 shape SnowReport.tempKnown : boolean
-shape StaffCardState.carried : number
-shape StaffCardState.jobs : number
-shape StaffCardState.shown : boolean
-shape StaffCardState.staff : number
 shape StarNeed.done : boolean
 shape StarNeed.goal : number
 shape StarNeed.kind : number

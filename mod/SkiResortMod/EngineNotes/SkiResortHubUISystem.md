@@ -592,13 +592,25 @@ Appended fields and bindings by contract:
 - 175 (season goals): new binding `seasonGoals`, one row `{ sign, season, goals, last, crowdDue }` per ski area with goals. `goals` and `last` are rows of
   `SeasonGoalRow` `{ kind, goal, now, holds, reached, atEnd }`. `kind` is `SeasonGoalKind`. `last` is the season before, empty in the first one.
 - 176 (specialties): `ResortStarsArea.specialties` = what the area is known for (`Specialty`, at most two).
-- 170 (resort stars): new binding `resortStars`, one row `{ sign, stars, needs }` per ski area with a score. `needs` is what the next star needs, rows of
+- 151 (trail tool, build on release): `drawRun` has new fields at its end. `direct` is the check Build on release. `picked`, `pickedName` and `pickedKind`
+  are the trail the player clicked, and `op` is the act that waits for a press on it. `setDrawRun` has the new keys `direct`, `op` and `deletePicked`.
+  One kind of trail with options: the key `ground` (`TrailGround`) replaces `catTrack` and `skiWay`, and `parkPicking` is gone. The triggers
+  `setTrailGround(trail, ground)` and `undoTrail(trail)` are new. `RunRow` ends with `roadCost`, `digCost` (what a graded road costs now, -1 = it is
+  one or cannot be) and `undo` (the last undo step is this trail's). `joinRefused.ground` says that the reason is a trail that was not graded.
+- 150 (resort stars): new binding `resortStars`, one row `{ sign, stars, needs }` per ski area with a score. `needs` is what the next star needs, rows of
   `StarNeed` `{ kind, now, goal, months, monthsNeeded, done }`, none at five stars. `kind` is `StarNeedKind`. `ResortLive` has `bonusStars` after
   `bonusTierPoints`: the stars that count now (`ResortStarRules.Holding`). `bonusPct` includes them, `tourismBonusSumPct` does not.
   `SeasonWatchMonth` ends with `rides`. `SeasonReportArea.card` = the season whose card waits (`SeasonReportRules.CardSeason`), -1 = none.
   `ResortLive.ticketWaits` = the automatic ticket starts there with the next season.
   `CityStats.ticketAuto` = the Options `LiftTicketAutomatic`. While it is on, `ticketPrice` is not in use and `areaTicket` has the price.
   `setTicketPrice` turns the switch off, and on with a price below 0.
+- 149 (avalanche morning): new binding `avalancheMornings`, one row per ski area whose trails wait for the morning control, or whose dangerous
+  trails no patrol covers (`SkiHazardSystem.Mornings`). `quiet` rows are for trails that will close later that day. It is always observed, because the launcher shows a mark. New trigger
+  `avalancheMorning(sign, choice)`. `SKI_DAY_EVENT` has `AvalancheBlast` (25).
+- 148 (hotels and the building card): new binding `buildingCard` { kind, building, area, item, action, payable, lines }, always observed. Its lines are { slot, fact, a, b, c }. SkiMergeSystem.md, "Hub: the building card", has the rules.
+  New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
+  New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges`, `busCard` and `staffCard`, the triggers
+  `mergeBuilding` and `unmergeBuilding`. The bus card could not show since depots take no guests. The staff card is a line of the building card. `ResortLive.hotel*` count every hotel of the area.
 - 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
   `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
   the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.
@@ -979,7 +991,7 @@ European, any other name gives North American. The scheme changes names, markers
 stay the same. The hub maps names, markers and icons through src/hub/units.ts. The C# overlays read DisplayState.Scheme.
 
 ## Ski way chip (contract 45, T194, removed in 107)
-Contract 107 removed the chip. The Ski way is now a check of the trail tool's Cat track mode.
+Contract 107 removed the chip. The Ski way is now the shape Dig only of the trail tool.
 
 The `catTrackSkiWay` value binding (bool) and the `setCatTrackSkiWay(on)` trigger: the Runs tab's Ski way chip beside Delete cat tracks.
 The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not). It stays on until it is switched off or the next load. On:

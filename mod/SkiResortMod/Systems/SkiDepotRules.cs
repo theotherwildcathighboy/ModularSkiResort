@@ -47,11 +47,13 @@ namespace SkiResortMod.Systems
         public struct CityLodges
         {
             public int AtRoad;     // lodges that need a road, so a bus can come
+            public int Served;     // ... of them those with a passenger line
             public bool AnyLine;   // a passenger line serves one of all lodges (SkiDayRules.LineServes)
 
             public void Add(bool needsRoad, bool served)
             {
                 AtRoad += needsRoad ? 1 : 0;
+                Served += needsRoad && served ? 1 : 0;
                 AnyLine |= served;
             }
         }

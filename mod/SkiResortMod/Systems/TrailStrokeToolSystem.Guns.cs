@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
         private void UpdateGuns()
         {
             bool moved = m_GunsRevision != m_Pending.Revision;
-            if (m_Operations == null || AreaMode || ParkMode || ParkPicking || (!moved && m_GunsFrame != int.MinValue && m_Frame - m_GunsFrame < GunsEveryFrames))
+            if (m_Operations == null || AreaMode || ParkMode || (!moved && m_GunsFrame != int.MinValue && m_Frame - m_GunsFrame < GunsEveryFrames))
                 return;
             m_GunsFrame = m_Frame;
             if (m_GunsTrails != m_Trails.Version)

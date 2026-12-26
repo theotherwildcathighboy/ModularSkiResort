@@ -19,7 +19,7 @@ import { LocText, Tip, cx, depthValue, numArg, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
 
 /** A depth or a snowfall in whole cm as one text node, cm or in. Unknown (negative) gives "–". */
-function snowArg(cm: number, inches: boolean): JSX.Element | string {
+export function snowArg(cm: number, inches: boolean): JSX.Element | string {
   if (!(cm >= 0)) return "–";
   return inches
     ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />

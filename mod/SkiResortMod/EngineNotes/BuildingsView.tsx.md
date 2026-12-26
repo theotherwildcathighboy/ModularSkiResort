@@ -16,7 +16,8 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
 
 - Own lodge: Seats (LodgeSeats.tsx `SeatLine` over its `LodgeSeatRow`) and Car spaces (its `LodgeParkingRow`), each while C# lists that
   lodge there. The Guests view keeps only the area's totals.
-- Merged building: Lodge tier, Status (MERGE_STATE) and Monthly fee.
+- Merged building: Size, Status (MERGE_STATE) and Monthly cost.
+- Hotels (`HotelsFold`, hotels$): one closed line for the hotels on foot of the area, with their taken rooms. A row flies to its hotel.
 - School, patrol and depot: no fold. Their numbers are in vanilla's info panel. The area's patrol share is on the Attraction view's
   Mountain fold.
 - Grooming shed and pump house (Operations.tsx `OperationsFold`): the fold is the building's panel. How many groomers or pumps it has, buy

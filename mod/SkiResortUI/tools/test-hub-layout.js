@@ -39,7 +39,7 @@
 *            --fixed-settle, --real-frames   to cross-check: fixed waits in settle(), the browser's own 60 Hz frames (20 times slower)
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass); --cards-only   only cardPass: the cards beside the game's panel
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest | --list=r369 [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest | --list=r369 | --list=morning [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -439,19 +439,19 @@ const MERGE = [
   ["merge-04-tab-buildings-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["merge-05-tab-buildings-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
   ["merge-06-card-viewport-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1 }],
-  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Merge" }],
-  ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, merge card too far", view: 8, tab: "buildings", whole: 1 }],
-  ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, merge card no geometry", view: 8, tab: "buildings", whole: 1 }],
+  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "As lodge" }],
+  ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, building card, too far", view: 8, tab: "buildings", whole: 1 }],
+  ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, building card, no trails yet", view: 8, tab: "buildings", whole: 1 }],
   ["merge-10-tab-buildings-armed-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings" }],
   ["merge-12-tab-buildings-armed-no-geometry-1080-fs125", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", fs: 1.25 }],
-  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "Mergeable buildings" }],
+  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "As lodge" }],
 ];
 // 2026-11-06 follow-up: the Buildings tab in two rows with the Mergeable buildings toggle (`--list=merge2`).
 const MERGE2 = [
   ["buildings-idle-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["buildings-hover-lodge-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Chalet" }],
   ["buildings-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
-  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Mergeable buildings" }],
+  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "As lodge" }],
   ["buildings-idle-1080-fs125", 1080, { scenario: ASH, view: 8, tab: "buildings", fs: 1.25 }],
   ["runs-tab-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "runs" }],
 ];
@@ -530,7 +530,7 @@ for (const h of [1080, 2160]) {
     [`a14-tab-buildings-${h}`, h, { scenario: ASH, view: 8, tab: "buildings" }],
     [`a15-problems-${h}`, h, { scenario: BIG, view: 8, problems: 1 }],
     [`a16-areas-${h}`, h, { scenario: ASH, view: 8, areas: 1 }],
-    [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1 }],
+    [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
     [`a18-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
     [`a19-runs-big-${h}`, h, { scenario: BIG, view: 1 }],
     [`a20-tip-status-${h}`, h, { scenario: ASH, view: 8, hover: "Open" }],
@@ -553,7 +553,7 @@ for (const h of [1080, 2160]) {
     [`h05-start-card-${h}`, h, { scenario: "connected, empty city" }],
     [`h06-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
     [`h07-tab-lifts-${h}`, h, { scenario: ASH, view: 8, tab: "lifts" }],
-    [`h08-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1 }],
+    [`h08-merge-card-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
   );
 }
 // r2/hub-views (1.0.2): T240 the Money view's price stepper and Full demand row, T245 History's "This season so far", T246 the build
@@ -658,7 +658,7 @@ POLISH.push(["polish-03-low-span-popover-1080-fs125", 1080, { scenario: "Ash Fla
 const TIERS = [];
 for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   TIERS.push(
-    [`tiers-01-card-every-tier-1080${tag}`, 1080, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1, fs: scale }],
+    [`tiers-01-card-every-tier-1080${tag}`, 1080, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1, fs: scale }],
     [`tiers-02-card-four-tiers-1080${tag}`, 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1, fs: scale }],
     [`tiers-03-merged-fold-1080${tag}`, 1080, { scenario: ASH, view: 8, fold: 2, fs: scale }],
     // Text scale 1 only: at 1.25 the harness puts the merge card over the Lodge base label, so the hover cannot reach it.
@@ -716,7 +716,7 @@ const R2TOURISM = [
 const R2FIX = [];
 for (const h of [1080, 2160]) {
   R2FIX.push(
-    [`f01-merge-card-cannot-pay-${h}`, h, { scenario: "Ash Flat, merge card cannot pay", view: 8, tab: "buildings", whole: 1 }],
+    [`f01-merge-card-cannot-pay-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
     [`f02-closed-for-summer-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 8, whole: 1 }],
     [`f03-closed-for-summer-tip-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 8, hover: "Closed for the summer" }],
     [`f04-closed-for-summer-money-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 2, whole: 1 }],
@@ -1023,7 +1023,7 @@ const R23HUB = [];
 // `--list=r25dock` picks this list.
 const R25DOCK = [];
 {
-  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
+  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["picked", "trail picked"], ["park-on", "park on a trail"],
     ["cat-track", "cat track"], ["cat-skiway", "cat track, ski way"], ["cat-pending", "cat track, pending"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
@@ -1068,7 +1068,7 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
     [`r28-20-safety-shed-${tag}`, h, { scenario: "r25 dock: snow shed 24 m", view: 8, fs }],
     [`r28-30-lodges-merge-armed-${tag}`, h, { scenario: "Ash Flat, merge overlay armed", view: 8, fs }],
     [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, fs }],
-    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "Merge", fs }],
+    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "As lodge", fs }],
     [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 8, fs }],
     [`r28-41-trails-pending-${tag}`, h, { scenario: "r25 dock: trail, pending", view: 8, fs }],   // Create / Cancel at 1.25 too
     [`r28-42-trails-pending-create-tip-${tag}`, h, { scenario: "r25 dock: trail, pending, no money", view: 8, hover: "Create", fs }],
@@ -1252,10 +1252,10 @@ const LEGEND_BOXES = `(() => { const r = parseFloat(getComputedStyle(document.do
   return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / r * 10) / 10); };
   const head = document.querySelector('[class*="sr-avaHead"]');
   return { panel: box(document.querySelector("#h-infoview .active-infoview-panel_aTq")), legend: box(head && head.parentElement), toolbar: Math.round(innerHeight / r) - 100 }; })()`;
-// The Cat track dock's fold page: Dig only and Even slope, off and on, with pieces waiting, and the check's tooltip. `--list=r304`.
+// The graded road's fold page: Snapping, Signs, Even slope and Build on release, off and on, with pieces waiting, and a check's tooltip. `--list=r304`.
 const R304 = [];
 for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
-  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (2)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
+  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (4)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="evenSlope"] button' })]);
 }
@@ -1271,7 +1271,7 @@ for (const [h, fs] of LARGEST_SIZES) {
     [`13-big-trails-${ft}`, h, at({ scenario: BIG, view: 1 })], [`14-big-lifts-${ft}`, h, at({ scenario: BIG, view: 2 })], [`15-big-finances-${ft}`, h, at({ scenario: BIG, view: 5 })],
     [`16-tab-lodges-${ft}`, h, at({ tab: "lodges" })], [`17-tab-services-${ft}`, h, at({ tab: "services" })], [`18-tab-safety-${ft}`, h, at({ tab: "safety" })],
     [`19-tab-trails-${ft}`, h, at({ tab: "trails" })], [`20-start-${ft}`, h, { scenario: "connected, empty city", fs }],
-    [`21-merge-${ft}`, h, at({ scenario: "Ash Flat, merge card every tier", tab: "lodges", whole: 1 })],
+    [`21-merge-${ft}`, h, at({ scenario: "Ash Flat, building card, cannot pay", tab: "lodges", whole: 1 })],
     [`22-planner-${ft}`, h, at({ scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "trails" })],
     [`23-legend-${ft}`, h, { scenario: "Avalanche legend", hub: 0, whole: 1, fs }], [`24-map-${ft}`, h, at({ scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, whole: 1 })]);
 }
@@ -1363,6 +1363,15 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-30-areas-${tag}`, h, at({ scenario: "Overview, two areas", areas: 1 })], [`r369-31-areas-three-${tag}`, h, at({ scenario: "Overview, three areas and a loose lift", areas: 1 })],
     [`r369-32-season-${tag}`, h, at({ scenario: "Overview, winter day", view: 7 })], [`r369-33-areas-one-${tag}`, h, at({ scenario: "Overview, winter day", areas: 1 })],
     [`r369-22-card-lift-${tag}`, h, { scenario: "Card, lift line too steep", fs }], [`r369-23-card-planner-${tag}`, h, { scenario: "Card, planner", fs }]);
+}
+
+// The avalanche morning: the choice, its answers, no patrol, another area, the launchers' mark. `--list=morning`.
+const MORNING = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, avalanche morning${n}`, view: 0, fs }, o);
+  MORNING.push([`morn-01-ask-${tag}`, h, at("")], [`morn-02-blasted-${tag}`, h, at(", blasted")], [`morn-03-closed-${tag}`, h, at(", stay closed")], [`morn-04-late-${tag}`, h, at(", closed past the time")],
+    [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-09-quiet-${tag}`, h, at(", quiet")], [`morn-10-quiet-tip-${tag}`, h, at(", quiet", { hover: "Blast now" })], [`morn-11-not-today-${tag}`, h, at(", not today", { hover: "Blast now" })],
+    [`morn-08-tip-${tag}`, h, at("", { hover: "Blast now" })]);
 }
 
 // What moves and answers: the numbers after a while away. `--list=joy`.
@@ -1632,9 +1641,14 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.
     [`r370-06-family-${t}`, h, { scenario: "Ash Flat, skier card, waiting for the family", whole: 1, fs }],
     [`r370-07-panel-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "alone" }],
     [`r370-08-list-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "household" }],
-    [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, bus card", whole: 1, fs, selPanel: "line" }],
-    [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, merge card every tier", whole: 1, fs, selPanel: "household" }],
+    [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, building card, bus depot", whole: 1, fs, selPanel: "line" }],
+    [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, building card, cannot pay", whole: 1, fs, selPanel: "household" }],
     [`r370-11-list-tall-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs, selPanel: "tall" }],
+    [`r370-12-lodge-${t}`, h, { scenario: "Ash Flat, building card, lodge", whole: 1, fs, selPanel: "household" }],
+    [`r370-13-shed-${t}`, h, { scenario: "Ash Flat, building card, grooming shed", whole: 1, fs, selPanel: "alone" }],
+    [`r370-14-patrol-${t}`, h, { scenario: "Ash Flat, building card, patrol", whole: 1, fs, selPanel: "alone" }],
+    [`r370-15-used-${t}`, h, { scenario: "Ash Flat, building card, used as a lodge", whole: 1, fs, selPanel: "alone" }],
+    [`r370-16-hotel-${t}`, h, { scenario: "Ash Flat, building card, hotel", whole: 1, fs, selPanel: "alone" }],
   );
 }
 
@@ -2097,6 +2111,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }
     if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
+    if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
