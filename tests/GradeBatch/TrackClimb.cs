@@ -5,6 +5,7 @@
 //   (d) heights that are not numbers, very short tracks, null
 //   (e) the text names Even slope only where it solves it
 //   (f) cost on a 5 km track
+//   (g) a trail on the ground as it is: the higher speed carries skiers over rolls and benches
 
 using System;
 using System.Collections.Generic;
@@ -72,6 +73,7 @@ namespace GradeBatch
                          ("a flat traverse", 800f, p => 1000f),
                          ("a flat traverse, rough cells", 800f, p => 1000f + Noise(p)),
                          ("a 6 % descent, rough cells", 2000f, p => 1000f - 0.06f * p.x + Noise(p)),
+                         ("a short bank, then a 1 % rise", 900f, Knots(0, 1000, 100, 992, 400, 992, 430, 993.8f, 670, 996, 900, 985)),
                          ("a 3 % rise of 3 m after a descent", 400f, Knots(0, 1000, 300, 975, 400, 978)),
                      })
             {
@@ -137,6 +139,34 @@ namespace GradeBatch
                 GradeLots lots = GradeLots.Of(Map, new List<GradeObstacles.Lot> { LotAt(new float2(100f, 0f), new float2(12f, 12f)) });
                 Check(TrackClimbRules.Msg(v.Path, v.Prof, new GradeParams(), TrackClimbRules.Of(v.Path, v.Prof), lots.Pins(v.Path, v.Prof.Ground, new GradeParams())).Key == "UPHILL",
                       W + " text", "a lot holds the ground in the valley");
+            }
+
+            // a trail: faster skiers, the ground as it is
+            {
+                float trail = TrackClimbRules.SpeedCap(false);
+                TrackClimb On(float len, Func<float2, float> ground, float speed, bool back = false)
+                {
+                    float2 a = float2.zero, b = new float2(len, 0f);
+                    return TrackClimbRules.OnGround(GradePath.Build(back ? Line(b, a) : Line(a, b), 2f), ground, speed);
+                }
+                Func<float2, float> bigRoll = Knots(0, 1000, 200, 960, 260, 964.5f, 500, 920);   // 4.5 m up after a 20 % pitch
+                foreach (var (name, len, ground, warn) in new[]
+                         {
+                             ("a 20 % trail", 800f, p => 1000f - 0.2f * p.x, false),
+                             ("a 4.5 m roll after a pitch", 500f, bigRoll, false),
+                             ("a bench of 150 m", 600f, Knots(0, 1000, 200, 950, 350, 950, 600, 890), false),
+                             ("3 m rolls on a 15 % trail", 800f, p => 1000f - 0.15f * p.x + 1.5f * math.sin(p.x * 2f * math.PI / 60f), false),
+                             ("rough cells", 2000f, p => 1000f - 0.1f * p.x + Noise(p), false),
+                             ("a valley, 30 m down and 15 m up", 400f, Knots(0, 1000, 200, 970, 400, 985), true),
+                             ("18 m up to a lift", 700f, toLift, true),
+                         })
+                {
+                    TrackClimb c = On(len, ground, trail), r = On(len, ground, trail, true);
+                    Console.WriteLine($"INFO  {W} trail, {name}: {c.ClimbM:F1} m on foot; at a cat track's speed {On(len, ground, TrackClimbRules.SpeedCap(true)).ClimbM:F1} m");
+                    Check(c.Warn == warn && r.Warn == warn && math.abs(c.ClimbM - r.ClimbM) < 0.05f, W + " trail", $"{name}: {c.ClimbM:F1} m on foot, the other way {r.ClimbM:F1} m, want {(warn ? "a warning" : "none")}");
+                }
+                Check(On(500f, bigRoll, TrackClimbRules.SpeedCap(true)).ClimbM > On(500f, bigRoll, trail).ClimbM, W + " trail", "the same roll costs more on a cat track");
+                Check(TrackClimbRules.Msg(On(700f, toLift, trail)).Key == "UPHILL" && TrackClimbRules.Msg(On(500f, bigRoll, trail)).IsEmpty && TrackClimbRules.Msg(null).IsEmpty, W + " trail", "the text never names Even slope");
             }
 
             // cost: a 5 km track, the walk alone and with the Even slope test

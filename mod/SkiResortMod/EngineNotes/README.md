@@ -215,7 +215,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TowerNumberTiles.md`](TowerNumberTiles.md) -> TowerNumberTiles: the tower number rule, tile prefab layout and the plate frame the tiles are placed in
 - [`TowerNumberTileSystem.md`](TowerNumberTileSystem.md) -> TowerNumberTileSystem: how number tile objects are created under towers and swept again by the engine
 - [`TrailConvertSystem.md`](TrailConvertSystem.md) -> TrailConvertSystem: old-run conversion: phases, guard, load pass and apply rules
-- [`TrackClimbRules.md`](TrackClimbRules.md) -> TrackClimbRules: how far skiers climb on foot on a cat track that goes uphill
+- [`TrackClimbRules.md`](TrackClimbRules.md) -> TrackClimbRules: how far skiers climb on foot on a cat track or trail that goes uphill
 - [`TrackBed.md`](TrackBed.md) -> TrackBed: the cat track grade's obstacles, solve inputs, plan and verified heightmap write
 - [`TrailLightLookSystem.md`](TrailLightLookSystem.md) -> TrailLightLookSystem: how mast and groomer light looks are written onto our prefabs and reach the renderer
 - [`TrailLightRules.md`](TrailLightRules.md) -> TrailLightRules: why the authored mast spots draw hard pools, the soft inner-cone look, the three-spot wash and its light-count cost

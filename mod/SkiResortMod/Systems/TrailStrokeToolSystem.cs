@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
             public string LotPrefab, LotCustomName;
             /// <summary>The first lot is the Welcome Sign's (TrailLotKinds.NamedAsSign): the line names the sign, not the resort.</summary>
             public bool LotSign;
-            /// <summary>Cat track mode: what skiers climb on foot once the stroke is graded, and the warning's text (empty: none).</summary>
+            /// <summary>What skiers climb on foot (a cat track: once the stroke is graded), and the warning's text (empty: none).</summary>
             public TrackClimb Climb = TrackClimb.None;
             public GradeMsg ClimbMsg;
             public float ClimbPathM;
@@ -814,7 +814,7 @@ namespace SkiResortMod.Systems
                 live.GunsShare = g;
             }
             LotsOf(live, shape);   // a crossed resort building lot: the readout's warning (TrailLotRules)
-            if (CatTrackMode && height != null)
+            if (height != null)
                 ClimbOf(live, height);
             return live;
         }

@@ -1662,7 +1662,7 @@ export interface RunRow {
   digCost: number;
   /** The trail tool's last undo step changed this trail (undoTrail takes it back). */
   undo: boolean;
-  /** m, the height skiers climb on foot on a cat track (C# TrackClimbRules). 0 = none. */
+  /** m, the height skiers climb on foot on a trail or cat track (C# TrackClimbRules). 0 = none. */
   climbM: number;
 }
 

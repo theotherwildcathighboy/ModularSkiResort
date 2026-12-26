@@ -4529,7 +4529,7 @@ namespace SkiResortMod.Systems
                 writer.Write(r.DigCost);
                 writer.PropertyName("undo");
                 writer.Write(r.Undo);
-                writer.PropertyName("climbM");        // what skiers climb on foot on a cat track, m
+                writer.PropertyName("climbM");        // what skiers climb on foot, m
                 writer.Write(r.ClimbM);
                 writer.TypeEnd();
             }

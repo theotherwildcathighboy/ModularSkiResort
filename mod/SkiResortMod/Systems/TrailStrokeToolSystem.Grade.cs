@@ -413,17 +413,24 @@ namespace SkiResortMod.Systems
             e.ClimbMsg = TrackClimbRules.Msg(e.Path, e.Prof, e.PlanParams ?? e.Params, e.Climb, lots);
         }
 
-        /// <summary>The same for the stroke in the hand or a dragged piece, at the readout's cadence: the profile alone, no lot or crossed run.</summary>
+        /// <summary>The same for the readout, at its cadence: a trail on the ground as it is, a cat track on the profile alone (no lot or
+        /// crossed run).</summary>
         private void ClimbOf(Live live, System.Func<float2, float> height)
         {
             GradeParams p = GradeParamsNow();
             GradePath path = GradePath.Build(CatTrackModeRules.PathPoints(live.Shape), p.SampleStepM);
             if (path == null)
                 return;
+            live.ClimbPathM = path.LengthM;
+            if (!CatTrackMode)
+            {
+                live.Climb = TrackClimbRules.OnGround(path, height, TrackClimbRules.SpeedCap(false));
+                live.ClimbMsg = TrackClimbRules.Msg(live.Climb);
+                return;
+            }
             GradeProfile prof = GradeProfile.Solve(path, GradeInput.SolveGround(path, p, height), p);
             live.Climb = TrackClimbRules.Of(path, prof);
             live.ClimbMsg = TrackClimbRules.Msg(path, prof, p, live.Climb);
-            live.ClimbPathM = path.LengthM;
         }
 
         private static string ClimbText(GradePath path, TrackClimb c)
@@ -436,7 +443,7 @@ namespace SkiResortMod.Systems
                 c.ClimbM, c.Stretches.Count, s.ClimbM, s.FromM, s.ToM, at.x, at.y);
         }
 
-        /// <summary>The climbs of the stroke in the hand: the steepest window's bar in the warning color.</summary>
+        /// <summary>The climbs of the readout's shape: the steepest window's bar in the warning color.</summary>
         private static void DrawClimb(TrailOverlayQueue buffer, ref TerrainHeightData hd, Live live)
         {
             if (!live.Climb.Warn || live.Shape == null || live.Shape.Count < 2 || !(live.ClimbPathM > 0f))

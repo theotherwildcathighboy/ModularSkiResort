@@ -94,12 +94,21 @@ namespace SkiResortMod.Systems
             m_GradeNotice = GradeTip("skiTrailGradeNotice", TooltipColor.Warning);
         }
 
-        /// <summary>Why the released cat track was not built, while the notice is fresh: with "Build on release" the stroke goes at once.
-        /// </summary>
+        /// <summary>Trail mode: the readout's climb on foot, after the other warnings (Cat track mode has it in GradeLines).</summary>
+        private void ClimbLine(TrailStrokeToolSystem.Live live)
+        {
+            if (m_Tool.CatTrackMode || live.Refusal != null || live.ClimbMsg.IsEmpty)
+                return;
+            GradeTips();
+            GradeLine(m_GradeClimb, live.ClimbMsg);
+        }
+
+        /// <summary>Why the released cat track was not built, or the climb on foot of the trail just built, while the notice is fresh: with
+        /// "Build on release" the stroke goes at once.</summary>
         private void DroppedTrackLine()
         {
-            GradeMsg notice = m_Tool.CatTrackMode ? m_Trails.FreshGradeNotice : GradeMsg.Empty;
-            if (notice.IsEmpty)
+            GradeMsg notice = m_Trails.FreshGradeNotice;
+            if (notice.IsEmpty || (!m_Tool.CatTrackMode && !TrackClimbRules.IsClimb(notice)))
                 return;
             GradeTips();
             GradeLine(m_GradeNotice, notice);

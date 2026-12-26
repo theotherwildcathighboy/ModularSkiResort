@@ -103,29 +103,37 @@ namespace AutoGenBatch
                               $"{100.0 * inside / Math.Max(1, points):F1} %, {moved} end(s) snapped, {js.Count} junction(s) at {pts} point(s), merges {merged}/{merges}");
         }
 
-        /// <summary>No cat track of a plan sends skiers uphill on foot (TrackClimbRules, the trail tool's warning). The planner's tracks lie on the
-        /// ground as it is. <paramref name="known"/>: the tracks of today's plans that do. Lower it with the planner, never raise it.</summary>
-        private static void PlannerClimbs(string where, AutoPlanResult res, HeightSnapshot snap, int known)
+        /// <summary>No trail or cat track of a plan sends skiers uphill on foot (TrackClimbRules, the trail tool's warning). The planner builds both
+        /// on the ground as it is. <paramref name="knownTracks"/>, <paramref name="knownTrails"/>: those of today's plans that do. Lower them
+        /// with the planner, never raise them.</summary>
+        private static void PlannerClimbs(string where, AutoPlanResult res, HeightSnapshot snap, int knownTracks, int knownTrails)
         {
             string w = where + " -> climbs on foot";
             List<TrailShape> shapes = PlannerShapes(res, out List<byte> kinds, out _);
             PlannerTrailRules.SnapEnds(shapes, null, null, null);
-            int tracks = 0;
+            Climbs(w, shapes, kinds, snap, true, knownTracks);
+            Climbs(w, shapes, kinds, snap, false, knownTrails);
+        }
+
+        private static void Climbs(string w, List<TrailShape> shapes, List<byte> kinds, HeightSnapshot snap, bool catTracks, int known)
+        {
+            int n = 0;
             float most = 0f;
             var warned = new List<string>();
+            string what = catTracks ? "cat track" : "trail";
             for (int i = 0; i < shapes.Count; i++)
             {
-                if (shapes[i] == null || kinds[i] != TrailRules.TrailCatTrack)
+                if (shapes[i] == null || (kinds[i] == TrailRules.TrailCatTrack) != catTracks)
                     continue;
-                tracks++;
+                n++;
                 GradePath path = GradePath.Build(shapes[i].Pos, 2f);
-                TrackClimb c = TrackClimbRules.OnGround(path, p => snap.Sample(new float3(p.x, 0f, p.y)));
+                TrackClimb c = TrackClimbRules.OnGround(path, p => snap.Sample(new float3(p.x, 0f, p.y)), TrackClimbRules.SpeedCap(catTracks));
                 most = math.max(most, c.ClimbM);
                 if (c.Warn)
-                    warned.Add($"track {i} ({path.LengthM:F0} m): {c.ClimbM:F1} m from {c.Stretches[c.Worst].FromM:F0} to {c.Stretches[c.Worst].ToM:F0} m");
+                    warned.Add($"{what} {i} ({path.LengthM:F0} m): {c.ClimbM:F1} m from {c.Stretches[c.Worst].FromM:F0} to {c.Stretches[c.Worst].ToM:F0} m");
             }
-            Console.WriteLine($"REPORT {w}: {tracks} cat track(s), the most {most:F1} m on foot; {warned.Count} warn{string.Concat(warned.Select(s => "\n  " + s))}");
-            Check(warned.Count <= known, w, $"{warned.Count} track(s) go uphill, {known} known: " + string.Join("; ", warned));
+            Console.WriteLine($"REPORT {w}: {n} {what}(s), the most {most:F1} m on foot; {warned.Count} warn{string.Concat(warned.Select(s => "\n  " + s))}");
+            Check(warned.Count <= known, w, $"{warned.Count} {what}(s) go uphill, {known} known: " + string.Join("; ", warned));
         }
 
         /// <summary>The trails of a build as QuickRunsToolSystem.EnsurePlanTrails lays them beside <paramref name="live"/> (null: an empty hill): no

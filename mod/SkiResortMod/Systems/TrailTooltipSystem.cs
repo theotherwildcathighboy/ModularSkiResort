@@ -311,6 +311,7 @@ namespace SkiResortMod.Systems
                             : LocalizedString.Id(Prefix + "LOT", ("NAME", name));
                     AddMouseTooltip(m_Lot);
                 }
+                ClimbLine(live);
             }
             else if (hover != Entity.Null)
             {

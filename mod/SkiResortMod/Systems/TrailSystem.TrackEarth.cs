@@ -56,29 +56,46 @@ namespace SkiResortMod.Systems
             GradeNoticeFrame = UnityEngine.Time.frameCount;
         }
 
-        // ---- climbs on foot of the built tracks (the hub's trail row)
+        // ---- climbs on foot of the built trails and tracks (the hub's trail row)
 
         private struct ClimbMemo
         {
             public TrailShape Shape;
-            public int Terrain, Meters;
+            public int Terrain, Kind, Meters;
         }
 
         private readonly Dictionary<Entity, ClimbMemo> m_Climbs = new Dictionary<Entity, ClimbMemo>();
 
-        /// <summary>The height skiers climb on foot on a built cat track (whole meters), 0 = none or no cat track. The ground is read only when
-        /// the track or the terrain changed (TerrainKey).</summary>
+        /// <summary>The climb on foot of a shape on the ground as it is.</summary>
+        private TrackClimb ClimbOnGround(TrailShape shape, byte kind) =>
+            TrackClimbRules.OnGround(GradePath.Build(CatTrackModeRules.PathPoints(shape), new GradeParams().SampleStepM), HeightFunc(),
+                TrackClimbRules.SpeedCap(kind == TrailRules.TrailCatTrack));
+
+        /// <summary>The climb notice of a build. A build without a climb takes back the one of the build before.</summary>
+        private void SayClimb(GradeMsg climb)
+        {
+            if (!climb.IsEmpty)
+                SayGrade(climb);
+            else if (TrackClimbRules.IsClimb(GradeNotice) && GradeNoticeFrame != UnityEngine.Time.frameCount)
+                SayGrade(GradeMsg.Empty);
+        }
+
+        /// <summary>The height skiers climb on foot on a built trail or cat track (whole meters), 0 = none, or a bowl. The ground is read only
+        /// when the trail or the terrain changed (TerrainKey).</summary>
         internal int ClimbMetersOf(Entity trail)
         {
             int i = IndexOf(trail);
-            if (i < 0 || Trails()[i].Trail.m_Kind != TrailRules.TrailCatTrack)
+            if (i < 0)
+                return 0;
+            byte kind = Trails()[i].Trail.m_Kind;
+            if (kind != TrailRules.TrailGroomed && kind != TrailRules.TrailNatural && kind != TrailRules.TrailCatTrack)
                 return 0;
             TrailShape shape = Trails()[i].Shape;
             int terrain = TerrainKey;
-            if (m_Climbs.TryGetValue(trail, out ClimbMemo memo) && memo.Terrain == terrain && TrailJoinRules.Same(memo.Shape, shape))
+            if (m_Climbs.TryGetValue(trail, out ClimbMemo memo) && memo.Terrain == terrain && memo.Kind == kind && TrailJoinRules.Same(memo.Shape, shape))
                 return memo.Meters;
-            TrackClimb c = TrackClimbRules.OnGround(GradePath.Build(CatTrackModeRules.PathPoints(shape), new GradeParams().SampleStepM), HeightFunc());
-            memo = new ClimbMemo { Shape = shape, Terrain = terrain, Meters = c.Warn ? DisplayUnits.Whole(c.ClimbM) : 0 };
+            TrackClimb c = ClimbOnGround(shape, kind);
+            memo = new ClimbMemo { Shape = shape, Terrain = terrain, Kind = kind, Meters = c.Warn ? DisplayUnits.Whole(c.ClimbM) : 0 };
             m_Climbs[trail] = memo;
             return memo.Meters;
         }
@@ -201,8 +218,8 @@ namespace SkiResortMod.Systems
                 climb = pieces[k].Climb;
             if (failed)
                 SayGrade(GradeMsg.Of("WRITE_FAILED"));
-            else if (!climb.IsEmpty)
-                SayGrade(climb);
+            else
+                SayClimb(climb);
             string phases = string.Format(System.Globalization.CultureInfo.InvariantCulture, "ms dry pass {0:F1}, writes {1:F1}, trails {2:F1}", dryMs,
                 writeMs - dryMs, trailsMs - writeMs);
             var lines = new System.Text.StringBuilder();
