@@ -1691,8 +1691,9 @@ VARIANTS = {
                 ("SkiSnowGunTowerLowB",  dict(mast_h=4.5), 256),
                 ("SkiSnowGunTowerTallB", dict(mast_h=8.0), 256)],
     # Lean varies per variant inside the documented 25-40 deg band (anatomy, Machine 3).
-    # The shipped pair has two looks: SkiSnowGunLanceD = --lance-look r147 (gray base), SkiSnowGunLanceTallD = the default
-    # look (orange base, compressor). Both with --lods v1 --letter D. The wrong look gives another mesh.
+    # The shipped pair has two looks. SkiSnowGunLanceD: the gray base, the second choice of --lance-look.
+    # SkiSnowGunLanceTallD: no --lance-look (orange base, compressor). Both take --lods v1 --letter D. The wrong look
+    # gives another mesh.
     "lance":   [("SkiSnowGunLanceB",     dict(height=7.0, lean_deg=30.0), 128),
                 ("SkiSnowGunLanceTallB", dict(height=10.0, pipe_r=0.035, lean_deg=35.0), 128),
                 # Folded / summer variant DROPPED (verdict 2, 2026-10-16: "if it still does not read in a
