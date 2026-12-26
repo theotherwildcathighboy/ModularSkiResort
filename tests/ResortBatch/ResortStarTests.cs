@@ -3,6 +3,7 @@
 //   RS-5 the cities as the game measured them (small, middle, large, many short runs)   RS-6 the stars that count, the ones a lift keeps
 //   RS-7 what counts: trails, night skiing, a park, the specialties   RS-8 April with everything closed takes nothing from the counts
 //   RS-9 good months: guests, open lifts, room, at most four of one season   RS-10 all the money on the first day, other winters, two areas
+//   RS-11 a long game: a bad month stays bad when its lift hours fall out of the record   RS-12 what a bulldozed Welcome Sign hands on
 
 using System;
 using System.Collections.Generic;
@@ -248,9 +249,41 @@ namespace ResortBatch
             C(newest.Count == 2 && newest[0].Key == 3 && newest[1].Key == 4, W9, "the newest two months with guests, oldest first");
             // A season year from July on: keys 24318 = July 2026, December = 24323
             var five = new List<StarMonth> { G(24323, 800), G(24324, 800), G(24325, 800), G(24326, 800), G(24327, 800) };
-            C(R.GoodMonths(5, five, unwatched, 7) == 4, W9, "five good months of one season count as four");
+            C(R.Record(five, unwatched, 7).GreatMonths == 4, W9, "five good months of one season count as four");
             five.AddRange(new[] { G(24335, 100), G(24336, 800), G(24337, 800) });
-            C(R.GoodMonths(5, five, unwatched, 7) == 6 && R.GoodMonths(5, five, new List<SkiSeasonMonthRow> { Watched(24336, 1000, 300), Watched(24337, 1000, 200) }, 7) == 5, W9, "the next season adds up; a month with lifts open 70 % does not");
+            C(R.Record(five, unwatched, 7).GreatMonths == 6 && R.Record(five, new List<SkiSeasonMonthRow> { Watched(24336, 1000, 300), Watched(24337, 1000, 200) }, 7).GreatMonths == 5, W9, "the next season adds up; a month with lifts open 70 % does not");
+
+            const string W11 = "stars RS-11 a long game";
+            // Every winter month has 800 guests and lifts that stand half of the time. The sign keeps its newest AreaMonths rows, one of them the month that runs.
+            foreach (int played in new[] { 36, 37, 60, 239, 240, 241, 300, 1000 })
+            {
+                var closedMonths = new List<StarMonth>();
+                var rows = new List<SkiSeasonMonthRow>();
+                for (int k = 24318; k < 24318 + played; k++)
+                {
+                    int month = k % 12;
+                    bool winterMonth = month <= 3 || month == 11;
+                    closedMonths.Add(G(k, winterMonth ? 800 : 0));
+                    rows.Add(Watched(k, 1000, winterMonth ? 500 : 1000));
+                }
+                rows.RemoveRange(0, Math.Max(0, rows.Count - (SeasonReportRules.AreaMonths - 1)));
+                StarRecord poor = R.Record(closedMonths, rows, 7);
+                C(poor.GoodMonths == 0 && poor.GreatMonths == 0, W11, played + " months with bad lift hours: " + poor.GoodMonths + " and " + poor.GreatMonths + " good ones");
+            }
+            C(SeasonReportRules.AreaMonths == 240 && SeasonReportRules.HubMonths == 36, W11, "a sign keeps twenty years, the hub reads three");
+            var older = new List<StarMonth> { G(24323, 800), G(24324, 800), G(24335, 800), G(24336, 800) };
+            C(R.Record(older, new List<SkiSeasonMonthRow> { Watched(24335, 1000, 0) }, 7).GreatMonths == 3, W11, "two months from before the watch and a good one count; one without lift hours after it does not");
+
+            const string W12 = "stars RS-12 the next sign";
+            StarRecord gone = R.Record(new List<StarMonth> { G(24323, 1200), G(24324, 800), G(24325, 400) }, unwatched, 7), kept = R.Unpack(R.PackGood(gone), R.PackBest(gone));
+            C(kept.GoodMonths == 3 && kept.GreatMonths == 2 && kept.GoodInSeason == 3 && kept.GreatInSeason == 2 && kept.Season == gone.Season && kept.BestMonth == 1200 && !kept.YearProfit, W12, "what it had goes into two numbers and comes back");
+            StarRecord on = R.Record(new List<StarMonth> { G(24326, 800), G(24327, 800), G(24335, 800) }, unwatched, 7, kept);
+            C(on.GoodMonths == 5 && on.GreatMonths == 5 && on.BestMonth == 1200, W12, "one more of the same season (four of it at most), one of the next: five; for the fifth star two more, and one of the next: five");
+            C(R.Record(new List<StarMonth>(), unwatched, 7, kept).Equals(kept), W12, "without a month of its own it hands on the same");
+            StarRecord rich = R.Unpack(R.PackGood(new StarRecord { GoodMonths = 99, GreatMonths = 99, Season = 2199, GoodInSeason = 4, GreatInSeason = 4 }), R.PackBest(new StarRecord { BestMonth = int.MaxValue, YearProfit = true }));
+            C(rich.GoodMonths == 15 && rich.GreatMonths == 15 && rich.Season == 2199 && rich.GoodInSeason == 4 && rich.BestMonth == int.MaxValue >> 1 && rich.YearProfit, W12, "large numbers stop at the goals and above");
+            C(R.Unpack(0, 0).Equals(default(StarRecord)) && R.Record(older, unwatched, 7, default).Equals(R.Record(older, unwatched, 7)), W12, "no rows, no records");
+            C(R.Record(new List<StarMonth> { G(24400, 5) }, unwatched, 7, R.Unpack(0, 1)).YearProfit, W12, "the year with a profit stays");
 
             const string W10 = "stars RS-10 all the money on the first day";
             C(Fastest(24323, 4) == 12 && Fastest(24323, 5) == 16, W10, "built on December 1: the fourth star after 12 months, the fifth after 16");

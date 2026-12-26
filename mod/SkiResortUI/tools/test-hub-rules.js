@@ -1529,9 +1529,11 @@ function run(srcDir) {
     // page 4830 -> 5600: the season goals (fifteen kinds of goal, three show in a fold), their tip and their two lines on the season card.
     // page 5600 -> 6040: what a ski area is known for: one line under the stars, its tip names what the four need.
     // page 6040 -> 6620: what the stars 3 to 5 ask for (the counts, the extras, the good months with their reasons); three show, the others in a fold and in tips.
+    // page 6620 -> 6760: a row that is put aside says until when, and an avalanche row is put aside for the day only
+    // page 6760 -> 6840: the length that a trail and a lift need, in the first star's rows and in the Big mountain tip; what counts as an extra, by name.
     // overview 19434 -> 19460, card 816 -> 920, buildings 1640 -> 1705, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
     // forms, one shows), its card (four lines), why one clears nothing (two lines, one shows), its tile.
-    const HUB_TEXT_BUDGET = { page: 6620, overview: 19460, card: 920, trails: 11430, lifts: 3060, guests: 5650, buildings: 1705, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    const HUB_TEXT_BUDGET = { page: 6840, overview: 19460, card: 920, trails: 11430, lifts: 3060, guests: 5650, buildings: 1705, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
@@ -1928,7 +1930,7 @@ function run(srcDir) {
       mapAreaLine: "calc(22rem * var(--fontScale))", mapIconAct: "calc(22rem * var(--fontScale))",
       // "Use the default" beside an own price (MoneyView), as the pen
       priceDefault: "calc(22rem * var(--fontScale))",
-      // the Overview's "N hidden" in a heading: the line height of a heading row
+      // the Overview's "N put aside" in a heading: the line height of a heading row
       headLink: "1.3em",
       headerWords: "calc(24rem * var(--fontScale))",   // "Trail map" in the header, as its arrow buttons
       cardSwitch: "calc(22rem * var(--fontScale))",   // full panel / small panel, in the build lead (4 rem over it on each side)
@@ -3969,9 +3971,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; notices: 156)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 155, true]);
+      [true, 156, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4900,13 +4902,23 @@ function run(srcDir) {
     eq("T-ov.3b an open lift step names the lift that is not ready: its rows leave the list, also of two lifts in one row; a lift of two types stays",
       [ids(look({ band: [band(prob(P.LiftNoPower, 2, { subject: L1 })), { row: prob(P.LiftUnfinished, 2), group: [prob(P.LiftUnfinished, 2), prob(P.LiftUnfinished, 2)] }, band(prob(P.MixedLiftTypes, 2, { subject: L1 }))], firstSteps: true, liftStep: true }).faults),
         look({ band: [band(prob(P.LiftNoPower, 2, { subject: L1 }))], firstSteps: true }).faults.length], [["p" + P.MixedLiftTypes], 1]);
-    const row = (id, fault) => ({ id, fault, kind: "problem", worth: null });
-    const lay = (f, h, hid) => { const r = OV.lookLayout({ faults: f.map((x) => row(x, true)), hints: h.map((x) => row(x, false)) }, hid || []); return [ids(r.top), ids(r.more), ids(r.hidden)]; };
+    const row = (id, fault) => ({ id, fault, kind: "finding", worth: null }), lookLodge = () => look({ band: [lodge] }).hints[0];
+    const put = (hid) => ({ ids: hid, until: hid.map(() => 24407), counts: hid.map(() => -1) }), none = () => false;
+    const lay = (f, h, hid, fresh) => { const r = OV.lookLayout({ faults: f.map((x) => row(x, true)), hints: h.map((x) => row(x, false)) }, hid ? put(hid) : null, fresh || none); return [ids(r.top), ids(r.more), ids(r.hidden)]; };
     eq("T-ov.4 at most three rows; faults push the hints under More; a hidden hint leaves the list, a fault never does",
       [lay([], ["a", "b", "c", "d"]), lay(["x"], ["a", "b"]), lay(["w", "x", "y", "z"], ["a"]), lay(["x"], ["a", "b"], ["a", "x"]), lay([], [], [])],
       [[["a", "b", "c"], ["d"], []], [["x"], ["a", "b"], []], [["w", "x", "y"], ["z", "a"], []], [["x"], ["b"], ["a"]], [[], [], []]]);
     eq("T-ov.4b a fault of another area alone leaves the hints of this one on the list",
-      ids(OV.lookLayout({ faults: [{ id: "x", fault: true, kind: "area", worth: null }], hints: [row("a", false), row("b", false), row("c", false)] }, []).top), ["x", "a", "b"]);
+      ids(OV.lookLayout({ faults: [{ id: "x", fault: true, kind: "area", worth: null }], hints: [row("a", false), row("b", false), row("c", false)] }, null, none).top), ["x", "a", "b"]);
+    eq("T-ov.4c a row put aside just now keeps its place and is not counted yet", lay([], ["a", "b", "c", "d"], ["b", "d"], (id) => id === "b"), [["a", "b", "c"], [], ["d"]]);
+    const closed = (n, sev) => look({ band: [band(prob(P.HazardClosed, sev || 1, { count: n }))] }), aside = (r, count, until) => OV.putAside(r, { ids: [r.id], until: [until], counts: [count] });
+    eq("T-ov.4d a hint comes back when it counts more and as a fault; one that counts nothing stays away; C#'s ids of the avalanche rows",
+      [aside(closed(2).hints[0], 2, -1), aside(closed(1).hints[0], 2, -1), aside(closed(3).hints[0], 2, -1), aside(closed(2, 2).faults[0], 2, -1), aside(look({ missed: 3, guestLossPct: 8 }).hints[0], -1, 24407), OV.putAside(closed(2).hints[0], null),
+        closed(2).hints[0].id, OV.hintId("p", P.HazardDebris, ""), OV.forToday(closed(2).hints[0]), OV.forToday(lookLodge())],
+      [{ until: -1 }, { until: -1 }, null, null, { until: 24407 }, null, "p33", "p34", true, false]);
+    eq("T-ov.4e what a hint counts: trails, lodges, schools; loose ends by their rows; a lift nothing",
+      [closed(2).hints[0], lookLodge(), look({ band: [band(prob(P.SchoolsNotLinked, 1))] }).hints[0], look({ band: [{ row: prob(P.TrailLooseEnd, 1), group: [1, 2, 3] }] }).hints[0], look({ band: [band(prob(P.LiftLongLine, 1, { subject: L1 }))] }).hints[0]].map(OV.hintCount),
+      [2, 1, 1, 3, -1]);
     eq("T-ov.5 hint ids: letters and digits, at most 16, the same for the same name, not the same for two names",
       [["Lift 1", "Kaiserschmarrn-Panoramasesselbahn", "日本", ""].every((n) => /^[0-9a-z]{1,16}$/.test(OV.hintId("p", 35, n))), OV.hintId("p", 35, "Lift 1") === OV.hintId("p", 35, "Lift 1"), OV.hintId("p", 35, "Lift 1") === OV.hintId("p", 35, "Lift 2"), OV.hintId("p", 15, "")],
       [true, true, false, "p15"]);
@@ -5045,7 +5057,7 @@ function run(srcDir) {
     eq("T-known.1 the specialties and the numbers in the texts are the C# ones", [Object.entries(BIND.SPECIALTY), ST.SPECIALTY_PCT, ST.EXPERT_VERTICAL_M, ST.BIG_VERTICAL_M],
       [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM")]);
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), has = (s) => text.includes(s);
-    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts and`)],
+    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts from {LENGTH} on`)],
       [true, true, 3, true, 2, true]);
   }
 

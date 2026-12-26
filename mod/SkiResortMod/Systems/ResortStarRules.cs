@@ -64,6 +64,7 @@ namespace SkiResortMod.Systems
         public long YearNet;         // their result
         public bool YearProfit;      // twelve months in a row with a profit in total, at any time
         public int GoodMonths, GreatMonths;   // the good months of the fourth and of the fifth star, from every season on record
+        public int Season, GoodInSeason, GreatInSeason;   // of these, those of the newest season year on record (GoodMonthsASeason)
     }
 
     /// <summary>One closed month, oldest first.</summary>
@@ -80,7 +81,7 @@ namespace SkiResortMod.Systems
     {
         public int Key;
         public int Guests;
-        public int OpenPct;          // the lifts' hours open, percent of those the player did not close, -1 = nobody watched the month
+        public int OpenPct;          // the lifts' hours open, percent of those the player did not close, -1 = from before anybody watched them
         public int FullPct;          // the part of these hours without room for one more guest, 0 also for a month nobody watched
     }
 
@@ -138,6 +139,21 @@ namespace SkiResortMod.Systems
 
         /// <summary>Two rows of one sign that is gone.</summary>
         public static bool SameKept(int a, int b) => a >> 3 == b >> 3;
+
+        // The records go with the stars (SkiSetting.StarsGood, StarsBest): the new sign's months count on from them, in the same season year too.
+
+        /// <summary>Good months 4 bits each (the goals are 4 and 8), those of the newest season year 3 bits each, above them that year.</summary>
+        public static int PackGood(in StarRecord r) =>
+            Math.Min(15, r.GoodMonths) | Math.Min(15, r.GreatMonths) << 4 | Math.Min(7, r.GoodInSeason) << 8 | Math.Min(7, r.GreatInSeason) << 11 | Math.Max(0, Math.Min(4095, r.Season)) << 14;
+
+        /// <summary>The best month with the year in profit below it.</summary>
+        public static int PackBest(in StarRecord r) => Math.Max(0, Math.Min(int.MaxValue >> 1, r.BestMonth)) << 1 | (r.YearProfit ? 1 : 0);
+
+        public static StarRecord Unpack(int good, int best) => new StarRecord
+        {
+            GoodMonths = good & 15, GreatMonths = good >> 4 & 15, GoodInSeason = good >> 8 & 7, GreatInSeason = good >> 11 & 7, Season = good >> 14 & 4095,
+            BestMonth = Math.Max(0, best >> 1), YearProfit = (best & 1) != 0,
+        };
 
         /// <summary>A trail counts when a lift can serve it, it is no cat track and not flat (its value with everything open is above 0), and it has the length.</summary>
         public static bool TrailCounts(bool catTrack, double valueWhenOpen, float lengthM) => !catTrack && valueWhenOpen > 0.0 && lengthM >= CountFromM;
@@ -230,11 +246,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>The records of an area. <paramref name="months"/> = its closed months without gaps in the list (a missing key is a gap),
         /// <paramref name="watched"/> = its watched months in service (SeasonReportRules.InService), both oldest first. <paramref name="firstMonth"/> = the
-        /// first month of a season year (SkiClimateCalendar.SeasonFirstMonth).</summary>
+        /// first month of a season year (SkiClimateCalendar.SeasonFirstMonth). <paramref name="before"/> = the records of a Welcome Sign that is gone
+        /// (Unpack).</summary>
         // A month without all its costs is no part of a year with a profit: the count starts again after it.
-        public static StarRecord Record(List<StarMonth> months, List<SkiSeasonMonthRow> watched, int firstMonth = 1)
+        public static StarRecord Record(List<StarMonth> months, List<SkiSeasonMonthRow> watched, int firstMonth = 1, in StarRecord before = default)
         {
-            var r = new StarRecord { GoodMonths = GoodMonths(4, months, watched, firstMonth), GreatMonths = GoodMonths(5, months, watched, firstMonth) };
+            StarRecord r = before;
+            CountGood(4, months, watched, firstMonth, ref r.Season, ref r.GoodInSeason, ref r.GoodMonths);
+            r.Season = before.Season;
+            CountGood(5, months, watched, firstMonth, ref r.Season, ref r.GreatInSeason, ref r.GreatMonths);
             for (int end = 0; end < months.Count; end++)
             {
                 r.BestMonth = Math.Max(r.BestMonth, months[end].Guests);
@@ -250,10 +270,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The good months for star <paramref name="star"/> (4 or 5), at most GoodMonthsASeason of one season year. They add up over the years and
-        /// need no row: a bad month is only no good one. A month whose lift hours nobody watched (from before they were) counts by its guests.</summary>
-        public static int GoodMonths(int star, List<StarMonth> months, List<SkiSeasonMonthRow> watched, int firstMonth)
+        /// need no row: a bad month is only no good one. A month from before anybody watched the lift hours counts by its guests.</summary>
+        private static void CountGood(int star, List<StarMonth> months, List<SkiSeasonMonthRow> watched, int firstMonth, ref int season, ref int inSeason, ref int sum)
         {
-            int sum = 0, season = int.MinValue, inSeason = 0;
             foreach (StarMonth m in months)
             {
                 int s = SeasonReportRules.SeasonOfKey(m.Key, firstMonth);
@@ -267,21 +286,25 @@ namespace SkiResortMod.Systems
                 inSeason++;
                 sum++;
             }
-            return sum;
         }
 
         public static bool GoodMonth(int star, in StarMonthLook m) =>
             m.Guests >= GoodMonthGuests[star] && (m.OpenPct < 0 || m.OpenPct >= LiftOpenPct) && (star < 5 || m.FullPct <= FullMaxPct);
 
+        /// <summary>A month's numbers. Only a month from before the first row was never watched. A later one without lift hours had none open, and one that fell
+        /// out of a full record (<paramref name="watched"/> is without the month that runs) is not known any more: neither of them is a good month.</summary>
         public static StarMonthLook Look(in StarMonth m, List<SkiSeasonMonthRow> watched)
         {
-            var look = new StarMonthLook { Key = m.Key, Guests = m.Guests, OpenPct = -1 };
-            foreach (SkiSeasonMonthRow w in watched)
-                if (w.Key == m.Key && w.Day > 0)
-                {
-                    look.OpenPct = (int)(100L * Math.Max(0L, w.Day - ((long)w.Snow + w.Storm + w.Off)) / w.Day);
-                    look.FullPct = (int)(100L * Math.Min(w.Full, w.Day) / w.Day);
-                }
+            bool before = watched.Count == 0 || (m.Key < watched[0].Key && watched.Count < SeasonReportRules.AreaMonths - 1);
+            var look = new StarMonthLook { Key = m.Key, Guests = m.Guests, OpenPct = before ? -1 : 0 };
+            for (int i = watched.Count - 1; i >= 0 && watched[i].Key >= m.Key; i--)
+            {
+                SkiSeasonMonthRow w = watched[i];
+                if (w.Key != m.Key || w.Day <= 0)
+                    continue;
+                look.OpenPct = (int)(100L * Math.Max(0L, w.Day - ((long)w.Snow + w.Storm + w.Off)) / w.Day);
+                look.FullPct = (int)(100L * Math.Min(w.Full, w.Day) / w.Day);
+            }
             return look;
         }
 

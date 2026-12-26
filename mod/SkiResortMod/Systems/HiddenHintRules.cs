@@ -1,6 +1,10 @@
 // The hints of the hub's Overview that the player hid, as the text one hidden mod setting holds (no save data).
 // An entry is "x,z,id,until;": the Welcome Sign's place in whole meters (an entity id changes at every load), the hint's id of the UI
-// (letters and digits, WorthALook.tsx) and the month key the ski area opens its next ski season in. From that month on it shows again.
+// (letters and digits, WorthALook.tsx) and the month key the ski area opens its next ski season in. From that month on it shows again. A hint
+// that counts trails or buildings has a fifth number, the count at the click: the hub shows it again when there are more. An older build leaves
+// such an entry out, so it shows the hint.
+// Avalanche danger and debris are put aside for one day only: `until` is then minus the day key. A positive one is from a build that hid them for
+// the season and hides nothing.
 // Pure: ResortBatch HiddenHintTests.
 
 using System;
@@ -14,6 +18,8 @@ namespace SkiResortMod.Systems
         public int X, Z;
         public string Id;
         public int Until;
+        /// <summary>The trails or buildings at the click, below 0 = the hint counts nothing.</summary>
+        public int Count;
     }
 
     internal static class HiddenHintRules
@@ -21,6 +27,12 @@ namespace SkiResortMod.Systems
         /// <summary>The oldest entries leave the setting first.</summary>
         public const int MaxEntries = 64;
         public const int MaxIdLength = 16;
+
+        /// <summary>The hub's ids of trails closed for avalanche danger and of trails under debris: "p" and the HubProblemCode (overviewRules.ts hintId).</summary>
+        public const string DangerId = "p33", DebrisId = "p34";
+
+        /// <summary>This hint comes back the next day.</summary>
+        public static bool ForToday(string id) => id == DangerId || id == DebrisId;
 
         public static bool IsId(string id)
         {
@@ -41,8 +53,10 @@ namespace SkiResortMod.Systems
             foreach (string part in text.Split(';'))
             {
                 string[] f = part.Split(',');
-                if (f.Length == 4 && Int(f[0], out int x) && Int(f[1], out int z) && IsId(f[2]) && Int(f[3], out int until) && into.Count < MaxEntries)
-                    into.Add(new HiddenHint { X = x, Z = z, Id = f[2], Until = until });
+                int count = -1;
+                if ((f.Length == 4 || (f.Length == 5 && Int(f[4], out count))) && Int(f[0], out int x) && Int(f[1], out int z) && IsId(f[2]) &&
+                    Int(f[3], out int until) && into.Count < MaxEntries)
+                    into.Add(new HiddenHint { X = x, Z = z, Id = f[2], Until = until, Count = count });
             }
         }
 
@@ -50,22 +64,24 @@ namespace SkiResortMod.Systems
         {
             var parts = new List<string>(hints.Count);
             foreach (HiddenHint h in hints)
-                parts.Add(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", h.X, h.Z, h.Id, h.Until));
+                parts.Add(string.Format(CultureInfo.InvariantCulture, h.Count < 0 ? "{0},{1},{2},{3}" : "{0},{1},{2},{3},{4}", h.X, h.Z, h.Id, h.Until, h.Count));
             return string.Join(";", parts);
         }
 
-        /// <summary>Hides (<paramref name="until"/> after now) or shows a hint. The entries that are over leave with it.</summary>
-        public static void Set(List<HiddenHint> hints, int x, int z, string id, int until, int nowKey)
+        /// <summary>Shows a hint, or hides it when <paramref name="until"/> lies ahead. The entries that are over leave with it.</summary>
+        public static void Set(List<HiddenHint> hints, in HiddenHint hint, int nowKey, int today)
         {
-            hints.RemoveAll(h => h.Until <= nowKey || (h.X == x && h.Z == z && h.Id == id));
-            if (until <= nowKey || !IsId(id))
+            HiddenHint n = hint;
+            hints.RemoveAll(h => !Holds(h, nowKey, today) || (h.X == n.X && h.Z == n.Z && h.Id == n.Id));
+            if (!IsId(n.Id) || !Holds(n, nowKey, today))
                 return;
             while (hints.Count >= MaxEntries)
                 hints.RemoveAt(0);
-            hints.Add(new HiddenHint { X = x, Z = z, Id = id, Until = until });
+            hints.Add(n);
         }
 
-        public static bool Hides(in HiddenHint h, int x, int z, int nowKey) => h.Until > nowKey && h.X == x && h.Z == z;
+        /// <summary>The entry still hides its hint in the month <paramref name="nowKey"/>, on the day <paramref name="today"/>.</summary>
+        public static bool Holds(in HiddenHint h, int nowKey, int today) => ForToday(h.Id) ? h.Until == -today : h.Until > nowKey;
 
         /// <summary>The next month after <paramref name="nowKey"/> the ski season opens in (<paramref name="openMonth"/> 0..11, below 0 = the
         /// season runs all year or never: twelve months).</summary>

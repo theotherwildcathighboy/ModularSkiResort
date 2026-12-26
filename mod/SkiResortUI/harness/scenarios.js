@@ -522,7 +522,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 155, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 156, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -1634,7 +1634,7 @@
     const of = (rows, months) => rows.reduce((a, k) => a + months.reduce((b, m) => b + h[k][h.flags.length - 12 + ((m + 6) % 12)], 0), 0);
     const guestsIn = (months) => of(["tourists", "residents"], months), costIn = (months) => of(["liftCost", "runCost", "buildingsCost", "wagesCost"], months);
     const spring = [2, 3, 4], lossIn = (months) => Math.round((costIn(months) - of(["ticketIncome", "lodgeIncome", "lessonIncome"], months)) * 0.8 / 100) * 100;
-    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { hiddenHints: [{ sign: SIGN, ids: ["seasoncard"] }], history: [h, S["Ash Flat, closed for the summer"].history[1]],
+    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { hiddenHints: [{ sign: SIGN, ids: ["seasoncard"], until: [24400], counts: [-1] }], history: [h, S["Ash Flat, closed for the summer"].history[1]],
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
       seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
@@ -1698,7 +1698,9 @@
       S["Overview, avalanche morning, quiet"] = day(morn({ quiet: true, danger: 1, newCm: 74, trails: 3, openMin: 540, later: false, blastTrails: 3, cost: 1500 }), Object.assign({}, high, { dangerLevel: 1 }));
       S["Overview, avalanche morning, not today"] = day(morn({ openMin: -2, later: false, trails: 2, blastTrails: 1, cost: 1500 }), high);
       S["Overview, avalanche morning, no patrol"] = day(morn({ choice: 4, openMin: -1, blastMin: -1, cost: 0, canPay: false, later: false }), high);
-      S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"] }] });
+      S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] });
+      const counted = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
+      S["Overview, trails closed for danger"] = day({ operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]), problems: [counted(33, 2), counted(26, 2), counted(34, 1)] });
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });
       const noTrail = okLifts.map((l) => Object.assign({}, l, { status: 0, capacityPerHour: 0, costMonth: Math.round(l.costMonth / 10) }));
       const april = S["Ash Flat, one ski area in April, season report"];
@@ -1781,6 +1783,8 @@
       S["Overview, stars, much is missing"] = day(starred(3, [need(5, 108, 150), need(6, 310, 500), need(3, 11, 18), need(1, 3, 5), need(2, 2, 3), need(13, 0, 1), need(15, 1, 4), need(10, 0, 1), need(8, -48000, 0, { months: 7, monthsNeeded: 12 })], [],
         { months: [starMonth(11, 120, -1, 0, false), starMonth(0, 310, 83, 0, true), starMonth(1, 280, 64, 0, false)] }));
       S["Overview, stars, no green trail"] = day(starred(2, [need(5, 208, 100, has), need(6, 1133, 250, has), need(3, 17, 10, has), need(1, 9, 3, has), need(2, 5, 2, has), need(16, 0, 1), need(17, 1, 1, has), need(18, 1, 1, has), need(11, 1, 1, has), need(12, 1, 1, has)], [2, 4]));
+      S["Overview, no star, a short trail"] = day(starred(0, [need(1, 0, 1), need(2, 1, 1, has), need(3, 0, 1), need(4, 0, 1)]));
+      S["Overview, stars, two good months left"] = day(starred(3, [need(5, 208, 150, has), need(15, 2, 4), need(13, 0, 1)], [], { months: [starMonth(11, 320, -1, 0, true), starMonth(0, 410, 83, 38, true), starMonth(1, 380, 64, 12, false)] }));
       S["Overview, stars wait for old runs"] = day(starred(0, [], [], { waits: true }));
       S["Overview, five stars"] = day(starred(5, []));
       const manyStars = { resortStars: [[SIGN, 3, [1, 3]], [SIGN2, 5, [2, 4]], [SIGN3, 1, []]].map(([sign, stars, specialties]) => ({ sign, stars, waits: false, needs: [], months: [], specialties })) };

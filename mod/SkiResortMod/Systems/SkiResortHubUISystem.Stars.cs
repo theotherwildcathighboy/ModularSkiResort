@@ -24,8 +24,7 @@ namespace SkiResortMod.Systems
             if (active)
             {
                 m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>();
-                m_GoalSystem ??= World.GetOrCreateSystemManaged<SeasonGoalSystem>();
-                int check = m_StarSystem.CheckRevision + m_GoalSystem.CheckRevision + m_StarSystem.HotelRevision, resorts = m_Stats.ResortsRevision, scores = m_Attractiveness.Generation;
+                int check = m_StarSystem.CheckRevision + m_StarSystem.HotelRevision, resorts = m_Stats.ResortsRevision, scores = m_Attractiveness.Generation;
                 if (!m_StarsWasActive || check != m_StarsCheck || resorts != m_StarsResorts || scores != m_StarsScores)
                 {
                     m_StarsCheck = check;
@@ -40,7 +39,6 @@ namespace SkiResortMod.Systems
         private void WriteResortStars(IJsonWriter writer)
         {
             m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>();
-            m_GoalSystem ??= World.GetOrCreateSystemManaged<SeasonGoalSystem>();
             m_StarSigns.Clear();
             for (int i = 0; i < m_Stats.ResortCount; i++)
             {
@@ -100,7 +98,7 @@ namespace SkiResortMod.Systems
                 }
                 writer.ArrayEnd();
                 writer.PropertyName("specialties");
-                int known = m_GoalSystem.SpecialtiesOf(sign), count = 0;
+                int known = m_StarSystem.SpecialtiesOf(sign), count = 0;
                 for (int s = 1; s <= (int)Specialty.BigMountain; s++)
                     count += SpecialtyRules.Has(known, (Specialty)s) ? 1 : 0;
                 writer.ArrayBegin((uint)count);

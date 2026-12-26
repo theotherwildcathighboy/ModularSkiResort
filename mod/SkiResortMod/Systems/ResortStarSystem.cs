@@ -3,9 +3,9 @@
 //   Check   GameSimulation, every CheckFrames (64 times a day) and when a month closes. It waits for the area's first score after a load.
 //   Load    an area without the row (a save from before the stars, a new area) gets what its records are worth, with one log line and no chirp;
 //           one with old runs that wait for their conversion (Waits) gets it at the first check after that.
-//   Sign    a bulldozed Welcome Sign leaves its stars on its lifts (SignsGone, also while paused). A sign without a row takes them (TakeKept).
+//   Sign    a bulldozed Welcome Sign leaves its stars and records on its lifts (SignsGone, also while paused). A sign without a row takes them (TakeKept).
 //   Star    later each check that finds more stars saves them and offers one chirp (SkiChirpSystem.OfferStar), also for two at once.
-//   Readers the hub (SkiResortHubUISystem.Stars.cs, View: also while paused), the tourism bonus (StarsOf, Revision), the season goals (Stock, View).
+//   Readers the hub (View), the tourism bonus (StarsOf), the season goals (Stock, View), the ski day (SpecialtiesOf: what the area is known for).
 
 using System;
 using System.Collections.Generic;
@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         private SkiHotelSystem m_Hotels;
         private ClimateSystem m_Climate;
         private PrefabSystem m_Prefabs;
+        private OffSeasonStaffSystem m_OffSeason;
         private EntityQuery m_Settings;   // every live owner of a small setting: signs, the city, lifts that keep stars
 
         private struct RecordRow
@@ -68,6 +69,7 @@ namespace SkiResortMod.Systems
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_Lodges = new List<SkiResortAttractivenessSystem.LodgeInfo>(16);
         private readonly HashSet<Entity> m_ServedNets = new HashSet<Entity>();   // the converted runs that a lift can serve (their first trail stands for all)
         private readonly Dictionary<Entity, int> m_LoggedMonth = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, SpecialtyRules.Known> m_Known = new Dictionary<Entity, SpecialtyRules.Known>();
 
         /// <summary>Moves when an area got a star and at every load.</summary>
         internal int Revision { get; private set; }
@@ -93,6 +95,7 @@ namespace SkiResortMod.Systems
             m_Hotels = World.GetOrCreateSystemManaged<SkiHotelSystem>();
             m_Climate = World.GetOrCreateSystemManaged<ClimateSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Settings = GetEntityQuery(ComponentType.ReadWrite<SkiSetting>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
             Mod.Log.Info($"{nameof(ResortStarSystem)} created (1 to {ResortStarRules.MaxStars} stars per ski area)");
         }
@@ -105,6 +108,7 @@ namespace SkiResortMod.Systems
             m_Checked.Clear();
             m_Records.Clear();
             m_LoggedMonth.Clear();
+            m_Known.Clear();
             Revision++;
             CheckRevision++;
         }
@@ -154,10 +158,10 @@ namespace SkiResortMod.Systems
                 return true;
             if (Waits(sign))
                 return true;   // m_Checked stays without it: its first check comes after the conversion, and quietly
-            if (!Facts(sign, out StarFacts facts))
+            bool has = EntityManager.TryGetSetting(sign, SkiSetting.Stars, out int saved) || TakeKept(sign, out saved);   // first: the facts read what it takes
+            if (!Facts(sign, true, out StarFacts facts))
                 return false;
             LogMonth(sign);
-            bool has = EntityManager.TryGetSetting(sign, SkiSetting.Stars, out int saved) || TakeKept(sign, out saved);
             bool quiet = m_Checked.Add(sign) && !has;
             saved = ResortStarRules.Clamp(saved);
             int earned = ResortStarRules.Earned(facts, m_Needs);
@@ -221,7 +225,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>These Welcome Signs are being deleted: their lifts keep their stars. Main thread, on the player's click, also while paused.</summary>
+        /// <summary>These Welcome Signs are being deleted: their lifts keep their stars and the records behind them. Main thread, on the player's click, also while paused.</summary>
         internal void SignsGone(HashSet<Entity> signs)
         {
             if (!m_Armed)
@@ -232,35 +236,51 @@ namespace SkiResortMod.Systems
                 if (stars == 0)
                     continue;
                 int row = ResortStarRules.KeptRow(stars, m_Simulation.frameIndex, sign.Index);
+                StarRecord record = RecordOf(sign);
+                record.BestMonth = Math.Max(record.BestMonth, GuestsNow(sign));
                 m_LiftCharge.CopyLiftSeason(m_Lifts);
                 foreach (SkiLiftChargeSystem.LiftSeasonRow lift in m_Lifts)
                 {
                     if (lift.Sign != sign || !EntityManager.LiveObject(lift.Base))
                         continue;
                     lifts++;
-                    if (!EntityManager.TryGetSetting(lift.Base, SkiSetting.StarsKept, out int old) || ResortStarRules.KeptStars(old) <= stars)
-                        EntityManager.SetSetting(lift.Base, SkiSetting.StarsKept, row);   // perf-sync-ok: once per bulldozed sign
+                    if (EntityManager.TryGetSetting(lift.Base, SkiSetting.StarsKept, out int old) && ResortStarRules.KeptStars(old) > stars)
+                        continue;
+                    EntityManager.SetSetting(lift.Base, SkiSetting.StarsKept, row);   // perf-sync-ok: once per bulldozed sign
+                    EntityManager.SetSetting(lift.Base, SkiSetting.StarsGood, ResortStarRules.PackGood(record));   // perf-sync-ok: once per bulldozed sign
+                    EntityManager.SetSetting(lift.Base, SkiSetting.StarsBest, ResortStarRules.PackBest(record));   // perf-sync-ok: once per bulldozed sign
                 }
-                Mod.Log.Info($"Stars [kept] ski area {SkiLog.Ent(sign)} is deleted: {lifts} lift(s) keep its {stars} star(s) for the next Welcome Sign");
+                Mod.Log.Info($"Stars [kept] ski area {SkiLog.Ent(sign)} is deleted: {lifts} lift(s) keep its {stars} star(s) and {record.GoodMonths} and {record.GreatMonths} good month(s) for the next Welcome Sign");
             }
         }
 
-        /// <summary>The stars that this area's lifts keep from a sign that is gone. They move to this one, and no lift keeps them any more.</summary>
+        /// <summary>The stars that this area's lifts keep from a sign that is gone, with its records. They move to this one, and no lift keeps them any more.</summary>
         private bool TakeKept(Entity sign, out int stars)
         {
-            int best = 0;
+            int best = 0, good = 0, top = 0;
             m_LiftCharge.CopyLiftSeason(m_Lifts);
             foreach (SkiLiftChargeSystem.LiftSeasonRow lift in m_Lifts)
                 if (lift.Sign == sign && EntityManager.TryGetSetting(lift.Base, SkiSetting.StarsKept, out int row) && ResortStarRules.KeptStars(row) > ResortStarRules.KeptStars(best))
+                {
                     best = row;
+                    good = EntityManager.TryGetSetting(lift.Base, SkiSetting.StarsGood, out int g) ? g : 0;
+                    top = EntityManager.TryGetSetting(lift.Base, SkiSetting.StarsBest, out int b) ? b : 0;
+                }
             stars = ResortStarRules.KeptStars(best);
             if (stars == 0)
                 return false;
             using (NativeArray<Entity> owners = m_Settings.ToEntityArray(Allocator.Temp))   // perf-sync-ok: once per new sign
                 foreach (Entity e in owners)
                     if (EntityManager.TryGetSetting(e, SkiSetting.StarsKept, out int row) && ResortStarRules.SameKept(row, best))
+                    {
                         EntityManager.DropSetting(e, SkiSetting.StarsKept);
+                        EntityManager.DropSetting(e, SkiSetting.StarsGood);
+                        EntityManager.DropSetting(e, SkiSetting.StarsBest);
+                    }
             EntityManager.SetSetting(sign, SkiSetting.Stars, stars);   // perf-sync-ok: once per new sign
+            EntityManager.SetSetting(sign, SkiSetting.StarsGood, good);   // perf-sync-ok: once per new sign
+            EntityManager.SetSetting(sign, SkiSetting.StarsBest, top);   // perf-sync-ok: once per new sign
+            m_Records.Remove(sign);
             Revision++;
             Mod.Log.Info($"Stars [taken] ski area {SkiLog.Ent(sign)}: its lifts kept {stars} star(s) of a Welcome Sign that is gone");
             return true;
@@ -278,7 +298,7 @@ namespace SkiResortMod.Systems
             waits = Waits(sign);
             if (waits)
                 return true;
-            if (!Facts(sign, out StarFacts facts))
+            if (!Facts(sign, false, out StarFacts facts))
                 return false;
             stars = Math.Max(stars, ResortStarRules.Earned(facts, needs));
             ResortStarRules.Needs(stars + 1, facts, needs);
@@ -349,7 +369,7 @@ namespace SkiResortMod.Systems
                 f.MountainLodges += NoRoad(lodge, lodge.Supplied) ? 1 : 0;
             m_Attractiveness.CopyInactiveLodgeInfo(sign, m_Lodges);
             foreach (SkiResortAttractivenessSystem.LodgeInfo lodge in m_Lodges)
-                f.MountainLodges += NoRoad(lodge, true) ? 1 : 0;   // closed for the season: nobody supplies it now
+                f.MountainLodges += NoRoad(lodge, m_OffSeason.IsClosedByResort(lodge.Lodge)) ? 1 : 0;   // closed for the season: nobody supplies it now
             m_ServedNets.Clear();
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < m_Catalog.RowCount; i++)
@@ -378,7 +398,26 @@ namespace SkiResortMod.Systems
             !lodge.Merged && !lodge.HasRoad && lodge.LodgeIndex >= 0 && lodge.LodgeIndex < SkiCatalog.Lodges.Count &&
             LodgeSupplyRule.NoRoadNeeded(SkiCatalog.Lodges[lodge.LodgeIndex].RoadRule, false, supplied);
 
-        private bool Facts(Entity sign, out StarFacts f)
+        /// <summary>What the area is known for, one name or two as bits, 0 before its first facts after a load.</summary>
+        internal int SpecialtiesOf(Entity sign) => m_Known.TryGetValue(sign, out SpecialtyRules.Known known) ? known.Mask : 0;
+
+        /// <summary>The same after a look at what stands there now. Only a check (<paramref name="check"/>) and the first look after a load move it.</summary>
+        private int KnownFor(Entity sign, in GoalFacts g, bool check)
+        {
+            m_Known.TryGetValue(sign, out SpecialtyRules.Known known);
+            if (known.Set && !check)
+                return known.Mask;
+            bool turned = SpecialtyRules.Hold(ref known, SpecialtyRules.Of(g), m_Simulation.frameIndex);
+            m_Known[sign] = known;
+            if (turned)
+                Mod.Log.Info($"Stars [known] ski area {SkiLog.Ent(sign)} is known for: {(known.Mask == 0 ? "nothing yet" : SpecialtyRules.Text(known.Mask, ", "))}");
+            return known.Mask;
+        }
+
+        private int GuestsNow(Entity sign) =>
+            m_Counter.IsArmed && m_Counter.Ledger.TryGet(SkiResortStatsSystem.ToRef(sign), out SkiResortLedger.Entry e) ? (int)e.This.Guests : 0;
+
+        private bool Facts(Entity sign, bool check, out StarFacts f)
         {
             f = default;
             if (!Stock(sign, out GoalFacts g))
@@ -392,11 +431,10 @@ namespace SkiResortMod.Systems
             f.Patrol = g.Patrols > 0;
             f.Parks = g.Parks;
             f.Lit = g.Lit;
-            f.Specialties = SpecialtyRules.Of(g);
+            f.Specialties = KnownFor(sign, g, check);
             f.Bands = (g.Green > 0 ? SkiResortScore.VarietyGreen : 0) | (g.Blue > 0 ? SkiResortScore.VarietyBlue : 0) | (g.Black > 0 ? SkiResortScore.VarietyBlack : 0);
             f.Hotels = m_Hotels.Totals(sign, out int hotels, out _, out _, out _) ? hotels : 0;
-            if (m_Counter.IsArmed && m_Counter.Ledger.TryGet(SkiResortStatsSystem.ToRef(sign), out SkiResortLedger.Entry e))
-                f.BestMonth = e.This.Guests;
+            f.BestMonth = GuestsNow(sign);
             f.Record = RecordOf(sign);
             return true;
         }
@@ -426,7 +464,9 @@ namespace SkiResortMod.Systems
             m_Watched.RemoveAll(m => m.Key == month);   // a part of its hours only: it counts when it is over
             for (int i = 0; i < m_Watched.Count; i++)
                 m_Watched[i] = SeasonReportRules.InService(m_Watched[i]);
-            StarRecord record = ResortStarRules.Record(m_Months, m_Watched, SkiClimateCalendar.SeasonFirstMonth(m_Climate, m_Prefabs));
+            StarRecord before = ResortStarRules.Unpack(EntityManager.TryGetSetting(sign, SkiSetting.StarsGood, out int good) ? good : 0,
+                                                       EntityManager.TryGetSetting(sign, SkiSetting.StarsBest, out int best) ? best : 0);
+            StarRecord record = ResortStarRules.Record(m_Months, m_Watched, SkiClimateCalendar.SeasonFirstMonth(m_Climate, m_Prefabs), before);
             m_Records[sign] = new RecordRow { Record = record, Newest = ResortStarRules.Newest(m_Months, m_Watched, MonthsShown), History = m_History.Revision, Month = month };
             return record;
         }
