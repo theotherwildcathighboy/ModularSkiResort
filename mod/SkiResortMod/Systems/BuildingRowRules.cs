@@ -20,7 +20,7 @@ using Colossal.UI.Binding;
 namespace SkiResortMod.Systems
 {
     /// <summary>bindings.ts BUILDING_KIND (gate R17). APPEND ONLY.</summary>
-    public enum BuildingKind : byte { Lodge = 0, School = 1, Patrol = 2, Depot = 3, Merged = 4, GroomingShed = 5, PumpHouse = 6 }
+    public enum BuildingKind : byte { Lodge = 0, School = 1, Patrol = 2, Depot = 3, Merged = 4, GroomingShed = 5, PumpHouse = 6, Cannon = 7 }
 
     /// <summary>bindings.ts BUILDING_STATE (gate R17). APPEND ONLY.</summary>
     public enum BuildingState : byte { Open = 0, Closed = 1, Off = 2, Destroyed = 3, NotCounted = 4 }
@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
             public int Jobs;         // own: its workplaces now, what it carries for the ski area included; -1 = none of its own (or merged)
             public int Staff;        // the people employed there, -1 = no workplaces or not known
             public int Carried;      // of Jobs, the ones it carries for the ski area (MountainJobsSystem.CarriedBy)
-            public int Units;        // a shed's groomers, a pump house's pumps; 0 for the other kinds
+            public int Units;        // a shed's groomers, a pump house's pumps, the trails that an avalanche cannon reaches (-1 = not known); 0 for the other kinds
             public int Rank;         // the area's index in the snapshot's sign order; Not linked = int.MaxValue (not written)
 
             public bool SameAs(in Row o) =>
@@ -74,7 +74,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The order of a kind in the list: own lodges, merged lodges, school, patrol, depot, grooming shed, pump house.</summary>
+        /// <summary>The order of a kind in the list: own lodges, merged lodges, school, patrol, depot, grooming shed, pump house, avalanche cannon.</summary>
         public static int KindOrder(BuildingKind kind)
         {
             switch (kind)
@@ -85,6 +85,7 @@ namespace SkiResortMod.Systems
                 case BuildingKind.Patrol: return 3;
                 case BuildingKind.GroomingShed: return 5;
                 case BuildingKind.PumpHouse: return 6;
+                case BuildingKind.Cannon: return 7;
                 default: return 4;
             }
         }

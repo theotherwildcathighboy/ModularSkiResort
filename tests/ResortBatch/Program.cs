@@ -114,6 +114,7 @@ namespace ResortBatch
             SkiFaultTests.Run(Check);   // SkiFaultBook: one bad skier or lift out alone, the full stop, one new try (SF-*)
             LogLineTests.Run(Check);  // SkiLogLine: zero clauses out, entity-id compare key, lift names wait, main menu fold, no paused repeat (LL-1..LL-9)
             HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)
+            AvalancheCannonTests.Run(Check);   // the avalanche cannon (AV-K1..AV-K4)
             AvalancheMorningTests.Run(Check);   // the player's choice of an avalanche morning (AV-M1..AV-M6)
             SettingsPageTests.Run(Check);   // the options page: rows, texts, a stored 1.1.3 file, the reset (OP-1..OP-5)
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)

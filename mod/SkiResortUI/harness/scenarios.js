@@ -13,7 +13,7 @@
     "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram",
     "runGroomed", "safetyFence", "ropeLine",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
     "snowShed08", "snowShed16", "snowShed24",   // nets with a price per km (SnowShedRules.CostPerKm), no upkeep
-    "groomingShed", "pumpHouse"];
+    "groomingShed", "pumpHouse", "avalancheCannon"];
   function buildItems(opts) {
     const o = opts || {};
     return IDS.map((id) => {
@@ -43,7 +43,7 @@
         it.monthlyPerKm = o.fencePriced ? 500 : 0;
       } else {
         it.cost = { sign: 25000, lodge: 180000, lodgeHut: 60000, lodgeMid: 320000, lodgeSummit: 540000, lodgeGrand: 1400000, busDepot: 60000,
-          school: 260000, patrolHut: 45000, patrolHQ: 210000, groomingShed: 60000, pumpHouse: 45000, baseStation: 150000, topStation: 120000,
+          school: 260000, patrolHut: 45000, patrolHQ: 210000, groomingShed: 60000, pumpHouse: 45000, avalancheCannon: 25000, baseStation: 150000, topStation: 120000,
           baseStationDetachable: 380000, topStationDetachable: 300000, baseStationGondola: 520000, topStationGondola: 440000,
           baseStationTram: 900000, topStationTram: 760000 }[id] ?? -1;
         it.monthly = it.cost > 0 ? Math.round(it.cost / 80) : -1;
@@ -653,6 +653,8 @@
     "Ash Flat, building card, patrol": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 238, 240], [1, 33, 12], [2, 20, 9000], [3, 28]], { item: "patrolHQ" }) }),
     "Ash Flat, building card, grooming shed": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 1184, 1200], [1, 33, 4], [2, 20, 48000], [3, 29]], { item: "groomingShed" }) }),
     "Ash Flat, building card, pump house": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 27, 300, 412], [2, 20, 22000], [3, 30]], { item: "pumpHouse" }) }),
+    "Ash Flat, building card, avalanche cannon": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 2], [1, 36, 6], [2, 37, 150]], { item: "avalancheCannon" }) }),
+    "Ash Flat, building card, avalanche cannon, no start zone": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 38, 150]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, bus depot": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 31, 0, 3], [2, 20, 4000], [3, 32]], { area: "", item: "busDepot" }) }),
     "Ash Flat, building card, closed school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 19, 1], [2, 20, 600]], { item: "school" }) }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({}) }),
@@ -1559,6 +1561,13 @@
       runLive: opsLive({ 201: { gunWhy: 4, gunPct: 0 }, 202: { gunWhy: 4 }, 204: { gunWhy: 4 } }),
       operations: Object.assign({}, operations, { open: false, gunSeason: false, areas: [Object.assign({}, opsArea, { sheds: 0, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 0, pumpHouses: 0, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 3, airC: 14,
         guestLossPct: 0, costing: [] })] }) });
+    // Avalanche cannons: one that covers two trails, one that reaches no start zone, one switched off; and one in an area whose patrol building is off
+    const cannonRows = (noPatrol) => { const at = buildings.findIndex((r) => r.sign !== SIGN);
+      return buildings.slice(0, at).map((r) => (noPatrol && r.kind === 2 ? Object.assign({}, r, { state: 2 }) : r)).concat(
+        [[2, 0], [0, 0], [1, 2]].map(([units, state], i) => bRow(SIGN, E(451 + i), 7, "avalancheCannon", { number: i + 1, units, state })), buildings.slice(at)); };
+    S["Ash Flat (runs, lifts, problems), avalanche cannons"] = ashWith({ buildings: cannonRows(false) });
+    S["Ash Flat (runs, lifts, problems), avalanche cannons without a patrol"] = ashWith({ buildings: cannonRows(true) });
+    S["r25 dock: avalanche cannon"] = ashWith({ build: onTile("avalancheCannon") });
     S["Ash Flat (runs, lifts, problems), pump house, no snow guns"] = ashWith({ buildings: opsRows({}),
       operations: Object.assign({}, operations, { areas: [Object.assign({}, opsArea, { order: [E(204)], pumpWantHa: 0, pumpHa: 0, gunsCost: 61400, canBuyGuns: true,
         gunless: [E(201), E(202), E(205)], gunsSome: false, gunsHa: 17.6, feedHa: 15, feedC: -6 })] }) });

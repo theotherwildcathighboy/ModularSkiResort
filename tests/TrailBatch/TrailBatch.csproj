@@ -192,6 +192,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <!-- SkiResortScore.cs's pure dependencies (the set tests/SaveBatch links) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />

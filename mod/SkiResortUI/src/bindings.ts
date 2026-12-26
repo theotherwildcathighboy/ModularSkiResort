@@ -208,7 +208,7 @@ export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const
 
 /** BuildingRow.kind. C# BuildingKind (BuildingRowRules.cs). Lodge = one of our five lodge tiers, Merged = a city
  *  building merged as a lodge. */
-export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6 } as const;
+export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6, Cannon: 7 } as const;
 
 /** Why a built park feature waits (C# ParkWait; RunRow.parkWait): the halfpipe's snow guns are off, or the snow under it is under the trail's open depth. */
 export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
@@ -224,7 +224,7 @@ export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckS
 /** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
-/** Build-strip ids: the 37 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
+/** Build-strip ids: the 38 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
  *  BUILD_ITEM_ICON with that table. C# owns what each id launches and which ids it SENDS. C# does not send a pending prefab
  *  that is not imported, and it does not send any item of a Shuttle lift type. The strip draws
@@ -240,7 +240,7 @@ export type BuildItemId =
   | "runNatural" | "runGroomed" | "runSnowmaking" | "runNight" | "runCatTrack"
   | "safetyFence" | "ropeLine"
   | "snowShed08" | "snowShed16" | "snowShed24"
-  | "groomingShed" | "pumpHouse";
+  | "groomingShed" | "pumpHouse" | "avalancheCannon";
 export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot",
   "school", "patrolHut", "patrolHQ",
@@ -252,7 +252,7 @@ export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack",
   "safetyFence", "ropeLine",
   "snowShed08", "snowShed16", "snowShed24",
-  "groomingShed", "pumpHouse",
+  "groomingShed", "pumpHouse", "avalancheCannon",
 ];
 
 /** Display only: the prefab behind each id (rule R16 compares it with the C# table row's Names.X value). */
@@ -294,6 +294,7 @@ export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
   snowShed24: "SkiSnowShed24",
   groomingShed: "SkiGroomingShed",
   pumpHouse: "SkiPumpHouse",
+  avalancheCannon: "SkiAvalancheCannon",
 };
 
 /** LiftRow.type: C# SkiCatalog.Lifts[i].Id, APPEND ONLY (Lifts[0] = fixedGrip forever). "" = unknown. Display only:
@@ -740,6 +741,7 @@ export const CARD_FACT = {
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
+  CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38,
 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
@@ -1865,7 +1867,7 @@ export interface RiderRow {
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
 /** SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
-export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24, AvalancheBlast: 25 } as const;
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24, AvalancheBlast: 25, AvalancheCannon: 26 } as const;
 
 /** One notable event of today (newest first, at most 12; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
@@ -2086,7 +2088,7 @@ export interface BuildingRow {
   staff: number;
   /** Of `jobs`, the ones it carries for its ski area: the lifts', the patrol's and those of buildings without a road. */
   carried: number;
-  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). 0 for every other kind. */
+  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). The trails an avalanche cannon reaches (-1 = not known). 0 for every other kind. */
   units: number;
 }
 

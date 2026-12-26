@@ -17,7 +17,7 @@ import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, entityId, hotel
 import type { BuildItemId, BuildingRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
+import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, cannonIdle, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { Fold, GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
@@ -34,7 +34,7 @@ import styles from "./hub.module.scss";
 const VIEW = "buildings";
 const DASH = "–";
 
-/** The short word of an own school, patrol, depot, grooming shed or pump house (the build tiles' labels). Lodges use LODGE_BUILDING. */
+/** The short word of an own school, patrol, depot, grooming shed, pump house or avalanche cannon (the build tiles' labels). Lodges use LODGE_BUILDING. */
 const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   school: BUILD_LABEL.school,
   patrolHut: BUILD_LABEL.patrolHut,
@@ -42,6 +42,7 @@ const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   busDepot: BUILD_LABEL.depot,
   groomingShed: BUILD_LABEL.groomingShed,
   pumpHouse: BUILD_LABEL.pumpHouse,
+  avalancheCannon: BUILD_LABEL.cannon,
 };
 
 /** The people employed of the jobs ("–" while the staff are not known). */
@@ -120,6 +121,7 @@ function BuildingLine({ r, seat, parking, ops, area, words, t }: {
           ) : undefined} />
       )}
       {open && fold.ops && <OperationsFold r={r} state={ops} area={area} t={t} />}
+      {open && fold.cannon && <InfoLine sub label={t(HUB_LOC.cardCannonTrails)} value={numArg(r.units, Unit.Integer)} />}
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
         <InfoLine sub label={t(HUB_LOC.guestsGroupCarSpaces)} value={numArg(parking.carSpaces, Unit.Integer)}
@@ -133,6 +135,16 @@ function BuildingLine({ r, seat, parking, ops, area, words, t }: {
         </>
       )}
     </>
+  );
+}
+
+/** Under a cannon's row, open or not: why it clears nothing. */
+function CannonIdleLine({ r, rows, t }: { r: BuildingRow; rows: readonly BuildingRow[]; t: Translate }): JSX.Element | null {
+  const why = cannonIdle(r, rows);
+  return why && (
+    <div className={styles.opsNote}>
+      {why === "patrol" ? t(HUB_LOC.cannonNoPatrol) : <LocText entry={HUB_FMT.cannonNoZone} args={{ M: numArg(RULE_DIST_M.cannon, Unit.Length) }} />}
+    </div>
   );
 }
 
@@ -187,6 +199,7 @@ export function BuildingsView(): JSX.Element {
         return (
           <Fragment key={key}>
             <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
+            <CannonIdleLine r={r} rows={rows} t={t} />
             {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
           </Fragment>
         );

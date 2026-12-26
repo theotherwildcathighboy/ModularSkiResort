@@ -1148,7 +1148,7 @@ namespace SkiResortMod.Systems
                 }
             if (catalog == null)
                 return;
-            foreach (HashSet<Entity> own in new[] { catalog.LodgePrefabSet, catalog.SchoolPrefabSet, catalog.SignPrefabSet, catalog.PatrolPrefabSet, catalog.DepotPrefabSet, catalog.OperationsPrefabSet })
+            foreach (HashSet<Entity> own in new[] { catalog.LodgePrefabSet, catalog.SchoolPrefabSet, catalog.SignPrefabSet, catalog.PatrolPrefabSet, catalog.DepotPrefabSet, catalog.OperationsPrefabSet, catalog.CannonPrefabSet })
                 foreach (Entity e in own)
                     m_Traits.Remove(e);
         }

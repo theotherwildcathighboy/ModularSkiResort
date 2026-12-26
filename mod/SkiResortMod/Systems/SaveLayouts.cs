@@ -194,6 +194,9 @@ namespace SkiResortMod.Systems
             // choice), a trail (the opening time under that choice) or the CITY entity (closed notices, the last free season), a NEW buffer type. No row = the default. A new setting is a new key in SkiSetting.cs, not a new type.
             new Layout("SkiSetting", "Setting", KindBuffer,
                 new LayoutVersion(1, 9, "m_Key:i32 m_Value:i32")),
+            // 1.2 (avalanche cannon): its shots in one season, on the building, a NEW type. Absent = none. Spare rule: SkiAvalancheCannon.WithShots.
+            new Layout("SkiAvalancheCannon", "AvalancheCannon", KindComponent,
+                new LayoutVersion(1, 13, "m_SeasonKey:i32 m_Shots:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

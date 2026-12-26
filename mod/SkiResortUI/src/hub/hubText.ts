@@ -69,6 +69,9 @@ export const HUB_LOC = {
   cardInUse: ["SkiResort.Hub.CARD_ROW[InUse]", "In use"],
   cardMissed: ["SkiResort.Hub.CARD_ROW[Missed]", "Trails missed"],
   cardBus: ["SkiResort.Hub.CARD_ROW[Bus]", "Lodges by bus"],
+  cardCannonTrails: ["SkiResort.Hub.CARD_ROW[CannonTrails]", "Trails covered"],
+  cardCannonShots: ["SkiResort.Hub.CARD_ROW[CannonShots]", "Shots this season"],
+  cannonNoPatrol: ["SkiResort.Hub.CANNON[NoPatrol]", "No patrol here to fire it."],
   cardAddParking: ["SkiResort.Hub.CARD_LINE[AddParking]", "Add parking."],
   cardAddLodge: ["SkiResort.Hub.CARD_LINE[AddLodge]", "Add a lodge."],
   cardAddPatrol: ["SkiResort.Hub.CARD_LINE[AddPatrol]", "Add a patrol."],
@@ -740,6 +743,7 @@ export const HUB_LOC = {
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
+  buildShortCannon: ["SkiResort.Hub.BUILD_SHORT[Cannon]", "Clears start zones after snowfall. Their trails open on time."],
   buildShortTBar: ["SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Keeps running in storms. Adds to a terrain park it serves."],
   buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
@@ -1454,6 +1458,7 @@ export const HUB_LOC = {
   todayTipDanger: ["SkiResort.Hub.TODAY_TIP[Danger]", "Highest danger on any trail, from fresh snow and warm spells on steep start zones."],
   todayEventControlOne: ["SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opens late"],
   todayEventBlastOne: ["SkiResort.Hub.TODAY_EVENT[BlastOne]", "The ski patrol blasted 1 trail"],
+  todayEventCannonOne: ["SkiResort.Hub.TODAY_EVENT[CannonOne]", "An avalanche cannon cleared 1 trail"],
   runHazardControlNoTime: ["SkiResort.Hub.RUN_HAZARD[ControlNoTime]", "Closed for avalanche control."],
   runHazardDanger: ["SkiResort.Hub.RUN_HAZARD[Danger]", "Closed for avalanche danger. It reopens when the danger falls."],
   runHazardDebris: ["SkiResort.Hub.RUN_HAZARD[Debris]", "Buried by an avalanche. It reopens when the debris is cleared."],
@@ -1512,6 +1517,10 @@ export const HUB_FMT = {
   cardLodgeSize: ["SkiResort.Hub.CARD_LINE[LodgeSize]", "{TIER} for {N} skiers a day."],
   cardAttractionThen: ["SkiResort.Hub.CARD_LINE[AttractionThen]", "Attraction: {A}, then {B}."],
   cardOncePrice: ["SkiResort.Hub.CARD_LINE[OncePrice]", "{COST} once."],
+  cardCannonGas: ["SkiResort.Hub.CARD_LINE[CannonGas]", "{COST} a trail, each morning it fires."],
+  cardCannonNoZone: ["SkiResort.Hub.CARD_LINE[CannonNoZone]", "Build it within {M} of a start zone."],
+  /* the line under a cannon's row in the Buildings view */
+  cannonNoZone: ["SkiResort.Hub.CANNON[NoZone]", "No start zone within {M}."],
   cardMonthlyFee: ["SkiResort.Hub.CARD_LINE[MonthlyFee]", "{COST}, not in the city budget."],
   cardRestart: ["SkiResort.Hub.CARD_LINE[Restart]", "Again: {COST}, {TIER}."],
   hotelsRooms: ["SkiResort.Hub.HOTELS[Rooms]", "{N} of {TOTAL} rooms taken"],
@@ -2128,6 +2137,7 @@ export const HUB_FMT = {
   problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score while every trail is closed, end a working lift within {LIFT} of them, or serve a trail within {TRAIL}."],
   buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests."],
   buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%."],
+  buildTipCannon: ["SkiResort.Hub.BUILD_TIP_CANNON", "It reaches {DIST} and needs a patrol building in the ski area. Gas costs {COST} a trail, each morning it fires."],
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above."],
   slopeOverlayTipEu: ["SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15%, blue to 25%, red to 40%, black to 60%, ski route above."],
   /* a C#-sent status (quickRuns.status) with a rule distance: {DIST} = RULE_DIST_M.plannerScanSide (C# PlanGeometry.MaxScanSideM). Moved
@@ -2144,6 +2154,7 @@ export const HUB_FMT = {
   todayEventBuildingsLost: ["SkiResort.Hub.TODAY_EVENT[BuildingsLost]", "Avalanche below {NAME} destroyed {N} buildings"],
   todayEventBuildingsLostOne: ["SkiResort.Hub.TODAY_EVENT[BuildingsLostOne]", "Avalanche below {NAME} destroyed a building"],
   todayEventBlast: ["SkiResort.Hub.TODAY_EVENT[Blast]", "The ski patrol blasted {N} trails"],
+  todayEventCannon: ["SkiResort.Hub.TODAY_EVENT[Cannon]", "The avalanche cannons cleared {N} trails"],
   todayEventMapSlide: ["SkiResort.Hub.TODAY_EVENT[MapSlide]", "Avalanche above {NAME} destroyed {N} buildings"],
   todayEventMapSlideOne: ["SkiResort.Hub.TODAY_EVENT[MapSlideOne]", "Avalanche above {NAME} destroyed a building"],
   todayEventMapSlideDamage: ["SkiResort.Hub.TODAY_EVENT[MapSlideDamage]", "Avalanche above {NAME}: buildings damaged"],
@@ -2360,6 +2371,7 @@ export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   patrolHQ: ["Assets.NAME[SkiPatrolHQ]", "Ski Patrol HQ"],
   groomingShed: ["Assets.NAME[SkiGroomingShed]", "Ski Grooming Shed"],
   pumpHouse: ["Assets.NAME[SkiPumpHouse]", "Ski Pump House"],
+  avalancheCannon: ["Assets.NAME[SkiAvalancheCannon]", "Avalanche Cannon"],
   lift: ["Assets.NAME[SkiChairliftHV]", "Fixed-Grip Triple Chairlift"],
   // Every station says its lift type and its end ("<lift type>: <end>"). The tram's are terminals, never "Tram Station". A
   // tile's footer line 1 is "{NAME} · {COST}", one nowrap ellipsis line (hub.module.scss .buildStatusLine). The longest name is
@@ -2475,6 +2487,7 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   patrolHQ: ["SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ"],
   groomingShed: ["SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed"],
   pumpHouse: ["SkiResort.Hub.BUILD_LABEL[PumpHouse]", "Pump house"],
+  cannon: ["SkiResort.Hub.BUILD_LABEL[Cannon]", "Avalanche cannon"],
   shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"],   // the Safety family's ONE shed tile
   snowShed08: ["SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m"],   // the dock's Width chips (the class widths of the asset names)
   snowShed16: ["SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m"],

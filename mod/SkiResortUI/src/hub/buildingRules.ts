@@ -62,7 +62,7 @@ export function buildingsTileShown(all: readonly BuildingRow[] | null | undefine
 /** What a row's fold holds: the staff of a building with workplaces, seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
  *  building, the units, work and upkeep of a grooming shed or pump house that stands. A row with nothing to fold draws no chevron (a click only flies). */
 export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined): {
-  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; any: boolean;
+  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; cannon: boolean; any: boolean;
 } {
   const lodge = r.kind === BUILDING_KIND.Lodge;
   const merged = r.kind === BUILDING_KIND.Merged;
@@ -70,7 +70,16 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
   const carSpaces = lodge && !!parking;
   const staff = !merged && r.jobs > 0;
   const ops = isOperations(r) && r.state !== BUILDING_STATE.Destroyed;
-  return { staff, seats, carSpaces, merged, ops, any: staff || seats || carSpaces || merged || ops };
+  const cannon = r.kind === BUILDING_KIND.Cannon && r.state === BUILDING_STATE.Open && r.units >= 0;
+  return { staff, seats, carSpaces, merged, ops, cannon, any: staff || seats || carSpaces || merged || ops || cannon };
+}
+
+/** Why an avalanche cannon that is switched on clears nothing: no start zone in its reach, or its ski area has no patrol building to run it (one the
+ *  resort closed for the off-season counts). null: it works, or that is not known. */
+export function cannonIdle(r: BuildingRow, area: readonly BuildingRow[]): "zone" | "patrol" | null {
+  if (r.kind !== BUILDING_KIND.Cannon || r.state !== BUILDING_STATE.Open || r.units < 0) return null;
+  if (r.units === 0) return "zone";
+  return area.some((p) => p.kind === BUILDING_KIND.Patrol && (p.state === BUILDING_STATE.Open || p.state === BUILDING_STATE.Closed)) ? null : "patrol";
 }
 
 /** A grooming shed or a pump house. */

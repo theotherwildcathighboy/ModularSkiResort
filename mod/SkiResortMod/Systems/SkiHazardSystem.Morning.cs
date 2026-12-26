@@ -3,6 +3,7 @@
 //               without a patrol, or trails that will close later today (a quiet morning). Made after every pass and while one stands.
 //   The choice  moves the until frames of those trails (saved in SkiTrailHazard) and is saved on the Welcome Sign (SkiSetting). A trail that
 //               stays closed keeps the frame it would open at. So a save in the middle keeps all, and a blast is never paid twice.
+//   A trail with a working cannon is not in the rows (SkiHazardSystem.Cannon.cs).
 //   The blasts  the controlled release of SkiHazardSystem.Look.cs, longer, one trail after the other. Memory only, a look and a sound.
 
 using System;
@@ -248,6 +249,8 @@ namespace SkiResortMod.Systems
             if (m.Gate == Entity.Null || !EntityManager.Exists(trail))
                 return false;
             bool any = ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t), byPlayer = PlayerClosedTrail(trail);
+            if (m.Cannon != Entity.Null && t.HeldFrom == 0)
+                return false;   // the cannon's work, nothing to choose
             bool bare = !any && !byPlayer && !m.Covered && m.H >= AvalancheRules.ControlAt;
             if (!any && !bare)
                 return false;
@@ -364,7 +367,8 @@ namespace SkiResortMod.Systems
             uint from = (uint)AvalancheRules.FrameIn(now, AvalancheMorningRules.FirstBlastHours);
             foreach (KeyValuePair<Entity, TrailMemo> kv in m_Memo)
             {
-                if (kv.Value.Gate != sign || !ReadMorning(kv.Key, kv.Value, hour, dayKey, now, out MorningTrail t))
+                if (kv.Value.Gate != sign || !ReadMorning(kv.Key, kv.Value, hour, dayKey, now, out MorningTrail t) ||
+                    (kv.Value.Cannon != Entity.Null && t.HeldFrom == 0))
                     continue;
                 if (next == MorningChoice.Blast && (t.Gains || t.Quiet) && !PlayerClosedTrail(kv.Key))
                 {

@@ -447,6 +447,9 @@ namespace TrailBatch
                         "TB-CC2", $"{l} is hard to see on {(ground.x > 0.5f ? "snow" : "grass")}");
             var shape = new TrailShape(3) { Pos = new[] { new float2(0f, 0f), new float2(0f, 50f), new float2(10f, 100f) }, Width = new[] { 30f, 30f, 20f } };
             var lines = new List<TrailOverlayCmd>();
+            Check(CoverageColors.ForCannon(true, false, true) == CoverageLook.ByFirst && CoverageColors.ForCannon(true, true, true) == CoverageLook.Covered &&
+                  CoverageColors.ForCannon(true, true, false) == CoverageLook.ByFirst && CoverageColors.ForCannon(false, true, true) == CoverageLook.Covered &&
+                  CoverageColors.ForCannon(false, false, true) == CoverageLook.Not, "TB-CC4", "the colors of a cannon in the hand and of a selected one");
             CoverageColors.Draw(new[] { new KeyValuePair<TrailShape, CoverageLook>(shape, CoverageLook.Covered), new KeyValuePair<TrailShape, CoverageLook>(shape, CoverageLook.Not) }, 1f, lines);
             Check(lines.Count == 8 && lines[0].Width > lines[2].Width && lines[2].Fill.Equals(CoverageColors.Fill(CoverageLook.Not)) && lines[6].Fill.Equals(CoverageColors.Fill(CoverageLook.Covered)) &&
                   lines[6].Width > lines[2].Width && lines[6].Width < 30f, "TB-CC3", "edges below bands, uncovered trails lowest and narrower, the band inside the trail");

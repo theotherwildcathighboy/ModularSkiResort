@@ -56,6 +56,8 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiGroomingShed]", "The snow groomers' garage and workshop. No road needed." },
                 { "Assets.NAME[SkiPumpHouse]", "Ski Pump House" },
                 { "Assets.DESCRIPTION[SkiPumpHouse]", "Houses the snowmaking pumps. No road needed." },
+                { "Assets.NAME[SkiAvalancheCannon]", "Avalanche Cannon" },
+                { "Assets.DESCRIPTION[SkiAvalancheCannon]", "Clears start zones with a gas blast after snowfall. No road needed." },
 
                 // --- Lift network ---------------------------------------------------------
                 // The fixed-grip stations' names gain the type, so the picker's types read apart (hubText.ts ASSET_NAME equals them).
@@ -1571,6 +1573,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CARD_LINE[AddGroomer]", "Add a groomer." },
                 { "SkiResort.Hub.CARD_LINE[AddPump]", "Add a pump." },
                 { "SkiResort.Hub.CARD_LINE[AddLine]", "Add a bus line." },
+                { "SkiResort.Hub.CARD_LINE[CannonGas]", "{COST} a trail, each morning it fires." },
+                { "SkiResort.Hub.CARD_LINE[CannonNoZone]", "Build it within {M} of a start zone." },
                 { "SkiResort.Hub.CARD_WHY[Damaged]", "Destroyed or abandoned." },
                 { "SkiResort.Hub.CARD_WHY[Kind]", "This kind cannot be a lodge." },
                 { "SkiResort.Hub.HOTELS[Title]", "Hotels" },
@@ -1585,6 +1589,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CARD_ROW[InUse]", "In use" },
                 { "SkiResort.Hub.CARD_ROW[Missed]", "Trails missed" },
                 { "SkiResort.Hub.CARD_ROW[Bus]", "Lodges by bus" },
+                { "SkiResort.Hub.CARD_ROW[CannonTrails]", "Trails covered" },
+                { "SkiResort.Hub.CARD_ROW[CannonShots]", "Shots this season" },
+                { "SkiResort.Hub.CANNON[NoZone]", "No start zone within {M}." },
+                { "SkiResort.Hub.CANNON[NoPatrol]", "No patrol here to fire it." },
                 { "SkiResort.Hub.MERGE_STATE[Counted]", "Counts as a lodge" },
                 { "SkiResort.Hub.MERGE_STATE[NoArea]", "No ski area in range" },
                 { "SkiResort.Hub.MERGE_STATE[TooFar]", "Too far from trails and lifts" },
@@ -2226,11 +2234,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
                 { "SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop." },
                 { "SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps." },
+                { "SkiResort.Hub.BUILD_SHORT[Cannon]", "Clears start zones after snowfall. Their trails open on time." },
                 { "SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Keeps running in storms. Adds to a terrain park it serves." },
                 { "SkiResort.Hub.BUILD_SHORT[Shed]", "Avalanche debris never lands on a road, track or path under it. Debris elsewhere halves car and train speed. On a ski area's own road it stops new ski days until cleared." },
                 { "SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often." },
                 { "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests." },
                 { "SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%." },
+                { "SkiResort.Hub.BUILD_TIP_CANNON", "It reaches {DIST} and needs a patrol building in the ski area. Gas costs {COST} a trail, each morning it fires." },
                 { "SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Ski days come in full numbers at any lift ticket price up to {FULL}." },
                 { "SkiResort.Hub.LIFT_TYPE[fixedGrip]", "Fixed-grip" },
                 { "SkiResort.Hub.LIFT_TYPE[detachable]", "Detachable" },
@@ -2348,6 +2358,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ" },
                 { "SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed" },
                 { "SkiResort.Hub.BUILD_LABEL[PumpHouse]", "Pump house" },
+                { "SkiResort.Hub.BUILD_LABEL[Cannon]", "Avalanche cannon" },
                 { "SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed" },
                 { "SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m" },
                 { "SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m" },
@@ -2635,6 +2646,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_EVENT[BuildingsLostOne]", "Avalanche below {NAME} destroyed a building" },
                 { "SkiResort.Hub.TODAY_EVENT[Blast]", "The ski patrol blasted {N} trails" },
                 { "SkiResort.Hub.TODAY_EVENT[BlastOne]", "The ski patrol blasted 1 trail" },
+                { "SkiResort.Hub.TODAY_EVENT[Cannon]", "The avalanche cannons cleared {N} trails" },
+                { "SkiResort.Hub.TODAY_EVENT[CannonOne]", "An avalanche cannon cleared 1 trail" },
                 { "SkiResort.Hub.TODAY_EVENT[MapSlide]", "Avalanche above {NAME} destroyed {N} buildings" },
                 { "SkiResort.Hub.TODAY_EVENT[MapSlideOne]", "Avalanche above {NAME} destroyed a building" },
                 { "SkiResort.Hub.TODAY_EVENT[MapSlideDamage]", "Avalanche above {NAME}: buildings damaged" },
@@ -3441,6 +3454,12 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.DEPOT_NEAR_LODGE", "A lodge is {DIST} from here." },
                 { "SkiResort.Tooltip.DEPOT_IN_TOWN", "This depot supplies buses for bus lines. Draw a bus line from town to a lodge." },
                 { "SkiResort.Tooltip.DEPOT_NO_LODGE", "This ski area has no lodge." },
+                // The same system while an avalanche cannon is placed: the trails that no other cannon covers. {DIST} = AvalancheCannonRules.ReachM.
+                { "SkiResort.Tooltip.CANNON_COVERS", "This cannon covers {N} trails." },
+                { "SkiResort.Tooltip.CANNON_COVERS_ONE", "This cannon covers 1 trail." },
+                { "SkiResort.Tooltip.CANNON_COVERS_NONE", "No start zone within {DIST}." },
+                { "SkiResort.Tooltip.CANNON_TAKEN", "Another cannon covers these trails." },
+                { "SkiResort.Tooltip.CANNON_NO_PATROL", "This ski area has no working patrol building." },
                 // SnowShedTooltipSystem, the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
                 // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
                 // difference (m / ft by the unit setting).

@@ -33,6 +33,7 @@
 //        in the path, riders on a crossing lift's carriers) runs first and an occupied trail does NOT slide (the reply says why); then the
 //        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, the size's count of buildings). `dry` replies the
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
+//   cannons: the avalanche cannons (switch, shots this season, the trails each one fires for).
 //   destroyCheck {id}: the watch record of a destroy (TestBridgeSystem.HazardDestroy.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
 //   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).   map {view, scan, list}: TestBridgeSystem.HazardMap.cs
@@ -136,6 +137,7 @@ namespace SkiTestBridge
                     m_HazardType.GetField("m_LastHour", kAny).SetValue(m_HazardSystem, int.MinValue);
                     return new JObject { ["pass"] = "at the next update (256 frames at most)", ["frame"] = m_Simulation.frameIndex };
                 case "slide": return HazardSlide(args);
+                case "cannons": return HazardCannons();
                 case "close": return HazardClose(args);
                 case "climate": return HazardClimate();
                 case "destroy": return HazardDestroy(args);
@@ -154,8 +156,30 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world, look, map, mapslide)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world, look, map, mapslide, cannons)");
             }
+        }
+
+        /// <summary>Every avalanche cannon: its place, its switch, its shots this season and the trails it fires for.</summary>
+        private JObject HazardCannons()
+        {
+            HazardSystem();
+            object cannons = HzField("m_Cannons");
+            Type type = cannons.GetType();
+            var rows = new JArray();
+            foreach (object c in (IEnumerable)type.GetProperty("Cannons", kAny).GetValue(cannons))
+            {
+                var b = (Entity)F(c, "Building");
+                var at = (float3)F(c, "At");
+                rows.Add(new JObject
+                {
+                    ["cannon"] = EntityId(b), ["sign"] = EntityId((Entity)F(c, "Gate")), ["on"] = (bool)F(c, "On"), ["destroyed"] = (bool)F(c, "Destroyed"),
+                    ["at"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1), Math.Round(at.z, 1)), ["shots"] = (int)type.GetMethod("ShotsOf", kAny).Invoke(cannons, new[] { c }),
+                    ["trails"] = new JArray(((IDictionary)HzField("m_Memo")).Cast<DictionaryEntry>().Where(kv => ((Entity)F(kv.Value, "Cannon")).Equals(b))
+                        .Select(kv => (object)HazardTrailName((Entity)kv.Key)).ToArray()),
+                });
+            }
+            return new JObject { ["cannons"] = rows, ["hour"] = Math.Round((double)m_HazardType.GetProperty("MorningHour", kAny).GetValue(m_HazardSystem), 2) };
         }
 
         private string HazardTrailName(Entity trail) => (string)HzCall("NameOf", trail);
@@ -187,7 +211,7 @@ namespace SkiTestBridge
                     ["trail"] = EntityId(t), ["name"] = name, ["gate"] = EntityId((Entity)F(m, "Gate")), ["kind"] = Convert.ToInt32(F(m, "Kind")),
                     ["terrain"] = Math.Round((float)F(m, "Terrain"), 3), ["startY"] = Math.Round((float)F(m, "StartY"), 1),
                     ["grade"] = Math.Round((float)F(m, "Grade"), 3), ["h"] = Math.Round((double)F(m, "H"), 3),
-                    ["covered"] = (bool)F(m, "Covered"), ["stormScale"] = Math.Round((double)F(m, "StormScale"), 3),
+                    ["covered"] = (bool)F(m, "Covered"), ["cannon"] = F(m, "Cannon") is Entity cannon ? EntityId(cannon) : null, ["cannonOnly"] = F(m, "CannonOnly") as bool?, ["stormScale"] = Math.Round((double)F(m, "StormScale"), 3),
                     ["top"] = new JArray(Math.Round(((float2)F(m, "Top")).x, 1), Math.Round(((float2)F(m, "Top")).y, 1)),
                     ["reason"] = reasonOf.Invoke(null, new object[] { t }).ToString(),
                 };

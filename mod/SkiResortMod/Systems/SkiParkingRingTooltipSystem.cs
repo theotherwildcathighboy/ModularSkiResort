@@ -2,7 +2,8 @@
 // (SkiParkingRules.RadiusM) and the line says what it is: only the car spaces inside the ring count for the lodge. Off-road there is no
 // ring, no guest arrives there. The line then says what the lodge needs, or that a cat track already supplies it. Same pattern as SkiSnowLineTooltipSystem: one StringTooltip widget as a field, the LocalizedString rebuilt only
 // when the radius text changes (never per frame). Mod.cs: UpdateAfter TempCostTooltipSystem at UITooltip. A "!!!" ERROR disables it until the
-// next load. A selected lodge shows its ring without the line (no cursor to hang it on). A bus depot being placed gets its own line here.
+// next load. A selected lodge shows its ring without the line (no cursor to hang it on). A bus depot and an
+// avalanche cannon being placed get their own lines here.
 
 using System;
 using Game.UI.Localization;
@@ -19,7 +20,17 @@ namespace SkiResortMod.Systems
         public const string KeyDepotTown = "SkiResort.Tooltip.DEPOT_IN_TOWN";
         public const string KeyDepotNoLodge = "SkiResort.Tooltip.DEPOT_NO_LODGE";
 
+        public const string KeyCannon = "SkiResort.Tooltip.CANNON_COVERS";
+        public const string KeyCannonOne = "SkiResort.Tooltip.CANNON_COVERS_ONE";
+        public const string KeyCannonNone = "SkiResort.Tooltip.CANNON_COVERS_NONE";
+        public const string KeyCannonTaken = "SkiResort.Tooltip.CANNON_TAKEN";
+        public const string KeyCannonPatrol = "SkiResort.Tooltip.CANNON_NO_PATROL";
+
         private SkiAreaRingOverlaySystem m_Rings;
+        private SkiCoverageOverlaySystem m_Coverage;
+        private StringTooltip m_Cannon, m_CannonPatrol;
+        private int m_CannonUnits = -1;
+        private SkiCoverageOverlaySystem.CannonGhost m_CannonShown;
         private StringTooltip m_Line;
         private ErrorLatch m_Error;   // tripped = off until the next load
         private int m_ShownUnits = -1;   // the unit options can change in a session
@@ -32,6 +43,9 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Rings = World.GetOrCreateSystemManaged<SkiAreaRingOverlaySystem>();
+            m_Coverage = World.GetOrCreateSystemManaged<SkiCoverageOverlaySystem>();
+            m_Cannon = new StringTooltip { path = "skiCannon" };
+            m_CannonPatrol = new StringTooltip { path = "skiCannonPatrol", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonPatrol) };
             m_Line = new StringTooltip
             {
                 path = "skiParkingRing",
@@ -55,10 +69,16 @@ namespace SkiResortMod.Systems
             SkiAreaRingOverlaySystem.ParkingRingMode mode = m_Rings.ParkingMode;
             bool parkingLine = mode != SkiAreaRingOverlaySystem.ParkingRingMode.None && mode != SkiAreaRingOverlaySystem.ParkingRingMode.LodgeSelected;
             SkiDayRules.DepotSpot spot = m_Rings.DepotSpot;
-            if (m_Error.Tripped || !parkingLine && spot == SkiDayRules.DepotSpot.None)
+            SkiCoverageOverlaySystem.CannonGhost cannon = m_Coverage.Ghost;
+            if (m_Error.Tripped || !parkingLine && !cannon.Shown && spot == SkiDayRules.DepotSpot.None)
                 return;
             try
             {
+                if (cannon.Shown)
+                {
+                    ShowCannon(cannon);
+                    return;
+                }
                 if (spot != SkiDayRules.DepotSpot.None)
                 {
                     ShowDepot(spot, m_Rings.DepotLodgeM);
@@ -81,8 +101,27 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Error.Fail(nameof(SkiParkingRingTooltipSystem), " — the parking ring and bus depot tooltips are off until the next game load", e);
+                m_Error.Fail(nameof(SkiParkingRingTooltipSystem), " — the parking ring, bus depot and avalanche cannon tooltips are off until the next game load", e);
             }
+        }
+
+        /// <summary>How many trails the cannon in the hand would cover that no other one covers, and whether anybody runs it there.</summary>
+        private void ShowCannon(in SkiCoverageOverlaySystem.CannonGhost ghost)
+        {
+            int units = DisplayState.Packed;
+            if (units != m_CannonUnits || ghost.Gained != m_CannonShown.Gained || ghost.Reached != m_CannonShown.Reached || !m_CannonShown.Shown)
+            {
+                m_CannonUnits = units;
+                m_Cannon.value = ghost.Reached == 0 ? LocalizedString.Id(KeyCannonNone, ("DIST", DisplayText.Length(AvalancheCannonRules.ReachM)))
+                    : ghost.Gained == 0 ? LocalizedString.Id(KeyCannonTaken)
+                    : ghost.Gained == 1 ? LocalizedString.Id(KeyCannonOne)
+                    : LocalizedString.Id(KeyCannon, ("N", DisplayText.Integer(ghost.Gained)));
+                m_Cannon.color = ghost.Gained == 0 ? TooltipColor.Warning : TooltipColor.Info;
+            }
+            m_CannonShown = ghost;
+            AddMouseTooltip(m_Cannon);
+            if (ghost.Reached > 0 && !ghost.Patrol)
+                AddMouseTooltip(m_CannonPatrol);
         }
 
         private void ShowDepot(SkiDayRules.DepotSpot spot, int nearM)

@@ -99,6 +99,19 @@ namespace BindingBatch
             check(Facts(depot) == "Now:BusLodges(0,3) Helps:NeedsBusLine(0,0)" && Facts(linked) == "Now:BusLodges(2,3)" && Facts(early) == "", W,
                   "a depot without a line, with one, before the first count: " + Facts(depot) + " | " + Facts(linked) + " | " + Facts(early));
 
+            // an avalanche cannon
+            ResortCard works = Card(CardKind.Own), off = Card(CardKind.Own), bare = Card(CardKind.Own), alone = Card(CardKind.Own), unknown = Card(CardKind.Own);
+            ResortCardRules.AddCannon(works, true, 2, true, 6, 150, 150);
+            ResortCardRules.AddCannon(off, false, 2, true, 6, 150, 150);
+            ResortCardRules.AddCannon(bare, true, 0, false, 0, 150, 150);
+            ResortCardRules.AddCannon(alone, true, 2, false, 0, 150, 150);
+            ResortCardRules.AddCannon(unknown, true, -1, false, 0, 150, 150);
+            check(Facts(works) == "Now:CannonTrails(2,0) Now:CannonShots(6,0) Costs:CannonGas(150,0)", W, "a cannon that covers two trails: " + Facts(works));
+            check(Facts(off) == "Now:CannonShots(6,0) Costs:CannonGas(150,0)", W, "a cannon that is off names no covered trail: " + Facts(off));
+            check(Facts(bare) == "Now:CannonTrails(0,0) Now:CannonShots(0,0) Costs:CannonGas(150,0) Helps:CannonNoZone(150,0)", W, "a cannon far from every start zone: " + Facts(bare));
+            check(Facts(alone) == "Now:CannonTrails(0,0) Now:CannonShots(0,0) Costs:CannonGas(150,0) Helps:NeedsPatrol(0,0)", W, "a cannon nobody runs: " + Facts(alone));
+            check(Facts(unknown) == "Now:CannonShots(0,0) Costs:CannonGas(150,0)", W, "the trails are not known yet: " + Facts(unknown));
+
             // why not
             var whys = new Dictionary<MergeRules.Refusal, CardWhy?>
             {
@@ -122,7 +135,7 @@ namespace BindingBatch
                   !ResortCardRules.OfferUnasked(MergeRules.Kind.Decor, false, 600), W, "with the hub closed only signature buildings and landmarks get the offer");
 
             // one shape
-            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, empty, inn, usedInn, offer, poor, used, far, lodge, full2, hut, patrol, pump, depot };
+            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, empty, inn, usedInn, offer, poor, used, far, lodge, full2, hut, patrol, pump, depot, works, bare };
             var shapes = new Dictionary<string, ulong>();
             var slot = new HubWriterSlot();
             foreach (ResortCard card in cards)

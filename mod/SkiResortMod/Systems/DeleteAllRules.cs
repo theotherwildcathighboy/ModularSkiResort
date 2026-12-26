@@ -81,7 +81,8 @@ namespace SkiResortMod.Systems
                 case CatalogKind.Depot: counter = DeleteKind.Depots; return true;
                 case CatalogKind.Patrol: counter = DeleteKind.Patrols; return true;
                 case CatalogKind.Sign: counter = DeleteKind.Signs; return true;
-                case CatalogKind.Operations: counter = DeleteKind.Operations; return true;
+                case CatalogKind.Operations:
+                case CatalogKind.Cannon: counter = DeleteKind.Operations; return true;
                 default: counter = DeleteKind.Signs; return false;
             }
         }

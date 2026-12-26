@@ -623,7 +623,7 @@ function run(srcDir) {
   eq("T14.3 kept in the band, C# order; the mixed row's line item is the dot",
     [R.bandRowsOf([P(A, 23, 2, { buildItem: "liftDetachable" }), P(A, 24, 1, { count: 1 }), P(A, 25, 1)], A).map((p) => p.code),
       R.dotItem([P(A, 23, 2, { buildItem: "liftDetachable" })], A, true)], [[23, 24, 25], "liftDetachable"]);
-  eq("T14.4 isBuildItemId: all 37 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 37); // includes runCatTrack, safetyFence, ropeLine, busDepot, the 3 sheds and the 2 operations buildings
+  eq("T14.4 isBuildItemId: all 38 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 38); // includes runCatTrack, safetyFence, ropeLine, busDepot, the 3 sheds, the 2 operations buildings and the avalanche cannon
   eq("T14.5 isBuildItemId: strangers", ["lift2", "", null, "Lodge", "liftCable"].map((id) => R.isBuildItemId(id)), [false, false, false, false, false]);
   eq("T14.6 liftTypesOf", [R.liftTypesOf([{ type: "fixedGrip" }, { type: "fixedGrip" }, { type: "" }, { type: "detachable" }, {}]), R.liftTypesOf(null)],
     [["fixedGrip", "detachable"], []]);
@@ -701,13 +701,13 @@ function run(srcDir) {
   const kindFams = {};
   for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
   const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
-  eq("T17.1 every one of the 37 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [37, 1]);
+  eq("T17.1 every one of the 38 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [38, 1]);
   eq("T17.1b the sign is in no family (r28 F4: the area list's New ski area row and the Start card launch it)", kindFams.sign, null);
-  eq("T17.2 family sizes (r28): 15 lifts (3 roles x 5 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 7 safety (2 patrol, 3 shed widths, 2 fences)",
-    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [15, 5, 5, 4, 7]);
-  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences; Services keeps the bus depot, the school, the grooming shed and the pump house",
+  eq("T17.2 family sizes (r28): 15 lifts (3 roles x 5 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 8 safety (2 patrol, 3 shed widths, 2 fences, the avalanche cannon)",
+    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [15, 5, 5, 4, 8]);
+  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences, the avalanche cannon; Services keeps the bus depot, the school, the grooming shed and the pump house",
     [META.filter((m) => kindFams[m.id] === "safety").map((m) => m.id), META.filter((m) => kindFams[m.id] === "services").map((m) => m.id)],
-    [["patrolHut", "patrolHQ", "safetyFence", "ropeLine", "snowShed08", "snowShed16", "snowShed24"], ["busDepot", "school", "groomingShed", "pumpHouse"]]);
+    [["patrolHut", "patrolHQ", "safetyFence", "ropeLine", "snowShed08", "snowShed16", "snowShed24", "avalancheCannon"], ["busDepot", "school", "groomingShed", "pumpHouse"]]);
   // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
   // switches the width (BuildDock.vanillaCells: one chip per sent width, a click launches it; labels BUILD_LABEL[snowShedNN]).
   {
@@ -1231,7 +1231,7 @@ function run(srcDir) {
       if (!fs.existsSync(b)) return true;
       const same = fs.readFileSync(b).equals(fs.readFileSync(path.join(iconDir, c)));
       return KEEP_CARD.has(base) ? !same : same; });
-    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
+    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) + (fs.existsSync(path.join(iconDir, "SkiAvalancheCannonCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
   }
   const blocksOf = (txt) => {
     const re = /"\$type": "\d+\|Game\.Prefabs\.(\w+), Game"/g; const at = []; let m;
@@ -1273,11 +1273,13 @@ function run(srcDir) {
       workers: (runJobs >= 0 ? runJobs : (work ? num(work.text, "m_Workplaces") : 0)) || signJobs || liftJobs,
       terrain: terrainOf(tf) };
   };
+  // A building whose prefab is not imported yet (its NAMES line ends in "pending", and the mirror has no file) has nothing to compare with.
+  const waits = (prefab) => !fs.existsSync(path.join(mirror, prefab)) && new RegExp('"' + prefab + '"; // BuildingPrefab, item \\w+, pending').test(catalogCs);
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
   const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence" && m.kind !== "shed").map((m) => m.id);
   eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations, operations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
   eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's and the bus depot's running numbers from SkiCatalog)",
-    drawIds.filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
+    drawIds.filter((id) => !waits(ITEMS.BUILDING_DRAW[id].prefab)).filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
       .map((id) => id + " prefab " + JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab))), []);
   const linkText = [...tuples.entries()].filter(([, v]) => /join(s|ed)? (this ski area's |the )?Welcome Sign|(near|on) (this ski area's |the |a )?(selected )?Welcome Sign|needs staff/i.test(v)).map(([k]) => k);
   eq("T29.3 no hub text tells the player a building joins or goes near the Welcome Sign, or that it \"needs staff\" (T129)", linkText, []);
@@ -1526,7 +1528,9 @@ function run(srcDir) {
     // trails 11290 -> 11430: the planner's cards (three plan names, the lifts and trails, the price and its tip, the skiers, the line that says a pick drops the player's changes) in place of its How many row.
     // page 4830 -> 5600: the season goals (fifteen kinds of goal, three show in a fold), their tip and their two lines on the season card.
     // page 5600 -> 6040: what a ski area is known for: one line under the stars, its tip names what the four need.
-    const HUB_TEXT_BUDGET = { page: 6040, overview: 19434, card: 816, trails: 11430, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15065 };
+    // overview 19434 -> 19460, card 816 -> 920, buildings 1640 -> 1705, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
+    // forms, one shows), its card (four lines), why one clears nothing (two lines, one shows), its tile.
+    const HUB_TEXT_BUDGET = { page: 6040, overview: 19460, card: 920, trails: 11430, lifts: 3060, guests: 5650, buildings: 1705, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15065 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
@@ -1623,6 +1627,7 @@ function run(srcDir) {
       ["liftTopMargin", /public const float TopMarginM = (\d+)f;/.exec(fixedGrip)],
       ["catTrackLink", ((m) => m && /OutlineM = 0\.5f \* LinkM;/.test(cs("BaseAreaRules.cs")) ? [m[0], String(m[1] / 2)] : null)(/public const float LinkM = (\d+)f;/.exec(cs("BaseAreaRules.cs")))],
       ["patrol", /public const float RadiusM = (\d+)f;/.exec(patrolBlock)],
+      ["cannon", /public const float ReachM = (\d+)f;/.exec(cs("AvalancheCannonRules.cs"))],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
       ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]
     ];
@@ -4360,7 +4365,7 @@ function run(srcDir) {
     const rows = [b(s1, E(10), K.Lodge, ST.Open), b(s1, E(11), K.Merged, ST.NotCounted, { tier: 2, merge: 2 }), b(s1, E(12), K.School, ST.Closed),
       b(s2, E(20), K.Patrol, ST.Off), b(NUL, E(30), K.Depot, ST.Destroyed)];
     eq("TB.1 BUILDING_KIND / BUILDING_STATE literals (C# BuildingRowRules.cs, gate R17)", [BIND.BUILDING_KIND, BIND.BUILDING_STATE],
-      [{ Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6 }, { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 }]);
+      [{ Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6, Cannon: 7 }, { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 }]);
     eq("TB.2 buildingsOf: one area's rows in C#'s order; Null = the Not linked rows; no rows / no sign -> none for a real sign",
       [BR.buildingsOf(rows, s1).map((r) => r.building.index), BR.buildingsOf(rows, s2).map((r) => r.building.index), BR.buildingsOf(rows, NUL).map((r) => r.building.index),
         BR.buildingsOf(rows, null).map((r) => r.building.index), BR.buildingsOf(null, s1).length, BR.buildingsOf(rows, E(3)).length],
@@ -4381,10 +4386,10 @@ function run(srcDir) {
       [BR.buildingFold(rows[0], seat(1, 0), park), BR.buildingFold(rows[0], seat(1, 0), null), BR.buildingFold(rows[0], null, park), BR.buildingFold(rows[0], null, null),
         BR.buildingFold(rows[1], seat(1, 0), park), BR.buildingFold(rows[2], seat(1, 0), park), BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 6, staff: 5 }), null, null),
         BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 0, staff: 0 }), null, null)],
-      [{ staff: false, seats: true, carSpaces: true, merged: false, ops: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, ops: false, any: true },
-        { staff: false, seats: false, carSpaces: true, merged: false, ops: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, any: false },
-        { staff: false, seats: false, carSpaces: false, merged: true, ops: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, any: false },
-        { staff: true, seats: false, carSpaces: false, merged: false, ops: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, any: false }]);
+      [{ staff: false, seats: true, carSpaces: true, merged: false, ops: false, cannon: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, ops: false, cannon: false, any: true },
+        { staff: false, seats: false, carSpaces: true, merged: false, ops: false, cannon: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: false },
+        { staff: false, seats: false, carSpaces: false, merged: true, ops: false, cannon: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: false },
+        { staff: true, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: false }]);
     {   // contract 113: the grooming shed and the pump house (Operations.tsx)
       const op = (kind, state, o) => b(s1, E(17), kind, state, Object.assign({ units: 2 }, o || {}));
       const cs = (f) => fs.readFileSync(path.join(csDir, "Systems", f), "utf8");
@@ -4401,6 +4406,12 @@ function run(srcDir) {
       eq("TB.15 orderWord: one word per reason of the guns; ORDER_WORDS holds each once",
         [Object.keys(W).map((k) => BR.orderWord({ gunWhy: W[k] })), BR.orderWord(undefined), BR.ORDER_WORDS],
         [["off", "making", "done", "warm", "off", "off", "warm", "waiting", "off", "off"], "off", ["making", "waiting", "done", "warm", "off"]]);
+      const cn = (state, units) => Object.assign(op(K.Cannon, state), { units }), pat = (state) => op(K.Patrol, state);
+      eq("TB.17 avalanche cannon: its gas price is C#'s, the fold (switched on, reach known) and why it clears nothing",
+        [R.CANNON_GAS === num("AvalancheCannonRules.cs", "GasPerTrail"), BR.buildingFold(cn(ST.Open, 0), null, null).cannon, BR.buildingFold(cn(ST.Open, -1), null, null).any, BR.buildingFold(cn(ST.Off, 2), null, null).any,
+          BR.cannonIdle(cn(ST.Open, 0), [pat(ST.Open)]), BR.cannonIdle(cn(ST.Open, 2), []), BR.cannonIdle(cn(ST.Open, 2), [pat(ST.Off)]), BR.cannonIdle(cn(ST.Open, 2), [pat(ST.Closed)]),
+          BR.cannonIdle(cn(ST.Off, 0), []), BR.cannonIdle(cn(ST.Open, -1), []), BR.cannonIdle(pat(ST.Open), [])],
+        [true, true, false, false, "zone", "patrol", "patrol", null, null, null, null]);
       const area = (o) => Object.assign({ sign: s1, pumpHouses: 1, pumpHousesOff: 0, order: [E(1), E(2)] }, o);
       const ready = (o) => BR.operationsReady(Object.assign({ sheds: 0, shedsOff: 0, pumpHouses: 0, pumpHousesOff: 0 }, o));
       eq("TB.15b the season's notice leaves an area with a shed and a pump house (on or off), not one that misses either",

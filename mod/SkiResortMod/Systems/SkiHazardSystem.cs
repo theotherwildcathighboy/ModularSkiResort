@@ -84,7 +84,9 @@ namespace SkiResortMod.Systems
             public float Terrain, StartY, Grade, AreaM2;
             public float2 Top;
             public double H, PrevH, StormScale, Load;   // Load: the new snow term of H (0..1), the size roll reads it
-            public bool Covered;
+            public bool Covered;       // by the patrol or by a cannon
+            public Entity Cannon;      // the nearest working one that reaches the start zone (SkiHazardSystem.Cannon.cs)
+            public bool CannonOnly;    // covered, and not by the patrol
             // The slide this memo was aimed for (SkiHazardSystem.Path.cs Aimed; empty in the facts): its path down the slope, the
             // runout's line and the most it reaches beside it, the debris span on this trail's spine (cm), the other trails it reaches, its record
             public float2[] Path, Runout;
@@ -169,6 +171,7 @@ namespace SkiResortMod.Systems
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_CityConfig = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Cannons = World.GetOrCreateSystemManaged<SkiAvalancheCannonSystem>();
             m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // RefreshAnchors (SkiHazardSystem.Forest.cs)
             m_PieceDataRO = GetComponentLookup<NetPieceData>(isReadOnly: true);   // StripOf (SkiHazardSystem.Deck.cs)
             CreateSlides();
@@ -219,6 +222,7 @@ namespace SkiResortMod.Systems
             ResetSlides();
             ResetLook();   // the visible controlled release (SkiHazardSystem.Look.cs)
             ResetMorning();   // the avalanche morning (SkiHazardSystem.Morning.cs)
+            ResetCannons();
             ResetStorm();
             m_FactsVersion = m_FactsCatalog = m_SeenCatalog = m_SeenRecomputes = m_SeenClimate = m_ReplayClimate = int.MinValue;
             m_SeenFrequency = 0;
@@ -412,11 +416,14 @@ namespace SkiResortMod.Systems
                 long tc = Stopwatch.GetTimestamp();
                 int recomputes = m_Attraction.RecomputeCount;
                 bool coverage = false;
-                if (HazardRules.Take(ref m_Owed, HazardRules.Owed.Coverage) || catalog != m_SeenCatalog || recomputes != m_SeenRecomputes)
+                int cannons = m_Cannons.Read();
+                if (HazardRules.Take(ref m_Owed, HazardRules.Owed.Coverage) || catalog != m_SeenCatalog || recomputes != m_SeenRecomputes || cannons != m_SeenCannons)
                 {
+                    m_SeenCannons = cannons;
                     m_SeenCatalog = catalog;
                     m_SeenRecomputes = recomputes;
                     coverage = RebuildCoverage();
+                    coverage |= TakeCannons();   // after it: a cannon works beside the patrol
                     NoteHubFacts();   // A coverage percent can move with no trail changing its cover
                     m_CoverMs += SkiFrameCost.Ms(tc);
                     if (StopsHere(firstPass, tStart, now))
@@ -527,6 +534,8 @@ namespace SkiResortMod.Systems
                     PrevH = known ? old.PrevH : double.NaN,
                     StormScale = old.StormScale,
                     Covered = old.Covered,
+                    Cannon = old.Cannon,
+                    CannonOnly = old.CannonOnly,
                     TopXCm = (int)math.round(e.Shape.Pos[0].x * 100f),
                     TopZCm = (int)math.round(e.Shape.Pos[0].y * 100f),
                     Release = release,
@@ -841,17 +850,23 @@ namespace SkiResortMod.Systems
             }
             changed |= ExpireLifts(now);
             RoadTick(now);   // roads cleared by a crew or the fallback (SkiHazardSystem.Roads.cs)
+            ForecastRises(precip, ambient, hourNow, baseH, lapse, freezing, frequency, hourOfDay, now);
+            m_CannonOnTime.Clear();
+            changed |= CannonStep(now, dayKey, m_CannonOnTime);
             if (controlsNow > 0)
                 Mod.Log.Info($"Hazard [event] Avalanche control: {controlsNow} trail(s) open late (day {dayKey}, {hourOfDay:F1} h); " +
                              $"Experts-only trails held past the others {m_ExpertsHeld} time(s) this load (area danger Considerable: " +
                              $"+{AvalancheRules.ExpertsHoldHours:F0} h, High or above: closed until {SkiDayRules.NightCloseHour:F0}:00)");
             foreach (KeyValuePair<Entity, int> area in m_ControlsByGate)   // The ledger kind 11, one event per ski area
-                SkiResortDaySystem.Current?.NoteHazardEvent(area.Key, SkiDayEventKind.AvalancheControl, area.Key, area.Value);
+            {
+                int late = area.Value - (m_CannonOnTime.TryGetValue(area.Key, out int onTime) ? onTime : 0);
+                if (late > 0)
+                    SkiResortDaySystem.Current?.NoteHazardEvent(area.Key, SkiDayEventKind.AvalancheControl, area.Key, late);
+            }
             m_ControlsByGate.Clear();
             if (changed)
                 Published();
             NoteHubFacts();
-            ForecastRises(precip, ambient, hourNow, baseH, lapse, freezing, frequency, hourOfDay, now);
             m_MorningDue = true;
             m_Passes++;
             double ms = SkiFrameCost.Ms(t0);
@@ -909,8 +924,8 @@ namespace SkiResortMod.Systems
             string what = reason == HazardReason.Control ? "closed: avalanche control"
                 : reason == HazardReason.Danger ? "closed: avalanche danger"
                 : reason == HazardReason.Debris ? "closed: avalanche debris" : "open again";
-            Mod.Log.Info($"Hazard [trail] \"{name}\" {what} (danger {h:F2} {AvalancheRules.LevelOf(h)}, {(covered ? "covered" : "not covered")} " +
-                         $"by patrol, was {was})");
+            Mod.Log.Info($"Hazard [trail] \"{name}\" {what} (danger {h:F2} {AvalancheRules.LevelOf(h)}, {(covered ? "covered" : "not covered")}, " +
+                         $"was {was})");
             return true;
         }
 
@@ -973,7 +988,7 @@ namespace SkiResortMod.Systems
                 coveragePct = PatrolCoverageRules.Pct(c);
         }
 
-        /// <summary>What a working patrol building covers (ha), and the ski area's trails with an avalanche start zone that no patrol covers. False while
+        /// <summary>What a working patrol building covers (ha), and the ski area's trails with an avalanche start zone that neither the patrol nor a cannon covers. False while
         /// it is not known: hazards off, or the building does not work.</summary>
         internal static bool PatrolUse(Entity patrol, Entity sign, out double usedHa, out int openSteep)
         {
@@ -983,6 +998,8 @@ namespace SkiResortMod.Systems
                 return false;
             usedHa = m2 / PatrolCoverageRules.M2PerHa;
             Current.m_OpenSteep.TryGetValue(sign, out openSteep);
+            Current.m_CannonOnly.TryGetValue(sign, out int cannon);
+            openSteep = Math.Max(0, openSteep - cannon);
             return true;
         }
 

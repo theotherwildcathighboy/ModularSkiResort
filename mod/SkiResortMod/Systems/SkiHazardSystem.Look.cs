@@ -165,7 +165,7 @@ namespace SkiResortMod.Systems
             bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
             if (trail != m_BlastNow && IsBlastDue(trail))
                 return;   // BlastTick releases these one after the other
-            bool blast = trail == m_BlastNow || (silent && MorningChoiceOf(m.Gate, dayKey) == MorningChoice.Blast);
+            bool blast = trail == m_BlastNow || (silent && (m.Cannon != Entity.Null || MorningChoiceOf(m.Gate, dayKey) == MorningChoice.Blast));
             double releaseHour = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey ^ 0x2C7) < 0.5 ? 6.0 : 7.0;
             if (!blast && hourOfDay < releaseHour)
                 return;

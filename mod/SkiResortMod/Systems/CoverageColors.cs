@@ -1,4 +1,4 @@
-// CoverageColors: how a trail is drawn while a grooming shed or a pump house is placed or selected (SkiCoverageOverlaySystem). Pure.
+// CoverageColors: how a trail is drawn while a grooming shed, a pump house or an avalanche cannon is placed or selected (SkiCoverageOverlaySystem). Pure.
 // Four steps of brightness, so they stay apart without color vision, and an uncovered trail is also drawn narrower. Dark colors have a white
 // edge and light ones a dark edge: readable on snow and on summer grass. tests/TrailBatch checks both (TB-CC).
 
@@ -35,6 +35,11 @@ namespace SkiResortMod.Systems
             float w = math.clamp(WidthShare * trailM, MinWidthM, MaxWidthM);
             return math.max(look == CoverageLook.Not ? NotCoveredShare * w : w, (look == CoverageLook.Not ? NotCoveredShare : 1f) * ThinM * lineScale);
         }
+
+        /// <summary>The color of one trail while a cannon is placed or selected (<paramref name="placing"/>): a cannon in the hand gains
+        /// nothing on a trail that another one reaches.</summary>
+        public static CoverageLook ForCannon(bool byThis, bool byOther, bool placing) =>
+            byThis && !(placing && byOther) ? CoverageLook.ByFirst : byOther ? CoverageLook.Covered : CoverageLook.Not;
 
         /// <summary>The bands of all trails as draw calls: the uncovered ones lowest, each color its edges before its bands, so where trails
         /// join the edges do not cut through. Projected lines need no height.</summary>

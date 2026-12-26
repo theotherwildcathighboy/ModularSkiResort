@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiTrailSlide>(),
                     ComponentType.ReadOnly<SkiSnowOrder>(),
                     ComponentType.ReadOnly<SkiMapSlide>(),
+                    ComponentType.ReadOnly<SkiAvalancheCannon>(),
                     ComponentType.ReadOnly<SkiSeasonMonth>(),
                     ComponentType.ReadOnly<SkiSetting>(),
                 },
