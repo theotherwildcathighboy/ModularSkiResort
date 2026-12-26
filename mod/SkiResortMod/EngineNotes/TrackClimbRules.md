@@ -52,5 +52,5 @@ says no in these cases:
 - Each piece is judged alone. A valley drawn as two pieces that both start at the top does not warn.
 - The walk starts at skating speed. It does not know that skiers come in fast from a steep trail.
 - Ungroomed snow has the friction of groomed snow here. Deep snow brakes more.
-- The Resort Planner does not use this rule. AutoGenBatch counts the tracks and trails of its fixture plans that go uphill
+- The Resort Planner uses this rule only when it smooths a cat track (EngineNotes/RunsFirstRealizer.md). AutoGenBatch counts the tracks and trails of its fixture plans that go uphill
   (`PlannerClimbs`).

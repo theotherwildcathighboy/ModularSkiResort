@@ -78,7 +78,9 @@ snowcat drove them.
    blocked ground. The pitch over 30 m and the climb over 50 m must stay in the limits of a cat track. They may reach what the
    planner's own line has within 40 m.
 3. The samples of a place that fails move half a version toward the planner's line. Their neighbors follow with a small slope, so there is
-   no new corner. The check runs again, at most 16 times.
+   no new corner. The check runs again, at most 24 times.
+4. A cat track gets one more check: the climb on foot (`TrackClimbRules`, the warning of the trail tool). It may be 2 m, or what the
+   planner's own line has plus 0.3 m. If the smooth line has more, the samples there move back in the same way.
 
 So a steep or blocked place changes only the line at that place. A graded piste gets the same treatment with no limits of its own: it may
 not get steeper than it was. A plain piste changes only at a corner of more than 30 degrees. The ends do not move, and the contact
@@ -88,6 +90,9 @@ The outline and the joins can make new corners: an end that reaches to a trail, 
 `PlannerTrailRules.RoundCorners` runs last, on the shapes that are built. It rounds only sharp corners, and only the points beside them
 move. The pitch may reach the steepest pitch of the trail plus 0.02 (a cat track: the limits of the planner). The trail keeps its line
 beside an end of another trail that would lose it. It also keeps its line at a steep place that would give it a harder rating.
+
+The planner does not grade its cat tracks: they lie on the ground as it is. `PlannerClimbs` (AutoGenBatch) checks that no cat track of a
+golden region warns for a climb on foot.
 
 A switchback keeps its bend. The test is `tests/AutoGenBatch/PlannerCorners.cs`. A turn of 45 degrees or more between two 10 m legs is
 a corner. It is a bend when the trail turns 80 degrees or more over 50 m there. It is also a bend when the line before the rounding
