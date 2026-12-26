@@ -24,7 +24,8 @@ namespace SaveBatch
 
         private static readonly (string Name, int Key)[] Keys =
         {
-            ("MapStyle", 1), ("LessonPrice", 2), ("SeasonOpenMonth", 3), ("SeasonCloseMonth", 4), ("NoticesClosed", 5), ("OperationsLastFreeKey", 6), ("Stars", 8), ("StarsKept", 11),   // 7, 9, 10 = AvalancheMorning, SummerOpen, AvalancheMorningOpen
+            ("MapStyle", 1), ("LessonPrice", 2), ("SeasonOpenMonth", 3), ("SeasonCloseMonth", 4), ("NoticesClosed", 5), ("OperationsLastFreeKey", 6), ("Stars", 8), ("StarsKept", 11),
+            ("GoalSeason", 12), ("GoalBuild", 13), ("GoalGuests", 14), ("GoalRun", 15), ("LastGoalBuild", 16), ("LastGoalGuests", 17), ("LastGoalRun", 18),   // 7, 9, 10 = AvalancheMorning, SummerOpen, AvalancheMorningOpen
         };
 
         public static void Run(Func<bool, string, string, bool> check, string root)

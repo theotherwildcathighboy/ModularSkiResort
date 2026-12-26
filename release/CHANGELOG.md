@@ -79,6 +79,13 @@ Notes...
 - Each star adds 1 % to the resort tourism bonus, up to 5 %, on top of the limit in the options. It counts while the ski area still has the attraction for that star.
 - After each ski season, the hub has a season card with guests, net, lift rides and the best month beside the season before. A new record gets a stamp. The row "The ski season is over" on the first page opens it.
 
+**Season goals:**
+- Each ski season sets three goals for your ski area: one to build, one about guests, and one about running the hill. The goals fit your hill.
+- The hub shows them under the stars, on one line. A click opens a bar for each goal. The season card shows the result.
+- Each goal you reach brings 3 % more skiers in the next season, 9 % at most. With all three, the first morning of the next season brings a crowd.
+- A missed goal costs nothing. You can play without them.
+- An existing city gets its first goals when you load it.
+
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
 - A large resort gets one picture for each part of the mountain, in the hub and on the poster. You can rename a part, turn its picture, move a lift to another part, or leave a part off the poster.

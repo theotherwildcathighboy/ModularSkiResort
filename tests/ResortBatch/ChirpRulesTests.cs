@@ -75,8 +75,8 @@ namespace ResortBatch
             C(string.Join(",", names) == "SkiChirpNoPowerRider,SkiChirpNoPowerPatrol,SkiChirpSeasonOpen,SkiChirpSeasonOpenGuns,SkiChirpRecordDay," +
                                          "SkiChirpPowderFresh,SkiChirpPowderDeep,SkiChirpNewLift,SkiChirpNewLifts,SkiChirpLocalUpKid,SkiChirpLocalUp," +
                                          "SkiChirpAvalancheHurt,SkiChirpAvalancheCutOff,SkiChirpAvalancheRoad,SkiChirpPatrolAllClear,SkiChirpPatrolSweepPartial," +
-                                         "SkiChirpAvalancheLarge,SkiChirpAvalancheBuildings,SkiChirpAvalancheStreet,SkiChirpResortStar",
-              W, "the 20 saved chirp prefab names, in order: " + string.Join(",", names));
+                                         "SkiChirpAvalancheLarge,SkiChirpAvalancheBuildings,SkiChirpAvalancheStreet,SkiChirpResortStar,SkiChirpSeasonGoals",
+              W, "the 21 saved chirp prefab names, in order: " + string.Join(",", names));
             C(R.AccountPrefabName(SkiChirpAccount.Mountain) == "SkiChirpAccountMountain" && R.AccountPrefabName(SkiChirpAccount.Patrol) == "SkiChirpAccountPatrol",
               W, "the 2 saved account prefab names");
             C(R.Accounts.Length == 2, W, "two accounts");
@@ -422,6 +422,8 @@ namespace ResortBatch
                 s.Commit(star, R.KindOf(SkiChirpEvent.Star, false, 4, false, false), 10L);
                 C(s.SentKinds[0] == SkiChirpKind.ResortStar && s.Offer(Cand(SkiChirpEvent.Star, 1, 1, 20L)) == SkiChirpOffer.Duplicate, W,
                   "a star said today is not said again today");
+                C(R.KindOf(SkiChirpEvent.Star, false, R.GoalsDetail, false, false) == SkiChirpKind.SeasonGoals && R.EventOfKind(SkiChirpKind.SeasonGoals) == SkiChirpEvent.Star, W,
+                  "the season goals share the star's place");
             }
 
             // one chirp per slide (Subject = the slide's trail): the first fact queues, a more serious one replaces it, a lesser one is a duplicate

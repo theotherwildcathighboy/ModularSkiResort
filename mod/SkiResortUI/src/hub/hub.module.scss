@@ -6397,6 +6397,44 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
+.cardGoals {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6rem 16rem 2rem 16rem;
+}
+
+.cardGoal {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.cardGoalMark {
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+  margin-right: 8rem;
+  background-color: var(--hubStarOff);
+}
+
+.cardGoalName {
+  color: var(--normalTextColor);
+}
+
+.cardGoalOpen {
+  color: var(--hubTextDim);
+}
+
+.cardGoalWord {
+  padding-top: 3rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
 .cardNote {
   padding: 6rem 10rem 0rem 10rem;
   font-size: var(--fontSizeS);

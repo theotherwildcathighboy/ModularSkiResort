@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 170;
+export const HUB_CONTRACT = 175;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2380,6 +2380,37 @@ export interface ResortStarsArea {
   needs: StarNeed[];
 }
 
+/** One kind of season goal (C# SeasonGoalKind). */
+export const SEASON_GOAL = {
+  Guns: 1, Green: 2, Blue: 3, Black: 4, School: 5, Park: 6, Lit: 7, Lifts: 8, Guests: 9, MonthGuests: 10, Rides: 11, Profit: 12, NoLoss: 13, LiftHours: 14, Net: 15,
+} as const;
+
+export interface SeasonGoalRow {
+  /** SEASON_GOAL. An unknown kind draws nothing. */
+  kind: number;
+  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the months at a loss so far. 0 in `last`. */
+  goal: number;
+  now: number;
+  /** True as things stand. */
+  holds: boolean;
+  /** Reached for good. */
+  reached: boolean;
+  /** It counts at the end of the season year: until then `holds` can turn false again. */
+  atEnd: boolean;
+}
+
+/** `seasonGoals`: one row per ski area with goals. */
+export interface SeasonGoalsArea {
+  sign: Entity;
+  /** The season year of `goals`. `last` is the one before. */
+  season: number;
+  goals: SeasonGoalRow[];
+  /** Empty in the first season with goals. */
+  last: SeasonGoalRow[];
+  /** All of `last` were reached, and the crowd of the first morning is still to come. */
+  crowdDue: boolean;
+}
+
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
 export interface HiddenHintsArea {
   sign: Entity;
@@ -2467,6 +2498,7 @@ export const BINDING = {
   toolFacts: "toolFacts",  // the small card's numbers
   hubMotion: "hubMotion",  // the option "Animations in the hub"
   resortStars: "resortStars",  // the resort stars and what the next one needs
+  seasonGoals: "seasonGoals",  // the season goals and what the last ones bring
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
   mountainMoves: "mountainMoves",  // per lift of `mountain`: it moves now
@@ -2660,6 +2692,7 @@ export const FALLBACK = {
   /** Still without C#. */
   hubMotion: false,
   resortStars: [] as readonly ResortStarsArea[],
+  seasonGoals: [] as readonly SeasonGoalsArea[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
   mountainMoves: [] as readonly boolean[],
@@ -2767,6 +2800,7 @@ export const toolFacts$: ValueBinding<ToolFacts> = bindValue<ToolFacts>(GROUP, B
 export const hubMotion$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.hubMotion, FALLBACK.hubMotion);
 /** The resort stars of every ski area. Panel only. */
 export const resortStars$: ValueBinding<readonly ResortStarsArea[]> = bindValue<readonly ResortStarsArea[]>(GROUP, BINDING.resortStars, FALLBACK.resortStars);
+export const seasonGoals$: ValueBinding<readonly SeasonGoalsArea[]> = bindValue<readonly SeasonGoalsArea[]>(GROUP, BINDING.seasonGoals, FALLBACK.seasonGoals);
 /** The hints the player hid. Panel only; the Overview subscribes it. */
 export const guide$: ValueBinding<OpeningGuide> = bindValue<OpeningGuide>(GROUP, BINDING.guide, FALLBACK.guide);
 export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(GROUP, BINDING.mountain, FALLBACK.mountain);

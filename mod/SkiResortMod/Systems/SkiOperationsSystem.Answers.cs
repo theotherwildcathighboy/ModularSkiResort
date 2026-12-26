@@ -254,6 +254,9 @@ namespace SkiResortMod.Systems
             return m_Areas.TryGetValue(gate, out Area a) && (kind == OffSeasonRules.CloseKind.PumpHouse ? a.WantM2 > 0f : a.SnowToGroom);
         }
 
+        /// <summary>The ski area has a pump house that works, or one that rests until its season.</summary>
+        internal bool HasPumpHouse(Entity gate) => m_Areas.TryGetValue(gate, out Area a) && a.PumpHouses + a.PumpHousesResting > 0;
+
         /// <summary>What missed grooming costs a ski area in guests (GroomDemandRules), as the ski-day chance takes it. <paramref name="runs"/>:
         /// its trails. 1 while nothing is judged: the free season, before the trails have their ratings, and until a shed that the resort closed
         /// off-season is open again. <paramref name="costs"/>, when given, gets the open trails that cost guests, the dearest first. Reads

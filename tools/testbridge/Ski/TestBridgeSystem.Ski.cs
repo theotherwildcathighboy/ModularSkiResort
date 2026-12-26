@@ -27,6 +27,7 @@ namespace SkiTestBridge
                 case "trailMap": return TrailMapCommand(args);   // the hub's trailMap payload to a file for the harness (TestBridgeSystem.TrailMap.cs)
                 case "hubData": return HubDataCommand(args);   // any raw hub binding as JSON (TestBridgeSystem.HubData.cs)
                 case "stars": return StarsCommand(args);   // the resort stars and what the next one needs; set them for a test
+                case "goals": return GoalsCommand(args);   // the season goals; end the season for a test
                 case "runSnow": return RunSnowCommand(args);
                 case "runTexels": return RunTexelsCommand(args);
                 case "trains": return TrainsCommand(args);

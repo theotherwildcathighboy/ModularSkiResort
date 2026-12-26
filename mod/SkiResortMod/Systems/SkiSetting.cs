@@ -35,6 +35,12 @@ namespace SkiResortMod.Systems
         public const int Stars = 8;
         /// <summary>Base station of a lift: the stars of its Welcome Sign that was bulldozed (ResortStarRules.KeptRow), until a new sign takes them.</summary>
         public const int StarsKept = 11;
+        /// <summary>Sign: the season year of the season goals with the day of its opening crowd (SeasonGoalRules.PackSeason). No row = no goals yet.</summary>
+        public const int GoalSeason = 12;
+        /// <summary>Sign: the three goals of that season, one number each (SeasonGoalRules.Pack).</summary>
+        public const int GoalBuild = 13, GoalGuests = 14, GoalRun = 15;
+        /// <summary>Sign: the goals of the season before. What was reached there is this season's reward.</summary>
+        public const int LastGoalBuild = 16, LastGoalGuests = 17, LastGoalRun = 18;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

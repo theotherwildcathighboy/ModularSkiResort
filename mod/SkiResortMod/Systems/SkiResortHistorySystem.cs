@@ -120,6 +120,10 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled;
         private ErrorLatch m_Error;
         private int m_SeenGeneration;
+
+        /// <summary>The month that ended last is stored: no month waits, and no month step is left to take.</summary>
+        internal bool Settled => m_Armed && !m_HasPending && m_SeenGeneration == m_Counter.LastMonthStep.Generation;
+
         private uint m_LastMirrorFrame;
         private int m_LastMirrorRevision;
         private bool m_Mirrored;

@@ -188,7 +188,7 @@ function selfTest() {
     t('a renamed carrier FAILS (exit 1)', rc.code === 1 && rc.lines.some((l) => l.includes('StaticObjectPrefab:SkiSkierCarrierA')));
     put('SkiSkierCarrier.cs', real('SkiSkierCarrier.cs'));
     // an appended chirp kind is NEW, not a FAIL
-    put('SkiChirpRules.cs', real('SkiChirpRules.cs').replace('ResortStar = 19,', 'ResortStar = 19, BrandNew = 20,').replace(/SkiChirpKind\.ResortStar,(\r?\n)/, 'SkiChirpKind.ResortStar, SkiChirpKind.BrandNew,$1'));
+    put('SkiChirpRules.cs', real('SkiChirpRules.cs').replace('SeasonGoals = 20,', 'SeasonGoals = 20, BrandNew = 21,').replace(/SkiChirpKind\.SeasonGoals,(\r?\n)/, 'SkiChirpKind.SeasonGoals, SkiChirpKind.BrandNew,$1'));
     const nw = compare(derive(sys), saved, unsaved, files);
     t('an appended kind is NEW (exit 2)', nw.code === 2 && nw.lines.some((l) => l.startsWith('NEW ') && l.includes('SkiChirpBrandNew')));
     put('SkiChirpRules.cs', real('SkiChirpRules.cs'));

@@ -42,6 +42,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowLineRules.cs" Link="SnowLineRules.cs" />
     <Compile Include="TourismBonusTests.cs" />
     <Compile Include="ResortStarTests.cs" />
+    <Compile Include="SeasonGoalTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonGoalRules.cs" Link="SeasonGoalRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortStarRules.cs" Link="ResortStarRules.cs" />
     <Compile Include="SharedHelperTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TourismBonusRules.cs" Link="TourismBonusRules.cs" />

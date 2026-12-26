@@ -189,6 +189,7 @@ const PANEL_BINDINGS = new Set([
   "toolFacts$",   // the small card's numbers
   "hubMotion$",   // the option "Animations in the hub"
   "resortStars$",   // the resort stars and what the next one needs
+  "seasonGoals$",   // the season goals
   "hiddenHints$",   // the hints the player hid on the Overview
   "mountain$", "mountainMoves$",   // the Overview's painted mountain: C# paints it only while the UI observes it
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed

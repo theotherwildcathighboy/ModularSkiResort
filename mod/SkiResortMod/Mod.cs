@@ -387,6 +387,8 @@ namespace SkiResortMod
             updateSystem.UpdateAt<SkiSeasonReportSystem>(SystemUpdatePhase.GameSimulation);
             // The resort stars (SkiSetting.Stars, saved). Not anchored: it reads closed months, the ledger's month and the last score.
             updateSystem.UpdateAt<ResortStarSystem>(SystemUpdatePhase.GameSimulation);
+            // The season goals (SkiSetting.GoalSeason and the six rows after it, saved). Not anchored: it reads what the stars read.
+            updateSystem.UpdateAt<SeasonGoalSystem>(SystemUpdatePhase.GameSimulation);
             // The opening guide of a city without a skier so far. Its pass only saves the end of the guide; the first ride comes from the rider system.
             updateSystem.UpdateAt<OpeningGuideSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that

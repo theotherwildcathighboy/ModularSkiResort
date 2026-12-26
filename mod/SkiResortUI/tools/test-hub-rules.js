@@ -55,7 +55,7 @@ function load(srcDir, ts) {
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
     map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
-    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), star: compile(path.join(srcDir, "hub", "starRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
+    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), star: compile(path.join(srcDir, "hub", "starRules.ts")), goal: compile(path.join(srcDir, "hub", "goalRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
     mt: compile(path.join(srcDir, "hub", "mountainRules.ts")), mm: compile(path.join(srcDir, "hub", "mountainMotion.ts")) };
 }
 
@@ -64,7 +64,7 @@ const CLOCK = { at: 1000, tick: null, ended: 0, now: () => CLOCK.at, setInterval
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, star: ST, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, star: ST, goal: GO, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -1493,9 +1493,10 @@ function run(srcDir) {
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
     // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
     // page 3060 -> 3810, season 2080 -> 2220: the resort stars (nine things a star can need, at most three show) and the season card.
-    const HUB_TEXT_BUDGET = { page: 3810, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4065, tools: 14960 };
+    // page 3810 -> 4580: the season goals (fifteen kinds of goal, three show in a fold), their tip and their two lines on the season card.
+    const HUB_TEXT_BUDGET = { page: 4580, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4065, tools: 14960 };
     const VIEW_FILES = {
-      page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "SeasonNet", "ResortStars"],
+      page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "SeasonNet", "ResortStars", "SeasonGoals"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
@@ -3927,9 +3928,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; resort stars: 170; season goals: 175)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 170, true]);
+      [true, 175, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4952,6 +4953,28 @@ function run(srcDir) {
     eq("T-star.5 the card of the season that C# names waits, if it had guests; it says when the next season runs already",
       [ST.cardSeason(area, rep(2027, 2027)), ST.cardSeason(area, rep(2027, -1)), ST.cardSeason(next, rep(2027, 2026)), ST.cardSeason(area, rep(2025, 2025)), ST.cardSeason(area, null), ST.cardSeason(null, rep(2027, 2027))],
       [{ season: 2027, guests: 600, running: false }, null, { season: 2026, guests: 500, running: true }, null, null, null]);
+  }
+
+  // T-goal: the season goals (goalRules.ts)
+  {
+    const A = { index: 7, version: 1 }, K = BIND.SEASON_GOAL, g = (kind, now, goal, o) => Object.assign({ kind, now, goal, holds: false, reached: false, atEnd: kind >= K.Profit }, o);
+    const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SeasonGoalRules.cs"), "utf8");
+    const kinds = [...cs.slice(cs.indexOf("enum SeasonGoalKind"), cs.indexOf("internal struct SeasonGoal")).matchAll(/^\s+(\w+) = (\d+),/gm)].filter((m) => m[1] !== "None").map((m) => [m[1], Number(m[2])]);
+    const tsx = fs.readFileSync(path.join(srcDir, "hub", "SeasonGoals.tsx"), "utf8");
+    eq("T-goal.1 the kinds and the percent are the C# ones, and every kind has a name", [Object.entries(K), GO.GOAL_PCT, kinds.filter(([n]) => !tsx.includes("[SEASON_GOAL." + n + "]: HUB_LOC.")).length],
+      [kinds, Number(cs.match(/PerGoalPct = (\d+);/)[1]), 0]);
+    eq("T-goal.2 the bar: a part of the number; a profit or a season without a loss is there or not; not known is empty; never outside 0 to 1",
+      [g(K.Guns, 2, 5), g(K.Guests, 0, 800), g(K.Rides, -1, 900), g(K.Profit, -5, 0), g(K.Profit, 5, 0, { holds: true }), g(K.NoLoss, 1, 0), g(K.NoLoss, 0, 0, { holds: true }), g(K.Net, 900, 600), g(K.Lifts, 6, 7, { reached: true })].map(GO.goalShare),
+      [0.4, 0, 0, 0, 1, 0, 1, 1, 1]);
+    const area = { sign: A, season: 2027, crowdDue: false, goals: [g(K.Guns, 5, 5, { holds: true, reached: true }), g(K.Guests, 700, 800), g(K.Profit, 9, 0, { holds: true })], last: [g(K.Lifts, 0, 7, { reached: true }), g(K.Guests, 0, 700), g(K.Net, 0, 900)] };
+    const brief = (r) => r && [r.done, r.pct, r.final];
+    eq("T-goal.3 the card: a season that is not over counts as things stand, the last one is final; any other has none, nor a first season's",
+      [brief(GO.cardGoals(area, 2027)), brief(GO.cardGoals(area, 2026)), brief(GO.cardGoals(area, 2025)), brief(GO.cardGoals(Object.assign({}, area, { last: [] }), 2026)), brief(GO.cardGoals(null, 2027))],
+      [[[true, false, true], 6, false], [[true, false, false], 3, true], null, null, null]);
+    eq("T-goal.4 the line counts what is reached for good; a kind this build does not know draws nothing", [GO.reachedCount(area.goals), GO.knownGoals([g(77, 1, 1), g(K.Park, 0, 1)]).map((x) => x.kind), GO.goalsOf([area], A) === area, GO.goalsOf([area], null)], [1, [K.Park], true, null]);
+    HR.setSeasonFirstMonth0(6);
+    const first = 2027 * 12 + 6, w = (key, dayMin, snowMin) => ({ key, dayMin, snowMin, stormMin: 0, offMin: 0, rides: 0 });
+    eq("T-goal.5 the first month of the season with half of its lift hours or more without snow", [GO.snowShortMonth([w(first - 7, 100, 100), w(first + 5, 100, 50), w(first + 6, 100, 80)], 2027), GO.snowShortMonth([w(first + 5, 100, 49), w(first + 6, 0, 0)], 2027)], [first + 5, -1]);
   }
 
   // T-side: the side view of the trail being drawn

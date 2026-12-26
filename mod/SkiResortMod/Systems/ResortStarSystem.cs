@@ -247,22 +247,27 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The closed months on the sign's record, oldest first. A month nobody counted is left out.</summary>
+        internal static void StoredMonths(EntityManager em, Entity sign, List<StarMonth> into)
+        {
+            into.Clear();
+            if (!em.HasBuffer<SkiResortHistoryMonth>(sign))
+                return;
+            DynamicBuffer<SkiResortHistoryMonth> months = em.GetBuffer<SkiResortHistoryMonth>(sign, isReadOnly: true);
+            for (int i = 0; i < months.Length; i++)
+                if (!months[i].IsGap)
+                {
+                    int net = HubRules.NetMonth(months[i].Money, out bool unknown);
+                    into.Add(new StarMonth { Key = months[i].m_MonthKey, Guests = months[i].m_Tourists + months[i].m_Residents, Net = net, Known = !unknown });
+                }
+        }
+
         private StarRecord RecordOf(Entity sign)
         {
             int month = m_Counter.Ledger.MonthKey;
             if (m_Records.TryGetValue(sign, out RecordRow row) && row.History == m_History.Revision && row.Month == month)
                 return row.Record;
-            m_Months.Clear();
-            if (EntityManager.HasBuffer<SkiResortHistoryMonth>(sign))
-            {
-                DynamicBuffer<SkiResortHistoryMonth> months = EntityManager.GetBuffer<SkiResortHistoryMonth>(sign, isReadOnly: true);
-                for (int i = 0; i < months.Length; i++)
-                    if (!months[i].IsGap)
-                    {
-                        int net = HubRules.NetMonth(months[i].Money, out bool unknown);
-                        m_Months.Add(new StarMonth { Key = months[i].m_MonthKey, Guests = months[i].m_Tourists + months[i].m_Residents, Net = net, Known = !unknown });
-                    }
-            }
+            StoredMonths(EntityManager, sign, m_Months);
             m_SeasonReport.CopyMonths(sign, Entity.Null, m_Watched);
             m_Watched.RemoveAll(m => m.Key == month);   // a part of its hours only: it counts when it is over
             for (int i = 0; i < m_Watched.Count; i++)

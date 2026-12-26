@@ -85,6 +85,8 @@ namespace SkiResortMod.Systems
         private CitizenBehaviorSystem m_Behavior;
         private Game.UI.NameSystem m_NameSystem;
         private SkiResortAttractivenessSystem m_Attraction;
+        private SeasonGoalSystem m_Goals;          // the goals reached last season
+        private SkiSeasonSystem m_SeasonOpen;
         private SkiOperationsSystem m_Operations;   // what missed grooming costs in guests
         private SkiLiftTicketSystem m_Ticket;
         private SnowLineSystem m_SnowLine;
@@ -838,6 +840,8 @@ namespace SkiResortMod.Systems
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            m_Goals = World.GetOrCreateSystemManaged<SeasonGoalSystem>();
+            m_SeasonOpen = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
@@ -1785,6 +1789,7 @@ namespace SkiResortMod.Systems
                 mem.PriceTolerance = co.PriceTolerance;
                 mem.SchoolFactor = aj.SchoolFactor;
                 mem.GroomFactor = aj.GroomFactor;
+                mem.WordOfMouth = aj.WordOfMouth;
                 mem.Attraction = aj.Attraction;
                 mem.OpenShare = aj.OpenShare;
                 mem.Powder = aj.Powder;
@@ -3904,7 +3909,7 @@ namespace SkiResortMod.Systems
             m_Attraction.CopySigns(m_SignScratch);
             bool setChanged = false;
             double dayClose = Daylight.DayClose, hourNow = SkiDayRules.HourOf(m_Time.normalizedTime);
-            int kept = 0;
+            int kept = 0, dayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             for (int s = 0; s < m_SignScratch.Count; s++)
             {
                 Entity sign = m_SignScratch[s];
@@ -3970,6 +3975,8 @@ namespace SkiResortMod.Systems
                     ? SkiPassDayRules.SkyOf(m_Precip[0], SkiDayRules.IsSnowHour(m_Precip[0], m_Ambient[0], (float)r.TopM, m_BaseHeight, m_Lapse, m_Freezing))
                     : SkiSky.Fair;
                 double powder = snowHours >= 0 ? SkiDayRules.PowderOf(SkiDayRules.FreshSteps(FreshAt((float)r.TopM))) : double.NaN;   // NaN unknown (0 in formulas)
+                bool crowd = hourNow >= SkiDayRules.RushStartHour && hourNow < SkiDayRules.RushEndHour &&
+                             m_Goals.Crowd(sign, dayKey, known && r.RunsCounted > 0 && hourNow < SkiDayRules.RushFullEndHour && m_SeasonOpen.IsOpen(sign));
                 m_Areas.Add(new AreaJob
                 {
                     Sign = sign,
@@ -3993,6 +4000,7 @@ namespace SkiResortMod.Systems
                     // Locals × 1.2 while the school is active and a green run counts.
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
+                    WordOfMouth = m_Goals.WordOfMouth(sign),
                     Ticket = areaPrice.R.Ticket,
                     Worth = areaPrice.Worth,
                     PassTicket = areaPrice.PassTicket,
@@ -4001,7 +4009,8 @@ namespace SkiResortMod.Systems
                     PriceLocked = areaPrice.R.Locked,
                     LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, fullDay: false),
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
-                    RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
+                    // and a crowd on the season's first morning after three goals reached (SeasonGoalSystem.Crowd)
+                    RushPowder = SkiDayRules.CrowdPowder(mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, hourNow), crowd, hourNow),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
                     FreeRoom = mem.FreeRoom,
                     BeforeLoad = mem.BeforeLoad,
@@ -5142,6 +5151,7 @@ namespace SkiResortMod.Systems
                   .Append(mem.LodgeCapacity).Append(" skiers a day by tier (A-frame ").Append(SkiDayRules.LodgeSkiersPerDay.ToString("F0", ic))
                   .Append(")), price tolerance ").Append(mem.PriceTolerance).Append(", school x").Append(mem.SchoolFactor.ToString("0.##", ic))
                   .Append(", grooming x").Append(mem.GroomFactor.ToString("0.###", ic))
+                  .Append(", goals x").Append(mem.WordOfMouth.ToString("0.##", ic))
                   .Append(", on the way ").Append(mem.OnTheWay)
                   .Append(" (not left home ").Append(mem.NotLeft).Append(", at the door ").Append(mem.AtDoor).Append(", riding ").Append(mem.Riding)
                   .Append("), on site ").Append(mem.OnSite)
@@ -5638,6 +5648,7 @@ namespace SkiResortMod.Systems
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)
             public double SchoolFactor = 1.0; // the area's school factor at the last pass (DUMP)
             public double GroomFactor = 1.0;  // ... and its grooming factor
+            public double WordOfMouth = 1.0;
             public int NotLeft, Riding, Leaving, Watching; // per-pass snapshots
             public int AtDoor, Following; // per-pass snapshots
             public double OpenShare, Powder = double.NaN, RunsCapacity, TopM;

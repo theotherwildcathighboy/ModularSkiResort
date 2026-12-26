@@ -100,6 +100,7 @@ namespace ResortBatch
             SkiAreaRadiusTests.Run(Check);
             TourismBonusTests.Run(Check);
             ResortStarTests.Run(Check);
+            SeasonGoalTests.Run(Check, root);
             ResortPresenceTests.Run(Check);
             RulesStampTests.Run(Check);
             SyncCatalogTests.Run(Check);

@@ -1,0 +1,242 @@
+// Tests for SeasonGoalRules.cs (season goals). Oracles are literal hand values.
+//   SG-1 saved rows, SG-2 the record of a season
+//   SG-3 the goal to build, SG-4 guests, SG-5 running the hill
+//   SG-6 one set and one reward per season year: a load in the middle, other season dates, a skipped year
+//   SG-7 what is reached stays, money and lift hours count at the end
+//   SG-8 the reward: 3 % a goal, never added up, one crowd
+//   SG-9 twenty years of a small, a middle and a large hill
+
+using System;
+using System.Collections.Generic;
+using SkiResortMod.Systems;
+using K = SkiResortMod.Systems.SeasonGoalKind;
+using R = SkiResortMod.Systems.SeasonGoalRules;
+
+namespace ResortBatch
+{
+    public static class SeasonGoalTests
+    {
+        private static Func<bool, string, string, bool> s_Check;
+        private static void C(bool ok, string where, string msg) => s_Check(ok, "goals " + where, msg);
+
+        private const int First = 2027 * 12 + 6;   // July 2027
+        private static readonly GoalFacts Full = new GoalFacts { Pump = true, School = true, WithGuns = 9, Green = 4, Blue = 3, Black = 5, Parks = 1, Lit = 4, Lifts = 6 };
+
+        private static StarMonth Month(int key, int guests, int net, bool known = true) => new StarMonth { Key = key, Guests = guests, Net = net, Known = known };
+        private static SkiSeasonMonthRow Watch(int key, int day, int shut, int rides) => new SkiSeasonMonthRow { Key = key, Day = day, Snow = shut, Rides = rides };
+        private static bool Is(in SeasonGoal g, K kind, int number) => g.Kind == kind && g.Number == number && !g.Reached;
+
+        /// <summary>What a save keeps of it.</summary>
+        private static SeasonGoals Reload(in SeasonGoals g)
+        {
+            int season = R.PackSeason(g.Season, g.CrowdDay);
+            return new SeasonGoals
+            {
+                Set = true, Season = R.SeasonOf(season), CrowdDay = R.CrowdDayOf(season),
+                Build = R.Unpack(R.Pack(g.Build)), Guests = R.Unpack(R.Pack(g.Guests)), Run = R.Unpack(R.Pack(g.Run)),
+                LastBuild = R.Unpack(R.Pack(g.LastBuild)), LastGuests = R.Unpack(R.Pack(g.LastGuests)), LastRun = R.Unpack(R.Pack(g.LastRun)),
+            };
+        }
+
+        public static void Run(Func<bool, string, string, bool> check, string root)
+        {
+            s_Check = check;
+            Rows();
+            Record();
+            Build();
+            Guests();
+            Hill();
+            OneSet();
+            Reached();
+            Reward();
+            Years();
+            string system = System.IO.File.ReadAllText(System.IO.Path.Combine(root ?? ".", "mod", "SkiResortMod", "Systems", "SeasonGoalSystem.cs"));
+            C(system.Contains("SkiClimateCalendar.SeasonFirstMonth(") && !system.Contains("SkiSeasonSystem") && !system.Contains("SeasonWindow"), "SG-6", "the season year is the climate's: the system never reads the player's season dates");
+        }
+
+        private static void Rows()
+        {
+            foreach (K kind in new[] { K.Guns, K.Guests, K.Net })
+                foreach (int number in new[] { 0, 1, 6650, R.NumberMax })
+                    foreach (bool reached in new[] { false, true })
+                    {
+                        int row = R.Pack(new SeasonGoal { Kind = kind, Number = number, Reached = reached });
+                        SeasonGoal back = R.Unpack(row);
+                        C(row > 0 && back.Kind == kind && back.Number == number && back.Reached == reached, "SG-1", $"{kind} {number} {reached} did not come back");
+                    }
+            C(R.Unpack(0).Kind == K.None && R.Unpack(31).Kind == K.None && R.Unpack(R.Pack(new SeasonGoal { Kind = K.Net, Number = int.MaxValue })).Number == R.NumberMax, "SG-1", "no row, a kind of a later build, a number too large");
+            C(R.SeasonOf(R.PackSeason(2027, 1023)) == 2027 && R.CrowdDayOf(R.PackSeason(2027, 1023)) == 1023 && R.CrowdDayOf(R.PackSeason(2027, 0)) == 0, "SG-1", "the season row");
+            C(R.DayMark(0) == 1 && R.DayMark(1022) == 1023 && R.DayMark(1023) == 1 && R.DayMark(-1) == 1023, "SG-1", "a day is never 0");
+        }
+
+        private static void Record()
+        {
+            var months = new List<StarMonth> { Month(First - 1, 900, 5000), Month(First + 1, 0, 40000), Month(First + 5, 100, -2000), Month(First + 6, 300, 9000), Month(First + 12, 700, 1) };
+            var watch = new List<SkiSeasonMonthRow> { Watch(First + 5, 1000, 500, 250), Watch(First + 6, 1000, 100, 700), Watch(First + 7, 0, 0, 0), Watch(First + 12, 1000, 0, 9000) };
+            GoalSeason s = R.Season(First, months, watch);
+            C(s.Months == 3 && s.Guests == 400 && s.BestMonth == 300 && s.Net == 47000 && s.NetKnown && s.GuestMonths == 2 && s.LossMonths == 1, "SG-2", "guests 100 + 300, net 40,000 - 2,000 + 9,000, one month with a loss");
+            C(s.Rides == 950 && s.WatchMonths == 2 && s.LiftPct == 70, "SG-2", "rides 250 + 700; (2,000 - 600) / 2,000 = 70 % open");
+            C(R.Season(First, months, watch.GetRange(1, 3)).Rides == -1, "SG-2", "watched from its second month on: no number of rides");
+            months[2] = Month(First + 5, 100, -2000, false);
+            C(!R.Season(First, months, watch).NetKnown, "SG-2", "a month without all its costs: the net is not known");
+            GoalSeason none = R.Season(First + 24, months, watch);
+            C(none.Months == 0 && !none.NetKnown && none.Rides == -1 && none.LiftPct == -1, "SG-2", "no month on record");
+        }
+
+        private static void Build()
+        {
+            GoalFacts f = Full;
+            f.NoGuns = 5;
+            C(Is(R.BuildGoal(f, K.None), K.Guns, 12), "SG-3", "five trails without guns: three more");
+            f.NoGuns = 1;
+            C(Is(R.BuildGoal(f, K.None), K.Guns, 10), "SG-3", "one trail without: that one");
+            f.Pump = false;
+            C(R.BuildGoal(f, K.None).Kind != K.Guns, "SG-3", "no pump house works: no guns");
+            f = new GoalFacts { Blue = 2, Lifts = 1 };
+            C(Is(R.BuildGoal(f, K.None), K.Green, 1) && Is(R.BuildGoal(f, K.Green), K.Black, 1), "SG-3", "two blue trails: a green one, and the year after it a black one");
+            f = new GoalFacts { Green = 1, Blue = 2, Black = 1, Lifts = 2 };
+            C(Is(R.BuildGoal(f, K.None), K.School, 1), "SG-3", "all three colors: the school");
+            f.School = true;
+            C(Is(R.BuildGoal(f, K.None), K.Black, 2) && Is(R.BuildGoal(f, K.Black), K.Park, 1), "SG-3", "then a second black trail, then a park");
+            C(Is(R.BuildGoal(Full, K.None), K.Lifts, 7) && Is(R.BuildGoal(Full, K.Lifts), K.Blue, 4), "SG-3", "everything there: one more lift, one more trail of the rarest color, in turn");
+            f = Full;
+            f.Lit = 1;
+            C(Is(R.BuildGoal(f, K.None), K.Lit, 2), "SG-3", "one lit trail: one more");
+        }
+
+        private static void Guests()
+        {
+            GoalSeason none = R.Season(First, new List<StarMonth>(), new List<SkiSeasonMonthRow>());
+            C(Is(R.GuestGoal(none, none, 0, K.None), K.Guests, 200), "SG-4", "a new hill: 200 guests");
+            GoalSeason last = none;
+            last.Guests = 700;
+            C(Is(R.GuestGoal(last, none, 218, K.None), K.Guests, 800), "SG-4", "700 + 10 % = 770, in steps of 50");
+            C(Is(R.GuestGoal(last, none, 218, K.Guests), K.MonthGuests, 240), "SG-4", "the best month 218 + 10 % = 239.8, in steps of 10");
+            last.Guests = 6383;
+            last.Rides = 21000;
+            C(Is(R.GuestGoal(last, none, 921, K.None), K.Guests, 6750) && Is(R.GuestGoal(last, none, 921, K.Guests), K.MonthGuests, 970), "SG-4", "a large hill 5 %: 6,703 and 968");
+            C(Is(R.GuestGoal(last, none, 921, K.MonthGuests), K.Rides, 23100) && Is(R.GuestGoal(last, none, 921, K.Rides), K.Guests, 6750), "SG-4", "then the rides, then again the guests");
+            GoalSeason now = none;
+            now.Guests = 900;
+            last.Guests = 700;
+            C(R.GuestGoal(last, now, 0, K.None).Number == 1000, "SG-4", "set in the middle of a season: above what is there");
+        }
+
+        private static void Hill()
+        {
+            GoalSeason none = R.Season(First, new List<StarMonth>(), new List<SkiSeasonMonthRow>());
+            C(Is(R.RunGoal(none, K.None), K.Profit, 0), "SG-5", "no season on record: a profit");
+            GoalSeason loss = new GoalSeason { Months = 12, NetKnown = true, Net = -48000, GuestMonths = 4, LossMonths = 2, LiftPct = 72, WatchMonths = 5 };
+            C(Is(R.RunGoal(loss, K.None), K.Profit, 0) && Is(R.RunGoal(loss, K.Profit), K.NoLoss, 0), "SG-5", "a loss: a profit, then no month with a loss");
+            GoalSeason good = new GoalSeason { Months = 12, NetKnown = true, Net = 1500400, GuestMonths = 6, LiftPct = 82, WatchMonths = 6 };
+            C(Is(R.RunGoal(good, K.None), K.LiftHours, 87) && Is(R.RunGoal(good, K.LiftHours), K.Net, 1501000), "SG-5", "a good hill: lift hours, then a higher net");
+            good.LiftPct = 87;
+            C(R.RunGoal(good, K.None).Number == 90, "SG-5", "at most 90 %");
+            good.LiftPct = 95;
+            C(Is(R.RunGoal(good, K.Net), K.Net, 1501000), "SG-5", "nothing else fits: the net again");
+        }
+
+        private static void OneSet()
+        {
+            GoalSeason none = R.Season(First, new List<StarMonth>(), new List<SkiSeasonMonthRow>()), good = new GoalSeason { Months = 12, NetKnown = true, Net = 90000, Guests = 700, BestMonth = 218, GuestMonths = 4 };
+            SeasonGoals g = R.Next(default, 2027, Full, none, good, none, 218);
+            C(g.Set && g.Season == 2027 && g.Build.Kind == K.Lifts && g.Guests.Number == 800 && g.LastReached == 0, "SG-6", "an old save gets a set for the season that runs, without a reward");
+            // the hill changes in the season, the game is saved and loaded: the same set. The player's season dates are no input of the rule at all
+            GoalFacts later = Full;
+            later.Lifts = 12;
+            later.NoGuns = 4;
+            GoalSeason more = good;
+            more.Guests = 5000;
+            SeasonGoals again = Reload(g);
+            for (int i = 0; i < 5; i++)
+                again = Reload(R.Next(again, 2027, later, none, more, more, 900));
+            C(again.Equals(g), "SG-6", "a load or a change in the middle of a season makes no new set");
+            C(R.Next(g, 2026, later, none, more, more, 900).Equals(g), "SG-6", "nor does a season that lies before it");
+            SeasonGoals next = R.Next(R.Step(g, later, more), 2028, later, good, good, none, 218);
+            C(next.Season == 2028 && next.LastBuild.Reached && next.LastGuests.Reached && next.LastReached == 2 && next.Build.Kind == K.Guns && next.Guests.Kind == K.MonthGuests, "SG-6",
+              "the next season year: a new set, the old one kept as last season's");
+            SeasonGoals skipped = R.Next(g, 2030, later, good, none, none, 218);
+            C(skipped.Season == 2030 && skipped.LastBuild.Kind == K.None && skipped.LastReached == 0, "SG-6", "years without a look: nothing is paid for them");
+        }
+
+        private static void Reached()
+        {
+            var g = new SeasonGoals
+            {
+                Set = true, Season = 2027, Build = new SeasonGoal { Kind = K.Lifts, Number = 7 }, Guests = new SeasonGoal { Kind = K.Guests, Number = 800 }, Run = new SeasonGoal { Kind = K.Profit },
+            };
+            GoalFacts seven = Full;
+            seven.Lifts = 7;
+            var mid = new GoalSeason { Months = 6, NetKnown = true, Net = 47000, Guests = 799, GuestMonths = 1 };
+            SeasonGoals s = R.Step(g, seven, mid);
+            C(s.Build.Reached && !s.Guests.Reached && !s.Run.Reached && R.Holds(s.Run, seven, mid), "SG-7", "the lift counts at once, the profit is only one so far");
+            s = R.Step(s, Full, mid);
+            C(s.Build.Reached, "SG-7", "a lift bulldozed later takes nothing back");
+            var end = new GoalSeason { Months = 12, NetKnown = true, Net = -1, Guests = 800, GuestMonths = 4 };
+            C(!R.Next(R.Step(s, Full, end), 2028, Full, end, end, default, 0).LastRun.Reached, "SG-7", "a profit in November and a loss at the end: not reached");
+            end.Net = 1;
+            C(R.Next(R.Step(s, Full, end), 2028, Full, end, end, default, 0).LastReached == 3, "SG-7", "all three");
+            end.NetKnown = false;
+            C(!R.Next(R.Step(s, Full, end), 2028, Full, end, end, default, 0).LastRun.Reached, "SG-7", "a net that is not known is no profit");
+            var hours = new SeasonGoal { Kind = K.LiftHours, Number = 80 };
+            C(!R.Holds(hours, Full, new GoalSeason { LiftPct = 99, WatchMonths = 2 }) && R.Holds(hours, Full, new GoalSeason { LiftPct = 80, WatchMonths = 3 }), "SG-7", "lift hours need three months");
+        }
+
+        private static void Reward()
+        {
+            var g = new SeasonGoals { Set = true, Season = 2028 };
+            C(R.WordOfMouth(g, 2028) == 1.0 && !R.CrowdDue(g, 2028), "SG-8", "nothing reached, nothing paid");
+            g.LastBuild.Reached = g.LastRun.Reached = true;
+            C(Math.Abs(R.WordOfMouth(g, 2028) - 1.06) < 1e-12 && !R.CrowdDue(g, 2028), "SG-8", "two goals: 6 %, no crowd");
+            g.LastGuests.Reached = true;
+            C(Math.Abs(R.WordOfMouth(g, 2028) - 1.09) < 1e-12 && R.CrowdDue(g, 2028) && R.WordOfMouth(g, 2029) == 1.0 && R.WordOfMouth(default, 2028) == 1.0, "SG-8", "three: 9 % and a crowd, in this season only");
+            g.CrowdDay = R.DayMark(24340);
+            C(!R.CrowdDue(Reload(g), 2028) && R.CrowdOn(Reload(g), 2028, 24340) && !R.CrowdOn(g, 2028, 24341), "SG-8", "one crowd a season, whatever the player does to the dates; a load in that morning keeps it");
+        }
+
+        private static void Years()
+        {
+            foreach ((string name, int guests, long net, GoalFacts facts) in new[]
+                     { ("small", 140, 37000L, new GoalFacts { Blue = 2, Lifts = 1 }), ("middle", 6383, 1500000L, Full), ("large", 4887, 1600000L, Full) })
+            {
+                GoalFacts f = facts;
+                f.NoGuns = 4;
+                var g = default(SeasonGoals);
+                var last = R.Season(First, new List<StarMonth>(), new List<SkiSeasonMonthRow>());
+                double most = 1.0;
+                for (int year = 2027; year < 2047; year++)
+                {
+                    SeasonGoals before = g;
+                    g = Reload(R.Next(g, year, f, last, last, default, last.BestMonth));
+                    bool three = g.Build.Kind != K.None && g.Guests.Kind != K.None && g.Run.Kind != K.None;
+                    C(three && !R.Holds(g.Build, f, default) && g.Build.Kind != before.Build.Kind && (year == 2027 || g.Guests.Kind != before.Guests.Kind), "SG-9", $"{name} {year}: three new goals, none true already");
+                    double more = R.WordOfMouth(g, year);
+                    most = Math.Max(most, more);
+                    // the player builds what the goal asks for every other year; the word of mouth is on the hill's own guests, not on last year's
+                    if (year % 2 == 0)
+                        f = Built(f, g.Build);
+                    int came = (int)(guests * more);
+                    last = new GoalSeason { Months = 12, NetKnown = true, Guests = came, BestMonth = came / 4, GuestMonths = 5, Rides = came * 3, LiftPct = 80, WatchMonths = 5, Net = (long)(net * more) };
+                    g = R.Step(g, f, last);
+                }
+                C(most <= 1.09 + 1e-9 && last.Guests <= guests * 1.09, "SG-9", name + ": never more than 9 % above the hill's own guests");
+            }
+        }
+
+        private static GoalFacts Built(GoalFacts f, in SeasonGoal g)
+        {
+            switch (g.Kind)
+            {
+                case K.Guns: f.NoGuns -= g.Number - f.WithGuns; f.WithGuns = g.Number; break;
+                case K.Green: f.Green = g.Number; break;
+                case K.Blue: f.Blue = g.Number; break;
+                case K.Black: f.Black = g.Number; break;
+                case K.School: f.School = true; break;
+                case K.Park: f.Parks = g.Number; break;
+                case K.Lit: f.Lit = g.Number; break;
+                case K.Lifts: f.Lifts = g.Number; break;
+            }
+            return f;
+        }
+    }
+}

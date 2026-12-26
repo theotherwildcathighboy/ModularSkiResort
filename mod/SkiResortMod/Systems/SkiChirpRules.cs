@@ -63,6 +63,7 @@ namespace SkiResortMod.Systems
         AvalancheBuildings = 17, // Mountain Report; a slide outside the ski areas destroyed or damaged buildings (link: the district or street)
         AvalancheStreet = 18,   // Mountain Report; a slide away from every ski area left debris on a road (link: the street)
         ResortStar = 19,        // Mountain Report; the area got one more resort star
+        SeasonGoals = 20,       // Mountain Report; the area reached all three goals of the season that ended
     }
 
     /// <summary>The two Chirper accounts. The name is saved ("SkiChirpAccount" + the member name): never rename a member.</summary>
@@ -139,6 +140,8 @@ namespace SkiResortMod.Systems
         /// ski area: that one's own text), a very
         /// large slide, debris on the area's own road (cut off), buildings outside the ski areas, skiers hurt.</summary>
         public const int SlideRoad = 1, SlideStreet = 2, SlideLarge = 3, SlideCutOff = 4, SlideBuildings = 5, SlideHurt = 6;
+        /// <summary>A Star candidate's Detail for the season goals (else: the number of stars).</summary>
+        public const int GoalsDetail = 100;
         /// <summary>The sweep's ledger flag (every patroller home): 1 = every open trail swept, 2 = some open trails were not. An AllClear
         /// candidate's Detail: AllClearPartial for the second.</summary>
         public const int SweepAll = 1, SweepPartial = 2, AllClearPartial = 1;
@@ -155,7 +158,7 @@ namespace SkiResortMod.Systems
             SkiChirpKind.PowderFresh, SkiChirpKind.PowderDeep, SkiChirpKind.NewLift, SkiChirpKind.NewLifts, SkiChirpKind.LocalUpKid,
             SkiChirpKind.LocalUp, SkiChirpKind.AvalancheHurt, SkiChirpKind.AvalancheCutOff, SkiChirpKind.AvalancheRoad, SkiChirpKind.PatrolAllClear,
             SkiChirpKind.PatrolSweepPartial, SkiChirpKind.AvalancheLarge, SkiChirpKind.AvalancheBuildings, SkiChirpKind.AvalancheStreet,
-            SkiChirpKind.ResortStar,
+            SkiChirpKind.ResortStar, SkiChirpKind.SeasonGoals,
         };
 
         /// <summary>The send order. Slide first (people hurt, an area cut off), then Star (at most five in the life of an area), NoPower .. LocalUp by
@@ -238,6 +241,7 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.AvalancheLarge: return SkiChirpEvent.Slide;
                 case SkiChirpKind.PatrolAllClear:
                 case SkiChirpKind.PatrolSweepPartial: return SkiChirpEvent.AllClear;
+                case SkiChirpKind.SeasonGoals:
                 case SkiChirpKind.ResortStar: return SkiChirpEvent.Star;
                 default: return SkiChirpEvent.LocalUp;
             }
@@ -290,7 +294,7 @@ namespace SkiResortMod.Systems
                     return detail >= SlideHurt ? SkiChirpKind.AvalancheHurt : detail == SlideBuildings ? SkiChirpKind.AvalancheBuildings :
                            detail == SlideCutOff ? SkiChirpKind.AvalancheCutOff : detail == SlideLarge ? SkiChirpKind.AvalancheLarge :
                            detail == SlideStreet ? SkiChirpKind.AvalancheStreet : SkiChirpKind.AvalancheRoad;
-                case SkiChirpEvent.Star: return SkiChirpKind.ResortStar;
+                case SkiChirpEvent.Star: return detail == GoalsDetail ? SkiChirpKind.SeasonGoals : SkiChirpKind.ResortStar;
                 case SkiChirpEvent.AllClear: return detail == AllClearPartial ? SkiChirpKind.PatrolSweepPartial : SkiChirpKind.PatrolAllClear;
                 default: return kidWithAdult ? SkiChirpKind.LocalUpKid : SkiChirpKind.LocalUp;
             }

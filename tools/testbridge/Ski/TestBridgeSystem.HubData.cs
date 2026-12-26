@@ -39,5 +39,19 @@ namespace SkiTestBridge
                 throw new ArgumentException($"stars: action '{action}' is not read or set");
             return new JObject { ["frame"] = m_Simulation.frameIndex, ["areas"] = JToken.Parse((string)t.GetMethod("DevRead").Invoke(sys, null)) };
         }
+
+        // {op: "goals", action: "read" (default) | "turn", reached: 0..3}: turn ends the season of the goals with that many of them reached. The next check
+        // (at most 512 frames of simulation) makes the new set, with the reward.
+        private JObject GoalsCommand(JObject args)
+        {
+            string action = (string)args["action"] ?? "read";
+            Type t = FindTypeByName("SkiResortMod.Systems.SeasonGoalSystem") ?? throw new InvalidOperationException("the mod has no SeasonGoalSystem (older than 1.2)");
+            object sys = World.GetExistingSystemManaged(t) ?? throw new InvalidOperationException("SeasonGoalSystem is not registered");
+            if (action == "turn")
+                t.GetMethod("DevTurn").Invoke(sys, new object[] { (int?)args["reached"] ?? throw new ArgumentException("goals turn: reached is missing (0 to 3)") });
+            else if (action != "read")
+                throw new ArgumentException($"goals: action '{action}' is not read or turn");
+            return new JObject { ["frame"] = m_Simulation.frameIndex, ["areas"] = JToken.Parse((string)t.GetMethod("DevRead").Invoke(sys, null)) };
+        }
     }
 }
