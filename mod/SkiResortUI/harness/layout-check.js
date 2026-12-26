@@ -352,13 +352,15 @@
     const b = q(cls("cardSwitch"));
     if (b && !!q(cls("panelCard")) !== want) { b.click(); await settle(); }
   }
-  /** Text buttons under each other with less than 3 rem between them: rows of buttons that read as one block. */
+  /** Text buttons under each other with less than 3 rem between them: rows of buttons that read as one block. Only buttons of one layer:
+   *  an open list (the ski areas) lies over the page on purpose. */
   function tightButtons() {
-    const u = rem(), list = qa(cls("segButton"), panel()).map((e) => ({ r: e.getBoundingClientRect(), text: (e.textContent || "").trim() })).filter((b) => b.r.width > 0 && b.r.height > 0);
+    const layer = (e) => { for (let x = e.parentElement; x && x !== panel(); x = x.parentElement) if (getComputedStyle(x).position === "absolute") return x; return null; };
+    const u = rem(), list = qa(cls("segButton"), panel()).map((e) => ({ layer: layer(e), r: e.getBoundingClientRect(), text: (e.textContent || "").trim() })).filter((b) => b.r.width > 0 && b.r.height > 0);
     const found = [];
     for (const a of list) for (const b of list) {
       const gap = b.r.top - a.r.bottom;
-      if (b.r.top > a.r.top + a.r.height / 2 && gap < 3 * u - 0.5 && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1)
+      if (a.layer === b.layer && b.r.top > a.r.top + a.r.height / 2 && gap < 3 * u - 0.5 && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1)
         found.push(`"${a.text}" over "${b.text}": ${Math.round(gap / u * 10) / 10} rem`);
     }
     return found;

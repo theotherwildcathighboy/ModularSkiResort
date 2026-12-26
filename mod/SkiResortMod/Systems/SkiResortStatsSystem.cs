@@ -2503,7 +2503,7 @@ namespace SkiResortMod.Systems
                 RunGroomWhy groomWhy = RunGroomWhy.None;
                 int gunPct = 0, gunPlace = 0, groomPct = 100;
                 if (gunModel != null)
-                    trailGunWhy = TrailGunWhyOf(row.Entity, gunModel, bound && (catTrack ? trackGunsOn : row.Features.Snowmaking), out gunPct, out gunPlace);
+                    trailGunWhy = TrailGunWhyOf(row.Entity, gunModel, bound && gunModel.Features.Snowmaking, out gunPct, out gunPlace);
                 if (bound && !catTrack)
                     groomWhy = m_Operations.GroomWhyOf(row.Entity, out groomPct);
                 m_RunLiveNext.Add(new RunLiveStats
