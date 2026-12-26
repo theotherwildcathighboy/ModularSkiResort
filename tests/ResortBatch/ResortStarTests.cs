@@ -1,10 +1,8 @@
 // Tests for ResortStarRules.cs (resort stars). Oracles are literal hand values.
-//   RS-1 star 1: a lift, a lodge, a trail, a guest; each alone is missing by name
-//   RS-2 the goals of the stars 2 to 5, one below and at each; a star needs every star below it
-//   RS-3 the records: best month, twelve months in a row, a gap breaks them, a bad year after a good one takes nothing back
-//   RS-4 the lift hours: at least three watched months, the best twelve count, closed lifts are not in the hours
-//   RS-6 the stars that count for the tourism bonus, and the ones a lift keeps for the next Welcome Sign
-//   RS-5 three mountains as the game measured them (small, middle, large)
+//   RS-1 star 1   RS-2 the list and the goals of the stars 2 to 5   RS-3 the records: best month, a year in a row   RS-4 lift hours
+//   RS-5 the cities as the game measured them (small, middle, large, many short runs)   RS-6 the stars that count, the ones a lift keeps
+//   RS-7 what counts: trails, night skiing, a park, the specialties   RS-8 April with everything closed takes nothing from the counts
+//   RS-9 good months: guests, open lifts, room, at most four of one season   RS-10 a player with all the money builds everything on the first day
 
 using System;
 using System.Collections.Generic;
@@ -19,11 +17,24 @@ namespace ResortBatch
     {
         private static readonly List<StarNeed> s_Needs = new List<StarNeed>();
 
-        private static StarFacts Facts(int attraction, int guests, int bands = 7, bool profit = false, int watch = 0, int pct = -1) => new StarFacts
+        private static StarFacts Facts(int attraction, int guests, int bands = 7, bool profit = false, int good = 0, int great = 0) => new StarFacts
         {
-            Lifts = 1, Lodges = 1, Trails = 1, Attraction = attraction, Bands = bands, BestMonth = guests,
-            Record = new StarRecord { YearProfit = profit, YearMonths = profit ? 12 : 3, WatchMonths = watch, LiftPct = pct },
+            Lifts = 40, Lodges = 17, Trails = 200, MountainLodges = 1, Hotels = 1, School = true, Patrol = true, Parks = 1, Lit = 3, Attraction = attraction, Bands = bands, BestMonth = guests,
+            Record = new StarRecord { YearProfit = profit, YearMonths = profit ? 12 : 3, GoodMonths = good, GreatMonths = great, LiftPct = -1 },
         };
+
+        private static StarFacts City(int attraction, int guests, int bands, int trails, int lifts, int lodges, int mountain, int specialties, int parks, int hotels, bool profit, int good, int great) => new StarFacts
+        {
+            Lifts = lifts, Lodges = lodges, Trails = trails, MountainLodges = mountain, Hotels = hotels, School = true, Patrol = true, Parks = parks, Specialties = specialties,
+            Attraction = attraction, Bands = bands, BestMonth = guests,
+            Record = new StarRecord { YearProfit = profit, YearMonths = 12, GoodMonths = good, GreatMonths = great, LiftPct = -1 },
+        };
+
+        private static string Shown(int star, StarFacts f)
+        {
+            R.Needs(star, f, s_Needs);
+            return string.Join(" ", s_Needs.Where(n => !n.Done).Select(n => $"{n.Kind} {n.Now}/{n.Goal}"));
+        }
 
         private static string Missing(int star, StarFacts f)
         {
@@ -36,6 +47,45 @@ namespace ResortBatch
         private static List<StarMonth> Months(int first, params int[] nets) => nets.Select((n, i) => new StarMonth { Key = first + i, Guests = 10 * i, Net = n, Known = true }).ToList();
 
         private static SkiSeasonMonthRow Watched(int key, int day, int shut) => new SkiSeasonMonthRow { Key = key, Day = day, Snow = shut };
+
+        /// <summary>Four runs (green, blue, black, a lit one is the blue) and two lifts as they stand, then as if open: SkiResortAttractivenessSystem.ComputePresale's steps.</summary>
+        private static SkiResortScore.Result WhenOpen(double open, bool shut)
+        {
+            var runs = new List<SkiResortScore.RunInput>();
+            foreach (byte band in new byte[] { SkiResortScore.BandGreen, SkiResortScore.BandBlue, SkiResortScore.BandBlack, SkiResortScore.BandGreen })
+                runs.Add(SkiResortScore.AsIfOpen(new SkiResortScore.RunInput
+                {
+                    Kind = runs.Count == 3 ? SkiResortScore.KindCatTrack : band == SkiResortScore.BandBlue ? SkiResortScore.KindNight : SkiResortScore.KindGroomed, Band = band, AreaM2 = 30000, OpenFactor = open,
+                    Served = !shut, TopM = 900, BottomM = 600,
+                }, true, false));
+            var lifts = new List<SkiResortScore.LiftInput>
+            {
+                SkiResortScore.AsIfOpen(new SkiResortScore.LiftInput { Complete = true, Powered = !shut, SeasonHeld = shut }),
+                SkiResortScore.AsIfOpen(new SkiResortScore.LiftInput { Complete = true, Powered = !shut, SeasonHeld = shut, PlayerClosed = shut }),
+            };
+            var area = new SkiResortScore.AreaInput
+            {
+                ActiveLodges = 2, Efficiency = 1.0, SchoolActive = true, Settings = new SkiResortScore.ScoreSettings { K = 4, SnowGating = false },
+                Lodges = new List<SkiResortScore.LodgeInput> { new SkiResortScore.LodgeInput(), new SkiResortScore.LodgeInput { LodgeIndex = 1 } },
+            };
+            return SkiResortScore.Compute(area, runs, lifts, null);
+        }
+
+        /// <summary>The months until star <paramref name="star"/> when everything stands from <paramref name="first"/> on and every ski month (December to April) is perfect.</summary>
+        private static int Fastest(int first, int star)
+        {
+            var months = new List<StarMonth>();
+            for (int n = 0; n < 60; n++)
+            {
+                StarFacts f = Facts(300, 5000);
+                f.Record = R.Record(months, new List<SkiSeasonMonthRow>(), 7);
+                if (Stars(f) >= star)
+                    return n;
+                int month = (first + n) % 12;   // 0 = January
+                months.Add(new StarMonth { Key = first + n, Guests = month <= 3 || month == 11 ? 5000 : 0, Net = 1000, Known = true });
+            }
+            return -1;
+        }
 
         public static void Run(Func<bool, string, string, bool> check)
         {
@@ -50,11 +100,36 @@ namespace ResortBatch
             const string W2 = "stars RS-2 the goals";
             C(Stars(Facts(49, 100)) == 1 && Stars(Facts(50, 99)) == 1 && Stars(Facts(50, 100)) == 2, W2, "star 2: attraction 50, 100 guests in one month");
             C(Stars(Facts(100, 249)) == 2 && Stars(Facts(99, 250)) == 2 && Stars(Facts(100, 250, 3)) == 2 && Stars(Facts(100, 250)) == 3, W2, "star 3: 100, 250, three trail colors");
-            C(Stars(Facts(150, 500)) == 3 && Stars(Facts(149, 500, profit: true)) == 3 && Stars(Facts(150, 500, profit: true)) == 4, W2, "star 4: 150, 500, a year with a profit");
-            C(Stars(Facts(200, 1000, profit: true, watch: 3, pct: 79)) == 4 && Stars(Facts(200, 1000, profit: true, watch: 2, pct: 95)) == 4 &&
-              Stars(Facts(200, 1000, profit: true, watch: 3, pct: 80)) == 5 && Stars(Facts(199, 1000, profit: true, watch: 12, pct: 99)) == 4, W2, "star 5: 200, 1,000, lifts open 80 % over three or more months");
+            C(Stars(Facts(150, 500, good: 4)) == 3 && Stars(Facts(150, 500, profit: true, good: 3)) == 3 && Stars(Facts(149, 500, profit: true, good: 4)) == 3 &&
+              Stars(Facts(150, 500, profit: true, good: 4)) == 4, W2, "star 4: 150, 500, a year with a profit, four good months");
+            C(Stars(Facts(200, 1000, profit: true, good: 4, great: 7)) == 4 && Stars(Facts(200, 999, profit: true, good: 4, great: 8)) == 4 &&
+              Stars(Facts(199, 1000, profit: true, good: 4, great: 8)) == 4 && Stars(Facts(200, 1000, profit: true, good: 4, great: 8)) == 5, W2, "star 5: 200, 1,000, eight good months");
             C(Stars(Facts(300, 5000)) == 3, W2, "no year with a profit: the fifth star's guests do not skip the fourth");
-            C(Missing(4, Facts(122, 410)) == "Attraction,MonthGuests,YearProfit", W2, "what is missing goes to the hub by name");
+            C(Missing(4, Facts(122, 410)) == "Attraction,MonthGuests,GoodMonths,YearProfit", W2, "what is missing goes to the hub by name");
+            C(Missing(2, default) == "Attraction,MonthGuests,Trail,Lift" && Missing(3, default) == "Attraction,MonthGuests,Trail,Lift,Lodge,Grades,School,Patrol" &&
+              Missing(4, default) == "Attraction,MonthGuests,Trail,Lift,Lodge,Extra,GoodMonths,MountainLodge,YearProfit" &&
+              Missing(5, default) == "Attraction,MonthGuests,Trail,Lift,Lodge,Extra,GoodMonths,Hotel", W2, "the list of each star");
+            StarFacts all = Facts(300, 5000, profit: true, good: 4, great: 8);
+            C(Stars(all) == 5, W2, "everything there: five");
+            StarFacts one = all;
+            one.Trails = 17;
+            C(Stars(one) == 3 && Shown(4, one) == "Trail 17/18", W2, "one trail short of the fourth star");
+            one = all;
+            one.Lifts = 7;
+            C(Stars(one) == 4 && Shown(5, one) == "Lift 7/8", W2, "one lift short of the fifth");
+            one = all;
+            one.MountainLodges = 0;
+            C(Stars(one) == 3 && Shown(4, one) == "MountainLodge 0/1", W2, "every lodge at a road");
+            one = all;
+            one.Hotels = 0;
+            C(Stars(one) == 4 && Shown(5, one) == "Hotel 0/1", W2, "no hotel within its walk");
+            one = all;
+            one.Patrol = false;
+            C(Stars(one) == 2 && Shown(3, one) == "Patrol 0/1", W2, "no ski patrol");
+            one = all;
+            one.Parks = one.Lit = 0;
+            one.Specialties = 1 << (int)Specialty.Experts;
+            C(Stars(one) == 4 && Shown(5, one) == "Extra 1/2", W2, "a hill for experts without a park or lights: four stars");
             R.Needs(6, Facts(300, 5000), s_Needs);
             C(s_Needs.Count == 0, W2, "five stars: nothing more");
             C(R.Clamp(-1) == 0 && R.Clamp(9) == 5 && R.Clamp(3) == 3, W2, "a saved number out of range is clamped");
@@ -93,9 +168,20 @@ namespace ResortBatch
             C(R.Record(none, new List<SkiSeasonMonthRow> { Watched(1, 1000, 0), Watched(2, 0, 0), Watched(3, 1000, 0) }).WatchMonths == 2, W4, "a month without lift hours is not watched");
 
             const string W5 = "stars RS-5 three mountains";
-            C(Stars(Facts(86, 218, profit: true)) == 2 && Missing(3, Facts(86, 218)) == "Attraction,MonthGuests", W5, "small: attraction 86, 218 guests: two stars");
-            C(Stars(Facts(159, 818, profit: true, watch: 6, pct: 90)) == 4, W5, "middle: 159, 818: four");
-            C(Stars(Facts(208, 1133, profit: true, watch: 6, pct: 90)) == 5 && Missing(5, Facts(208, 1133, profit: true, watch: 6, pct: 71)) == "LiftHours", W5, "large: 208, 1,133: five, or four while its lifts stand too often");
+            StarFacts small = City(86, 218, 7, trails: 7, lifts: 2, lodges: 2, mountain: 1, specialties: 0, parks: 0, hotels: 0, profit: false, good: 0, great: 0);
+            C(Stars(small) == 2 && Shown(3, small) == "Attraction 86/100 MonthGuests 218/250 Trail 7/10 Lift 2/3", W5, "small town, two lifts: two stars, three in sight");
+            StarFacts middle = City(159, 921, 7, trails: 7, lifts: 5, lodges: 6, mountain: 2, specialties: 0, parks: 0, hotels: 0, profit: true, good: 4, great: 3);
+            C(Stars(middle) == 2 && Shown(3, middle) == "Trail 7/10", W5, "middle, 921 guests on seven trails: two stars, three trails from the third");
+            middle.Trails = 10;
+            C(Stars(middle) == 3 && Shown(4, middle) == "Trail 10/18 Extra 0/1", W5, "... and then the fourth asks for trails and something of its own");
+            StarFacts large = City(208, 1133, 6, trails: 17, lifts: 9, lodges: 5, mountain: 2, specialties: 1 << (int)Specialty.Experts | 1 << (int)Specialty.BigMountain, parks: 0, hotels: 0,
+                                   profit: true, good: 4, great: 4);
+            C(Stars(large) == 2 && Shown(3, large) == "Grades 2/3", W5, "large without a green trail: two stars");
+            large.Bands = 7;
+            large.Trails = 18;
+            C(Stars(large) == 4 && Shown(5, large) == "Trail 18/30 GoodMonths 4/8 Hotel 0/1", W5, "... one green trail later four");
+            StarFacts many = City(253, 461, 6, trails: 40, lifts: 8, lodges: 10, mountain: 2, specialties: 1 << (int)Specialty.BigMountain, parks: 0, hotels: 0, profit: false, good: 1, great: 0);
+            C(Stars(many) == 2 && Shown(3, many) == "Grades 2/3", W5, "many runs, none green: two stars");
 
             const string W6 = "stars RS-6 the stars that count";
             C(R.Holding(5, 200) == 5 && R.Holding(5, 199) == 4 && R.Holding(5, 149) == 3 && R.Holding(4, 60) == 2 && R.Holding(4, 49) == 1 && R.Holding(1, 0) == 1 && R.Holding(2, 300) == 2 && R.Holding(0, 300) == 0,
@@ -107,6 +193,37 @@ namespace ResortBatch
                         good &= R.KeptStars(R.KeptRow(stars, frame, sign)) == stars && R.KeptRow(stars, frame, sign) > 0 && R.SameKept(R.KeptRow(stars, frame, sign), R.KeptRow(1, frame, sign));
             C(good, W6, "a kept row gives back its stars, and the rows of one sign belong together");
             C(!R.SameKept(R.KeptRow(3, 512, 7), R.KeptRow(3, 512, 8)) && !R.SameKept(R.KeptRow(3, 512, 7), R.KeptRow(3, 513, 7)) && R.KeptStars(0) == 0, W6, "another sign or a later day is another mark; no row, no stars");
+
+            const string W7 = "stars RS-7 what counts";
+            C(R.TrailCounts(false, 4.2, 300f) && !R.TrailCounts(false, 4.2, 299f) && !R.TrailCounts(true, 4.2, 900f) && !R.TrailCounts(false, 0.0, 900f), W7,
+              "300 m with a lift: a trail; a link, a cat track, a flat one or one that no lift serves: none");
+            C(R.Extras(new StarFacts { Lit = 2 }) == 0 && R.Extras(new StarFacts { Lit = 3 }) == 1 && R.Extras(new StarFacts { Parks = 4 }) == 1, W7, "three lit trails are night skiing, four parks count once");
+            C(R.Extras(new StarFacts { Lit = 9, Specialties = 1 << (int)Specialty.Night }) == 1, W7, "night skiing counts once, by trails and by name");
+            C(R.Extras(new StarFacts { Specialties = 1 << (int)Specialty.Night | 1 << (int)Specialty.Families }) == 2, W7, "two specialties are two");
+
+            const string W8 = "stars RS-8 April, everything closed";
+            SkiResortScore.Result winter = WhenOpen(1.0, false), april = WhenOpen(0.0, true);
+            C(winter.VarietyBands == 7 && winter.RunsCounted == 4 && winter.LiftsCounted == 2 && winter.ActiveLodges == 2 && winter.SchoolActive && winter.Attraction > 0, W8,
+              "in winter: three colors, three trails and a cat track, two lifts, two lodges, the school");
+            C(april.VarietyBands == winter.VarietyBands && april.RunsCounted == winter.RunsCounted && april.LiftsCounted == winter.LiftsCounted && april.ActiveLodges == winter.ActiveLodges &&
+              april.Attraction == winter.Attraction && april.NightRunsCounted == winter.NightRunsCounted && april.VerticalM == winter.VerticalM, W8,
+              "no snow, lifts held for the season, no power, lodges and school shut: the same with everything open");
+            C((april.BandsWhenOpen & SkiResortScore.VarietyAll) == april.VarietyBands, W8, "with everything open both masks say the same");
+
+            const string W9 = "stars RS-9 good months";
+            var unwatched = new List<SkiSeasonMonthRow>();
+            StarMonth G(int key, int guests, int full = 0) => new StarMonth { Key = key, Guests = guests, Known = true, FullPct = full };
+            C(R.GoodMonth(4, G(1, 300), 80) && !R.GoodMonth(4, G(1, 299), 100) && !R.GoodMonth(4, G(1, 900), 79) && R.GoodMonth(4, G(1, 300), -1), W9, "300 guests, lifts open 80 %; a month before the lift hours were watched counts by its guests");
+            C(R.GoodMonth(5, G(1, 750, 25), 80) && !R.GoodMonth(5, G(1, 750, 26), 80) && !R.GoodMonth(5, G(1, 749), 80) && R.GoodMonth(4, G(1, 750, 90), 80), W9, "the fifth star: 750 guests and room for them");
+            // A season year from July on: keys 24318 = July 2026, December = 24323
+            var five = new List<StarMonth> { G(24323, 800), G(24324, 800), G(24325, 800), G(24326, 800), G(24327, 800) };
+            C(R.GoodMonths(5, five, unwatched, 7) == 4, W9, "five good months of one season count as four");
+            five.AddRange(new[] { G(24335, 100), G(24336, 800), G(24337, 800) });
+            C(R.GoodMonths(5, five, unwatched, 7) == 6 && R.GoodMonths(5, five, new List<SkiSeasonMonthRow> { Watched(24336, 1000, 300), Watched(24337, 1000, 200) }, 7) == 5, W9, "the next season adds up; a month with lifts open 70 % does not");
+
+            const string W10 = "stars RS-10 all the money on the first day";
+            C(Fastest(24323, 4) == 12 && Fastest(24323, 5) == 16, W10, "built on December 1: the fourth star after 12 months, the fifth after 16");
+            C(Fastest(24328, 4) == 12 && Fastest(24328, 5) == 23, W10, "built on May 1: 12 and 23");
         }
     }
 }
