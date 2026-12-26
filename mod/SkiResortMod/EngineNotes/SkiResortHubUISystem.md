@@ -589,6 +589,10 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 148 (hotels and the building card): new binding `buildingCard` { kind, building, area, item, action, payable, lines }, always observed. Its lines are { slot, fact, a, b, c }. SkiMergeSystem.md, "Hub: the building card", has the rules.
+  New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
+  New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges`, `busCard` and `staffCard`, the triggers
+  `mergeBuilding` and `unmergeBuilding`. The bus card could not show since depots take no guests. The staff card is a line of the building card. `ResortLive.hotel*` count every hotel of the area.
 - 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
   `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
   the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.

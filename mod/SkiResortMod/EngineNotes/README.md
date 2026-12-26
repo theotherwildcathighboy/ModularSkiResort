@@ -66,7 +66,6 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`LodgeSupplySystem.md`](LodgeSupplySystem.md) -> LodgeSupplySystem: how a road-optional lodge drops and regains city utilities, and why it runs in Modification1
 - [`LvStubMoveRules.md`](LvStubMoveRules.md) -> LvStubMoveRules: which saved parts of the fixed-grip station's LV service stay at the shipped corner and why
 - [`LvStubMoveSystem.md`](LvStubMoveSystem.md) -> LvStubMoveSystem: how the stub, riser and player wires are moved and re-seated in one Modification1 frame
-- [`MergeCard.tsx.md`](MergeCard.tsx.md) -> MergeCard.tsx: the tier rows, fees, affordability and the reach line of the merge card
 - [`Mod.md`](Mod.md) -> Mod.cs: why each system runs in its update phase and anchor
 - [`MountainJobsSystem.md`](MountainJobsSystem.md) -> MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 - [`OffSeasonRules.md`](OffSeasonRules.md) -> OffSeasonRules: why off-season halves staff and not upkeep
