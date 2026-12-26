@@ -678,6 +678,17 @@ namespace SkiResortMod.Settings
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
+                // The hub
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleHubBinding)),
+                    "Hub: toggle"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleHubBinding)),
+                    "Opens or closes the hub. Works with the Ski Resort button hidden too. Default Ctrl+Shift+J."
+                },
+                { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleHub), "Toggle the hub" },
+                { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleHub), "Ski Resort hub" },
                 // The trail tool
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),

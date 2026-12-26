@@ -1666,13 +1666,9 @@ namespace SkiResortMod
                 // HUB_FMT (placeholder entries: rendered only by LocalizedString), then the family maps
                 // STATUS_WORD, SEASON_HINT, SEASON_TIP, LIFT_STATUS, RUN_TYPE, BUILD_SHORT[run kinds], NEXT, NEXT2.
                 { "SkiResort.Hub.START_TITLE", "Start a ski area" },
-                { "SkiResort.Hub.START_STEP[1]", "Welcome Sign" },
-                { "SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and power" },
-                { "SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift" },
-                { "SkiResort.Hub.START_STEP[4]", "A lodge within {DIST} of the trails" },
                 { "SkiResort.Hub.STATUS_NO_RUNS", "Closed" },
                 { "SkiResort.Hub.STATUS_UNLINKED", "No Welcome Sign in range" },
-                { "SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs" },
+                { "SkiResort.Hub.STATUS_SETTLING", "Snow and open trails show once time runs" },
                 { "SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: snow top to bottom and on 60% of the trail, then down to 40%. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40%." },
                 { "SkiResort.Hub.STATUS_TIP_ESTIMATED", "Some trails are estimated from the day's temperature until their snow can be measured." },
                 { "SkiResort.Hub.STATUS_TIP_GATING", "\"Trails need snow to open\" is off in Options, so every trail counts as open." },
@@ -2301,7 +2297,10 @@ namespace SkiResortMod
                 // The tiles' visible labels.
                 { "SkiResort.Hub.BUILD_LABEL[Base]", "Base" },
                 { "SkiResort.Hub.BUILD_LABEL[Top]", "Top" },
-                { "SkiResort.Hub.BUILD_LABEL[Line]", "Lift line" },
+                { "SkiResort.Hub.BUILD_LABEL[Line]", "Lift" },
+                { "SkiResort.Hub.BUILD_LABEL[LiftParts]", "Parts" },
+                { "SkiResort.Hub.LIFT_PARTS[Fact]", "One base or top station alone." },
+                { "SkiResort.Hub.TOOL_CARD[About]", "about {COST}" },
                 { "SkiResort.Hub.BUILD_LABEL[Fence]", "Fence" },
                 { "SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only." },
                 { "SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge" },
@@ -2531,6 +2530,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SKIER_DOING[BackToLodge]", "Back to the lodge" },
                 { "SkiResort.Hub.SKIER_DOING[Home]", "On the way home" },
                 { "SkiResort.Hub.SKIER_DOING[WaitFamily]", "Waiting for the family" },
+                { "SkiResort.Hub.SKIER_DOING[Break]", "Taking a break" },
+                { "SkiResort.Hub.SKIER_DOING[Fell]", "Getting up after a fall" },
                 { "SkiResort.Hub.SKIER_TICKET[Ticket]", "Lift ticket" },
                 { "SkiResort.Hub.SKIER_TICKET[SeasonPass]", "Season pass" },
                 { "SkiResort.Hub.SKIER_TICKET[DestinationPass]", "Destination pass" },
@@ -2996,6 +2997,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW_STEP[Sign]", "Welcome Sign" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Lift]", "A lift with power" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Trail]", "A trail from the top of the lift" },
+                { "SkiResort.Hub.OVERVIEW_STEP[Skier]", "The first skier" },
+                { "SkiResort.Hub.OVERVIEW_STEP[NextMonth]", "The season starts next month" },
                 { "SkiResort.Hub.LOOK[Points]", "Until then it carries nobody and adds no points." },
                 { "SkiResort.Hub.LOOK[Stops]", "It stands still and still costs money." },
                 { "SkiResort.Hub.LOOK[Chairs]", "It still scores but carries nobody." },
@@ -3047,6 +3050,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW_FMT[StepLift]", "{TYPE}, {LEN}, two stations" },
                 { "SkiResort.Hub.OVERVIEW_FMT[StepTrail]", "Groomed, {AREA}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[StepLodge]", "A lodge within {DIST} of the trails" },
+                { "SkiResort.Hub.OVERVIEW_FMT[StepMonths]", "The season starts in {N} months" },
+                { "SkiResort.Hub.OVERVIEW_FMT[FirstRide]", "The first skier rides {NAME}" },
                 { "SkiResort.Hub.LOOK_FMT[Grooming]", "Trails missed tonight: {N}" },
                 { "SkiResort.Hub.LOOK_FMT[Danger]", "Avalanche danger: {WORD}" },
                 { "SkiResort.Hub.LOOK_FMT[OtherArea]", "In {AREA}" },
@@ -3136,12 +3141,12 @@ namespace SkiResortMod
                 // text: plain sentences, at most 25 words, no em dash (LiftBatch LP-31). {TYPE} = a lift type name; numbers are
                 // LocalizedNumber<int> "integer" (meters written out in the text).
                 { "SkiResort.LiftTool.PICK_FIRST_ANY", "Click a station or loose end to start. Click a rope to remove its section." },
-                { "SkiResort.LiftTool.PICK_FIRST", "{TYPE} line: click a station, loose end or open ground. Click a rope to remove its section." },
-                { "SkiResort.LiftTool.PICK_SECOND", "{TYPE} line: click the other end." },
+                { "SkiResort.LiftTool.PICK_FIRST", "{TYPE}: click open ground, a station or a loose end. Click a rope to remove its section." },
+                { "SkiResort.LiftTool.PICK_SECOND", "{TYPE}: click the other end." },
                 { "SkiResort.LiftTool.EDIT", "Click the line to add a tower. Enter builds." },
                 { "SkiResort.LiftTool.DRAG", "Release away from the line to remove the tower." },
                 { "SkiResort.LiftTool.DRAG_OFF", "Release to remove this tower." },
-                { "SkiResort.LiftTool.BUILDING", "Building the {TYPE} line." },
+                { "SkiResort.LiftTool.BUILDING", "Building the {TYPE}." },
                 { "SkiResort.LiftTool.TYPE[fixedGrip]", "Fixed-grip chairlift" },
                 { "SkiResort.LiftTool.TYPE[detachable]", "Detachable chairlift" },
                 { "SkiResort.LiftTool.TYPE[gondola]", "Gondola" },
@@ -3150,6 +3155,8 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TYPE[any]", "Lift" },
                 // The plan line: the whole line at a glance. The colored parts are the overlay's (red, purple).
                 { "SkiResort.LiftTool.PLAN_CLEAR", "Towers: {TOWERS}, length {LENGTH}" },
+                { "SkiResort.LiftTool.FACTS", "Rise {RISE}, {SKIERS} skiers per hour" },
+                { "SkiResort.LiftTool.FACTS_PRICE", "Rise {RISE}, {SKIERS} skiers per hour, about {COST}" },
                 { "SkiResort.LiftTool.PLAN_LOW", "Towers: {TOWERS}, length {LENGTH}. The red part hangs too close to the ground: add a tower or move one." },
                 { "SkiResort.LiftTool.PLAN_HIGH", "Towers: {TOWERS}, length {LENGTH}. The purple part runs too high above the ground: add a tower under it." },
                 { "SkiResort.LiftTool.PLAN_STEEP", "Towers: {TOWERS}, length {LENGTH}. The red part is too steep for this lift: move the tower beside it, or pick flatter ends." },
@@ -3186,8 +3193,8 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.CLICK_ON_LINE", "Click on the line itself to add a tower there." },
                 { "SkiResort.LiftTool.END_GONE", "One end of the line is gone. Click both ends again." },
                 { "SkiResort.LiftTool.SUNK", "The chairs clip the slope between the station and the first tower." },
-                // A ground end whose coming station would stand on the lower ground in front of it (past a crest).
-                { "SkiResort.LiftTool.SUNK_END", "A station on this open end would stand on the lower ground ahead, so its chairs would leave below the ground." },
+                // An open end whose coming station would stand on the lower ground in front of it (past a crest).
+                { "SkiResort.LiftTool.SUNK_END", "A station here would stand on the lower ground ahead, and its chairs would leave below the ground." },
                 { "SkiResort.LiftTool.BACKWARD", "Cannot build: a station faces away from the line. Turn that station around." },
                 // CROSSES: a lift of the same type (the game joins the two). Another type passes over or under with the box clearance the
                 // game validates, or is refused with the reason (LiftLineInput.CrossKey).
@@ -3214,12 +3221,19 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TBAR_LONG", "Cannot build: a T-bar can be at most {MAX} long." },
                 // A loose-end joint that turns the line by more than LiftAlignMath.BendWarnDeg: a standing warning, never a refusal.
                 { "SkiResort.LiftTool.BEND", "The rope turns {DEG} where this line joins the built one. Real lift lines turn 5° or less at a tower." },
-                { "SkiResort.LiftTool.OPEN_END", "This end is open ground: place a station here to finish the lift." },
+                { "SkiResort.LiftTool.OUTSIDE_LAND", "This spot is outside the city's land." },
                 { "SkiResort.LiftTool.ADD_TOO_CLOSE_END", "A tower cannot stand that close to the end of the line. Keep {M} clear of it." },
                 { "SkiResort.LiftTool.ADD_TOO_CLOSE_TOWER", "A tower cannot stand that close to a tower you placed. Keep {M} between them." },
                 { "SkiResort.LiftTool.NO_TOWER", "There is no tower there to remove." },
                 { "SkiResort.LiftTool.SECTION", "{TYPE} section, {LENGTH}: click to remove it. The rest of the line stays." },
                 { "SkiResort.LiftTool.SECTION_REFUSED", "The game cannot remove this section right now." },
+                // The whole lift in one act: a station the game does not take, a second lift too early, an act taken back.
+                { "SkiResort.LiftTool.REFUSED_BASE", "Not built: the bottom station does not fit there. Move that end." },
+                { "SkiResort.LiftTool.REFUSED_TOP", "Not built: the top station does not fit there. Move that end." },
+                { "SkiResort.LiftTool.QUEUE_BUSY", "Another lift is being built. Wait a moment." },
+                { "SkiResort.LiftTool.ACT_BACK", "Not built. The city has its money back." },
+                { "SkiResort.LiftTool.ACT_LEFT", "Lift not built: you took another tool. The city has its money back." },
+                { "SkiResort.LiftTool.SPAN_BLOCKED", "A road or building stands under the red span. The game may refuse this lift." },
                 // The game refused the Build: the most common problem it flagged, in words.
                 { "SkiResort.LiftTool.REFUSED[SteepSlope]", "Not built: part of it is too steep. Move the tower next to the red part." },
                 { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear." },

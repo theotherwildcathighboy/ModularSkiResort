@@ -1,9 +1,10 @@
 # SkiStance: how vanilla clips give skiers and snowboarders their stance
 
 `SkiStance` builds the ski stance from vanilla animation clips. Every slope skier rides with `RidePassengerAnimation { Squats }`. The
-frame is pinned at `SquatT0` of the clip, or one frame either side of it (`RiderGearRules.StanceVariant`). Skiers get no blend:
+frame comes from `SkiPoseRules` (the bend of the knees). Without it the clip is pinned at `SquatT0`, or one frame either side of it
+(`RiderGearRules.StanceVariant`). Skiers get no blend:
 `SquatMixW` is 0, and the e-scooter clip is only a comparison for the test bridge. Snowboarders show their relabeled
-`Skateboarding_Gliding`, pinned at `BoardT0`. It is blended at `BoardMixW0 = 1` toward `Vehicle_Scooter01Stopped` (route 1b). Engine
+`Skateboarding_Gliding`. Its time runs through the loop of the blend clip, or is pinned at `BoardT0` without `SkiPoseRules`. It is blended at `BoardMixW0 = 1` toward `Vehicle_Scooter01Stopped` (route 1b). Engine
 citations are `File.cs:line` against the Game.dll decompile 1.7.0f1, as they stood in the source header.
 
 ## Nothing is saved

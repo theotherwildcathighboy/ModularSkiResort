@@ -931,6 +931,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_JoinRefused = new ValueBinding<HubJoinRefused>(Group, "joinRefused", default));
             AddBinding(m_DrawRunBinding = new ValueBinding<HubDrawRun>(Group, "drawRun",
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // the Run tile's option row (.DrawRun.cs)
+            AddBinding(m_GuideBinding = new ValueBinding<HubGuide>(Group, "guide", default));   // the opening guide, panel binding, no Demand (.Guide.cs)
             AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // panel binding, no Demand (.KeyHints.cs)
             AddBinding(m_Merged);         // panel binding (the Overview fold), no Demand
             AddBinding(m_MergeCard = new ValueBinding<HubMergeCardState>(Group, "mergeCard", default));   // always observed, like busCard
@@ -1322,6 +1323,8 @@ namespace SkiResortMod.Systems
         }
 
         private void OnToggleHub() => Trigger("toggleHub", new Request { Kind = RequestKind.ToggleHub });
+        /// <summary>The hub's key (HubHotkeySystem).</summary>
+        internal void ToggleByKey() => Trigger("toggleHub (key)", new Request { Kind = RequestKind.ToggleHub });
 
         private void OnSetHubOpen(bool open) =>
             Trigger("setHubOpen", new Request { Kind = RequestKind.SetHubOpen, Bool = open });
@@ -3014,11 +3017,12 @@ namespace SkiResortMod.Systems
         private int ActiveItemIndex()
         {
             ToolBaseSystem tool = m_ToolSystem.activeTool;
-            if (tool == null || tool == m_DefaultTool)
+            LiftTypeDef building = LiftBuildSys()?.ActType;   // a lift the player confirmed: other tools place its stations
+            if (building == null && (tool == null || tool == m_DefaultTool))
                 return -1;
-            if (m_LiftLineTool != null && tool == m_LiftLineTool)   // The lift tool lights its type's line tile
+            if (building != null || (m_LiftLineTool != null && tool == m_LiftLineTool))   // The lift tool lights its type's line tile
             {
-                LiftTypeDef t = m_LiftLineTool.PresetType;
+                LiftTypeDef t = building ?? m_LiftLineTool.PresetType;
                 for (int i = 0; t != null && i < ItemCount; i++)
                     if (IsLineItem(i) && Items[i].LiftTypeId == t.Id)
                         return i;
@@ -3543,6 +3547,7 @@ namespace SkiResortMod.Systems
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushToolFacts();    // the small card's numbers, while observed
             PushKeyHints();     // the player's keys for the dock's status line, while observed
+            PushGuide();        // the opening guide, while observed
             PushSignTool();     // the Signs dock, while observed
 
             if (cityActive)

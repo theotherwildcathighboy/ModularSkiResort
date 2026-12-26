@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         private sealed class Baked
         {
             public readonly List<SpineClear> Changed = new List<SpineClear>();
-            public int Things, Sections, Narrow, Shut;
+            public int Things, Sections, Narrow, Shut, Rests;
             public double Ms;
         }
 
@@ -86,6 +86,7 @@ namespace SkiResortMod.Systems
         private readonly List<float3> m_Trees = new List<float3>();
         private readonly List<float4> m_Fences = new List<float4>();
         private readonly List<float> m_FenceHalf = new List<float>();
+        private readonly List<SnowcatBox> m_Ways = new List<SnowcatBox>();   // roads, paths, tracks, roofs: no place to stand
         private readonly Dictionary<Entity, SkiGroomerSystem.ThingShape> m_Shapes = new Dictionary<Entity, SkiGroomerSystem.ThingShape>();
         private readonly Dictionary<int, ClearTable> m_Given = new Dictionary<int, ClearTable>();   // what the carriers have, by spine
         private bool m_PropsOwed;
@@ -223,6 +224,7 @@ namespace SkiResortMod.Systems
             m_Trees.Clear();
             m_Fences.Clear();
             m_FenceHalf.Clear();
+            m_Ways.Clear();
             m_Features.Clear();
             m_Props.Clear();
             m_Marks.Clear();
@@ -263,6 +265,7 @@ namespace SkiResortMod.Systems
                 return;
             m_PropsOwed = false;
             job.Update(this);
+            job.WantWays = SkiStopRules.NeedPlaces;
             job.Heights = heights;
             job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);
             job.Nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle nets);
@@ -296,6 +299,8 @@ namespace SkiResortMod.Systems
                     m_Fences.Add(f);
                 foreach (float h in m_Reading.FenceHalf.AsArray())
                     m_FenceHalf.Add(h);
+                for (int i = 0; i < m_Reading.Ways.Length; i++)
+                    SkiGroomerSystem.ThingsJob.AddFence(m_Reading.Ways[i], m_Reading.WayHalf[i], m_Ways);
             }
             finally
             {
@@ -314,12 +319,13 @@ namespace SkiResortMod.Systems
             var fences = m_Fences.ToArray();
             var halves = m_FenceHalf.ToArray();
             var features = m_Features.ToArray();
+            var ways = new List<SnowcatBox>(m_Ways);
             var shapes = new Dictionary<Entity, SkiGroomerSystem.ThingShape>(m_Shapes);
-            m_Worker = Task.Run(() => Bake(spines, found, trees, fences, halves, features, shapes));
+            m_Worker = Task.Run(() => Bake(spines, found, trees, fences, halves, ways, features, shapes));
         }
 
         private static Baked Bake(List<SpineIn> spines, SkiGroomerSystem.FoundThing[] found, float3[] trees, float4[] fences, float[] halves,
-            ParkFeatureSystem.Stood[] features, Dictionary<Entity, SkiGroomerSystem.ThingShape> shapes)
+            List<SnowcatBox> ways, ParkFeatureSystem.Stood[] features, Dictionary<Entity, SkiGroomerSystem.ThingShape> shapes)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             var baked = new Baked();
@@ -334,9 +340,18 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < fences.Length; i++)
                 SkiGroomerSystem.ThingsJob.AddFence(fences[i], halves[i], boxes);
             var grid = new ClearGrid(boxes);
+            var wayGrid = new ClearGrid(ways);
+            var runs = new SpineCells();
+            if (SkiStopRules.NeedPlaces)
+                foreach (SpineIn s in spines)
+                    runs.Add(s.Id, s.Spine, SkiRestSpots.OtherM);
             foreach (SpineIn s in spines)
             {
-                ClearTable table = SkierClearBake.Of(s.Spine, grid.Near(s.Spine), pipes);
+                List<SnowcatBox> near = grid.Near(s.Spine);
+                ClearTable table = SkierClearBake.Of(s.Spine, near, pipes);
+                if (SkiStopRules.NeedPlaces)
+                    table.Rests = SkiRestSpots.Of(s.Id, s.Spine, table, near, wayGrid.Near(s.Spine, SkiRestSpots.WayM), runs);
+                baked.Rests += table.Rests.Length;
                 baked.Sections += table.Sections.Length;
                 baked.Narrow += table.Narrow;
                 baked.Shut += table.Shut;
@@ -362,7 +377,7 @@ namespace SkiResortMod.Systems
             foreach (SpineClear c in b.Changed)
                 m_Given[c.Id] = c.Table;
             m_Carrier.GiveClear(b.Changed);
-            string line = $"Skiers [clear]: {b.Sections} place(s) on the runs where skiers keep clear of things, {b.Narrow} along the edge, {b.Shut} with no way past";
+            string line = $"Skiers [clear]: {b.Sections} place(s) on the runs where skiers keep clear of things, {b.Narrow} along the edge, {b.Shut} with no way past; {b.Rests} place(s) for a break";
             if (line != m_LastLine)
                 Mod.Log.Info($"{line}; {b.Things} thing(s) known, made in {b.Ms:F1} ms on a worker");
             m_LastLine = line;

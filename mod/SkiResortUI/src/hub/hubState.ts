@@ -83,6 +83,8 @@ export const signLast$ = bindLocalValue<string>("");
 /** The lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
+/** The Lifts family's Parts tile is open: the single stations show beside the lift. Local only. */
+export const liftParts$ = bindLocalValue<boolean>(false);
 
 /** The tool that runs (hubRules.DockTool, set by BuildStrip), "" = none. While one runs the panel is a small card (HubPanel). */
 export const toolOn$ = bindLocalValue<DockTool | "">("");

@@ -24,11 +24,11 @@ import { BUILD_ITEMS, FAMILY_GLYPH, FAMILY_ICON, TOOL_TILE_GLYPH, TRAILS_ORDER, 
 import type { OrderedBuildItem, ToolTileId } from "./buildItems";
 import {
   BUILD_FAMILIES, closeCancel, dockFamily, dockTool, dotFamily, dotItem, effectiveFamily, familiesWithTiles, familyClick,
-  familyOfItem, familyOfNext, footerOpen, liftItemOfType, liftTileType, liveOf, nextVariant, shedTileId, fenceTileId, stripSlots, toolKeyHints, visibleIds,
+  familyOfItem, familyOfNext, footerOpen, liftItemOfType, liftTileType, liftTiles, liveOf, nextVariant, shedTileId, fenceTileId, stripSlots, toolKeyHints, visibleIds,
   SLOPESIDE_M,
 } from "./hubRules";
 import type { BuildFamily, DockTool, KeyHint, NextVariant } from "./hubRules";
-import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$, liftTypeLast$, reshapeRun$, shedLast$, signLast$, toolOn$ } from "./hubState";
+import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$, liftParts$, liftTypeLast$, reshapeRun$, shedLast$, signLast$, toolOn$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./MergedFold";
@@ -63,7 +63,7 @@ export const FOLLOW_NOTICE_MS = 6000;
 /** after a click that cancels a tool, the next family click is ignored for this long (a double click must not reopen it). */
 const CANCEL_GUARD_MS = 700;
 
-const TOOL_TILES: readonly string[] = ["trees", "planner", "merge", "signs"];
+const TOOL_TILES: readonly string[] = ["trees", "planner", "merge", "signs", "liftParts"];
 const isToolTile = (x: string): x is ToolTileId => TOOL_TILES.indexOf(x) >= 0;
 /** Tools whose status line is key hints. A vanilla building tool keeps its name and price, with its one hint (Esc) beside it. Signs: the
  *  object tool places them (cost in the sign tooltips). */
@@ -119,6 +119,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const fenceLast = useValue(fenceLast$);
   const liftLast = useValue(liftTypeLast$);
   const signLast = useValue(signLast$);
+  const partsOpen = useValue(liftParts$);
   const [lockedClick, setLockedClick] = useState<BuildItemId | null>(null);
   const d = info.dock ?? null;
   const draw = d ? d.draw : null;
@@ -169,6 +170,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       (kindOf(e.id) !== "fence" || e.id === fenceTile) &&
       (!isLiftItem(e.id) || liftTypeOf(e.id) === liftType));
     if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;   // the Merge tool tile (ok panel, a sign exists)
+    if (f === "lifts") return liftTiles(mine.map((e) => e.id), partsOpen).map((id): Tile => (isToolTile(id) ? id : mine.find((e) => e.id === id)!));
     if (f === "safety") return signTile ? [...mine, "signs"] : mine;   // the Signs tool tile
     if (f !== "trails") return mine;
     const out: Tile[] = [];
@@ -287,6 +289,12 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
           endMerge();
           hubTriggers.placeSign(id);
         } };
+    }
+    if (tile === "liftParts") {
+      // Parts shows the single stations. Closed, it carries a station's dot.
+      const dot = !partsOpen && !!info.dot && kindOf(info.dot) === "station";
+      return { ...base, label: t(BUILD_LABEL.liftParts), active: partsOpen, off: false, dot,
+        tip: toolTip(t, t(BUILD_LABEL.liftParts), t(HUB_LOC.liftPartsFact), ""), onClick: () => liftParts$.update(!partsOpen) };
     }
     if (tile === "merge") {
       const noGeometry = mergeOn && merge?.geometry === false;

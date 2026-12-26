@@ -43,6 +43,7 @@ read and drive our mod by reflection. How to call an op and all the others: [ops
 | `shed` | actions: header of `Ski/TestBridgeSystem.Shed.cs` | snow sheds, read only |
 | `hook` | header of `Ski/TestBridgeSystem.Hook.cs` | proof of the custody hook, idle until the op arms it |
 | `skier` | header of `Ski/TestBridgeSystem.Skier.cs` | skiers on the trails: read, days, walk routes |
+| `sound` | `action`: `read` (default), `tune` (`kind`, `volume`, `pitch`, `maxM`), `mute` (`on` true) | The lift sounds of a dev build (`Ski/TestBridgeSystem.Sound.cs` header). `read`: the kinds with their clips, the voices, the nearest stations and towers, the Unity sources that play one of our sounds (volume, level) and the level at the listener. `tune`: one kind until the game closes. `mute`: all of them off or on |
 | `tbar` | `action`: `start` (`line` `[x1,z1,x2,z2]`, 50 to 400 m; optional `meshes`, `riders` 4, `poses` `["standing","standing","knees","knees"]`, `speeds` `[1.5,2.5,3.5]` or `speed`, `rake` 15, `ahead` 0.18, `lean` 0, `tower` 0 / 41 / 44 / 48), `read` (default), `stop` | The T-bar look test of a dev build (`Ski/TestBridgeSystem.TBar.cs` header): two pairs of riders pulled up a real slope by drawn bars, past a tower. First write the mesh file: `node tools/testbridge/tbar-look-meshes.mjs <asset import folder> <out file>` (default place `%LOCALAPPDATA%\SkiTestBridge\tbar-look.bin`). `read` gives `state`, `riders`, `reach`, `worstFeetM` and the places `loadAt`, `towerAt`, `unloadAt`. Nothing is saved: a save or an autosave ends the test first |
 | `liftpreview` | `action`: `start` (`type`: fixedGrip (default), detachable, gondola, tram, tbar; `from`, `to` = x,z of the two stations; `span` 50 m, `tower` 12 m, `repeat` 5), `read`, `apply`, `clear` | a probe: both stations and the line as one preview of the game. See "A whole lift as one preview" |
 
@@ -67,6 +68,19 @@ node tools\testbridge\br.mjs liftpreview action=apply + wait 5 + liftpreview act
   of the line's nodes over the ground changed, least and most).
 - The towers have one height at equal distances. So a line that is too steep or too low is the probe's fault, not the game's. Pick an even slope.
 - Never save after `apply`.
+
+## A whole lift in one act
+
+The lift tool builds base, top and line from two spots, through the same check as Enter. Measurement diagnostics must be on (Options > Diagnostics).
+
+```powershell
+node tools\testbridge\cdp-eval.mjs --page gameui "engine.trigger('skiResortDev.planLifts', 'line fixedGrip 100 200 400 500')"
+node tools\testbridge\cdp-eval.mjs --page gameui "engine.trigger('skiResortDev.planLifts', 'failact')"
+```
+
+- Types: fixedGrip, detachable, gondola, tram, tbar. A last word `manual` stops before the build, so Enter is yours.
+- `failact`: the next lift fails at its line. Both stations must go, the money must be back, and the same plan must open again.
+- Read `LiftLine [act]`, `ResortLifts [act]`, `StationPlace` and `LiftAct [undo]` in the mod log.
 
 ## What Ski/ adds to general ops
 

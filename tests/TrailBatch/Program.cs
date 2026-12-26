@@ -53,7 +53,13 @@ namespace TrailBatch
             if (Environment.GetEnvironmentVariable("TB_ONLY") == "KC")   // the skiers alone, while working on them
             {
                 SkierClearTests();
+                SkiRestTests();
                 return 0;
+            }
+            if (Environment.GetEnvironmentVariable("TB_ONLY") == "RS")   // the breaks alone
+            {
+                SkiRestTests();
+                return s_Failures;
             }
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             if (AvaLookPreview())   // r21: the slide look's preview export (TB_AVALOOK_DIR; TB_AVALOOK_ONLY=1 ends the run here)
