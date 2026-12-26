@@ -6,7 +6,7 @@
 //   * "Plan around this lift": a click on an existing lift's station while the region is empty starts a region around that lift.
 //   * The plan sheet's feed: a publish loads the proposed lifts into ResortLiftBuildSystem's sheet, a toggle syncs their on flags.
 // The rules are pure (QuickRunsPlanRules.cs, linked into the test host).
-// A toggle only changes which runs are enabled (QuickRunsToolSystem.Scan.cs RefreshEnabled asks PlanLeftOut): nothing is re-planned.
+// A toggle only changes which runs are enabled (QuickRunsToolSystem.Scan.cs RefreshEnabled asks RunOn): nothing is re-planned.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md (Resort Planner hub)
 
 using System.Collections.Generic;
@@ -58,9 +58,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>RefreshEnabled's extra test: the run's pod or lift is switched off.</summary>
-        private bool PlanLeftOut(AutoPlanResult r, int run) => QuickRunsPlanRules.LeftOut(r.Resort, run, m_OffPods, m_OffLifts);
-
         /// <summary>The hub's lift row: on only when the lift and its pod are both on.</summary>
         internal bool IsLiftOn(int lift) => QuickRunsPlanRules.LiftOn(Plan, lift, m_OffPods, m_OffLifts);
 
@@ -75,6 +72,9 @@ namespace SkiResortMod.Systems
         {
             m_OffPods.Clear();
             m_OffLifts.Clear();
+            m_OffIds.Clear();
+            m_KeepIds.Clear();
+            m_Changes.Clear();
         }
 
         /// <summary>The hub's pod / lift toggle (HubSet "pod" / "lift", value = the plan key as a signed int).</summary>
@@ -102,41 +102,13 @@ namespace SkiResortMod.Systems
             }
             if (name == null)
                 return $"no {what} with key {key:X8} in this plan";
-            // A row that reads off (the lift or its pod is off) is switched on again as a whole: lift and pod both. Otherwise the click
-            // switches the item off.
-            bool nowOn;
-            if (pod)
-            {
-                int p = PodIndex(plan, key);
-                int l = plan.Pods[p].Lift;
-                bool liftOff = l >= 0 && l < plan.Lifts.Length && m_OffLifts.Contains(plan.Lifts[l].Key);
-                nowOn = m_OffPods.Remove(key);
-                if (liftOff)
-                {
-                    m_OffLifts.Remove(plan.Lifts[l].Key);
-                    nowOn = true;
-                }
-                else if (!nowOn)
-                    m_OffPods.Add(key);
-            }
-            else
-            {
-                int l = LiftIndex(plan, key);
-                int p = plan.Lifts[l].Pod;
-                bool podOff = p >= 0 && p < plan.Pods.Length && m_OffPods.Contains(plan.Pods[p].Key);
-                nowOn = m_OffLifts.Remove(key);
-                if (podOff)
-                {
-                    m_OffPods.Remove(plan.Pods[p].Key);
-                    nowOn = true;
-                }
-                else if (!nowOn)
-                    m_OffLifts.Add(key);
-            }
+            // A pod and its lift are one switch. Only the pod of the links and ways home, which has no lift, has its own.
+            int lift = pod ? plan.Pods[PodIndex(plan, key)].Lift : LiftIndex(plan, key);
+            bool nowOn = lift >= 0 && lift < plan.Lifts.Length ? SwitchLift(lift) : SwitchLinks(key);
             RefreshEnabled();
             SyncSheetToggles();
-            Say(string.Format(CultureInfo.InvariantCulture, "QuickRuns [toggle]: {0} {1} {2} — {3} of {4} run(s) enabled, fee {5}",
-                what, name, nowOn ? "ON" : "OFF", m_Totals.Enabled, m_Totals.Runs, m_Totals.Fee));
+            Say(string.Format(CultureInfo.InvariantCulture, "QuickRuns [toggle]: {0} {1} {2} — {3} of {4} run(s) enabled, fee {5}; {6}",
+                what, name, nowOn ? "ON" : "OFF", m_Totals.Enabled, m_Totals.Runs, m_Totals.Fee, ChangesText()));
             return $"{what} {name} {(nowOn ? "on" : "off")}";
         }
 

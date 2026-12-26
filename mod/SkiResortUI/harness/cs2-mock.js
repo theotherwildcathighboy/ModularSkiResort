@@ -189,7 +189,7 @@
         exportFile: `Ash Flat trail map 2026-12-05${size === 1 ? "" : " (2)"}${labels ? "" : " (3)"}.png` })); }, 1500);
     },
     trailMapPanoFailed: () => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { view: 0, pano: "", panoState: 3 })); },
-    quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["density", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
+    quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["plan", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, k === "plan" ? { choiceEdited: false, choices: (g.choices || []).map((c) => Object.assign({}, c, { picked: c.size === v })) } : { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
     deleteCatTrack: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     gladeToggle: () => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { active: !g.active })); },
     gladeSetLevel: (level) => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { level })); },

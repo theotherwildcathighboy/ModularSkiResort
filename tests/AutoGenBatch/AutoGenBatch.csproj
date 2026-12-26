@@ -115,6 +115,11 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <!-- T7: the planner builds trails (PlannerTrails.cs): the trail shape rules, the snap and junction rules -->
     <Compile Include="PlannerTrails.cs" />
+    <Compile Include="ChoiceHost.cs" />
+    <Compile Include="ChoiceTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PlanChoiceRules.cs" Link="PlanChoiceRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PlanChoiceRules.Changes.cs" Link="PlanChoiceRules.Changes.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PlanChoiceMap.cs" Link="PlanChoiceMap.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />

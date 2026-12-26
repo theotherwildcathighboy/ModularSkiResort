@@ -289,12 +289,7 @@ namespace AutoGenBatch
 
         private static int Scan(string outFile, string regionsFile)
         {
-            var regions = new List<(string Fx, string Id, float2[] Ring)>();
-            if (regionsFile != null)
-                regions.AddRange(ReadRegions(regionsFile));
-            else
-                foreach (var (id, ring) in Builtin)
-                    regions.Add(("MountainVillage", id, ring));
+            List<(string Fx, string Id, float2[] Ring)> regions = Regions(regionsFile);
             var files = new Dictionary<string, HeightmapFile>();
             var rows = new List<string> { "region\tdensity\tkm2\tplan\truns\tlifts\tconnectors\tareas\tpistes\ttracks\tpiste_km\ttrack_km\traw\tskied\tplan_ms\trealize_ms\tchecks_ms\tpeak_mb\talloc_mb" };
             var sums = new Dictionary<AutoDensity, List<double[]>>();
@@ -377,6 +372,18 @@ namespace AutoGenBatch
             }
             File.WriteAllLines(outFile, rows);
             return 0;
+        }
+
+        /// <summary>The regions of a regions file, or the built-in ones.</summary>
+        internal static List<(string Fx, string Id, float2[] Ring)> Regions(string regionsFile)
+        {
+            var regions = new List<(string Fx, string Id, float2[] Ring)>();
+            if (regionsFile != null)
+                regions.AddRange(ReadRegions(regionsFile));
+            else
+                foreach (var (id, ring) in Builtin)
+                    regions.Add(("MountainVillage", id, ring));
+            return regions;
         }
 
         private static IEnumerable<(string, string, float2[])> ReadRegions(string path)

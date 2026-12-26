@@ -110,7 +110,7 @@ namespace SkiResortMod.Systems
             public readonly List<FelledTree> Felled = new List<FelledTree>();
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns, Ground }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns, Ground, StandTrees }
 
         private sealed class Request
         {
@@ -130,6 +130,7 @@ namespace SkiResortMod.Systems
             public float At, Lateral;       // Op.Split with Index -1: the place on the trail (m)
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
             public List<Entity> Targets;    // Op.SnowGuns
+            public List<FelledTree> Trees;  // Op.StandTrees
             public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order, Index = its sequence (TrailSystem.TrackEarth.cs)
         }
 
@@ -418,6 +419,12 @@ namespace SkiResortMod.Systems
                 case Op.Ground:
                     ApplyGround(r.Target, (TrailGround)r.Kind, r.Source);   // TrailSystem.Ground.cs
                     break;
+                case Op.StandTrees:
+                {
+                    int stand = StandTreesUp(r.Trees);
+                    Mod.Log.Info($"{Tag} [trees] {stand} of {r.Trees.Count} felled tree(s) stand again ({r.Source})");
+                    break;
+                }
                 case Op.CatTracks:
                     ApplyCatTracks(r.Tracks, r.Index, r.Flags, r.Source);   // TrailSystem.TrackEarth.cs
                     break;

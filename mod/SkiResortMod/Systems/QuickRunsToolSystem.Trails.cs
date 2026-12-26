@@ -11,11 +11,11 @@
 //     planner's own checks (obstacles, region, crossings) stand, as with the game checks off for areas.
 //   * Trees: the wild trees inside each built trail's ring are felled (plain Deleted, the bulldozer's end state, the cat track tool's
 //     ClearTrees idiom), and Quick runs filler trees with them. Glade and belt members of a run (SkiRunTreeMember) stay: they belong to a
-//     glade. Owned trees (sub-objects) stay. The felled trees do not come back with the hub's Undo (the bulldozer's rule).
+//     glade. Owned trees (sub-objects) stay.
 //     The felling is TrailSystem.FellTreesIn (TrailSystem.Trees.cs, rule TrailTreeRules), the one the trail tool and the dev command
 //     use too; inside another live glade trail's ring nothing falls.
-//   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then the
-//     scan again as before. The batch ends with the tool session.
+//   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then
+//     RequestStandTrees for the trees those trails felled, then the scan again as before. The batch ends with the tool session.
 
 using System.Collections.Generic;
 using System.Globalization;
@@ -59,6 +59,13 @@ namespace SkiResortMod.Systems
             return m_PlanFees;
         }
 
+        /// <summary>The planned run is long enough to become a trail. One that is not counts nowhere and is not built.</summary>
+        internal bool MakesTrail(int run)
+        {
+            EnsurePlanTrails();
+            return run < m_PlanShapes.Length && m_PlanShapes[run] != null;
+        }
+
         /// <summary>The plan's trail shapes for m_Published (file header). Recomputed only when the published result changed.</summary>
         private void EnsurePlanTrails()
         {
@@ -74,18 +81,7 @@ namespace SkiResortMod.Systems
             m_PlanNoShape = 0;
             for (int i = 0; i < n; i++)
             {
-                AutoRun run = r.Runs[i];
-                RunFeatures f = run == null ? RunFeatures.Unknown : RunFeatures.FromKind((int)run.Kind);
-                if (f.IsCatTrack)
-                    f = RunFeatures.FromKind((int)run.Kind, false);   // a planner cat track: no snow guns (the 1.0.x build's choice)
-                byte kind = PlannerTrailRules.KindOf(f);
-                shapes[i] = run == null || kind == TrailRules.TrailUnknown
-                    ? null
-                    : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
-                if (shapes[i] != null && TrailRules.Refusal(shapes[i]) != null)
-                    shapes[i] = null;   // a piece under one grade window (MinLengthM): the trail tool would refuse it too
-                m_PlanKinds[i] = kind;
-                m_PlanFlags[i] = PlannerTrailRules.FlagsOf(kind, f);
+                shapes[i] = QuickRunsRules.TrailOf(r.Runs[i], out m_PlanKinds[i], out m_PlanFlags[i]);
                 if (shapes[i] == null)
                     m_PlanNoShape++;
             }
@@ -223,8 +219,9 @@ namespace SkiResortMod.Systems
                     m_Refused.Add(run.Id);
                     continue;
                 }
-                m_Batch.Add(new BatchRun { Run = o.Trail, Id = run.Id, Fee = o.Fee });
-                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build");   // the shared rule (TrailTreeRules)
+                var fell = new List<TrailSystem.FelledTree>();
+                m_Batch.Add(new BatchRun { Run = o.Trail, Id = run.Id, Fee = o.Fee, Felled = fell });
+                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build", fell);   // the shared rule (TrailTreeRules)
             }
             m_TrailRefused += refused;
             m_TrailMissing += missing;

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 152;
+export const HUB_CONTRACT = 153;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1025,10 +1025,12 @@ export interface QuickRunsState {
   regionState: string;
   /** Scan progress 0..1 while Scanning. */
   progress: number;
-  /** AutoDensity: 0 Sparse, 1 Normal, 2 Dense. */
-  density: number;
   /** AutoKinds flags: 1 Groomed, 2 Natural, 4 Snowmaking, 8 Night. */
   kinds: number;
+  /** The plans to pick from, smallest first, the last one the whole mountain. One entry = nothing to pick. Empty without a preview. */
+  choices: QuickRunsChoice[];
+  /** The player switched lifts or trails of the picked plan. The next pick drops that. */
+  choiceEdited: boolean;
   /** Pistes in the plan (the cat tracks are counted apart in `tracks`). */
   runs: number;
   /** Pistes switched on. */
@@ -1108,6 +1110,33 @@ export interface QuickRunsState {
   sheet: QuickRunsSheet;
 }
 
+/** One plan of the planner's cards (C# PlanChoiceRules, QuickRunsToolSystem.Choices.cs). */
+export interface QuickRunsChoice {
+  /** PlanSize: 0 First, 1 Growing, 2 Whole. The value of quickRunsSet("plan"). */
+  size: number;
+  picked: boolean;
+  lifts: number;
+  /** Trails, cat tracks not counted. `count` holds the same trails by SlopeBand, `euGreen` those of count[1] European grading shows green. */
+  trails: number;
+  count: number[];
+  euGreen: number;
+  /** Lifts and trails together. */
+  price: number;
+  /** Skiers a day the plan holds once served. */
+  skiers: number;
+  /** The city cannot pay the price now. */
+  tooDear: boolean;
+  /** Lifts whose towers the player fits by hand: the build queue does not build them alone. */
+  waits: number;
+  /** SVG path texts in a box of PLAN_MAP_W x PLAN_MAP_H, by PLAN_MAP (C# PlanChoiceMap). */
+  map: string[];
+}
+
+/** C# PlanChoiceMap: the box and the places of the paths in QuickRunsChoice.map. */
+export const PLAN_MAP_W = 320;
+export const PLAN_MAP_H = 200;
+export const PLAN_MAP = { Region: 0, Tracks: 1, EasyGreen: 2, Green: 3, Blue: 4, Black: 5, DoubleBlack: 6, Lifts: 7 } as const;
+
 /** The length of QuickRunsState.rejects (QuickRunsRules.RejectBuckets). */
 export const QUICK_REJECT_BUCKETS = 8;
 
@@ -1116,7 +1145,7 @@ export type QuickLiftsAction = "buildAll" | "build" | "stop" | "clear";
 
 /** The quickRunsSet keys (QuickRunsToolSystem.HubSet). */
 export type QuickRunsKey =
-  | "density" | "kind" | "scan" | "build" | "undo"
+  | "plan" | "kind" | "scan" | "build" | "undo"
   | "trees" | "plant" | "treesUndo" | "treeLine" | "group" | "species" | "level" | "stop"
   | "pod" | "lift";
 
@@ -2628,7 +2657,7 @@ const EMPTY_HOTELS: readonly HotelRow[] = [];
 const EMPTY_BUILDINGS: readonly BuildingRow[] = [];
 const EMPTY_QUICK_RUNS: QuickRunsState = {
   available: false, active: false, reason: "", phase: "", corners: 0, canPlanAround: false, areaM2: 0, maxAreaM2: 1000000, verticalM: 0, regionState: "Open",
-  progress: 0, density: 1, kinds: 3, runs: 0, enabled: 0, tracks: 0, count: [0, 0, 0, 0, 0], euGreen: 0, target: [0, 0, 0, 0, 0], fee: 0, skiers: 0,
+  progress: 0, kinds: 3, choices: [], choiceEdited: false, runs: 0, enabled: 0, tracks: 0, count: [0, 0, 0, 0, 0], euGreen: 0, target: [0, 0, 0, 0, 0], fee: 0, skiers: 0,
   variety: false, status: "", warnings: [], unbound: 0, clusters: [], batchRuns: 0, notice: "", trees: false, treeLevel: GLADE_LEVEL_DEFAULT,
   treeLine: -1, groundMin: 0, groundMax: 0, group: 0, species: 0, speciesNames: [], speciesGroups: [], plant: 0, remove: 0, treesUndo: 0,
   buildDone: 0, buildTotal: 0, planting: false, treesDone: 0, treesTotal: 0, treesCost: 0, rejects: [0, 0, 0, 0, 0, 0, 0, 0],

@@ -593,6 +593,13 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 153 (plans to pick from): `quickRuns.choices` lists up to three plans, smallest first. An entry has size, picked, lifts, trails, count by band,
+  euGreen, price, skiers, tooDear and waits (lifts whose towers need fitting by hand). Its `map` holds 8 SVG path texts (`PLAN_MAP`). It is empty without a preview. `choiceEdited` says that the player
+  switched lifts or trails since the pick. `density` is gone, and `quickRunsSet` takes
+  `plan` in its place. The money moves without a tool revision, so `ChoicesShort` is part of the push test.
+- 152 (gondola with a mid station): `LiftRow` ends with `below` (the lift whose top station feeds this base, front to front), `sights` (runs for
+  sightseers in summer) and `summer` (1 open, 0 closed, -1 any other lift). `POWER_CAUSE` has `LowerLift` = 4. New trigger
+  `setLiftSummer(lift, open)`.
 - 151 (trail tool, build on release): `drawRun` has new fields at its end. `direct` is the check Build on release. `picked`, `pickedName` and `pickedKind`
   are the trail the player clicked, and `op` is the act that waits for a press on it. `setDrawRun` has the new keys `direct`, `op` and `deletePicked`.
   One kind of trail with options: the key `ground` (`TrailGround`) replaces `catTrack` and `skiWay`, and `parkPicking` is gone. The triggers

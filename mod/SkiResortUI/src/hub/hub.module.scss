@@ -6207,6 +6207,109 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
 }
 
+// The planner's plans to pick from (QuickRunsControls.tsx PlanCards): two or three cards of one width side by side. The whole card is the button.
+.planCards {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  padding: 4rem 10rem 6rem 10rem;
+}
+
+.planCardSlot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0rem;
+}
+
+.planCardNext {
+  margin-left: 6rem;
+}
+
+.planCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-grow: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5rem 6rem 5rem 6rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--normalTextColor);
+  text-align: left;
+  background-color: var(--hubBackdrop);
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubEdge);
+  border-right-color: var(--hubEdge);
+  border-bottom-color: var(--hubEdge);
+  border-left-color: var(--hubEdge);
+  border-radius: 4rem;
+}
+
+.planCard:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.planCardOn,
+.planCardOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+  border-top-color: var(--accentColorNormal);
+  border-right-color: var(--accentColorNormal);
+  border-bottom-color: var(--accentColorNormal);
+  border-left-color: var(--accentColorNormal);
+}
+
+.planCardName {
+  font-size: var(--fontSizeS);
+}
+
+.planCardMap {
+  height: 88rem;
+  margin-top: 4rem;
+  margin-bottom: 4rem;
+  background-color: var(--hubMapPaper);
+  border-radius: 3rem;
+}
+
+.planCardSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.planCardMix {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.planCardPrice {
+  font-size: var(--fontSizeS);
+}
+
+// The city cannot pay: the price in the game's negative color, as a road tool shows it.
+.planCardTooDear {
+  color: var(--hubBad);
+}
+
+// A caution line: on a card, a lift needs fitting by hand. Under the cards, a pick drops the player's changes (.quickLine sets a color of its own).
+.planCardNote {
+  color: var(--hubCaution);
+}
+
+.planCardDim {
+  color: var(--hubTextDim);
+}
+
 // Resort Planner v2 plan rows (QuickRunsControls.tsx PlanRows): one toggle row per lift and per pod without a lift.
 // Each row has two small lines (the lift or pod line, then its way home and band counts). The whole row is the button. A left-out row dims.
 .planRow {

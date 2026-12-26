@@ -1,7 +1,7 @@
 // Quick runs tool: the scan. It copies the region's texel rectangle of the CPU heights (plus a wet layer from the water surface) into the
 // back buffer of two HeightSnapshots once. It collects the obstacles (every Surface area, our runs, unowned map tiles), the existing lifts
 // and the access points. It gives a fresh input to the scan job (QuickRunsToolSystem.Worker.cs, QuickRunsScanJob: the runs-first planner
-// and the realizer on a worker thread). The planner options come from the Density knob (RunsFirstOptions.ForDensity). The planner's
+// and the realizer on a worker thread). The planner options are the Normal preset (RunsFirstOptions.ForDensity). The planner's
 // blocked ground comes from the same input (QuickRunsScanJob.InputsFrom). Every reader takes the published result (m_Published). On Enter
 // the snapshot and the obstacles are read again: a changed world re-scans instead of building a stale plan. Warnings: the realizer's, then
 // the tool's (money, renumbering, other resort, no sign, game checks off).
@@ -140,6 +140,7 @@ namespace SkiResortMod.Systems
             double ms = SkiFrameCost.Ms(m_ScanT0);
             m_StatusKey = QuickRunsRules.StatusKey(r.Status, m_Obstacles != null && m_Obstacles.Exists(o => o.Kind == AutoObstacleKind.Unowned));
             m_Phase = r.Status == AutoPlanStatus.Ok ? ToolPhase.Preview : ToolPhase.Region;
+            TakeChoices(job);
             RefreshEnabled();
             PublishSheet($"scan ({m_ScanWhy})");   // the plan sheet takes the proposed lifts (Plan.cs)
             if (r.OpenShare > 0f)
@@ -433,12 +434,14 @@ namespace SkiResortMod.Systems
             if (m_EnabledByIndex.Length != n)
                 m_EnabledByIndex = new bool[n];
             for (int i = 0; i < n; i++)
-                m_EnabledByIndex[i] = !m_OffIds.Contains(r.Runs[i].Id) && !m_Refused.Contains(r.Runs[i].Id) && !PlanLeftOut(r, i);
+                m_EnabledByIndex[i] = !m_Refused.Contains(r.Runs[i].Id) && MakesTrail(i) && SwitchedOn(i);
             QuickRunsRules.Sum(n > 0 ? r : null, m_EnabledByIndex, m_Totals, n > 0 ? PlanFees() : null);
             RefreshWarnings();
             m_DrawDirty = true;
             Bump();
         }
+
+        private bool SwitchedOn(int run) => QuickRunsPlanRules.RunOn(m_Published, run, m_OffPods, m_OffLifts, m_OffIds, m_KeepIds);
 
         private void TogglePick(float2 hit)
         {
@@ -450,16 +453,16 @@ namespace SkiResortMod.Systems
                 return;
             }
             AutoRun run = r.Runs[i];
-            bool nowOn;
-            if (m_Refused.Remove(run.Id))
-                nowOn = true;   // a refused run can be tried again
-            else if (m_OffIds.Remove(run.Id))
-                nowOn = true;
-            else
+            if (!MakesTrail(i))
             {
-                m_OffIds.Add(run.Id);
-                nowOn = false;
+                Say($"QuickRuns [toggle]: run #{run.Id} is too short for a trail ({run.LengthM:F0} m): it is never built");
+                return;
             }
+            bool nowOn = !IsEnabled(i);
+            if (nowOn)
+                m_Refused.Remove(run.Id);   // a refused run can be tried again
+            if (SwitchedOn(i) != nowOn)
+                SwitchRun(i);
             RefreshEnabled();
             Say(string.Format(CultureInfo.InvariantCulture,
                 "QuickRuns [toggle]: run #{0} ({1} {2}, {3:F1} ha, drop {4:F0} m) {5} — {6} of {7} enabled, fee {8}",
@@ -522,7 +525,21 @@ namespace SkiResortMod.Systems
             }
             else
                 m_UnboundPistes = 0;
-            QuickRunsRules.WarningKeys(shown ? r.Warnings : AutoPlanWarning.None, m_ToolWarn, m_WarnKeys);
+            QuickRunsRules.WarningKeys(shown ? PlanWarnings(r) : AutoPlanWarning.None, m_ToolWarn, m_WarnKeys);
+        }
+
+        /// <summary>The planner's warnings for the lifts and trails switched on, not for the whole mountain.</summary>
+        private AutoPlanWarning PlanWarnings(AutoPlanResult r)
+        {
+            if (Pick == null)
+                return r.Warnings;
+            var lifts = new bool[r.Resort.Lifts.Length];
+            var runs = new bool[r.Runs.Count];
+            for (int l = 0; l < lifts.Length; l++)
+                lifts[l] = QuickRunsPlanRules.LiftOn(r.Resort, l, m_OffPods, m_OffLifts);
+            for (int i = 0; i < runs.Length; i++)
+                runs[i] = SwitchedOn(i);
+            return PlanChoiceRules.Warnings(r, lifts, runs);
         }
 
         private bool RenumbersDefaultNames(Entity gate, float[] topByKind)
