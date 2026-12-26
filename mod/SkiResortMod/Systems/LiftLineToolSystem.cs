@@ -1196,6 +1196,7 @@ namespace SkiResortMod.Systems
                 m_LandStanding = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && OutsideCity(m_Hit.xz);
                 // First step: a rope under the cursor names a built section. A click removes it (LiftLineToolSystem.Sections.cs).
                 UpdateSection(want, live);
+                TrackLitSection();
                 if (SectionHovered && applyAction.WasPressedThisFrame())
                     ClickSection();
                 if (SectionHovered || m_DelPending != Entity.Null)
@@ -1805,6 +1806,7 @@ namespace SkiResortMod.Systems
             CollectNear(edit);        // the built nets close to the line, for the three checks below
             CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type
             CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line
+            edit.Draft = m_LivePlan && m_LiveDraft;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             LiftTowerPlan plan = edit.Replan(sampler, fromB);
             sw.Stop();
@@ -1825,7 +1827,7 @@ namespace SkiResortMod.Systems
         {
             var sb = new StringBuilder();
             sb.Append("LiftLine [plan] #").Append(edit.Revision).Append(": ").Append(why).Append(" — ").Append(edit.Describe())
-              .Append("; ").Append(ms.ToString("F1")).Append(" ms (angles ").Append(plan.AnglesMs.ToString("F2"))
+              .Append("; ").Append(ms.ToString("F1")).Append(" ms, search work ").Append(plan.SearchWork).Append(" (angles ").Append(plan.AnglesMs.ToString("F2"))
               .Append(" ms, work ").Append(plan.AngleWork).Append("; ").Append(plan.AngleSummary()).Append(')');
             for (int i = 1; i < plan.Nodes.Length - 1; i++)
             {

@@ -10,7 +10,7 @@
 // - Of two parallel lines, the nearer one wins when both overlap on screen. Otherwise the one under the cursor wins.
 // - The pick does not choose a rope behind the terrain hit.
 // - The polyline follows a 1 km rope within 0.02 m.
-// - The box cull keeps the cost to the ropes near the ray.
+// - The box cull keeps the cost to the ropes near the ray. The reach ends at 12 m, and a click needs 0.25 s of highlight before it (RP-10).
 
 using System;
 using System.Collections.Generic;
@@ -41,6 +41,7 @@ namespace LiftBatch
             Rp7BehindTerrain();
             Rp8PolylineAccuracy();
             Rp9Cost();
+            Rp10ReachAndHold();
         }
 
         /// <summary>A scene of sections, each one or more ropes.</summary>
@@ -170,7 +171,7 @@ namespace LiftBatch
             Check(sc.Pick(cam, midB, out h) && h.Section == 1, W, "the ray at B's rope picks B, got " + h.Section);
 
             // Side-on, a far parallel span C 700 m behind A lies 25 m under the ray through A's sheet point. C's tolerance there (1.1 km
-            // from the camera) is 15.9 m. The pick finds nothing. A world tolerance of 25 m or more would hand the click to C.
+            // from the camera) is 12 m. The pick finds nothing. A world tolerance of 25 m or more would hand the click to C.
             var side = new Scene();
             side.Rope(0, FieldA, FieldD, 0.04f);
             float3 sideCam = new float3(-400f, midA.y, midA.z);
@@ -302,6 +303,30 @@ namespace LiftBatch
             Check(worst < 0.02f, W, "the polyline stays within 0.02 m of the 1 km curve; worst " + worst.ToString("F4"));
             Check(LiftRopePick.Segments(5f) == LiftRopePick.MinSegments && LiftRopePick.Segments(245f) == 25, W,
                   "segments: 5 m -> " + LiftRopePick.Segments(5f) + ", 245 m -> " + LiftRopePick.Segments(245f));
+        }
+
+        private static void Rp10ReachAndHold()
+        {
+            const string W = "rope/RP-10";
+            // The field case: a camera about 3.7 km away, a click on the ground 29.43 m beside a detachable's rope. The screen share alone gave 52.85 m.
+            const float camM = 3661.6f;
+            Check(math.abs(camM * FovTan * LiftRopePick.ScreenFrac - 52.85f) < 0.05f, W, "the camera of the field case");
+            Check(LiftRopePick.Tolerance(camM, FovTan) == LiftRopePick.MaxTolM && LiftRopePick.MaxTolM == 12f, W, "the reach ends at 12 m, got " + F(LiftRopePick.Tolerance(camM, FovTan)));
+            var sc = new Scene();
+            float3 a = new float3(0f, 100f, 0f), d = new float3(0f, 100f, 200f);
+            sc.Rope(0, a, d, 0.02f);
+            float3 mid = RopeAt(a, d, 0.02f, 0.5f);
+            foreach (float off in new[] { 29.43f, 12.5f, 11.5f, 0f })
+            {
+                float3 cam = mid + new float3(off, camM, 0f), at = mid + new float3(off, 0f, 0f);
+                bool hit = sc.Pick(cam, at, out LiftRopePick.Hit h);
+                Check(hit == off < LiftRopePick.MaxTolM, W, F(off) + " m beside the rope from " + camM + " m: " + (hit ? "picked" : "not picked"));
+                float miss = LiftRopePick.MissM(sc.Pts, sc.Ropes, 0, cam, cam + math.normalize(at - cam) * RayLen);
+                Check(math.abs(miss - off) < 0.05f, W, "MissM is the distance from the ray to the rope: " + F(miss) + " for " + F(off));
+            }
+            Check(float.IsPositiveInfinity(LiftRopePick.MissM(sc.Pts, sc.Ropes, 7, mid, mid + new float3(1f, 0f, 0f))), W, "a section without ropes is out of reach");
+            Check(!LiftRopePick.Removes(0f) && !LiftRopePick.Removes(0.24f) && LiftRopePick.Removes(0.25f) && !LiftRopePick.Removes(float.NaN), W,
+                  "a click removes only what was highlighted for a quarter of a second");
         }
 
         private static void Rp9Cost()

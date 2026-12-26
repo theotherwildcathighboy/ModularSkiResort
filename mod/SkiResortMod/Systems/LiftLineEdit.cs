@@ -52,6 +52,9 @@ namespace SkiResortMod.Systems
         /// ground.</summary>
         public readonly bool StationA, StationB;
         public LiftTowerPlan Plan { get; private set; }
+        /// <summary>The line follows the cursor: Replan reads the ground at every second step and tries no crossing on both sides (LiftTowerPlanner.Draft).
+        /// Never for a line that will be built.</summary>
+        public bool Draft;
         public int Revision { get; private set; }
 
         private readonly LiftTowerPlanner m_Planner;
@@ -290,7 +293,8 @@ namespace SkiResortMod.Systems
             m_Planner.EndNodeYB = B.y;
             m_Planner.Crossings = Crossings;   // different lift types cross with box clearance
             m_Planner.Keepouts = Keepouts;     // no new tower on a road, track or path where the line can do without
-            Plan = m_Planner.Plan(terrain, LengthM, RopeA, RopeB, C, seeds, terrainFromB);
+            m_Planner.Draft = Draft;
+            Plan = m_Planner.Plan(terrain, LengthM, RopeA, RopeB, Draft ? C.Coarse : C, seeds, terrainFromB);
             Revision++;
             return Plan;
         }

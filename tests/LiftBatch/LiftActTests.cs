@@ -192,6 +192,10 @@ namespace LiftBatch
             check(!LiftLivePace.PlanNow(float.NaN, 10f, 0f, 10f), pw, "LA-5 a bad number plans nothing");
             check(LiftLivePace.PreviewNow(0f, 1f) && !LiftLivePace.PreviewNow(0f, 0.1f) && !LiftLivePace.PreviewNow(5f, 1f), pw, "LA-5 the game's preview stands only at rest");
 
+            check(LiftLivePace.DraftNow(0f) && LiftLivePace.DraftNow(0.14f) && !LiftLivePace.DraftNow(LiftLivePace.RestS), pw, "LA-5 a plan is a draft while the mouse travels, and exact at rest");
+            check(LiftLivePace.PlanNow(0f, 10f, 0f, 1f, true) && !LiftLivePace.PlanNow(0f, 10f, 0f, 1f), pw, "LA-5 a draft is planned again at rest, an exact plan is not");
+            check(!LiftLivePace.PlanNow(0f, 10f, 0f, 0.1f, true) && !LiftLivePace.PlanNow(float.NaN, 10f, 0f, 1f, true), pw, "LA-5 but not before the rest, and not for a bad number");
+
             // LA-6: a mouse that travels 10 s at 60 frames a second, then rests: the plan ends on the cursor, the share holds
             foreach (float cost in new[] { 0.002f, 0.03f, 0.2f })
             {
@@ -207,6 +211,32 @@ namespace LiftBatch
                 check(plannedX == x, pw, $"LA-6 a plan of {cost * 1000f:F0} ms: the last plan is the cursor's spot");
                 check(plans > 5 && busy <= 15f / LiftLivePace.PlanShare + cost, pw, $"LA-6 a plan of {cost * 1000f:F0} ms: {plans} plans took {busy:F2} s of 15 s");
             }
+            // The same mouse with drafts, as the tool runs it: 1 s of travel, 1 s of rest, over and over. Each kind keeps its own pace.
+            const float draftS = 0.02f, exactS = 0.15f;
+            float now = 0f, at = 0f, lineAt = inf, draftAt = -10f, exactAt = -10f, stillAt = 0f;
+            int drafts = 0, exacts = 0, wrong = 0;
+            bool isDraft = false;
+            for (int f = 0; f < 60 * 20; f++)
+            {
+                now += 1f / 60f;
+                bool travels = (int)now % 2 == 0;
+                if (travels) { at += 1.5f; stillAt = now; }
+                float still = now - stillAt, gone = float.IsPositiveInfinity(lineAt) ? inf : math.abs(at - lineAt);
+                bool draft = LiftLivePace.DraftNow(still);
+                if (LiftLivePace.PlanNow(gone, now - (draft ? draftAt : exactAt), draft ? draftS : exactS, still, isDraft))
+                {
+                    lineAt = at;
+                    draftAt = now;
+                    if (draft) { drafts++; }
+                    else { exacts++; exactAt = now; }
+                    isDraft = draft;
+                }
+                if (!travels && still > 0.5f && (isDraft || lineAt != at))
+                    wrong++;
+            }
+            check(exacts == 10, pw, $"LA-6 one exact plan per rest, no more: {exacts}");
+            check(drafts >= 40, pw, $"LA-6 the drafts go on after an exact plan: {drafts}");
+            check(wrong == 0, pw, $"LA-6 half a second into each rest the exact plan stands ({wrong} frames without)");
         }
 
         // LA-7: a drawn line and the order the queue gets are one lift, on ground that rises, tilts and rolls

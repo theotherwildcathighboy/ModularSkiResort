@@ -201,6 +201,8 @@
     <Compile Include="TwoAreaTests.cs" />
     <!-- The pure tower planner and its tests. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTowerPlanner.cs" Link="LiftTowerPlanner.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTowerPlanner.Rows.cs" Link="LiftTowerPlanner.Rows.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTowerPlanner.Search.cs" Link="LiftTowerPlanner.Search.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />
     <Compile Include="LiftPlannerTests.cs" />
     <!-- The lift-line tool's pure edit model. -->
@@ -269,6 +271,7 @@
     <Compile Include="BreakoverTests.cs" />
     <Compile Include="TramSaddleTests.cs" />
     <Compile Include="PitchCapTests.cs" />
+    <Compile Include="PlanCostTests.cs" />
     <Compile Include="CrossingTests.cs" />
     <Compile Include="KeepoutTests.cs" />
     <!-- The padded face uphill (600 e): the section rule, the ropes stay under the turn, heads and trains on a turned tower (PF). -->

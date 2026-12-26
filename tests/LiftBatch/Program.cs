@@ -158,6 +158,19 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            // "plancost" runs the PW tests alone. "plancost=<seeds>=<file>" writes the large set of plans to a file, to compare two versions of the planner.
+            string only = Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") ?? string.Empty;
+            if (only.StartsWith("plancost=", StringComparison.Ordinal))
+                return PlanCostTests.Dump(only.Substring(9));
+            if (only == "plancost")
+            {
+                PlanCostTests.Run(Check);
+                foreach (string line in PlanCostTests.Report)
+                    Console.WriteLine("COST  " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (PW only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "cross")
             {
                 CrossingTests.Run(Check);
@@ -409,6 +422,9 @@ namespace LiftBatch
             foreach (string line in PitchCapTests.Report)
                 if (!line.StartsWith("PC-0 row", StringComparison.Ordinal))   // the per-line rows: LIFTBATCH_ONLY=pitch
                     Console.WriteLine("PITCH " + line);
+            PlanCostTests.Run(Check);   // what a plan costs, and that its shortcuts change nothing (PW-*)
+            foreach (string line in PlanCostTests.Report)
+                Console.WriteLine("COST  " + line);
             CrossingTests.Run(Check);
             foreach (string line in CrossingTests.Report)
                 Console.WriteLine("CROSS " + line);

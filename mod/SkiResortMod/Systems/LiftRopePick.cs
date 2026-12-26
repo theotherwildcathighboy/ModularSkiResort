@@ -2,7 +2,7 @@
 // The vanilla bulldozer tests a lift edge only on a sheet far above the ropes (EdgeGeometry + the composition's m_SurfaceHeight.max,
 // Game.Net/RaycastJobs.cs:437-460). The sheet is 9.9 m above the ropes on a 473 m tram span and about 13 m at 1 km. So this tests what
 // the player sees: the rope lanes' own curves.
-// Pure math over plain data (Unity.Mathematics only), so tests/LiftBatch proves it (RopePickTests, RP-1..RP-9). The Game-side harvest,
+// Pure math over plain data (Unity.Mathematics only), so tests/LiftBatch proves it (RopePickTests, RP-1..RP-10). The Game-side harvest,
 // the camera ray and the delete live in LiftLineToolSystem.Sections.cs.
 // Engine notes: EngineNotes/LiftLineToolSystem.md, "Section delete by the rope".
 
@@ -20,6 +20,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>The tolerance never drops under this near the camera (the tram's track and haul ropes lie 0.5 m apart).</summary>
         public const float MinTolM = 1f;
+
+        /// <summary>Nor does it pass this, however far the camera is: a click farther from every rope is meant for the ground.</summary>
+        public const float MaxTolM = 12f;
+
+        /// <summary>A click removes a section only when it was highlighted this long before the button went down (s).</summary>
+        public const float HoldS = 0.25f;
+
+        /// <summary>The section highlighted at the button press goes. <paramref name="highlightedS"/>: how long that same section was highlighted
+        /// without a break.</summary>
+        public static bool Removes(float highlightedS) => highlightedS >= HoldS;
 
         /// <summary>Two ropes whose misses (in tolerances) lie within this of the best one: the one nearer the camera wins, as it is drawn
         /// in front.</summary>
@@ -52,7 +62,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The tolerance (m) at <paramref name="camM"/> from the camera. <paramref name="fovTan"/> = tan(vertical fov /
         /// 2).</summary>
-        public static float Tolerance(float camM, float fovTan) => math.max(MinTolM, camM * fovTan * ScreenFrac);
+        public static float Tolerance(float camM, float fovTan) => math.clamp(camM * fovTan * ScreenFrac, MinTolM, MaxTolM);
 
         /// <summary>Polyline segments for a rope whose ends lie <paramref name="chordM"/> apart.</summary>
         public static int Segments(float chordM) => math.clamp((int)math.ceil(chordM / SampleStepM), MinSegments, MaxSegments);
@@ -131,6 +141,20 @@ namespace SkiResortMod.Systems
                     return false;
             }
             return true;
+        }
+
+        /// <summary>How far the cursor ray passes from the ropes of <paramref name="section"/> (m, +inf without one). It keeps the game's own net
+        /// raycast, which hits a sheet far over the ropes, inside MaxTolM too.</summary>
+        public static float MissM(IReadOnlyList<float3> pts, IReadOnlyList<Rope> ropes, int section, float3 rayA, float3 rayB)
+        {
+            float len = math.distance(rayA, rayB), best = float.PositiveInfinity;
+            if (!(len > 1e-3f))
+                return best;
+            float3 u = (rayB - rayA) / len;
+            for (int r = 0; r < ropes.Count; r++)
+                for (int i = 0; ropes[r].Section == section && i < ropes[r].Count - 1; i++)
+                    best = math.min(best, SegmentRay(pts[ropes[r].First + i], pts[ropes[r].First + i + 1], rayA, u, len, out _, out _));
+            return best;
         }
 
         /// <summary>The section under the cursor ray [<paramref name="rayA"/>, <paramref name="rayB"/>]. For each rope of an enabled

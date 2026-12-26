@@ -428,16 +428,21 @@ namespace SkiResortMod.Systems
         public static float FrontDistM(StationDef station) =>
             station == null ? float.NaN : station.FrontLocalZ - station.StubTipLocalZ;
 
+        /// <summary>The same rules on ground read at every second step: a plan for a quarter of the search. For the line that follows the cursor
+        /// (LiftLineEdit.Draft). Its towers can stand a step away from the exact plan's, and it can have one more.</summary>
+        public LiftTowerPlanConstants Coarse => m_Coarse ?? (m_Coarse = With(stepM: 2f * StepM));
+        private LiftTowerPlanConstants m_Coarse;
+
         /// <summary>A copy with other rules (tests and what-if questions: floor, max rope height, spans). sagRatio replays a line logged at
         /// another rope sag.</summary>
         public LiftTowerPlanConstants With(float? floorM = null, float? maxRopeAboveGroundM = null, float? typicalSpanM = null,
                                            float? maxSpanM = null, float? carrierDropM = null, float? maxEdgeSlope = null,
                                            float? sagRatio = null, LiftTowerTwin[] twins = null, float? pitchCapDeg = null,
-                                           float? pitchSoftDeg = null, float? saddleHalfCapDeg = null, bool? worldHalfOn = null)
+                                           float? pitchSoftDeg = null, float? saddleHalfCapDeg = null, bool? worldHalfOn = null, float? stepM = null)
         {
             return new LiftTowerPlanConstants(TypeId, Ladder, RopeBelowTopM, carrierDropM ?? CarrierDropM, floorM ?? FloorM,
                 maxRopeAboveGroundM ?? MaxRopeAboveGroundM, typicalSpanM ?? TypicalSpanM, maxSpanM ?? MaxSpanM, MinSpanM, HalfWidthM,
-                sagRatio ?? SagRatio, EngineElevationCapM, StepM, SideHillM, ConvexM, StationClearM, maxEdgeSlope ?? MaxEdgeSlope,
+                sagRatio ?? SagRatio, EngineElevationCapM, stepM ?? StepM, SideHillM, ConvexM, StationClearM, maxEdgeSlope ?? MaxEdgeSlope,
                 SupportWheels, HoldWheels, ComboWheels, BreakWheels, twins ?? Twins, pitchCapDeg ?? PitchCapDeg, pitchSoftDeg ?? PitchSoftDeg,
                 saddleHalfCapDeg ?? SaddleHalfCapDeg, worldHalfOn ?? WorldHalfOn);
         }
@@ -780,6 +785,9 @@ namespace SkiResortMod.Systems
         /// cost gate) and one note per repair tried (what was over its cap and what the pass did).</summary>
         public double AnglesMs;
         public long AngleWork;
+        /// <summary>What the tower search did for this plan: ground samples read, spans judged and arrivals compared, over every try (LiftTowerPlanner.Rows).
+        /// The same line always counts the same.</summary>
+        public long SearchWork;
         public List<string> AngleNotes = new List<string>();
 
         /// <summary>Towers per kind among the judged nodes, pairs (towers flagged Pair) and towers still over their cap.</summary>
@@ -1603,7 +1611,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    public sealed class LiftTowerPlanner
+    public sealed partial class LiftTowerPlanner
     {
         private const float Tol = 0.01f;
         private const int MaxDepth = 40;
@@ -1802,40 +1810,143 @@ namespace SkiResortMod.Systems
         /// the same points to float rounding.
         /// With Crossings: every crossing not refused before planning is planned OVER first. Then, one at a time, UNDER is planned where
         /// the crossed line is high enough over the ground for this line's carriers to pass below it (UnderRoom). The under plan is kept
-        /// when it is better (CrossBetter: fewer refused crossings, then clear spans, then fewer towers, then shorter ones).</summary>
+        /// when it is better (CrossBetter: fewer refused crossings, then clear spans, then fewer towers, then shorter ones). A line that
+        /// cannot be built whatever its towers (a crossing refused before planning, or one that no span can pass: CrossPossible) is planned
+        /// once, as if nothing crossed it.</summary>
         public LiftTowerPlan Plan(LiftTerrainSampler terrain, float lengthM, float ropeA, float ropeB, LiftTowerPlanConstants c,
                                   IList<LiftPlanNode> seeds = null, LiftTerrainSampler terrainFromB = null)
         {
             if (terrain == null || c == null || c.Ladder == null || c.Ladder.Length == 0)
                 throw new ArgumentException("LiftTowerPlanner.Plan: terrain, constants and a ladder are required");
-            if (Crossings == null || Crossings.Count == 0)
-                return PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
+            ResetSearch();
+            LiftTowerPlan plan = Crossings == null || Crossings.Count == 0 ? PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB)
+                                                                           : PlanCrossed(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
+            plan.SearchWork = m_SearchWork;
+            return plan;
+        }
+
+        /// <summary>The line follows the cursor: the plan may be rougher. No crossing is tried on both sides when one side works. LiftLineEdit.Draft
+        /// also doubles the sample step.</summary>
+        public bool Draft;
+
+        /// <summary>Plan with crossings.</summary>
+        private LiftTowerPlan PlanCrossed(LiftTerrainSampler terrain, float lengthM, float ropeA, float ropeB, LiftTowerPlanConstants c,
+                                          IList<LiftPlanNode> seeds, LiftTerrainSampler terrainFromB)
+        {
             int n = Crossings.Count;
             var sides = new LiftCrossSide[n];
             m_XBefore = new LiftCrossRefusal[n];
+            bool barred = false;
             for (int i = 0; i < n; i++)
             {
                 m_XBefore[i] = CrossRefusalBeforePlan(Crossings[i], c, lengthM, StationA, StationB);
-                sides[i] = m_XBefore[i] == LiftCrossRefusal.None ? LiftCrossSide.Over : LiftCrossSide.None;
+                sides[i] = LiftCrossSide.Over;
+                barred |= m_XBefore[i] != LiftCrossRefusal.None;
+            }
+            var under = new bool[n];   // under is worth a plan
+            bool choice = false, noPass = false;
+            for (int i = 0; i < n && !barred; i++)
+            {
+                bool pinned = seeds != null && seeds.Count > 0;
+                bool over = Exhaustive || CrossPossible(Crossings[i], true, terrain, lengthM, ropeA, ropeB, c, pinned);
+                under[i] = UnderRoom(Crossings[i], c, terrain) >= 0f && (Exhaustive || CrossPossible(Crossings[i], false, terrain, lengthM, ropeA, ropeB, c, pinned));
+                if (!over && !under[i])
+                {
+                    m_XBefore[i] = LiftCrossRefusal.Clearance;
+                    noPass = true;
+                }
+                // Over is impossible: under at once. Not when an earlier crossing still has both sides to try: its choice is made with this one over.
+                if (!over && under[i] && (Draft || !choice))
+                    sides[i] = LiftCrossSide.Under;
+                choice |= over && under[i];
             }
             try
             {
-                m_XSides = sides;
-                LiftTowerPlan best = PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
-                for (int i = 0; i < n; i++)
+                LiftTowerPlan With(LiftCrossSide[] s)
                 {
-                    if (sides[i] != LiftCrossSide.Over || UnderRoom(Crossings[i], c, terrain) < 0f)
+                    m_XSides = s;
+                    return PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
+                }
+                if (barred || noPass)
+                {
+                    LiftTowerPlan bare = With(new LiftCrossSide[n]);
+                    for (int i = 0; i < n && i < bare.Crossings.Length; i++)
+                        if (bare.Crossings[i].Refusal == LiftCrossRefusal.Clearance)
+                            bare.Crossings[i].Side = LiftCrossSide.Over;   // its numbers are the over side's
+                    return bare;
+                }
+                // No towers meet the crossings, but some meet the line without them: the line is refused, and the soft search (the longest of all)
+                // could only say by how much. So a plan stops there (null). A line that is short anyway takes the way that is the least short.
+                m_StopAtFail = !Exhaustive;
+                LiftCrossSide[] first = sides;
+                LiftTowerPlan best = With(sides), free = null;
+                if (best == null)
+                {
+                    m_XJudgeOnly = true;
+                    free = With(sides);
+                    m_XJudgeOnly = false;
+                    if (!free.Clear)
+                    {
+                        if (Draft || c.FollowsGround)
+                            return Refused(free, false);   // a T-bar out of its band cannot be built, crossed or not (LiftLineInput.TBarLine)
+                        m_StopAtFail = false;
+                        best = With(sides);
+                    }
+                }
+                for (int i = 0; i < n && !(Draft && best == null); i++)
+                {
+                    if (sides[i] != LiftCrossSide.Over || !under[i] || (Draft && best.Crossings[i].Refusal == LiftCrossRefusal.None))
                         continue;
                     var trial = (LiftCrossSide[])sides.Clone();
                     trial[i] = LiftCrossSide.Under;
-                    m_XSides = trial;
-                    LiftTowerPlan p = PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
-                    if (CrossBetter(p, best))
+                    LiftTowerPlan p = With(trial);
+                    if (p != null && (best == null || CrossBetter(p, best)))
                     {
                         best = p;
                         sides = trial;
                     }
                 }
+                if (best == null)
+                {
+                    // One crossing at a time did not help: under all that can be passed under.
+                    int more = 0;
+                    var all = (LiftCrossSide[])sides.Clone();
+                    for (int i = 0; i < n; i++)
+                        if (sides[i] == LiftCrossSide.Over && under[i])
+                        {
+                            all[i] = LiftCrossSide.Under;
+                            more++;
+                        }
+                    if (more > (Draft ? 0 : 1) && (best = With(all)) != null)
+                        sides = all;
+                }
+                if (best == null && !Draft)
+                {
+                    // What comes after the exact searches has some towers they do not: the splits stand closer to a crossing, and the pairs of the
+                    // angle pass lift the rope. A line that stands that way is built, any other is refused.
+                    m_StopAtFail = false;
+                    m_LastResort = true;
+                    sides = first;
+                    best = With(sides);
+                    for (int i = 0; i < n && m_SearchWork < MostWork; i++)
+                    {
+                        if (sides[i] != LiftCrossSide.Over || !under[i])
+                            continue;
+                        var trial = (LiftCrossSide[])sides.Clone();
+                        trial[i] = LiftCrossSide.Under;
+                        LiftTowerPlan p = With(trial);
+                        if (p != null && (best == null || CrossBetter(p, best)))
+                        {
+                            best = p;
+                            sides = trial;
+                        }
+                    }
+                    if (best != null && best.CrossingsRefused == 0 && best.Clear)
+                        return best;
+                    best = null;
+                }
+                if (best == null)
+                    return Refused(free, true);
                 // A crossing neither side can meet is refused (Clearance). Its constraint is dropped and the line is planned without it.
                 // The preview then shows the line as it would stand, rather than a search's last resort (a row of the tallest towers). The
                 // refused record (side tried, separation required and reached) is the constrained plan's. The same applies when every
@@ -1852,13 +1963,12 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < n; i++)
                         if (refuse[i])
                             sides[i] = LiftCrossSide.None;
-                    m_XSides = sides;
-                    relaxed = PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
+                    m_StopAtFail = false;
+                    relaxed = With(sides);
                 }
-                else if (!best.Clear)
+                else if (!best.Clear && !Draft)
                 {
-                    m_XSides = new LiftCrossSide[n];
-                    LiftTowerPlan free = PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
+                    free = free ?? With(new LiftCrossSide[n]);
                     if (free.Clear)
                     {
                         relaxed = free;
@@ -1879,10 +1989,38 @@ namespace SkiResortMod.Systems
             }
             finally
             {
+                m_StopAtFail = m_LastResort = m_XJudgeOnly = false;
                 m_XSides = null;
                 m_XBefore = null;
                 m_XN = 0;
             }
+        }
+
+        /// <summary>PlanOnce gives up (null) where a segment with crossings has no clear towers.</summary>
+        private bool m_StopAtFail;
+        private bool m_Stopped;
+
+        /// <summary>The exact searches found no towers on these sides (m_StopAtFail), so a plan goes on at once with what comes after them.</summary>
+        private bool m_LastResort;
+        private bool m_Unpinned;
+
+        /// <summary>The last resort ends at this much work (LiftTowerPlan.SearchWork). It holds the time of a click on the longest line. Of
+        /// 2,600 test lines, none that it found towers for took more than 1.5 million.</summary>
+        private const long MostWork = 2500000;
+        private bool WorkedOut => m_LastResort && m_SearchWork > MostWork;
+
+        /// <summary>The plan does not heed its crossings, only judges them on their sides (BuildCrossings).</summary>
+        private bool m_XJudgeOnly;
+
+        /// <summary>The line without its crossings, <paramref name="free"/> (m_XJudgeOnly), refused (Clearance) at those it does not meet.
+        /// <paramref name="some"/>: no towers meet them, so when it seems to meet each one, all are refused.</summary>
+        private static LiftTowerPlan Refused(LiftTowerPlan free, bool some)
+        {
+            bool all = some && free.CrossingsRefused == 0;
+            for (int i = 0; i < free.Crossings.Length; i++)
+                if (all || free.Crossings[i].Refusal != LiftCrossRefusal.None)
+                    free.Crossings[i].Refusal = LiftCrossRefusal.Clearance;
+            return free;
         }
 
         /// <summary>Room (meters) for this line's carriers under the crossed line's box at the crossing, on level rope. It is the highest
@@ -1897,6 +2035,67 @@ namespace SkiResortMod.Systems
             CrossReach(x.AngleDeg, 2f * c.HalfWidthM, x.CrossedWidthM, out _, out float eC);
             float top = x.CrossedY - math.abs(x.CrossedSlope) * eC - (c.NetHeightMaxM - x.CrossedMinM) - CrossMarginM - c.MaxTwinRiseM;
             return top + c.RopeAboveBase(0) - (high + c.CarrierDropM + c.FloorM);
+        }
+
+        /// <summary>Some span could pass the crossing <paramref name="over"/> (or under) it: from any two places in reach, at any member, whatever the
+        /// ground asks. False is certain, so the crossing need not be planned on that side. True is not a promise.</summary>
+        private bool CrossPossible(LiftPlanCrossing x, bool over, LiftTerrainSampler terrain, float lengthM, float ropeA, float ropeB,
+                                   LiftTowerPlanConstants c, bool pinned)
+        {
+            if (!math.isfinite(EndNodeYA) || !math.isfinite(EndNodeYB))
+                return true;
+            // What the built line can win over the search: a twin head's rise, a tram tower's pedestal (TramFloatM).
+            float slack = c.MaxTwinRiseM + (c.HasTrains ? 0.05f : 6f), wN = 2f * c.HalfWidthM, h = c.SagRatio, max = c.MaxSpanM + 1e-3f;
+            CrossReach(x.AngleDeg, wN, x.CrossedWidthM, out float eN, out float eC);
+            float gC = math.abs(x.CrossedSlope);
+            float bound = over ? x.CrossedY + gC * eC + (x.CrossedMaxM - c.NetHeightMinM) + CrossMarginM - slack
+                               : x.CrossedY - gC * eC - (c.NetHeightMaxM - x.CrossedMinM) - CrossMarginM + slack;
+            float band = pinned ? 0f : CrossBandM(x.AngleDeg, wN, x.CrossedWidthM) - 2f * Tol, len = math.max(lengthM, 0.1f);
+            bool fromB = !AsGiven && PlansFromB(ropeA, ropeB, EndKeyA, EndKeyB);
+            int allowed = 0;
+            for (int m = 0; m < c.Ladder.Length; m++)
+                if (!(c.MaxRopeAboveGroundM > 0f && c.RopeAboveBase(m) > c.MaxRopeAboveGroundM + Tol))
+                    allowed = m;
+            // The places on both sides: the planner's own grid (Sample), then the line's end where it is in reach.
+            var before = new List<float2>();   // meters from the crossing, node height of the shortest tower
+            var after = new List<float2>();
+            int grid = math.max(1, (int)math.ceil(len / c.StepM - 1e-4f));
+            for (int k = 1; k < grid + 2; k++)
+            {
+                float s = k < grid ? k * c.StepM : len - (k == grid ? c.StationClearM : TBarRules.RideEndM);
+                if ((k >= grid && !c.FollowsGround) || !(s > 0f && s < len))
+                    continue;
+                float at = fromB ? len - s : s, off = math.abs(at - x.AlongM);
+                if (off >= band && off < max)
+                    (at < x.AlongM ? before : after).Add(new float2(off, terrain(at, 0f)));
+            }
+            float rise = LiftTowerEdit.ElevationM(c, allowed);
+            int towersBefore = before.Count, towersAfter = after.Count;
+            if (x.AlongM < max)
+                before.Add(new float2(x.AlongM, EndNodeYA));
+            if (len - x.AlongM < max)
+                after.Add(new float2(len - x.AlongM, EndNodeYB));
+            for (int p = 0; p < before.Count; p++)
+            for (int q = 0; q < after.Count; q++)
+            {
+                float da = before[p].x, db = after[q].x, d = da + db;
+                if (!(d <= max) || !(d > 0f))
+                    continue;
+                m_SearchWork++;
+                float t = da / d, sag = 4f * d * h * t * (1f - t), riseA = p < towersBefore ? rise : 0f, riseB = q < towersAfter ? rise : 0f;
+                float easy = before[p].y * (1f - t) + after[q].y * t - sag;   // the lowest curve there, both towers the shortest
+                if (over ? easy + riseA * (1f - t) + riseB * t < bound : easy > bound)
+                    continue;
+                for (int ma = 0; ma <= (riseA > 0f ? allowed : 0); ma++)
+                    for (int mb = 0; mb <= (riseB > 0f ? allowed : 0); mb++)
+                    {
+                        float ya = before[p].y + LiftTowerEdit.ElevationM(c, ma), yb = after[q].y + LiftTowerEdit.ElevationM(c, mb);
+                        float y = ya + (yb - ya) * t - sag, foot = eN * math.abs((yb - ya) / d - 4f * h * (1f - 2f * t));
+                        if (over ? y - foot >= bound : y + foot <= bound)
+                            return true;
+                    }
+            }
+            return false;
         }
 
         /// <summary>Plan <paramref name="p"/> is better than <paramref name="q"/> for the crossings: fewer refused crossings, then every
@@ -1957,7 +2156,8 @@ namespace SkiResortMod.Systems
             try
             {
                 LiftTerrainSampler fromB = terrainFromB ?? ((s, l) => terrain(len - s, -l));
-                return Mirrored(PlanCore(fromB, lengthM, ropeB, ropeA, c, mirrored));
+                LiftTowerPlan p = PlanCore(fromB, lengthM, ropeB, ropeA, c, mirrored);
+                return p == null ? null : Mirrored(p);
             }
             finally
             {
@@ -2022,7 +2222,7 @@ namespace SkiResortMod.Systems
                 Constants = p.Constants, LengthM = len, Nodes = nodes, Spans = spans,
                 SampleAlongM = along, SampleCentreM = center, SampleHighM = high, SampleFloorM = floor, SampleCapM = cap,
                 StationA = p.StationB, StationB = p.StationA, EndCarrierA = p.EndCarrierB, EndCarrierB = p.EndCarrierA,
-                AnglesMs = p.AnglesMs, AngleWork = p.AngleWork, AngleNotes = p.AngleNotes,
+                AnglesMs = p.AnglesMs, AngleWork = p.AngleWork, SearchWork = p.SearchWork, AngleNotes = p.AngleNotes,
                 Crossings = p.Crossings,   // Build writes them in the caller's frame
             };
         }
@@ -2046,6 +2246,8 @@ namespace SkiResortMod.Systems
             // the place where the riders step off: there the rope is lowest over the ground.
             Sample(terrain, c.FollowsGround && StationB ? new[] { m_Length - c.StationClearM, m_Length - TBarRules.RideEndM } : null);
             PrepareCrossings();
+            PrepareSearch();
+            m_Stopped = false;
 
             m_K.Clear(); m_M.Clear(); m_F.Clear();
             m_K.Add(0); m_M.Add(-1); m_F.Add(LiftPlanNodeFlags.Station);
@@ -2071,16 +2273,18 @@ namespace SkiResortMod.Systems
 
             // (a+b) fewest towers: per segment (station to station, or between seeds) the exact search. Where it finds no clear
             // arrangement, the legacy phases (a) anchors / greedy split + (b) infill minimize what is left.
+            m_Unpinned = m_K.Count == 2;
+            bool known = m_LastResort && m_Unpinned;   // its one segment has no clear towers
             for (int i = 0; i < m_K.Count - 1; )
             {
-                int added = MinTowers(i, i + 1);
-                if (added < 0 && ((Forbidden != null && Forbidden.Count > 0) || (Keepouts != null && Keepouts.Count > 0)))
+                int added = known ? -1 : MinTowers(i, i + 1);
+                if (added < 0 && !known && ((Forbidden != null && Forbidden.Count > 0) || (Keepouts != null && Keepouts.Count > 0)))
                 {
                     // a removed spot or a road stretch yields where the line has no clear plan without a tower there (LP-32, KO-1).
                     m_IgnoreForbidden = true;
                     added = MinTowers(i, i + 1);
                 }
-                if (added < 0)
+                if (added < 0 && !known)
                 {
                     // the station clearance yields only where the ground leaves no clear plan without a tower inside it. The 1,408 m
                     // gondola's top station is such a case: it sits on a crest, and the ground 8 m in front of it is at station level
@@ -2097,6 +2301,8 @@ namespace SkiResortMod.Systems
                 m_IgnoreForbidden = false;
                 if (added < 0)
                     added = FallbackSegment(i);
+                if (m_Stopped)
+                    return null;
                 i += added + 1;
             }
 
@@ -2557,7 +2763,7 @@ namespace SkiResortMod.Systems
         private void PrepareCrossings()
         {
             m_XN = 0;
-            if (m_XSides == null || Crossings == null)
+            if (m_XSides == null || Crossings == null || m_XJudgeOnly)
                 return;
             int n = Crossings.Count;
             if (m_XS.Length < n)
@@ -2740,10 +2946,37 @@ namespace SkiResortMod.Systems
             return !(m_C.MaxRopeAboveGroundM > 0f && m_C.RopeAboveBase(member) > m_C.MaxRopeAboveGroundM + Tol) && member >= 0;
         }
 
+        /// <summary>SpanViolation up to <paramref name="enough"/>, with the sample that was too much last time and the crossings asked first: the next
+        /// split's half is mostly out at the same place.</summary>
+        private float HalfViolation(int i, float ri, int j, float rj, float enough, ref int hint)
+        {
+            if (hint > i && hint < j)
+            {
+                m_SearchWork++;
+                float sa = SpanS(i), d = SpanS(j) - sa, sag4 = 4f * m_C.SagRatio * d, t = (m_S[hint] - sa) / d, chord = ri + (rj - ri) * t, bow = t * (1f - t);
+                float v = m_C.CarrierDropM + m_Floor[hint] + m_High[hint] - (chord - FloorSag(m_S[j] - m_S[i], sag4) * bow);
+                if (m_C.MaxRopeAboveGroundM > 0f)
+                    v = math.max(v, chord - sag4 * bow - m_Centre[hint] - m_Cap[hint]);
+                if (v > enough + Tol)
+                    return v;
+            }
+            if (m_XN > 0)
+            {
+                m_SearchWork++;
+                float v = CrossShort(i, ri, j, rj, out _, out _);
+                if (v > enough)
+                    return v;
+            }
+            float worst = SpanViolation(i, ri, j, rj, out int at, out _, enough);
+            if (worst > Tol)
+                hint = at;
+            return worst;
+        }
+
         /// <summary>Worst violation of the span (i sample, ri rope) → (j, rj): max over the inner samples of the floor shortfall and
         /// the max-height excess (> 0 = violated). <paramref name="worstK"/> = that sample, <paramref name="floorType"/> = it is a
-        /// floor shortfall.</summary>
-        private float SpanViolation(int i, float ri, int j, float rj, out int worstK, out bool floorType)
+        /// floor shortfall. Past <paramref name="enough"/> it stops: the result is then only some number over it.</summary>
+        private float SpanViolation(int i, float ri, int j, float rj, out int worstK, out bool floorType, float enough = float.PositiveInfinity)
         {
             worstK = -1;
             floorType = true;
@@ -2757,6 +2990,9 @@ namespace SkiResortMod.Systems
             float drop = m_C.CarrierDropM;
             for (int q = i + 1; q < j; q++)
             {
+                m_SearchWork++;
+                if (worst > enough)
+                    return worst;
                 float t = (m_S[q] - sa) / d;
                 float chord = ri + (rj - ri) * t;
                 float r = chord - sag4 * t * (1f - t);
@@ -2796,15 +3032,19 @@ namespace SkiResortMod.Systems
             return worstK < 0 ? 0f : worst;
         }
 
-        private float SpanViolation(int i, float ri, int j, float rj) => SpanViolation(i, ri, j, rj, out _, out _);
+        private float SpanViolation(int i, float ri, int j, float rj, float enough = float.PositiveInfinity) => SpanViolation(i, ri, j, rj, out _, out _, enough);
 
         /// <summary>The sag the floor test uses: the real one, except in phase (a) on a span that phase (b) will split (its sub-spans sag
         /// far less: FG 0.03 × 300 m = 9 m for the whole chord). A span (b) leaves whole is final and keeps its sag.</summary>
         private float FloorSag(float d, float sag4) => m_UseSag || InfillTowers(d) == 0 ? sag4 : 0f;
 
+        /// <summary>SpanClear and the crossings' box clearance.</summary>
+        private bool SpanInterval(int i, float ri, int j, out float lo, out float hi) =>
+            SpanClear(i, ri, j, out lo, out hi) && (m_XN == 0 || CrossBounds(i, ri, j, ref lo, ref hi));
+
         /// <summary>The far-end rope heights [lo, hi] that keep the span from sample i (rope ri) to sample j clear, in one pass: every
         /// inner sample is a linear bound on rj (floor from below, max height from above). False when the interval is empty.</summary>
-        private bool SpanInterval(int i, float ri, int j, out float lo, out float hi)
+        private bool SpanClear(int i, float ri, int j, out float lo, out float hi)
         {
             lo = float.NegativeInfinity;
             hi = float.PositiveInfinity;
@@ -2823,10 +3063,11 @@ namespace SkiResortMod.Systems
                 lo = math.max(lo, ri + (drop + m_Floor[q] + m_High[q] + floorSag4 * bow - ri) / t);
                 if (capped)
                     hi = math.min(hi, ri + (m_Cap[q] + m_Centre[q] + sag4 * bow - ri) / t);
+                m_SearchWork++;
                 if (lo > hi + Tol)
                     return false;
             }
-            return m_XN == 0 || CrossBounds(i, ri, j, ref lo, ref hi);
+            return true;
         }
 
         // (a) anchors
@@ -2890,18 +3131,20 @@ namespace SkiResortMod.Systems
         private struct StrictSearch : ISearchMode { public bool Soft => false; }
         private struct SoftSearch : ISearchMode { public bool Soft => true; }
 
-        /// <summary>The floor shortfall (meters, 0 when within Tol) of the span (i, ri) -> (j, rj) with the sag phase (a+b) uses.</summary>
-        private float FloorShortfall(int i, float ri, int j, float rj)
+        /// <summary>The floor shortfall (meters, 0 when within Tol) of the span (i, ri) -> (j, rj) with the sag phase (a+b) uses. Past
+        /// <paramref name="enough"/> it stops: the result is then only some number over it.</summary>
+        private float FloorShortfall(int i, float ri, int j, float rj, float enough = float.PositiveInfinity)
         {
             float sa = SpanS(i), d = SpanS(j) - sa;
             if (d <= 0f || m_S[j] <= m_S[i])
                 return 0f;
             float floorSag4 = FloorSag(m_S[j] - m_S[i], 4f * m_C.SagRatio * d);
             float drop = m_C.CarrierDropM, worst = 0f;
-            for (int q = i + 1; q < j; q++)
+            for (int q = i + 1; q < j && !(worst > enough); q++)
             {
                 float t = (m_S[q] - sa) / d;
                 worst = math.max(worst, drop + m_Floor[q] + m_High[q] - (ri + (rj - ri) * t - floorSag4 * t * (1f - t)));
+                m_SearchWork++;
             }
             return worst > Tol ? worst : 0f;
         }
@@ -2940,6 +3183,7 @@ namespace SkiResortMod.Systems
             float floorSag4 = FloorSag(m_S[j] - m_S[i], sag4);
             bool capped = m_C.MaxRopeAboveGroundM > 0f;
             float drop = m_C.CarrierDropM;
+            m_SearchWork += j - i;
             for (int q = i + 1; q < j; q++)
             {
                 float t = (m_S[q] - sa) / d;
@@ -2993,147 +3237,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>MinTowers' search over samples x ladder members from working node a to b: the best end state under
-        /// MinCost.Better(worth). A value cap >= 0 adds the tower count to the state (layer t = towers so far, at most cap). The result is
-        /// exact for the best arrangement with at most cap towers, which the plain search is not (it keeps one state per sample and
-        /// member). The search must visit the working nodes between a and b (ChooseSeedMembers), at any member. m_MinCost / m_Reached hold
-        /// the search the walk back reads (state index t * (m_N + 1) * L + k * L + m).</summary>
-        private bool SearchMin(int a, int b, float worth, int cap, out MinCost end) =>
-            m_Soft ? SearchMin<SoftSearch>(a, b, worth, cap, out end) : SearchMin<StrictSearch>(a, b, worth, cap, out end);
-
-        /// <summary>SearchMin for one mode, a struct type argument so the JIT compiles the strict search without the soft branches
-        /// (planner cost unchanged on every line that has a clear plan).</summary>
-        private bool SearchMin<TMode>(int a, int b, float worth, int cap, out MinCost end) where TMode : struct, ISearchMode
-        {
-            bool soft = default(TMode).Soft;
-            int i = m_K[a], j = m_K[b];
-            float ri = Rope(i, m_M[a]), rj = Rope(j, m_M[b]);
-            float maxSpan = m_C.MaxSpanM + 1e-3f;
-            int L = m_C.Ladder.Length;
-            int layers = cap >= 0 ? cap + 1 : 1, perLayer = (m_N + 1) * L;
-            int states = layers * perLayer;
-            if (m_MinCost.Length < states)
-                m_MinCost = new MinCost[states];
-            if (m_Reached.Length < states)
-                m_Reached = new bool[states];
-            for (int t = 0; t < layers; t++)
-                for (int q = t * perLayer + i * L; q < t * perLayer + (j + 1) * L; q++)
-                    m_Reached[q] = false;
-            int minGap = MinGap();
-            MarkCrests(i, j);
-            bool endReached = false;
-            end = default;
-            for (int t = 0; t < layers; t++)
-            for (int k = i, next = a + 1; k < j; k++)
-            {
-                while (m_K[next] <= k)
-                    next++;
-                int stop = m_K[next];                  // no span passes the next working node
-                bool atNode = m_K[next - 1] == k;      // k is a working node: its span to the next one may be short (as MinTowers' one span)
-                for (int m = 0; m < L; m++)
-                {
-                    MinCost from;
-                    float rk;
-                    int mk = m;
-                    if (k == i)
-                    {
-                        if (m > 0 || t > 0)
-                            break;
-                        from = new MinCost { Parent = -1 };
-                        rk = ri;
-                        mk = m_M[a];
-                    }
-                    else
-                    {
-                        int st = t * perLayer + k * L + m;
-                        if (!m_Reached[st])
-                            continue;
-                        from = m_MinCost[st];
-                        from.Parent = st;
-                        rk = Rope(k, m);
-                    }
-                    // To the segment's end node.
-                    float dEnd = m_S[j] - m_S[k];
-                    float endViol = 0f;
-                    if (k > i && stop == j && (atNode || (j - k >= minGap && !TooNear(k, j))) && dEnd <= maxSpan && SlopeOk(k, mk, j, m_M[b]) &&
-                        (soft ? SoftArrive(k, rk, j, rj, out endViol)
-                                : SpanInterval(k, rk, j, out float lo, out float hi) && rj >= lo - Tol && rj <= hi + Tol))
-                    {
-                        MinCost c = from;
-                        c.Viol += endViol;
-                        c.SumSq += dEnd * dEnd;
-                        if (StationEnd(b))
-                            c.EndRiseM += EndCost(m, dEnd);
-                        if (!endReached || c.Better(end, worth))
-                        {
-                            end = c;
-                            endReached = true;
-                        }
-                    }
-                    // To a tower (k2, m2).
-                    for (int k2 = math.min(k + minGap, stop); k2 <= stop && m_S[k2] - m_S[k] <= maxSpan; k2++)
-                    {
-                        if (k2 == stop && stop < j)
-                        {
-                            if (!atNode && (k2 - k < minGap || TooNear(k, k2)))
-                                continue;
-                        }
-                        else if (k2 > j - minGap || TooNear(k, k2) || TooNear(k2, j) || IsForbidden(k2) || NearStation(k2))
-                            continue;
-                        float lo2, hi2;
-                        if (soft)
-                            SpanBounds(k, rk, k2, out lo2, out hi2);
-                        else if (!SpanInterval(k, rk, k2, out lo2, out hi2))
-                            continue;
-                        float d = m_S[k2] - m_S[k];
-                        for (int m2 = 0; m2 < L; m2++)
-                        {
-                            float r2 = Rope(k2, m2);
-                            float viol = 0f;
-                            if (r2 < lo2 - Tol)
-                            {
-                                if (!soft)
-                                    continue;
-                                viol = FloorShortfall(k, rk, k2, r2);
-                            }
-                            if (r2 > hi2 + Tol)
-                                break;   // ropes ascend with the ladder
-                            if (!soft)
-                            {
-                                if (!MemberAllowed(k2, m2) || !NodeOk(k2, m2) || !SlopeOk(k, mk, k2, m2))
-                                    continue;
-                            }
-                            else
-                            {
-                                if (!MemberAllowed(k2, m2) || !SlopeOk(k, mk, k2, m2) ||
-                                    (m_C.MaxRopeAboveGroundM > 0f && r2 - m_Centre[k2] > m_Cap[k2] + Tol) ||
-                                    (m_XN > 0 && CrossShort(k, rk, k2, r2, out _, out _) > Tol))
-                                    continue;
-                                viol += NodeShortfall(k2, m2);
-                            }
-                            MinCost c = from;
-                            c.Viol += viol;
-                            c.Towers += 1;
-                            if (cap >= 0 && c.Towers > cap)
-                                break;
-                            if (k == i && StationEnd(a))
-                                c.EndRiseM += EndCost(m2, d);
-                            c.Breaks += m_UphillOfCrest[k2] ? 1 : 0;
-                            c.Members += m_C.MemberSteps(m2);
-                            c.SumSq += d * d;
-                            int st2 = (cap >= 0 ? c.Towers : 0) * perLayer + k2 * L + m2;
-                            if (!m_Reached[st2] || c.Better(m_MinCost[st2], worth))
-                            {
-                                m_MinCost[st2] = c;
-                                m_Reached[st2] = true;
-                            }
-                        }
-                    }
-                }
-            }
-            return endReached;
-        }
-
         /// <summary>The members of seeds placed without one. One search runs over the whole line, with every seed a node it must visit. So
         /// a pin is as tall as the line needs, and the towers between pins are the fewest. The old way searched span by span from a pin at
         /// its shortest member. Each span added towers only to rescue that short tower: removing one tower of three gave nine (LP-32).
@@ -3184,20 +3287,22 @@ namespace SkiResortMod.Systems
             if (oneSpan && SlopeOk(i, m_M[a], j, m_M[b]))
                 return 0;
             // The station rule (TowerWorthM) trades towers for shorter station-side towers, but buys at most ONE tower more than the fewest
-            // per line (m_ExtraTowers). The fewest-towers search runs first, then the weighted one. When the weighted best needs more
-            // towers than the budget allows, the search runs again with the tower count in the state (exact under the cap).
+            // per line (m_ExtraTowers). TowersLeft reads the fewest from the weighted search's rows (the soft search ranks the shortfall before
+            // the towers, so there a search of its own does). When the weighted best needs more towers than the budget allows, the search
+            // runs again with the tower count in the state (exact under the cap).
             float worth = StationEnd(a) || StationEnd(b) ? TowerWorth : 0f;
             MinCost end;
             if (worth > 0f)
             {
-                if (!SearchMin(a, b, 0f, -1, out MinCost fewest))
+                MinCost least = default;
+                if (((m_Soft || Exhaustive) && !SearchMin(a, b, 0f, -1, out least)) || !SearchMin(a, b, worth, -1, out end))
                     return oneSpan ? 0 : -1;
-                int cap = fewest.Towers + math.max(0, m_ExtraTowers);
-                if (!SearchMin(a, b, worth, -1, out end))
-                    return -1;
+                int fewest = m_Soft ? least.Towers : TowersLeft<StrictSearch>(a, b), cap = fewest + math.max(0, m_ExtraTowers);
+                if (Exhaustive && fewest != least.Towers)
+                    Faults++;
                 if (end.Towers > cap && !SearchMin(a, b, worth, cap, out end))
                     return -1;
-                m_ExtraTowers -= end.Towers - fewest.Towers;
+                m_ExtraTowers -= end.Towers - fewest;
             }
             else if (!SearchMin(a, b, 0f, -1, out end))
                 return oneSpan ? 0 : -1;
@@ -3261,8 +3366,8 @@ namespace SkiResortMod.Systems
             int added = MinTowers(a, a + 1);
             m_Soft = false;
             m_IgnoreForbidden = false;
-            if (added >= 0)
-                return added;
+            if (added >= 0 || m_Stopped)
+                return math.max(added, 0);
             m_ExtraTowers = extra;
             m_K.InsertRange(a + 1, ks);
             m_M.InsertRange(a + 1, ms);
@@ -3278,22 +3383,28 @@ namespace SkiResortMod.Systems
         /// fifth of a violated 2 km DQ plan. Returns the nodes added.</summary>
         private int FallbackSegment(int a)
         {
+            m_Stopped = (m_StopAtFail && m_XN > 0) || WorkedOut;
+            if (m_Stopped)
+                return 0;
             m_UseSag = false;
-            int anchors = Anchors(a, a + 1);
+            int anchors = Draft ? -1 : Anchors(a, a + 1);
             m_UseSag = true;
             if (anchors >= 0)
             {
                 int added = anchors + InfillAnchors(a, anchors);
                 return SegmentClear(a, a + added + 1) ? added : SoftInsteadOfLegacy(a, added);
             }
+            m_Stopped = WorkedOut;
+            if (m_Stopped)
+                return 0;
             int extra = m_ExtraTowers;
             m_IgnoreForbidden = true;
             m_Soft = true;
             int soft = MinTowers(a, a + 1);
             m_Soft = false;
             m_IgnoreForbidden = false;
-            if (soft >= 0)
-                return soft;
+            if (soft >= 0 || m_Stopped)
+                return math.max(soft, 0);
             m_ExtraTowers = extra;
             m_UseSag = false;
             anchors = Split(a, a + 1, 0);
@@ -3330,22 +3441,24 @@ namespace SkiResortMod.Systems
                 return 0;
             int L = m_C.Ladder.Length;
             int states = (m_N + 1) * L;
-            if (m_Cost.Length < states)
-            {
-                m_Cost = new Cost[states];
-                m_Reached = new bool[states];
-            }
-            for (int q = i * L; q < (j + 1) * L && q < states; q++)
-                m_Reached[q] = false;
+            m_Cost = Room(ref m_B.Cost, states);
+            m_Reached = Room(ref m_B.Reached, states);
+            Array.Clear(m_Reached, i * L, (j + 1 - i) * L);
             int minGap = MinGap();
+            SpanScan z = m_B.Scan;
+            bool[] blocked = m_B.Blocked;
+            for (int k = i; k <= j; k++)
+                blocked[k] = k > j - minGap || NearStation(k) || TooNear(k, j);
             // Anchor spans are capped at 3 x MaxSpanM (phase (b) splits them anyway). This bounds the search to O(samples x cap x span) per
-            // ladder member at the source. SpanInterval removes the far member's factor.
+            // ladder member at the source. The scan along the ground removes the span's factor (SpanScan).
             int maxGap = math.max(minGap, (int)math.floor(3f * m_C.MaxSpanM / m_C.StepM));
             bool endReached = false;
             Cost end = default;
             // Sources in sample order: the start node, then every reached (k, m).
             for (int k = i; k < j; k++)
             {
+                if (WorkedOut)
+                    return -1;
                 for (int m = 0; m < L; m++)
                 {
                     Cost from;
@@ -3379,20 +3492,24 @@ namespace SkiResortMod.Systems
                         }
                     }
                     // To an anchor (k2, m2).
-                    for (int k2 = k + minGap; k2 <= math.min(j - minGap, k + maxGap); k2++)
+                    float sa = SpanS(k);
+                    z.Start(m_N + 1, rk, m_C.SagRatio, m_C.MaxRopeAboveGroundM > 0f);
+                    for (int k2 = k + 1; k2 <= math.min(j - minGap, k + maxGap); k2++)
                     {
-                        if (NearStation(k2) || TooNear(k, k2) || TooNear(k2, j) || !SpanInterval(k, rk, k2, out float lo2, out float hi2))
+                        if (k2 - 1 > k)
+                            z.Push(m_S[k2 - 1] - sa, m_B.Need[k2 - 1], m_B.Cap[k2 - 1]);
+                        m_SearchWork++;
+                        int mask = m_B.Stands[k2];
+                        if (mask == 0 || k2 - k < minGap || blocked[k2] || TooNear(k, k2) || (mask = ClearMask(z, k, rk, k2, mask)) == 0)
                             continue;
+                        if (m_S[k2] > m_B.XNext[k])
+                            mask = CrossMask(k, rk, k2, mask);
                         int infill = InfillTowers(m_S[k2] - m_S[k]);
-                        for (int m2 = 0; m2 < L; m2++)
+                        for (int m2 = 0; mask != 0; m2++, mask >>= 1)
                         {
-                            float r2 = Rope(k2, m2);
-                            if (r2 < lo2 - Tol)
+                            if ((mask & 1) == 0)
                                 continue;
-                            if (r2 > hi2 + Tol)
-                                break;   // ropes ascend with the ladder
-                            if (!MemberAllowed(k2, m2) || !NodeOk(k2, m2))
-                                continue;
+                            m_SearchWork++;
                             Cost c = from;
                             c.Towers += infill + 1;
                             c.Anchors += 1;
@@ -3474,12 +3591,17 @@ namespace SkiResortMod.Systems
             int i = m_K[a], j = m_K[b];
             float ri = Rope(i, m_M[a]), rj = Rope(j, m_M[b]);
             float v = SpanViolation(i, ri, j, rj, out int kWorst, out bool floorType);
-            if (v <= Tol || depth >= MaxDepth)
+            if (v <= Tol || m_Stopped)
                 return 0;
-            if (!BestSplit(i, ri, j, rj, kWorst, out int k, out int m, out int bad, out float sum))
+            int k = -1, m = -1, bad = 2;
+            float sum = v;
+            if (depth >= MaxDepth || !BestSplit(i, ri, j, rj, kWorst, out k, out m, out bad, out sum) || (bad == 2 && sum >= v - Tol))
+            {
+                // No split improves this span: (c) / the report carry the violation. Taller towers (c) make good a little of it. Only a pin's
+                // tower, which stands before the search, can make good this much.
+                m_Stopped |= m_LastResort && m_Unpinned && v > SoftFirst;
                 return 0;
-            if (bad == 2 && sum >= v - Tol)
-                return 0;   // no split improves this span: (c) / the report carry the violation
+            }
 
             LiftPlanNodeFlags flags = floorType ? LiftPlanNodeFlags.Shoulder : LiftPlanNodeFlags.Valley;
             int crest = floorType ? Crest(k, i, j) : -1;
@@ -3556,9 +3678,14 @@ namespace SkiResortMod.Systems
         {
             bestK = -1; bestM = -1; bestBad = 3; bestSum = float.PositiveInfinity;
             int bestDist = int.MaxValue, bestInfill = int.MaxValue;
-            int minGap = MinGap();
+            int minGap = MinGap(), hintL = -1, hintR = -1;
             for (int k = i + minGap; k <= j - minGap; k++)
             {
+                if (WorkedOut)
+                {
+                    m_Stopped = true;
+                    return false;
+                }
                 if (NearStation(k) || TooNear(i, k) || TooNear(k, j))
                     continue;
                 int infill = InfillTowers(m_S[k] - m_S[i]) + InfillTowers(m_S[j] - m_S[k]);
@@ -3566,8 +3693,22 @@ namespace SkiResortMod.Systems
                 {
                     if (!MemberAllowed(k, m) || !NodeOk(k, m))
                         continue;
+                    if (bestBad == 0 && (infill > bestInfill || (infill == bestInfill && (m > bestM || (m == bestM && math.abs(k - kWorst) >= bestDist)))))
+                        break;   // it and every taller member rank lower, clear or not
                     float rk = Rope(k, m);
-                    float vl = SpanViolation(i, ri, k, rk), vr = SpanViolation(k, rk, j, rj);
+                    // A half is judged only until the split must rank lower than the best one: more than that one's sum, or a second half out.
+                    float most = bestBad > 2 ? float.PositiveInfinity : bestBad == 0 ? Tol : bestSum + 0.051f;
+                    float vl = HalfViolation(i, ri, k, rk, most, ref hintL);
+                    if (bestBad < 2 && vl > most)
+                        continue;
+                    float mostR = bestBad > 2 || vl <= Tol ? most : bestBad == 1 || vl > most ? Tol : math.max(most - vl, Tol);
+                    float vr = HalfViolation(k, rk, j, rj, mostR, ref hintR);
+                    if (vr > mostR && (bestBad < 2 || vl > Tol))
+                        continue;
+                    if (vl > most)
+                        vl = SpanViolation(i, ri, k, rk);
+                    if (vr > mostR)
+                        vr = SpanViolation(k, rk, j, rj);
                     int bad = (vl > Tol ? 1 : 0) + (vr > Tol ? 1 : 0);
                     float sum = math.max(vl, 0f) + math.max(vr, 0f);
                     int dist = math.abs(k - kWorst);
