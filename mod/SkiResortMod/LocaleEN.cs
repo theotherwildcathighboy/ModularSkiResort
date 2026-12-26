@@ -3192,7 +3192,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW_FMT[Ride]", "Last ride at {TIME}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[PriceLeft]", "{N} left because of the ticket price" },
                 { "SkiResort.Hub.OVERVIEW_FMT[GuestsLoss]", "{PCT} fewer because of missed grooming" },
-                { "SkiResort.Hub.OVERVIEW_FMT[GuestsSplit]", "{TOURISTS} tourists · {RESIDENTS} residents" },
+                { "SkiResort.Hub.OVERVIEW_FMT[GuestsSplit]", "Tourists {TOURISTS} · residents {RESIDENTS}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[Largest]", "Largest cost: {NAME}, {MONEY}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[Efficiency]", "Efficiency {PCT}. At 100%: {N}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[Trails]", "{OPEN} of {TOTAL} trails count" },

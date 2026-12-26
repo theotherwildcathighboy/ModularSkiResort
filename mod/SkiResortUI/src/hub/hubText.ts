@@ -1925,7 +1925,7 @@ export const HUB_FMT = {
   ovRide: ["SkiResort.Hub.OVERVIEW_FMT[Ride]", "Last ride at {TIME}"],
   ovPriceLeft: ["SkiResort.Hub.OVERVIEW_FMT[PriceLeft]", "{N} left because of the ticket price"],
   ovGuestsLoss: ["SkiResort.Hub.OVERVIEW_FMT[GuestsLoss]", "{PCT} fewer because of missed grooming"],
-  ovGuestsSplit: ["SkiResort.Hub.OVERVIEW_FMT[GuestsSplit]", "{TOURISTS} tourists · {RESIDENTS} residents"],
+  ovGuestsSplit: ["SkiResort.Hub.OVERVIEW_FMT[GuestsSplit]", "Tourists {TOURISTS} · residents {RESIDENTS}"],
   ovLargest: ["SkiResort.Hub.OVERVIEW_FMT[Largest]", "Largest cost: {NAME}, {MONEY}"],
   ovWhyEfficiency: ["SkiResort.Hub.OVERVIEW_FMT[Efficiency]", "Efficiency {PCT}. At 100%: {N}"],
   ovWhyTrails: ["SkiResort.Hub.OVERVIEW_FMT[Trails]", "{OPEN} of {TOTAL} trails count"],
