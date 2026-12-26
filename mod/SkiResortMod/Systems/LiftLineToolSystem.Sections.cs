@@ -96,6 +96,7 @@ namespace SkiResortMod.Systems
         {
             m_HoverSection = -1;
             m_HoverBySheet = false;
+            m_LitSection = Entity.Null;
         }
 
         /// <summary>Every lift-line edge's rope lanes as polylines (LiftRopePick.AddRope), rebuilt when the census rebuilt (a line drawn, a
@@ -220,7 +221,7 @@ namespace SkiResortMod.Systems
             {
                 for (int i = 0; i < m_RopeSections.Count; i++)
                 {
-                    if (m_RopeSections[i].Edge != sheetEdge || !m_RopeSectionOn[i])
+                    if (m_RopeSections[i].Edge != sheetEdge || !m_RopeSectionOn[i] || LiftRopePick.MissM(m_RopePoints, m_Ropes, i, line.a, line.b) > LiftRopePick.MaxTolM)
                         continue;
                     m_HoverSection = i;
                     m_HoverBySheet = true;
@@ -338,11 +339,32 @@ namespace SkiResortMod.Systems
             ecb.AddComponent(e, course);
         }
 
-        /// <summary>A click on a hovered section: delete it when its preview stands, else wait for the preview (DeleteWaitFrames).</summary>
+        /// <summary>The section the player has seen highlighted, and since when (unscaled time).</summary>
+        private Entity m_LitSection;
+        private float m_LitAt;
+
+        /// <summary>Once per frame after the pick: a section that is new under the cursor starts its time (LiftRopePick.HoldS).</summary>
+        private void TrackLitSection()
+        {
+            Entity lit = SectionHovered ? m_RopeSections[m_HoverSection].Edge : Entity.Null;
+            if (lit == m_LitSection)
+                return;
+            m_LitSection = lit;
+            m_LitAt = UnityEngine.Time.unscaledTime;
+        }
+
+        /// <summary>A click on a hovered section: delete it when its preview stands, else wait for the preview (DeleteWaitFrames). A click on a
+        /// section that was not highlighted yet does nothing at all: the player may have meant the ground.</summary>
         private void ClickSection()
         {
             if (!SectionHovered)
                 return;
+            float litS = UnityEngine.Time.unscaledTime - m_LitAt;
+            if (!LiftRopePick.Removes(litS))
+            {
+                Mod.Log.Info($"LiftLine [section] click {litS:F2} s after {SkiLog.Ent(m_LitSection)} was highlighted: too soon, nothing removed and nothing placed");
+                return;
+            }
             m_DelPending = m_RopeSections[m_HoverSection].Edge;
             m_DelPendingFrame = m_Frame;
         }

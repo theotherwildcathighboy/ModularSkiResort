@@ -1,7 +1,7 @@
 // The line to the cursor. After the first end is picked, the second end follows the mouse with the real plan: towers, rope, length, rise,
-// price, riders per hour and what is wrong, before the second click. The plan is the one a click there gives (OpenLine), so nothing
-// changes at the click. LiftLivePace says when it is planned again. The two stations stand as the game's own preview all the time, and
-// where the mouse rests the whole lift does.
+// price, riders per hour and what is wrong, before the second click. Where the mouse rests, the plan is the one a click there gives
+// (OpenLine), so nothing changes at the click. While it travels, the plan is a draft on coarser ground (LiftLineEdit.Draft). LiftLivePace
+// says when it is planned again. The two stations stand as the game's own preview all the time, and at rest the whole lift does.
 // A mouse over the hub keeps the last plan, so the card there keeps its numbers. A live plan writes no log line.
 
 using Unity.Entities;
@@ -12,11 +12,13 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftLineToolSystem
     {
         private bool m_LivePlan;        // m_Edit is the line to the cursor (PickTop), not a picked line
+        private bool m_LiveDraft;       // that plan is a draft (LiftLivePace.DraftNow)
         private float3 m_LiveCursor;    // the cursor's end, and when it last moved
         private float m_LiveStillAt, m_LivePlannedAt, m_LivePlanS;
+        private float m_DraftS, m_ExactS, m_ExactAt = float.NegativeInfinity;   // each kind keeps its own pace, so a slow exact plan does not hold up the next draft
         // What the line to the cursor cost, for one log line per drawn line (LogLive).
         private int m_LiveCount, m_LivePreviews;
-        private float m_LiveSumS, m_LiveWorstS, m_LiveWorstM, m_LiveWorstPreviewS;
+        private float m_LiveSumS, m_LiveWorstS, m_LiveWorstM, m_LiveWorstPreviewS, m_LiveWorstRestS;
 
         private void UpdateLive()
         {
@@ -35,10 +37,14 @@ namespace SkiResortMod.Systems
             float still = StillS(at);
             bool same = m_LivePlan && end.Kind == m_Top.Kind && end.Node == m_Top.Node;
             float moved = same ? math.distance(at.xz, EndPos(m_Top).xz) : float.PositiveInfinity;
-            if (LiftLivePace.PlanNow(moved, now - m_LivePlannedAt, m_LivePlanS, still))
+            bool draft = LiftLivePace.DraftNow(still);
+            if (LiftLivePace.PlanNow(moved, now - (draft ? m_LivePlannedAt : m_ExactAt), draft ? m_DraftS : m_ExactS, still, m_LivePlan && m_LiveDraft))
             {
                 DropLive();
+                m_LiveDraft = draft;
                 m_LivePlannedAt = now;
+                if (!draft)
+                    m_ExactAt = now;
                 string refusal = SecondEndRefusal(end, out _);
                 m_LandStanding = refusal == "OUTSIDE_LAND";
                 if (refusal != null)
@@ -49,7 +55,16 @@ namespace SkiResortMod.Systems
                 m_LivePlanS = (float)sw.Elapsed.TotalSeconds;
                 m_LiveCount++;
                 m_LiveSumS += m_LivePlanS;
-                if (m_LivePlanS > m_LiveWorstS)
+                if (draft)
+                {
+                    m_DraftS = m_LivePlanS;
+                }
+                else
+                {
+                    m_ExactS = m_LivePlanS;
+                    m_LiveWorstRestS = math.max(m_LiveWorstRestS, m_LivePlanS);
+                }
+                if (draft && m_LivePlanS > m_LiveWorstS)
                 {
                     m_LiveWorstS = m_LivePlanS;
                     m_LiveWorstM = m_Edit?.LengthM ?? 0f;
@@ -63,7 +78,7 @@ namespace SkiResortMod.Systems
             {
                 Follow(end);
             }
-            else if (m_LivePlan && !m_Ghost && LiftLivePace.PreviewNow(moved, still))
+            else if (m_LivePlan && !m_LiveDraft && !m_Ghost && LiftLivePace.PreviewNow(moved, still))
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 ClearGhost(null);
@@ -78,14 +93,14 @@ namespace SkiResortMod.Systems
         {
             if (m_LiveCount > 0)
                 Mod.Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "LiftLine [cost]: {0} line to the cursor: {1} plan(s), worst {2:F1} ms at {3:F0} m, mean {4:F1} ms, last {5:F1} ms; {6} preview(s), worst {7:F1} ms; " +
+                    "LiftLine [cost]: {0} line to the cursor: {1} plan(s), worst moving {2:F1} ms at {3:F0} m, worst at rest {12:F1} ms, mean {4:F1} ms, last {5:F1} ms; {6} preview(s), worst {7:F1} ms; " +
                     "{8} station preview(s), worst {9:F1} ms; mean frame with a new one {10:F1} ms, without {11:F1} ms",
                     m_Type?.Id ?? "?", m_LiveCount, m_LiveWorstS * 1000f, m_LiveWorstM, m_LiveSumS / m_LiveCount * 1000f, m_LivePlanS * 1000f, m_LivePreviews,
                     m_LiveWorstPreviewS * 1000f, m_ShownFrames, m_ShownWorstS * 1000f, m_ShownSumS / math.max(1, m_ShownFrames) * 1000f,
-                    m_CalmSumS / math.max(1, m_CalmFrames) * 1000f));
+                    m_CalmSumS / math.max(1, m_CalmFrames) * 1000f, m_LiveWorstRestS * 1000f));
             m_LiveCount = m_LivePreviews = m_ShownFrames = m_CalmFrames = 0;
             m_ShownWorstS = m_ShownSumS = m_CalmSumS = 0f;
-            m_LiveSumS = m_LiveWorstS = m_LiveWorstM = m_LiveWorstPreviewS = 0f;
+            m_LiveSumS = m_LiveWorstS = m_LiveWorstM = m_LiveWorstPreviewS = m_LiveWorstRestS = 0f;
         }
 
         /// <summary>The end a click here would pick, without a word and without touching the station. False = nothing to pick.</summary>

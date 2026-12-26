@@ -238,7 +238,8 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>When the line to the cursor is planned again: at once for a new line, after a move of MoveM while the mouse travels, and once
-    /// more where it rests. A slow plan (a long line) waits longer, so planning takes at most one part in PlanShare of the time.</summary>
+    /// more where it rests. A slow plan (a long line) waits longer, so planning takes at most one part in PlanShare of the time. While the mouse
+    /// travels the plan is a draft (LiftLineEdit.Draft): the exact one follows at rest.</summary>
     public static class LiftLivePace
     {
         public const float MoveM = 4f;
@@ -258,12 +259,16 @@ namespace SkiResortMod.Systems
         /// <param name="sincePlanS">Since the last plan.</param>
         /// <param name="lastPlanS">How long the last plan took.</param>
         /// <param name="stillS">Since the cursor's end last moved.</param>
-        public static bool PlanNow(float movedM, float sincePlanS, float lastPlanS, float stillS)
+        /// <param name="draft">The last plan was a draft, so the cursor's rest asks for the exact one, moved or not.</param>
+        public static bool PlanNow(float movedM, float sincePlanS, float lastPlanS, float stillS, bool draft = false)
         {
-            if (!(movedM > RestMoveM) || sincePlanS < GapS(lastPlanS))
+            if (!(movedM > RestMoveM || (draft && movedM >= 0f)) || sincePlanS < GapS(lastPlanS))
                 return false;
             return movedM > MoveM || stillS >= RestS;
         }
+
+        /// <summary>The plan made now is a draft: the cursor still travels.</summary>
+        public static bool DraftNow(float stillS) => !(stillS >= RestS);
 
         public static bool FollowNow(float movedM, float sinceShownS) => movedM > RestMoveM && sinceShownS >= FollowS;
 

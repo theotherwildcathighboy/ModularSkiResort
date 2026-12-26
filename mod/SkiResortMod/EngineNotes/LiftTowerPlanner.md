@@ -177,7 +177,7 @@ from the height cascade and differ a little between sessions, so the same line p
   - Result: the least summed shortfall, then the fewest towers, as usual.
   - Nothing found: the legacy nodes go back.
   - `Fit`'s free plan goes through `Plan`, so its count on such a line follows (no scatter count).
-- **Cost.** `SearchMin<TMode>` takes the mode as a struct type argument, so the strict search the JIT compiles has no soft branches.
+- **Cost** (the times here and under Order are from before the rows, see "What a plan costs"). `SearchMin<TMode>` takes the mode as a struct type argument, so the strict search the JIT compiles has no soft branches.
   Warm, full-opt (.NET 8, tiered compilation off): DQ 1.2 km 17.0 vs 16.9 ms, DQ 2 km 28.0-28.5 vs 27.6-27.8 ms, the same as before.
   With .NET's default tiered PGO, LiftBatch's single-run numbers swing about 10 % either way (not a cost of the change). A soft segment costs more than the legacy split. On 877 random noisy lines that reach it, it takes 9.8 ms on average (max 76) vs 3.9 ms. Lines with
   a clear plan never run it and plan bit-identically.
@@ -290,21 +290,63 @@ docs/research/planner-direction-2026-11-04.md.
   - `SpanViolation` counts the shortfall (as a floor violation, so phase (c) raises the nearer end).
   - The soft search keeps it hard.
   - No tower in `CrossBandM` (both half widths + 2 m over sin). This is folded into `NearStation`, and NoClearance does not lift it.
-- `Plan`:
-  - Refusals known before planning drop out (`CrossRefusalBeforePlan`):
+- `Plan` (`PlanCrossed`):
+  - Refusals known before planning (`CrossRefusalBeforePlan`):
     - Under `CrossMinAngleDeg` 15 = Shallow.
     - Within StationClearM of a drawn station end or of a crossed station node = Station.
     - Closer to a crossed tower than eC + its head half width + 3 m = Tower.
-  - All others go OVER. Then each, one at a time, goes UNDER where `UnderRoom` >= 0, and stays UNDER when `CrossBetter` (fewer refused,
-    Clear, fewer towers, fewer ladder steps).
-  - A crossing still short is refused (Clearance), and the line is replanned without it. So the preview is the line as it would stand (not
-    the soft search's row of tallest towers). The same happens when the crossings are met only by a plan that is not Clear while the line
-    without them is.
+  - A line with one of them is refused, whatever its towers. It gets one plan, without its crossings.
+  - `CrossPossible` then asks for each side: is there a span between two tower places that clears the crossing? It heeds only the span
+    limit, the ladder and the crossing's tower-free zone. So its "no" is certain. A crossing with two such answers is refused, as above.
+  - All others go OVER, or UNDER at once where OVER is impossible. Then each, one at a time, goes UNDER where `UnderRoom` >= 0. It stays
+    UNDER when `CrossBetter` (fewer refused, Clear, fewer towers, fewer ladder steps).
+  - When no side has clear towers, all crossings that have both sides go UNDER together. Several lines pass only that way.
+  - When that fails too, the last resort (`m_LastResort`) runs what comes after the exact searches: `Anchors`, the soft search, `Split`. It
+    has towers for about one crossed line in 400, all fixed-grip. `MostWork` ends it.
+  - A line without towers after all that is refused (Clearance) and shown without its crossings (`Refused`). So the preview is the line as it
+    would stand (not the soft search's row of tallest towers).
+  - A T-bar that is out of its band without the crossings is refused at once. It cannot be built with them either.
   - `BuildCrossings` judges the built nodes (heads, floats). A pin in the band = OwnTower.
 - Reach (LiftBatch CX-1): the over side has a window between the crossed curve + ~15 m and the 30 m rope cap. So an over-crossing
   works where the crossed curve sits within a few meters of the ground (valley floors, sagging spans). A crossed curve 6+ m up on flat
   ground is refused. Flatter angles widen the footprints: at 35-60 deg a crossed slope of 0.15 often tips a case into a refusal.
 - Unverified in game: the sag and footprint model (the CX oracle checks the planner against the same model, not against the engine).
+
+## What a plan costs
+Field case: a 3,660 m gondola over five lifts took 3.5 s per plan while the mouse moved. A 1,154 m T-bar took 0.27 s.
+- **Cause.** Not one slow step, but the tower search itself, many times over.
+  - A plan judged each span sample by sample, in two or three searches. A T-bar line that needed more towers than the station rule allows ran
+    one more search with a layer per tower count.
+  - Each crossing with room under it added a whole plan. A line that was already refused went through all of them.
+  - A crossing that no towers clear ran three strict searches, `Anchors` and the soft search, for each of these plans.
+- **Rows (`LiftTowerPlanner.Rows.cs`).** The spans that leave one tower are judged once and kept (`RowTable`). Every search of the plan reads
+  the same row.
+  - `SpanScan` goes along the ground from the tower. It keeps two convex hulls: the points that ask for a high rope and the points that cap it.
+    So the lowest and the highest rope at the far tower come without another walk along the span.
+  - The hulls give a safe bound, not the exact one. A rope inside the rounding error goes to the exact judge (`ExactMask`). So the rows are
+    the same as before, bit by bit (LiftBatch PW-1).
+  - The row ends where no later sample can have a clear span (`Closed`).
+- **Search (`LiftTowerPlanner.Search.cs`).** `TowersLeft` counts the fewest towers from each place to the end. The search with a layer per
+  tower count skips each state that cannot reach the end in time.
+  - The soft search first asks whether there is a way at all. Then it raises its shortfall limit from 0.5 m until the best way lies inside.
+- **Draft (`Planner.Draft`, `LiftLineEdit.Draft`).** While the mouse moves, the planner reads the ground at double steps and skips the last
+  resort. Of 290 drafts, 289 have the exact plan's verdict and none is more than one tower off (PW-4).
+- **Counted work (`LiftTowerPlan.SearchWork`).** Judged spans, samples and arrivals. The same line always counts the same, on every PC. The
+  tests hold this number and not the time (PW-2, PW-3). The tool's plan line in the log has it.
+- **Worst time per plan on the test PC**, 40 mountains, each length with 0, 1, 2 and 5 crossings. The game takes three to five times as long
+  (an estimate).
+
+  | Line | before | at rest | moving |
+  |---|---|---|---|
+  | T-bar 1,164 m | 153 ms | 17 ms | 5 ms |
+  | Fixed-grip 2,910 m | 376 ms | 20 ms | 2 ms |
+  | Detachable 3,395 m | 1,197 ms | 36 ms | 6 ms |
+  | Gondola 5,820 m | 1,525 ms | 33 ms | 3 ms |
+  | Tram 5,820 m | 182 ms | 15 ms | 4 ms |
+
+- **Two lines that the planner no longer lets through** (of 2,600 in the comparison with the planner before):
+  - A T-bar with a 150 m span over a wide crossing. The limit is 50 m.
+  - A gondola 3 m short of a lift it crosses. The plan had dropped the crossing without a refusal, because a tower stood in its zone.
 
 ## Station ends, the station-side rule and the edge slope (2026-10-26 lift pass)
 Report: docs/research/lifts/lift-pass-2026-10-26.md. Tests: LiftBatch LP-26..LP-30 (LP-30: the review fixes,

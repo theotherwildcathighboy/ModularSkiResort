@@ -86,18 +86,21 @@ The "generate, edit, build" pattern. `LiftLineEdit` holds the model. The input r
   one click removed a tower AND dropped the line.
 
 ## Line to the cursor (`LiftLineToolSystem.Live.cs`)
-After the first end is picked, the second end follows the mouse with the real plan (`UpdateLive`, state PickTop). It is the plan that a
-click at that spot opens (`OpenLine`), so nothing changes at the click.
+After the first end is picked, the second end follows the mouse with the real plan (`UpdateLive`, state PickTop). Where the mouse rests, it
+is the plan that a click at that spot opens (`OpenLine`), so nothing changes at the click.
 - `LiftLivePace` (pure, LiftBatch LA-5 and LA-6) decides when the tool plans again: after 4 m of travel, and once more where the mouse
   rests. A plan never takes more than one part in eight of the time, so a long line plans less often.
+- While the mouse travels, the plan is a draft (`LiftLineEdit.Draft`, LiftTowerPlanner.md "What a plan costs"). A draft may be one tower off.
+  After 0.15 s of rest the exact plan replaces it. A click always makes its own exact plan.
+- Drafts and exact plans each keep their own pace. With one pace, an exact plan of 150 ms held up the next draft for 1.2 s.
 - While the mouse moves, the two stations stand as the game's own preview (`ShowStations`), made anew with each plan. Between two
   plans they follow the cursor on their own (`Follow`), at most 20 times per second. The tool's overlay draws the towers and the rope.
-  After 0.35 s of rest the preview of the whole lift replaces both. The game shows its own price at the cursor in both cases, and the
+  After 0.35 s of rest the preview of the whole lift replaces both. It never shows a draft. The game shows its own price at the cursor in both cases, and the
   tooltip leaves its estimate out.
 - `TryFacts` gives rise, riders per hour and price to the tooltip and to the hub's card. The price is an estimate
   (`LiftActRules.Cost`): line, plus the stations that the open ends still need. It leaves out the tower heights, which the game's price has.
 - A mouse over the hub keeps the last plan. A plan to the cursor writes no log line (`PlanLog`).
-  When it is clicked or dropped, `LiftLine [cost]` gives the number of plans and the worst, mean and last time (`LogLive`).
+  When it is clicked or dropped, `LiftLine [cost]` gives the number of plans and the mean and last time (`LogLive`). It gives the worst time while the mouse moved and at rest.
 
 ## The first station (`LiftLineToolSystem.Start.cs`)
 The player sees a station from the start. `UpdateStart` runs in both pick steps, in the frames without a line to the cursor.
@@ -346,10 +349,12 @@ aims at what the player sees and removes the section under the cursor:
   and HV or LV UtilityLaneData. It takes the Curve of each (the hanging curve, LaneSystem.cs:4128-4138) as a polyline (`LiftRopePick.AddRope`,
   10 m steps, 8 to 64 segments). The tool rebuilds the cache when the census rebuilt, and at least every 120 frames while picking. It never
   rebuilds per frame.
-- Pick (`LiftRopePick.Pick`, pure, LiftBatch RP-1..RP-9):
+- Pick (`LiftRopePick.Pick`, pure, LiftBatch RP-1..RP-10):
   - The cursor line is the tool raycast's own (`ToolRaycastSystem.CalculateRaycastLine`, ToolRaycastSystem.cs:69-78).
   - Per rope, the tool takes the closest polyline point. The point counts when both of these are true: it is within max(1 m, camera distance x tan(fov / 2) x 0.025), and it is not behind the
     terrain hit. The tolerance is about 13 px at 1080p (vanilla lanes use 1 %, RaycastJobs.cs:793, :813-816).
+  - The tolerance is never more than 12 m (`MaxTolM`). From 3.7 km away the screen share alone is 53 m. A click for a new lift 29 m beside a
+    rope removed a section.
   - Best miss / tolerance wins. Within 0.15 of that value, the rope nearer the camera wins.
   - Boxes cull first: 20 of 8000 segments tested, about 0.1 ms (RP-9).
   - The type filter is WantType (a hub tile limits it to that type).
@@ -358,7 +363,9 @@ aims at what the player sees and removes the section under the cursor:
   - TypeMask.Net, OnGround | Overground as the bulldozer (BulldozeToolSystem.cs:1460-1469).
   - Layer PowerlineHigh, matched by ConnectLayers (RaycastJobs.cs:562-563).
   - A node hit on an edge's end goes to that edge (BulldozeToolSystem.cs:1656-1658).
-  - It only names a section the rope cache holds.
+  - It only names a section the rope cache holds, and only when the cursor ray passes its ropes within 12 m (`LiftRopePick.MissM`).
+- Click: the section goes only when it was highlighted for 0.25 s before the button went down (`HoldS`, `TrackLitSection`). A click before
+  that removes nothing and places nothing. The log then has a `click ... too soon` line.
 - Priority: a loose end, or a station that can still take a line, keeps its click (the redraw starts there). A station that already has its
   line yields to the rope.
 - Delete: the tool writes the definition that BulldozeToolSystem.AddEntity writes for an unowned edge (BulldozeToolSystem.cs:731-780).
