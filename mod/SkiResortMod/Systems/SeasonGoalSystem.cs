@@ -200,13 +200,15 @@ namespace SkiResortMod.Systems
 
         // ---- What the area is known for (SpecialtyRules), not saved
 
-        private readonly Dictionary<Entity, int> m_Specialties = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, SpecialtyRules.Known> m_Specialties = new Dictionary<Entity, SpecialtyRules.Known>();
 
         private void KnownFor(Entity sign, int mask)
         {
-            if (m_Specialties.TryGetValue(sign, out int old) && old == mask)
+            m_Specialties.TryGetValue(sign, out SpecialtyRules.Known known);
+            bool turned = SpecialtyRules.Hold(ref known, mask, m_Simulation.frameIndex);
+            m_Specialties[sign] = known;
+            if (!turned)
                 return;
-            m_Specialties[sign] = mask;
             Mod.Log.Info($"Goals [known] ski area {SkiLog.Ent(sign)} is known for: {(mask == 0 ? "nothing yet" : string.Join(", ", Names(mask)))}");
         }
 
@@ -218,7 +220,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The area's specialties as bits, 0 before its first check after a load.</summary>
-        internal int SpecialtiesOf(Entity sign) => m_Specialties.TryGetValue(sign, out int mask) ? mask : 0;
+        internal int SpecialtiesOf(Entity sign) => m_Specialties.TryGetValue(sign, out SpecialtyRules.Known known) ? known.Mask : 0;
 
         // ---- The reward
 

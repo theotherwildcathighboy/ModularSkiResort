@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
             public readonly List<LodgeInfo> InactiveInfo = new List<LodgeInfo>(2);
             // The pre-season pass sale's view of the area: the score as if fully open (every run open, every installed lodge and the school
             // active, full efficiency). Never written to a lodge, never shown as the attraction.
-            public SkiResortScore.Result PresaleResult;
+            public SkiResortScore.Result PresaleResult, BuiltResult;
             // What the as-if-open score needs beside the live lists: whether a run is served and patrolled with every lift powered and every
             // hut open (per run), the lodges with their summit share on powered lifts, and the closed huts.
             public readonly List<bool> ServedFull = new List<bool>(16), PatrolledFull = new List<bool>(16);
@@ -195,7 +195,7 @@ namespace SkiResortMod.Systems
                 Lodges.Clear();
                 InactiveLodges.Clear();
                 InactiveInfo.Clear();
-                PresaleResult = default;
+                PresaleResult = BuiltResult = default;
                 PresaleTolerance = 0;
                 ServedFull.Clear();
                 ServedBuilt.Clear();
@@ -655,6 +655,7 @@ namespace SkiResortMod.Systems
             public SkiResortScore.Result Result;
             public bool WriteHeld;  // the first write after a load still waits for run ratings
             public SkiResortScore.Result PresaleResult;  // the score as if fully open (ComputePresale), for the pre-season pass sale
+            public SkiResortScore.Result BuiltResult;    // the same with the lifts that the player keeps closed: what stands (stars, goals, known for)
             public int PresaleTolerance;    // the best price tolerance of its lodges near the runs, open or closed (PresaleToleranceOf)
             public int HoldTicks;           // ticks held so far (0 once written)
             public int EfficiencyPct;       // the sign's live efficiency, round(100 × raw): the problem row reads this
@@ -691,6 +692,7 @@ namespace SkiResortMod.Systems
                 Result = slot.Result,
                 WriteHeld = slot.Held,
                 PresaleResult = slot.PresaleResult,
+                BuiltResult = slot.BuiltResult,
                 PresaleTolerance = slot.PresaleTolerance,
                 HoldTicks = slot.Held && m_AreaStates.TryGetValue(slot.Sign, out AreaState state) ? state.HoldTicks : 0,
                 EfficiencyPct = slot.EfficiencyPct,
@@ -2951,7 +2953,8 @@ namespace SkiResortMod.Systems
                     Calendar = calendar,   // a closed resort's lodge base by the season (spring, summer, autumn)
                 };
                 slot.Result = SkiResortScore.Compute(input, slot.Runs, slot.Lifts, slot.Parts);
-                slot.PresaleResult = ComputePresale(slot, settings);
+                slot.PresaleResult = ComputePresale(slot, settings, slot.ServedFull, false);
+                slot.BuiltResult = slot.PresaleResult.LiftsClosedForDay > 0 ? ComputePresale(slot, settings, slot.ServedBuilt, true) : slot.PresaleResult;
                 slot.PresaleTolerance = PresaleToleranceOf(slot);
 
                 // The first write of this load waits for ratings and snow, at most 1,024 ticks.
@@ -3073,7 +3076,7 @@ namespace SkiResortMod.Systems
         /// <summary>The calendar season as the poll's hash mixes it: a season that turns recomputes (a closed resort's lodge base).</summary>
         private uint CalendarSignature() => (uint)CalendarNow();
 
-        private SkiResortScore.Result ComputePresale(AreaSlot slot, SkiResortScore.ScoreSettings settings)
+        private SkiResortScore.Result ComputePresale(AreaSlot slot, SkiResortScore.ScoreSettings settings, List<bool> served, bool built)
         {
             m_PresaleLodges.Clear();
             m_PresaleLodges.AddRange(slot.LodgesFull);
@@ -3091,10 +3094,10 @@ namespace SkiResortMod.Systems
             };
             m_PresaleRuns.Clear();
             for (int i = 0; i < slot.Runs.Count; i++)
-                m_PresaleRuns.Add(SkiResortScore.AsIfOpen(slot.Runs[i], i < slot.ServedFull.Count && slot.ServedFull[i], i < slot.PatrolledFull.Count && slot.PatrolledFull[i]));
+                m_PresaleRuns.Add(SkiResortScore.AsIfOpen(slot.Runs[i], i < served.Count && served[i], i < slot.PatrolledFull.Count && slot.PatrolledFull[i]));
             m_PresaleLifts.Clear();
             for (int i = 0; i < slot.Lifts.Count; i++)
-                m_PresaleLifts.Add(SkiResortScore.AsIfOpen(slot.Lifts[i]));
+                m_PresaleLifts.Add(built ? SkiResortScore.AsBuilt(slot.Lifts[i]) : SkiResortScore.AsIfOpen(slot.Lifts[i]));
             return SkiResortScore.Compute(input, m_PresaleRuns, m_PresaleLifts, null);
         }
 

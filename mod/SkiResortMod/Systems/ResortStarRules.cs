@@ -142,6 +142,23 @@ namespace SkiResortMod.Systems
         /// <summary>A trail counts when a lift can serve it, it is no cat track and not flat (its value with everything open is above 0), and it has the length.</summary>
         public static bool TrailCounts(bool catTrack, double valueWhenOpen, float lengthM) => !catTrack && valueWhenOpen > 0.0 && lengthM >= CountFromM;
 
+        /// <summary>One trail that a lift can serve, no cat track, into what stands in the area. It has no open state to look at, on purpose.
+        /// <paramref name="band"/>: the catalog's, below 0 = not rated.</summary>
+        public static void AddTrail(ref GoalFacts f, int band, float lengthM, bool groomed, bool guns, bool lights, bool park)
+        {
+            int color = band < 0 ? 0 : SkiResortScore.VarietyBitOf((byte)band);
+            f.Green += color == SkiResortScore.VarietyGreen ? 1 : 0;
+            f.Blue += color == SkiResortScore.VarietyBlue ? 1 : 0;
+            f.Black += color == SkiResortScore.VarietyBlack ? 1 : 0;
+            f.Trails += TrailCounts(false, color != 0 ? 1.0 : 0.0, lengthM) ? 1 : 0;
+            if (!groomed)
+                return;
+            f.WithGuns += guns ? 1 : 0;
+            f.NoGuns += guns ? 0 : 1;
+            f.Lit += lights ? 1 : 0;
+            f.Parks += park ? 1 : 0;
+        }
+
         /// <summary>What the area offers beyond trails, lifts and lodges. Night skiing counts once, by its trails or by its name.</summary>
         public static int Extras(in StarFacts f)
         {

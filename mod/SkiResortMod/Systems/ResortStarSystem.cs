@@ -327,18 +327,18 @@ namespace SkiResortMod.Systems
             Revision++;
         }
 
-        /// <summary>What stands in the area, open or closed: a season, a night, a lift without power and one the player closed change nothing. False while the
-        /// area has no score.</summary>
+        /// <summary>What stands in the area, open or closed: a season, a night, avalanche danger, control work, debris, no snow, no power and a Close by the
+        /// player change nothing. False while the area has no score.</summary>
         // One walk over the catalog's rows, a few hundred at most, at a check and at a hub push.
         internal bool Stock(Entity sign, out GoalFacts f)
         {
             f = default;
             if (!m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) || v.WriteHeld)
                 return false;
-            f.School = v.PresaleResult.SchoolActive;
-            f.Lodges = v.PresaleResult.ActiveLodges;
-            f.VerticalM = v.PresaleResult.VerticalM;
-            f.Attraction = v.PresaleResult.Attraction;
+            f.School = v.BuiltResult.SchoolActive;
+            f.Lodges = v.BuiltResult.ActiveLodges;
+            f.VerticalM = v.BuiltResult.VerticalM;
+            f.Attraction = v.BuiltResult.Attraction;
             f.Pump = m_Operations.HasPumpHouse(sign);
             f.Patrols = m_Attractiveness.PatrolsBuilt(sign);
             m_Attractiveness.CopyLiftViews(m_LiftViews);
@@ -368,18 +368,8 @@ namespace SkiResortMod.Systems
                     }
                     if (!served && (scored || net == Entity.Null || !m_ServedNets.Contains(net)))
                         continue;
-                    int color = row.Band < 0 ? 0 : SkiResortScore.VarietyBitOf((byte)row.Band);
-                    f.Green += color == SkiResortScore.VarietyGreen ? 1 : 0;
-                    f.Blue += color == SkiResortScore.VarietyBlue ? 1 : 0;
-                    f.Black += color == SkiResortScore.VarietyBlack ? 1 : 0;
-                    f.Trails += ResortStarRules.TrailCounts(false, color != 0 ? 1.0 : 0.0, row.LengthM) ? 1 : 0;
-                    if (trail.m_Kind != TrailRules.TrailGroomed)
-                        continue;
-                    bool guns = (trail.m_Flags & TrailRules.FlagSnowmaking) != 0;
-                    f.WithGuns += guns ? 1 : 0;
-                    f.NoGuns += guns ? 0 : 1;
-                    f.Lit += (trail.m_Flags & TrailRules.FlagLights) != 0 ? 1 : 0;
-                    f.Parks += (trail.m_Flags & TrailRules.FlagPark) != 0 ? 1 : 0;
+                    ResortStarRules.AddTrail(ref f, row.Band, row.LengthM, trail.m_Kind == TrailRules.TrailGroomed, (trail.m_Flags & TrailRules.FlagSnowmaking) != 0,
+                                             (trail.m_Flags & TrailRules.FlagLights) != 0, (trail.m_Flags & TrailRules.FlagPark) != 0);
                 }
             return true;
         }
