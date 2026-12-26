@@ -330,7 +330,7 @@ namespace TrailBatch
                 "a slide of the map is drawn with other sides than it hits with");
             Check(hour.Contains("MapSlideRules.Cover(h, ref s, line, m_Rows);") && test.Contains("MapSlideRules.Cover(map.Ground(), ref s, line, m_Rows);") && warn.Contains("foreach (MapSlideHit h in m_Hits)"), "AV-SW5",
                 "the sizes that are asked, or the people that are warned, go by another width");
-            Check(jobs.Contains("AvalancheAreaRules.Arrives(ref rows, z, SlideWidthRules.Toe(ref rows, z), c0") && jobs.Contains("AvalancheAreaRules.Arrives(ref rows, z, toe, p.xz)") && jobs.Contains("Hit.Add(e);") &&
+            Check(jobs.Contains("AvalancheAreaRules.Arrives(ref rows, z, SlideWidthRules.Toe(ref rows, z), c0") && jobs.Contains("return AvalancheAreaRules.Arrives(ref pts, ref rows, z, ref edge, b.a.xz, b.b.xz, b.c.xz, b.d.xz);") && jobs.Contains("Hit.Add(e);") &&
                   host.Contains("HalfWidthM = v.HalfM,"), "AV-SW5", "a building, a road or the debris goes by a corridor again");
 
             // AV-SW6

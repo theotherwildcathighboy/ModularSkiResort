@@ -439,10 +439,10 @@ namespace ResortBatch
             Check(differ == 0 && hits > 1000 && spared > 1000, "AV-D18", $"the map and the slide disagree on {differ} of 20,000 raised edges ({hits} hit, {spared} spared)");
             // source: both scans of the slide and the map's job read the one clearance; nothing destroys a net
             string roads = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")), tracks = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs")),
-                   map = File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheMapSystem.Jobs.cs"));
+                   map = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheAreaRules.cs"));
             Check(roads.Contains("decks.At(samples, ground);") && tracks.Contains("decks.At(samples, ground);") && roads.Contains("m_Snow.Arrives(") &&
                   map.Contains("new HazardWorldRules.DeckTally()") && !roads.Contains("Destroyed>") && !tracks.Contains("Destroyed>"), "AV-D18",
-                  "source gate: the road scan, the track scan or the map's job no longer uses the slide's clearance");
+                  "source gate: the road scan, the track scan or the map's rule no longer uses the slide's clearance");
         }
 
         /// <summary>The samples within <paramref name="halfM"/> of a line: snow with straight sides.</summary>
