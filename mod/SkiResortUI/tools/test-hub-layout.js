@@ -1419,7 +1419,7 @@ const LOAD = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, snow load${n}`, view: 0, fs }, o);
   LOAD.push([`load-01-ask-${tag}`, h, at("")], [`load-02-ordered-${tag}`, h, at(", ordered")], [`load-03-whole-${tag}`, h, at("", { whole: 1 })],
-    [`load-04-card-${tag}`, h, { scenario: "Edit, trail with a snow load", fs }]);
+    [`load-04-card-${tag}`, h, { scenario: "Edit, trail with a snow load", clickRun: "Trail 2", fs }]);
 }
 
 // The avalanche cannon: its tile, its dock, its rows, its card. `--list=cannon`.
