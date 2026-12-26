@@ -15,9 +15,9 @@ There is one cell builder per tool: trail, bowl, graded road, park features, tre
 The merge overlay has no cell builder. A lift station or a lift line adds the Type row. This row has one chip per complete lift type.
 It is locked while a line is drawn.
 
-The first row of the trail tool (`headCells`) shows Create and Cancel while a trail waits. Else it shows the bar of the picked trail. With no
-picked trail it shows the Shape chips: Trail, Graded road, Dig only and Bowl. The bar's Park button opens the park features of a groomed trail. That
-page starts with the trail's name and Done. The acts of the bar have no tooltip: the lit act says beside the cursor what to click.
+The first row of the trail tool (`headCells`) shows Create and Cancel while a trail waits. Else it shows the Shape chips: Trail, Graded road, Dig only
+and Bowl. A picked trail takes the whole dock (`pickedCells`): its name with Delete, then Split, Cut, Add point, Park and Trees. The options of new
+trails are back after a click on the ground. Park opens the park features of a groomed trail. That page starts with the trail's name and Done. The acts of the bar have no tooltip: the lit act says beside the cursor what to click.
 
 ## Key hints and the view toggle
 

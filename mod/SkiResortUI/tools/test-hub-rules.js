@@ -1369,9 +1369,9 @@ function run(srcDir) {
   eq("T32.4b Even slope: a check of a graded road that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
     [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf("function roadCells("), BIND.HUB_CONTRACT >= 120],
     [false, true, true, true]);
-  eq("T32.4 the first row of a trail and of a road is one function: strokes that wait show Create and Cancel, a picked trail its bar, else the shapes",
-    [(dockSrc.match(/\.\.\.headCells\(draw, t, buildKey\),/g) ?? []).length, /if \(draw\.pending && !draw\.direct\) return pendingCells\(draw, buildKey, t\);/.test(dockSrc),
-      dockSrc.includes("? shapeCell(draw, t) : pickedCell(draw, t)]")], [2, true, true]);
+  eq("T32.4 the first row of a trail and of a road is one function: strokes that wait show Create and Cancel, else the shapes; a picked trail takes the whole dock",
+    [(dockSrc.match(/\.\.\.headCells\(draw, t, buildKey\),/g) ?? []).length, dockSrc.includes("return draw.pending && !draw.direct ? pendingCells(draw, buildKey, t) : [shapeCell(draw, t)];"),
+      dockSrc.includes("&& !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);")], [2, true, true]);
   eq("T32.6 a built trail's Ground row sends setTrailGround with TRAIL_GROUND and shows what a road costs; its Undo shows only for its own last step; a refused grade has its note",
     [(propRowsSrc.match(/set\(TRAIL_GROUND\.(AsIs|Graded|DigOnly)\)/g) ?? []).length, propRowsSrc.includes("hubTriggers.setTrailGround(row.entity, g)"),
       propRowsSrc.includes("cost(row.roadCost)") && propRowsSrc.includes("cost(row.digCost)"), propRowsSrc.includes("{row.undo && <Act"),
@@ -1894,7 +1894,7 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
-      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
+      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
       "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "scoreRow", "passRow",

@@ -34,7 +34,7 @@ carry no features (`TrailRules.FeaturesOf`).
 
 ## The picked trail
 
-`picked`, `pickedName` and `pickedKind` are the trail the player clicked in the tool. The dock then shows its bar in place of the Shape chips. `op` is the
+`picked`, `pickedName` and `pickedKind` are the trail the player clicked in the tool. The dock then shows that trail and its acts only. `op` is the
 act that waits for a press on it (`TrailOp`). `setDrawRun "op"` with the act's number arms it, and the same number again takes it off.
 `setDrawRun "deletePicked"` deletes the trail (refunded, undoable).
 
