@@ -45,8 +45,7 @@ function lodge(id, asset, letter, tris, more, extra) {
         args: [...words(more), "--letter", letter, "--out", scratch, "--signset-out", path.join(X, "signs", "B"), ...LODGE] };
 }
 const detach = (kind, more, letter, family, asset, tris) => ({ id: asset, script: "lift_terminal_detach.py", asset, dir: into("stations", family, letter), tris,
-    args: [...words(`--kind ${kind} --letter ${letter} --look shell --finish --lods --thin-rope --no-preview --texpass v1 --emblem mark --sign-plate pictogram ${more} --export --out`),
-        into("stations", family, letter)] });
+    args: words(`--kind ${kind} --letter ${letter} --look shell --finish --lods --thin-rope --no-preview --texpass v1 --emblem mark --sign-plate pictogram ${more} --export`) });
 const fixed = (kind, asset, letter, more, tris) => ({ id: asset, script: "lift_terminal.py", asset, dir: into("stations", "fixedgrip", letter), tris,
     args: [...words(`--gen M --kind ${kind} --name ${asset} --finish --lods --texpass v1 --identity built --wheels v2 --emblem mark --sign-plate pictogram`), ...more, "--out",
         into("stations", "fixedgrip", letter)] });
