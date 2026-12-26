@@ -25,6 +25,8 @@ namespace SkiResortMod.Systems
             /// <summary>+ 1 per Create of drawn trails this load, whatever tool runs now.</summary>
             public int Built;
             public TrailSide Side;
+            /// <summary>The pending trails Cost is for. The other facts are the focus piece's. 0 for a stroke being drawn and for a lift.</summary>
+            public int Pieces;
 
             public static HubToolFacts None => new HubToolFacts
                 { LengthM = -1, HeightM = -1, Towers = -1, Cost = -1, PerHour = -1, Why = "", Band = -1, GradePct = -1, Side = TrailSide.None };
@@ -59,6 +61,8 @@ namespace SkiResortMod.Systems
                 WriteInts(writer, side.Grades);
                 writer.PropertyName("bands");
                 WriteInts(writer, side.Bands);
+                writer.PropertyName("pieces");
+                writer.Write(Pieces);
                 writer.TypeEnd();
             }
 
@@ -72,7 +76,7 @@ namespace SkiResortMod.Systems
 
             public bool Equals(HubToolFacts o) =>
                 LengthM == o.LengthM && HeightM == o.HeightM && Towers == o.Towers && Cost == o.Cost && PerHour == o.PerHour && string.Equals(Why, o.Why, StringComparison.Ordinal) &&
-                Band == o.Band && GradePct == o.GradePct && About == o.About && Built == o.Built && (Side ?? TrailSide.None).Equals(o.Side ?? TrailSide.None);
+                Band == o.Band && GradePct == o.GradePct && About == o.About && Built == o.Built && Pieces == o.Pieces && (Side ?? TrailSide.None).Equals(o.Side ?? TrailSide.None);
             public override bool Equals(object obj) => obj is HubToolFacts o && Equals(o);
             public override int GetHashCode() => (LengthM * 397) ^ Cost;
         }
@@ -127,6 +131,7 @@ namespace SkiResortMod.Systems
                 GradePct = Whole(live.Grade * 100f),
                 About = live.Estimate,
                 Side = m_TrailTool.CatTrackMode ? TrailSide.None : m_TrailTool.SideOf(live),   // a cat track is dug, so the ground of today is not its slope
+                Pieces = live.Pieces,
             };
         }
 

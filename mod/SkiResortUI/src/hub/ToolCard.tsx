@@ -17,7 +17,7 @@ import type { LocEntry } from "../l10n";
 import { GLYPH_WARNING } from "./hubRules";
 import type { DockTool } from "./hubRules";
 import { DRAW_LABEL, HUB_FMT, HUB_LOC, bandEntry } from "./hubText";
-import { BandMarker, Glyph, InfoLine, LocText, Num, cx, slopeArg, useUnits } from "./parts";
+import { BandMarker, Glyph, InfoLine, LocText, Num, cx, numArg, slopeArg, useUnits } from "./parts";
 import { QuickRunsRows } from "./QuickRunsControls";
 import { SIDE_BLACK, SIDE_H, SIDE_LINE, SIDE_W, sideParts } from "./sideRules";
 import { mapColorKey } from "./trailMapRules";
@@ -73,7 +73,7 @@ function DifficultySign({ band, gradePct }: { band: number; gradePct: number }):
   );
 }
 
-function CardFact({ label, children }: { label: string; children: ReactNode }): JSX.Element {
+function CardFact({ label, children }: { label: ReactNode; children: ReactNode }): JSX.Element {
   return (
     <div className={styles.toolFact}>
       <div className={styles.toolFactValue}>{children}</div>
@@ -98,6 +98,14 @@ function SideView({ f }: { f: ToolFacts }): JSX.Element {
   );
 }
 
+/** The price is for every drawn trail together: with more than one it says of how many. */
+function CostLabel({ pieces, tracks }: { pieces: number; tracks?: boolean }): JSX.Element {
+  const t = useT();
+  const N = numArg(pieces, Unit.Integer);
+  if (pieces <= 1) return <>{t(DRAW_LABEL.cost)}</>;
+  return tracks ? <LocText entry={HUB_FMT.toolCostTracks} args={{ N }} /> : <LocText entry={HUB_FMT.toolCostTrails} args={{ N }} />;
+}
+
 function TrailCard(): JSX.Element {
   const t = useT();
   const f = useValue(toolFacts$);
@@ -117,7 +125,7 @@ function TrailCard(): JSX.Element {
         </div>
       </div>
       <div className={styles.toolFactRow}>
-        <CardFact label={t(DRAW_LABEL.cost)}>{num(f.cost, Unit.Money)}</CardFact>
+        <CardFact label={<CostLabel pieces={f.pieces} />}>{num(f.cost, Unit.Money)}</CardFact>
         <CardFact label={t(HUB_LOC.colLength)}>{num(f.lengthM, Unit.Length)}</CardFact>
         <CardFact label={t(HUB_LOC.colDrop)}>{num(f.heightM, Unit.Height)}</CardFact>
       </div>
@@ -132,7 +140,8 @@ function DrawnFacts({ lift }: { lift: boolean }): JSX.Element {
   const f = useValue(toolFacts$);
   return (
     <div className={styles.toolCard}>
-      <InfoLine label={t(DRAW_LABEL.cost)} value={lift && f.cost >= 0 ? <LocText entry={HUB_FMT.toolAbout} args={{ COST: num(f.cost, Unit.Money) }} /> : num(f.cost, Unit.Money)} total />
+      {lift ? <InfoLine label={t(DRAW_LABEL.cost)} value={f.cost >= 0 ? <LocText entry={HUB_FMT.toolAbout} args={{ COST: num(f.cost, Unit.Money) }} /> : "–"} total />
+        : <InfoLine label={<CostLabel pieces={f.pieces} tracks />} value={num(f.cost, Unit.Money)} total />}
       <InfoLine label={t(HUB_LOC.colLength)} value={num(f.lengthM, Unit.Length)} />
       <InfoLine label={t(lift ? HUB_LOC.liftRise : HUB_LOC.colDrop)} value={num(f.heightM, Unit.Height)} />
       {lift && <InfoLine label={t(HUB_LOC.liftCapacity)} value={f.perHour >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: num(f.perHour, Unit.Integer) }} /> : "–"} />}

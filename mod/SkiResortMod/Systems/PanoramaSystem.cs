@@ -485,7 +485,7 @@ namespace SkiResortMod.Systems
             public readonly List<PanoLift> Lifts = new List<PanoLift>();
             public readonly List<float2> Pts = new List<float2>();
             public readonly List<string> TrailNames = new List<string>(), LiftNames = new List<string>();
-            public readonly List<Entity> TrailEntities = new List<Entity>(), LiftEntities = new List<Entity>();
+            public readonly List<Entity> TrailEntities = new List<Entity>(), LiftEntities = new List<Entity>(), LiftTops = new List<Entity>();
             /// <summary>Per trail: the mark (PosterRules.MarkShape) and its color, and the saved number (0 = none). A picture shows the number where
             /// the name has no room.</summary>
             public readonly List<float4> Marks = new List<float4>();
@@ -565,6 +565,7 @@ namespace SkiResortMod.Systems
                 LiftNames.Clear();
                 TrailEntities.Clear();
                 LiftEntities.Clear();
+                LiftTops.Clear();
                 BoxSize = 0f;
                 Hash = 0;
                 AreaGiven = false;
@@ -581,6 +582,7 @@ namespace SkiResortMod.Systems
                 LiftNames.AddRange(o.LiftNames);
                 TrailEntities.AddRange(o.TrailEntities);
                 LiftEntities.AddRange(o.LiftEntities);
+                LiftTops.AddRange(o.LiftTops);
                 BoxMin = o.BoxMin;
                 BoxSize = o.BoxSize;
                 Hash = o.Hash;
@@ -608,10 +610,13 @@ namespace SkiResortMod.Systems
         }
 
         private readonly Input m_Next = new Input();
+        /// <summary>The request that AddTrail, AddLift and the others fill: m_Next, or the Overview's own (BeginMountain).</summary>
+        private Input m_To;
 
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_To = m_Next;
             TakePlacesTypes();   // FIRSTSYNC: PanoramaSystem.Places.cs
             // FIRSTSYNC (tools/check-first-sync.js): take here each type that an update takes later. The first take of a type in an update
             // completes every job of every type this system uses (SystemState.AddReaderWriter), once per game.
@@ -662,6 +667,7 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             Sweep(wait: true);
             ResetHub();
+            ResetMountain();
             CancelExport();   // an export of the last city stops with it
             m_XSavedHere = m_XGrowStreak = 0;
             m_XReserveHigh = 0;
@@ -687,10 +693,12 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             Sweep(wait: true);
-            XWork shown = m_HWork;
+            XWork shown = m_HWork, mountain = m_MWork;
             ResetHub();
-            EndExport(shown);
+            ResetMountain();
+            EndExport(shown, mountain);
             DestroyHub();
+            DestroyMountain();
             if (m_TreePrefabs.IsCreated) m_TreePrefabs.Dispose();
             if (m_Lodges.IsCreated) m_Lodges.Dispose();
             if (m_Traits.IsCreated) m_Traits.Dispose();
@@ -701,7 +709,11 @@ namespace SkiResortMod.Systems
         // ---- the hub's side ------------------------------------------------------------------------------------------------------------
 
         /// <summary>Starts a request: the hub adds the area's trails, lifts, bases and texts, then calls Commit or Export.</summary>
-        internal void BeginInput() => m_Next.Clear();
+        internal void BeginInput()
+        {
+            m_Next.Clear();
+            m_To = m_Next;
+        }
 
         /// <summary>One trail: its world plan points (a spine, or an outline when <paramref name="loop"/>), TrailRules.Trail* kind,
         /// rating band, mean width (m), name and entity for the labels. <paramref name="ink"/>, <paramref name="shape"/> and
@@ -712,53 +724,54 @@ namespace SkiResortMod.Systems
                 return;
             int kind = trailKind == TrailRules.TrailNatural ? PanoramaRules.SwathNatural : trailKind == TrailRules.TrailCatTrack ? PanoramaRules.SwathCatTrack
                 : trailKind == TrailRules.TrailBowl ? PanoramaRules.SwathBowl : PanoramaRules.SwathGroomed;   // a 1.0.x run area: groomed (Scene.cs)
-            m_Next.Trails.Add(new PanoTrail { First = m_Next.Pts.Count, Count = pts.Length, Kind = kind, Band = band, Loop = loop ? 1 : 0, WidthM = loop ? 0f : widthM, Ink = ink });
-            m_Next.Pts.AddRange(pts);
-            m_Next.TrailNames.Add(name ?? "");
-            m_Next.TrailEntities.Add(entity);
-            m_Next.Marks.Add(new float4(shape, color));
-            m_Next.Numbers.Add(number);
+            m_To.Trails.Add(new PanoTrail { First = m_To.Pts.Count, Count = pts.Length, Kind = kind, Band = band, Loop = loop ? 1 : 0, WidthM = loop ? 0f : widthM, Ink = ink });
+            m_To.Pts.AddRange(pts);
+            m_To.TrailNames.Add(name ?? "");
+            m_To.TrailEntities.Add(entity);
+            m_To.Marks.Add(new float4(shape, color));
+            m_To.Numbers.Add(number);
         }
 
         /// <summary>One base area with a name: its middle, the height it is marked with, the building its name flies to.</summary>
         internal void AddBase(string name, float2 at, float m, bool main, Entity building)
         {
-            m_Next.Bases.Add(new PrintScene.Base { Name = name, At = at, M = m, Main = main });
-            m_Next.BaseEntities.Add(building);
+            m_To.Bases.Add(new PrintScene.Base { Name = name, At = at, M = m, Main = main });
+            m_To.BaseEntities.Add(building);
         }
 
         /// <summary>The ski area and the texts of its pictures; after the bases and the area points (their heights become text here).</summary>
         internal void SetTexts(Entity area, string name, string title, string season, string north, Func<float, string> heightText)
         {
-            m_Next.Area = MapAreaRows.KeyOf(area);
-            m_Next.AreaName = name ?? "";
-            m_Next.Title = title ?? "";
-            m_Next.Season = season ?? "";
-            m_Next.North = north ?? "";
-            m_Next.SetHeights(heightText);
+            m_To.Area = MapAreaRows.KeyOf(area);
+            m_To.AreaName = name ?? "";
+            m_To.Title = title ?? "";
+            m_To.Season = season ?? "";
+            m_To.North = north ?? "";
+            m_To.SetHeights(heightText);
         }
 
         /// <summary>One lift: base and top station (world plan points); towers are synthesized every ~115 m (PanoramaPasses.Prepare).</summary>
-        internal void AddLift(float2 basePt, float2 topPt, string name, Entity entity)
+        internal void AddLift(float2 basePt, float2 topPt, string name, Entity entity, Entity top = default)
         {
-            m_Next.Lifts.Add(new PanoLift { Base = basePt, Top = topPt, TowerCount = -1 });
-            m_Next.LiftNames.Add(name ?? "");
-            m_Next.LiftEntities.Add(entity);
+            m_To.Lifts.Add(new PanoLift { Base = basePt, Top = topPt, TowerCount = -1 });
+            m_To.LiftNames.Add(name ?? "");
+            m_To.LiftEntities.Add(entity);
+            m_To.LiftTops.Add(top);
         }
 
         /// <summary>One world place (PanoramaPlaces: kind, plan point, fact bits, car spaces, height in meters; 0 = a ground point).
         /// At most PanoramaPlaces.MaxPlaces per request.</summary>
         internal void AddPlace(int kind, float2 p, int facts, int spaces, float heightM)
         {
-            var l = new PlaceFloats { L = m_Next.Places };
+            var l = new PlaceFloats { L = m_To.Places };
             PanoramaPlaces.AddPlace(ref l, 0, kind, p, facts, spaces, heightM);
         }
 
         /// <summary>The area's lot and garage spaces and its street spaces (the poster key's parking line).</summary>
         internal void SetParkingTotals(int lotSpaces, int streetSpaces)
         {
-            m_Next.LotSpaces = lotSpaces;
-            m_Next.StreetSpaces = streetSpaces;
+            m_To.LotSpaces = lotSpaces;
+            m_To.StreetSpaces = streetSpaces;
         }
 
         /// <summary>The area's summit and base as the hub defines them (its Mountain values): where each is measured (world xz,
@@ -771,12 +784,12 @@ namespace SkiResortMod.Systems
         /// secondary peaks (x, z, meters; the first two are kept).</summary>
         internal void SetAreaPoints(float2 summitAt, float summitM, float2 baseAt, float baseM, float2 lowAt, float lowM, IReadOnlyList<float3> peaks)
         {
-            m_Next.AreaGiven = true;
-            m_Next.AreaSummit = math.all(math.isfinite(summitAt)) && math.isfinite(summitM) ? new float4(summitAt, summitM, 1f) : float4.zero;
-            m_Next.AreaBase = math.all(math.isfinite(baseAt)) && math.isfinite(baseM) ? new float4(baseAt, baseM, 1f) : float4.zero;
-            m_Next.AreaLow = math.all(math.isfinite(lowAt)) && math.isfinite(lowM) ? new float4(lowAt, lowM, 1f) : float4.zero;
-            m_Next.AreaPeakA = peaks != null && peaks.Count > 0 ? new float4(peaks[0].xy, peaks[0].z, 1f) : float4.zero;
-            m_Next.AreaPeakB = peaks != null && peaks.Count > 1 ? new float4(peaks[1].xy, peaks[1].z, 1f) : float4.zero;
+            m_To.AreaGiven = true;
+            m_To.AreaSummit = math.all(math.isfinite(summitAt)) && math.isfinite(summitM) ? new float4(summitAt, summitM, 1f) : float4.zero;
+            m_To.AreaBase = math.all(math.isfinite(baseAt)) && math.isfinite(baseM) ? new float4(baseAt, baseM, 1f) : float4.zero;
+            m_To.AreaLow = math.all(math.isfinite(lowAt)) && math.isfinite(lowM) ? new float4(lowAt, lowM, 1f) : float4.zero;
+            m_To.AreaPeakA = peaks != null && peaks.Count > 0 ? new float4(peaks[0].xy, peaks[0].z, 1f) : float4.zero;
+            m_To.AreaPeakB = peaks != null && peaks.Count > 1 ? new float4(peaks[1].xy, peaks[1].z, 1f) : float4.zero;
         }
 
         /// <summary>The input hash (PanoramaPlaces.InputHash, PanoramaBatch PB-places tests it). It also covers the area points and the places,
@@ -801,6 +814,7 @@ namespace SkiResortMod.Systems
             ExportStep();
             PlacesStep();   // the places scan (the Plan needs it too, so a failed painting does not stop it)
             HubStep();
+            MountainStep();   // after the trail map and the export: they paint first
         }
 
         /// <summary>The input lists, the grids and the state of one picture (no job holds them yet).</summary>

@@ -46,6 +46,8 @@ binding lodgeSeats : readonly LodgeSeatRow[]
 binding mergeCard : MergeCardState
 binding mergeOverlay : MergeOverlayState
 binding mergedLodges : readonly MergedLodgeRow[]
+binding mountain : MountainState
+binding mountainMoves : readonly boolean[]
 binding operations : OperationsState
 binding pisteMap : boolean
 binding problems : readonly ProblemRow[]
@@ -414,6 +416,14 @@ shape MergedLodgeRow.name : string
 shape MergedLodgeRow.sign : Entity
 shape MergedLodgeRow.state : number
 shape MergedLodgeRow.tier : number
+shape MountainLift.entity : Entity
+shape MountainLift.pts : number[]
+shape MountainLift.top : Entity
+shape MountainState.lifts : MountainLift[]
+shape MountainState.lodges : number[]
+shape MountainState.sign : Entity
+shape MountainState.state : number
+shape MountainState.url : string
 shape OperationsArea.airC : number
 shape OperationsArea.canBuyGuns : boolean
 shape OperationsArea.costing : readonly Entity[]
@@ -1022,6 +1032,7 @@ shape ToolFacts.ground : readonly number[]
 shape ToolFacts.heightM : number
 shape ToolFacts.lengthM : number
 shape ToolFacts.perHour : number
+shape ToolFacts.pieces : number
 shape ToolFacts.towers : number
 shape ToolFacts.why : string
 shape TrailMapArea.id : number

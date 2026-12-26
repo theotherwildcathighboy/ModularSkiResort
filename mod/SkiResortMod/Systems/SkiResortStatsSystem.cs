@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
         public float SchoolValue;
         public int PatrolledRuns, PriceTolerance, LodgeSpendMonth;
         // Passes, appended in this order: PassesSoldSeason / PassIncomeSeason = this ski season's pass sales at the area
-        // (SkiMoneyRules.SeasonKeyOfDate). The ledger is in memory, so the sales count since the game was loaded. PassHoldersThisMonth / LastMonth
+        // (SkiMoneyRules.SeasonKeyOfDate). They are saved with the month in progress. PassHoldersThisMonth / LastMonth
         // = guests who came in on a pass (-1 unknown, as the other guest numbers).
         public int PassesSoldSeason, PassIncomeSeason, PassHoldersThisMonth, PassHoldersLastMonth;
         // The people of game-sent tourist parties that walked away at the ticket price, this month (since the

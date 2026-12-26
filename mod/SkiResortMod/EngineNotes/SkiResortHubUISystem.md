@@ -592,6 +592,11 @@ Appended fields and bindings by contract:
 - 150 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
   `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
   the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.
+- 145 (painted mountain): two new bindings. `mountain` is `{ state, sign, url, lifts: [{ entity, top, pts }], lodges }`, sent when a picture is done or
+  another area is shown. `pts` holds x, y (1/10,000 of the picture) and 1 for seen, for each station and tower from the base up. `mountainMoves` has
+  one bool per lift of `mountain`, read from the hold of its loop or its tram's state. C# paints only while the UI observes `mountain`.
+- 144 (several drawn trails): `toolFacts` ends with `pieces`, the drawn trails that wait for Create. `cost` is for all of them, the other facts are
+  the focus piece's. 0 while a stroke is being drawn and for a lift line. The refused pieces are red on the map (`TrailPending.Blocker`, `refused`).
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

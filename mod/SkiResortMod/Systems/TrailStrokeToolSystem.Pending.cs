@@ -22,6 +22,7 @@ namespace SkiResortMod.Systems
         private readonly TrailPending m_Pending = new TrailPending();
         private int m_DragPiece = -1;          // the dragged pending piece (-1: a built trail or no drag)
         private int m_FocusPiece;              // the piece the readout shows (hovered, else the last edited)
+        private ulong m_RefusedPieces;         // the pieces PendingBlock is about (TrailPending.Blocker), 0 = all of them
         private int m_PendingLiveRev = -1, m_PendingLiveFocus = -1, m_PendingLiveKind = -1, m_PendingLiveFlags, m_PendingLiveFrame;
         private TrailShape m_PendingLivePreview;
         private EntityQuery m_RenderingSettingsQuery;
@@ -522,7 +523,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
-            PendingBlock = TrailPending.Blocker(PiecesShown(preview), BuildKind, 0, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts, PieceFlagsFn);
+            PendingBlock = TrailPending.Blocker(PiecesShown(preview), BuildKind, 0, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, out m_RefusedPieces, m_LandVerdicts, PieceFlagsFn);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
             int flags = PieceFlags(focus);
@@ -587,7 +588,7 @@ namespace SkiResortMod.Systems
             m_RenderingSettingsQuery.IsEmptyIgnoreFilter ? new UnityEngine.Color(1f, 0.25f, 0.25f, 0.5f)
                 : m_RenderingSettingsQuery.GetSingleton<RenderingSettingsData>().m_ErrorColor;
 
-        /// <summary>The pending pieces: the vanilla preview tint as a corridor with dashed walls (error tint while Create is blocked), the
+        /// <summary>The pending pieces: the vanilla preview tint as a corridor with dashed walls (error tint for a refused piece), the
         /// band-colored spine, the steepest window of the focus piece, and the handles of the hovered piece.</summary>
         private void DrawPending(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
@@ -600,11 +601,11 @@ namespace SkiResortMod.Systems
                 if (p == m_DragPiece && DragPreview != null)
                     continue;   // the drag preview stands for it (Draw)
                 ShapeLines cache = m_PendingLines[p];   // per piece index, kept while the piece is the same object (Lines)
-                DrawPendingPiece(buffer, Lines(ref cache, ref hd, m_Pending[p]));
+                DrawPendingPiece(buffer, Lines(ref cache, ref hd, m_Pending[p]), PieceTint(p));
                 m_PendingLines[p] = cache;
             }
             // the built trails' loose ends Create joins (TrailJoinPreview), in the pieces' tint
-            TrailJoinPreview.Draw(buffer, ref hd, PendingJoins, PendingBlock != null ? PendingError() : PendingTint());
+            TrailJoinPreview.Draw(buffer, ref hd, PendingJoins, PieceTint(-1));
             if (CatTrackMode)
                 DrawGrade(buffer, ref hd);   // each piece's grade (TrailStrokeToolSystem.Grade.cs)
             if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0 && !CatTrackMode)
@@ -613,11 +614,17 @@ namespace SkiResortMod.Systems
                 DrawHandles(buffer, ref hd, m_Pending[HoverPiece]);
         }
 
-        /// <summary>One pending piece: a translucent corridor and dashed walls in the vanilla preview tint (error tint while Create is
-        /// blocked), the spine in band colors on top.</summary>
-        private void DrawPendingPiece(TrailOverlayQueue buffer, ShapeLines g)
+        /// <summary>The error tint for a piece Create refuses, and for all of them while the block is about the whole (the money). -1 = no
+        /// piece of its own.</summary>
+        private UnityEngine.Color PieceTint(int piece)
         {
-            UnityEngine.Color c = PendingBlock != null ? PendingError() : PendingTint();
+            bool bad = PendingBlock != null && (m_RefusedPieces == 0UL || (piece >= 0 && piece < 64 && (m_RefusedPieces >> piece & 1UL) != 0UL));
+            return bad ? PendingError() : PendingTint();
+        }
+
+        /// <summary>One pending piece: a translucent corridor and dashed walls in its tint (PieceTint), the spine in band colors on top.</summary>
+        private void DrawPendingPiece(TrailOverlayQueue buffer, ShapeLines g, UnityEngine.Color c)
+        {
             var fill = new UnityEngine.Color(c.r, c.g, c.b, 0.22f);
             var wall = new UnityEngine.Color(c.r, c.g, c.b, 0.95f);
             var projected = OverlayRenderSystem.StyleFlags.Projected;

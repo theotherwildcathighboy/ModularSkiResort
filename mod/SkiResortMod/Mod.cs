@@ -332,6 +332,8 @@ namespace SkiResortMod
             // BatchDataSystem re-reads wetness only when WetnessSystem's LastSystemVersion moves, so we write in its tick.
             updateSystem.UpdateAfter<SkiRunSurfaceSystem, Game.Simulation.WetnessSystem>(
                 SystemUpdatePhase.GameSimulation);
+            // The snow on our buildings' roofs. The same anchor and interval, for the same reason.
+            updateSystem.UpdateAfter<SkiRoofSnowSystem, Game.Simulation.WetnessSystem>(SystemUpdatePhase.GameSimulation);
 
             // Run operating costs (snowmaking > groomed > natural = free). In GameSimulation, pause stops the meter and the Editor never
             // bills. It runs after the injection, so a same-frame top-up publishes its thermal mask before the charge pass reads it.

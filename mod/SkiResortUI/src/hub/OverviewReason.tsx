@@ -9,9 +9,9 @@ import { Unit } from "cs2/l10n";
 import { build$, history$ } from "../bindings";
 import type { LiftRow, ResortLive, ResortRow } from "../bindings";
 import type { Translate } from "../l10n";
-import { closedSeasonLine, todayLastRide, todaySummer } from "./hubRules";
+import { todayLastRide } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { everRan, firstCost, stepsMissing } from "./overviewRules";
+import { everRan, firstCost, offSeasonNow, stepsMissing } from "./overviewRules";
 import { LocText, numArg, useTwelveHour } from "./parts";
 import { clockText } from "./trailMapRules";
 
@@ -21,13 +21,13 @@ export function OverviewReason({ row, l, fault, lifts, t }: {
   const twelve = useTwelveHour();
   const build = useValue(build$);
   const history = useValue(history$);
-  if (stepsMissing(row) && !everRan(history, row.sign)) {
-    const cost = firstCost(row, build);
+  if (stepsMissing(row, lifts) && !everRan(history, row.sign)) {
+    const cost = firstCost(row, lifts, build);
     return cost > 0 ? <LocText entry={HUB_FMT.ovFirstCost} args={{ MONEY: numArg(Math.round(cost), Unit.Money) }} /> : fault;
   }
   if (fault) return fault;
   if (!l || l.runsOpen < 0) return null;
-  if (todaySummer(l) && closedSeasonLine(l, false) !== "snow") return <>{t(HUB_LOC.ovSummer)}</>;
+  if (offSeasonNow(l)) return <>{t(HUB_LOC.ovSummer)}</>;
   const noTrail = l.runsOpen === 0 && row.runs > 0;
   if (noTrail) return l.topTempKnown ? <LocText entry={HUB_FMT.ovNoTrail} args={{ TEMP: numArg(l.topTempC, Unit.Temperature, false, false) }} /> : <>{t(HUB_LOC.seasonHoursNoTrail)}</>;
   const TIME = clockText(todayLastRide(lifts), twelve);

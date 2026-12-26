@@ -296,6 +296,10 @@ namespace SkiResortMod.Systems
             /// <summary>The title plate, and the compass (PrintScene.Plate, PlateAlways, Compass).</summary>
             public bool Plate, PlateAlways, Compass;
             public float Share = PrintRules.PosterShare;
+            /// <summary>The share of the height the content ends at (PanoramaState.Bottom), 0 = the usual one.</summary>
+            public float Bottom;
+            /// <summary>Own line widths, null: PrintRules.StyleOf the Share.</summary>
+            public PrintStyle? Own;
             public int TypeH;
             /// <summary>Once the lines are known (Lines, Places, Ground, Map): the boxes no name may cover, given the ones the title and the
             /// compass took. Null: the picture is not wanted like this (NoRoom), nothing more is painted.</summary>
@@ -507,6 +511,12 @@ namespace SkiResortMod.Systems
             {
                 case 0:
                     FillFront(ref x.L, x.State, x.In, x.Look, x.W, x.PaintH);
+                    if (x.Bottom > 0f)
+                    {
+                        PanoramaState st = x.State[0];
+                        st.Bottom = x.Bottom;
+                        x.State[0] = st;
+                    }
                     x.FrontAt = 1;
                     x.Main("lists", t0);
                     return false;
@@ -906,7 +916,7 @@ namespace SkiResortMod.Systems
             {
                 Font = t.Font, FontBase0 = t.FontBase0, FontBase1 = t.FontBase1, FontBase2 = t.FontBase2, FontBase3 = t.FontBase3, FontBase5 = t.FontBase5, Text = t.Text, Str = t.Str,
                 Lines = t.Lines, Marks = s.F(p.Marks), Points = s.F(p.Points), Reserved = s.F(), Ground = s.F(x.Ground),
-                TrailSlot = 0, LiftSlot = p.LiftSlot, NumSlot = p.NumSlot, W = x.W, H = x.PaintH, L = p.Style, Names = names ? 1 : 0,
+                TrailSlot = 0, LiftSlot = p.LiftSlot, NumSlot = p.NumSlot, W = x.W, H = x.PaintH, L = x.Own ?? p.Style, Names = names ? 1 : 0,
                 Poly = s.F(), Recs = s.F(), Raw = s.F(), Mask = s.F(), Segs = s.F(), Pts = s.F(), Cov = s.F(), Hal = s.F(), Boxes = s.F(), Best = s.F(), Order = s.F(),
                 House = s.F(), Dots = s.F(), Tmp = s.F(), Canvas = t.Canvas, OutBoxes = s.F(), OutNames = s.F(),
             };

@@ -129,8 +129,9 @@ namespace SkiResortMod.Systems
                 "FillFront", "ScheduleHeights", "ScheduleSnapshot", "NewPicture", "Drop", "Sweep", "PictureCost", "Export", "ExportStep", "RecordFrame",
                 "StartMain", "PictureDone", "SheetDone", "CostLine", "FailExport", "CancelExport", "EndExport", "ReadFonts", "StartThread", "HandBack",
                 "PaintThread", "SheetThread", "RunRows", "ThreadText", "ManagedNames",
+                "MountainStep", "MountainBegin", "MountainPaintStep", "MountainPainted", "MountainUpload", "MountainTexture", "ReadMountain", "CommitMountain",
             };
-            var hub = new HashSet<string> { "OnTrailMapExport", "ApplyTrailMapExport", "ExportOrderOf", "FactsOf", "Capitalized", "TrailMapExportChanged" };
+            var hub = new HashSet<string> { "OnTrailMapExport", "ApplyTrailMapExport", "ExportOrderOf", "FactsOf", "Capitalized", "TrailMapExportChanged", "PushMountain", "CollectMountainRow", "ReadMountainMoves", "WriteMountain", "WriteMountainMoves" };
             var list = new List<MethodBase>();
             foreach (MethodInfo m in typeof(PanoramaSystem).GetMethods(own))
                 if (names.Contains(m.Name) && !m.ContainsGenericParameters)

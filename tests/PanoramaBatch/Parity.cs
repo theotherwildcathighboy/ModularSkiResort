@@ -231,6 +231,9 @@ namespace PanoramaBatch
         /// <summary>The next Run leaves the lines to PrintWork (PanoramaState.Print).</summary>
         public static bool Print;
 
+        /// <summary>The next Run keeps the foot of the picture free (PanoramaState.Bottom).</summary>
+        public static float Bottom;
+
         /// <summary>Runs the port's job chain in order (one thread) for <paramref name="az"/> at w x h; LastMs gets the stage times.</summary>
         public static PanoramaState Run(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
             float az, int w, int h, int areaGiven = 0, float4 areaSummit = default, float4 areaBase = default, float4 areaLow = default, float4 peakA = default, float4 peakB = default)
@@ -244,7 +247,7 @@ namespace PanoramaBatch
                 ms.Add(now - last);
                 last = now;
             }
-            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, Part = Part ? 1 : 0, Print = Print ? 1 : 0, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
+            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, Part = Part ? 1 : 0, Print = Print ? 1 : 0, Bottom = Bottom, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
             if (float.IsNaN(az))
             {
                 st.AzDeg = 0f;   // T352f step 1: NaN = the game's pick (PanoramaWork.ScanAzimuth in the frame step)
