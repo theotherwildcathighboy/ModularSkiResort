@@ -9,6 +9,8 @@
 // - LS387-8 the passes: out of reach, a standing rope and a kind without a clip are silent, the gap and the budget hold at speed 8.
 // - LS387-9 towers from the segments: one per net node, none in the stations.
 // - LS387-10 the samples: the cut starts at the hit, the loop has no seam, WAV files are read, broken ones refused.
+// - LS387-12 two loops at one station: one voice, steady while either of them runs, also when a new loop cache numbers them anew.
+// - LS387-13 the first frames: a kind that can never sound holds nothing up, and the line says why the pass sound is missing.
 // - LS387-11 the source: registered once, on the World slider, no serializer, no structural change per frame.
 
 using System;
@@ -39,6 +41,8 @@ namespace LiftBatch
             Voices();
             StopAndFade();
             Steal();
+            TwoLoopsOneStation();
+            Arming();
             PassLimits();
             Towers();
             Samples();
@@ -249,6 +253,86 @@ namespace LiftBatch
             w.Voices[0].Act = R.VoiceAct.None;
             w.Step(float3.zero);
             Check(w.Playing.Length == 0, W, "a removed lift keeps its voice");
+        }
+
+        private static void TwoLoopsOneStation()
+        {
+            const string W = "LS387-12";
+            var w = new World(2, 0f);
+            w.Sources[1].Key = w.Sources[0].Key;
+            int plays = 0, stops = 0;
+            void Count(int frames)
+            {
+                plays = stops = 0;
+                for (int i = 0; i < frames; i++)
+                {
+                    int had = w.Playing.Length;
+                    w.Step(float3.zero, 1f / 60f);
+                    plays += w.Playing.Length > had ? 1 : 0;
+                    stops += w.Voices.Count(v => v.Act == R.VoiceAct.Stop);
+                }
+            }
+            w.Loops[0].On = 0;   // the first one is held
+            Count(600);
+            Check(plays == 1 && stops == 0 && w.Playing.Length == 1, W, $"the first loop is held: {plays} starts and {stops} stops in 600 frames");
+            (w.Loops[0], w.Loops[1]) = (w.Loops[1], w.Loops[0]);   // a new loop cache numbers them the other way round
+            Count(600);
+            Check(plays == 0 && stops == 0 && w.Playing.Length == 1, W, $"new numbers: {plays} starts and {stops} stops");
+            w.Loops[1].On = 1;
+            Count(60);
+            Check(plays == 0 && w.Playing.Length == 1, W, "two loops at one wheel sound twice");
+            w.Loops[0].On = 0;
+            Count(60);
+            Check(stops == 0 && w.Playing.Length == 1, W, "the second loop does not carry the sound on");
+            w.Loops[1].On = 0;
+            Count(60);
+            Check(stops == 1 && w.Playing.Length == 0, W, "both stand and it sounds");
+        }
+
+        private static void Arming()
+        {
+            const string W = "LS387-13";
+            const string Why = "no pass sound at the towers: its source clip gives no samples";
+            Check(R.StateOf(false, 0) == R.ClipState.Silent && R.StateOf(false, 1) == R.ClipState.Silent, W, "a kind without a clip is not silent");
+            Check(R.StateOf(true, 0) == R.ClipState.Waiting && R.StateOf(true, 1) == R.ClipState.Ready, W, "a kind with a clip waits for its one row");
+            int kinds = R.Table.Length, firstPass = (int)LiftSoundKind.PassChair;
+
+            // the cut fails in frame 1, the game initializes the prefabs of the loops in frame 3
+            var a = new R.Arming();
+            var states = new R.ClipState[kinds];
+            int frame = 0;
+            bool done = false;
+            while (!done && frame < R.Arming.MostTries)
+            {
+                frame++;
+                a.Next();
+                if (frame == 1)
+                    a.Cut(Why);
+                for (int k = 0; k < kinds; k++)
+                    states[k] = R.StateOf(k < firstPass, frame >= 3 ? 1 : 0);
+                done = a.Done(states, false);
+            }
+            Check(frame == 3, W, $"done in frame {frame}: kinds that can never sound hold the line up");
+            string line = a.Line(states, "report");
+            Check(line.Contains(Why), W, "the line does not say why the pass sound is missing: " + line);
+            Check(line.StartsWith($"{firstPass} of {kinds} sounds") && line.Contains("silent: pass-chair, pass-cabin, pass-tbar"), W, "the line: " + line);
+
+            // the source clip still loads: the line waits, and not for ever
+            var b = new R.Arming();
+            b.Next();
+            b.Cut(null);
+            Check(!b.Done(states, true), W, "the line does not wait for the cut");
+            int tries = 1;
+            while (!b.Next())
+                tries++;
+            Check(tries + 1 == R.Arming.MostTries && b.Done(states, true), W, "the wait has no end");
+
+            // the sounds must not wait for the line
+            string sys = File.ReadAllText("mod/SkiResortMod/Systems/LiftSoundSystem.cs");
+            Check(sys.Contains("private void Arm()") && sys.Contains("Arm();\n                Step();"), W, "a frame that arms does not play what is ready");
+            Check(sys.IndexOf("m_Asset.Shuffle(", StringComparison.Ordinal) < sys.IndexOf("DropLostClips();", StringComparison.Ordinal) &&
+                  sys.IndexOf("DropLostClips();", StringComparison.Ordinal) < sys.IndexOf("new SoundJob", StringComparison.Ordinal), W,
+                  "a destroyed clip must be found after the last change of a clip and before the job");
         }
 
         private static void Steal()

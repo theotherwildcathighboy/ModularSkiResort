@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftSoundSystem : GameSystemBase
     {
         internal const int SlotDrive = 1, SlotRollBase = 2, SlotRollTop = 3, SlotTram = 4, SlotCabin = 5;
-        private const int ReadyTries = 600, RefillEvery = 600;   // frames
+        private const int RefillEvery = 600;   // frames
         private const int MaxPassesPerFrame = 3;
 
         /// <summary>A source's name across the builds of the loop cache: its entity and which of its sounds.</summary>
@@ -50,8 +50,11 @@ namespace SkiResortMod.Systems
         private ComponentLookup<EffectInstance> m_Instances;
         private readonly LiftSoundAsset m_Asset = new LiftSoundAsset();
         private bool m_Armed, m_Disabled, m_ArmLogged;
-        private int m_Tries, m_SeenBuilds = -1, m_Statics, m_RefillAt, m_Refills;
+        private int m_SeenBuilds = -1, m_Statics, m_RefillAt, m_Refills;
         private double m_LastClockS = -1.0;
+        private double m_FadeClockS;   // runs like the game's fades: Time.deltaTime, which Unity caps in a long frame
+        private LiftSoundRules.Arming m_Arming = new LiftSoundRules.Arming();
+        private readonly LiftSoundRules.ClipState[] m_States = new LiftSoundRules.ClipState[LiftSoundRules.Table.Length];
         private Unity.Mathematics.Random m_Random = new Unity.Mathematics.Random(0x5EED1u);
 
         private NativeArray<LiftSoundRules.Row> m_Rows;
@@ -128,9 +131,11 @@ namespace SkiResortMod.Systems
             m_Handle.Complete();
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_ArmLogged = false;
-            m_Tries = m_Statics = m_RefillAt = m_Refills = 0;
+            m_Statics = m_RefillAt = m_Refills = 0;
             m_SeenBuilds = -1;
             m_LastClockS = -1.0;
+            m_FadeClockS = 0.0;
+            m_Arming = new LiftSoundRules.Arming();
             m_Sources.Clear();
             m_Loops.Clear();
             m_Towers.Clear();
@@ -160,8 +165,8 @@ namespace SkiResortMod.Systems
             try
             {
                 m_Handle.Complete();   // the job of the last frame. AudioManager waited for it at the end of that frame
-                if (!m_ArmLogged && !Arm())
-                    return;
+                if (!m_ArmLogged)
+                    Arm();
                 Step();
             }
             catch (Exception e)
@@ -172,34 +177,43 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The first frames of a city: makes the voices, waits until the game has initialized our prefabs, cuts the pass sound. One
-        /// log line says what plays.</summary>
-        private bool Arm()
+        /// <summary>The first frames of a city: makes the voices, looks which kinds the game has initialized, cuts the pass sound. Once
+        /// nothing waits any more, one log line says what plays.</summary>
+        private void Arm()
         {
             if (m_VoiceEntities[0] == Entity.Null)
                 MakeVoices();
-            bool last = ++m_Tries >= ReadyTries;
-            string pass = null;
-            if (m_Asset.Pending && (pass = m_Asset.TryCut(last)) == null)
-                return false;
-            int ready = 0;
+            bool last = m_Arming.Next();
+            if (m_Asset.Pending)
+                m_Arming.Cut(m_Asset.TryCut(last));
             for (int k = 0; k < m_Rows.Length; k++)
             {
-                LiftSoundRules.Row row = m_Rows[k];
-                row.Ready = (byte)(m_Asset.Ready(EntityManager, k) ? 1 : 0);
-                m_Rows[k] = row;
-                ready += row.Ready;
+                m_States[k] = m_Asset.StateOf(EntityManager, k);
+                SetReady(k, m_States[k] == LiftSoundRules.ClipState.Ready);
             }
-            if (ready < m_Rows.Length && !last)
-                return false;
+            if (!m_Arming.Done(m_States, m_Asset.Pending))
+                return;
             m_ArmLogged = true;
-            string silent = string.Empty;
+            SkiLog.Armed("Lifts [sound]", "Lifts [sound] ARMED: " + m_Arming.Line(m_States, m_Asset.Report));
+        }
+
+        private void SetReady(int kind, bool ready)
+        {
+            LiftSoundRules.Row row = m_Rows[kind];
+            row.Ready = (byte)(ready ? 1 : 0);
+            m_Rows[kind] = row;
+        }
+
+        /// <summary>A clip that another mod destroyed: AudioManager would throw at each start of it, in every frame, and take the game's own
+        /// sounds with it. The kind is silent until the next load finds a clip again.</summary>
+        private void DropLostClips()
+        {
             for (int k = 0; k < m_Rows.Length; k++)
-                if (m_Rows[k].Ready == 0)
-                    silent += (silent.Length > 0 ? ", " : "; silent: ") + LiftSoundRules.Table[k].Id;
-            SkiLog.Armed("Lifts [sound]", $"Lifts [sound] ARMED: {ready} of {m_Rows.Length} sounds, {m_Voices.Length} voices, heard up to " +
-                         $"{LiftSoundRules.MaxReachM:F0} m; {m_Asset.Report}{(pass != null ? "; " + pass : string.Empty)}{silent}; never saved");
-            return true;
+                if (m_Rows[k].Ready != 0 && !m_Asset.HasClip(k))
+                {
+                    SetReady(k, false);
+                    Mod.Log.Warn($"Lifts [sound]: the clip of {LiftSoundRules.Table[k].Id} is gone (destroyed by someone else), silent until the next load");
+                }
         }
 
         private void MakeVoices()
@@ -222,6 +236,7 @@ namespace SkiResortMod.Systems
 
         private void Step()
         {
+            m_FadeClockS += UnityEngine.Time.deltaTime;
             double clock = m_ChairPin.WheelClockS, dt = m_LastClockS >= 0.0 ? clock - m_LastClockS : 0.0;
             m_LastClockS = clock;
             if (m_ChairPin.WheelBuilds != m_SeenBuilds)
@@ -263,13 +278,14 @@ namespace SkiResortMod.Systems
                 return;   // no lift in reach and no voice that plays or fades
 
             m_Asset.Shuffle(ref m_Random);
+            DropLostClips();   // after the last change of a clip
             m_Instances.Update(this);
             var job = new SoundJob
             {
                 Rows = m_Rows, Voices = m_Voices, VoiceEntities = m_VoiceEntities, KindPrefabs = m_KindPrefabs, Sources = m_Sources.AsArray(),
                 Loops = m_Loops.AsArray(), Towers = m_Towers.AsArray(), Offsets = m_Offsets.AsArray(), Budget = m_Budget, Count = m_Count,
                 Instances = m_Instances, Audio = m_Audio.GetSourceUpdateData(out JobHandle audio), Camera = camera, HaveCamera = haveCamera,
-                Now = UnityEngine.Time.realtimeSinceStartup, Dt = UnityEngine.Time.unscaledDeltaTime,
+                Now = UnityEngine.Time.realtimeSinceStartup, Dt = UnityEngine.Time.unscaledDeltaTime, FadeNow = (float)m_FadeClockS,
             };
             m_Handle = job.Schedule(JobHandle.CombineDependencies(Dependency, audio));
             Dependency = m_Handle;
@@ -347,7 +363,7 @@ namespace SkiResortMod.Systems
             public SourceUpdateData Audio;
             public float3 Camera;
             public bool HaveCamera;
-            public float Now, Dt;
+            public float Now, Dt, FadeNow;
 
             public unsafe void Execute()
             {
@@ -355,7 +371,7 @@ namespace SkiResortMod.Systems
                 var loops = (LiftSoundRules.LoopStep*)Loops.GetUnsafeReadOnlyPtr();
                 Count[0] = LiftSoundRules.Assign((LiftSoundRules.Voice*)Voices.GetUnsafePtr(), Voices.Length,
                                                  (LiftSoundRules.Source*)Sources.GetUnsafeReadOnlyPtr(), HaveCamera ? Sources.Length : 0, loops,
-                                                 rows, Rows.Length, Camera, Now);
+                                                 rows, Rows.Length, Camera, FadeNow);
                 for (int v = 0; v < Voices.Length; v++)
                 {
                     LiftSoundRules.Voice voice = Voices[v];

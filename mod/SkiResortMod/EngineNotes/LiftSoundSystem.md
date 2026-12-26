@@ -20,8 +20,10 @@ Engine citations are the 1.7.0f1 decompile.
 
 ## Dangers
 - An `SFX` without a clip throws inside `AudioManager`. `Row.Ready` keeps such a kind silent.
+- Another mod can destroy a clip. `DropLostClips` tests each clip before the job and makes the kind silent until the next load.
 - `AudioManager` picks a random row of the prefab's `AudioSourceData` buffer. The buffer is empty until `SFX.LateInitialize` runs.
-  `LiftSoundAsset.Ready` tests for one row.
+  `LiftSoundAsset.StateOf` tests for one row.
+- The game fades with `Time.deltaTime`. Unity caps it in a long frame. The rest time of a voice uses the same clock, not the real time.
 - The game frees the data of clips over a memory limit (`AudioSourcePool.UnloadClips`). Our own clips have no file behind them.
   `Refill` writes them again.
 - A loop must never go through `AddTemp`. It would never end.
@@ -33,6 +35,7 @@ Engine citations are the 1.7.0f1 decompile.
 
 ## The job
 1. `LiftSoundRules.Assign` gives the voices to the nearest sources that run.
+   Two loops at one station share one voice. It plays while one of them runs.
 2. The job writes the `EffectInstance` of each voice and sends `Add` or `Remove`.
 3. `LiftSoundRules.CollectPasses` tests each tower near the camera. A pass is a carrier's place that crosses the tower in this frame.
 4. Each pass sends one `AddTemp`.
@@ -58,5 +61,7 @@ Engine citations are the 1.7.0f1 decompile.
 - No saved entity names our effect prefabs. A city without the mod has no trace of the sounds.
 
 ## Log lines
-- `Lifts [sound] ARMED: ...`: once per load. It names the clips and each kind that stays silent.
+- `Lifts [sound] ARMED: ...`: once per load. It names the clips, each kind that stays silent, and why the pass sound is missing.
+  A kind plays from the frame it is ready. It does not wait for this line.
+- `Lifts [sound]: the clip of ... is gone`: another mod destroyed the clip.
 - `!!! Lifts [sound]: ...`: a throw. The lifts are silent until the next load.

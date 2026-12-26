@@ -82,6 +82,12 @@ namespace SkiResortMod.Systems
                 Slot slot = m_Slots[(int)d.Kind] ?? (m_Slots[(int)d.Kind] = Make(prefabs, d, notes));
                 if (slot == null)
                     continue;
+                if (slot.Clips.Exists(c => c == null))
+                {
+                    slot.Clips.Clear();   // someone destroyed a clip since the last load: find or make them again
+                    slot.Samples.Clear();
+                    slot.Recording = slot.Watch = false;
+                }
                 if (slot.Clips.Count == 0)
                     ReadRecordings(slot, notes);
                 if (slot.Recording)
@@ -253,14 +259,17 @@ namespace SkiResortMod.Systems
                     Apply(m_Slots[k], random.NextInt(m_Slots[k].Clips.Count), 1f + random.NextFloat(-LiftSoundRules.PassPitchSpread, LiftSoundRules.PassPitchSpread));
         }
 
-        /// <summary>The kind can play: it has a clip and the game has initialized its prefab (SFX.LateInitialize writes the one row of the
+        /// <summary>A kind is ready when it has a clip and the game has initialized its prefab (SFX.LateInitialize writes the one row of the
         /// AudioSourceData buffer, and AudioManager picks a random row of it).</summary>
-        internal bool Ready(EntityManager em, int kind)
+        internal LiftSoundRules.ClipState StateOf(EntityManager em, int kind)
         {
-            Slot slot = m_Slots[kind];
-            return slot != null && slot.Sfx.m_AudioClip != null && em.HasBuffer<AudioSourceData>(slot.Entity) &&
-                   em.GetBuffer<AudioSourceData>(slot.Entity, true).Length == 1;
+            bool clip = HasClip(kind);
+            return LiftSoundRules.StateOf(clip, clip && em.HasBuffer<AudioSourceData>(m_Slots[kind].Entity)
+                ? em.GetBuffer<AudioSourceData>(m_Slots[kind].Entity, true).Length : 0);
         }
+
+        /// <summary>False also for a clip that someone destroyed (Unity's null).</summary>
+        internal bool HasClip(int kind) => m_Slots[kind] != null && m_Slots[kind].Sfx.m_AudioClip != null;
 
         /// <summary>The game frees the data of clips that play no more once they pass its memory limit (AudioManager.AudioSourcePool). A clip
         /// of ours has no file to come back from, so its samples are written again. Returns how many were.</summary>

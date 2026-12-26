@@ -124,6 +124,44 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ the job's data
 
+        /// <summary>What a kind can do. Silent: it has no clip and nothing will bring one. Waiting: the game has not initialized its prefab yet.</summary>
+        public enum ClipState : byte { Silent = 0, Waiting = 1, Ready = 2 }
+
+        /// <summary><paramref name="rows"/> = the length of the prefab's AudioSourceData buffer: SFX.LateInitialize writes one row.</summary>
+        public static ClipState StateOf(bool hasClip, int rows) => !hasClip ? ClipState.Silent : rows == 1 ? ClipState.Ready : ClipState.Waiting;
+
+        /// <summary>The first frames of a city, until the ARMED line can say what plays. It holds no sound back: a kind plays from the frame
+        /// it is ready.</summary>
+        public sealed class Arming
+        {
+            public const int MostTries = 600;   // frames
+            private int m_Tries;
+            private string m_PassNote = string.Empty;   // kept: the cut ends some frames before the line is written
+
+            /// <summary>Starts a try. True: it is the last one.</summary>
+            public bool Next() => ++m_Tries >= MostTries;
+
+            /// <summary>The sentence of LiftSoundAsset.TryCut, null while it waits.</summary>
+            public void Cut(string sentence) => m_PassNote = sentence ?? m_PassNote;
+
+            /// <summary>Nothing more will change: the cut is done or given up, and no kind with a clip waits for its prefab.</summary>
+            public bool Done(ClipState[] states, bool cutPending) =>
+                m_Tries >= MostTries || !cutPending && System.Array.IndexOf(states, ClipState.Waiting) < 0;
+
+            public string Line(ClipState[] states, string report)
+            {
+                int ready = 0;
+                string silent = string.Empty;
+                for (int k = 0; k < states.Length; k++)
+                    if (states[k] == ClipState.Ready)
+                        ready++;
+                    else
+                        silent += (silent.Length > 0 ? ", " : "; silent: ") + Table[k].Id;
+                return $"{ready} of {states.Length} sounds, {VoiceCount} voices, heard up to {MaxReachM:F0} m; {report}" +
+                       $"{(m_PassNote.Length > 0 ? "; " + m_PassNote : string.Empty)}{silent}; never saved";
+            }
+        }
+
         /// <summary>A row of the table for the job.</summary>
         public struct Row
         {
@@ -178,7 +216,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Gives the voices of every kind to the nearest sources that sound. Act says Play for every voice in use (the game
         /// takes a repeated Play as "still on", and it starts a source again that Unity stopped) and Stop once when a voice is given up.
-        /// Returns the number of voices that play or fade.</summary>
+        /// Two loops at one station share a key, a place and a sound: they get one voice, and it plays while either of them runs. The voice
+        /// does not remember the loop, because a loop's number changes when the loop cache is built again.
+        /// <paramref name="now"/> runs like the game's fades (Time.deltaTime). Returns the number of voices that play or fade.</summary>
         public static int Assign(Voice* voices, int voiceCount, Source* sources, int sourceCount, LoopStep* loops, Row* rows, int rowCount,
                                  float3 camera, float now)
         {
@@ -203,10 +243,10 @@ namespace SkiResortMod.Systems
                     }
                     int at = -1;
                     for (int s = 0; s < sourceCount && at < 0; s++)
-                        if (sources[s].Key == voices[v].Key && (int)sources[s].Kind == k)
+                        if (sources[s].Key == voices[v].Key && (int)sources[s].Kind == k && IsOn(sources[s], loops))
                             at = s;
                     float d = at >= 0 ? math.distance(camera, sources[at].Position) : float.MaxValue;
-                    if (at < 0 || row.Ready == 0 || !IsOn(sources[at], loops) || !(d <= row.MaxM * KeepFactor))
+                    if (at < 0 || row.Ready == 0 || !(d <= row.MaxM * KeepFactor))
                     {
                         Release(ref voices[v], now, row.FadeOutS);
                         busy++;

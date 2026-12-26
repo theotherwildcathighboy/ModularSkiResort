@@ -117,7 +117,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < m_Rows.Length; k++)
             {
                 LiftSoundRules.Row row = m_Rows[k];
-                row.Ready = (byte)(!on && m_Asset.Ready(EntityManager, k) ? 1 : 0);
+                row.Ready = (byte)(!on && m_Asset.StateOf(EntityManager, k) == LiftSoundRules.ClipState.Ready ? 1 : 0);
                 m_Rows[k] = row;
             }
             return on ? "{\"muted\":true}" : "{\"muted\":false}";

@@ -15,6 +15,8 @@ namespace SkiResortMod.Systems
         /// <summary>Appends the sources of every traveling tram near the camera. Returns whether it added one.</summary>
         internal bool AppendSoundSources(float3 camera, NativeList<LiftSoundRules.Source> into)
         {
+            if (m_Disabled || !m_InGame)
+                return false;   // after a throw the cabins stand where they are
             bool any = false;
             for (int r = 0; r < m_Runs.Count; r++)
             {
