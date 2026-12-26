@@ -58,7 +58,8 @@ The owner's existing profile and scene collection are not modified. `setup` work
   every 1 s, preset P5, tune high quality, two-pass (quarter resolution), main profile.
 - Scene collection `SkiTrailer`: scene `Game` with one Game Capture input `Cities2`
   that captures the window of `Cities2.exe` (`Cities#3A Skylines II:UnityWndClass:Cities2.exe`),
-  fitted to the canvas, cursor capture off when first created.
+  fitted to the canvas, cursor capture off when first created. The take carries the sound of the game alone:
+  `setup` turns on the audio of that input and mutes every other source (desktop, microphone).
 
 The record encoder settings live in `recordEncoder.json` in the profile folder
 (`%APPDATA%\obs-studio\basic\profiles\SkiTrailer\`), which the WebSocket cannot set.

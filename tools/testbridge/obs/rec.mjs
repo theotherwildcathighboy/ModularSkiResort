@@ -365,6 +365,7 @@ async function cmdSetup() {
       capture_cursor: false,
       allow_transparency: false,
       anti_cheat_hook: true,
+      capture_audio: true, // the sound of the game alone, never the desktop or a microphone
     };
     let itemId;
     if (!inputs.includes(INPUT)) {
@@ -385,6 +386,13 @@ async function cmdSetup() {
         changes.push('added game capture to scene');
       }
     }
+    // Only the game may be heard: every other source with sound (desktop, microphone) is muted in this collection.
+    const special = Object.values(await obs.call('GetSpecialInputs')).filter(Boolean);
+    const others = (await obs.call('GetInputList')).inputs.map((i) => i.inputName).filter((n) => n !== INPUT);
+    for (const inputName of new Set([...special, ...others])) {
+      try { await obs.call('SetInputMute', { inputName, inputMuted: true }); } catch { /* a source without sound */ }
+    }
+    await obs.call('SetInputMute', { inputName: INPUT, inputMuted: false });
     // Fit the capture to the canvas whatever resolution the game runs at.
     await obs.call('SetSceneItemTransform', {
       sceneName: SCENE, sceneItemId: itemId,
