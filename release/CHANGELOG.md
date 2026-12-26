@@ -257,6 +257,7 @@ Notes...
 - A click on a lift in the plan also switches the lifts and trails that go with it. Your changes stay when the planner scans the region again.
 - The setting "How many" is gone. The plans take its place.
 - The planner no longer makes trails shorter than about 100 m. Such a piece is now part of the trail it continues, or a cat track. Trails you already have stay as they are.
+- The planner's cat tracks now run in smooth lines and no longer in steps, and sharp corners of its trails are rounded. Cat tracks you already have stay as they are.
 - Planned stations now keep about 30 m from the lines of other lifts, planned or built. Where the ground leaves no room, a station can still stand closer.
 - After the lifts are built, one line says how many base stations still need a road or a wire with power, with a button to each one. It goes away when all have power.
 - The first click on Build no longer scans the region again when nothing has changed.

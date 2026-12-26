@@ -38,6 +38,7 @@ namespace TrailBatch
             SnowUndo();
             SnowEditTests();
             SnowPerf();
+            SnowRelayoutSpread();
             SnowGb();
         }
 
@@ -339,9 +340,68 @@ namespace TrailBatch
             Check(p50 <= 0.5 * SnowPerfHostFactor * CiTimingSlack, "TB-S8", $"p50 {p50:F3} ms over the G-P6 budget 0.5 ms x {SnowPerfHostFactor} x {CiTimingSlack} (CI slack)");
         }
 
+        // TB-S8b
+        private static void SnowRelayoutSpread()
+        {
+            // 52 trails in entity order: in 32 passes each is laid again once, never more than two in one pass
+            const int first = 306444;
+            var times = new int[52];
+            int most = 0;
+            for (int pass = 100; pass < 100 + TrailSnowRules.RelayoutPasses; pass++)
+            {
+                int now = 0;
+                for (int t = 0; t < times.Length; t++)
+                    if (TrailSnowRules.RelayoutDue(pass, first + t))
+                    {
+                        times[t]++;
+                        now++;
+                    }
+                most = Math.Max(most, now);
+            }
+            Check(times.All(n => n == 1) && most == 2, "TB-S8b", $"each trail once in {TrailSnowRules.RelayoutPasses} passes (between {times.Min()} and {times.Max()}), at most {most} in one pass");
+
+            // The same trails with every re-layout in one pass and spread: the same snow after 32 passes, and new ground reaches both
+            float raised = 0f;
+            TrailSnowModel Lay(int t) => TrailSnowRules.Layout(TrailRules.Line(float2.zero, new float2(0f, -600f - 10f * t), 30f), TrailRules.DefaultStepCm, TrailRules.TrailGroomed,
+                t % 2 == 0 ? TrailRules.FlagSnowmaking : 0, p => 900f + 0.2f * p.y + raised);
+            var together = new List<TrailSnowModel>();
+            var spread = new List<TrailSnowModel>();
+            for (int t = 0; t < 8; t++)
+            {
+                together.Add(Lay(t));
+                spread.Add(Lay(t));
+            }
+            uint frame = 1;
+            void Run(int from, int passes)
+            {
+                for (int pass = from; pass < from + passes; pass++)
+                {
+                    frame += 512;
+                    TrailSnowEnv e = SnowEnv(-4f, 700f, pass % 64 < 32, pass % 64 >= 32, frame);
+                    for (int t = 0; t < 8; t++)
+                    {
+                        if (pass % TrailSnowRules.RelayoutPasses == TrailSnowRules.RelayoutPasses - 1)
+                            TrailSnowRules.TakeGround(together[t], Lay(t));
+                        if (TrailSnowRules.RelayoutDue(pass, first + 5 * t))
+                            TrailSnowRules.TakeGround(spread[t], Lay(t));
+                        var nat = Fill(together[t].Count, 0.3f);
+                        TrailSnowRules.Step(together[t], e, nat, null);
+                        TrailSnowRules.Step(spread[t], e, nat, null);
+                    }
+                }
+            }
+            bool Same(Func<TrailSnowModel, float[]> f) => Enumerable.Range(0, 8).All(t => f(together[t]).SequenceEqual(f(spread[t])));
+            Run(0, TrailSnowRules.RelayoutPasses);
+            Check(Same(m => m.Made) && Same(m => m.Natural) && Same(m => m.Elev) && together[0].Made.Max() > 0f, "TB-S8c", "spread re-layouts leave other snow after 32 passes");
+            raised = 25f;
+            Run(TrailSnowRules.RelayoutPasses, TrailSnowRules.RelayoutPasses);
+            Check(Same(m => m.Elev) && Same(m => m.Grade) && Same(m => m.Sun) && spread.All(m => m.Elev[0] > 920f), "TB-S8d", "raised ground reaches every trail within 32 passes");
+            Check(!TrailSnowRules.TakeGround(spread[0], Lay(3)), "TB-S8e", "another shape's ground is refused");
+        }
+
         /// <summary>The host is not the game: a Debug build without Burst runs plain C#. The gate is the in-game G-P6 measurement (T3 test
-        /// sheet); here the compiled model takes about 0.6 ms, and twice that fails so a regression shows.</summary>
-        private const double SnowPerfHostFactor = 2.5;
+        /// sheet); here the compiled model takes about 0.2 ms, and a regression shows at 0.75 ms.</summary>
+        private const double SnowPerfHostFactor = 1.5;
 
         private const int SnowPerfRounds = 10;
 

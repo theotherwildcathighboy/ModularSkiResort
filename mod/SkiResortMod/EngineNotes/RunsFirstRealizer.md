@@ -63,6 +63,36 @@ The files are pure C# 9 for net48. The parts they took from the v1 / v2 planner 
   of the next piece of the same line also connects. A remnant with a free end is a stub. The realizer drops it. The report counts the two cases.
 - All other connectors are cat tracks: 10 m wide, then 8 m when the ribbon crosses itself.
 
+## Smooth lines
+
+A route search of the planner steps between cell centers. A cell is 14 m wide and a step has eight directions, so the path is a
+staircase. The planner averages five cells (`Polyline`). If the averaged line breaks a rule at one place, the planner takes the raw
+cell centers. It does that for the whole piece. Before this step, such a cat track had corners of 45 to 90 degrees every 10 to 30 m, and the
+snowcat drove them.
+
+`RunsFirstRealizer.Smooth.cs` runs before the outline is made. The rule is `LineSmoothRules.Smoothed`:
+
+1. It puts a sample on the line every 4 m and makes four versions of the line. Three are smoothed, over about 16 m, 8 m and 4 m. The
+   fourth is the line of the planner.
+2. Each sample starts on the smoothest version. The line that results gets a check. A sample may move 8 m at most. It may not go onto
+   blocked ground. The pitch over 30 m and the climb over 50 m must stay in the limits of a cat track. They may reach what the
+   planner's own line has within 40 m.
+3. The samples of a place that fails move half a version toward the planner's line. Their neighbors follow with a small slope, so there is
+   no new corner. The check runs again, at most 16 times.
+
+So a steep or blocked place changes only the line at that place. A graded piste gets the same treatment with no limits of its own: it may
+not get steeper than it was. A plain piste changes only at a corner of more than 30 degrees. The ends do not move, and the contact
+relation still uses the planner's samples. The plan and its hash do not change.
+
+The outline and the joins can make new corners: an end that reaches to a trail, or a narrow place that moves the center line. So
+`PlannerTrailRules.RoundCorners` runs last, on the shapes that are built. It rounds only sharp corners, and only the points beside them
+move. The pitch may reach the steepest pitch of the trail plus 0.02 (a cat track: the limits of the planner). The trail keeps its line in
+two places: beside an end of another trail that would lose it, and at a steep place that would give the trail a harder rating.
+
+A switchback keeps its bend. The test is `tests/AutoGenBatch/PlannerCorners.cs`. A turn of 45 degrees or more between two 10 m legs is
+a corner. It is a bend when the trail turns 80 degrees or more over 50 m there, or when the line before the rounding turned back there
+(110 degrees or more). A corner with an end of another trail on it is a junction and does not count.
+
 ## Junctions
 
 The partners of a piste are the pistes that the planner relates to it and the pistes that its line enters. Two more types of piste

@@ -87,6 +87,11 @@ namespace TrailBatch
             Check(second.Count(i => !TrailJoinRules.Same(after[i], shapes[i])) == 6 && after.All(s => TrailRules.Refusal(s) == null), W2, "only the six trails moved, and each is one the trail rules take");
             List<TrailShape> again = second.Select(i => shapes[i]).ToList();
             PlannerTrailRules.JoinEnds(again, second.Select(i => kinds[i]).ToList(), first.Select(i => shapes[i]).ToList(), first.Select(i => kinds[i]).ToList(), link, null, p => true, out int blocked);
+            // The planner's cat track "Homeward" of that city ran in steps, 10 to 30 m each
+            float2[] steps = LineSmoothRules.Even(shapes[names.IndexOf("Homeward")].Pos, LineSmoothRules.SampleM);
+            float2[] smooth = LineSmoothRules.Smoothed(steps, true, p => LineSmoothRules.Free, p => 0f, 0.24f, 4f, out _);
+            float Turned(float2[] l) => Enumerable.Range(1, l.Length - 2).Sum(i => math.degrees(math.acos(math.clamp(math.dot(math.normalizesafe(l[i] - l[i - 1]), math.normalizesafe(l[i + 1] - l[i])), -1f, 1f))));
+            Check(smooth != null && Turned(steps) > 200f && Turned(smooth) < 0.5f * Turned(steps), "loose ends and skiers/TB-LS3", $"Homeward turns {Turned(steps):F0} degrees in all, smoothed {Turned(smooth ?? steps):F0}");
             Check(blocked == 6 && again.Select((s, k) => ReferenceEquals(s, shapes[second[k]])).All(x => x), W2, $"a join over blocked ground is not made ({blocked} left loose)");
         }
     }

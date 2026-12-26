@@ -9,7 +9,7 @@
 //     (TrailRules.FlagOpen) the open state, so a save at any frame holds them and a load does not flicker. Gun state and the band merge
 //     are rebuilt at load (TrailSnowRules.Seed), as in 1.0.x.
 //   * Shape edits (TrailSystem.Version): a trail whose segment count changed is resampled by arc length (TrailSnowRules.Resample) and logged;
-//     never an error. Every RelayoutPasses passes the geometry is laid again on today's terrain (a terraform brush moves heights).
+//     never an error. Once in TrailSnowRules.RelayoutPasses passes each trail is laid again on today's terrain (a terraform brush moves heights).
 //   * Readers (main thread): GetRunSnow (score, stats, hub, groomers) through SkiSnowInjectionSystem.GetRunSnow's trail branch, the bill
 //     through SkiSnowInjectionSystem.PisteUpkeep and SkiRunUpkeepSystem.TrackUpkeepOf, the plumes (GunsMaking), the ribbon (ModelOf,
 //     LookVersion). A state or multiplier change bumps the injection's RunSnowGeneration, so the score's watcher re-reads.
@@ -32,9 +32,6 @@ namespace SkiResortMod.Systems
         /// <summary>Sim frames between two passes: 512 = 2.8 game minutes (the model's melt and build are integrated exactly over dt, so the
         /// cadence only sets how fast a state change shows). At sim speed 8 (about 470 frames a second) a little under one pass a second.</summary>
         private const uint StepFrames = 512;
-
-        /// <summary>Passes between two re-layouts on today's terrain (about 1.5 game hours).</summary>
-        private const int RelayoutPasses = 32;
 
         /// <summary>Passes between two status lines in the log (about one game day).</summary>
         private const int LogPasses = 512;
@@ -205,7 +202,6 @@ namespace SkiResortMod.Systems
             bool groomLit = SnowcatWindow.TrailNow(true, hour, sun), groomUnlit = SnowcatWindow.TrailNow(false, hour, sun);
             // Who grooms tonight and which guns have water (grooming sheds, pump houses): the models' limits for this pass
             m_Operations.Feed(m_Models, m_Injection, env);
-            bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
             // The cat tracks step after every other trail, so one out of season closes at the same morning check as the last
             // piste it serves (TrailSnowRules.CatTrackCloses reads the pistes' state of this pass)
@@ -221,7 +217,7 @@ namespace SkiResortMod.Systems
                         continue;
                     if (!EntityManager.Exists(e) || !EntityManager.HasComponent<SkiTrail>(e))
                         continue;
-                    if (relayout)
+                    if (TrailSnowRules.RelayoutDue(m_Passes, e.Index))
                         Relayout(e, m);
                     float[] natural = snapKnown && TrailSnowRules.ReadAfterClear(snapFrame, m_ClearedAtFrame) ? NaturalOf(m) : null;
                     m_Traffic.TryGetValue(e, out float[] traffic);
@@ -441,13 +437,7 @@ namespace SkiResortMod.Systems
                 return;
             TrailShape s = m_Trails.ShapeOf(e);
             TrailSnowModel fresh = TrailSnowRules.Layout(s, EntityManager.GetComponentData<SkiTrail>(e).m_StepCm, m.Kind, m.TrailFlags, HeightAt());
-            if (fresh.Count != m.Count)
-                return;   // a shape edit: Sync handles it on the version bump
-            Array.Copy(fresh.Elev, m.Elev, m.Count);
-            Array.Copy(fresh.Grade, m.Grade, m.Count);
-            Array.Copy(fresh.Sun, m.Sun, m.Count);
-            m.BottomY = fresh.BottomY;
-            m.TopY = fresh.TopY;
+            TrailSnowRules.TakeGround(m, fresh);   // refused after a shape edit: Sync handles that on the version bump
         }
 
         private Func<float2, float> HeightAt()

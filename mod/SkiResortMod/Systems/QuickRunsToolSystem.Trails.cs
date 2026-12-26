@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
             // what TrailSystem.Create will ask: a snap never makes a planned trail one that the build refuses
             System.Func<TrailShape, bool> refused = s => (TrailRules.Refusal(s, roads) ?? CityLand.Refusal(land, s)) != null;
             m_PlanSnapped = PlannerTrailRules.SnapEnds(list, live, tops, bottoms, refused);
-            int joined = 0, loose = 0;
+            int joined = 0, loose = 0, rounded = 0;
             if (n > 0)
             {
                 var link = new SkiLinkInputs { GroundY = TrailSys.GroundY() };
@@ -128,13 +128,14 @@ namespace SkiResortMod.Systems
                 link.LiftBases = liftBases;
                 AutoPlanInput input = m_Input;
                 joined = PlannerTrailRules.JoinEnds(list, m_PlanKinds, live, liveKinds, link, refused, p => QuickRunsScanJob.Blocked(input, p), out loose);
+                rounded = PlannerTrailRules.RoundCorners(list, m_PlanKinds, live, liveKinds, link, refused, p => QuickRunsScanJob.Blocked(input, p));
             }
             m_PlanShapes = list.ToArray();
             for (int i = 0; i < n; i++)
                 m_PlanFees[i] = m_PlanShapes[i] == null ? -1 : PlannerTrailRules.FeeOf(m_PlanShapes[i], m_PlanKinds[i], m_PlanFlags[i]);
             if (n > 0)
                 Mod.Log.Info($"QuickRuns [trails]: {n - m_PlanNoShape - parts} of {n} planned run(s) as trails ({parts} short piece(s) in a neighbor's trail, " +
-                             $"{m_PlanNoShape} too short or without a centerline: not built), {m_PlanSnapped} end(s) snapped onto a trail or lift station, {joined} joined where skiers could not pass, {loose} left loose ({live.Count} live trail(s), " +
+                             $"{m_PlanNoShape} too short or without a centerline: not built), {m_PlanSnapped} end(s) snapped onto a trail or lift station, {joined} joined where skiers could not pass, {loose} left loose, {rounded} with a corner rounded ({live.Count} live trail(s), " +
                              $"{tops.Count} lift top(s))");
         }
 
