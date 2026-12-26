@@ -2,7 +2,7 @@
 // one more one shot of the table (LiftSoundKind.Blast), with its own times (BlastSoundRules). Nothing of it is saved.
 // Engine notes: EngineNotes/LiftSoundSystem.md (Blast)
 
-using Game.Audio;
+using Game.Effects;
 using Game.Simulation;
 using SkiResortMod.Settings;
 using Unity.Jobs;
