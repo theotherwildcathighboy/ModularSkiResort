@@ -241,8 +241,8 @@ namespace ResortBatch
             StarMonthLook L(int guests, int open, int full = 0) => new StarMonthLook { Guests = guests, OpenPct = open, FullPct = full };
             C(R.GoodMonth(4, L(300, 80)) && !R.GoodMonth(4, L(299, 100)) && !R.GoodMonth(4, L(900, 79)) && R.GoodMonth(4, L(300, -1)), W9, "300 guests, lifts open 80 %; a month before the lift hours were watched counts by its guests");
             C(R.GoodMonth(5, L(750, 80, 25)) && !R.GoodMonth(5, L(750, 80, 26)) && !R.GoodMonth(5, L(749, 80)) && R.GoodMonth(4, L(750, 80, 90)), W9, "the fifth star: 750 guests and room for them");
-            StarMonthLook look = R.Look(G(24336, 800), new List<SkiSeasonMonthRow> { new SkiSeasonMonthRow { Key = 24335, Day = 9, Full = 9 }, new SkiSeasonMonthRow { Key = 24336, Day = 1000, Snow = 100, Storm = 50, Off = 50, Full = 250 } });
-            C(look.Guests == 800 && look.OpenPct == 80 && look.FullPct == 25 && R.Look(G(24336, 800), unwatched).OpenPct == -1, W9, "its own row: 1,000 - 200 = 80 % open, 250 = 25 % full; without a row not watched");
+            StarMonthLook look = R.Look(G(24336, 800), new List<SkiSeasonMonthRow> { new SkiSeasonMonthRow { Key = 24335, Day = 9, Full = 9 }, new SkiSeasonMonthRow { Key = 24336, Day = 1000, Snow = 100, Storm = 50, Off = 50, Full = 250, FullBy = SkiDayLimit.Lodges } });
+            C(look.Guests == 800 && look.OpenPct == 80 && look.FullPct == 25 && look.FullBy == SkiDayLimit.Lodges && R.Look(G(24336, 800), unwatched).OpenPct == -1, W9, "its own row: 1,000 - 200 = 80 % open, 250 = 25 % full; without a row not watched");
             SkiSeasonMonthRow served = SeasonReportRules.InService(new SkiSeasonMonthRow { Day = 1000, Off = 500, Closed = 500, Full = 400 });
             C(served.Day == 500 && served.Full == 200, W9, "half of the lifts closed by the player: half of the hours, and half of the full ones");
             List<StarMonthLook> newest = R.Newest(new List<StarMonth> { G(1, 5), G(2, 0), G(3, 7), G(4, 9), G(5, 0) }, unwatched, 2);

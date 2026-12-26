@@ -18,8 +18,13 @@ sign. The resort stars read all of them. A month that fell out of a full record 
 - **Area hours without an open trail** (`SeasonReportRules.AreaHours`): the share of the closed lifts is closed, and the rest waits for snow.
   Example: 3 of 4 lifts are closed and a fifth of the hours has no trail. The page shows 80 % open and 20 % without a trail.
 - **Full billing (lift):** frames billed at the full price, at any hour.
-- **Full hours (area), in the same field:** the part of the lift hours in which the ski area had no room for one more guest. The fifth resort star
+- **Full hours (area), in the same field:** the part of the daylight hours in which the ski area had no room for one more guest. The fifth resort star
   asks for months with few of them (`ResortStarRules.GoodMonth`).
+  - At sunset the unlit trails close and only the lit ones count as room. The guests of the day are still there, so an area with night skiing
+    is full until 22:00 every winter day. These hours do not count (`DaylightRules.FullWeight`).
+  - The month has one number for its lift hours. A full daylight frame thus counts lift hours / daylight hours times. Example: 13 lift hours, 6.5 of
+    them in daylight, full for 1.3 hours: 2.6 hours are booked, 20 %.
+  - `m_Flags` bits 0 to 2 say what set the room at the last full pass: trails, lodges or lifts. Parking never does: it holds back only guests who drive.
 - **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
   runs up, so a depot built later does not raise the bill of the last season.
 - **Ski area (lift):** the Welcome Sign the lift belonged to. A lift that changes its area starts a second row in that month. The season page of an area

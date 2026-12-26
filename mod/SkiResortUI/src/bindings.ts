@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 160;
+export const HUB_CONTRACT = 290;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2433,9 +2433,11 @@ export interface StarMonth {
   /** 0 = January. */
   month: number;
   guests: number;
-  /** The lifts' hours open and the part of them without room for one more guest, in percent. open -1 = nobody watched the month. */
+  /** The lifts' hours open, and the part of the daylight hours without room for one more guest, in percent. open -1 = nobody watched the month. */
   open: number;
   full: number;
+  /** What set the room when the month was full last (SKI_DAY_LIMIT), 0 = not known. Never Parking: full lots stop only guests who drive. */
+  fullBy: number;
   /** A good month for the next star. */
   good: boolean;
 }
@@ -2467,7 +2469,7 @@ export const SEASON_GOAL = {
 export interface SeasonGoalRow {
   /** SEASON_GOAL. An unknown kind draws nothing. */
   kind: number;
-  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the months at a loss so far. 0 in `last`. */
+  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the full ski months at a loss so far. 0 in `last`. */
   goal: number;
   now: number;
   /** True as things stand. */

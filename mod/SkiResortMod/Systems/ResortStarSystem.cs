@@ -455,7 +455,12 @@ namespace SkiResortMod.Systems
                 if (!months[i].IsGap)
                 {
                     int net = HubRules.NetMonth(months[i].Money, out bool unknown);
-                    into.Add(new StarMonth { Key = months[i].m_MonthKey, Guests = months[i].m_Tourists + months[i].m_Residents, Net = net, Known = !unknown });
+                    // A count that began in the middle of the month can miss its ski days: no 0 then
+                    bool missed = months[i].m_SkiDays == 0 && (months[i].m_Flags & (HistoryFlags.Partial | HistoryFlags.SkiDaysPartial)) != 0;
+                    into.Add(new StarMonth
+                    {
+                        Key = months[i].m_MonthKey, Guests = months[i].m_Tourists + months[i].m_Residents, Net = net, Known = !unknown, SkiDays = missed ? -1 : months[i].m_SkiDays,
+                    });
                 }
         }
 

@@ -447,9 +447,16 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The area had no room for one more guest at its last pass: whoever wanted to come stayed away. Main thread, no job sync.</summary>
-        internal bool IsFull(Entity sign) =>
-            IsArmed && m_State.TryGetValue(sign, out AreaMemory mem) && mem.HasPass && mem.State == (byte)SkiDayRules.AreaState.Full;
+        /// <summary>The area had no room for one more guest at its last pass: whoever wanted to come stayed away. Main thread, no job sync.
+        /// <paramref name="limit"/> = what sets its room: its trails, lodges or lifts. Never the parking, which holds back only guests who drive.</summary>
+        internal bool IsFull(Entity sign, out SkiDayLimit limit)
+        {
+            limit = SkiDayLimit.None;
+            if (!IsArmed || !m_State.TryGetValue(sign, out AreaMemory mem) || !mem.HasPass || mem.State != (byte)SkiDayRules.AreaState.Full)
+                return false;
+            limit = (SkiDayLimit)mem.Limit;
+            return true;
+        }
 
         private SkiDaylightSystem m_Daylight;
         private SkiDaylightSystem Daylight => m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();

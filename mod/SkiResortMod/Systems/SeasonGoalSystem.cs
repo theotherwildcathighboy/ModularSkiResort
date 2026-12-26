@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
         private SkiSeasonReportSystem m_SeasonReport;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private ResortStarSystem m_Stars;
+        private SkiDaySystem m_SkiDays;
 
         private bool m_Armed, m_Disabled, m_FrameKnown;
         private uint m_LastFrame;
@@ -61,6 +62,7 @@ namespace SkiResortMod.Systems
             m_SeasonReport = World.GetOrCreateSystemManaged<SkiSeasonReportSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
+            m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             Mod.Log.Info($"{nameof(SeasonGoalSystem)} created ({SeasonGoalRules.Slots} goals per ski area and season, {SeasonGoalRules.PerGoalPct} % more skiers for each)");
         }
 
@@ -233,12 +235,14 @@ namespace SkiResortMod.Systems
 
         private GoalSeason SeasonAt(int season, int firstMonth) => SeasonGoalRules.Season(SeasonReportRules.FirstKey(season, firstMonth), m_Months, m_Watched);
 
-        /// <summary>The stored months and the one in progress, its guests only. The most guests of one of them.</summary>
+        /// <summary>The stored months and the one in progress, its guests and ski days only. The most guests of one of them.</summary>
         private void ReadMonths(Entity sign, out int bestMonth)
         {
             ResortStarSystem.StoredMonths(EntityManager, sign, m_Months);
+            int key = m_Counter.Ledger.MonthKey;
+            int skiDays = m_SkiDays.MonthKey == key && m_SkiDays.TryGetArea(sign, out SkiDayAreaView view) ? view.ArrivedThisMonth : -1;   // it can trail the ledger's month by a pass
             if (m_Counter.Ledger.TryGet(SkiResortStatsSystem.ToRef(sign), out SkiResortLedger.Entry e))
-                m_Months.Add(new StarMonth { Key = m_Counter.Ledger.MonthKey, Guests = (int)Math.Min(int.MaxValue, (long)e.This.Guests), Known = true });
+                m_Months.Add(new StarMonth { Key = key, Guests = (int)Math.Min(int.MaxValue, (long)e.This.Guests), Known = true, SkiDays = skiDays });
             bestMonth = 0;
             foreach (StarMonth m in m_Months)
                 bestMonth = Math.Max(bestMonth, m.Guests);

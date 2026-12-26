@@ -5,6 +5,7 @@
 //   SG-7 what is reached stays, money and lift hours count at the end
 //   SG-8 the reward: 3 % a goal, never added up, one crowd
 //   SG-9 twenty years of a small, a middle and a large hill
+//   SG-10 the full ski months: summer guests, a pass sale, the edges of a season, months without ski days on record
 
 using System;
 using System.Collections.Generic;
@@ -22,7 +23,8 @@ namespace ResortBatch
         private const int First = 2027 * 12 + 6;   // July 2027
         private static readonly GoalFacts Full = new GoalFacts { Pump = true, School = true, WithGuns = 9, Green = 4, Blue = 3, Black = 5, Parks = 1, Lit = 4, Lifts = 6 };
 
-        private static StarMonth Month(int key, int guests, int net, bool known = true) => new StarMonth { Key = key, Guests = guests, Net = net, Known = known };
+        private static StarMonth Month(int key, int guests, int net, bool known = true) => Ski(key, guests, guests, net, known);
+        private static StarMonth Ski(int key, int guests, int skiDays, int net, bool known = true) => new StarMonth { Key = key, Guests = guests, SkiDays = skiDays, Net = net, Known = known };
         private static SkiSeasonMonthRow Watch(int key, int day, int shut, int rides) => new SkiSeasonMonthRow { Key = key, Day = day, Snow = shut, Rides = rides };
         private static bool Is(in SeasonGoal g, K kind, int number) => g.Kind == kind && g.Number == number && !g.Reached;
 
@@ -50,6 +52,7 @@ namespace ResortBatch
             Reached();
             Reward();
             Years();
+            FullMonths();
             string system = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "SeasonGoalSystem.cs"));
             C(system.Contains("SkiClimateCalendar.SeasonFirstMonth(") && !system.Contains("SkiSeasonSystem") && !system.Contains("SeasonWindow"), "SG-6", "the season year is the climate's: the system never reads the player's season dates");
         }
@@ -74,7 +77,7 @@ namespace ResortBatch
             var months = new List<StarMonth> { Month(First - 1, 900, 5000), Month(First + 1, 0, 40000), Month(First + 5, 100, -2000), Month(First + 6, 300, 9000), Month(First + 12, 700, 1) };
             var watch = new List<SkiSeasonMonthRow> { Watch(First + 5, 1000, 500, 250), Watch(First + 6, 1000, 100, 700), Watch(First + 7, 0, 0, 0), Watch(First + 12, 1000, 0, 9000) };
             GoalSeason s = R.Season(First, months, watch);
-            C(s.Months == 3 && s.Guests == 400 && s.BestMonth == 300 && s.Net == 47000 && s.NetKnown && s.GuestMonths == 2 && s.LossMonths == 1, "SG-2", "guests 100 + 300, net 40,000 - 2,000 + 9,000, one month with a loss");
+            C(s.Months == 3 && s.Guests == 400 && s.BestMonth == 300 && s.Net == 47000 && s.NetKnown && s.GuestMonths == 2 && s.FullMonths == 0 && s.LossMonths == 0, "SG-2", "guests 100 + 300, net 40,000 - 2,000 + 9,000, two ski months are both edges");
             C(s.Rides == 950 && s.WatchMonths == 2 && s.LiftPct == 70, "SG-2", "rides 250 + 700; (2,000 - 600) / 2,000 = 70 % open");
             C(R.Season(First, months, watch.GetRange(1, 3)).Rides == -1, "SG-2", "watched from its second month on: no number of rides");
             months[2] = Month(First + 5, 100, -2000, false);
@@ -253,6 +256,50 @@ namespace ResortBatch
                 }
                 C(most <= 1.09 + 1e-9 && last.Guests <= guests * 1.09, "SG-9", name + ": never more than 9 % above the hill's own guests");
             }
+        }
+
+        private static void FullMonths()
+        {
+            var goal = new SeasonGoal { Kind = K.NoLoss };
+            GoalSeason Of(int first, params StarMonth[] months) => R.Season(first, new List<StarMonth>(months), new List<SkiSeasonMonthRow>());
+            bool At(in GoalSeason s, int full, int losses) => s.FullMonths == full && s.LossMonths == losses && R.Now(K.NoLoss, Full, s) == losses && R.Holds(goal, Full, s) == (full > 0 && losses == 0);
+
+            // A long test game, 2029: a summer gondola with sightseers and a pass sale in August, a winter from December on
+            const int July = 2029 * 12 + 6;
+            StarMonth jul = Ski(July, 425, 0, -60618), aug = Ski(July + 1, 510, 0, 1044680 - 61000), sep = Ski(July + 2, 390, 0, -60100), oct = Ski(July + 3, 340, 0, 0), octClosed = Ski(July + 3, 340, 0, -59000);
+            C(At(Of(July, jul), 0, 0) && At(Of(July, jul, aug), 0, 0) && At(Of(July, jul, aug, sep, oct), 0, 0), "SG-10", "summer guests ski no day: no loss in July, no full month yet");
+            StarMonth nov = Ski(July + 4, 0, 0, -48000), dec = Ski(July + 5, 640, 180, -22000), jan = Ski(July + 6, 1900, 900, 91000), feb = Ski(July + 7, 2100, 1100, 120000), mar = Ski(July + 8, 1500, 700, 64000);
+            StarMonth apr = Ski(July + 9, 300, 40, -31000), may = Ski(July + 10, 410, 0, -57000), jun = Ski(July + 11, 430, 0, -60000);
+            GoalSeason year = Of(July, jul, aug, sep, octClosed, nov, dec, jan, feb, mar, apr, may, jun);
+            C(At(year, 3, 0) && year.GuestMonths == 11 && year.Guests == 8945, "SG-10", "the winter: December and April are edges, January to March make money");
+            C(At(Of(July, jul, aug, sep, octClosed, nov, dec), 0, 0) && At(Of(July, jul, dec, jan), 0, 0) && At(Of(July, jul, dec, jan, Ski(July + 7, 3, 1, 0)), 1, 0), "SG-10", "January is a full month from the first ski day of February on");
+            StarMonth bad = Ski(July + 6, 1900, 900, -1);
+            C(At(Of(July, jul, dec, bad), 0, 0) && At(Of(July, jul, dec, bad, Ski(July + 7, 0, 0, 0)), 0, 0) && At(Of(July, jul, dec, bad, Ski(July + 7, 3, 1, 0)), 1, 1), "SG-10", "a loss in the newest ski month waits for a later one");
+            C(At(Of(July, dec, bad, feb, mar, apr, jun), 3, 1) && R.RunGoal(Of(July, dec, bad, feb, mar, apr), K.Profit).Kind == K.NoLoss, "SG-10", "a loss in January: the goal of the year after a profit");
+            C(At(Of(July, dec, jan, Ski(July + 7, 200, 0, -90000), mar, apr), 2, 0), "SG-10", "a month without a ski day in the middle is no ski month");
+
+            // The spring before: February with 10 ski days and a melting May lose, March and April do not
+            const int Spring = July - 12;
+            GoalSeason before = Of(Spring, Ski(Spring + 7, 60, 10, -96000), Ski(Spring + 8, 1500, 800, 184000), Ski(Spring + 9, 1300, 700, 149000), Ski(Spring + 10, 400, 120, -15411), Ski(Spring + 11, 420, 0, -60000));
+            C(At(before, 2, 0) && before.Net == 161589 && R.RunGoal(before, K.Profit).Kind != K.NoLoss, "SG-10", "the edges lose, the goal is reached and not asked for");
+
+            // A goal that an older release set and saved: the same row, the new count
+            SeasonGoal saved = R.Unpack(13);
+            C(saved.Kind == K.NoLoss && saved.Number == 0 && !saved.Reached && R.Pack(saved) == 13, "SG-10", "the saved row stays");
+            var g = new SeasonGoals { Set = true, Season = 2029, Run = saved };
+            g = Reload(R.Step(g, Full, Of(July, jul)));
+            C(Is(g.Run, K.NoLoss, 0) && Is(R.Step(g, Full, year).Run, K.NoLoss, 0), "SG-10", "never reached before the end");
+            C(R.Next(g, 2030, Full, year, year, default, 0).LastRun.Reached && !R.Next(g, 2030, Full, Of(July, dec, bad, feb), year, default, 0).LastRun.Reached && !R.Next(g, 2030, Full, Of(July, jul, dec, jan), year, default, 0).LastRun.Reached,
+              "SG-10", "at the end: no loss is reached, a loss or no full month is not");
+
+            // Months of older releases have no ski days on record: the guests count, unless the watch saw no hour of a ski season
+            GoalSeason old = Of(July, Ski(July + 5, 100, -1, -500), Ski(July + 6, 300, -1, -200), Ski(July + 7, 250, -1, 900), Ski(July + 8, 90, -1, -700), Ski(July + 9, 0, -1, -900));
+            C(At(old, 2, 1), "SG-10", "without ski days and without a watch the guests are the skiers");
+            var months = new List<StarMonth> { Ski(July, 425, -1, -60618), Ski(July + 1, 425, -1, -60618), Ski(July + 5, 640, -1, -22000), Ski(July + 6, 1900, 900, 91000), Ski(July + 7, 10, 1, 0) };
+            var watch = new List<SkiSeasonMonthRow> { Watch(July, 0, 0, 900), Watch(July + 1, 0, 0, 900), Watch(July + 5, 1000, 0, 900) };
+            C(At(R.Season(July, months, watch), 1, 0), "SG-10", "July and August without ski season hours are no ski months, December is one");
+            watch.RemoveAt(1);
+            C(At(R.Season(July, months, watch), 1, 0) && At(R.Season(July, months, watch.GetRange(1, 1)), 3, 2), "SG-10", "no row after the first one: nothing ran; before the first one nobody watched, so July is the edge and August and December are a loss");
         }
 
         private static GoalFacts Built(GoalFacts f, in SeasonGoal g)

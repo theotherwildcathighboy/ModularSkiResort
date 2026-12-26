@@ -92,6 +92,8 @@ namespace SkiResortMod.Systems
                     writer.Write(m.OpenPct);
                     writer.PropertyName("full");
                     writer.Write(m.FullPct);
+                    writer.PropertyName("fullBy");
+                    writer.Write((int)m.FullBy);
                     writer.PropertyName("good");
                     writer.Write(ResortStarRules.GoodMonth(System.Math.Min(ResortStarRules.MaxStars, System.Math.Max(4, stars + 1)), m));
                     writer.TypeEnd();

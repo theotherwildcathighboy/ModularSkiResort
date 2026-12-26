@@ -1780,10 +1780,10 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
   }
 }
 
-export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | "lifts" | "cutOff" | null;
+export type SkiDayTip = "off" | "noLodge" | "runs" | "dark" | "lodges" | "parking" | "lifts" | "cutOff" | null;
 
 /** The state line's tooltip: why it is off, what a ski-day lodge needs, or which limit binds
- *  (Room and Full). null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */
+ *  (Room and Full); "dark": the unlit trails are closed for the dark and the lit ones are the limit. null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */
 export function skiDayTip(l: ResortLive | null): SkiDayTip {
   if (!l) return null;
   switch (l.skiDaysState) {
@@ -1791,7 +1791,7 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
     case SKI_DAY_STATE.NoLodge: return "noLodge";
     case SKI_DAY_STATE.CutOff: return "cutOff";
     case SKI_DAY_STATE.Room: case SKI_DAY_STATE.Full:
-      return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "runs" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
+      return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? (l.dark && !l.outOfHours ? "dark" : "runs") : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
         : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "lifts" : null;
     default: return null;
   }
