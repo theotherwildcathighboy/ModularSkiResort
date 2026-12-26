@@ -459,12 +459,12 @@ namespace SkiTestBridge
             return new JObject { ["value"] = Math.Round((float)property, 3), ["overridden"] = property.overrideState };
         }
 
-        private static JArray Vec(float3 v)
+        internal static JArray Vec(float3 v)
         {
             return new JArray(Math.Round(v.x, 2), Math.Round(v.y, 2), Math.Round(v.z, 2));
         }
 
-        private static string EntityId(Entity entity)
+        internal static string EntityId(Entity entity)
         {
             return $"{entity.Index}:{entity.Version}";
         }

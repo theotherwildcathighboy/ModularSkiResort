@@ -433,6 +433,15 @@ namespace SkiResortMod.Systems
             at = pos + math.mul(bodyRot, hand - math.mul(c, PoleHand));
         }
 
+        /// <summary>The poles of a skier who fell, flat on the snow on its downhill side, the grips ahead. <paramref name="snow"/>: forward along
+        /// the skis, up along the snow's normal.</summary>
+        public static void LyingPoles(float3 pos, quaternion snow, out float3 at, out quaternion rot)
+        {
+            float3 shaft = PoleTip - PoleHand;
+            rot = math.mul(snow, quaternion.RotateX(math.atan(shaft.y / shaft.z)));
+            at = pos + math.mul(snow, new float3(0.55f, BasketR + 0.01f, 0.5f)) - math.mul(rot, PoleHand);
+        }
+
         /// <summary>The shaft's angle back of world plumb in the pose, deg (diagnostics and the gate).</summary>
         public static float ShaftBackDeg(quaternion poleRot)
         {

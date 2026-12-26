@@ -629,7 +629,7 @@ namespace ResortBatch
             x.IfOneLodge = 10;
             Expect("P1 new area", x, o,
                 P(HubProblemCode.NoLodge, 3, ifFixed: 10, build: "lodge"),
-                P(HubProblemCode.NoLift, 1, pct: 40, build: "baseStation"),
+                P(HubProblemCode.NoLift, 1, pct: 40, build: "lift"),
                 P(HubProblemCode.NoRuns, 1));
 
             // P2 Copper Bowl
@@ -850,7 +850,7 @@ namespace ResortBatch
                 P(HubProblemCode.SignNoRoad, 3),
                 P(HubProblemCode.LodgeNoRoad, 3, count: 2),
                 P(HubProblemCode.Efficiency, 2, pct: 12, more: 2, ifFixed: 69, factor: "SewageHandling"),
-                P(HubProblemCode.NoLift, 1, pct: 40, build: "baseStation"),
+                P(HubProblemCode.NoLift, 1, pct: 40, build: "lift"),
                 P(HubProblemCode.NoRuns, 1),
                 P(HubProblemCode.Factor, 0, pct: -50, factor: "SewageHandling"),
                 P(HubProblemCode.Factor, 0, pct: -50, factor: "WaterSupply"),
@@ -1185,7 +1185,7 @@ namespace ResortBatch
                 Check(false, "hub C", "P16 null lists threw " + e.GetType().Name);
             }
             if (!threw)
-                Rows("P16 null lists", o, new[] { P(HubProblemCode.NoLift, 1, pct: 0, build: "baseStation") });
+                Rows("P16 null lists", o, new[] { P(HubProblemCode.NoLift, 1, pct: 0, build: "lift") });
 
             // P47 lift bend (geometry limits warn, never refuse: DECISIONS 600).
             // A complete (0, 1) or open (2) row with BendTenths > 0 gets one dim row. The dim row has severity 1, Count = the tower number
@@ -1346,7 +1346,7 @@ namespace ResortBatch
             x.IfOneLodge = 10;
             Expect("P17 reuse", x, o,
                 P(HubProblemCode.NoLodge, 3, ifFixed: 10, build: "lodge"),
-                P(HubProblemCode.NoLift, 1, pct: 40, build: "baseStation"),
+                P(HubProblemCode.NoLift, 1, pct: 40, build: "lift"),
                 P(HubProblemCode.NoRuns, 1));
         }
 

@@ -11,12 +11,15 @@ namespace SkiResortMod.Systems
     public struct PrintStyle
     {
         public float TrailPx, LiftPx, BasePx, SpotPx, HaloPx, TrailW, LiftW, CasingW, DotR, MarkPx, GapPx, DiscR;
+        /// <summary>A lift's line: its ink and how much its light edge covers.</summary>
+        public float3 LiftInk;
+        public float LiftEdge;
     }
 
     public static class PrintRules
     {
         /// <summary>The lifts' ink, the marker of a base area (a little lighter, white type stands on it) and the paper around ink.</summary>
-        public static readonly float3 LiftInk = new float3(150f, 20f, 32f), BaseFill = new float3(196f, 36f, 40f), Halo = new float3(255f, 255f, 255f);
+        public static readonly float3 LiftInk = new float3(150f, 20f, 32f), BaseFill = new float3(196f, 36f, 40f), Halo = new float3(255f, 255f, 255f), Steel = new float3(52f, 58f, 72f);
 
         /// <summary>The trail inks: strong enough for type on snow. Black type is not quite black, as print is.</summary>
         public static readonly float3 Green = new float3(0f, 132f, 62f), Blue = new float3(0f, 92f, 190f), Black = new float3(22f, 22f, 26f),
@@ -39,7 +42,30 @@ namespace SkiResortMod.Systems
                 TrailPx = px, LiftPx = px * 1.08f, BasePx = px * 1.02f, SpotPx = px * 1.02f, HaloPx = math.max(1.6f, 4.6f * k),
                 TrailW = math.max(1.7f, 4.6f * k), LiftW = math.max(2.6f, 7.6f * k), CasingW = math.max(0.8f, 1.9f * k),
                 DotR = math.max(2.6f, 8f * k), MarkPx = px * 0.78f, GapPx = px * 0.30f, DiscR = px * 0.62f,
+                LiftInk = LiftInk, LiftEdge = 0.85f,
             };
+        }
+
+        /// <summary>The Overview's mountain: its content ends at this share of the height, the hub's words stand below.</summary>
+        public const float MountainBottom = 0.76f, MountainSky = 0.20f;
+
+        /// <summary>A trail without snow: nobody skis it, so its line is thinner, its light edge weaker, its ink mixed with the meadow's.</summary>
+        public const float DryW = 0.62f, DryEdge = 0.35f, DryPale = 0.38f;
+        public static readonly float3 DryTo = new float3(206f, 212f, 168f);
+
+        /// <summary>Its lines: small, without names. The trails are a touch stronger than on the map. A lift is a thin steel rope: the hub's
+        /// chairs show it, and red is left for a lift with a fault.</summary>
+        public static PrintStyle MountainStyle(int paintH)
+        {
+            float k = paintH / 480f;
+            PrintStyle s = StyleOf(paintH, HubShare);
+            s.TrailW = 2.6f * k;
+            s.LiftW = 1.5f * k;
+            s.CasingW = 0.9f * k;
+            s.DotR = 2.2f * k;
+            s.LiftInk = Steel;
+            s.LiftEdge = 0.45f;
+            return s;
         }
 
         /// <summary>A lift's line is drawn straight past bends of less than this many type sizes: the ground is stretched, the rope is not.</summary>

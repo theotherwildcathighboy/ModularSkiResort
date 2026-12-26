@@ -143,6 +143,7 @@ namespace SkiResortMod.Systems
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
         public bool LowSpan; public byte Carriers; public int LowFrom, LowTo, LowTenths;
         public int IfPowered;
+        public byte PowerCause;   // LiftPowerCause (the LiftNoPower row's Detail)
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
         public bool Out;    // SkiRiderSystem.IsLiftOut (the LiftOut row)
         public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
@@ -1271,7 +1272,7 @@ namespace SkiResortMod.Systems
                     case 0:
                     case 1:
                         if (HubRules.ShowsNoPower(l.State, l.Powered))
-                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
+                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, detail: l.PowerCause, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
                         else if (l.Out)
@@ -1347,7 +1348,7 @@ namespace SkiResortMod.Systems
 
             // 5-8. Lifts and runs of the area.
             if (input.LiftRows == 0)
-                output.Add(Row(HubProblemCode.NoLift, 1, pct: input.BackcountryPct, buildItem: "baseStation"));
+                output.Add(Row(HubProblemCode.NoLift, 1, pct: input.BackcountryPct, buildItem: SkiCatalog.FixedGrip.BuildItemId));
             if (input.Runs == 0)
                 output.Add(Row(HubProblemCode.NoRuns, 1));
             if (input.RunsUnserved > 0 && input.LiftRows > 0 && input.BackcountryPct < 100)

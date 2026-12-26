@@ -1,8 +1,8 @@
-// Removes the vanilla "low voltage not connected" icon from a lift station whose LV stub HAS a wire (the why, with decompile
-// citations: the StationLvRule.cs header). An unwired station keeps one icon, not two stacked (StationLvRule.IconsKept).
+// Removes the vanilla "low voltage not connected" icon from a lift station that has a supply, a wire or a road (StationLvRule.Supply;
+// the why, with decompile citations: that file's header). One without keeps one icon, not two stacked (StationLvRule.IconsKept).
 // Vanilla re-adds the icon only when it re-evaluates the station; the next poll (every PollFrames sim frames) removes it again.
 // Stations: LiftCensusSystem.StationArrays (O(stations); the icon query only while the census is not current).
-// Logs: "created", one line per station when its wire state first clears an icon this load or changes, "!!!" once on a throw (then off).
+// Logs: "created", one line per station when its supply first clears an icon this load or changes, "!!!" once on a throw (then off).
 // Phase GameSimulation, not load-bearing (IconCommandSystem consumes at ModificationEnd, SystemOrder.cs:271).
 // Engine notes: EngineNotes/StationLvIconSystem.md
 
@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled;
         private ErrorLatch m_Error;
         private int m_Frame, m_Removed;
-        private readonly Dictionary<Entity, LvStubWire> m_Logged = new Dictionary<Entity, LvStubWire>();
+        private readonly Dictionary<Entity, StationSupply> m_Logged = new Dictionary<Entity, StationSupply>();
         private readonly Dictionary<Entity, string> m_LastState = new Dictionary<Entity, string>();
 
         protected override void OnCreate()
@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
             // ConnectionWarningSystem's own config query (:2706).
             m_ElectricityConfigQuery = GetEntityQuery(ComponentType.ReadOnly<ElectricityParameterData>());
             m_IconsRO = GetBufferLookup<IconElement>(isReadOnly: true);
-            Mod.Log.Info($"{nameof(StationLvIconSystem)} created (clears the vanilla LV-not-connected icon on a station whose LV stub has a wire)");
+            Mod.Log.Info($"{nameof(StationLvIconSystem)} created (clears the vanilla LV-not-connected icon on a station with a wire or a road that carries electricity)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -134,10 +134,10 @@ namespace SkiResortMod.Systems
                             !EntityManager.HasComponent<Deleted>(icons[k].m_Icon))
                             lvIcons++;
                     }
-                    LvStubWire wire = ClassifyStub(station, out int atNode, out int mid);
-                    m_LastState[station] = $"{StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}), vanilla LV icon(s) {lvIcons}";
-                    // an unwired station keeps one icon (StationLvRule.IconsKept); a wired one none
-                    int kept = StationLvRule.IconsKept(lvIcons, wire);
+                    StationLvStubProbe.TrySupply(EntityManager, station, out _, out StationSupply supply, out LvStubWire wire, out int atNode, out int mid);
+                    m_LastState[station] = $"{StationLvRule.Describe(supply)}; {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}), vanilla LV icon(s) {lvIcons}";
+                    // a station with no supply keeps one icon (StationLvRule.IconsKept); one with a supply none
+                    int kept = StationLvRule.IconsKept(lvIcons, supply);
                     if (lvIcons <= kept)
                         continue;
                     if (!haveBuffer)
@@ -165,28 +165,20 @@ namespace SkiResortMod.Systems
                         dropped++;
                     }
                     m_Removed += dropped;
-                    if (dropped > 0 && (!m_Logged.TryGetValue(station, out LvStubWire logged) || logged != wire))
+                    if (dropped > 0 && (!m_Logged.TryGetValue(station, out StationSupply logged) || logged != supply))
                     {
-                        m_Logged[station] = wire;
+                        m_Logged[station] = supply;
                         Mod.Log.Info(kept == 0
                             ? $"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: removed {dropped} vanilla " +
-                              $"'low voltage not connected' icon(s) — {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}); " +
-                              "the station is LV-connected (ConnectionWarningSystem counts only edges at the stub node)"
-                            : $"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: no wire, kept 1 vanilla " +
+                              $"'low voltage not connected' icon(s) — {StationLvRule.Describe(supply)}; {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid})"
+                            : $"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: no supply, kept 1 vanilla " +
                               $"'low voltage not connected' icon and removed {dropped} more (one per station, not one per LV target)");
                     }
                 }
             }
         }
 
-        /// <summary>The LV wire state of a station's LV stub (StationLvStubProbe, shared with StationLvMarkerSystem).</summary>
-        private LvStubWire ClassifyStub(Entity station, out int atNode, out int mid)
-        {
-            StationLvStubProbe.TryProbe(EntityManager, station, out _, out LvStubWire wire, out atNode, out mid);
-            return wire;
-        }
-
-        /// <summary>DUMP: per station seen with icons this load, its last LV wire state. Also the removal count.</summary>
+        /// <summary>DUMP: per station seen with icons this load, its last supply and wire. Also the removal count.</summary>
         internal void AppendDump(StringBuilder sb)
         {
             sb.Append("  station LV icon: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)

@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
         public float SchoolValue;
         public int PatrolledRuns, PriceTolerance, LodgeSpendMonth;
         // Passes, appended in this order: PassesSoldSeason / PassIncomeSeason = this ski season's pass sales at the area
-        // (SkiMoneyRules.SeasonKeyOfDate). The ledger is in memory, so the sales count since the game was loaded. PassHoldersThisMonth / LastMonth
+        // (SkiMoneyRules.SeasonKeyOfDate). They are saved with the month in progress. PassHoldersThisMonth / LastMonth
         // = guests who came in on a pass (-1 unknown, as the other guest numbers).
         public int PassesSoldSeason, PassIncomeSeason, PassHoldersThisMonth, PassHoldersLastMonth;
         // The people of game-sent tourist parties that walked away at the ticket price, this month (since the
@@ -1366,6 +1366,7 @@ namespace SkiResortMod.Systems
             m_SigTexels = m_Injection.RunTexelGeneration;
             m_SigSnow = m_Injection.RunSnowGeneration;
             m_SigGuns = m_Injection.GunGeneration;
+            SeedMonthAfterLoad();
             m_SigGuests = m_GuestCounter.Revision;
             m_SigCharge = m_LiftCharge.Revision;
             m_SigSkiDays = m_SkiDays != null ? m_SkiDays.Revision : 0;
@@ -1417,14 +1418,13 @@ namespace SkiResortMod.Systems
                 BuildProblems(resorts, city);
                 Section(SecProblems, ref sec);
                 City = city;
-                // Paused right after a load, the simulation systems have not run. Their readings are not known yet (not "Closed, no lodge").
+                // Paused right after a load, the simulation systems have not run. Their readings are not known yet (not "Closed, no lodge"): AfterLoad.cs.
                 if (!HubRules.FactsKnownAfterLoad(unchecked(m_Simulation.frameIndex - m_LoadFrameIndex)))
                 {
                     for (int i = 0; i < m_ResortLiveNext.Count; i++)
                     {
-                        ResortLiveStats blank = NotLinkedLive();
-                        blank.Sign = m_ResortLiveNext[i].Sign;
-                        m_ResortLiveNext[i] = blank;
+                        if (m_ResortLiveNext[i].Sign != Entity.Null)
+                            m_ResortLiveNext[i] = LiveFromSave(m_ResortLiveNext[i]);
                     }
                     m_ProblemsNext.Clear();
                 }
@@ -4053,6 +4053,8 @@ namespace SkiResortMod.Systems
                         IfPowered = !hasResult || !HubRules.ShowsNoPower(l.State, l.Powered) ? -1
                             : noPowerRows >= 2 ? ifAllPowered
                             : m_Attractiveness.TryAttractionIfPowered(sign, l.Entity, l.Top, out int ifPowered) ? ifPowered : -1,
+                        // The LiftNoPower row names what the base station lacks: a supply, or power on the one it has
+                        PowerCause = HubRules.ShowsNoPower(l.State, l.Powered) ? (byte)PowerCauseOf(l) : (byte)0,
                         // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers and
                         // for a lift the player closed)
                         Feed = l.HasBase && !(Riders != null && (Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf(l.Entity) : (byte)0,
@@ -4231,6 +4233,16 @@ namespace SkiResortMod.Systems
                                  $"{factorRows} factor row(s) in {m_LastProblemsMs:F2} ms (B5b no-power gains: {m_Attractiveness.WhatIfCostText()})";   // written after the rebuild's timer
             }
         }
+
+        /// <summary>Why this lift has no power (StationLvRule.Cause).</summary>
+        private LiftPowerCause PowerCauseOf(in LiftStats lift)
+        {
+            bool ruin = IsRuin(lift.Entity) || IsRuin(lift.Top);
+            StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply, out bool stubRoad);
+            return StationLvRule.Cause(ruin, supply, stubRoad);
+        }
+
+        private bool IsRuin(Entity station) => EntityManager.Exists(station) && EntityManager.HasComponent<Game.Common.Destroyed>(station);
 
         /// <summary>The area's ACTIVE lodges whose row counts more when summit-served (MuSummit &gt; Mu: the Hut and the Summit lodge)
         /// and that are not (LodgeInfo.SummitServed of the attraction model's last recompute), and the lowest such lodge by (Index,

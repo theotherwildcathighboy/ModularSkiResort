@@ -1,15 +1,15 @@
 /*
  * src/hub/overviewRules.ts - the pure rules of the Overview (OverviewPage.tsx, WorthALook.tsx): which faults and hints it lists and in what
- * order, the steps of an area that never opened, the reason line under the status, the largest cost and the ski months of the chart.
+ * order, the steps to the first ski day, the reason line under the status, the largest cost and the ski months of the chart.
  * A fault is a problem row of severity 2 or 3. It cannot be hidden. A hint is everything else: rows of severity 1, the season's findings,
  * missed grooming. Every worth is a number C# sent.
  * tools/test-hub-rules.js holds the oracles.
  */
-import { PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
-import type { BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
+import { LIFT_STATE, PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
+import type { BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
-import { bandRowsOf, bandRowsShown, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, todaySummer } from "./hubRules";
+import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer } from "./hubRules";
 import type { BandRow, NetRowId } from "./hubRules";
 import { liftsOf } from "./resortData";
 
@@ -50,7 +50,7 @@ export function problemWorth(band: BandRow, attraction: number, lifts: readonly 
   const p = band.row;
   if (attraction >= 0 && gainShown(p.ifFixed, attraction)) return { kind: "attraction", value: p.ifFixed - attraction };
   switch (p.code) {
-    case PROBLEM.LiftNoRiders: case PROBLEM.LiftNoPower: case PROBLEM.LiftUnfinished: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftChairsStopped: {
+    case PROBLEM.LiftOut: case PROBLEM.LiftNoRiders: case PROBLEM.LiftNoPower: case PROBLEM.LiftUnfinished: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftChairsStopped: {
       const cost = liftsCost(band, lifts);
       return cost > 0 ? { kind: "month", value: -cost } : null;
     }
@@ -92,11 +92,15 @@ export interface LookInput {
   danger: number;
   /** The first steps show: they name the missing lift, trail and lodge */
   firstSteps: boolean;
+  /** The lift step is open: it names the lift that is not ready (stepProblem) */
+  liftStep?: boolean;
   /** The other ski areas with their worst fault */
   areas: ReadonlyArray<{ area: ResortRow; problem: ProblemRow }>;
 }
 
 const FIRST_STEP_CODES: readonly number[] = [PROBLEM.NoLift, PROBLEM.NoRuns, PROBLEM.NoLodge];
+/** What keeps a lift from its step. A lift of two types stays on the list: the step does not say how to mend it */
+const LIFT_STEP_CODES: readonly number[] = [PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing, PROBLEM.LiftUnfinished, PROBLEM.StationsOnly];
 /** "High": from here on the danger is a row of its own */
 const DANGER_ROW = 3;
 
@@ -110,6 +114,7 @@ export function lookRows(x: LookInput): { faults: LookRow[]; hints: LookRow[] } 
     const p = b.row, fault = p.severity >= 2;
     if (p.code === PROBLEM.RunsRating) continue;   // it ends by itself within seconds
     if (x.firstSteps && FIRST_STEP_CODES.indexOf(p.code) >= 0) continue;
+    if (x.liftStep && LIFT_STEP_CODES.indexOf(p.code) >= 0) continue;
     const isDepot = p.code === PROBLEM.DepotNoLine;
     if (isDepot) depotIdle = true;
     const worth = isDepot && depot ? { kind: "season" as const, value: -depot.cost } : problemWorth(b, attraction, x.lifts);
@@ -148,7 +153,12 @@ export function areaFault(area: ResortRow, problems: readonly ProblemRow[], lift
   counts: Parameters<typeof nightLiftIds>[0]): BandRow | null {
   const rows = bandRowsShown(bandRowsOf(problems, area.sign), liftsIdleNow(lifts, nightLiftIds(counts), todaySummer(live)));
   return foldBandRows(rows).find((b) => b.row.severity >= 2 && problemVariant(b.row) !== null
-    && !(FIRST_STEP_CODES.indexOf(b.row.code) >= 0 && stepsMissing(area))) ?? null;
+    && !(FIRST_STEP_CODES.indexOf(b.row.code) >= 0 && stepsMissing(area, lifts))) ?? null;
+}
+
+/** The month's guests and money are known: they come from the save, also before a city loaded paused has run (open trails and snow do not). */
+export function monthKnown(l: ResortLive | null | undefined): l is ResortLive {
+  return !!l && (l.runsOpen >= 0 || l.guestsThisMonth >= 0);
 }
 
 /** The guests and the net of the month over all ski areas. A sum with a term that is not known yet is not known (-1, null). */
@@ -157,18 +167,19 @@ export function areasTotal(signs: readonly ResortRow[], live: readonly ResortLiv
   for (const r of signs) {
     const l = liveOf(live, r.sign);
     guests = guests < 0 || !l || !(l.guestsThisMonth >= 0) ? -1 : guests + l.guestsThisMonth;
-    net = net === null || !l || !(l.runsOpen >= 0) ? null : net + l.netMonth;
+    net = net === null || !monthKnown(l) ? null : net + l.netMonth;
   }
   return { guests, net };
 }
 
-/** The worst fault of each other ski area (kind 0 rows), in the areas' order. */
+/** The worst fault of each other ski area (kind 0 rows), in the areas' order. SkiingOff is the same in every area: the shown one says it. */
 export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonly ProblemRow[], lifts: readonly LiftRow[], live: readonly ResortLive[],
   shown: ResortRow | null): Array<{ area: ResortRow; problem: ProblemRow }> {
   const out: Array<{ area: ResortRow; problem: ProblemRow }> = [];
+  const own = shown && shown.kind === 0 ? problems.filter((p) => p.code !== PROBLEM.SkiingOff) : problems;
   for (const area of resorts) {
     if (area.kind !== 0 || (shown && sameEntity(area.sign, shown.sign))) continue;
-    const worst = areaFault(area, problems, liftsOf(lifts, area.sign), liveOf(live, area.sign), null);
+    const worst = areaFault(area, own, liftsOf(lifts, area.sign), liveOf(live, area.sign), null);
     if (worst) out.push({ area, problem: worst.row });
   }
   return out;
@@ -176,9 +187,19 @@ export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonl
 
 // ---- the first steps ----------------------------------------------------------------------------
 
-/** An area without a lift, a trail or a lodge never opened: the first steps show. */
-export function stepsMissing(row: ResortRow | null): boolean {
-  return !!row && row.kind === 0 && (row.liftRows <= 0 || row.runs <= 0 || row.lodges <= 0);
+/** Both stations and the line between them stand. ResortRow.liftRows counts a lone station too. */
+export function liftComplete(l: LiftRow): boolean {
+  return l.state === LIFT_STATE.Running || l.state === LIFT_STATE.Static;
+}
+
+/** The area has a complete lift with power (`lifts` = the lifts of this area). */
+export function liftDone(lifts: readonly LiftRow[]): boolean {
+  return lifts.some((l) => liftComplete(l) && l.powered);
+}
+
+/** An area without a lift with power, a trail or a lodge has never opened: the first steps show. */
+export function stepsMissing(row: ResortRow | null, lifts: readonly LiftRow[]): boolean {
+  return !!row && row.kind === 0 && (!liftDone(lifts) || row.runs <= 0 || row.lodges <= 0);
 }
 
 /** The area had a guest in a stored month: it is no new area, even without a lodge now. */
@@ -202,6 +223,19 @@ const LODGE_IDS: readonly BuildItemId[] = ["lodge", "lodgeHut", "lodgeMid"];
 function priceOf(build: readonly BuildItem[], id: BuildItemId, of: (i: BuildItem) => number | undefined): number {
   const item = findBuildItem(build, id), v = item && !item.locked ? of(item) : undefined;
   return v !== undefined && v > 0 ? v : 0;
+}
+
+/** What the lift step still costs: the stations that miss and the line that misses, of the type that was begun; else the cheapest lift. 0 = nothing to
+ *  buy (it stands), -1 = not known. */
+function liftLeft(lifts: readonly LiftRow[], build: readonly BuildItem[]): number {
+  if (lifts.some(liftComplete)) return 0;
+  const begun = lifts.find((l) => l.state !== LIFT_STATE.StationsOnly) ?? lifts[0], ids = begun && LIFT_IDS.find((x) => x[0] === begun.type);
+  const whole = firstLift(build);
+  if (!ids) return whole ? whole.price : -1;
+  const same = lifts.filter((l) => l.type === begun.type), km = Math.max(0, FIRST_LIFT_KM - Math.max(...same.map((l) => l.lengthM || 0)) / 1000);
+  const base = same.some((l) => l.hasBase) ? 0 : priceOf(build, ids[1], (i) => i.cost) || -1, top = same.some((l) => l.hasTop) ? 0 : priceOf(build, ids[2], (i) => i.cost) || -1;
+  const perKm = km > 0 ? priceOf(build, ids[3], (i) => i.costPerKm) || -1 : 0;
+  return base < 0 || top < 0 || perKm < 0 ? -1 : base + top + perKm * km;
 }
 
 /** The cheapest lift of FIRST_LIFT_KM that can be built now, null while no price is known. */
@@ -230,15 +264,52 @@ export function firstLodge(build: readonly BuildItem[]): { id: BuildItemId; pric
   return best;
 }
 
-/** What the missing first steps cost together, 0 while a price is not known. */
-export function firstCost(row: ResortRow, build: readonly BuildItem[]): number {
-  let sum = 0;
-  for (const [done, step] of [[row.liftRows > 0, firstLift(build)], [row.runs > 0, firstTrail(build)], [row.lodges > 0, firstLodge(build)]] as const) {
-    if (done) continue;
-    if (!step) return 0;
-    sum += step.price;
-  }
-  return sum;
+export type StepKey = "sign" | "lift" | "trail" | "lodge" | "skier";
+/** price 0 = nothing to buy, -1 = not known */
+export interface FirstStep { key: StepKey; done: boolean; price: number }
+
+/** The way to the first ski day, in order. `row` null = no Welcome Sign yet. `skier`: the opening guide, which ends with the first skier. */
+export function firstSteps(row: ResortRow | null, lifts: readonly LiftRow[], build: readonly BuildItem[], skier: boolean): FirstStep[] {
+  const steps: FirstStep[] = [
+    { key: "sign", done: !!row, price: row ? 0 : priceOf(build, "sign", (i) => i.cost) },
+    { key: "lift", done: liftDone(lifts), price: liftLeft(lifts, build) },
+    { key: "trail", done: !!row && row.runs > 0, price: firstTrail(build)?.price ?? -1 },
+    { key: "lodge", done: !!row && row.lodges > 0, price: firstLodge(build)?.price ?? -1 },
+  ];
+  if (skier) steps.push({ key: "skier", done: false, price: 0 });
+  return steps;
+}
+
+/** The one step the guide asks for: the first that is not done. */
+export function nextStep(steps: readonly FirstStep[]): StepKey | null {
+  return steps.find((s) => !s.done)?.key ?? null;
+}
+
+/** What the missing first steps cost together, 0 while a price is not known. A lift that only needs power costs nothing. */
+export function firstCost(row: ResortRow | null, lifts: readonly LiftRow[], build: readonly BuildItem[]): number {
+  const open = firstSteps(row, lifts, build, false).filter((s) => !s.done);
+  return open.some((s) => s.price < 0) ? 0 : open.reduce((a, s) => a + s.price, 0);
+}
+
+/** The area shows the first steps: one of them misses and it never ran, or the city still waits for its first skier. */
+export function stepsShown(guide: OpeningGuide, row: ResortRow | null, lifts: readonly LiftRow[], history: readonly HistoryArea[]): boolean {
+  return !!row && row.kind === 0 && (guide.steps || (stepsMissing(row, lifts) && !everRan(history, row.sign)));
+}
+
+/** The row that says why the lift of the open lift step is not ready: no power first (nothing is left to build), else C#'s first. */
+export function stepProblem(problems: readonly ProblemRow[], sign: Entity, lifts: readonly LiftRow[]): ProblemRow | null {
+  if (liftDone(lifts)) return null;
+  const rows = problems.filter((p) => sameEntity(p.sign, sign) && LIFT_STEP_CODES.indexOf(p.code) >= 0);
+  return rows.find((p) => p.code === PROBLEM.LiftNoPower) ?? rows[0] ?? null;
+}
+
+/** What the first skier waits for when all is built, as far as the status line does not say it: the months to the season (n), or the snowmaking that
+ *  misses in an open season without snow. `month` 0..11. */
+export function skierWait(l: ResortLive | null, month: number, misses: "pump" | "guns" | null): { kind: "season" | "pump" | "guns"; n: number } | null {
+  if (!l || !todaySummer(l)) return null;
+  if (closedSeasonLine(l, false) === "snow") return misses ? { kind: misses, n: 0 } : null;
+  const open = seasonOpenMonth(l), n = open < 0 ? 0 : (open - month + 12) % 12;
+  return n > 0 ? { kind: "season", n } : null;
 }
 
 // ---- the month and the season -------------------------------------------------------------------
@@ -248,6 +319,11 @@ export function largestCost(l: ResortLive, city: CityStats): { id: NetRowId; val
   let best: { id: NetRowId; value: number } | null = null;
   for (const r of netRows(l)) if (r.sign < 0 && netRowShown(r.id, l, city) && r.value > 0 && (!best || r.value > best.value)) best = { id: r.id, value: r.value };
   return best;
+}
+
+/** The area is closed for its off-season. A warm week in the open season closes every trail too, but it is no off-season. */
+export function offSeasonNow(l: ResortLive | null): boolean {
+  return todaySummer(l) && closedSeasonLine(l, false) !== "snow";
 }
 
 /** What keeps the attraction where it is, the largest cause first. */

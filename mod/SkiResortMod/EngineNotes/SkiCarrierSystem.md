@@ -47,10 +47,11 @@ The custody rules (the custody section of the pipeline doc) hold here without ex
   parent prefab (`ObjectInterpolateSystem.GetPropID:4807`, `RelativeObjectSystem:307-370`, decompile 1.7.0f1).
 - At load the system writes the e-scooter prop ID (found by clip name, `ElectricScooter`) on the `SkiSkierCarrierA` prefab. The prop ID serves
   only the riders of the holding anchor (Standing). Line riders (`WaitingAccess`) do not use it.
-- Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats` (`SkiStance.cs`, pinned by
-  `SkiRiderComposeSystem` at frame 42 of 357, no blend: knees 58 deg, hands at the hips). `RiderGearRules.StanceVariant` is a hash of
-  the body entity. It moves the pin one frame either way, so three stances mix on a run. The pole grips follow the hands of that
-  variant (`StanceHand`). Boarders get the relabeled glide clip (relabeled in `SetUpPrefab`, once per load).
+- Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats`. MoveJob picks the frame of the
+  squat from the turn, the speed and the level (`SkiPoseRules.md`), and `SkiRiderComposeSystem` writes it. The pole grips follow the
+  hands of that frame. Boarders get the relabeled glide clip (relabeled in `SetUpPrefab`, once per load).
+- With `SkiPoseRules.Posture` off, and with a bridge override, a skier on its run holds one frame. It is frame 42 of 357: knees 58 deg, hands at the
+  hips. `RiderGearRules.StanceVariant` moves it one frame either way, and the grips follow `StanceHand`.
 - The relabel and its restore write the label fields only (`SkiStance.WithLabel`, `ClipLabelRules`). They never write `m_InfoIndex`,
   the renderer's slot of the loaded clip. A restore of the whole element writes a stale -1 over a loaded clip (`AnimatedSystem:1490`).
   A Body0 clip with no info draws the rest pose (`:345-380`). Then every boarder shows a T-pose from the second load of a session.

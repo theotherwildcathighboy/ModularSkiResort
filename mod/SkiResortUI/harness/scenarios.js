@@ -497,7 +497,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const NO_FACTS = { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [] };
+  const NO_FACTS = { lengthM: -1, heightM: -1, towers: -1, cost: -1, perHour: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [], pieces: 0 };
   /** The side view C# sends (TrailSideRules): `pcts` = the grade of each 60 m, drawn in parts of 12 m. */
   const sideOf = (pcts) => {
     const grades = pcts.flatMap((p) => [p - 1, p, p + 1, p, p - 1]), bandOf = (g) => (g < 6 ? 0 : g < 25 ? 1 : g < 40 ? 2 : g < 60 ? 3 : 4);
@@ -505,7 +505,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 220, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 220, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -515,7 +515,7 @@
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
-      glade: "Ctrl+Shift+G", gladeDensity: "Shift+G", gladeTarget: "Alt+G", planner: "Ctrl+Shift+Q", slope: "" } };
+      glade: "Ctrl+Shift+G", gladeDensity: "Shift+G", gladeTarget: "Alt+G", planner: "Ctrl+Shift+Q", slope: "", hub: "Ctrl+Shift+J" } };
 
   window.SkiScenarios = {
     "not connected (no C#)": Object.assign({}, base, { contract: 0, city: Object.assign({}, city, { known: false }) }),
@@ -596,7 +596,8 @@
       selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }) }),
     // T209: a city loaded paused. C# sends -1 for every live number and no problem rows until the first simulation frames (HubRules.LoadSettleFrames).
     "Ash Flat, stats settling after a load": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, { runsOpen: -1, runsPartly: -1, attraction: -1,
-      attractionFull: -1, lodgesActive: -1, liftsComplete: -1, liftsCounted: -1, efficiencyPct: -1, openSharePct: -1, snowPct: -1, snowDepthCm: -1 }), live2],
+      attractionFull: -1, lodgesActive: -1, liftsComplete: -1, liftsCounted: -1, efficiencyPct: -1, openSharePct: -1, snowPct: -1, snowDepthCm: -1, liftsClosed: -1, runsClosed: -1, topTempKnown: false,
+      snowReport: Object.assign({}, live.snowReport, { known: false, baseDepthCm: -1, summitDepthCm: -1, baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, baseSnowNow: -1, summitSnowNow: -1 }) }), live2],
       selectedResort: SIGN, runs, runLive, lifts, problems: [], history, build: buildItems({ built: ["school"] }) }),
     // T207, T218: imperial lengths, one run that cannot be rated (pale orange swatch) and a run of exactly one acre (singular unit).
     "Ash Flat, imperial: one acre run, a run that cannot be rated": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
@@ -1545,7 +1546,7 @@
         pumpHa: 0, pumpEachHa: 0, airC: 0, guestLossPct: 25, costing: [E(202), E(201), E(204), E(203), E(205), E(206), E(207), E(208)] })] }) });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
-      keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });
+      keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } });
     // r33 (in-game a562bbd3): the Not linked view with one lodge on no live sign, as C# sends it: the Not linked row counts it in lodges AND
     // freeLodges (SkiResortAggregate), the Buildings view lists it once. The area list row must read 1 lodge, not 2. Starts with the main
     // scenario's name, so the layout check runs it too.
@@ -1636,18 +1637,28 @@
       S["Card, trail drawn"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}) });
       S["Card, trail refused"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1, pendingBlock: "REFUSE_HIGHWAY" }), toolFacts: drawn({ why: "REFUSE_HIGHWAY" }) });
       S["Card, lift line too steep"] = tool({ build: onTile("lift"), liftLine: { available: true, active: true, state: "Edit", type: "fixedGrip" },
-        toolFacts: Object.assign({}, NO_FACTS, { lengthM: 540, heightM: 168, towers: 7, why: "PLAN_STEEP" }) });
+        toolFacts: Object.assign({}, NO_FACTS, { lengthM: 540, heightM: 168, towers: 7, cost: 214000, perHour: 1800, why: "PLAN_STEEP" }) });
       S["Card, trail green and long"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({ cost: 41200 }, [8, 12, 16, 10, 4, 3, 9, 14]) });
       S["Card, trail for experts"] = tool({ build: onTile("runGroomed"), drawRun: dr({}), toolFacts: drawn({ about: true, cost: 9300 }, [30, 64, 71, 44, 26]) });
       S["Card, trail in European grading"] = tool({ gradeScheme: 1, build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}, [8, 12, 16, 28, 46, 30, 22, 9]) });
       S["Card, cat track"] = tool({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true, drawn: 1 }), toolFacts: Object.assign({}, NO_FACTS, { lengthM: 610, heightM: 42, cost: 23800, band: 1, gradePct: 9 }) });
+      // Several drawn trails: the price is for all of them. The bowl and the park have their facts in the dock, so the card is its header alone.
+      S["Card, three trails drawn"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 3 }), toolFacts: drawn({ cost: 1148200, pieces: 3 }) });
+      S["Card, two cat tracks drawn"] = tool({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true, drawn: 2 }), toolFacts: Object.assign({}, NO_FACTS, { lengthM: 610, heightM: 42, cost: 47600, band: 1, gradePct: 9, pieces: 2 }) });
+      S["Card, bowl"] = tool({ build: onTile("runGroomed"), drawRun: dr({ bowl: true, guns: false }) });
+      const longRow = row({ name: "Garmisch-Partenkirchener Zugspitzgebiet", customName: true }), LONG_TRAIL = "Kaiserschmarrn-Panoramaabfahrt Hinterwald";
+      const parkOf = (r) => Object.assign({}, r, r.entity.index === 201 ? { name: LONG_TRAIL, park: true, parkSize: 2, parkFeatures: 9, parkStanding: 7, parkUpkeep: 520 } : {});
+      S["Card, park"] = tool({ build: onTile("runGroomed"), runs: one.runs.map(parkOf), drawRun: dr({ park: true, parkPick: 2, parkTrail: one.runs.find((r) => r.entity.index === 201).entity, parkTrailName: LONG_TRAIL }) });
+      S["Card, long name"] = tool({ resorts: [longRow], build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}) });
+      // Edit of a built trail (layout-check.js editPass clicks it): the full panel stays
+      S["Edit, trail and its park, long name"] = tool({ resorts: [longRow], build: onTile(""), runs: one.runs.map(parkOf), drawRun: dr({ active: false }) });
       S["Card, lodge"] = tool({ build: onTile("lodge") });
       S["Card, planner"] = tool({ quickRuns: quickPreview });
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"] }] });
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });
       const noTrail = okLifts.map((l) => Object.assign({}, l, { status: 0, capacityPerHour: 0, costMonth: Math.round(l.costMonth / 10) }));
       const april = S["Ash Flat, one ski area in April, season report"];
-      S["Overview, spring without an open trail"] = Object.assign({}, april, { resorts: [row()], lifts: noTrail, problems: [],
+      S["Overview, spring without an open trail"] = Object.assign({}, april, { mountainPaint: "line", resorts: [row()], lifts: noTrail, problems: [],
         resortLive: [Object.assign({}, april.resortLive[0], calm, { runsOpen: 0, status: 1, snowPct: 4, snowDepthCm: 3, topTempC: 9, openSharePct: 0, attraction: 21, guestsThisMonth: 0, touristsThisMonth: 0, residentsThisMonth: 0, seasonHint: 2 })],
         seasonReport: [Object.assign({}, april.seasonReport[0], { findings: found })] });
       const over = S["Ash Flat, closed for the summer, season report"];
@@ -1667,6 +1678,31 @@
       const halfRow = row({ runs: 2, rated: 2, flat: 0, lodges: 0, liftRows: 1, areaM2: 90000 }), noLodge = { sign: SIGN, code: 1, severity: 3, subject: NULL, subjectTop: NULL, name: "", count: 0, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 27, buildItem: "lodge" };
       S["Overview, half built"] = day({ resorts: [halfRow], lifts: [okLifts[0]], history: [], seasonReport: [], problems: [noLodge], buildings: [], operations: Object.assign({}, ops, { areas: [] }),
         resortLive: [moneyFrom(Object.assign({}, one.resortLive[0], calm, idle, { attraction: 0, attractionFull: 0, lodgesActive: 0, lodgePart: 0, runsOpen: 2, liftsComplete: 1, liftsCounted: 1 }), upTo(one.history[0], 0, true))] });
+      // The lift step counts a complete lift with power alone
+      const half = S["Overview, half built"], lifted = { lodges: 1 };
+      S["Overview, a station alone"] = Object.assign({}, half, { resorts: [Object.assign({}, halfRow, lifted)], problems: [], lifts: [Object.assign({}, okLifts[0], { state: 4, hasTop: false, counted: false, capacityPerHour: 0, costMonth: 0 })],
+        resortLive: [Object.assign({}, half.resortLive[0], { liftsComplete: 0, liftsCounted: 0 })] });
+      S["Overview, a first lift without power"] = Object.assign({}, half, { resorts: [Object.assign({}, halfRow, lifted)], lifts: [Object.assign({}, okLifts[0], { powered: false, capacityPerHour: 0 })],
+        problems: [Object.assign({}, noLodge, { code: 5, severity: 2, subject: okLifts[0].entity, name: okLifts[0].name, ifFixed: 0, buildItem: "" })] });
+      const offRow = (o) => Object.assign({}, noLodge, { ifFixed: 0, buildItem: "" }, o);
+      // The opening guide of a city without a skier so far
+      const guided = (from, o) => Object.assign({}, from, { guide: { steps: true, lift: NULL } }, o);
+      S["Guide, no Welcome Sign"] = guided(S["Overview, new ski area"], { resorts: [], resortLive: [], problems: [], selectedResort: NULL });
+      S["Guide, no Welcome Sign, had skiers"] = Object.assign({}, S["Guide, no Welcome Sign"], { guide: { steps: false, lift: NULL } });
+      S["Guide, the sign stands"] = guided(S["Overview, new ski area"]);
+      S["Guide, a station alone"] = guided(S["Overview, a station alone"], { resorts: [Object.assign({}, halfRow, { runs: 0 })], problems: [offRow({ code: 10, severity: 1, detail: 1, subject: okLifts[0].entity, name: "Kaiserschmarrn-Panoramasesselbahn" })],
+        lifts: [Object.assign({}, okLifts[0], { state: 4, hasTop: false, lengthM: 0, counted: false, capacityPerHour: 0, costMonth: 0 })] });
+      S["Guide, a lift without power"] = guided(S["Overview, a first lift without power"], { problems: [offRow({ code: 5, severity: 2, detail: 1, subject: okLifts[0].entity, name: okLifts[0].name })] });
+      const built = { resorts: [Object.assign({}, halfRow, lifted)], problems: [], operations: Object.assign({}, ops, { areas: [] }) };
+      S["Guide, all built in August"] = guided(S["Overview, summer"], Object.assign({}, built, { history: [], seasonReport: [] }));
+      S["Guide, all built, no snow and no pump house"] = guided(S["Overview, half built"], Object.assign({}, built, { city: Object.assign({}, one.city, { month: 11 }),
+        resortLive: [Object.assign({}, half.resortLive[0], { summer: true, openSeason: true, lodgeSeason: 5, runsOpen: 0, status: 1, snowPct: 0, topTempC: 2, seasonHint: 0 })] }));
+      S["Guide, all built and open"] = guided(S["Overview, half built"], built);
+      S["Guide, the first skier rides"] = Object.assign({}, S["Overview, half built"], built, { guide: { steps: false, lift: okLifts[0].entity } });
+      // No trail open in the open season: the month keeps the guests and the net
+      S["Overview, warm week in January"] = day({ city: Object.assign({}, one.city, { month: 0 }), problems: [] }, { summer: true, openSeason: true, lodgeSeason: 5, runsOpen: 0, status: 1, snowPct: 6, topTempC: 8, seasonHint: 0 });
+      // The mod's own errors
+      S["Overview, skiing stopped by an error"] = day({ problems: [offRow({ code: 40, severity: 3, detail: 1, subject: SIGN }), offRow({ code: 41, severity: 2, subject: okLifts[0].entity, name: okLifts[0].name })] });
       const small = Object.assign({}, one.history[0], { sign: SIGN2 });
       for (const k of ["ticketIncome", "lodgeIncome", "passIncome", "lessonIncome", "liftCost", "runCost", "buildingsCost", "wagesCost"]) small[k] = small[k].map((v) => Math.round(v * 0.2));
       S["Overview, two areas"] = day({ resorts: [row(), Object.assign({}, row(), { sign: SIGN2, name: "Resort 2", customName: false })], resortLive: [Object.assign({}, one.resortLive[0], calm), moneyFrom(Object.assign({}, one.resortLive[0], calm, { sign: SIGN2, guestsThisMonth: 694 }), small)], history: [one.history[0], small],
@@ -1682,8 +1718,32 @@
       const LONG = "Kaiserschmarrn-Panoramasesselbahn Hinterwald";
       S["Overview, long texts"] = Object.assign({}, one, { problems: one.problems.map((p) => (p.name ? Object.assign({}, p, { name: LONG }) : p)), lifts: one.lifts.map((l) => Object.assign({}, l, { name: LONG })), operations: ops,
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
+      // The painted mountain: the hours, a storm with a lift on hold, the box before its picture, no picture
+      const snowing = Object.assign({}, one.resortLive[0], calm, { snowReport: Object.assign({}, one.resortLive[0].snowReport, { summitSnowNow: 3 }) });
+      S["Overview, mountain at sunset"] = day({ lightingState: 3 });
+      S["Overview, mountain at dusk"] = day({ lightingState: 4 });
+      S["Overview, mountain at night"] = day({ lightingState: 5, stillLifts: [0, 1, 2, 3, 4, 5, 6] });
+      S["Overview, mountain in a storm"] = day({ resortLive: [snowing], stillLifts: [1] });
+      S["Overview, mountain being painted"] = day({ mountain: { state: 0, sign: SIGN, url: "", lifts: [], lodges: [] } });
+      S["Overview, no mountain picture"] = day({ mountain: { state: 2, sign: SIGN, url: "", lifts: [], lodges: [] } });
       for (const n of Object.keys(S)) if (/^Overview, /.test(n)) S[n] = Object.assign({}, S[n], {   // no tool runs there
         build: S[n].build.map((b) => Object.assign({}, b, { active: false })), glade: Object.assign({}, S[n].glade, { active: false }) });
     }
+  }
+
+  // `mountain` and `mountainMoves` of every scenario that has none of its own: the picture of a real resort (mountain-corwen.js), its ropes in turn
+  // for the shown area's complete lifts. In summer its summer picture, with `mountainPaint: "line"` the one with a snow line (the same view). `stillLifts`: the numbers of the lifts that stand although their status says they run.
+  const paint = window.SkiMountain && window.SkiMountain.corwen;
+  const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+  for (const [name, v] of Object.entries(window.SkiScenarios)) {
+    if (v.mountain) { window.SkiScenarios[name] = Object.assign({ mountainMoves: [] }, v); continue; }
+    const sign = v.selectedResort && v.selectedResort.index ? v.selectedResort : (v.resorts.find((r) => r.kind === 0) || { sign: NULL }).sign;
+    const own = v.lifts.filter((l) => same(l.sign, sign) && l.hasBase && l.hasTop).slice(0, paint ? paint.lifts.length : 0);
+    const l0 = v.resortLive && v.resortLive.find((l) => same(l.sign, sign)), look = v.mountainPaint || (l0 && l0.summer && !l0.openSeason ? "summer" : "");
+    const some = !!paint && (own.length > 0 || v.runs.some((r) => same(r.sign, sign)));
+    window.SkiScenarios[name] = Object.assign({}, v, {
+      mountain: { state: some ? 1 : 2, sign, url: some ? (look ? paint.url.replace(".png", `-${look}.png`) : paint.url) : "", lifts: own.map((l, i) => ({ entity: l.entity, top: l.top, pts: paint.lifts[i].pts })), lodges: some ? paint.lodges : [] },
+      mountainMoves: own.map((l, i) => l.status === 0 && !(v.stillLifts || []).includes(i)),
+    });
   }
 })();

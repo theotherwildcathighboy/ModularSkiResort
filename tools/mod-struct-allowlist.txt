@@ -13,8 +13,9 @@ TowerLeanSystem.cs Pass 1 | one Updated tag per leaned tower, at a census build 
 TowerNumberTileSystem.cs ReconcileTower 6 | number tiles made and deleted per tower at a census build; the tile entities are kept in lists at once
 MidStationSystem.cs Feed 1 | one Updated tag per upper base that gains or loses its power from the lower lift (edit, once per load)
 MidStationSystem.cs FeedEdges 1 | the feed of a mid station that ended, deleted this frame (edit)
-PowerBridgeSystem.cs BridgeStation 2 | the electricity valve node of a new station: one batched create plus its link, once per station
-PowerBridgeSystem.cs BridgeStations 1 | one Updated tag per bridged station so the flow system rebuilds it this frame
+PowerBridgeSystem.cs MakeValve 2 | the electricity valve node of a stub that got a wire: one batched create plus its link
+PowerBridgeSystem.cs RemoveValve 3 | the valve node, its flow edges and its link of a stub that lost its wire
+PowerBridgeSystem.cs TagUpdated 1 | one Updated tag per station whose supply changed so the flow system rebuilds it this frame
 LvServiceBackfillSystem.cs Run 1 | one Updated tag per backfilled service at the load's first pass (once per load)
 LvStubMoveSystem.cs FlushTags 1 | the moved stubs' Updated tags, one per stub after a station move (edit only)
 TramLampBackfillSystem.cs OnUpdateBody 1 | one Updated tag per tram lamp at the load's backfill (once per load)

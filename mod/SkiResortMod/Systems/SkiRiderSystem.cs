@@ -1286,7 +1286,10 @@ namespace SkiResortMod.Systems
                     // a skier of the day counts at its first boarding from the line (the ledger skips one it saw today); a
                     // patroller and a sightseeing outing (the summer tram's tourists) are no skiers
                     if (!fromHold && !r.Patrol && !r.Outing)
+                    {
                         SkiResortDaySystem.Current?.NoteBoardedSkier(r.Body, loop.Base);
+                        OpeningGuideSystem.Current?.NoteSkier(loop.Base);
+                    }
                     boarded++;
                     m_Boarded++;
                     if (fromHold)

@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useValue } from "cs2/api";
 import type { Unit } from "cs2/l10n";
 import { hubMotion$ } from "../bindings";
-import { COUNT_MS, DELTA_MS, SETTLE_MS, countAt, countFrom, openingNow, remember, seenOf } from "./seenRules";
+import { COUNT_MS, DELTA_MS, countAt, countStart, openingNow, remember, seenOf } from "./seenRules";
 import { Num, SignedNum, cx } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -22,9 +22,8 @@ export function useSeen(id: string, value: number | null, month: number): number
     const s = state.current;
     if (value === null || s.done) return;
     if (s.at === 0) s.at = Date.now();
-    const prev = seenOf(id);
-    const start = countFrom(prev, value, month, s.open);
-    s.done = !prev || start !== null || Date.now() - s.at > SETTLE_MS;
+    const { start, done } = countStart(seenOf(id), value, month, s.open, Date.now() - s.at);
+    s.done = done;
     if (start !== null) setFrom(start);
   }, [value]);
   useEffect(() => {

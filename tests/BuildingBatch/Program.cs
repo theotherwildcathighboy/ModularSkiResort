@@ -10,7 +10,7 @@
 // - P: the gamedata-mirror gate over all eight buildings
 // - BL: lit night windows (BuildingLightRules, LightTests.cs)
 // - RS: season ski racks (RackSeasonRules, RackSeasonTests.cs)
-// - SD: the season dress (held roof snow), prefab rows an old building lacks (SeasonDressRules, SeasonDressTests.cs)
+// - SD, RW: the season dress and an old building's missing prefab rows (SeasonDressTests.cs), the snow on our roofs (RoofSnowTests.cs)
 // - CH: clock hands that follow the game clock (ClockHandRules, ClockHandTests.cs)
 // Oracles are literal values. The mirror gate reads the shipped prefab JSON, not the code under test.
 // Engine notes: EngineNotes/BuildingBatch.Program.md
@@ -60,6 +60,7 @@ namespace BuildingBatch
             LodgeWalkTests.Run(Check);
             RackSeasonTests.Run(Check);
             SeasonDressTests.Run(Check);
+            RoofSnowTests.Run(Check);
             ClockHandTests.Run(Check);
             foreach (Gate g in Gates)
                 PrefabGate(g);

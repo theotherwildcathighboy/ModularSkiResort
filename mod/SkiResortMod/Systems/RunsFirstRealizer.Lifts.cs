@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
                     if (!plan.Nodes[n].IsStation)
                         towers[w++] = tipA + dir * plan.Nodes[n].AlongM;   // along from the base stub tip
                 LiftTypeDef def = SkiCatalog.Lifts[t];
-                long cost = def.StationCostBase + def.StationCostTop + (long)Math.Round(def.LinePerKm * (double)len / 1000.0);
+                long cost = LiftActRules.Cost(def, len, true, true);
                 uint key = 2166136261u;
                 key = PlanGeometry.Fnv(key, t);
                 key = PlanGeometry.Fnv(key, (uint)(int)Math.Round(bottom.x));

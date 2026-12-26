@@ -99,6 +99,15 @@ namespace SkiTestBridge
                         return r;
                     }
                 case "poseread": return SkierPoseRead(args);
+                case "moments":
+                    {
+                        // the stops at the side of the trails: {"often": true} = every skier who can stops, every third one with a fall (kind
+                        // 2) and every group cheers, until the next load (absent = unchanged). Returns places, groups, stops and falls of this
+                        // load and who stands where now: x, y, z for the camera, the body for the citizen's panel.
+                        JObject r = JObject.Parse((string)CarrierCall("DevMoments", (bool?)args["often"]));
+                        r["frame"] = m_Simulation.frameIndex;
+                        return r;
+                    }
                 case "riders":
                     {
                         JObject r = JObject.Parse((string)CarrierCall("DevRiders", (int?)args["n"] ?? 8, (int?)args["board"] ?? -1));
@@ -129,7 +138,7 @@ namespace SkiTestBridge
                         r["simFrame"] = m_Simulation.frameIndex;
                         return r;
                     }
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders, walk, ridergear)");
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, moments, riders, walk, ridergear)");
             }
         }
 

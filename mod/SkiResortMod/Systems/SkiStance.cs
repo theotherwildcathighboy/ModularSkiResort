@@ -1,5 +1,5 @@
 // SkiStance: the ski stance from vanilla clips.
-// Skiers ride with RidePassengerAnimation { Squats }, pinned at SquatT0 or one frame either side (RiderGearRules.StanceVariant), no blend.
+// Skiers ride with RidePassengerAnimation { Squats }. Its clip time is the bend of the knees (SkiPoseRules); without it, SquatT0 is held.
 // Snowboarders show their relabeled Skateboarding_Gliding, pinned at BoardT0 and blended at BoardMixW0 = 1 toward Vehicle_Scooter01Stopped.
 // The relabel and its restore write label fields only, never m_InfoIndex (ClipLabelRules): a stale index draws boarders in a T-pose.
 // Nothing here is saved: every load redoes the relabel and puts the production values back (the bridge op `skier pose` is dev only).
@@ -26,6 +26,9 @@ namespace SkiResortMod.Systems
             public short Board;      // the boarder's Body Idle clip (the boarder activity), -1 = none
             public float BoardLength;
             public short BoardMix;   // the boarders' blend clip, -1 = none
+            public short Idle;       // standing at the side of a trail (SkiPoseRules.Stand), -1 = none
+            public short Sit;        // a fall (SkiPoseRules.Fall), -1 = none
+            public short Cheer;      // SkiPoseRules.Stand, -1 = none
         }
 
         // ---- production values ----
@@ -43,6 +46,8 @@ namespace SkiResortMod.Systems
         internal const float BoardT0 = 0.5f;
         /// <summary>The boarders' look: the blend clip and weight. w 1 = that whole clip.</summary>
         internal const string BoardMixClip = "Vehicle_Scooter01Stopped";
+        internal const string IdleClip = "ale_Idle";   // Male_Idle, Female_Idle: with "ale" no other idle fits
+        internal const string SitClip = "Ground_SitDown", CheerClip = "Mood_Celebration";
         internal const float BoardMixW0 = 1f;
 
         // ---- the live values (main thread): production, unless the bridge overrides them until the next load ----
@@ -94,6 +99,11 @@ namespace SkiResortMod.Systems
                 return (ActivityType)BoardActivity;
             return (ActivityType)Activity;
         }
+
+        /// <summary>The bodies work (SkiPoseRules): every value is the production one. A bridge override of the held frame or the blend brings the
+        /// still frame back.</summary>
+        internal static bool Working => On && PinT == SquatT0 && MixW == SquatMixW && BoardPinT == BoardT0 && BoardMixW == BoardMixW0 &&
+                                        Activity == (byte)ActivityType.Squats;
 
         internal static bool Pinning => On && (PinT >= 0f || MixW > 0f || BoardPinT >= 0f || BoardMixW > 0f);
 
@@ -268,7 +278,8 @@ namespace SkiResortMod.Systems
                 float len = clip >= 0 ? clips[clip].m_AnimationLength : 0f;
                 float blen = board >= 0 ? clips[board].m_AnimationLength : 0f;
                 map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix, Board = (short)board, BoardLength = blen,
-                    BoardMix = (short)bmix });
+                    BoardMix = (short)bmix, Idle = (short)FindByName(em, prefabs, s, IdleClip), Sit = (short)FindByName(em, prefabs, s, SitClip),
+                    Cheer = (short)FindByName(em, prefabs, s, CheerClip) });
                 if (report != null)
                 {
                     report.Append(first ? "" : ",").Append("{\"style\":\"").Append(prefabs.GetPrefabName(s)).Append("\",\"clip\":").Append(clip)
