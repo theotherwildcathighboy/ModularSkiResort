@@ -1087,14 +1087,15 @@ namespace SkiResortMod.Systems
                         if (k > 0f && cx >= 0 && cy >= 0 && cx < W && cy < H)
                             Canvas.Set(cy * W + cx, PosterText.Pack(math.lerp(PosterText.Unpack(Canvas.Get(cy * W + cx)), ink, k)));
                     }
-                float lw = PrintRules.AreaLineShare * L.TrailW;
+                bool dry = MarkOf((int)Rec(r, 1), 6) > 0.5f;
+                float lw = (dry ? PrintRules.DryW : 1f) * PrintRules.AreaLineShare * L.TrailW;
                 int m = InkOf(r, false, lw, 1f, 0f);
                 int4 box = PanoramaRules.InkBoxEmpty;
-                PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, 0.75f, 0.75f, 2f * L.CasingW, 0f, 0f, ref box);
+                PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, dry ? PrintRules.DryEdge : 0.75f, dry ? PrintRules.DryEdge : 0.75f, 2f * L.CasingW, 0f, 0f, ref box);
                 Blend(box, PrintRules.Halo);
                 box = PanoramaRules.InkBoxEmpty;
                 PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, PrintRules.AreaLineAlpha, PrintRules.AreaLineAlpha, 0f, PrintRules.AreaDash * L.TrailW, PrintRules.AreaPeriod * L.TrailW, ref box);
-                Blend(box, ink);
+                Blend(box, dry ? math.lerp(ink, PrintRules.DryTo, PrintRules.DryPale) : ink);
             }
         }
 
