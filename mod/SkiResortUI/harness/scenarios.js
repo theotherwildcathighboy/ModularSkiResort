@@ -497,7 +497,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 138, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 139, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },

@@ -2,8 +2,8 @@
 // a ski area that the merge card would take. Green means a lodge tier fits its lot. Gray means the kind qualifies but the lot is too small
 // for every tier (MergeRules.TintOf). The system does not draw buildings that can never be merged, or merged ones.
 // A click selects a building the vanilla way, and the merge card follows the selection (SkiResortHubUISystem.Merge.cs). This system selects nothing.
-// "Near" is the merged buildings' slopeside rule over every area. It means within SkiDayRules.SlopesideMaxM of a lift station or a run outline
-// (SkiResortAttractivenessSystem.NearAnySlopeside, the published geometry of the last recompute).
+// "Near" is the rule the count uses: within SkiDayRules.SlopesideMaxM of a lift station or a run outline of the area the building joins
+// (SkiResortAttractivenessSystem.WouldCountSlopeside, the published geometry of the last recompute).
 // Tint: OverlayRenderSystem.Buffer projected lines along the lot (BuildingUtils.CalculateCorners, BuildingUtils.cs:72-86).
 // It uses the SkiSnowLineOverlaySystem main-thread pattern: GetBuffer(out deps), deps.Complete() (OverlayRenderSystem.cs:603-634).
 // The system writes no game component (vanilla Highlighted has one color and is a structural change per building).
@@ -282,7 +282,7 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < entities.Length; i++)
                     {
                         float2 xz = transforms[i].m_Position.xz;
-                        if (math.any(xz < min) || math.any(xz > max) || !m_Attractiveness.NearAnySlopeside(xz))
+                        if (math.any(xz < min) || math.any(xz > max) || !m_Attractiveness.WouldCountSlopeside(xz, out _))
                             continue;
                         near++;
                         Entity b = entities[i];

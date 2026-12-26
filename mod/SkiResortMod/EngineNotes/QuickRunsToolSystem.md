@@ -22,8 +22,7 @@ as spine trails through TrailSystem. Files:
   Turning it off while the tool is open closes the tool on its next frame.
 - `UnavailableReasonKey`: Off, then Disabled (an exception, until the next load), then NotArmed (no city loaded, run prefabs not
   resolved). Null = available.
-- Phases: Region -> Scanning -> Preview -> Emitted (-> Retry -> Emitted) -> Region. `Applying` stays in the enum for the hub's
-  phase names (bindings.ts); the trail build never enters it. Right click steps back one thing at a
+- Phases: Region -> Scanning -> Preview -> Emitted (-> Retry -> Emitted) -> Region. Right click steps back one thing at a
   time (drag, scan, preview, a corner edit, all corners, close). It never steps back a built batch or planted trees.
 
 ## Scan
@@ -51,8 +50,7 @@ as spine trails through TrailSystem. Files:
   - ChecksOff (bit 16) is retired. It read "Anarchy is installed" from the assembly name only.
     The mod cannot read whether the Anarchy toggle is on, so the player could not act on the line. It showed in the hub and in the cursor tooltip.
     Other-mod facts go to labels and log lines only.
-- Knobs: a Density change scans again. Kinds realizes the cached plan again. Lifts, Mix, Shuffle and Way home have no effect
-  (`ResortPlanner.md`, the knobs). A knob change cancels a running job first.
+- Knobs: a Density change scans again. Kinds realizes the cached plan again. A knob change cancels a running job first.
 
 ## Worker
 - One job
@@ -190,7 +188,7 @@ Keys: `SkiResort.Tooltip.QUICK_*` (LocaleEN.cs).
 
 ## Hub
 The code pushes `quickRuns` (QuickRunsState) while the panel observes it, when `HubRevision` (bumped on every visible change),
-availability or activity moved. Every hub action is `quickRunsSet(key, value)` -> `HubSet` (mix, density, kind, shuffle, scan, build,
+availability or activity moved. Every hub action is `quickRunsSet(key, value)` -> `HubSet` (density, kind, scan, build,
 undo, trees, plant, treesUndo, treeLine, group, species, level, stop). C# clamps every value and logs each call. While a build or a
 planting is in flight, it refuses every key but stop ("busy"). Progress fields: buildDone / buildTotal, planting, treesDone / treesTotal.
 
@@ -220,8 +218,6 @@ tool opens, when the corners change and at a scan. A plan on screen never change
   area fits 9 km2. Right click clears those corners at once. The click does NOT scan: the player presses Scan or Enter. The lift becomes
   pinned the usual way (`CollectPinned` takes every census lift with a chord within 150 m of the region). A station without a line yet
   logs `[around]`, and the click places a corner as before.
-- **Knobs** (now ignored: `mix`, `lifts`, `home` and `shuffle` are no-ops and have no buttons): `lifts` / `home` were `HubApply` cases beside mix and density. They set `m_Knobs.Lifts / Home`, log through `SetKnobs`
-  (`KnobsText` names them) and take the `RescanForKnobs` path (a running job is canceled, then the scan: a cached plan realizes only). The `ScanBlocks` guard in HubApply is unchanged.
 - **Tooltip** (`QuickRunsTooltipSystem`): with a plan, it shows the plan line (QUICK_PLAN_LINE), the honest mix and the site detail line
   (there is no proposal note). The pod or lift under the cursor gets one line (QUICK_POD_LINE / QUICK_OTHER_LINE / QUICK_LIFT_LINE), and the lift also gets its verdict.
   The empty Region step shows QUICK_AROUND_LIFT when the census has a station. Texts: the QUICK_* keys (`QUICK_SITE_DETAIL`, `QUICK_LIFT_ID_PINNED` = "Existing lift", `QUICK_OTHER_LINE`). The hub mirrors them in

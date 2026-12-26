@@ -19,7 +19,8 @@ All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`D
   These lines show off the built trails, or while one of its handles is dragged. Its refusal (why Create is off) shows as the warning.
 - A resort building lot that the corridor crosses (`TrailLotRules`: "Crosses the lot of <building>") is a warning of its own while Create
   may go. It never shows over a refusal.
-- On a hovered trail: its name, its rating (the ring rater, the hub band) and the refund that its delete (the hub's trash) gives. A pinned band says so.
+- On a hovered trail: its name and its rating (the ring rater, the hub band). A pinned band says so. No refund shows, because the tool
+  cannot delete a whole trail. The hub's row can.
 - The prompt names the handle under the cursor (node, wall, body). While drawing, it also shows the snaps. While a handle is dragged, it
   shows the new width and the fee of the edit, and why the release would be refused (`DragRefusal`).
 - A notice shows for `NoticeSeconds` after a create, delete, undo or refusal (`TrailSystem.NoticeKey`).
@@ -27,8 +28,8 @@ All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`D
 
 ## The readout
 
-The trail tool's readout has ten chips, with the refusal in the middle and "Draw a trail" over the pending readout. The tooltip readout is
-five lines at most. A warning or a refusal leads (`TooltipFlipRules.WarningsFirst`). The width joins the size line, the skiers join the snow
+The trail tool's readout has ten chips, with the refusal in the middle and "Draw a trail" over the pending readout. The tooltip shows
+five lines at most in every mode (`TooltipFlipRules.Cap`). The last lines go first, but never the price. A warning or a refusal leads (`TooltipFlipRules.WarningsFirst`). The width joins the size line, the skiers join the snow
 line, and both snaps share one line. No prompt shows over a readout. The notice, and a refusal that is the same as a warning, show once.
 
 The system collects the lines first. `AddMouseTooltip` here hides the base tooltip. The lines go to the mouse group. Near the screen's

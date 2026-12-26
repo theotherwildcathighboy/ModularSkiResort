@@ -290,7 +290,7 @@ namespace TrailBatch
             TooltipFlipRules.Cap<string>(null, 5);
             Check(string.Join(",", l) == "!refused,rating,plan,status,size" && shortList.Count == 2, W, $"five lines, the warning first: {string.Join(",", l)}");
             string tip = CtSrc("TrailTooltipSystem.cs");
-            Check(tip.Contains("TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines)") && tip.Contains("gradeAt = m_Lines.Count;"), W,
+            Check(tip.Contains("            TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines, w => w is IntTooltip);") && tip.Contains("gradeAt = m_Lines.Count;"), W,
                   "the Cat track readout is capped, the grade lines right after the rating");
         }
 

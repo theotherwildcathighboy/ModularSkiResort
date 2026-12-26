@@ -591,6 +591,7 @@ Appended fields and bindings by contract:
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 138 (skier card): new binding `skierCard`, always observed like `busCard`, for a selected citizen on a ski day (`SkierCardRules`). `worldPick` ends with `top` and has
   the kind Lift (2). New triggers: `openTrail` (trail) and `openLift` (base station, top station). Both take the world pick's way: the ski area, the hub, the row.
+- 139 (lifts without power): `SeasonReportArea` has `noPower` after `findings`, rows of `SeasonFinding` with the kind LiftNoPower (5).
 - 137 (pumps before the purchase): each area of `operations` ends with `gunless`, `gunlessClosed`, `gunsSome`, `gunsHa`, `feedHa`, `feedC` and
   `feedOff`. `drawRun` ends with `gunTrails`, `drawn`, `gunsHa` (-1 = not known), `feedHa`, `feedC` and `feedOff`.
 - 136 (snow guns for all): each area of `operations` has `gunsCost` and `canBuyGuns`. `gunsCost` is what snow guns on the trails of `gunless` cost (0 = paid before), -1 without an offer. New trigger:
@@ -782,8 +783,8 @@ Appended fields and bindings by contract:
   `geometry` is true when some ski area has a run outline or a lift station (`TryGetSlopesideBounds`). `reachM` is `SlopesideMaxM` in
   meters, for the warning text. With no geometry nothing is Near. The card shows the warning and turns Merge off. The Buildings tab
   chip shows the warning instead of 0 / 0.
-- 37: merge discoverability (SkiMergeSystem.md, Hub section): `MergeCardState` appends `near` (bool: within SlopesideMaxM of any
-  area's run outline or lift station, `NearAnySlopeside`). So the card says before a merge whether the building would count. The
+- 37: merge discoverability (SkiMergeSystem.md, Hub section): `MergeCardState` appends `near` (bool: within SlopesideMaxM of a
+  run outline or lift station of the area it joins, `WouldCountSlopeside`). So the card says before a merge whether the building would count. The
   Buildings tab's Mergeable buildings toggle (BuildStrip, under the building tiles) fires the same `armMergeOverlay` and reads
   `mergeOverlay` through OkFooter.
 - 36: merge overlay (SkiMergeSystem.md, Overlay section): the `mergeOverlay` value binding (`MergeOverlayState` {armed, allowed,

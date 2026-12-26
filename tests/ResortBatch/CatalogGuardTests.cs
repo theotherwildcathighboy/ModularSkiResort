@@ -31,6 +31,7 @@ namespace ResortBatch
             RideTimeSpeed();
             LocaleTexts();
             OffSeasonTexts();
+            BuildingNumbers();
             LunchSeats();
         }
 
@@ -54,6 +55,32 @@ namespace ResortBatch
         /// <summary>The texts of the off-season staffing. The Staff wages tooltip line names the off-season half staff and its Options setting.
         /// The setting's description names a deactivated lodge's cost (a tenth of upkeep, no wages). The note carried that cost until DECISIONS 566.
         /// The reduced lift texts no longer say "at a quarter" flat (the tram bills half).</summary>
+        private static void BuildingNumbers()
+        {
+            // the uninstall texts name every place where a guest is in our hands at the save
+            foreach (string file in new[] { "mod/SkiResortMod/Settings/LocaleEN.cs", "docs-site/src/content/docs/guides/lifts.mdx", "docs-site/src/content/docs/index.mdx" })
+            {
+                string all = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\" \\+\\s+\"", "");
+                Check(all.Contains("on a lift, on a trail, in a lift line, at lunch or on the walk to a lift"), "uninstall", file + ": the uninstall text does not name every guest");
+            }
+            const string W = "catalog-guard-building-numbers";
+            string locale = RepoFile("mod/SkiResortMod/LocaleEN.cs");
+            string guide = RepoFile("docs-site/src/content/docs/guides/lodges-school-patrol.mdx");
+            if (!Check(locale != null && guide != null, W, "LocaleEN.cs or the guide lodges-school-patrol.mdx not found"))
+                return;
+            Dictionary<string, string> loc = SingleLineEntries(File.ReadAllLines(locale));
+            foreach (bool hq in new[] { false, true })
+            {
+                double ha = PatrolCoverageRules.CapacityM2(hq) / PatrolCoverageRules.M2PerHa;
+                string want = string.Format(CultureInfo.InvariantCulture, "{0:0} ha ({1:0} acres)", ha, ha * 2.4710538);
+                string key = "Assets.DESCRIPTION[" + (hq ? SkiCatalog.Names.PatrolHQ : SkiCatalog.Names.PatrolHut) + "]";
+                Check(loc.TryGetValue(key, out string text) && text.Contains(want), W, key + " = \"" + text + "\" must name the cover \"" + want + "\"");
+            }
+            DepotDef depot = SkiCatalog.Depots[0];
+            string cost = string.Format(CultureInfo.InvariantCulture, "**{0:N0}** to build and **{1:N0}** a month", depot.BuildCost, depot.Upkeep);
+            Check(File.ReadAllText(guide).Contains(cost), W, "the guide's Ski Bus Depot cost must be \"" + cost + "\" (SkiCatalog.Depots)");
+        }
+
         private static void OffSeasonTexts()
         {
             const string W = "catalog-guard-t137";

@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         public static bool LiftAreaRunOpen(bool linked, bool scoreKnown, bool writeHeld, int runsCounted)
             => !linked || !scoreKnown || writeHeld || runsCounted > 0;
 
-        /// <summary>2500 + 1000 × km. A negative or non-finite length counts as 0 m. The fixed-grip row's
+        /// <summary>LiftFixedPerMonth + LiftPerKmPerMonth × km. A negative or non-finite length counts as 0 m. The fixed-grip row's
         /// LiftFullRate(lengthM, LiftFixedPerMonth, LiftPerKmPerMonth).</summary>
         public static float LiftFullRate(float lengthM)
             => LiftFullRate(lengthM, LiftFixedPerMonth, LiftPerKmPerMonth);
@@ -215,16 +215,16 @@ namespace SkiResortMod.Systems
         /// laps (without it a summer tram carries sightseers for free and bills its running cost in full).</summary>
         public const int SightseeingFarePercent = 50;
 
-        /// <summary>What a guest arriving at a lodge a running tram serves (SkiLiftChargeSystem.TakesSightseers) pays while no trail is
-        /// open (gate NothingOpen: the summer, a closed hill): SightseeingFarePercent of the area's ticket, snapped to TicketPriceStep
-        /// (half up), at least one step. 0 at any other gate (Open sells the ski ticket; Off, NoEfficiency and NotKnownYet sell
-        /// nothing), away from a tram's lodge, or with tickets off (price 0). Burst-safe.</summary>
         /// <summary>A tram sells sightseeing rides (its lodges join SkiLiftChargeSystem.TakesSightseers) only while it can carry them:
         /// complete, a Shuttle with a lodge in reach (tramIntake), not held for power, inside its lift hours and not closed by the
         /// player (Close lift at either station). A closed or sleeping tram sells no fare.</summary>
         public static bool TramSellsRides(bool complete, bool shuttle, bool tramIntake, bool noPowerHeld, bool outOfHours, bool playerClosed) =>
             complete && shuttle && tramIntake && !noPowerHeld && !outOfHours && !playerClosed;
 
+        /// <summary>What a guest arriving at a lodge a running tram serves (SkiLiftChargeSystem.TakesSightseers) pays while no trail is
+        /// open (gate NothingOpen: the summer, a closed hill): SightseeingFarePercent of the area's ticket, snapped to TicketPriceStep
+        /// (half up), at least one step. 0 at any other gate (Open sells the ski ticket; Off, NoEfficiency and NotKnownYet sell
+        /// nothing), away from a tram's lodge, or with tickets off (price 0). Burst-safe.</summary>
         public static int SightseeingFare(TicketGate gate, bool tramLodge, int ticketPrice)
         {
             if (gate != TicketGate.NothingOpen || !tramLodge || ticketPrice <= 0)
