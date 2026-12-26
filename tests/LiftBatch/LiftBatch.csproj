@@ -24,6 +24,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <RootNamespace>LiftBatch</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
@@ -276,6 +277,9 @@
     <!-- the ride pitch and the capacity truth (RP-1..RP-7) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftPitchRules.cs" Link="LiftPitchRules.cs" />
     <Compile Include="PitchTests.cs" />
+    <!-- The lift sounds: the table, the voices, the tower passes, the samples (LS387-*). The rules take pointers: the Burst job calls them. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftSoundRules.cs" Link="LiftSoundRules.cs" />
+    <Compile Include="LiftSoundTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
