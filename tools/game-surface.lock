@@ -277,6 +277,7 @@ type Game.Net.EdgeGeometry struct 0897d7e493 m_Start:Segment m_End:Segment m_Bou
 type Game.Net.EdgeIterator struct 94346fa958 m_Edges:BufferLookup<ConnectedEdge> m_EdgeData:ComponentLookup<Edge> m_TempData:ComponentLookup<Temp> m_HiddenData:ComponentLookup<Hidden> m_Buffer:DynamicBuffer<ConnectedEdge> m_Iterator:int m_Node:Entity m_Edge:Entity m_OriginalEdge:Entity m_Permanent:bool m_Delete:bool m_Middles:bool
 type Game.Net.EdgeIteratorValue struct b79373bbc0 m_Edge:Entity m_End:bool m_Middle:bool
 type Game.Net.EdgeLane struct 958fcac839 burst:r:SkiLodgeParkingSystem m_EdgeDelta:float2 m_ConnectedStartCount:byte m_ConnectedEndCount:byte
+type Game.Net.ElectricityConnection struct 592fa911f4
 type Game.Net.Elevation struct e5f51fdf85 m_Elevation:float2
 type Game.Net.Fixed struct 14d20ccaf8 m_Index:int
 type Game.Net.FlowDirection enum decbe3155e None=0 Forward=1 Backward=2 Both=3
@@ -790,12 +791,17 @@ type Game.Simulation.CitySystem class 65640b16fd
 type Game.Simulation.ClimateSystem class 7c43e13d9d
 type Game.Simulation.CollapsedBuildingSystem class 324df92b89
 type Game.Simulation.CompanyMoveAwaySystem class 33626c5571
+type Game.Simulation.ConnectedFlowEdge struct fab24895df m_Edge:Entity
 type Game.Simulation.CountHouseholdDataSystem class 9aafa12cac
 type Game.Simulation.DispatchElectricitySystem class 8f5bd731ad
 type Game.Simulation.DispatchWaterSystem class 5526804063
+type Game.Simulation.ElectricityBuildingConnection struct 954624fb36 m_TransformerNode:Entity m_ProducerEdge:Entity m_ConsumerEdge:Entity m_ChargeEdge:Entity m_DischargeEdge:Entity
 type Game.Simulation.ElectricityBuildingGraphSystem class 17f76155b9
+type Game.Simulation.ElectricityFlowEdge struct 95453311ca m_Index:int m_Start:Entity m_End:Entity m_Capacity:int m_Flow:int m_Flags:ElectricityFlowEdgeFlags
+type Game.Simulation.ElectricityFlowEdgeFlags enum e78281a405 None=0 Forward=1 Backward=2 Bottleneck=4 BeyondBottleneck=8 Disconnected=16 ForwardBackward=3
 type Game.Simulation.ElectricityFlowSystem class f6194a731a
 type Game.Simulation.ElectricityNodeConnection struct 3c2c21af40 m_ElectricityNode:Entity
+type Game.Simulation.ElectricityRoadConnectionGraphSystem class 2f94e7b81d
 type Game.Simulation.ElectricityStatusSystem class 2e276212ee
 type Game.Simulation.ElectricityValveConnection struct 5da68e9176 m_ValveNode:Entity
 type Game.Simulation.EventHelpers class f6aaf75cde

@@ -5499,6 +5499,7 @@ namespace SkiResortMod.Systems
                 sb.Append(" no station carries an ElectricityConsumer");
             sb.Append('\n');
             // The station LV icon state and the mountain jobs on the signs.
+            World.GetExistingSystemManaged<PowerBridgeSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvIconSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvMarkerSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LiftLineIconSystem>()?.AppendDump(sb);

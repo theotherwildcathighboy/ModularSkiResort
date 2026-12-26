@@ -132,7 +132,7 @@ namespace LiftBatch
 
         private static readonly Dictionary<string, string> s_CidName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        private static JsonElement? MirrorJson(string name, string w)
+        internal static JsonElement? MirrorJson(string name, string w)
         {
             string path = CatalogTests.RepoFile("gamedata-mirror/ImportedData/" + name + "/" + name + ".Prefab");
             if (!Check(path != null, w, name + ".Prefab not in gamedata-mirror"))

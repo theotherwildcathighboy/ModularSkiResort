@@ -359,6 +359,7 @@ namespace LiftBatch
             SheetTests.Run(Check);
             PowerJoinTests.Run(Check);
             LiftIconTests.Run(Check);
+            StationSupplyTests.Run(Check);
             RopePickTests.Run(Check);
             WorldPickTests.Run(Check);   // the world pick (WP-*)
             foreach (string line in WorldPickTests.Report)
