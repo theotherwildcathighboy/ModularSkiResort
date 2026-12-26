@@ -41,9 +41,10 @@ DENSITY = {"batten_": 0.4, "skinrib_": 0.35, "belt_": 0.5, "endframe_": 0.6, "en
            "band_": 0.9, "bandfoot_": 0.6, "ledgeback_": 0.2}
 ROLES = {"skin": "paint_metal", "bronze": "paint_metal", "trim": "paint_metal", "soffitwood": "timber"}
 
-FLATTEN = dict(prefixes=("eavesof_",), radius_m=0.25, dark=0.45, light=0.85)       # calm boards, as under the detachable stations
+FLATTEN = dict(prefixes=("eavesof_",), radius_m=0.25, dark=0.15, light=0.20)       # the texture is coarse here: plain boards
 WEATHER_STEPS = (0.20, 0.30, 0.40)
 
+HALL = "dark"                # set by install: the frame of the glass hall. light = the paint of the end frames
 SEAM = False                # set by install
 SEAM_TOP_CAP = 10500        # the top half's roof is 5 m longer than the top station's
 SEAM_X = 16.0               # the lot's edge
@@ -52,10 +53,10 @@ SEAM_Z_TOP = 7.60           # both halves: the top's own height. The base keeps 
 _saved = {}
 
 
-def install(D, kind, seam=False):
+def install(D, kind, seam=False, hall="dark"):
     """Set the tables that the builders and the contracts read. Every call starts from the generator's own values."""
-    global SEAM
-    SEAM = seam
+    global SEAM, HALL
+    SEAM, HALL = seam, hall
     names = ("LOD1_DELETE", "LOD2_DELETE", "GD_TEXPASS_DENSITY", "MATERIALS", "GD_EAVE", "GD_ROOF_RISE", "GD_HEAD_DROP",
              "GD_SIDE_SIGN_Z", "GD_BACK_SIGN_Z", "GD_LOD0_TARGET_PASS", "roof_extent", "GD_WEATHER", "GD_Z_TOP", "GD_TOP_CAP")
     if not _saved:
@@ -249,6 +250,11 @@ GONE = ("roof_shell", "roof_rim", "rooflining", "gable_", "ringbeam_cheek", "out
         "eavesof_", "lamp_eave", "signplate_p", "signplate_q", "signplate_b")
 
 
+def _hall_frame(n):
+    """True when this mullion or transom of the hall is light. The corner posts and the rope side stay dark."""
+    return HALL == "light" and n.startswith(("mull_", "transom_")) and not n.startswith(("mull_cf", "mull_cb", "mull_f"))
+
+
 def rebuild(D, parts, p):
     """Turn the parts of the gondola station into the shell look."""
     import bpy
@@ -268,7 +274,7 @@ def rebuild(D, parts, p):
         elif n == "signband_b":
             for v in o.data.vertices:
                 v.co.x = x_back(p, v.co.z) + 0.012
-        elif n.startswith("portalframe_"):
+        elif n.startswith("portalframe_") or _hall_frame(n):
             k = "trim"
         keep.append((o, k))
     return (keep + _skin(D, p, B) + _band(D, p, B) + _front(D, p, B)

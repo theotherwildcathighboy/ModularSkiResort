@@ -27,7 +27,7 @@ FRAME_W = 0.30              # frame width in the end plane
 GLASS_IN = 0.10
 BELT = (4.56, 0.115, 0.005)         # outer |y|, belt from / to below the skin foot
 RIB_W, RIB_H = 0.045, 0.035
-SOFFIT_TINT = (2.6, 2.15, 1.75)
+SOFFIT_TINT = (1.55, 1.62, 2.20)          # light wood; a tint that clips the red channel turns the boards yellow
 MULLIONS = (-2.90, -1.45, 0.0, 1.45, 2.90)
 RAIL = (0.08, 0.075)        # edge rails under the soffit: width (the rods of the hanging boards are 11 cm inside), depth
 

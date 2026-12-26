@@ -10249,6 +10249,8 @@ def parse_args(argv=None):
                          "shipped = byte for byte")
     ap.add_argument("--seam", action="store_true",
                     help="gondola with --look shell: one half of a mid station, the shell runs on to the lot's edge")
+    ap.add_argument("--hall-frame", dest="hall_frame", default="dark", choices=("dark", "light"),
+                    help="gondola with --look shell: the mullions of the glass hall. light = the paint of the end frames")
     ap.add_argument("--look", default="classic", choices=("classic", "built", "shell"),
                     help="DQ, with --texpass v1: built = the second look (lift_detach_built.py): tapered legs, window groups, "
                          "battens, roof hoops, plank huts; shell = one curved body (lift_detach_shell.py): a dark skin tangent to the "
@@ -10385,11 +10387,11 @@ def main(argv=None):
         if args.gondola and LOOK != "shell":
             raise SystemExit("the gondola stations have one new look: --look shell")
         if args.gondola:
-            look_module(True).install(sys.modules[__name__], args.kind, args.seam)
+            look_module(True).install(sys.modules[__name__], args.kind, args.seam, args.hall_frame)
         else:
             look_module().install(sys.modules[__name__])
-    if args.seam and not (args.gondola and LOOK == "shell"):
-        raise SystemExit("--seam needs --gondola --look shell")
+    if (args.seam or args.hall_frame != "dark") and not (args.gondola and LOOK == "shell"):
+        raise SystemExit("--seam and --hall-frame need --gondola --look shell")
     if GD_IDENTITY and not (TEXPASS and args.gondola):
         raise SystemExit("--gd-identity needs --gondola --texpass v1")
     if LIVERY != "off" and not TEXPASS:
