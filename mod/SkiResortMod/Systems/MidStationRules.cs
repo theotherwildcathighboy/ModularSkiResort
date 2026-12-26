@@ -141,9 +141,13 @@ namespace SkiResortMod.Systems
         /// (<paramref name="staysOut"/>), and the upper lift takes guests and brings it up in time.</summary>
         public static bool GoesOnUp(bool seasonClosed, bool staysOut, bool upperTakes, bool inTime) => seasonClosed && staysOut && upperTakes && inTime;
 
+        /// <summary>Gondolas with a mid station carry sightseers in summer. Off: every gondola stands in summer, the hub offers no choice, and
+        /// each new pair is saved as closed in summer.</summary>
+        public static readonly bool SummerRides = false;
+
         /// <summary>The choice of a pair that has none yet: open in summer, unless the first pass of a load found it (<paramref name="firstPass"/>).
         /// That pair is from a save without the choice. It would start to cost its full upkeep in summer, and nobody asked for that.</summary>
-        public static bool OpensInSummer(bool firstPass) => !firstPass;
+        public static bool OpensInSummer(bool firstPass) => SummerRides && !firstPass;
 
         /// <summary>Whether the cabins of a pair go on turning at the mid station. <paramref name="old"/>: they did so far. The first pass of a load
         /// (<paramref name="firstPass"/>) finds it without a summer choice (<paramref name="chosen"/> false): it comes from a save from before mid

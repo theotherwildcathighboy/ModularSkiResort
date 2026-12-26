@@ -2835,7 +2835,7 @@ namespace SkiResortMod.Systems
                     Top = topStation,
                     Below = baseStation != Entity.Null ? m_Mid.LowerBaseOf(baseStation) : Entity.Null,
                     Sights = sights,
-                    Summer = m_Mid.UpperBaseOf(baseStation) == Entity.Null ? -1 : m_Mid.SummerOpen(baseStation) ? 1 : 0,
+                    Summer = !MidStationRules.SummerRides || m_Mid.UpperBaseOf(baseStation) == Entity.Null ? -1 : m_Mid.SummerOpen(baseStation) ? 1 : 0,
                     Sign = resort >= 0 ? m_SignEntities[resort] : Entity.Null,
                     State = state,
                     Sections = c.Sections,
