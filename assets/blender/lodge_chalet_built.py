@@ -24,6 +24,7 @@ LOD1_GONE = ("purlin_", "trim_podbelt")
 LOD2_GONE = ("truss_",)
 LOD0_CAP = 13100                    # the released 12,800 + 2.3 %
 DRIP_SKIP = ("sill_rf0", "sill_wa0", "sill_wa1")   # their drip strips would run past the foot of their wall
+INTO_PIER = 0.03                    # the terrace wall runs into the bevel of the corner pier, else a 2 cm slit shows the inside
 BASE_TOP = 0.62                     # stone base of the terrace front: under the window sills
 
 #: released windows that go (the tag in front of a part's own suffix)
@@ -103,8 +104,8 @@ def _terrace_front(L):
     P = []
     x0, x1, y0, y1 = L.POD_X0, L.B_X0, L.A_Y1, L.POD_Y1
     drop = ("+Z", "+X", "-Y")
-    P += K.storey("pod", x0, x1, y0, y1, 0.0, BASE_TOP, "stone_rubble", ground=True, drop=drop)
-    P += K.storey("terrace", x0, x1, y0, y1, BASE_TOP, L.POD_TOP, "timber_vboard", drop=drop + ("-Z",))
+    P += K.storey("pod", x0, x1, y0 - INTO_PIER, y1, 0.0, BASE_TOP, "stone_rubble", ground=True, drop=drop)
+    P += K.storey("terrace", x0, x1, y0 - INTO_PIER, y1, BASE_TOP, L.POD_TOP, "timber_vboard", drop=drop + ("-Z",))
     west, north = WallRef("-X", x0), WallRef("+Y", y1)
     P += _win("pwide", west, -3.0, 2.4, 1.4, 0.90, 3, "podW")
     z0, z1, d = BASE_TOP - 0.07, BASE_TOP + 0.07, 0.05
