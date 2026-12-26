@@ -6,7 +6,7 @@
 //   * "Plan around this lift": a click on an existing lift's station while the region is empty starts a region around that lift.
 //   * The plan sheet's feed: a publish loads the proposed lifts into ResortLiftBuildSystem's sheet, a toggle syncs their on flags.
 // The rules are pure (QuickRunsPlanRules.cs, linked into the test host).
-// A toggle only changes which runs are enabled (QuickRunsToolSystem.Scan.cs RefreshEnabled asks PlanLeftOut): nothing is re-planned.
+// A toggle only changes which runs are enabled (QuickRunsToolSystem.Scan.cs RefreshEnabled asks RunOn): nothing is re-planned.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md (Resort Planner hub)
 
 using System.Collections.Generic;
@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>RefreshEnabled's extra test: the run's pod or lift is switched off.</summary>
+        /// <summary>The run's pod or lift is switched off.</summary>
         private bool PlanLeftOut(AutoPlanResult r, int run) => QuickRunsPlanRules.LeftOut(r.Resort, run, m_OffPods, m_OffLifts);
 
         /// <summary>The hub's lift row: on only when the lift and its pod are both on.</summary>
@@ -75,6 +75,9 @@ namespace SkiResortMod.Systems
         {
             m_OffPods.Clear();
             m_OffLifts.Clear();
+            m_OffIds.Clear();
+            m_KeepIds.Clear();
+            m_SwitchesOf = 0UL;
         }
 
         /// <summary>The hub's pod / lift toggle (HubSet "pod" / "lift", value = the plan key as a signed int).</summary>

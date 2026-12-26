@@ -73,6 +73,9 @@ namespace AutoGenBatch
                 var none = new HashSet<uint>();
                 Check(Enumerable.Range(0, c.Runs.Length).All(k => c.Runs[k] == QuickRunsPlanRules.RunOn(r, k, none, offLifts, offIds, keepIds)), where, "the switches show another plan");
                 Check(Enumerable.Range(0, c.Lifts.Length).All(l => c.Lifts[l] == QuickRunsPlanRules.LiftOn(r.Resort, l, none, offLifts)), where, "the switches show other lifts");
+                Check(PlanChoiceRules.Untouched(r, c, none, offLifts, offIds, keepIds), where, "a fresh pick reads as changed by the player");
+                offIds.Add(r.Runs[Array.IndexOf(c.Runs, true)].Id);
+                Check(!PlanChoiceRules.Untouched(r, c, none, offLifts, offIds, keepIds), where, "a trail left out is not seen as a change");
             }
         }
 

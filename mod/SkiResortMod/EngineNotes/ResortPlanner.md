@@ -37,13 +37,43 @@ The inputs (`QuickRunsScanJob.InputsFrom`):
 - The access points go to the planner, but no pass reads them yet.
 
 The knobs:
-- Density picks one of three option presets (`RunsFirstOptions.ForDensity`). Normal is the scored default. A change starts a new scan.
+- The density was never saved: it lived in the tool until the next load.
+- The tool always plans with the Normal preset (`RunsFirstOptions.ForDensity`), the scored default. The player picks the size with the plans
+  to pick from (below). The host can still scan with Sparse and Dense.
 - Sparse lowers the line cap and the serve cap and turns the fill off. Dense raises both caps. The host measured them (`rf-scan`).
   On the field test 5 regions, Sparse gives 23 % fewer runs and Dense 9 % more. On the owner set, Dense gives fewer runs than Normal.
   The options have no stronger lever for Dense. The line spacing is a planner constant.
 - Memory: the live set of one scan at 9 km2 is 28 MB (Normal) to 72 MB (Dense), under the bound of 80 MB (`RF_SCAN_LIVE=1`).
 - Kinds is read by the realizer only. A change uses the cached plan and runs the realizer again.
 - The lift toggles work as before. `QuickRunsPlanRules.MaxLifts` is 15.
+
+## Plans to pick from
+
+A scan makes one plan. `Systems/PlanChoiceRules.cs` takes up to three sizes out of it: First, Growing and Whole. The scan job does this on
+its worker, after the realizer. So a pick plans nothing and needs no second scan.
+
+- First: one lift that starts in the valley, with up to 4 trails. The easiest trails come first.
+- Growing: 2 to 4 lifts, at most 0.45 of the price of the whole and at most half of its trails.
+- Whole: all lifts and all trails. It is always the last entry.
+- A size stays out when it hardly differs from the next one. It needs more lifts, 1.4 times the price and 1.25 times the trails.
+  A small region then gives two plans or one. With one plan the hub shows no cards.
+- Each larger plan holds all of the smaller one. So a player can build First and later scan for more.
+- A part must stand on its own. Its lifts are reached from a base, on lifts and trails of the part. A trail that goes on as another trail
+  takes that trail along. A lift keeps a way home when the whole plan has one. An experts-only lift is a normal choice.
+- No T-bar is proposed. The parts hold only lifts of the scan's own plan.
+
+`QuickRunsToolSystem.Choices.cs` sets the switches of the picked plan (`PlanChoiceRules.Toggles`). They are the switches a click sets, so
+Build and Build lifts work as before. `m_KeepIds` holds the runs that stay on although their lift is off. The rest of the plan stays on the
+map in the look of a left-out trail.
+
+- A scan starts with Growing, or with Whole when there is no Growing. A second scan keeps the size the player picked last, when it has that size.
+- A pick drops the lifts and trails the player switched by hand. `ChoiceEdited` tells the hub, and a line under the cards says it before the pick.
+- A Kinds change gives the same plan hash. The switches stay as the player set them.
+- The price of a plan is its lifts plus the fees of its trails, as Build takes them (`PlanFees`).
+- `PlanChoiceMap.cs` writes the small map of each plan as 8 SVG path texts in a box of 320 x 200. North is up. The trails are thinned to a few
+  points, so a plan of 9 km2 sends about 5 KB.
+- Cost: 0.4 to 8 ms on the worker beside a scan of 2 to 7 s (11 regions, desktop). The `[cost] plans to pick from` line gives it per scan.
+- The host mode `rf-choices <out html> [regions file]` prints the plans and draws their maps. `tests/AutoGenBatch/ChoiceTests.cs` checks them.
 
 Build order: cat tracks, then pistes, then lifts. Every run is built as a spine trail through TrailSystem (QuickRunsToolSystem.Trails.cs).
 The planner's cat tracks are not graded.

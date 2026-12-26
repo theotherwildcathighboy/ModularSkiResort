@@ -158,6 +158,12 @@ Notes...
 - When you draw several trails at once, only the ones you cannot build turn red.
 - The tooltip of the trail tool never has more than five lines.
 
+**Resort Planner:**
+- After a scan, the Resort Planner shows up to three plans to pick from: First winter, Growing resort and Whole mountain. Each has a small map, its lifts, its trails by difficulty and its price.
+- The planner starts with Growing resort. A click on another plan changes the trails and lifts on the map.
+- First winter is one lift with a few trails. The trails and lifts that a plan leaves out stay on the map in gray, and a click adds them.
+- The setting "How many" is gone. The plans take its place.
+
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
 - The list "Worth a look" names each problem and what it costs you. You can hide a hint, but not a problem.

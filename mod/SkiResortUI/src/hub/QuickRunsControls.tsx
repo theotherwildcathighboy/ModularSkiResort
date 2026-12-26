@@ -12,8 +12,8 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { clampGladeLevel, gradeScheme$, hubTriggers, quickRuns$ } from "../bindings";
-import { BAND } from "../bindings";
-import type { QuickLiftsAction, QuickRunsKey, QuickRunsLift, QuickRunsPod, QuickRunsSheetRow, QuickRunsState } from "../bindings";
+import { BAND, PLAN_MAP, PLAN_MAP_H, PLAN_MAP_W } from "../bindings";
+import type { QuickLiftsAction, QuickRunsChoice, QuickRunsKey, QuickRunsLift, QuickRunsPod, QuickRunsSheetRow, QuickRunsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary } from "./hubRules";
@@ -22,13 +22,15 @@ import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeL
 import { Act, BandMarker, Caption, CheckBox, Divider, LocText, Tip, TipLines, ToggleAct, cx, meterArg, numArg, slopeArg, useUnits } from "./parts";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
 import { Slider } from "./Slider";
+import { MAP_COLOR } from "./trailMapRules";
 import styles from "./hub.module.scss";
 
 /* QuickRunsRules.TreeLineStepM, and the coarse step. */
 const TREE_LINE_STEP = 10;
 const TREE_LINE_STEP_COARSE = 50;
 
-const DENSITY: readonly LocEntry[] = [HUB_LOC.quickDensity0, HUB_LOC.quickDensity1, HUB_LOC.quickDensity2];
+/* C# PlanSize. */
+const PLAN_NAME: readonly LocEntry[] = [HUB_LOC.quickPlan0, HUB_LOC.quickPlan1, HUB_LOC.quickPlan2];
 /* AutoKinds bits as feature chips: Groomed (1) is always on. Snowmaking 4, Night 8, Natural 2. */
 const KINDS: ReadonlyArray<[number, LocEntry, LocEntry]> = [
   [4, HUB_LOC.quickKindSnowmaking, HUB_LOC.quickKindSnowmakingTip], [8, HUB_LOC.quickKindNight, HUB_LOC.quickKindNightTip],
@@ -126,15 +128,15 @@ function StepLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   );
 }
 
-/* A plan's lines: the runs by color with the totals, the runs' cost, the lifts total, the terrain's mix. Then the notices. */
+/* A plan's lines: the runs by color (the cards name them when there is a plan to pick) with the totals, the runs' cost, the lifts total, the terrain's mix. Then the notices. */
 function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   const mix = q.plan.mountainMix;
   const mixSum = (mix[1] ?? 0) + (mix[2] ?? 0) + (mix[3] ?? 0);
   return (
     <>
       <div className={cx(styles.quickLine, styles.quickLineMix)}>
-        <BandCounts count={q.count} euGreen={q.euGreen} doubleBlack />
-        <div className={styles.quickLineTotals}><LocText entry={HUB_FMT.quickTotals} args={{ N: numArg(q.enabled, Unit.Integer), M: numArg(q.runs, Unit.Integer), T: numArg(q.tracks, Unit.Integer) }} /></div>
+        {!hasChoice(q) && <BandCounts count={q.count} euGreen={q.euGreen} doubleBlack />}
+        <div className={cx(!hasChoice(q) && styles.quickLineTotals)}><LocText entry={HUB_FMT.quickTotals} args={{ N: numArg(q.enabled, Unit.Integer), M: numArg(q.runs, Unit.Integer), T: numArg(q.tracks, Unit.Integer) }} /></div>
       </div>
       <div className={styles.quickLine}>
         <LocText entry={HUB_FMT.quickCost} args={{ FEE: numArg(q.fee, Unit.Money), SKIERS: numArg(q.skiers, Unit.Integer) }} />
@@ -148,6 +150,66 @@ function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Elemen
         </div>
       )}
       <NoticeLines q={q} t={t} />
+    </>
+  );
+}
+
+/* There is a plan to pick: the cards show. One plan alone needs no card, the lines below say the same. */
+function hasChoice(q: QuickRunsState): boolean {
+  return q.phase === "Preview" && q.choices.length > 1;
+}
+
+/* The path colors of a small map in the trail map's colors, by PLAN_MAP. European grading splits the greens. */
+function mapStrokes(eu: boolean): ReadonlyArray<[number, string]> {
+  return [
+    [PLAN_MAP.Tracks, MAP_COLOR.thin], [PLAN_MAP.EasyGreen, MAP_COLOR.green], [PLAN_MAP.Green, eu ? MAP_COLOR.blue : MAP_COLOR.green],
+    [PLAN_MAP.Blue, eu ? MAP_COLOR.red : MAP_COLOR.blue], [PLAN_MAP.Black, MAP_COLOR.black], [PLAN_MAP.DoubleBlack, eu ? MAP_COLOR.route : MAP_COLOR.black],
+  ];
+}
+
+/* One plan's small map: the whole mountain as thin lines, the plan's own trails and lifts strong. */
+function PlanMap({ c, whole }: { c: QuickRunsChoice; whole: QuickRunsChoice }): JSX.Element {
+  const strokes = mapStrokes(isEuropean(useValue(gradeScheme$)));
+  const line = (key: string, d: string | undefined, stroke: string, w: number, opacity = 1): JSX.Element | null =>
+    d ? <path key={key} d={d} fill="none" stroke={stroke} strokeOpacity={opacity} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" /> : null;
+  return (
+    <div className={styles.planCardMap}>
+      <svg className={styles.planCardSvg} viewBox={`0 0 ${PLAN_MAP_W} ${PLAN_MAP_H}`}>
+        <path d={c.map[PLAN_MAP.Region]} fill={MAP_COLOR.edge} stroke="none" />
+        {strokes.map(([i, color]) => line("r" + i, whole.map[i], color, 1.5, 0.35))}
+        {line("rl", whole.map[PLAN_MAP.Lifts], MAP_COLOR.lift, 1.5, 0.35)}
+        {strokes.map(([i, color]) => line("p" + i, c.map[i], color, i === PLAN_MAP.Tracks ? 3 : 5))}
+        {line("le", c.map[PLAN_MAP.Lifts], MAP_COLOR.edge, 9)}
+        {line("l", c.map[PLAN_MAP.Lifts], MAP_COLOR.lift, 5)}
+      </svg>
+    </div>
+  );
+}
+
+/* The plans to pick from: name, small map, lifts and trails, the trails by color, the price, the skiers. The picked one has the selected look.
+   A pick only switches lifts and trails on and off, the rows below stay the player's. */
+function PlanCards({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: boolean }): JSX.Element | null {
+  if (!hasChoice(q)) return null;
+  const whole = q.choices[q.choices.length - 1];
+  return (
+    <>
+      <div className={styles.planCards}>
+        {q.choices.map((c, i) => (
+          <div key={c.size} className={cx(styles.planCardSlot, i > 0 && styles.planCardNext)}>
+            <Tip tip={<TipLines lines={c.tooDear ? [t(HUB_LOC.quickPlanTooDear), t(HUB_LOC.quickPlanTip)] : [t(HUB_LOC.quickPlanTip)]} />}>
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.planCard, c.picked && styles.planCardOn) }} disabled={wait} selected={c.picked} onSelect={() => set("plan", c.size)}>
+                <div className={styles.planCardName}>{t(PLAN_NAME[c.size] ?? HUB_LOC.quickPlan2)}</div>
+                <PlanMap c={c} whole={whole} />
+                <div><LocText entry={HUB_FMT.quickPlanSize} args={{ L: numArg(c.lifts, Unit.Integer), T: numArg(c.trails, Unit.Integer) }} /></div>
+                <div className={styles.planCardMix}><BandCounts count={c.count} euGreen={c.euGreen} doubleBlack /></div>
+                <div className={cx(styles.planCardPrice, c.tooDear && styles.planCardTooDear)}><LocText entry={HUB_FMT.quickPlanPrice} args={{ COST: numArg(c.price, Unit.Money) }} /></div>
+                <div className={styles.planCardDim}><LocText entry={HUB_FMT.quickPlanSkiers} args={{ N: numArg(c.skiers, Unit.Integer) }} /></div>
+              </Button>
+            </Tip>
+          </div>
+        ))}
+      </div>
+      {q.choiceEdited && <div className={cx(styles.quickLine, styles.warnText)}>{t(HUB_LOC.quickPlanEdited)}</div>}
     </>
   );
 }
@@ -503,13 +565,8 @@ export function QuickRunsRows(): JSX.Element {
         <Act label={t(HUB_LOC.quickUndo)} tip={t(HUB_LOC.quickUndoTip)} next disabled={wait || q.batchRuns <= 0} onSelect={() => set("undo")} />
         {building(q) && <Act label={t(HUB_LOC.quickStop)} tip={t(HUB_LOC.quickStopTip)} next onSelect={() => set("stop")} />}
       </div>
+      <PlanCards q={q} t={t} wait={wait} />
       <StepLines q={q} t={t} />
-      <div className={styles.quickRow}>
-        <Caption text={t(HUB_LOC.quickDensityCaption)} />
-        {DENSITY.map((e, i) => (
-          <Act key={i} label={t(e)} next={i > 0} on={q.density === i} disabled={wait} onSelect={() => set("density", i)} />
-        ))}
-      </div>
       <div className={styles.quickRow}>
         <Caption text={t(HUB_LOC.quickKindsCaption)} />
         <div className={styles.quickToggleCol}>

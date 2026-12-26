@@ -372,8 +372,6 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- knobs (the hub sends ints)
 
-        public static AutoDensity ClampDensity(int v) => v >= 0 && v <= (int)AutoDensity.Dense ? (AutoDensity)v : AutoDensity.Normal;
-
         /// <summary>Kinds bit set. Groomed is always on. The hub's three feature chips are the other
         /// bits (Natural = leave black runs natural, Snowmaking = snowmaking near the base, Night = light the two lowest).</summary>
         public static AutoKinds ClampKinds(int v) => (AutoKinds)(v & (int)AllKinds) | AutoKinds.Groomed;

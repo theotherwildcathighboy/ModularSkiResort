@@ -5,8 +5,7 @@
 // - the snapshot sampler (the SampleHeightInternal shape) and the region seed;
 // - the tool rules (QuickRunsTests);
 // - the fixtures (Heightmap, V2Fixtures) and the plan gate metrics on hand-made plans (V2MetricsTests);
-// - the plans to pick from (ChoiceTests);
-// - the scan job (WorkerTests), the runs-first golden (RunsFirstGolden), the frozen scorecard probes (RunsFirstScoreTests) and the
+// - the scan job (WorkerTests), the plans to pick from (ChoiceTests), the runs-first golden (RunsFirstGolden), the frozen scorecard probes (RunsFirstScoreTests) and the
 //   realizer suite (RealizerTests).
 // The rf* modes (RunsFirst.Host.cs, ScanHost.cs, RealizerHost.cs, AnchorHost.cs) plan, replay and render. They print numbers and run no checks.
 // Run from the repo root: dotnet run --project tests/AutoGenBatch/AutoGenBatch.csproj -c Release

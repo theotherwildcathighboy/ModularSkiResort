@@ -81,6 +81,18 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The switches still show the plan as it was picked: the player changed no lift and no trail since.</summary>
+        public static bool Untouched(AutoPlanResult r, PlanChoice choice, HashSet<uint> offPods, HashSet<uint> offLifts, HashSet<int> offIds, HashSet<int> keepIds)
+        {
+            for (int l = 0; l < choice.Lifts.Length; l++)
+                if (choice.Lifts[l] != QuickRunsPlanRules.LiftOn(r.Resort, l, offPods, offLifts))
+                    return false;
+            for (int i = 0; i < choice.Runs.Length; i++)
+                if (choice.Runs[i] != QuickRunsPlanRules.RunOn(r, i, offPods, offLifts, offIds, keepIds))
+                    return false;
+            return true;
+        }
+
         /// <summary>The place of a size in the list, or -1.</summary>
         public static int IndexOf(PlanChoice[] choices, PlanSize size)
         {

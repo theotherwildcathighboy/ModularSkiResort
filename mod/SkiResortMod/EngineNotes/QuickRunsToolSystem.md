@@ -50,7 +50,9 @@ as spine trails through TrailSystem. Files:
   - ChecksOff (bit 16) is retired. It read "Anarchy is installed" from the assembly name only.
     The mod cannot read whether the Anarchy toggle is on, so the player could not act on the line. It showed in the hub and in the cursor tooltip.
     Other-mod facts go to labels and log lines only.
-- Knobs: a Density change scans again. Kinds realizes the cached plan again. A knob change cancels a running job first.
+- Knobs: Kinds realizes the cached plan again. A change cancels a running job first.
+- Plans to pick from (`.Choices.cs`): see ResortPlanner.md. `RunOn` in QuickRunsPlanRules says if a run is on: not left out, and its lift is on or
+  the picked plan keeps it.
 
 ## Worker
 - One job
@@ -188,7 +190,7 @@ Keys: `SkiResort.Tooltip.QUICK_*` (LocaleEN.cs).
 
 ## Hub
 The code pushes `quickRuns` (QuickRunsState) while the panel observes it, when `HubRevision` (bumped on every visible change),
-availability or activity moved. Every hub action is `quickRunsSet(key, value)` -> `HubSet` (density, kind, scan, build,
+availability or activity moved. Every hub action is `quickRunsSet(key, value)` -> `HubSet` (plan, kind, scan, build,
 undo, trees, plant, treesUndo, treeLine, group, species, level, stop). C# clamps every value and logs each call. While a build or a
 planting is in flight, it refuses every key but stop ("busy"). Progress fields: buildDone / buildTotal, planting, treesDone / treesTotal.
 

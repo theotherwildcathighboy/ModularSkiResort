@@ -17,8 +17,6 @@ namespace AutoGenBatch
 {
     internal static class ChoiceHost
     {
-        private static readonly string[] BandColor = { "#3a9d4a", "#3a9d4a", "#2f6fd0", "#222", "#c0392b" };
-
         public static int Run(string[] args)
         {
             string outFile = args.Length > 1 ? args[1] : "choices.html";
@@ -54,7 +52,7 @@ namespace AutoGenBatch
                 {
                     string row = Row(r, c);
                     Console.WriteLine("  " + row);
-                    html.Append("<div class=c>").Append(Svg(r, c, ring)).Append("<br>").Append(row).Append("</div>");
+                    html.Append("<div class=c>").Append(Svg(c, job.Choices[job.Choices.Length - 1])).Append("<br>").Append(row).Append("</div>");
                 }
                 html.Append("</div>\n");
             }
@@ -85,28 +83,14 @@ namespace AutoGenBatch
                 c.Size, c.LiftCount, c.Trails, n[1], n[2], n[3], n[4], tracks, km, c.Price, ChoiceCheck.OpenEnds(r, c), lifts);
         }
 
-        private static string Svg(AutoPlanResult r, PlanChoice c, float2[] ring)
+        /// <summary>The card's own map (PlanChoiceMap): the whole mountain faint, the plan strong.</summary>
+        private static string Svg(PlanChoice c, PlanChoice whole)
         {
-            float2 lo = ring[0], hi = ring[0];
-            foreach (float2 p in ring)
-            {
-                lo = math.min(lo, p);
-                hi = math.max(hi, p);
-            }
-            float k = 420f / math.max(hi.x - lo.x, hi.y - lo.y);
-            string Pts(IEnumerable<float2> pts) => string.Join(" ", pts.Select(p => string.Format(CultureInfo.InvariantCulture, "{0:F0},{1:F0}", (p.x - lo.x) * k, (hi.y - p.y) * k)));
-            var sb = new StringBuilder("<svg width=420 height=420>");
-            sb.Append($"<polygon points='{Pts(ring)}' fill='#f4f6f8' stroke='#999'/>");
+            string[] color = { "#999", "#b08040", "#3a9d4a", "#3a9d4a", "#2f6fd0", "#222", "#c0392b", "#d08000" };
+            var sb = new StringBuilder($"<svg width=440 height=275 viewBox='0 0 {PlanChoiceMap.Width} {PlanChoiceMap.Height}'>");
             for (int pass = 0; pass < 2; pass++)
-            {
-                for (int i = 0; i < c.Runs.Length; i++)
-                    if (c.Runs[i] == (pass == 1) && r.Runs[i].Centerline != null)
-                        sb.Append($"<polyline points='{Pts(r.Runs[i].Centerline)}' fill='none' stroke='{(r.Runs[i].Kind == RunKind.CatTrack ? "#b08040" : BandColor[math.clamp((int)r.Runs[i].Band, 0, 4)])}' " +
-                                  $"stroke-width='{(pass == 1 ? 3 : 1)}' opacity='{(pass == 1 ? "1" : "0.25")}'/>");
-                for (int l = 0; l < c.Lifts.Length; l++)
-                    if (c.Lifts[l] == (pass == 1))
-                        sb.Append($"<polyline points='{Pts(new[] { r.Resort.Lifts[l].Bottom.xz, r.Resort.Lifts[l].Top.xz })}' fill='none' stroke='#d08000' stroke-width='{(pass == 1 ? 3 : 1)}' stroke-dasharray='6 3' opacity='{(pass == 1 ? "1" : "0.3")}'/>");
-            }
+                for (int i = 0; i < PlanChoiceMap.Paths; i++)
+                    sb.Append($"<path d='{(pass == 0 ? whole : c).Map[i]}' fill='none' stroke='{color[i]}' stroke-width='{(pass == 0 ? 1 : 2.5)}' opacity='{(pass == 0 ? "0.3" : "1")}'/>");
             return sb.Append("</svg>").ToString();
         }
     }

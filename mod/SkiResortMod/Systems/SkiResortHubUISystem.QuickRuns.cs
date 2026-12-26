@@ -120,6 +120,7 @@ namespace SkiResortMod.Systems
         private int m_QuickRunsKey = int.MinValue;
         private int m_LiftsSheetRev = -1, m_LiftsQueueRev = -1;
         private bool m_LiftsNotice;
+        private int m_ChoicesShort = -1;                               // plans the city cannot pay (QuickRunsToolSystem.ChoicesShort)
         private bool m_LiftsSheetShown = true;                         // the sheet shows on the shown area (PlanSheetShownNow)
         private readonly List<Unity.Mathematics.float2> m_SheetSpots = new List<Unity.Mathematics.float2>();
         private bool m_QuickRunsWasActive;
@@ -192,11 +193,13 @@ namespace SkiResortMod.Systems
             int sheetRev = lb != null ? lb.Sheet.Revision : -1, queueRev = lb != null ? lb.QueueRevision : -1;
             bool notice = lb != null && lb.Notice != null;
             bool shown = PlanSheetShownNow(t.IsActive, lb);   // a change of the shown area or of the sheet's area pushes too
-            if (!resubscribed && key == m_QuickRunsKey && sheetRev == m_LiftsSheetRev && queueRev == m_LiftsQueueRev && notice == m_LiftsNotice &&
+            int choicesShort = t.ChoicesShort;                // the money moves without a tool revision
+            if (!resubscribed && key == m_QuickRunsKey && choicesShort == m_ChoicesShort && sheetRev == m_LiftsSheetRev && queueRev == m_LiftsQueueRev && notice == m_LiftsNotice &&
                 shown == m_LiftsSheetShown)
                 return;
             m_LiftsSheetShown = shown;
             m_QuickRunsKey = key;
+            m_ChoicesShort = choicesShort;
             m_LiftsSheetRev = sheetRev;
             m_LiftsQueueRev = queueRev;
             m_LiftsNotice = notice;
@@ -241,10 +244,45 @@ namespace SkiResortMod.Systems
             writer.Write(s_QuickRegionNames[(int)ro.State]);
             writer.PropertyName("progress");
             writer.Write(SkiMath.Fin(t.ScanProgress));
-            writer.PropertyName("density");
-            writer.Write((int)k.Density);
             writer.PropertyName("kinds");
             writer.Write((int)k.Kinds);
+            writer.PropertyName("choiceEdited");
+            writer.Write(t.ChoiceEdited);
+            // The plans to pick from (QuickRunsToolSystem.Choices.cs): pistes alone are counted, and the price is lifts and trails together
+            PlanChoice[] choices = t.Choices;
+            int choicesShort = t.ChoicesShort;
+            writer.PropertyName("choices");
+            writer.ArrayBegin((uint)choices.Length);
+            for (int i = 0; i < choices.Length; i++)
+            {
+                PlanChoice c = choices[i];
+                writer.TypeBegin("SkiResortMod.QuickRunsChoice");
+                writer.PropertyName("size");
+                writer.Write((int)c.Size);
+                writer.PropertyName("picked");
+                writer.Write(i == t.PickedChoice);
+                writer.PropertyName("lifts");
+                writer.Write(c.LiftCount);
+                writer.PropertyName("trails");
+                writer.Write(c.Trails);
+                writer.PropertyName("count");
+                WriteInts(writer, c.Count, true);
+                writer.PropertyName("euGreen");
+                writer.Write(c.EuGreen);
+                writer.PropertyName("price");
+                writer.Write((int)System.Math.Min(t.ChoicePrice(i), int.MaxValue));
+                writer.PropertyName("skiers");
+                writer.Write((int)System.Math.Round(c.Skiers));
+                writer.PropertyName("tooDear");
+                writer.Write((choicesShort & (1 << i)) != 0);
+                writer.PropertyName("map");
+                writer.ArrayBegin((uint)c.Map.Length);
+                for (int p = 0; p < c.Map.Length; p++)
+                    writer.Write(c.Map[p]);
+                writer.ArrayEnd();
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
             // QuickRunsShown: runs / enabled count pistes and tracks counts the cat tracks. The band counts (count, euGreen) count a
             // switched-on cat track as Green too (HubRules.PlanCountBand)
             QuickRunsShown shown = preview ? QuickRunsShown.Of(t) : new QuickRunsShown();
