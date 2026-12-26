@@ -1,6 +1,6 @@
 /*
- * src/hub/ResortStars.tsx - the resort stars of a ski area: five marks, and what the next star still needs, each with a bar. And their
- * number in short, for the title bar and the list of areas, and what the area is known for.
+ * src/hub/ResortStars.tsx - the resort stars of a ski area: five marks and the nearest things the next star still needs, the others in a fold.
+ * And their number in short, for the title bar and the list of areas, and what the area is known for.
  * Panel file (gate R11): subscribes resortStars$.
  */
 import type { ReactNode } from "react";
@@ -8,25 +8,41 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
 import { SPECIALTY, STAR_NEED, resortStars$ } from "../bindings";
-import type { ResortStarsArea, StarNeed } from "../bindings";
+import type { ResortStarsArea, StarMonth, StarNeed } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { HUB_FMT, HUB_LOC } from "./hubText";
+import { Fold } from "./fit";
+import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { FlexBar, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, TipLines, cx, meterArg, numArg, useUnits } from "./parts";
-import { BIG_VERTICAL_M, EXPERT_VERTICAL_M, MAX_STARS, SPECIALTY_PCT, missingNeeds, needShare, starMarks, starsOf } from "./starRules";
+import {
+  BIG_VERTICAL_M, COUNT_FROM_M, EXPERT_VERTICAL_M, FULL_MAX_PCT, GOOD_GUESTS, HOTEL_WALK_M, LIFT_OPEN_PCT, MAX_STARS, NEEDS_SHOWN, SPECIALTY_PCT,
+  doneNeeds, isOneThing, missingNeeds, monthWhy, needShare, starMarks, starsOf,
+} from "./starRules";
+import type { MonthWhy } from "./starRules";
 import styles from "./hub.module.scss";
 
 export const STAR_GLYPH = "Media/Glyphs/RatingStar.svg";
 
 const NEED_TEXT: Readonly<Record<number, readonly [LocEntry, LocEntry | null]>> = {
   [STAR_NEED.Lift]: [HUB_LOC.starLift, null],
-  [STAR_NEED.Lodge]: [HUB_LOC.starLodge, null],
+  [STAR_NEED.Lodge]: [HUB_LOC.starLodge, HUB_LOC.starTipLodge],
   [STAR_NEED.Trail]: [HUB_LOC.starTrail, null],
   [STAR_NEED.FirstGuest]: [HUB_LOC.starGuest, null],
   [STAR_NEED.Attraction]: [HUB_LOC.starAttraction, HUB_LOC.starTipAttraction],
   [STAR_NEED.MonthGuests]: [HUB_LOC.starMonth, HUB_LOC.starTipMonth],
-  [STAR_NEED.Grades]: [HUB_LOC.starGrades, HUB_LOC.starTipGrades],
   [STAR_NEED.YearProfit]: [HUB_LOC.starProfit, HUB_LOC.starTipProfit],
-  [STAR_NEED.LiftHours]: [HUB_LOC.starHours, HUB_LOC.starTipHours],
+  [STAR_NEED.MountainLodge]: [HUB_LOC.starMountain, HUB_LOC.starTipMountain],
+  [STAR_NEED.School]: [HUB_LOC.starSchool, null],
+  [STAR_NEED.Patrol]: [HUB_LOC.starPatrol, null],
+  [STAR_NEED.Extra]: [HUB_LOC.starExtra, HUB_LOC.starTipExtra],
+  [STAR_NEED.Hotel]: [HUB_LOC.starHotel, null],
+  [STAR_NEED.GoodMonths]: [HUB_LOC.starGood, null],
+  [STAR_NEED.Green]: [HUB_LOC.starGreen, HUB_LOC.starTipColor],
+  [STAR_NEED.Blue]: [HUB_LOC.starBlue, HUB_LOC.starTipColor],
+  [STAR_NEED.Black]: [HUB_LOC.starBlack, HUB_LOC.starTipColor],
+};
+
+const WHY_TEXT: Readonly<Record<MonthWhy, LocEntry>> = {
+  good: HUB_LOC.starWhyGood, guests: HUB_LOC.starWhyGuests, lifts: HUB_LOC.starWhyLifts, full: HUB_LOC.starWhyFull,
 };
 
 /** Five stars, the earned ones in gold. */
@@ -50,23 +66,53 @@ export function StarCount({ sign }: { sign: Entity }): JSX.Element {
   );
 }
 
-function needValue(n: StarNeed): ReactNode {
+function needValue(n: StarNeed, t: Translate): ReactNode {
+  if (isOneThing(n)) return t(HUB_LOC.starNone);
   if (n.months < n.monthsNeeded) return <LocText entry={HUB_FMT.starMonths} args={{ N: numArg(n.months, Unit.Integer), GOAL: numArg(n.monthsNeeded, Unit.Integer) }} />;
   if (n.kind === STAR_NEED.YearProfit) return <SignedNum value={n.now} unit={Unit.Money} />;
-  const unit = n.kind === STAR_NEED.LiftHours ? Unit.Percentage : Unit.Integer;
-  return <LocText entry={HUB_FMT.starNow} args={{ N: numArg(n.now, unit), GOAL: numArg(n.goal, unit) }} />;
+  return <LocText entry={HUB_FMT.starNow} args={{ N: numArg(n.now, Unit.Integer), GOAL: numArg(n.goal, Unit.Integer) }} />;
 }
 
-function NeedRow({ n, t }: { n: StarNeed; t: Translate }): JSX.Element {
-  const [name, tip] = NEED_TEXT[n.kind], share = Math.round(100 * needShare(n));
+/** One month in the tip of the good months: its three numbers and what made it fall short. */
+function MonthLine({ m, star, t }: { m: StarMonth; star: number; t: Translate }): JSX.Element {
+  const MONTH = monthName(m.month, t), N = numArg(m.guests, Unit.Integer), WHY = t(WHY_TEXT[monthWhy(m, star)]);
+  return m.open < 0 ? <LocText entry={HUB_FMT.starMonthOld} args={{ MONTH, N, WHY }} />
+    : <LocText entry={HUB_FMT.starMonthLine} args={{ MONTH, N, OPEN: numArg(m.open, Unit.Percentage), FULL: numArg(m.full, Unit.Percentage), WHY }} />;
+}
+
+/** The tips with a number in them. null = NEED_TEXT has the tip, or there is none. */
+function NeedTip({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element | null {
+  const imperial = useUnits().lengthImperial, star = area.stars + 1;
+  if (n.kind === STAR_NEED.Trail) return <LocText entry={HUB_FMT.starTipTrail} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial) }} />;
+  if (n.kind === STAR_NEED.Lift) return <LocText entry={HUB_FMT.starTipLift} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial) }} />;
+  if (n.kind === STAR_NEED.Hotel) return <LocText entry={HUB_FMT.starTipHotel} args={{ LENGTH: meterArg(HOTEL_WALK_M, Unit.Length, imperial) }} />;
+  const args = { N: numArg(GOOD_GUESTS[star >= MAX_STARS ? 1 : 0], Unit.Integer), OPEN: numArg(LIFT_OPEN_PCT, Unit.Percentage), FULL: numArg(FULL_MAX_PCT, Unit.Percentage) };
   return (
-    <Tip tip={tip && t(tip)}>
+    <TipLines lines={[
+      star >= MAX_STARS ? <LocText key="r" entry={HUB_FMT.starTipGoodFull} args={args} /> : <LocText key="r" entry={HUB_FMT.starTipGood} args={args} />, t(HUB_LOC.starTipSeason),
+      ...area.months.map((m, i) => <MonthLine key={i} m={m} star={star} t={t} />)]} />
+  );
+}
+
+const TIP_WITH_NUMBERS: readonly number[] = [STAR_NEED.Trail, STAR_NEED.Lift, STAR_NEED.Hotel, STAR_NEED.GoodMonths];
+
+function NeedRow({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element {
+  const [name, tip] = NEED_TEXT[n.kind], share = Math.round(100 * needShare(n)), months = n.kind === STAR_NEED.GoodMonths;
+  return (
+    <Tip tip={TIP_WITH_NUMBERS.indexOf(n.kind) >= 0 ? <NeedTip n={n} area={area} t={t} /> : tip && t(tip)}>
       <div className={styles.starNeed}>
         <div className={styles.starNeedLine}>
           <div className={styles.starNeedName}>{t(name)}</div>
-          <div className={styles.starNeedValue}>{needValue(n)}</div>
+          <div className={styles.starNeedValue}>{needValue(n, t)}</div>
         </div>
-        <FlexBar className={styles.passBar} parts={[{ grow: share, className: styles.starFill }, { grow: 100 - share, className: styles.barRest }]} />
+        {months && (
+          <div className={styles.starMonths}>
+            {Array.from({ length: n.goal }, (_, i) => <div key={i} className={cx(styles.starMonth, i < n.now && styles.starMonthOn)} />)}
+          </div>
+        )}
+        {!months && !isOneThing(n) && (
+          <FlexBar className={styles.passBar} parts={[{ grow: share, className: styles.starFill }, { grow: 100 - share, className: styles.barRest }]} />
+        )}
       </div>
     </Tip>
   );
@@ -99,15 +145,30 @@ function KnownFor({ area, t }: { area: ResortStarsArea; t: Translate }): JSX.Ele
 export function ResortStars({ sign, t }: { sign: Entity; t: Translate }): JSX.Element {
   const area = starsOf(useValue(resortStars$), sign);
   if (!area) return <></>;
-  const missing = missingNeeds(area);
+  if (area.waits) {
+    return (
+      <>
+        <PagePart name={t(HUB_LOC.starTitle)} />
+        <InfoLine header label={t(HUB_LOC.starTitle)} value={<StarMarks stars={area.stars} />} />
+        <div className={styles.starWaits}>{t(HUB_LOC.starWaits)}</div>
+      </>
+    );
+  }
+  const missing = missingNeeds(area), near = missing.slice(0, NEEDS_SHOWN), more = missing.slice(NEEDS_SHOWN), done = doneNeeds(area);
   return (
     <>
       <PagePart name={t(HUB_LOC.starTitle)} />
       <InfoLine header label={t(HUB_LOC.starTitle)} value={<StarMarks stars={area.stars} />}
         tip={<TipLines lines={[
           <LocText key="n" entry={HUB_FMT.starCount} args={{ N: numArg(area.stars, Unit.Integer), MAX: numArg(MAX_STARS, Unit.Integer) }} />,
-          missing.length > 0 && t(HUB_LOC.starTipNext), t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
-      {missing.map((n) => <NeedRow key={n.kind} n={n} t={t} />)}
+          missing.length > 0 && t(HUB_LOC.starTipNext),
+          missing.length > 0 && done.length > 0 && <LocText key="d" entry={HUB_FMT.starDone} args={{ LIST: done.map((n) => t(NEED_TEXT[n.kind][0])).join(", ") }} />, t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
+      {near.map((n) => <NeedRow key={n.kind} n={n} area={area} t={t} />)}
+      {more.length > 0 && (
+        <Fold view="overview" id="stars" label={t(HUB_LOC.starMore)} value={numArg(more.length, Unit.Integer)}>
+          {more.map((n) => <NeedRow key={n.kind} n={n} area={area} t={t} />)}
+        </Fold>
+      )}
       <KnownFor area={area} t={t} />
     </>
   );

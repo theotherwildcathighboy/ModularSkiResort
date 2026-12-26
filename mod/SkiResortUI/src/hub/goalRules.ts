@@ -25,6 +25,11 @@ export function reachedCount(goals: readonly SeasonGoalRow[]): number {
   return goals.filter((g) => g.reached).length;
 }
 
+/** A goal about what stands in the area. The others are about the guests, the lift hours and the money of a season. */
+export function buildsNow(g: SeasonGoalRow): boolean {
+  return g.kind <= SEASON_GOAL.Lifts || g.kind >= SEASON_GOAL.Trails;
+}
+
 /** The filled part of a goal's bar, 0 to 1. A profit or a season without a loss is either there or not. */
 export function goalShare(g: SeasonGoalRow): number {
   if (g.holds || g.reached) return 1;

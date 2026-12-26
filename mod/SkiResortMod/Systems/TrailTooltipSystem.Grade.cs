@@ -43,15 +43,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Tool.CatTrackMode)
                 return;
-            if (m_GradeMode == null)
-            {
-                m_GradeMode = GradeTip("skiTrailGradeMode", TooltipColor.Info);
-                m_GradePlan = GradeTip("skiTrailGradePlan", TooltipColor.Success);
-                m_GradeCheck = GradeTip("skiTrailGradeCheck", TooltipColor.Info);
-                m_GradeGuard = GradeTip("skiTrailGradeGuard", TooltipColor.Error);
-                m_GradeBank = GradeTip("skiTrailGradeBank", TooltipColor.Warning);
-                m_GradeNotice = GradeTip("skiTrailGradeNotice", TooltipColor.Warning);
-            }
+            GradeTips();
             TrackPieceGrade g = noPlan ? null : m_Tool.FocusGrade;
             if (g != null && g.NoGrading)
             {
@@ -82,6 +74,29 @@ namespace SkiResortMod.Systems
                 GradeLine(m_GradeBank, GradeMsg.Of("PLAN_BANK"));
             else if (m_Tool.SkiWay)
                 GradeLine(m_GradeMode, GradeMsg.Of(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams()))));
+        }
+
+        private void GradeTips()
+        {
+            if (m_GradeMode != null)
+                return;
+            m_GradeMode = GradeTip("skiTrailGradeMode", TooltipColor.Info);
+            m_GradePlan = GradeTip("skiTrailGradePlan", TooltipColor.Success);
+            m_GradeCheck = GradeTip("skiTrailGradeCheck", TooltipColor.Info);
+            m_GradeGuard = GradeTip("skiTrailGradeGuard", TooltipColor.Error);
+            m_GradeBank = GradeTip("skiTrailGradeBank", TooltipColor.Warning);
+            m_GradeNotice = GradeTip("skiTrailGradeNotice", TooltipColor.Warning);
+        }
+
+        /// <summary>Why the released cat track was not built, while the notice is fresh: with "Build on release" the stroke goes at once.
+        /// </summary>
+        private void DroppedTrackLine()
+        {
+            GradeMsg notice = m_Tool.CatTrackMode ? m_Trails.FreshGradeNotice : GradeMsg.Empty;
+            if (notice.IsEmpty)
+                return;
+            GradeTips();
+            GradeLine(m_GradeNotice, notice);
         }
 
         private void GradeLine(StringTooltip tip, GradeMsg msg)

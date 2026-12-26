@@ -593,6 +593,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 155 (what the stars need): `resortStars` rows have `waits` and `months`. With `waits` old runs wait for their conversion, so there are no needs.
+  `months` holds the newest months with guests, at most four, as `{ month, guests, open, full, good }`. `STAR_NEED` has more kinds, one of them for
+  each trail color. `seasonGoals` rows have `from`: the month from which the goals of a coming season count.
 - 154 (season goals and specialties): new binding `seasonGoals`, one row `{ sign, season, goals, last, crowdDue }` per ski area with goals. `goals` and `last` are rows of
   `SeasonGoalRow` `{ kind, goal, now, holds, reached, atEnd }`. `kind` is `SeasonGoalKind`. `last` is the season before, empty in the first one.
   `ResortStarsArea.specialties` = what the area is known for (`Specialty`, at most two).

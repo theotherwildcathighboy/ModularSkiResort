@@ -17,6 +17,8 @@ part, one row for each month: 36 months on the Welcome Sign and 24 months on the
 - **Area hours without an open trail** (`SeasonReportRules.AreaHours`): the share of the closed lifts is closed, and the rest waits for snow.
   Example: 3 of 4 lifts are closed and a fifth of the hours has no trail. The page shows 80 % open and 20 % without a trail.
 - **Full billing (lift):** frames billed at the full price, at any hour.
+- **Full hours (area), in the same field:** the part of the lift hours in which the ski area had no room for one more guest. The fifth resort star
+  asks for months with few of them (`ResortStarRules.GoodMonth`).
 - **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
   runs up, so a depot built later does not raise the bill of the last season.
 - **Ski area (lift):** the Welcome Sign the lift belonged to. A lift that changes its area starts a second row in that month. The season page of an area

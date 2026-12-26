@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 154
+contract 155
 core build
 core buildStamp
 core contract
@@ -855,10 +855,12 @@ shape ResortRow.runs : number
 shape ResortRow.sign : Entity
 shape ResortRow.verticalApprox : boolean
 shape ResortRow.verticalM : number
+shape ResortStarsArea.months : StarMonth[]
 shape ResortStarsArea.needs : StarNeed[]
 shape ResortStarsArea.sign : Entity
 shape ResortStarsArea.specialties : number[]
 shape ResortStarsArea.stars : number
+shape ResortStarsArea.waits : boolean
 shape RiderRow.entity : Entity
 shape RiderRow.flags : number
 shape RiderRow.level : number
@@ -944,6 +946,7 @@ shape SeasonGoalRow.kind : number
 shape SeasonGoalRow.now : number
 shape SeasonGoalRow.reached : boolean
 shape SeasonGoalsArea.crowdDue : boolean
+shape SeasonGoalsArea.from : number
 shape SeasonGoalsArea.goals : SeasonGoalRow[]
 shape SeasonGoalsArea.last : SeasonGoalRow[]
 shape SeasonGoalsArea.season : number
@@ -1058,6 +1061,11 @@ shape SnowReport.summitSeasonCm : number
 shape SnowReport.summitSnowNow : number
 shape SnowReport.summitTempC : number
 shape SnowReport.tempKnown : boolean
+shape StarMonth.full : number
+shape StarMonth.good : boolean
+shape StarMonth.guests : number
+shape StarMonth.month : number
+shape StarMonth.open : number
 shape StarNeed.done : boolean
 shape StarNeed.goal : number
 shape StarNeed.kind : number

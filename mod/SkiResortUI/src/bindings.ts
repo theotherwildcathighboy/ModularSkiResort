@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 154;
+export const HUB_CONTRACT = 155;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2391,7 +2391,10 @@ export interface ToolFacts {
 }
 
 /** One thing a resort star needs (C# StarNeedKind). */
-export const STAR_NEED = { Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, Grades: 7, YearProfit: 8, LiftHours: 9 } as const;
+export const STAR_NEED = {
+  Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, YearProfit: 8, MountainLodge: 10, School: 11, Patrol: 12, Extra: 13, Hotel: 14, GoodMonths: 15,
+  Green: 16, Blue: 17, Black: 18,
+} as const;
 
 export interface StarNeed {
   /** STAR_NEED. An unknown kind draws nothing. */
@@ -2399,10 +2402,22 @@ export interface StarNeed {
   /** What the area has and what the star asks for. YearProfit: the result of the months on record, goal 0. */
   now: number;
   goal: number;
-  /** YearProfit, LiftHours: the months it counts so far of the ones it needs. Else 0. */
+  /** YearProfit: the months it counts so far of the ones it needs. Else 0. */
   months: number;
   monthsNeeded: number;
   done: boolean;
+}
+
+/** One month with guests, for the tip of the good months. */
+export interface StarMonth {
+  /** 0 = January. */
+  month: number;
+  guests: number;
+  /** The lifts' hours open and the part of them without room for one more guest, in percent. open -1 = nobody watched the month. */
+  open: number;
+  full: number;
+  /** A good month for the next star. */
+  good: boolean;
 }
 
 /** What a ski area can be known for (C# Specialty). */
@@ -2413,8 +2428,12 @@ export interface ResortStarsArea {
   sign: Entity;
   /** 0 to 5. They never fall. */
   stars: number;
+  /** Old runs wait for their conversion: no star counts yet, `needs` and `months` are empty. */
+  waits: boolean;
   /** What the next star needs. Empty at five stars. */
   needs: StarNeed[];
+  /** The newest months with guests, at most four, oldest first. */
+  months: StarMonth[];
   /** What the area is known for, at most two (SPECIALTY). */
   specialties: number[];
 }
@@ -2422,6 +2441,7 @@ export interface ResortStarsArea {
 /** One kind of season goal (C# SeasonGoalKind). */
 export const SEASON_GOAL = {
   Guns: 1, Green: 2, Blue: 3, Black: 4, School: 5, Park: 6, Lit: 7, Lifts: 8, Guests: 9, MonthGuests: 10, Rides: 11, Profit: 12, NoLoss: 13, LiftHours: 14, Net: 15,
+  Trails: 16, Lodges: 17, MountainLodge: 18, Patrol: 19,
 } as const;
 
 export interface SeasonGoalRow {
@@ -2443,6 +2463,8 @@ export interface SeasonGoalsArea {
   sign: Entity;
   /** The season year of `goals`. `last` is the one before. */
   season: number;
+  /** The calendar month (0 = January) from which the goals of a coming season count. The one to build counts at once. -1 = the season runs. */
+  from: number;
   goals: SeasonGoalRow[];
   /** Empty in the first season with goals. */
   last: SeasonGoalRow[];

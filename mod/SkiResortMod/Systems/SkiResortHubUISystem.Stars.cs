@@ -1,6 +1,6 @@
 // SkiResortHubUISystem, the resort stars' binding.
-//   `resortStars` (bindings.ts ResortStarsArea): per ski area with a score its stars, what the next one needs (ResortStarSystem.View) and its specialties, also while
-//            the game is paused. Panel binding, no Demand: pushed while observed, when a check ran, an area's score or the area set moved.
+//   `resortStars` (bindings.ts ResortStarsArea): per ski area with a score its stars, what the next one needs (ResortStarSystem.View), the newest months with guests
+//            and its specialties, also while the game is paused. Panel binding, no Demand: pushed while observed, when a check ran, an area's score or the area set moved.
 // One shape per TypeBegin.
 
 using System.Collections.Generic;
@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
             {
                 m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>();
                 m_GoalSystem ??= World.GetOrCreateSystemManaged<SeasonGoalSystem>();
-                int check = m_StarSystem.CheckRevision + m_GoalSystem.CheckRevision, resorts = m_Stats.ResortsRevision, scores = m_Attractiveness.Generation;
+                int check = m_StarSystem.CheckRevision + m_GoalSystem.CheckRevision + m_StarSystem.HotelRevision, resorts = m_Stats.ResortsRevision, scores = m_Attractiveness.Generation;
                 if (!m_StarsWasActive || check != m_StarsCheck || resorts != m_StarsResorts || scores != m_StarsScores)
                 {
                     m_StarsCheck = check;
@@ -45,18 +45,20 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Stats.ResortCount; i++)
             {
                 Entity sign = m_Stats.GetResort(i).Sign;
-                if (sign != Entity.Null && m_StarSystem.View(sign, m_StarNeeds, out _))
+                if (sign != Entity.Null && m_StarSystem.View(sign, m_StarNeeds, out _, out _))
                     m_StarSigns.Add(sign);
             }
             writer.ArrayBegin((uint)m_StarSigns.Count);
             foreach (Entity sign in m_StarSigns)
             {
-                m_StarSystem.View(sign, m_StarNeeds, out int stars);
+                m_StarSystem.View(sign, m_StarNeeds, out int stars, out bool waits);
                 writer.TypeBegin("SkiResortMod.ResortStarsArea");
                 writer.PropertyName("sign");
                 UnityWriters.Write(writer, sign);
                 writer.PropertyName("stars");
                 writer.Write(stars);
+                writer.PropertyName("waits");
+                writer.Write(waits);
                 writer.PropertyName("needs");
                 writer.ArrayBegin((uint)m_StarNeeds.Count);
                 foreach (StarNeed n in m_StarNeeds)
@@ -74,6 +76,26 @@ namespace SkiResortMod.Systems
                     writer.Write(n.MonthsNeeded);
                     writer.PropertyName("done");
                     writer.Write(n.Done);
+                    writer.TypeEnd();
+                }
+                writer.ArrayEnd();
+                writer.PropertyName("months");
+                List<StarMonthLook> months = waits ? null : m_StarSystem.MonthsOf(sign);
+                writer.ArrayBegin((uint)(months?.Count ?? 0));
+                for (int i = 0; months != null && i < months.Count; i++)
+                {
+                    StarMonthLook m = months[i];
+                    writer.TypeBegin("SkiResortMod.StarMonth");
+                    writer.PropertyName("month");
+                    writer.Write(SkiMoneyRules.MonthOfKey(m.Key) - 1);
+                    writer.PropertyName("guests");
+                    writer.Write(m.Guests);
+                    writer.PropertyName("open");
+                    writer.Write(m.OpenPct);
+                    writer.PropertyName("full");
+                    writer.Write(m.FullPct);
+                    writer.PropertyName("good");
+                    writer.Write(ResortStarRules.GoodMonth(System.Math.Min(ResortStarRules.MaxStars, System.Math.Max(4, stars + 1)), m));
                     writer.TypeEnd();
                 }
                 writer.ArrayEnd();

@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         private struct AreaNow
         {
-            public bool InHours, NoTrail, DepotIdle;
+            public bool InHours, NoTrail, DepotIdle, Full;
             public int Lifts, StormHeld, Off, Closed, Rides, Depots;   // Closed = of Off, by the player
         }
 
@@ -151,7 +151,7 @@ namespace SkiResortMod.Systems
                 {
                     InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
                     NoTrail = scored && v.Result.SeasonRuns == 0,
-                    DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
+                    Full = m_SkiDays.IsFull(sign), DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
                 };
             }
         }
@@ -192,6 +192,7 @@ namespace SkiResortMod.Systems
                 int day = a.InHours ? passed : 0;
                 SkiSeasonMonthRow row = SeasonReportRules.AreaHours(day, a.NoTrail, a.Lifts, a.StormHeld, a.Off, a.Closed);
                 row.Key = key;
+                row.Full = a.Full ? day : 0;
                 row.Depot = a.DepotIdle ? passed : 0;
                 row.DepotCents = (int)Math.Round(depotCents * a.Depots);
                 row.Rides = a.Rides;

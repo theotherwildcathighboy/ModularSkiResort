@@ -126,6 +126,7 @@ namespace SkiResortMod.Systems
         public static SkiSeasonMonthRow InService(SkiSeasonMonthRow m)
         {
             int closed = Math.Max(0, Math.Min(m.Closed, Math.Min(m.Day, m.Off)));
+            m.Full = m.Day > 0 ? (int)((long)m.Full * (m.Day - closed) / m.Day) : m.Full;
             m.Day -= closed;
             m.Off -= closed;
             m.Closed -= closed;

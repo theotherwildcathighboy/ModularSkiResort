@@ -446,6 +446,10 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>The area had no room for one more guest at its last pass: whoever wanted to come stayed away. Main thread, no job sync.</summary>
+        internal bool IsFull(Entity sign) =>
+            IsArmed && m_State.TryGetValue(sign, out AreaMemory mem) && mem.HasPass && mem.State == (byte)SkiDayRules.AreaState.Full;
+
         private SkiDaylightSystem m_Daylight;
         private SkiDaylightSystem Daylight => m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();
 

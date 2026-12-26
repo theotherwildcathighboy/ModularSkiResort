@@ -1,7 +1,8 @@
 // The season goals of every ski area (SeasonGoalRules: which goals, when one is reached, the reward). Saved as SkiSetting rows on the Welcome Sign.
 //   Check   GameSimulation, every CheckFrames (64 times a day) and when a month closes, once the area has its score and the last month is stored.
+//           What stands in the area, and that it waits for the conversion of its old runs, comes from ResortStarSystem (Stock, Waits).
 //   Season  the month of the ledger and the map's climate name it. The first check of a new one sets the goals. The player's season dates have no part.
-//   Load    an area without the rows gets goals for the season that runs, with no reward.
+//   Load    an area without the rows gets goals for the season that runs, after its winter for the coming one, with no reward.
 //   Readers SkiDaySystem (WordOfMouth, the opening crowd) and the hub (SkiResortHubUISystem.Goals.cs, View: also while paused).
 // It also keeps what each area is known for (SpecialtyRules), worked out at every check from the same facts.
 // Logs: "Goals [new]", "Goals [reached]", "Goals [crowd]" and "Goals [known]".
@@ -31,12 +32,11 @@ namespace SkiResortMod.Systems
         private SkiResortHistorySystem m_History;
         private SkiSeasonReportSystem m_SeasonReport;
         private SkiResortAttractivenessSystem m_Attractiveness;
-        private SkiRunCatalogSystem m_Catalog;
-        private SkiOperationsSystem m_Operations;
+        private ResortStarSystem m_Stars;
 
         private bool m_Armed, m_Disabled, m_FrameKnown;
         private uint m_LastFrame;
-        private int m_SeenHistory;
+        private int m_SeenHistory, m_SeenFrozen;
         private ErrorLatch m_Error;
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
@@ -44,6 +44,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, SeasonGoals> m_Goals = new Dictionary<Entity, SeasonGoals>();   // the saved rows as read or written last
         private readonly List<StarMonth> m_Months = new List<StarMonth>(64);
         private readonly List<SkiSeasonMonthRow> m_Watched = new List<SkiSeasonMonthRow>(36);
+        private readonly List<StarNeed> m_Needs = new List<StarNeed>(12);
 
         /// <summary>Moves at every check and every load: the hub sends the goals again.</summary>
         internal int CheckRevision { get; private set; }
@@ -60,8 +61,7 @@ namespace SkiResortMod.Systems
             m_History = World.GetOrCreateSystemManaged<SkiResortHistorySystem>();
             m_SeasonReport = World.GetOrCreateSystemManaged<SkiSeasonReportSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
-            m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
-            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
             Mod.Log.Info($"{nameof(SeasonGoalSystem)} created ({SeasonGoalRules.Slots} goals per ski area and season, {SeasonGoalRules.PerGoalPct} % more skiers for each)");
         }
 
@@ -86,6 +86,11 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
+            if (!m_Stars.RunsSettled(ref m_SeenFrozen))
+            {
+                m_FrameKnown = false;
+                return;
+            }
             uint frame = m_Simulation.frameIndex;
             int history = m_History.Revision;
             if (m_FrameKnown && frame - m_LastFrame < CheckFrames && history == m_SeenHistory)
@@ -116,24 +121,33 @@ namespace SkiResortMod.Systems
         {
             if (!EntityManager.LiveObject(sign) || EntityManager.HasComponent<Game.Tools.Temp>(sign))
                 return true;
-            if (!Facts(sign, out GoalFacts facts))
+            if (m_Stars.Waits(sign))
+                return true;   // no goals to build what the conversion gives
+            if (!m_Stars.Stock(sign, out GoalFacts facts))
                 return false;
             KnownFor(sign, SpecialtyRules.Of(facts));
             int season = SeasonNow(out int firstMonth);
             SeasonGoals old = GoalsOf(sign);
+            m_Stars.View(sign, m_Needs, out _, out _);
             ReadMonths(sign, out int bestMonth);
             GoalSeason now = SeasonAt(season, firstMonth);
-            SeasonGoals next = old.Set && season <= old.Season
-                ? old
-                : SeasonGoalRules.Next(old, season, facts, old.Set ? SeasonAt(old.Season, firstMonth) : default, SeasonAt(season - 1, firstMonth), now, bestMonth);
+            SeasonGoals next = old;
+            if (!old.Set)
+            {
+                SkiClimateCalendar.WinterWindow(m_Climate, m_Prefabs, out float from, out float to);
+                int first = SeasonGoalRules.FirstSeason(m_Counter.Ledger.MonthKey, firstMonth, from, to);
+                next = SeasonGoalRules.Next(old, first, facts, default, SeasonAt(first - 1, firstMonth), SeasonAt(first, firstMonth), bestMonth, m_Needs);
+            }
+            else if (season > old.Season)
+                next = SeasonGoalRules.Next(old, season, facts, SeasonAt(old.Season, firstMonth), SeasonAt(season - 1, firstMonth), now, bestMonth, m_Needs);
             bool turned = next.Season != old.Season || !old.Set;
-            if (season == next.Season)
-                next = SeasonGoalRules.Step(next, facts, now);
+            if (season <= next.Season)
+                next = SeasonGoalRules.Step(next, facts, SeasonAt(next.Season, firstMonth));   // before its season year only the goal to build can be there
             if (next.Equals(old))
                 return true;
             Save(sign, old, next);
             if (turned)
-                Mod.Log.Info($"Goals [new] ski area {SkiLog.Ent(sign)}, season {season}: {Text(next.Build)}, {Text(next.Guests)}, {Text(next.Run)}. " +
+                Mod.Log.Info($"Goals [new] ski area {SkiLog.Ent(sign)}, season {next.Season}{(next.Season > season ? " (coming)" : "")}: {Text(next.Build)}, {Text(next.Guests)}, {Text(next.Run)}. " +
                              (old.Set ? $"Season {old.Season}: {Text(next.LastBuild)}, {Text(next.LastGuests)}, {Text(next.LastRun)}, {next.LastReached} reached" : "No season before"));
             else
                 Mod.Log.Info($"Goals [reached] ski area {SkiLog.Ent(sign)}, season {season}: {Text(next.Build)}, {Text(next.Guests)}, {Text(next.Run)}");
@@ -186,13 +200,15 @@ namespace SkiResortMod.Systems
 
         // ---- What the area is known for (SpecialtyRules), not saved
 
-        private readonly Dictionary<Entity, int> m_Specialties = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, SpecialtyRules.Known> m_Specialties = new Dictionary<Entity, SpecialtyRules.Known>();
 
         private void KnownFor(Entity sign, int mask)
         {
-            if (m_Specialties.TryGetValue(sign, out int old) && old == mask)
+            m_Specialties.TryGetValue(sign, out SpecialtyRules.Known known);
+            bool turned = SpecialtyRules.Hold(ref known, mask, m_Simulation.frameIndex);
+            m_Specialties[sign] = known;
+            if (!turned)
                 return;
-            m_Specialties[sign] = mask;
             Mod.Log.Info($"Goals [known] ski area {SkiLog.Ent(sign)} is known for: {(mask == 0 ? "nothing yet" : string.Join(", ", Names(mask)))}");
         }
 
@@ -204,7 +220,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The area's specialties as bits, 0 before its first check after a load.</summary>
-        internal int SpecialtiesOf(Entity sign) => m_Specialties.TryGetValue(sign, out int mask) ? mask : 0;
+        internal int SpecialtiesOf(Entity sign) => m_Specialties.TryGetValue(sign, out SpecialtyRules.Known known) ? known.Mask : 0;
 
         // ---- The reward
 
@@ -255,36 +271,6 @@ namespace SkiResortMod.Systems
                 m_Watched[i] = SeasonReportRules.InService(m_Watched[i]);
         }
 
-        private bool Facts(Entity sign, out GoalFacts f)
-        {
-            f = default;
-            if (!m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) || v.WriteHeld)
-                return false;
-            f.Lifts = v.PresaleResult.LiftsCounted;
-            f.School = v.PresaleResult.SchoolActive;
-            f.Lodges = v.PresaleResult.ActiveLodges;
-            f.VerticalM = v.PresaleResult.VerticalM;
-            f.Pump = m_Operations.HasPumpHouse(sign);
-            for (int i = 0; i < m_Catalog.RowCount; i++)
-            {
-                SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
-                if (!row.IsTrail || !row.Open || row.Gate != sign || !m_Attractiveness.TryGetRunScore(row.Entity, out SkiResortAttractivenessSystem.RunScoreView view) ||
-                    view.Sign != sign || !view.Input.Served || !EntityManager.TryGetComponent(row.Entity, out SkiTrail trail) || trail.m_Kind == TrailRules.TrailCatTrack)
-                    continue;
-                f.Green += row.Band == (int)SlopeBand.Green ? 1 : 0;
-                f.Blue += row.Band == (int)SlopeBand.Blue ? 1 : 0;
-                f.Black += row.Band >= (int)SlopeBand.Black ? 1 : 0;
-                if (trail.m_Kind != TrailRules.TrailGroomed)
-                    continue;
-                bool guns = (trail.m_Flags & TrailRules.FlagSnowmaking) != 0;
-                f.WithGuns += guns ? 1 : 0;
-                f.NoGuns += guns ? 0 : 1;
-                f.Lit += (trail.m_Flags & TrailRules.FlagLights) != 0 ? 1 : 0;
-                f.Parks += (trail.m_Flags & TrailRules.FlagPark) != 0 ? 1 : 0;
-            }
-            return true;
-        }
-
         // ---- The hub
 
         /// <summary>One goal as it stands, for the hub.</summary>
@@ -295,14 +281,17 @@ namespace SkiResortMod.Systems
             public bool Holds;     // reached, or true as things stand for a goal that counts at the end
         }
 
-        /// <summary>What the hub shows, also while the game is paused. False while the area has no goals or no score.</summary>
-        internal bool View(Entity sign, List<GoalView> now, out SeasonGoals goals)
+        /// <summary>What the hub shows, also while the game is paused. False while the area has no goals or no score, and while old runs wait.
+        /// <paramref name="from"/> = the calendar month (0 to 11) from which the goals of a coming season count, -1 = it runs.</summary>
+        internal bool View(Entity sign, List<GoalView> now, out SeasonGoals goals, out int from)
         {
             now.Clear();
+            from = -1;
             goals = GoalsOf(sign);
-            if (!goals.Set || !m_Counter.IsArmed || !Facts(sign, out GoalFacts facts))
+            if (!goals.Set || !m_Counter.IsArmed || m_Stars.Waits(sign) || !m_Stars.Stock(sign, out GoalFacts facts))
                 return false;
-            SeasonNow(out int firstMonth);
+            if (SeasonNow(out int firstMonth) < goals.Season)
+                from = firstMonth - 1;
             ReadMonths(sign, out _);
             GoalSeason season = SeasonAt(goals.Season, firstMonth);
             now.Add(ViewOf(goals.Build, facts, season));
@@ -322,9 +311,9 @@ namespace SkiResortMod.Systems
             m_Attractiveness.CopySigns(m_Signs);
             foreach (Entity sign in m_Signs)
             {
-                bool known = View(sign, now, out SeasonGoals g);
+                bool known = View(sign, now, out SeasonGoals g, out int from);
                 sb.Append(sb.Length > 1 ? "," : "").Append("{\"sign\":\"").Append(sign.Index).Append(':').Append(sign.Version).Append("\",\"set\":").Append(g.Set ? "true" : "false")
-                  .Append(",\"known\":").Append(known ? "true" : "false").Append(",\"season\":").Append(g.Season).Append(",\"crowdDay\":").Append(g.CrowdDay)
+                  .Append(",\"known\":").Append(known ? "true" : "false").Append(",\"season\":").Append(g.Season).Append(",\"from\":").Append(from).Append(",\"crowdDay\":").Append(g.CrowdDay)
                   .Append(",\"wordOfMouth\":").Append(WordOfMouth(sign).ToString("0.##", CultureInfo.InvariantCulture)).Append(",\"knownFor\":\"").Append(string.Join(" ", Names(SpecialtiesOf(sign)))).Append("\",\"goals\":[");
                 for (int i = 0; i < now.Count; i++)
                     sb.Append(i > 0 ? "," : "").Append("{\"kind\":\"").Append(now[i].Goal.Kind).Append("\",\"goal\":").Append(now[i].Goal.Number).Append(",\"now\":").Append(now[i].Now)
