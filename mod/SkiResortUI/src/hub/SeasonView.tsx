@@ -12,7 +12,7 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, SEASON_FINDING, hiddenHints$, history$, hubTriggers, lifts$, resorts$, sameEntity, seasonReport$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, SEASON_FINDING, hiddenHints$, history$, hubTriggers, lifts$, records$, resorts$, sameEntity, seasonReport$, selectedResort$ } from "../bindings";
 import type { LiftRow, SeasonFinding } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -298,6 +298,7 @@ export function SeasonView(): JSX.Element {
   const history = useValue(history$);
   if (history.length > 0) setSeasonFirstMonth0(history[0].seasonFirstMonth0);
   const reports = useValue(seasonReport$);
+  const records = useValue(records$);
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
   const lifts = useValue(lifts$);
@@ -317,7 +318,7 @@ export function SeasonView(): JSX.Element {
   const year = useMemo(() => (area ? monthBuckets(area, seasonFirstKey(season), seasonFirstKey(season) + 11) : []), [area, season]);
   const before = useMemo(() => compareSeason(area, season), [area, season]);
   const hours = !city && report ? liftHours(report.watch, season) : null;
-  const card = useMemo(() => (!city && report && season >= 0 && season <= report.over ? seasonCardOf(area, season, report.watch) : null), [area, city, report, season]);
+  const card = useMemo(() => (!city && report && season >= 0 && season <= report.over ? seasonCardOf(area, season, report.watch, records) : null), [area, city, report, season, records]);
   const hidden = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, sign ?? NULL_ENTITY));
   const news = city ? null : cardSeason(area, report), isNews = !!news && news.season === season;
   const waits = isNews && pick < 0 && !(hidden && hidden.ids.indexOf(CARD_HINT) >= 0) && closed !== season;

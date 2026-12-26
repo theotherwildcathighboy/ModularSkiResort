@@ -237,6 +237,7 @@ namespace SkiResortMod.Systems
             foreach (Entity sign in signs)
             {
                 SkiNewsSystem.Current?.AreaGone(sign, m_Lifts);
+                SkiRecordSystem.Current?.AreaGone(sign, m_Lifts);
                 int stars = StarsOf(sign), lifts = 0;
                 if (stars == 0)
                     continue;
@@ -264,6 +265,7 @@ namespace SkiResortMod.Systems
             int best = 0, good = 0, top = 0;
             m_LiftCharge.CopyLiftSeason(m_Lifts);
             SkiNewsSystem.Current?.AreaBuilt(sign, m_Lifts);
+            SkiRecordSystem.Current?.AreaBuilt(sign, m_Lifts);
             foreach (SkiLiftChargeSystem.LiftSeasonRow lift in m_Lifts)
                 if (lift.Sign == sign && EntityManager.TryGetSetting(lift.Base, SkiSetting.StarsKept, out int row) && ResortStarRules.KeptStars(row) > ResortStarRules.KeptStars(best))
                 {

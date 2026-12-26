@@ -133,10 +133,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>One line in Today of the nearest ski area and one chirp. A city without a ski area gets the chirp alone.</summary>
+        /// <summary>The city's records. A slide that hit a building: one line in Today of the nearest ski area and one chirp. A city without a ski area gets the chirp alone.</summary>
         void IMapSlideHost.Tell(in MapSlideView v, Entity building, int destroyed, int damaged)
         {
-            Entity place = PlaceOf(building);
+            bool hit = destroyed + damaged > 0;
+            Entity place = hit ? PlaceOf(building) : Entity.Null;
+            SkiRecordSystem.Current?.NoteMapSlide(place, v.Size, v.LengthM, destroyed);
+            if (!hit)
+                return;
             float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
             Entity gate = AreaNear(path[path.Length - 1], out _);
             if (gate != Entity.Null)

@@ -355,8 +355,7 @@ namespace SkiResortMod.Systems
             EndWarning(city);
             if (AvalancheSizeRules.Harms(r.m_Size))
                 host.LayDebris(ViewOf(r, live), AvalancheSizeRules.ClearHours(r.m_Size, false), live.Edges);
-            if (live.Destroyed + live.Damaged > 0)
-                host.Tell(ViewOf(r, live), live.Struck, live.Destroyed, live.Damaged);
+            host.Tell(ViewOf(r, live), live.Struck, live.Destroyed, live.Damaged);
             Mod.Log.Info($"Map slide {Id(live)}: down; {live.Destroyed} building(s) destroyed, {live.Damaged} damaged, {live.Spared} spared (people in them, or the ski area's)");
             live.Hits.Clear();
             live.Edges.Clear();

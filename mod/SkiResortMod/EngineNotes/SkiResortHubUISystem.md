@@ -593,6 +593,10 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 167 (records): new binding `records`, rows of `{ sign, kind, month, value, extra, before, name }`, one per kind of record and ski area. `sign` is Null for the avalanches
+  outside the ski areas. News kind 10 `Record`: `key` is the season times 32 plus the record kind, `count` the value, `total` the `extra`. The trigger `closeRecordNews` (sign, key) removes its row.
+  `name` comes from the hub's lift and trail rows, only outside the ski areas from the game's label. The kind `NoInjury` has no row while avalanches cannot injure people.
+  With more than 12 days a year, a month is no day. The busiest day then has no record, and the rides come from the day ledger only.
 - 166 (mid station at an angle): `liftLine` has `midStation`: "left", "straight" or "right", or "" for no offer. The offer needs a gondola
   station on the game's tool and a station in the city that could be its other half. It is "" too while a loose line end is in reach. The trigger `liftMidStation` sets it (`MidStationSnapSystem.Bend`).
 - 165 (Smooth rolls): `DrawRun.smoothRolls` after `evenSlope`, and the `setDrawRun` key "smoothRolls". It is the option `CatTrackSmoothRolls`. Each of the

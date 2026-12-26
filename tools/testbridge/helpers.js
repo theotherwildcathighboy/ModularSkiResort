@@ -45,6 +45,7 @@ window.__TRIG_TABLE = {
   "skiResort.openLift": ["Entity","Entity"],
   "skiResort.openTrail": ["Entity"],
   "skiResort.newsSeen": [],
+  "skiResort.closeRecordNews": ["entity", "int"],
   "skiResort.operationsNoticeClose": [],
   "skiResort.operationsUnits": ["Entity","bool"],
   "skiResort.parkAutoLine": ["Entity"],

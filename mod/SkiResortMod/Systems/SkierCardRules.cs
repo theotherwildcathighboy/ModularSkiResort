@@ -256,17 +256,18 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Off the top of a lift that rises <paramref name="riseM"/>. <paramref name="sameRide"/>: the second lift of a ride through a mid
-        /// station, on the same seat. It adds the height, not a ride.</summary>
-        public void Ride(T who, float riseM, bool sameRide = false)
+        /// station, on the same seat. It adds the height, not a ride. Returns the vertical of its day, 0 without an entry.</summary>
+        public float Ride(T who, float riseM, bool sameRide = false)
         {
             if (!m_Days.TryGetValue(who, out Entry e))
-                return;
+                return 0f;
             CloseLap(who, ref e);
             if (!sameRide)
                 e.Rides++;
             if (riseM > 0f)
                 e.VerticalM += riseM;
             m_Days[who] = e;
+            return e.VerticalM;
         }
 
         /// <summary>Skied <paramref name="meters"/> of a trail, to its end or to where it left it.</summary>

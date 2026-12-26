@@ -399,6 +399,14 @@ namespace SkiResortMod.Systems
         /// <summary>The rise of the lift at this base station, as the day's vertical counts it. 0 = not known.</summary>
         internal float RiseOf(Entity baseStation) => m_BaseRise.TryGetValue(baseStation, out float m) ? m : 0f;
 
+        /// <summary>SkiRiderSystem.CountRideUp: a guest off the lift of this base station has <paramref name="dayM"/> of vertical today (the skier card's
+        /// number). The most of one skier is a record of the area (SkiRecordSystem).</summary>
+        internal void NoteSkierVertical(Entity baseStation, float dayM)
+        {
+            if (m_StationSign.TryGetValue(baseStation, out Entity sign) && m_Areas.TryGetValue(sign, out SkiDayArea area) && dayM > area.MostVerticalM)
+                area.MostVerticalM = dayM;
+        }
+
         /// <summary>SkiRiderSystem.SeatLunch: one lunch skier started its lunch at <paramref name="lodge"/>, from <paramref name="station"/> (a lift
         /// station of the same ski area: the lodge is linked to it). <paramref name="atOnce"/> = the skiers eating at that lodge now, this one
         /// included. Fields only, no log line: the "day ended" line carries the total.</summary>
@@ -1097,7 +1105,9 @@ namespace SkiResortMod.Systems
                         if (SkiResortDayRules.TrailGroomed(done, seg.Length))
                             groomed++;
                     }
-                int snow = m_SnowReport.GetReport(sign).SummitNew24Cm;
+                SnowReport report = m_SnowReport.GetReport(sign);
+                int snow = report.SummitNew24Cm;
+                area.SummitDepthCm = report.SummitDepthCm;
                 int groomedShown = groomable > 0 ? groomed : -1;
                 if (groomedShown != area.Groomed || groomable != area.Groomable || snow != area.NewSnowCm || tonight != area.GroomTonight)
                 {

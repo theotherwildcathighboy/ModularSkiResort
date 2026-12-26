@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
         TrailBack = 4,    // that trail open again (only after a TrailThin event the same day)
         Powder = 5,       // powder day: SkiDaySystem's powder at or over PowderMarkAt after the lifts open, an open trail
         SeasonOpen = 6,   // opening day: the area opens with no ski day yet this season (H-D, SkiChirpRules.SeasonOpenState)
-        Record = 7,       // record day: this month passed 1.1 x the best month in the history (H-D, SkiChirpRules.RecordBar)
+        Record = 7,       // record day: this month passed the bar over the busiest day on record (SkiRecordRules.Bar)
         NewLift = 8,      // a lift became complete in this session
         LocalUp = 9,      // a resident who grew up here reached the Advanced level (lesson or practice)
         // The mountain-hazard and powder-rush events. SkiDayEvent.Count is the event's number N.
@@ -139,6 +139,10 @@ namespace SkiResortMod.Systems
         /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
         /// the summit's snowfall over the last 24 hours (whole cm, -1 unknown), trails open at the last detector pass.</summary>
         public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
+        /// <summary>The snow depth at the summit at the same read as NewSnowCm, whole cm, -1 unknown. For the records.</summary>
+        public int SummitDepthCm = -1;
+        /// <summary>The most lift rise one skier has skied down today, m. For the records.</summary>
+        public float MostVerticalM;
         /// <summary>Groomed counts tonight's shift (SkiResortDayRules.GroomTonight), not last night's. Memory only.</summary>
         public bool GroomTonight;
         /// <summary>The area's avalanche danger level of the last event or the first read (0..4, -1 = not read yet), and a new level that
@@ -332,6 +336,7 @@ namespace SkiResortMod.Systems
             Skiers = Boarders = Residents = Tourists = Rides = Lessons = LevelsGained = Lunches = 0;
             LodgeLunches.Clear();
             VerticalM = 0.0;
+            MostVerticalM = 0f;
             LastBoardMinute = -1;
             Capped = false;
             SinceLoad = sinceLoad;

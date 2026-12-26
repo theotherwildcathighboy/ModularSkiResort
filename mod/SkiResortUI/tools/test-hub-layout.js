@@ -1309,6 +1309,16 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
     [`r393-b-no-list-${tag}`, h, { scenario: "Overview, news without a list", view: 0, fs }]);
 }
 
+// The records at the end of the History page, for one ski area and for three, and their lines in the news. `steps`: buttons in turn, by how their
+// text begins. `--list=r401`.
+const R401 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`, end = fs === 1.5 ? 4 : 3, at = (name, scenario, steps) => [`r401-${name}-${tag}`, h, { scenario, view: 6, page: end, fs, steps }];
+  R401.push(at("1-closed", "Overview, records", []), at("2-open", "Overview, records", ["Records"]), at("3-more", "Overview, records", ["Records", "More records"]),
+    at("4-outside", "Overview, records", ["Records", "Avalanches outside"]), at("5-city", "Overview, records of three areas", ["Whole city", "Records"]), at("6-first", "Overview, first records", ["Records"]),
+    [`r401-7-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs }], [`r401-8-from-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs, steps: ["New record: Most skiers"] }]);
+}
+
 // Trails counted without the cat tracks (tiles, list, area card), and the plan sheet after the build. `--list=r396`.
 const R396 = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
@@ -1854,12 +1864,18 @@ async function shots(b, base, dir, list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
     const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    delete p.steps; delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
     const m = await evalAsync(b, `(async () => { const p = new URLSearchParams(${JSON.stringify(new URLSearchParams(Object.assign({ clean: 1 }, p)).toString())});
       await window.SkiLayout.shot(p); return document.body.getAttribute("data-shot-ready"); })()`, 60000);
+    for (const want of p0.steps || []) {
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(want)};
+        const el = Array.from(document.querySelectorAll('.h-panel button')).find((e) => (e.textContent || '').trim().startsWith(want));
+        if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
+      if (!ok) console.log(`shot ${file}: button "${want}" not found`);
+    }
     for (const want of [clickRange, click]) {
       if (!want) continue;
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(want)};
@@ -2186,6 +2202,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r396")) { await shots(b, base, path.resolve(shotsArg), R396); return 0; }
+    if (shotsArg && process.argv.includes("--list=r401")) { await shots(b, base, path.resolve(shotsArg), R401); return 0; }
     if (shotsArg && process.argv.includes("--list=r393")) { await shots(b, base, path.resolve(shotsArg), R393); return 0; }
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
