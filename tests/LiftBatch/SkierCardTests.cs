@@ -212,6 +212,9 @@ namespace LiftBatch
             book.Ride(1, 0f);
             book.TryGet(5u, 1, out e);
             Check(e.Rides == 3 && Math.Abs(e.VerticalM - 421f) < 0.01f, "SC-6", "a lift with no known rise counts as a ride");
+            book.Ride(1, 150f, sameRide: true);
+            book.TryGet(5u, 1, out e);
+            Check(e.Rides == 3 && Math.Abs(e.VerticalM - 571f) < 0.01f, "SC-6", "the second half of a ride through a mid station adds its height only");
             book.Ride(2, 100f);
             Lap(book, 2, 31);
             book.Release(2, 7u);

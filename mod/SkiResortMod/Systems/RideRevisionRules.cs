@@ -62,6 +62,9 @@ namespace SkiResortMod.Systems
         public static ulong MixTopLoad(ulong h, double px, double py, double pz, double dx, double dy, double dz) =>
             MixDir(MixDir(MixDir(MixMeters(MixMeters(MixMeters(h, px), py), pz), dx), dy), dz);
 
+        /// <summary>The loop's rope speed: the ride times follow it.</summary>
+        public static ulong MixSpeed(ulong h, double mps) => MixMeters(h, mps);
+
         /// <summary>One carrier of the lift last mixed (a respawn keeps the index and moves the version). LoopSignature mixes them in
         /// CarrierKey order.</summary>
         public static ulong MixCarrier(ulong h, int index, int version) => Mix(Mix(h, index), version);

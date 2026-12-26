@@ -1,6 +1,6 @@
 // Headless tests for the numbers on chairs and cabins (ChairNumberRules.cs), cases CN-1..CN-8:
 // - CN-1 1 to N in the order in which the carriers pass a tower. CN-2 the numbers stay: a hold, a rebuild, a carrier that goes, an open rope.
-// - CN-3 two lifts side by side number on their own. CN-4 which lift types have plates.
+// - CN-3 two lifts side by side number on their own; two at a mid station trade numbers. CN-4 which lift types have plates.
 // - CN-5 a plate is one closed plane with a rim to the metal: no overlap, no gap, the reader's side, left to right. CN-6 the digits' picture.
 // - CN-7 the show distance goes by pixels. CN-8 the pool: the nearest carriers in the picture.
 
@@ -29,6 +29,7 @@ namespace LiftBatch
             Stay();
             OpenStep();
             TwoLifts();
+            MidStation();
             Types();
             Planes();
             Picture();
@@ -92,6 +93,12 @@ namespace LiftBatch
             double[] many = Enumerable.Range(0, 1200).Select(i => i * 15.0).ToArray();
             List<int> wrap = Assign(many, Enumerable.Range(1, 1200).ToArray(), Array.Empty<int>());
             Check(wrap.Min() == 1 && wrap.Max() == ChairNumberRules.MaxNumber && wrap.Count(x => x == 1) == 2, "1", "the count does not start again after 999");
+        }
+
+        private static void MidStation()
+        {
+            Check(ChairNumberRules.Complete(new[] { 3, 1, 2 }) && ChairNumberRules.Complete(Array.Empty<int>()), "3", "1 to 3 is not complete");
+            Check(!ChairNumberRules.Complete(new[] { 1, 2, 2 }) && !ChairNumberRules.Complete(new[] { 0, 1, 2 }) && !ChairNumberRules.Complete(new[] { 1, 2, 4 }), "3", "a double, a missing and a high number count as complete");
         }
 
         private static void Stay()

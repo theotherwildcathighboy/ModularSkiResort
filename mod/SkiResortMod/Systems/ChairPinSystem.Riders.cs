@@ -66,6 +66,9 @@ namespace SkiResortMod.Systems
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
             {
                 LiftLoopCache.Loop loop = m_LoopCache.m_Loops[l];
+                bool open = loop.m_SeamOpen;
+                if (open)
+                    LiftLoopCache.SetTurn(loop, loop.m_Seam, false);   // the boarding points are the same whether the cabins turn or run through
                 var ride = new RideLoop
                 {
                     Base = loop.m_BaseStation,
@@ -74,10 +77,13 @@ namespace SkiResortMod.Systems
                     Shuttle = false,
                     Vehicles = loop.m_Chairs.ToArray(),
                     LengthM = (float)(loop.m_Length * 0.5),
+                    SpeedMps = (float)loop.m_NominalMps,
                 };
                 ride.LoadKnown = TryLoadPoint(loop, false, out ride.LoadPoint, out ride.LoadDir);
                 if (ride.TypeIndex >= 0 && ride.TypeIndex < SkiCatalog.Lifts.Count && SkiCatalog.Lifts[ride.TypeIndex].Id == "gondola")
                     ride.TopLoadKnown = TryLoadPoint(loop, true, out ride.TopLoadPoint, out ride.TopLoadDir);   // the ride down
+                if (open)
+                    LiftLoopCache.SetTurn(loop, loop.m_Seam, true);
                 into.Add(ride);
             }
         }

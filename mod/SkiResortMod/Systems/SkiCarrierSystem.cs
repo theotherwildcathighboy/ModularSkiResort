@@ -1564,7 +1564,8 @@ namespace SkiResortMod.Systems
                 if (pick.Kind == TopPickKind.Transfer)
                 {
                     m_PicksTransfer++;
-                    bool transferred = StartTransfer(creature, topStation, m_XferBase[pick.Index], baseLine, skill);
+                    // At a mid station where the cabins run through, the skier stays seated: no way to ski, no line
+                    bool transferred = m_Riders.StayUp(creature, topStation, m_XferBase[pick.Index]) || StartTransfer(creature, topStation, m_XferBase[pick.Index], baseLine, skill);
                     if (transferred)
                         NoteDaySkier(creature, topStation, ownTier, baseLine, hasLevel);
                     return transferred;
@@ -2072,8 +2073,9 @@ namespace SkiResortMod.Systems
                     continue;
                 liftLen = Live(loop.Top) ? math.distance(EntityManager.GetComponentData<Transform>(loop.Base).m_Position,
                                                          EntityManager.GetComponentData<Transform>(loop.Top).m_Position) : 500f;
-                if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count)
-                    speed = SkiCatalog.Lifts[loop.TypeIndex].SpeedMps;
+                float own = SkiRiderSystem.SpeedOf(loop);
+                if (own > 0f)
+                    speed = own;
                 // At the lift's live ride pitch (loop / carriers riding, as the hub shows; SkiRiderSystem.Pitch.cs)
                 waitS = m_Riders.LineWaitAtS(loop, m_Riders.RidersOf(bottom, CustodyState.Line), liftLen);
                 return true;

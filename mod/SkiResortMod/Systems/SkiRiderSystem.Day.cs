@@ -1851,9 +1851,7 @@ namespace SkiResortMod.Systems
         /// clock), or the last ride observed when that took longer (a power hold, the tram's shuttle).</summary>
         private uint RideFramesOf(in RideLoop loop)
         {
-            int ti = loop.TypeIndex;
-            float speed = ti >= 0 && ti < SkiCatalog.Lifts.Count ? SkiCatalog.Lifts[ti].SpeedMps : 0f;
-            uint est = SkiLiftDayRules.RideFrames(LengthOf(loop), speed);
+            uint est = SkiLiftDayRules.RideFrames(LengthOf(loop), SpeedOf(loop));
             return m_RideSeen.TryGetValue(loop.Base, out uint seen) && seen > est ? seen : est;
         }
 

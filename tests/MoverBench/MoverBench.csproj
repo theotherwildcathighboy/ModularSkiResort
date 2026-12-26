@@ -40,6 +40,10 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <!-- B-6: the riders' gear pose and the skiers' pole counter-rotation at 500 riders -->
     <Compile Include="RiderGearBench.cs" />
+    <!-- B-10: cabins that run through a mid station -->
+    <Compile Include="SeamBench.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MidSeamRules.cs" Link="MidSeamRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopSeam.cs" Link="LiftLoopSeam.cs" />
     <Compile Include="ChairNumberBench.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberRules.cs" Link="ChairNumberRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberGlyphs.cs" Link="ChairNumberGlyphs.cs" />

@@ -11,7 +11,7 @@
 //   B-5 the carrier grip round (the brief's "B-2 case", numbered on). It runs 2,000 carriers with grips + swing (+ gust, 2026-11-06)
 //       through the split kernel (one sample, two Transforms) and through the rigid kernel on the same carriers. It also tests correctness
 //       (toggle off == the rigid pose, grip axis along the rope, zero swing on guided segments, the free-run marks).
-//   B-6 the riders' gear pose, the skiers' pole counter-rotation at 500 each (RiderGearBench.cs). B-8 a T-bar's bar against a chair. B-9 ChairNumberBench.cs.
+//   B-6 the riders' gear pose, the skiers' pole counter-rotation at 500 each (RiderGearBench.cs). B-8 a T-bar's bar against a chair. B-9 ChairNumberBench.cs. B-10 cabins that run through a mid station (SeamBench.cs).
 
 using System;
 using System.Collections.Generic;
@@ -101,6 +101,7 @@ namespace MoverBench
             B5Grips(loops, chairArray, segs, segFirst);
             RiderGearBench.Run(Check);   // B-6
             ChairNumberBench.Run(Check);   // B-9
+            SeamBench.Run(Check);   // B-10
             B7LoadPoints(loops);
 
             Console.WriteLine($"SUMMARY  MoverBench checks={s_Checks} failures={s_Failures}");
@@ -178,6 +179,7 @@ namespace MoverBench
             Edit("arc u", arc, s => { s.m_ArcU += mm; return s; });
             Edit("arc b", arc, s => { s.m_ArcB += mm; return s; });
             Edit("arc radius", arc, s => { s.m_ArcRadius += 0.001f; return s; });
+            Edit("arc ease", arc, s => { s.m_ArcEase += 0.1f; return s; });
 
             // Time per rebuild (all loops), after warm-up.
             double search = 0.0, kept = 0.0;

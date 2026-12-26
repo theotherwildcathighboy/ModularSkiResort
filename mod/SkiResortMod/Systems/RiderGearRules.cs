@@ -569,6 +569,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>Changes item <paramref name=i/>. Its key stays.</summary>
+        public void Set(int i, TItem item) => m_Items[i] = item;
+
         /// <summary>Removes item <paramref name=i/> and returns it (the caller deletes its gear); the last item takes its place.</summary>
         public TItem RemoveAt(int i)
         {

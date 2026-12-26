@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
         /// <summary>An area: the upkeep of its bus depots in those frames, in hundredths.</summary>
         public int m_DepotCents;
 
-        /// <summary>Riders who boarded (a lift), the sum of its lifts (an area).</summary>
+        /// <summary>A lift: riders it carried, also those who came on their seat from the lift below. An area: the boardings at its lifts.</summary>
         public int m_Rides;
 
         /// <summary>A lift: the Welcome Sign it belonged to. An area: Null. Null after a load means that the sign was gone at save time.</summary>

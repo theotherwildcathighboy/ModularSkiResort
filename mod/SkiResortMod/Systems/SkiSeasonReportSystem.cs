@@ -49,6 +49,7 @@ namespace SkiResortMod.Systems
         private readonly List<SkiLiftChargeSystem.LiftSeasonRow> m_Lifts = new List<SkiLiftChargeSystem.LiftSeasonRow>(32);
         private readonly List<SeasonLift> m_LiftPool = new List<SeasonLift>(32);   // CopyLifts' rows, used again
         private readonly Dictionary<Entity, int> m_Rides = new Dictionary<Entity, int>();   // boarded since the last pass, by base station
+        private readonly Dictionary<Entity, int> m_RodeOn = new Dictionary<Entity, int>();   // came on their seat from the lift below a mid station
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => PassFrames;
 
@@ -86,6 +87,7 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_FrameKnown = false;
             m_Rides.Clear();
+            m_RodeOn.Clear();
             m_Armed = mode == GameMode.Game;
             if (m_Armed)
                 SkiLog.Armed("Season report", $"Season report: ARMED (lift hours, hours without a trail, storm hours, hours without a lift, riders and full billing per month, saved on the " +
@@ -99,6 +101,15 @@ namespace SkiResortMod.Systems
                 return;
             m_Rides.TryGetValue(baseStation, out int n);
             m_Rides[baseStation] = n + count;
+        }
+
+        /// <summary>SkiRiderSystem.CrossSeam: riders who went on with this lift on their seats. The lift had riders, the area no more rides.</summary>
+        internal void NoteRodeOn(Entity baseStation, int count)
+        {
+            if (!m_Armed || m_Disabled || count <= 0)
+                return;
+            m_RodeOn.TryGetValue(baseStation, out int n);
+            m_RodeOn[baseStation] = n + count;
         }
 
         protected override void OnUpdate()
@@ -126,6 +137,7 @@ namespace SkiResortMod.Systems
                 Lifts(key, passed);
                 Store(key, passed);
                 m_Rides.Clear();
+                m_RodeOn.Clear();
             }
             catch (Exception e)
             {
@@ -166,6 +178,7 @@ namespace SkiResortMod.Systems
                     continue;
                 bool closed = lift.PlayerClosed, storm = !closed && SkiHazardSystem.StormHeld(lift.Base), off = closed || (!storm && lift.NoPower);
                 m_Rides.TryGetValue(lift.Base, out int rides);
+                m_RodeOn.TryGetValue(lift.Base, out int rodeOn);
                 int trails = 0, open = 0;
                 if (a.InHours && !a.NoTrail)
                     m_Carriers?.TrailCountAtTop(lift.Top, out trails, out open);
@@ -178,7 +191,7 @@ namespace SkiResortMod.Systems
                 int day = a.InHours ? passed : 0;
                 Add(lift.Base, LiftMonths, lift.Sign, new SkiSeasonMonthRow
                 {
-                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides,
+                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides + rodeOn,
                 });
             }
         }

@@ -50,6 +50,19 @@ namespace SkiResortMod.Systems
                 numbers[order[(first + k) % n]] = k % MaxNumber + 1;
         }
 
+        /// <summary>Every carrier has a number of its own, 1 to N.</summary>
+        public static bool Complete(IReadOnlyList<int> numbers)
+        {
+            var seen = new bool[numbers.Count];
+            foreach (int n in numbers)
+            {
+                if (n < 1 || n > seen.Length || seen[n - 1])
+                    return false;
+                seen[n - 1] = true;
+            }
+            return true;
+        }
+
         private static bool Before(int a, int b, IReadOnlyList<int> keys, IReadOnlyList<int> previous)
         {
             int pa = a < previous.Count ? previous[a] : 0, pb = b < previous.Count ? previous[b] : 0;
@@ -81,6 +94,13 @@ namespace SkiResortMod.Systems
             {
                 for (int i = 0; i < carriers.Count; i++)
                     m_Number[carriers[i]] = numbers[i];
+            }
+
+            public void Swap(T a, T b)
+            {
+                bool hasA = m_Number.TryGetValue(a, out int na), hasB = m_Number.TryGetValue(b, out int nb);
+                if (hasA && hasB)
+                    (m_Number[a], m_Number[b]) = (nb, na);
             }
 
             public void Prune(Func<T, bool> exists)

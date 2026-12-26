@@ -83,6 +83,11 @@ namespace SkiResortMod.Systems
         /// That pair is from a save without the choice. It would start to cost its full upkeep in summer, and nobody asked for that.</summary>
         public static bool OpensInSummer(bool firstPass) => !firstPass;
 
+        /// <summary>Whether the cabins of a pair go on turning at the mid station. <paramref name="old"/>: they did so far. The first pass of a load
+        /// (<paramref name="firstPass"/>) finds it without a summer choice (<paramref name="chosen"/> false): it comes from a save from before mid
+        /// stations, and nobody asked for the change. A pair that forms in play (not <paramref name="known"/>) runs through.</summary>
+        public static bool KeepsTurning(bool old, bool firstPass, bool known, bool chosen) => firstPass ? old || !chosen : old && known;
+
         /// <summary>The pair runs for sightseers off-season: the player has it open in summer, and both lifts are complete and open.</summary>
         public static bool RunsInSummer(bool openInSummer, bool lowerComplete, bool upperComplete, bool lowerClosed, bool upperClosed) =>
             openInSummer && lowerComplete && upperComplete && !lowerClosed && !upperClosed;

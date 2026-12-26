@@ -26,6 +26,14 @@ namespace SkiResortMod.Systems
             return FallbackPitchM(type);
         }
 
+        /// <summary>RidePitchM of a loop with a speed of its own (<paramref name="speedMps"/>, 0 = the type's): the pitch that brings as many people
+        /// per hour at the type's speed. Two loops at a mid station run a little beside it.</summary>
+        public static float RidePitchM(int carriersRiding, double loopM, LiftTypeDef type, float speedMps)
+        {
+            float pitch = RidePitchM(carriersRiding, loopM, type);
+            return type != null && speedMps > 0f && type.SpeedMps > 0f ? pitch * type.SpeedMps / speedMps : pitch;
+        }
+
         /// <summary>The design pitch of a type: DesignSpacingM, else SpacingM, else 0.</summary>
         public static float FallbackPitchM(LiftTypeDef type) =>
             type == null ? 0f : type.DesignSpacingM > 0f ? type.DesignSpacingM : math.max(0f, type.SpacingM);

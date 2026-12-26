@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
         public float3 ArcB;
         public double CumStart;
         public float ArcRadius;
+        public float ArcEase;
         public float Length;
         public byte IsArc;
         public byte Reversed;
@@ -63,12 +64,30 @@ namespace SkiResortMod.Systems
                 ArcB = s.m_ArcB,
                 CumStart = s.m_CumStart,
                 ArcRadius = s.m_ArcRadius,
+                ArcEase = s.m_ArcEase,
                 Length = s.m_Length,
                 IsArc = (byte)(s.m_IsArc ? 1 : 0),
                 Reversed = (byte)(s.m_Reversed ? 1 : 0),
                 Guided = (byte)(s.m_IsArc || s.m_Owner == Entity.Null ? 1 : 0),
             };
         }
+
+        /// <summary>The most a wheel at a mid station may slow a carrier down (ArcEaseOf). Above 2 it would roll back in the middle.</summary>
+        public const float MaxArcEase = 1.8f;
+
+        /// <summary>The angle around a wheel after <paramref name="d"/> meters of a half turn that takes <paramref name="length"/> meters of the
+        /// carrier's way. Ease 0 = a length of half the circle, at an even speed. Above 0 the half turn takes longer: the carrier comes and leaves
+        /// at the loop's speed and is slowest in the middle.</summary>
+        public static float ArcAngle(float d, float length, float radius, float ease)
+        {
+            if (ease == 0f)
+                return d / math.max(radius, 1e-3f);
+            float x = d / math.max(length, 1e-3f);
+            return math.PI * (x + ease * x * (1f - x) * (1f - 2f * x));
+        }
+
+        /// <summary>The ease of a half turn of <paramref name="arcM"/> meters that takes <paramref name="lengthM"/> meters of the carrier's way.</summary>
+        public static float ArcEaseOf(double lengthM, double arcM) => (float)(lengthM / math.max(arcM, 1e-3) - 1.0);
 
         /// <summary>Fills RunBefore / RunAfter of a closed loop's segments [first, first + count): the free meters between each free
         /// segment and the nearest guided segment behind / ahead of it, around the wrap. No guided segment at all: CarrierPose.NoGuidedM.</summary>
@@ -157,7 +176,7 @@ namespace SkiResortMod.Systems
 
             if (seg.IsArc != 0)
             {
-                float theta = d / math.max(seg.ArcRadius, 1e-3f);
+                float theta = ArcAngle(d, seg.Length, seg.ArcRadius, seg.ArcEase);
                 math.sincos(theta, out float sin, out float cos);
                 position = seg.ArcCenter + seg.ArcRadius * (seg.ArcU * cos + seg.ArcB * sin);
                 travelTangent = seg.ArcB * cos - seg.ArcU * sin;
