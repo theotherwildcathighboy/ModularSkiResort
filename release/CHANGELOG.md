@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, AvalancheCannon 1
 - Do not load in older versions: yes
 
 **New lift: T-bar:**
@@ -137,7 +137,7 @@ Notes...
 - The avalanche danger now follows the new snow that the snow report shows.
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
-- After heavy snow you can now choose how the morning goes. The hub's Overview says how many trails wait for the ski patrol. "Blast now" costs 1,500 for each trail that opens sooner by it: you see and hear the avalanches come down, and the trails open at about 09:00. You can also wait for the patrol, which is free, or keep the trails closed for the day. If you do nothing, the trails open as before. An exclamation mark on the hub button shows that a choice is open.
+- After heavy snow you can now choose how the morning goes. The hub's Overview says how many trails are closed. "Send the patrol to blast" costs 1,500 for each trail that opens sooner by it: you see and hear the avalanches come down, and the trails open at about 09:00. You can also let the snow settle, which is free, or keep the trails closed for the day. If you do nothing, the trails open as before. An exclamation mark on the hub button shows that a choice is open.
 - New building: the avalanche cannon, in the hub under Safety. Place it above a steep start zone. After heavy snow it fires on its own in the early morning, and the trails it covers open on time. It costs 25,000, and each shot takes 150 of gas for a trail. The ski area needs a patrol building. While you place it, the trails it covers light up and the cursor shows how many.
 - On some mornings the trails open as usual, but the hub says that some of them will close for 2 hours later in the day. For 500 a trail you can blast early, and they stay open.
 - Where no patrol covers a dangerous trail, the same message has a button that places a patrol hut.

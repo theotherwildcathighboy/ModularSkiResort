@@ -387,6 +387,19 @@ namespace LiftBatch
             }
             Check(least >= R.TowerGapS - 1e-3f && least < 1f, W, $"one tower sounds again after {least:F2} s");
 
+            // the sound begins PassLeadS before the carrier is at the tower
+            towers[0].LastS = -99f;
+            w.Loops[0].Count = 1;
+            w.Loops[0].Phase = 0.0;
+            w.Loops[0].Step = 2.5 * Dt;
+            b = 1f;
+            for (int i = 0; i < 1800 && Frame(float3.zero, time, Dt, ref b) == 0; i++, time += Dt)
+                w.Loops[0].Phase = R.Wrap(w.Loops[0].Phase + w.Loops[0].Step, 100);
+            double early = (50.0 - w.Loops[0].Phase) / 2.5, lead = R.PassLeadS(w.Loops[0].Pass);
+            Check(math.abs(early - lead) < 0.05, W, $"the sound starts {early:F2} s before the tower, not {lead:F2} s");
+            w.Loops[0].Count = offsets.Length;
+            w.Loops[0].Step = 5.0 * 8 * Dt;
+
             int Quiet(Action change, float3 camera)
             {
                 change();
