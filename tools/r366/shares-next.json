@@ -1,0 +1,81 @@
+{
+  "_doc": "Rows for tools/surface-shares.json, to add there in the commit of the import (preflight SURFSHARE reads the library, so not before). import-folder.js gives these assets flat placeholders. Run after the import: node tools/surface-retarget.js --spec tools/r366/shares-next.json --dir <ImportedData>/c030ee3ff256df91",
+  "shares": [
+    {
+      "surface": "SkiLodgeAFrameCommercialHighL",
+      "why": "the built look keeps the layout of the shipped lodge sheet (hash 34668ae0a2fe3425), so its LOD0 draws that sheet and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiLodgeChaletCommercialHighL",
+      "why": "the built look keeps the layout of the shipped lodge sheet (hash 34668ae0a2fe3425), so its LOD0 draws that sheet and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiLodgeSwankyTopCommercialHighL",
+      "why": "the built look keeps the layout of the shipped lodge sheet (hash 34668ae0a2fe3425), so its LOD0 draws that sheet and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiSchoolL",
+      "why": "the built look of the school has the same material cells as the shipped one; its layout hash differs only by the glass flag of the release build",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiPumpHouseIndustrialB",
+      "why": "the built look keeps the layout of the shipped lodge sheet (hash 34668ae0a2fe3425), so its LOD0 draws that sheet and adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiLodgeSwankyBottomResidentialLowQ",
+      "why": "as P: the base color without the painted clock hands, the other maps of the shipped lodge sheet",
+      "set": {
+        "_BaseColorMap": "SkiLodgeSwankyBottomCommercialHighM_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiTramTopStationG",
+      "why": "the stone pass gives the top the sheet layout of base H (hash 110eccd531764bad), so both draw one sheet",
+      "set": {
+        "_BaseColorMap": "SkiTramBaseStationH_BaseColor",
+        "_NormalMap": "SkiTramBaseStationH_Normal",
+        "_ControlMask": "SkiTramBaseStationH_ControlMask",
+        "_EmissiveColorMap": "SkiTramBaseStationH_Emissive",
+        "_MaskMap": "SkiTramBaseStationH_MaskMap"
+      }
+    }
+  ]
+}

@@ -39,6 +39,10 @@ NAME = "SkiPumpRiserA"
 ATLAS = 512
 CAP = 420
 SEG = 8                       # pipe segments (0.35 m pipe, seen from the city camera)
+BEND_DEG = (45.0,)            # joints of the pipe bend between its two ends
+WHEEL_SEG = 10
+#: --look built (preview): rounder pipe, bend and hand wheel. Its cap is a proposal, not a decision
+BUILT = {"SEG": 12, "BEND_DEG": (30.0, 60.0), "WHEEL_SEG": 16, "CAP": 640}
 PIPE_R = 0.175
 FLANGE_R = 0.275
 BEND_R = 0.28
@@ -107,10 +111,11 @@ def build(pipe_x, pipe_z):
     add(vert(VALVE_Z + 0.15, PIPE_R), Z)
     add(vert(pipe_z - BEND_R, PIPE_R))
     cx, cz = pipe_x - BEND_R, pipe_z - BEND_R
-    for deg in (45.0,):
+    half = math.radians(45.0 / (len(BEND_DEG) + 1))
+    for deg in BEND_DEG:
         a = math.radians(deg)
         c = V((cx + BEND_R * math.cos(a), 0.0, cz + BEND_R * math.sin(a)))
-        add((c, X * math.cos(a) + Z * math.sin(a), Y, PIPE_R / math.cos(math.radians(22.5)) * 0.97))
+        add((c, X * math.cos(a) + Z * math.sin(a), Y, PIPE_R / math.cos(half) * 0.97))
     add((V((cx, 0.0, pipe_z)), Z, Y, PIPE_R))
     add((V((0.09, 0.0, pipe_z)), Z, Y, PIPE_R))
     add((V((0.09, 0.0, pipe_z)), Z, Y, FLANGE_R), X)
@@ -122,7 +127,7 @@ def build(pipe_x, pipe_z):
     parts.append((SP.add_lathe("Bonnet", [(x0, 0.11), (wx - 0.10, 0.065), (wx - 0.10, 0.0)], ["out", "+x"],
                                mathutils.Matrix.Translation((0.0, 0.0, VALVE_Z)), segments=6), SP.Z_LIVERY))
     parts.append((SP.add_bar("Stem", (wx - 0.10, 0, VALVE_Z), (wx + 0.03, 0, VALVE_Z), 0.035, 0.035), SP.Z_GALV))
-    wheel = SP.add_torus("Wheel", (0, 0, 0), WHEEL_R, 0.026, segments=10, sides=3)
+    wheel = SP.add_torus("Wheel", (0, 0, 0), WHEEL_R, 0.026, segments=WHEEL_SEG, sides=3)
     wheel.data.transform(mathutils.Matrix.Translation((wx, 0.0, VALVE_Z)) @ mathutils.Matrix.Rotation(math.pi / 2, 4, "Y"))
     parts.append((wheel, SP.Z_PLASTIC))
     for k, a in enumerate((math.radians(45), math.radians(135))):
@@ -144,8 +149,8 @@ def build(pipe_x, pipe_z):
     return parts
 
 
-def make(out_root, finish=True):
-    """Build, bake, export: <out_root>/SkiPumpRiserA/. Returns a stats dict."""
+def make(out_root, finish=True, args=None):
+    """Build, bake, export: <out_root>/<NAME>/. `args` = the command line, for the manifest. Returns a stats dict."""
     SP.clear_scene()
     px, pz = recipe_numbers()
     parts = build(px, pz)
@@ -170,6 +175,9 @@ def make(out_root, finish=True):
         cs2_asset.export_fbx(lod, os.path.join(d, f"{NAME}_LOD{i}.fbx"))
         bpy.data.objects.remove(lod, do_unlink=True)
     cs2_asset.write_settings(d, NAME, supplied_lods=tuple(range(1, len(lods) + 1)))
+    if args:                # letter A has no manifest; the import tools need one
+        import cs2_validate
+        cs2_validate.write_manifest(d, NAME, {"generator": "pump_riser.py", "args": args, "tris": dict(enumerate([tris] + lt))})
     print(f"[riser] PASS LOD0 {tris}, LODs {lt} -> {d}")
     return {"tris": tris, "lods": lt, "lo": lo, "hi": hi, "dir": d}
 
@@ -179,8 +187,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--no-finish", action="store_true")
+    ap.add_argument("--look", default="off", choices=("off", "built"), help="built = rounder pipe and wheel (BUILT)")
+    ap.add_argument("--letter", default="A", help="last letter of the asset name")
     a = ap.parse_args(argv)
-    make(a.out, finish=not a.no_finish)
+    if a.look == "built":
+        globals().update(BUILT)
+    globals()["NAME"] = NAME[:-1] + a.letter
+    make(a.out, finish=not a.no_finish, args=vars(a) if a.letter != "A" else None)
 
 
 if __name__ == "__main__":

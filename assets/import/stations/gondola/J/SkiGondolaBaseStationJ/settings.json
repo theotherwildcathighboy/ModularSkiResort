@@ -1,0 +1,18 @@
+{
+  "sharedAssets": {
+    "SkiGondolaBaseStationJ_LOD1_BaseColor.png": "SkiGondolaBaseStationJ_BaseColor.png",
+    "SkiGondolaBaseStationJ_LOD1_ControlMask.png": "SkiGondolaBaseStationJ_ControlMask.png",
+    "SkiGondolaBaseStationJ_LOD1_MaskMap.png": "SkiGondolaBaseStationJ_MaskMap.png",
+    "SkiGondolaBaseStationJ_LOD1_Normal.png": "SkiGondolaBaseStationJ_Normal.png",
+    "SkiGondolaBaseStationJ_LOD2_BaseColor.png": "SkiGondolaBaseStationJ_BaseColor.png",
+    "SkiGondolaBaseStationJ_LOD2_ControlMask.png": "SkiGondolaBaseStationJ_ControlMask.png",
+    "SkiGondolaBaseStationJ_LOD2_MaskMap.png": "SkiGondolaBaseStationJ_MaskMap.png",
+    "SkiGondolaBaseStationJ_LOD2_Normal.png": "SkiGondolaBaseStationJ_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

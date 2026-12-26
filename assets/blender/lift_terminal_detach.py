@@ -641,6 +641,7 @@ GD_LOD0_TARGET = {"base": 12000, "top": 9000}  # ROUND-SPEC section 4 budgets (c
 # tops (+12) and the pane backs (+152, overnight call 2026-11-21) put the top at about 9,240; the gate3 closures (pin
 # ends, rope socket, downspout outlets, about +50) at about 9,290. Its budget under the pass is 9,400 (+4.4 % over the
 # shipped 9,000, the small-overage rule; the 10,000 cap is untouched). Flag off: 9,000 as shipped
+GD_TOP_CAP = 10000
 GD_LOD0_TARGET_PASS = {"base": 12000, "top": 9400}
 GD_EAVE = 1.20                 # deep eaves: roof edge 1.20 m past the long walls' outer faces
 GD_ROOF_RISE = 0.95            # shallow segmental standing-seam roof: crown = eave + 0.95 (0 -> 14.5 deg)
@@ -962,6 +963,8 @@ def params_for(kind, gondola, carrier):
         z_top = round(z_soffit + (2.80 if base else 2.40), 4)
         chord_half, w_half = 4.60, 4.50
         rise = RISE_RATIO * 2.0 * chord_half
+        if LOOK == "shell":
+            chord_half = look_module().CHORD_HALF         # the crown keeps its height
         wheel_back = 4.40
         x_wheel = x_back - wheel_back
         length = x_back - x_nose
@@ -1008,7 +1011,7 @@ def params_for(kind, gondola, carrier):
         x_wheel=x_wheel, ped_f=None, ped_r=None, anchor_x=anchor_x, slot_half=0.0,
         notch_top=None, lowest_abs=DECK_H + GONDOLA_STEP_IN,
         env=GD_ENV,
-        lod0_cap=13000 if base else 10000, lod1_max=None, lod2=500, hosted_tower=base and not BASE_NOSE_TRAIN,
+        lod0_cap=13000 if base else GD_TOP_CAP, lod1_max=None, lod2=500, hosted_tower=base and not BASE_NOSE_TRAIN,
         engine_base=("wall_n", "wall_p", "wall_back", "wall_nose", "stonebase_n", "stonebase_p",
                      "stonebase_back", "stonebase_nose", "stepside_n", "stepside_p"),
         win_part="ctrlwin", folder="stations/gondola/A",
@@ -1062,6 +1065,22 @@ MARK_WHITE = _lin((0.85, 0.86, 0.88))  # lift_terminal.py:240 white, as written 
 # sub-object rows stay.
 # --------------------------------------------------------------------------------------
 TEXPASS = None                 # "v1" under --texpass v1, None = off. main() sets it from its own args on every run
+LOOK = "classic"               # --look: "built" = lift_detach_built.py (DQ), "shell" = lift_detach_shell.py / lift_gondola_shell.py
+
+
+THROUGH = False                # --through: the gondola's back wall is open for cabins that run on (lift_gondola_through.py)
+
+
+def look_module(gondola=False):
+    """The module of the chosen look, None for the shipped station."""
+    if LOOK == "classic":
+        return None
+    import importlib
+    if gondola:
+        return importlib.import_module("lift_gondola_shell")
+    return importlib.import_module({"built": "lift_detach_built", "shell": "lift_detach_shell"}[LOOK])
+
+
 LIVERY = "off"                 # DQ: this run's livery proposal (main, --livery; needs a pass)
 TEX_SIDECAR = None             # DQ dev (--tex-sidecar DIR): the weathering ladder's map sets + the part map, outside the asset
 # ---- gondola (r4/tex-gd) ------------------------------------------------------------------
@@ -1256,7 +1275,7 @@ def texpass_table(p):
 
 def texpass_parts(parts, p):
     """[(obj, material key)] with the pass's remap applied by part-name prefix (unchanged when off)."""
-    remap = texpass_table(p).get("remap", ())
+    remap = () if LOOK != "classic" else texpass_table(p).get("remap", ())       # the built look names its own wall boards
     if remap:
         remap = tuple(LIVERY_REMAP.get(LIVERY, ())) + tuple(remap)
     if not remap:
@@ -1445,6 +1464,8 @@ def detail_specs_gd_texpass():
     out["roof_shell"] = D()             # T272: the sliced shell's seams are draw_roof_seams' (assigned, not summed)
     if GD_IDENTITY == "lodge":
         out.update({"wall_nose": D(), "gable_": D(), "ringbeam_": D()})
+    if LOOK != "classic":
+        out.update(look_module(True).relief(D))
     return out
 
 
@@ -2010,6 +2031,8 @@ def expected_room_ids(p):
 def window_centres(p):
     """Revision 1 (f): two housing windows per side at x_mid +- WIN_DX, on the sign line."""
     xm = (p.x_nose + p.x_back) / 2.0
+    if LOOK != "classic" and not p.gondola:
+        return [(xm + dx, sign_z_centre(p)) for dx in look_module().window_offsets()]
     return [(xm - WIN_DX, sign_z_centre(p)), (xm + WIN_DX, sign_z_centre(p))]
 
 
@@ -3125,13 +3148,13 @@ def cab_layout(p):
     return dict(x0=x0, x1=x1, y0=y0, y1=y1, zf=zf, lane_y=y1, out_y=y0, door_y=y1 - 0.75, s=-1.0, opbase=False)
 
 
-def _hut(prefix, roof, x0, x1, y0, y1, z0, h, lip=0.01, closed=False):
+def _hut(prefix, roof, x0, x1, y0, y1, z0, h, lip=0.01, closed=False, roof_x1=None):
     """Cedar box walls (no top / bottom), paint1 roof slab + drip edges. T273 (the pass, closed=True): each drip flashing
     keeps its inner face, the folded sheet's back leg against the slab (_drip_closed). Its open inner face showed from
     above over the 1 cm step it stands proud (seen-through drip_cabroof_*). The first pass laid the flashing flush (lip 0)
     instead: that left a 0.8 px crack along the slab's edge (gate3 h1, 139 px long), so the lip stays as shipped."""
     out = [(_box(f"{prefix}_walls", x0, x1, y0, y1, z0, z0 + h, drop=("+Z", "-Z")), "cedar")]
-    slab = _box(roof, x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z0 + h, z0 + h + 0.12)
+    slab = _box(roof, x0 - 0.15, x1 + 0.15 if roof_x1 is None else roof_x1, y0 - 0.15, y1 + 0.15, z0 + h, z0 + h + 0.12)
     out.append((slab, "paint1"))
     if closed:
         out += _m(_drip_closed(slab, drop=0.06, t=0.02, lip=lip), "galv")
@@ -3174,10 +3197,13 @@ def build_buildings(p):
     out += _hut("cab", "cabroof", cx0, cx1, cy0, cy1, zf, CAB[2], closed=shut)
     zb = zf + 1.65
     # MUST-CHANGE 12: the +X (door) pane is dropped on both kinds
-    out.append((_box("cabwin", cx0 - 0.025, cx1 + 0.025, cy0 - 0.025, cy1 + 0.025, zb - 0.5,
+    g = 0.025 if LOOK == "classic" else 0.010                 # the other looks have flat corner boards: glass and posts stay on them
+    out.append((_box("cabwin", cx0 - g, cx1 + g, cy0 - g, cy1 + g, zb - 0.5,
                      zb + 0.5, drop=("+Z", "-Z", "+X")), "glass"))
     for i, (mx, my) in enumerate(((cx0, cy0), (cx0, cy1), (cx1, cy0), (cx1, cy1))):
-        out.append((_box(f"cabmull_{i}", mx - 0.045, mx + 0.045, my - 0.045, my + 0.045,
+        a, b = (0.045, 0.045) if LOOK == "classic" else (0.016, 0.11)      # out of the corner, along the wall
+        xs, ys = sorted((mx + (a if mx == cx1 else -a), mx + (-b if mx == cx1 else b))), sorted((my + (a if my == cy1 else -a), my + (-b if my == cy1 else b)))
+        out.append((_box(f"cabmull_{i}", xs[0], xs[1], ys[0], ys[1],
                          zb - 0.5, zb + 0.5), "galv"))
     out += _m(cs2_kit.door("cab", w=0.85, h=1.95, reveal=0.04, loc=(cx1, L["door_y"], zf),
                            facing="+X"), "galv", door_cab_leaf="paint1")
@@ -3190,7 +3216,10 @@ def build_buildings(p):
                          zf + 2.28), "lamp"))
     if p.kind == "base":
         ex0, ex1 = xw - 6.6, xw - 3.6
-        out += _hut("engroom", "engroof", ex0, ex1, cy0, cy1, zf, CAB[2], closed=shut)
+        if LOOK == "classic":
+            out += _hut("engroom", "engroof", ex0, ex1, cy0, cy1, zf, CAB[2], closed=shut)
+        else:                      # the two rooms share a wall and their roof slabs meet: no slot between them, no doubled roof
+            out += _hut("engroom", "engroof", ex0, cx0, cy0, cy1, zf, CAB[2], closed=shut, roof_x1=cx0 - 0.15)
         out += _m(cs2_kit.door("eng", w=0.85, h=1.95, reveal=0.04,
                                loc=(ex0, (cy0 + cy1) / 2.0, zf), facing="-X"), "galv",
                   door_eng_leaf="paint1")
@@ -4479,19 +4508,20 @@ def build_gd_entry(p, s, tag, L):
         return tuple(sorted((s * (W2 + a), s * (W2 + b))))
     out = []
     jy = ys(-0.10, 0.06)
+    zl = z1 - 0.02 if LOOK == "classic" else z1         # the leaves close against the head: no slot of daylight
     out.append((_multi_box(f"door_{tag}_frame", [(xd - hb + GD_MULL_W / 2.0, xd - hw) + jy + (z0, z1),
                                                   (xd + hw, xd + hb - GD_MULL_W / 2.0) + jy + (z0, z1)]),
                 "paint1"))
     for k, (a, b) in enumerate(((xd - hw, xd - 0.005), (xd + 0.005, xd + hw))):
         gy = ys(-0.055, -0.035)
-        out.append((_box(f"door_{tag}_leaf{k}", a + 0.01, b - 0.01, gy[0], gy[1], z0 + 0.02, z1 - 0.02),
+        out.append((_box(f"door_{tag}_leaf{k}", a + 0.01, b - 0.01, gy[0], gy[1], z0 + 0.02, zl),
                     "glass"))
         fy = ys(-0.065, -0.025)
         st = 0.07
         out.append((_multi_box(f"door_{tag}_stile{k}",
-                               [(a, a + st) + fy + (z0 + 0.02, z1 - 0.02),
-                                (b - st, b) + fy + (z0 + 0.02, z1 - 0.02),
-                                (a + st, b - st) + fy + (z1 - 0.10, z1 - 0.02),
+                               [(a, a + st) + fy + (z0 + 0.02, zl),
+                                (b - st, b) + fy + (z0 + 0.02, zl),
+                                (a + st, b - st) + fy + (z1 - 0.10, zl),
                                 (a + st, b - st) + fy + (z0 + 0.02, z0 + 0.24)]), "darksteel"))
         out.append((cs2_kit.add_cyl(f"door_{tag}_bar{k}", 0.018, (b - a) - 0.24,
                                     ((a + b) / 2.0, s * (W2 - 0.005), 1.05), rot=(0.0, math.pi / 2.0, 0.0),
@@ -4940,7 +4970,11 @@ def build_station(p):
         parts += build_housing_windows(p)
         for which in ("nose", "back"):
             parts.append((build_endglass(p, which, p.w_half), "glass"))
-            parts += build_endmullions(p, which, (-2.25, 0.0, 2.25), p.z_top,
+            ys = (-2.25, 0.0, 2.25)
+            if LOOK == "built":
+                import lift_detach_built
+                ys = lift_detach_built.MULLIONS
+            parts += build_endmullions(p, which, ys, p.z_top,
                                        p.z_top + 0.45 * p.roof_rise, p.w_half)
         parts += build_gutters(p, DECK_H)
         parts += build_soffit(p)
@@ -4953,6 +4987,8 @@ def build_station(p):
         parts += build_comm(p)
         parts += build_wx(p)
         parts += build_detail(p)             # detail pass 1: dressing + labels (DQ)
+        if LOOK != "classic":
+            parts = look_module().rebuild(sys.modules[__name__], parts, p)
     else:
         # revision 1 (the long glazed hall): plinth + curtain walls + portal wall + entries + signs,
         # the shallow roof on deep eaves, its outriggers / lights / snow guards / gutters
@@ -4967,6 +5003,11 @@ def build_station(p):
         parts += build_comm(p)
         parts += build_wx(p)
         parts += build_gd_dress(p)           # revision 1: the detail pass's kit where it fits
+        if LOOK != "classic":
+            parts = look_module(True).rebuild(sys.modules[__name__], parts, p)
+            if THROUGH:
+                import lift_gondola_through
+                parts = lift_gondola_through.rebuild(sys.modules[__name__], parts, p)
     parts = cut_long_parts(parts)
     if roof_slices_on(p):                      # T273: the train's main pivot pins end in closed faces
         import re as _re
@@ -5433,7 +5474,8 @@ def assert_revision1(me, table, fparts, co, p):
         # gondola draft 1: the walled hall's railings (deck, stair) are all INSIDE. R1d (no railing on the exterior left
         # flank) becomes: no rail / post / kick vertex outside the hall's walls
         V = co[rails] if len(rails) else np.zeros((0, 3))
-        outside = (V[:, 0] < p.x_nose - 1e-6) | (V[:, 0] > p.x_back + 1e-6) | \
+        x_end = GD_LOT_HALF[0] if THROUGH else p.x_back         # the roofed passage of the run-through form is hall too
+        outside = (V[:, 0] < p.x_nose - 1e-6) | (V[:, 0] > x_end + 1e-6) | \
                   (np.abs(V[:, 1]) > p.w_half - WALL_T + 1e-6)
         if outside.any():
             raise ContractError(f"R1d gondola: {int(outside.sum())} railing vertices outside the "
@@ -5491,9 +5533,10 @@ def assert_revision1(me, table, fparts, co, p):
                 raise ContractError(f"R1f hsgwin_{tag}{k} z {v[:, 2].min():.2f}..{v[:, 2].max():.2f}"
                                     f" off the band's flat face")
     n_win = sum(1 for n in table if n.startswith("hsgwin_"))
-    if n_win != 4:
-        raise ContractError(f"R1f {n_win} housing windows, want 2 per side")
-    res["R1f"] = (f"2 windows per side {WIN_W} x {WIN_H} m (ratio {WIN_W / WIN_H:.2f}), centers "
+    want = len(window_centres(p))
+    if n_win != 2 * want:
+        raise ContractError(f"R1f {n_win} housing windows, want {want} per side")
+    res["R1f"] = (f"{want} windows per side {WIN_W} x {WIN_H} m (ratio {WIN_W / WIN_H:.2f}), centers "
                   f"x {[round(c[0], 2) for c in window_centres(p)]}, z {sign_z_centre(p):.3f}")
     return res
 
@@ -7590,7 +7633,10 @@ def assert_gondola(t, me, table, fparts, co, p):
     _near(float(lg[:, 2].max()), S["zl"], 1e-4, "G3 landing")
     t2 = _pv(me, table, fparts, co, f"stread_2_{S['n'] - 1:02d}")
     _near(float(t2[:, 2].max()), S["zt"] - r2, 1e-4, "G3 flight 2 last tread")
-    _near(float((fy * t2[:, 1]).max()), S["yb"], 1e-4, "G3 flight 2 ends at the deck edge")
+    if S.get("folded"):
+        _near(float(t2[:, 0].min()), S["x0"], 1e-4, "G3 flight 2 ends at the deck edge")
+    else:
+        _near(float((fy * t2[:, 1]).max()), S["yb"], 1e-4, "G3 flight 2 ends at the deck edge")
     dk = _pv(me, table, fparts, co, "grate_dk")
     _near(float(dk[:, 2].max()), GD_DECK_Z, 1e-4, "G3 deck top")
     db = _pv(me, table, fparts, co, "grate_dkb")
@@ -7607,6 +7653,7 @@ def assert_gondola(t, me, table, fparts, co, p):
     head = math.inf
     for k in range(1, S["n"]):
         for x_, y_, z_ in (((S["x0"] + (k - 0.5) * g1), (S["y_wall"] + S["ya"]) / 2.0, S["z0"] + k * r1),
+                           (S["x1"] - (k - 0.5) * g2, (S["ya"] + S["yb"]) / 2.0, S["zl"] + k * r2) if S.get("folded") else
                            ((S["x1"] + S["xbw"]) / 2.0, S["ya"] + (k - 0.5) * g2, S["zl"] + k * r2)):
             loc, _n, _i, d = hb.ray_cast(Vector((x_, fy * y_, z_ + 0.01)), Vector((0.0, 0.0, 1.0)), 10.0)
             head = min(head, d if loc is not None else 10.0)
@@ -8781,7 +8828,7 @@ def make_hook(t, table, p):
         relief_signbands(nrm, hook.stamps, p)
         if labels:
             hook.labels = stamp_labels(base, ctl, mesh, table, p)
-        if texpass_table(p):
+        if flatten_spec(p):
             hook.flatten = flatten_boards(base, mesh, table, p)
         if LIVERY == "belt" and texpass_table(p):
             hook.livery = stamp_livery(base, ctl, mesh, table, p)
@@ -8808,13 +8855,20 @@ def _box_sum(a, r):
     return c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]
 
 
+def flatten_spec(p):
+    """The "flatten" row of this run: the DQ pass table's, or the gondola look's own."""
+    if p.gondola:
+        return look_module(True).FLATTEN if LOOK != "classic" else None
+    return (texpass_table(p) or {}).get("flatten")
+
+
 def flatten_boards(base, mesh, table, p):
     """Texture pass: the board scans' albedo flattened (the pass table's "flatten"; critic pass 1). In the texels of the
     listed parts (and of the band sides that the timber livery puts on the siding), each texel's luminance deviation from
     the local mean (a box of radius_m over the same parts' texels only) is scaled by `dark` below the mean and `light`
     above it, hue kept; then each part's mean luminance is restored. The texels round each island (3 px of its gutter)
     follow, so mip levels do not pull the old gaps back in. Linear BaseColor, in place. Returns the measured contrast."""
-    F = (texpass_table(p) or {}).get("flatten")
+    F = flatten_spec(p)
     if not F:
         return None
     A = base.shape[0]
@@ -9152,6 +9206,8 @@ def gd_mat_roles():
     the dressing keys included) + the gondola's own safety stripe (paint)."""
     import cs2_sheaves as S
     extra = GD_IDENTITY_ROLES if (TEXPASS and GD_IDENTITY) else {}
+    if LOOK != "classic":
+        extra = look_module(True).ROLES
     return {**_LD().DQ_MAT_ROLES, "stripe": "paint", **extra, **S.wheel_roles()}
 
 
@@ -10211,6 +10267,16 @@ def parse_args(argv=None):
     ap.add_argument("--wx-mast", dest="wx_mast", default="shipped", choices=("shipped", "flange"),
                     help="r147 (previews): flange = a base plate and a sleeve at the crown wind mast's foot; "
                          "shipped = byte for byte")
+    ap.add_argument("--seam", action="store_true",
+                    help="gondola with --look shell: one half of a mid station, the shell runs on to the lot's edge")
+    ap.add_argument("--through", action="store_true",
+                    help="gondola with --seam: an open bay for each lane in the back wall, rails and railings on to the lot's edge")
+    ap.add_argument("--hall-frame", dest="hall_frame", default="dark", choices=("dark", "light"),
+                    help="gondola with --look shell: the mullions of the glass hall. light = the paint of the end frames")
+    ap.add_argument("--look", default="classic", choices=("classic", "built", "shell"),
+                    help="DQ, with --texpass v1: built = the second look (lift_detach_built.py): tapered legs, window groups, "
+                         "battens, roof hoops, plank huts; shell = one curved body (lift_detach_shell.py): a dark skin tangent to the "
+                         "band, leaning glazed ends; classic = the shipped station")
     args = ap.parse_args(argv)
     args.argv = list(argv)                  # T316: the manifest records the run's own arguments (MANIFESTARGS)
     args.kind = {"drive": "base", "return": "top"}.get(args.kind, args.kind)
@@ -10329,6 +10395,33 @@ def main(argv=None):
     GD_IDENTITY = args.gd_identity
     LIVERY = args.livery
     TEX_SIDECAR = os.path.abspath(args.tex_sidecar) if args.tex_sidecar else None
+    global LOOK
+    LOOK = args.look
+    import lift_detach_built
+    import lift_detach_shell
+    import lift_gondola_shell
+    import lift_gondola_through
+    global THROUGH
+    THROUGH = args.through
+    lift_gondola_through.uninstall(sys.modules[__name__])
+    lift_gondola_shell.uninstall(sys.modules[__name__])
+    lift_detach_shell.uninstall(sys.modules[__name__])
+    lift_detach_built.uninstall(sys.modules[__name__])
+    if LOOK != "classic":
+        if TEXPASS != "v1" or GD_IDENTITY:
+            raise SystemExit(f"--look {LOOK} needs --texpass v1, without --gd-identity")
+        if args.gondola and LOOK != "shell":
+            raise SystemExit("the gondola stations have one new look: --look shell")
+        if args.gondola:
+            look_module(True).install(sys.modules[__name__], args.kind, args.seam, args.hall_frame)
+            if THROUGH:
+                lift_gondola_through.install(sys.modules[__name__])
+        else:
+            look_module().install(sys.modules[__name__])
+    if (args.seam or args.hall_frame != "dark") and not (args.gondola and LOOK == "shell"):
+        raise SystemExit("--seam and --hall-frame need --gondola --look shell")
+    if args.through and not args.seam:
+        raise SystemExit("--through needs --seam")
     if GD_IDENTITY and not (TEXPASS and args.gondola):
         raise SystemExit("--gd-identity needs --gondola --texpass v1")
     if LIVERY != "off" and not TEXPASS:
@@ -10484,7 +10577,8 @@ def main(argv=None):
             # in reserved rects (restored 1:1). compose_contact off
             import cs2_sheaves as S
             tp = texpass_table(p)                # --texpass: its roles and its ladder ({} when off)
-            roles = LD.lift_mat_roles(t.data, {**LD.DQ_MAT_ROLES, **S.wheel_roles(), **tp.get("roles", {})})
+            roles = LD.lift_mat_roles(t.data, {**LD.DQ_MAT_ROLES, **S.wheel_roles(), **tp.get("roles", {}),
+                                                     **(look_module().ROLES if LOOK != "classic" else {})})
             hook = SteppedWeather(dq_hook, lambda s: dq_weather_spec(name, s),
                                   tp.get("weather_steps", LD.INTENSITY_STEPS),
                                   mat_roles=roles, detail_specs=specs_for(p)(), reserved=rects,
@@ -10497,7 +10591,8 @@ def main(argv=None):
         # material INDEX, the sign + label rects protected, compose_contact off (no bay sharing)
         LD = _LD()
         roles = LD.lift_mat_roles(t.data, gd_mat_roles())
-        hook = SteppedWeather(dq_hook, lambda s: gd_weather_spec(name, s), LD.INTENSITY_STEPS,
+        hook = SteppedWeather(dq_hook, lambda s: gd_weather_spec(name, s),
+                              LD.INTENSITY_STEPS if LOOK == "classic" else look_module(True).WEATHER_STEPS,
                               mat_roles=roles, detail_specs=detail_specs_gd(), reserved=rects,
                               compose_contact=False)
     if g1 and args.finish and roof_slices_on(p):
@@ -10534,6 +10629,9 @@ def main(argv=None):
     if args.lods:
         t1, t2 = lod_targets(t, table, n0, p)
         import cs2_sheaves as S
+        import far_shell
+        cs2_asset.lod_close.reset(LOOK != "classic", panes=(win,), clear=(gls,), protect=tuple(p.engine_base) + ("lfoot_",),
+                                  far={2: far_shell.gondola if p.gondola else far_shell.detachable})
         lods = cs2_asset.make_lod_chain(t, name, targets=(t1, t2),
                                         delete_prefixes=lod_lists(p),
                                         shade_angle=SHADE_ANGLE, fixed=S.lod_fixed())   # T62 round 2: WHEEL_LOD

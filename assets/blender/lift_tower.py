@@ -1658,6 +1658,8 @@ TOWER_MATERIALS = {
 # A family uses one form only (FG has no TEXPASS_TOWER entry, DQ no TEXPASS_MATERIALS entry).
 TEXPASS = None                 # this run's pass (main_v2 sets it from --texpass; None = off)
 TEXPASS_CHOICES = ("off", "v1")
+LOOK = "classic"               # --look: "built" = lift_tower_built.py on the FG and DQ members (a preview, nothing shipped uses it)
+LOOK_CAP = 600                 # LOD0 triangles that the built look may add to the family's cap
 TEXPASS_MATERIALS = {"v1": {"FG": {"galv": dict(tint=(2.09, 1.93, 1.76)), "paint": dict(rough=0.42)}}}
 TEXPASS_TOWER = {
     "v1": {"DQ": {"galv": dict(texture_set="Metal038", metres_per_tile=2.0, projection="box",
@@ -1712,7 +1714,19 @@ def density_table(spec):
     if TIPSIGN and spec.key == "ET62":
         t["tipsign_face"] = TIPSIGN_DENSITY       # T309: the board's words / pictogram strokes (paint_board t1 / t2)
         t["tipsign_rim"] = 1.0
+    if LOOK == "built" and spec.role == "line":
+        t.update(LOOK_DENSITY, plate_=t["plate_"] * 1.05)
+        if spec.top >= 20.0:
+            t.update(LOOK_TALL_DENSITY)
     return t
+
+
+# The built look has more parts in the same atlas: the 16 m number plate fell to 306 px/m (glyph 43 px, DT-C7 wants 44). The
+# long plain parts give the texels back, as on the tall gondola towers below.
+LOOK_DENSITY = {"ladder_": 0.5, "pier": 0.15, "conduit_": 0.5, "pad": 0.8}
+# the 20 m tower: the long mast takes the texels, the lift posts and their braces fell to 1.9 texels an edge (DT-C8 wants 2)
+LOOK_TALL_DENSITY = {"ladder_": 0.4, "pier": 0.1, "rail_": 0.75, "post_": 0.75, "liftpost_": 1.1, "cwbrace_": 1.1,
+                     "tipdeflector": 1.35}
 
 
 TIPSIGN_DENSITY = 4.5          # T309: tipsign_face weight: >= 4 px word strokes (paint_board t2); 3.0 gave 210 px/m, 2.9 px
@@ -3377,8 +3391,8 @@ def fg_parts(spec):
                                         spec.sheave_r, spec.sheave_w, pin_z=lane_y(spec, True),
                                         inboard=FG_CROWN_INBOARD, shift=SKIN_HALF_SHIFT["FG"], arm_t=FG_ARM_T,
                                         hanger=FG_HANGER, ins=ins, lap_gap=SKIN_LAP_GAP, **SKIN_FG,
-                                        # T256 S4: the bogie pins in their straps on the hosted-lane build only (ET62Q)
-                                        pin_links=hosted_pin_links(spec))
+                                        # T256 S4: the bogie pins in their straps: the hosted-lane build (ET62Q) and the built look
+                                        pin_links=hosted_pin_links(spec) or LOOK == "built")
             continue
         # the Yan rocker tree of this lane: cs2_sheaves.fg_train_side (this loop's body, moved verbatim)
         P += S.fg_train_side(tag, s, y, main_z, sub_z, axle_z, n_sub, sub_span, main_span,
@@ -3434,6 +3448,9 @@ def fg_parts(spec):
         P += crashpad_parts(crashpad_z0(spec))
     info = {"arm_top": arm_top, "mast_cut": cut, "joints": joints}
     P += detail_parts_fg(spec, info, lx)
+    if LOOK == "built":
+        import lift_tower_built
+        lift_tower_built.rebuild(sys.modules[__name__], P, spec, info)
     S.cull_hidden_bosses(P, label=spec.key)         # T62 round 3: hidden hub bosses dropped (measured, v1 no-op)
     return P, info
 
@@ -3668,6 +3685,9 @@ def dq_parts(spec, head, kagelok=None):
     P += _dq_ladder(spec)
     P += crashpad_parts(crashpad_z0(spec), radius=pad_radius(spec))
     P += detail_parts_dq(spec, head, info, P)
+    if LOOK == "built":
+        import lift_tower_built
+        lift_tower_built.rebuild(sys.modules[__name__], P, spec, info)
     S.cull_hidden_bosses(P, label=spec.key)         # T62 round 3: hidden hub bosses dropped (measured, v1 no-op)
     return P, info
 
@@ -5811,6 +5831,16 @@ TWIN_ATLAS = {"FG8": "Q/SkiLiftTowerFG8Q", "FG12": "R/SkiLiftTowerFG12R", "FG16"
               "GD12": "R/SkiLiftTowerGD12R", "GD16": "Q/SkiLiftTowerGD16Q",
               "DQ16": "Q/SkiLiftTowerDQ16Q", "DQ20": "Q/SkiLiftTowerDQ20Q",   # DQ16 / DQ20 Hold: art-601 (owner note 12)
               "GD20": "Q/SkiLiftTowerGD20Q"}   # GD20 Hold: art-601 round 2 (with FG16 Hold / Combo on the FG16 Q atlas)
+TWIN_ATLAS_ROOT = None       # --atlas-root: a scratch folder with <Name>/<Name>.fbx + maps in place of the import folders
+
+
+def twin_atlas_folder(member):
+    """The folder of the member whose atlas a twin reuses."""
+    if TWIN_ATLAS_ROOT:
+        return os.path.join(TWIN_ATLAS_ROOT, os.path.basename(TWIN_ATLAS[member]))
+    return os.path.join(_REPO, "assets", "import", "towers", *TWIN_ATLAS[member].split("/"))
+
+
 TWIN_HEAD = {"FG": "yan", "DQ": "ingest", "GD": "rebuild"}
 TWIN_GD_SHEAVES = {"atlas": 10, "twin": 8}      # shipped GD members 10 a side. Hold / Combo at the ETGD count (plan 3.3)
 # DQ / GD head raise, x crown seat. v2 (critic MUST-1, 2026-11-03): the Hold train is TRANSLATED (frame above the wheels as
@@ -5923,7 +5953,7 @@ def twin_atlas(member, head, keep_ref=False):
     if fam == "GD":
         SKIN_GD["sheaves"] = TWIN_GD_SHEAVES["atlas"]
     spec = skin_spec(VARIANTS[member])
-    folder = os.path.join(_REPO, "assets", "import", "towers", *TWIN_ATLAS[member].split("/"))
+    folder = twin_atlas_folder(member)
     name = os.path.basename(folder)
     clear_scene()
     t, table, _src, _info = build_tower_v2(spec, head, finish=False, name=name)
@@ -6569,7 +6599,7 @@ def twin_budgets(t, lods, tw, over_cap_ok=False):
     0.01, LOD2 <= family target x 1.10, every level tri-only."""
     spec = tw["twin"]
     n0 = cs2_asset.tri_count(t)
-    cap = spec.cap
+    cap = spec.cap + (LOOK_CAP if LOOK == "built" else 0)
     out = {"tris": {0: n0}, "cap": cap, "cap_raised_to": None, "over_cap": None, "drift": {}}
     if n0 > cap * TWIN_CAP_RAISE and over_cap_ok:
         out["over_cap"] = {"lod0": n0, "cap": cap, "over_pct": round(100.0 * (n0 / cap - 1.0), 1),
@@ -6651,7 +6681,7 @@ def stage_textures(member, asset_dir, name):
     """Preview staging only: the member's shipped maps under the twin's name in the scratch asset folder (the renderer
     reads <dir>/<name>_<map>.png). Nothing is baked. The twin mesh maps onto these exact files."""
     import shutil
-    src = os.path.join(_REPO, "assets", "import", "towers", *TWIN_ATLAS[member].split("/"))
+    src = twin_atlas_folder(member)
     sname = os.path.basename(src)
     os.makedirs(asset_dir, exist_ok=True)
     for m in ("BaseColor", "Normal", "MaskMap", "ControlMask"):
@@ -6883,6 +6913,13 @@ def parse_args_twin(argv):
     ap.add_argument("--over-cap-previews", action="store_true",
                     help="a LOD0 more than 5 %% over its cap is recorded (manifest over_cap), not raised: previews for "
                          "the owner's cap call only")
+    ap.add_argument("--look", choices=("classic", "built"), default="classic",
+                    help="built = the member's second look (lift_tower_built.py): needs --atlas-root or --member-letter, FG only")
+    ap.add_argument("--member-letter", default=None,
+                    help="--look built: the letter of the members in that look (default X, the previews)")
+    ap.add_argument("--atlas-root", default=None,
+                    help="scratch folder with the members as <Name>/<Name>.fbx and their maps. --export then writes there, "
+                         "not to assets/import")
     ap.add_argument("--carriers", default=None,
                     help="--grip: a carriers.json-shaped file (rows may name their grip FBX: a round's carriers before "
                          "their import); default catalog/carriers.json")
@@ -6948,7 +6985,7 @@ def twin_export(t, lods, arm, tw, member, name, asset_dir, rep, info, bud, weigh
     cs2_validate.write_manifest(asset_dir, name, man)
     t.name, t.data.name = name + "Src", name + "Src"
     findings = cs2_validate.validate_asset_folder(asset_dir, name, {
-        "kind": "tower", "lod0_cap": bud["cap_raised_to"] or spec.cap, "lod1_ratio": 0.5,
+        "kind": "tower", "lod0_cap": bud["cap_raised_to"] or bud["cap"], "lod1_ratio": 0.5,
         "lod2_cap": int(round(spec.lod2 * 1.10)), "hero": False, "expected_lods": (1, 2), "top_y": spec.top,
         "pier": spec.pier})
     n_err = sum(1 for f in findings if f[0] == "ERROR")
@@ -6966,6 +7003,19 @@ def main_twin(argv):
     args = parse_args_twin(argv)
     global TWIN_CARRIERS
     TWIN_CARRIERS = args.carriers
+    if args.atlas_root:
+        global TWIN_ATLAS_ROOT
+        TWIN_ATLAS_ROOT = os.path.abspath(args.atlas_root)
+        if os.path.normcase(TWIN_ATLAS_ROOT).startswith(os.path.normcase(os.path.join(_REPO, "assets", "import"))):
+            raise SystemExit("--atlas-root is a scratch folder, not assets/import")
+    if args.look == "built":
+        global LOOK
+        member = TWINS[args.twin][0]
+        if VARIANTS[member].family != "FG" or not (args.atlas_root or args.member_letter):
+            raise SystemExit("--twin --look built: FG twins only, with --atlas-root or --member-letter")
+        LOOK = "built"
+        ml = args.member_letter or "X"
+        TWIN_ATLAS[member] = f"{ml}/SkiLiftTower{member}{ml}"
     S.set_wheels("v2")
     S.set_wheel_dress(True)
     set_skinned(True)
@@ -6973,7 +7023,7 @@ def main_twin(argv):
     fam = VARIANTS[member].family
     head = TWIN_HEAD[fam]
     if args.export:
-        out = os.path.join(_REPO, "assets", "import", "towers", TWIN_ATLAS[member].split("/")[0])
+        out = TWIN_ATLAS_ROOT or os.path.join(_REPO, "assets", "import", "towers", TWIN_ATLAS[member].split("/")[0])
         if args.preview:
             raise SystemExit("--twin --export writes the import folder only: render previews in a scratch build")
     elif not args.out:
@@ -7130,6 +7180,9 @@ def parse_args_v2(argv):
     ap.add_argument("--texpass", choices=TEXPASS_CHOICES, default="off",
                     help="r4/tex: texture pass per family, pixels only (FG TEXPASS_MATERIALS, DQ TEXPASS_TOWER); the "
                          "FBX stays identical; off = the shipped maps")
+    ap.add_argument("--look", choices=("classic", "built"), default="classic",
+                    help="built = the second look of the FG and DQ towers (lift_tower_built.py): anchor plate, bolted joints, "
+                         "conduit clamps, galvanized trains; classic = the shipped tower")
     ap.add_argument("--tipsign", action="store_true",
                     help="T309, ET62 only: no crash pad; the KEEP TIPS UP board wrapped on the mast under the head "
                          "(TIPSIGN). Off = the shipped tower")
@@ -7145,6 +7198,8 @@ def main_v2(argv):
     args = parse_args_v2(argv)
     global TEXPASS
     TEXPASS = None if args.texpass == "off" else args.texpass      # every run follows its args
+    global LOOK
+    LOOK = args.look
     global TIPSIGN
     if args.tipsign and args.variant != "ET62":
         raise SystemExit("--tipsign applies to ET62 only (T309: the FG top station's hosted end tower)")
@@ -7164,6 +7219,11 @@ def main_v2(argv):
         if not args.skinned:
             raise SystemExit("--hosted-lane needs --skinned")
         set_hosted_lane(args.variant, args.hosted_lane)      # T256: the crown (pivot) on the station's lane end
+    if LOOK == "built":
+        base = VARIANTS[args.variant]
+        if base.family not in ("FG", "DQ"):
+            raise SystemExit("--look built applies to fixed-grip and detachable towers only")
+        VARIANTS[args.variant] = _dataclasses.replace(base, cap=base.cap + LOOK_CAP, lod0=base.lod0 + LOOK_CAP // 2)
     spec = skin_spec(VARIANTS[args.variant])      # SKINNED GD: SKIN_GD sheaves a side
     if args.head is not None and spec.family == "FG":
         raise SystemExit(f"--head applies to DQ variants only ({spec.key} is FG)")

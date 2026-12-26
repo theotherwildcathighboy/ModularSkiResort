@@ -1,0 +1,26 @@
+{
+  "doc": "The accepted new looks: which object gets which new mesh letter (tools/letter-swap.js).",
+  "swaps": [
+    { "object": "SkiBaseStationBuilding", "from": "SkiLiftBaseStationT", "to": "SkiLiftBaseStationU" },
+    { "object": "SkiTopStationBuilding", "from": "SkiLiftTopStationU", "to": "SkiLiftTopStationV" },
+    { "object": "SkiLiftTowerFG2", "from": "SkiLiftTowerFG8Q", "to": "SkiLiftTowerFG8S" },
+    { "object": "SkiLiftTowerFG12", "from": "SkiLiftTowerFG12R", "to": "SkiLiftTowerFG12S" },
+    { "object": "SkiLiftTowerFG16", "from": "SkiLiftTowerFG16Q", "to": "SkiLiftTowerFG16S" },
+    { "object": "SkiLiftTowerFG20", "from": "SkiLiftTowerFG20Q", "to": "SkiLiftTowerFG20S" },
+    { "object": "SkiLiftTerminalTowerTop", "from": "SkiLiftTowerET62V", "to": "SkiLiftTowerET62S" },
+    { "object": "SkiLiftTerminalTowerBase", "from": "SkiLiftTowerET68P", "to": "SkiLiftTowerET68S" },
+    { "object": "SkiLiftTowerFG8HoldA", "from": "SkiLiftTowerFG8HoldA", "to": "SkiLiftTowerFG8HoldB" },
+    { "object": "SkiLiftTowerFG8ComboA", "from": "SkiLiftTowerFG8ComboA", "to": "SkiLiftTowerFG8ComboB" },
+    { "object": "SkiLiftTowerFG8BreakA", "from": "SkiLiftTowerFG8BreakA", "to": "SkiLiftTowerFG8BreakB" },
+    { "object": "SkiLiftTowerFG12HoldA", "from": "SkiLiftTowerFG12HoldA", "to": "SkiLiftTowerFG12HoldB" },
+    { "object": "SkiLiftTowerFG12ComboA", "from": "SkiLiftTowerFG12ComboA", "to": "SkiLiftTowerFG12ComboB" },
+    { "object": "SkiLiftTowerFG12BreakA", "from": "SkiLiftTowerFG12BreakA", "to": "SkiLiftTowerFG12BreakB" },
+    { "object": "SkiLiftTowerFG16HoldA", "from": "SkiLiftTowerFG16HoldA", "to": "SkiLiftTowerFG16HoldB" },
+    { "object": "SkiLiftTowerFG16ComboA", "from": "SkiLiftTowerFG16ComboA", "to": "SkiLiftTowerFG16ComboB" },
+    { "object": "SkiLiftTowerFG16BreakA", "from": "SkiLiftTowerFG16BreakA", "to": "SkiLiftTowerFG16BreakB" },
+    { "object": "SkiLiftTowerFG20BreakA", "from": "SkiLiftTowerFG20BreakA", "to": "SkiLiftTowerFG20BreakB" },
+    { "object": "SkiLiftChair4", "from": "SkiLiftChair6O", "to": "SkiLiftChair6S" },
+    { "object": "SkiAFrameDayLodge", "from": "SkiLodgeAFrameCommercialHighK", "to": "SkiLodgeAFrameCommercialHighL", "top": 0.62,
+      "why": "two clay flue pots stand on the chimney, 0.62 m over its cap; chimney and roof keep their height" }
+  ]
+}

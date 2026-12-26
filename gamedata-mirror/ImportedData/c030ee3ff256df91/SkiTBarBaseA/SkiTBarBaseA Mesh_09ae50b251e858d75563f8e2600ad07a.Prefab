@@ -157,7 +157,7 @@
                                 "$type": "13|UnityEngine.Color[], UnityEngine.CoreModule",
                                 "$rlength": 3,
                                 "$rcontent": [
-                                    { "$type": "14|UnityEngine.Color, UnityEngine.CoreModule", 0.25, 0.26, 0.275, 1 },
+                                    { "$type": "14|UnityEngine.Color, UnityEngine.CoreModule", 0.173, 0.42, 0.26, 1 },
                                     { "$type": 14, 0.85, 0.25, 0.1, 1 },
                                     { "$type": 14, 1, 1, 1, 1 }
                                 ]

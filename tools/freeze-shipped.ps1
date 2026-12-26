@@ -56,7 +56,8 @@ $owned = @($owned | Sort-Object FullName -Unique)
 $rootNameRe = [regex]'(?m)^ {4}"name":\s*"([^"]+)"'
 $rootTypeRe = [regex]'"\$type":\s*"0\|Game\.Prefabs\.(\w+), Game"'
 # Prefabs of a type that only developer builds offer: in the mirror, not to ship yet (gate tools/check-unreleased.js)
-$unreleased = @((Get-Content -LiteralPath (Join-Path $PSScriptRoot "unreleased-prefabs.json") -Raw | ConvertFrom-Json).prefixes)
+$unreleasedList = Get-Content -LiteralPath (Join-Path $PSScriptRoot "unreleased-prefabs.json") -Raw | ConvertFrom-Json
+$unreleased = @($unreleasedList.prefixes) + @($unreleasedList.objects)
 $held = 0
 $entries = New-Object System.Collections.Generic.List[object]
 $problems = New-Object System.Collections.Generic.List[string]
@@ -76,7 +77,7 @@ foreach ($p in $owned) {
     $entries.Add([pscustomobject]@{ name = $nm.Groups[1].Value; type = $tm.Groups[1].Value; cid = $cid; file = $rel.Replace('\', '/') })
 }
 $entries = @($entries | Sort-Object @{ Expression = { $_.name }; Ascending = $true }, @{ Expression = { $_.type }; Ascending = $true })
-if ($held -gt 0) { Write-Output "HELD BACK  $held prefab(s) of unreleased types ($($unreleased -join ', '), tools/unreleased-prefabs.json)" }
+if ($held -gt 0) { Write-Output "HELD BACK  $held unreleased prefab(s) ($($unreleased -join ', '), tools/unreleased-prefabs.json)" }
 foreach ($x in $problems) { Write-Output "PROBLEM  $x" }
 if ($problems.Count -gt 0) { Write-Output "FATAL: $($problems.Count) owned prefab(s) could not be read; nothing written"; exit 1 }
 

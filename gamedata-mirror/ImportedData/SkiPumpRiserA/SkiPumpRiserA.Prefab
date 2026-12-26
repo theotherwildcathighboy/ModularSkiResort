@@ -77,7 +77,7 @@
             {
                 "$id": 9,
                 "$type": "11|Game.Prefabs.ObjectMeshInfo, Game",
-                "m_Mesh": $fstrref:"CID:7869262a5ca6ee83e9953bdcbbdfcd1f",
+                "m_Mesh": $fstrref:"CID:600b651cd0b694bde0ae2491e18c534b",
                 "m_Position": { "$type": 7, "x": 0, "y": 0, "z": 0 },
                 "m_Rotation": { "$type": 8, "value": { "$type": 9, "x": 0, "y": 0, "z": 0, "w": 1 } },
                 "m_RequireState": 0

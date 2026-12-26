@@ -1,17 +1,11 @@
-# 3D Build-strip icons on the style-E card (T181, post-release round 1, 2026-11-14): ski_icons.py's own plate, sky, far range,
-# snow ground, foot and rim around a Cycles render of the asset (shadow catcher on transparent film), framed tight on its
-# above-ground mass. Input = a cs2_review folder pack (cs2_review.py --from-folder <asset folder> --out <dir>).
+# Menu icon of one building: a Cycles render of its cs2_review pack, on the card of ski_icons.py or on a transparent canvas.
 #   blender -b --factory-startup --python-exit-code 1 --python ski_icons_3d.py -- <pack.blend> <out_dir> <icon_name> [az_deg|-] [line]
-# az_deg = the plan direction from the asset toward the camera (default -50). line (lift stations, optional) =
-#   "line=<base|top>,y=<rope anchor, pack y>,z=<rope z>,lanes=<x0;x1>,cabin=<carrier fbx>,hang=<m|auto>,at=<m>,cabscale=<k>,
-#   slope=<rise/run>,focus=<m>,r=<rope radius, m>": both rope strands out of the nose (rising from a base, falling from a top), one carrier on
-#   its hanger `at` m out; focus frames only the asset within `focus` m of the anchor. ICON_LOOK / ICON_EXPOSURE (env)
-#   override the tone map. Writes <out_dir>/<icon_name>.png (256 x 256 RGBA) and the raw render _raw_<icon_name>.png.
-# ICON_MODE=bare (env, T210, 2026-11-16): the vanilla menu look instead of the card: the asset with its lot and contact
-#   shadow on a transparent canvas, framed on the whole asset and centered in a BARE_BOX square (no sky, no plate, no rim).
-#   The prefab m_Icon (asset menu, Find It) uses this look; the hub Build strip keeps the card (<icon>Card.png).
-# The per-asset settings of the round-2 preview sheet: docs/research/post-release-round1/WP-D-assets-findings.md (T181).
-import bpy, math, os, sys
+# az_deg: plan direction from the asset toward the camera, default -50. line: ropes and one carrier at a lift station (parsed at LINE).
+# Env: ICON_MODE=card (hub, <Name>Card.png) or bare (prefab icon, no card). ICON_LOOK / ICON_EXPOSURE: the tone map.
+# ICON_TINT="r,g,b;r,g,b;r,g,b": the recolor slots of the mesh prefab (sRGB), else the pack's. ICON_WINDOWS=<0..1>: glow of the panes.
+# ICON_GROUND=<z>: cuts off what lies lower (m), for a small object with a deep foundation. ICON_BARE_BOX: px the bare asset may fill.
+# Writes <out_dir>/<icon_name>.png (256 x 256 RGBA) and _raw_<icon_name>.png. The settings of our icons: tools/r366/icons.js.
+import bmesh, bpy, math, os, sys
 import numpy as np
 from mathutils import Vector
 
@@ -49,11 +43,36 @@ sc.collection.children.link(work)
 for o in keep:
     work.objects.link(o)
     o.hide_render = o.hide_viewport = False
+if os.environ.get("ICON_GROUND"):
+    for o in keep:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        inv = o.matrix_world.inverted()
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ Vector((0, 0, float(os.environ["ICON_GROUND"]))),
+                               plane_no=inv.to_3x3() @ Vector((0, 0, 1)), clear_inner=True)
+        bm.to_mesh(o.data)
+        bm.free()
 bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get()
 frame_objs = list(keep)
 
-# optional lift dressing: "line=<base|top>,y=<anchor pack y>,z=<rope z>,lanes=<x0;x1>,cabin=<fbx>,hang=<m>,at=<m out>"
+if os.environ.get("ICON_TINT"):
+    slots = [[float(c) for c in rgb.split(",")] for rgb in os.environ["ICON_TINT"].split(";")]
+    for mat in {m for o in keep for m in o.data.materials if m and m.use_nodes}:
+        for i, rgb in enumerate(slots):
+            node = mat.node_tree.nodes.get(f"Slot{i + 1}")
+            if node:
+                node.outputs[0].default_value = (*[c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb], 1.0)
+
+if os.environ.get("ICON_WINDOWS"):
+    for mat in {m for o in keep for m in o.data.materials if m and m.use_nodes}:
+        node = mat.node_tree.nodes.get("WinEmission")
+        if node:
+            node.outputs[0].default_value = float(os.environ["ICON_WINDOWS"])
+
+# The lift dressing: "line=<base|top>,y=<rope anchor, pack y>,z=<rope z>,lanes=<x0;x1>,cabin=<carrier fbx>,hang=<m|auto>,at=<m>,cabscale=<k>,
+# slope=<rise/run>,focus=<m>,r=<rope radius, m>": both strands out of the nose (up from a base, down from a top), one carrier `at` m out;
+# focus frames only the asset within that many m of the anchor.
 LINE = dict(kv.split("=", 1) for kv in argv[4].split(",")) if len(argv) > 4 and argv[4] else {}
 if BARE:    # bare: no rope stubs or carrier. At menu size the hairline strands are noise and they halve the hall's scale
     LINE = {}

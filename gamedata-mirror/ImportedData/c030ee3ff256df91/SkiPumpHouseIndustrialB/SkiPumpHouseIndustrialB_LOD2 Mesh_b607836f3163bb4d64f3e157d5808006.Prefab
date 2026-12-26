@@ -1,0 +1,47 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiPumpHouseIndustrialB_LOD2 Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 0,
+        "$rcontent": [
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:a934b5e70a5bb5bb91f69806c41c0f7b",
+    "m_SurfaceAssets": {
+        "$id": 2,
+        "$type": "2|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 2,
+        "$rcontent": [
+            $fstrref:"CID:96941b36ef5f30a7874319c6e1243c51",
+            $fstrref:"CID:8775ba232cc8e23a772ea3fb9adb9fec"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -6.57000065,
+            "y": -2.38418579E-07,
+            "z": -5.636
+        },
+        "max": {
+            "$type": 4,
+            "x": 7.37,
+            "y": 7.23778057,
+            "z": 3.63600016
+        }
+    },
+    "m_SurfaceArea": 442.9197,
+    "m_IndexCount": 1152,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 643,
+    "m_MeshCount": 2,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}

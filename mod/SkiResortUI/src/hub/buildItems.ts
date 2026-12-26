@@ -115,8 +115,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   snowShed24: "assetdb://global/2617c5014cb1bb831639189221fe8172", // SkiSnowShed24Card.png
   groomingShed: "assetdb://global/59d8abd4376406f8faeb81b39c7d41ac", // SkiGroomingShedCard.png
   pumpHouse: "assetdb://global/3cb957cf784757047d07d6f1b2979788", // SkiPumpHouseCard.png
-  // The avalanche cannon has no card art yet: the patrol hut's card stands in
-  avalancheCannon: "assetdb://global/66e373cc6884cd6b423109da234c205a", // SkiPatrolHutCard.png
+  avalancheCannon: "assetdb://global/1d3a57c0b13371acbbff2d32a7d48de4", // SkiAvalancheCannonCard.png
 };
 
 /** The groups in build order (gate R16 checks every id appears exactly once). The families (hubRules.familyOfKind) draw the items in this

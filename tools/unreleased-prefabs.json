@@ -1,4 +1,5 @@
 {
-  "comment": "Name prefixes of prefabs that are in gamedata-mirror but must not ship yet: their catalog type is DevOnly. tools/freeze-shipped.ps1 leaves them out of shipped-prefabs.json, preflight SHIPPED does not ask for them. Gate: tools/check-unreleased.js. To release a type, take DevOnly off its catalog row and its prefix out of this list, then run the freeze.",
-  "prefixes": ["SkiTBar"]
+  "comment": "Prefabs that are in gamedata-mirror but must not ship yet. prefixes: names of a lift type that is DevOnly in the catalog. objects: single objects of no lift type. tools/freeze-shipped.ps1 leaves them out of shipped-prefabs.json, preflight SHIPPED does not ask for them. Gate: tools/check-unreleased.js. To release a type, take DevOnly off its catalog row and its prefix out of this list, then run the freeze. An object leaves the list in the same commit as the freeze of its first release.",
+  "prefixes": ["SkiTBar"],
+  "objects": ["SkiAvalancheCannon", "SkiGondolaMidBend"]
 }

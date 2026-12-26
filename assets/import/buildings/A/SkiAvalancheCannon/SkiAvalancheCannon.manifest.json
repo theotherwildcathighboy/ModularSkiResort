@@ -1,0 +1,194 @@
+{
+  "name": "SkiAvalancheCannon",
+  "written_utc": "2026-12-26T14:33:15Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiAvalancheCannon.fbx": {
+      "bytes": 279292,
+      "sha1": "11110f9c0d0576008a82c963c19766edc0cc97cc"
+    },
+    "SkiAvalancheCannon_BaseColor.png": {
+      "bytes": 2988917,
+      "sha1": "e270208dd8341f2c395890ab89d41cc0a22e7b41"
+    },
+    "SkiAvalancheCannon_ControlMask.png": {
+      "bytes": 142559,
+      "sha1": "17f1649f05a198595f218d99388a88e1d9d320e0"
+    },
+    "SkiAvalancheCannon_LOD1.fbx": {
+      "bytes": 143756,
+      "sha1": "4a928da9ccb4d85a6415fd658ea6d210120f5733"
+    },
+    "SkiAvalancheCannon_LOD2.fbx": {
+      "bytes": 56460,
+      "sha1": "08db9304f8b67608db8e56c57487e8ec2867f300"
+    },
+    "SkiAvalancheCannon_MaskMap.png": {
+      "bytes": 424537,
+      "sha1": "59cf881e62c9c6f05ea99154800f3c2cdb0ab97b"
+    },
+    "SkiAvalancheCannon_Normal.png": {
+      "bytes": 982480,
+      "sha1": "18003b1e366ce6805e18cd153392548330874ae7"
+    },
+    "settings.json": {
+      "bytes": 751,
+      "sha1": "a11a6353b263791520f40dfeb38b0767a3200469"
+    }
+  },
+  "shading": {
+    "SkiAvalancheCannon.fbx": 0.0414,
+    "SkiAvalancheCannon_LOD1.fbx": 0.0478,
+    "SkiAvalancheCannon_LOD2.fbx": 0.2959
+  },
+  "generator": "avalanche_cannon.py",
+  "args": {
+    "out": "assets/import/buildings/A",
+    "no_finish": false,
+    "atlas": 2048,
+    "blend": null,
+    "stage": null,
+    "views": "all"
+  },
+  "tris": [
+    3103,
+    1529,
+    489
+  ],
+  "atlas_px": 2048,
+  "tint": {
+    "R": [
+      0.5,
+      0.53,
+      0.54
+    ],
+    "G": [
+      1.0,
+      0.42,
+      0.1
+    ],
+    "B": [
+      0.0625,
+      0.3125,
+      0.25
+    ]
+  },
+  "bounds_game_m": {
+    "min": [
+      -0.76,
+      -1.6,
+      -0.85
+    ],
+    "max": [
+      3.9,
+      7.95,
+      5.946
+    ]
+  },
+  "muzzle_game": {
+    "position": [
+      0.0,
+      2.309,
+      5.506
+    ],
+    "direction": [
+      0.0,
+      -0.9063,
+      0.4226
+    ],
+    "bore_radius": 0.395
+  },
+  "slopes": [
+    {
+      "deg": 0,
+      "mouth_center_above": 2.31,
+      "mouth_lip_above": 2.1,
+      "pipe_above_at_block": 2.75,
+      "leg_pad_uphill_edge": 0.75,
+      "thrust_foot_depth": 1.6,
+      "leg_foot_depth": 1.6,
+      "shelter_foot_depth": 1.6,
+      "floor_above_uphill": 3.06,
+      "floor_above_downhill": 3.06
+    },
+    {
+      "deg": 20,
+      "mouth_center_above": 2.86,
+      "mouth_lip_above": 2.65,
+      "pipe_above_at_block": 1.46,
+      "leg_pad_uphill_edge": 0.33,
+      "thrust_foot_depth": 2.64,
+      "leg_foot_depth": 1.56,
+      "shelter_foot_depth": 2.68,
+      "floor_above_uphill": 1.4,
+      "floor_above_downhill": 2.23
+    },
+    {
+      "deg": 25,
+      "mouth_center_above": 3.01,
+      "mouth_lip_above": 2.8,
+      "pipe_above_at_block": 1.09,
+      "leg_pad_uphill_edge": 0.22,
+      "thrust_foot_depth": 2.93,
+      "leg_foot_depth": 1.55,
+      "shelter_foot_depth": 2.99,
+      "floor_above_uphill": 0.94,
+      "floor_above_downhill": 2.0
+    },
+    {
+      "deg": 30,
+      "mouth_center_above": 3.18,
+      "mouth_lip_above": 2.97,
+      "pipe_above_at_block": 0.7,
+      "leg_pad_uphill_edge": 0.09,
+      "thrust_foot_depth": 3.25,
+      "leg_foot_depth": 1.54,
+      "shelter_foot_depth": 3.32,
+      "floor_above_uphill": 0.43,
+      "floor_above_downhill": 1.74
+    },
+    {
+      "deg": 35,
+      "mouth_center_above": 3.36,
+      "mouth_lip_above": 3.16,
+      "pipe_above_at_block": 0.26,
+      "leg_pad_uphill_edge": -0.05,
+      "thrust_foot_depth": 3.6,
+      "leg_foot_depth": 1.53,
+      "shelter_foot_depth": 3.69,
+      "floor_above_uphill": -0.13,
+      "floor_above_downhill": 1.46
+    },
+    {
+      "deg": 40,
+      "mouth_center_above": 3.57,
+      "mouth_lip_above": 3.37,
+      "pipe_above_at_block": -0.23,
+      "leg_pad_uphill_edge": -0.21,
+      "thrust_foot_depth": 3.99,
+      "leg_foot_depth": 1.52,
+      "shelter_foot_depth": 4.1,
+      "floor_above_uphill": -0.76,
+      "floor_above_downhill": 1.15
+    },
+    {
+      "deg": 42,
+      "mouth_center_above": 3.66,
+      "mouth_lip_above": 3.46,
+      "pipe_above_at_block": -0.45,
+      "leg_pad_uphill_edge": -0.28,
+      "thrust_foot_depth": 4.17,
+      "leg_foot_depth": 1.51,
+      "shelter_foot_depth": 4.28,
+      "floor_above_uphill": -1.04,
+      "floor_above_downhill": 1.01
+    }
+  ],
+  "audit": [],
+  "px_per_m": {
+    "shell": 160.8,
+    "small": 120.6,
+    "mast": 57.9,
+    "rest": 120.6
+  }
+}

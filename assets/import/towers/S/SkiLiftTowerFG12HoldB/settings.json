@@ -1,0 +1,23 @@
+{
+  "sharedAssets": {
+    "SkiLiftTowerFG12HoldB_BaseColor.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_BaseColor.png",
+    "SkiLiftTowerFG12HoldB_ControlMask.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_ControlMask.png",
+    "SkiLiftTowerFG12HoldB_MaskMap.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_MaskMap.png",
+    "SkiLiftTowerFG12HoldB_Normal.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_Normal.png",
+    "SkiLiftTowerFG12HoldB_LOD1_BaseColor.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_BaseColor.png",
+    "SkiLiftTowerFG12HoldB_LOD1_ControlMask.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_ControlMask.png",
+    "SkiLiftTowerFG12HoldB_LOD1_MaskMap.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_MaskMap.png",
+    "SkiLiftTowerFG12HoldB_LOD1_Normal.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_Normal.png",
+    "SkiLiftTowerFG12HoldB_LOD2_BaseColor.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_BaseColor.png",
+    "SkiLiftTowerFG12HoldB_LOD2_ControlMask.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_ControlMask.png",
+    "SkiLiftTowerFG12HoldB_LOD2_MaskMap.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_MaskMap.png",
+    "SkiLiftTowerFG12HoldB_LOD2_Normal.png": "../SkiLiftTowerFG12S/SkiLiftTowerFG12S_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}

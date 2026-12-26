@@ -1,0 +1,21 @@
+{
+  "doc": "The detachable family: stations with the curved shell, towers in gray steel (tools/letter-swap.js). \"with\": the plain masts that lend the tower heads their maps; no object gets them.",
+  "swaps": [
+    { "object": "SkiDQBaseStationBuilding", "from": "SkiDQBaseStationH", "to": "SkiDQBaseStationI" },
+    { "object": "SkiDQTopStationBuilding", "from": "SkiDQTopStationH", "to": "SkiDQTopStationI" },
+    { "object": "SkiLiftTerminalTowerDQ", "from": "SkiLiftTowerETDQS", "to": "SkiLiftTowerETDQV" },
+    { "object": "SkiLiftTowerDQ10", "from": "SkiLiftTowerDQ10U", "to": "SkiLiftTowerDQ10W" },
+    { "object": "SkiLiftTowerDQ12", "from": "SkiLiftTowerDQ12U", "to": "SkiLiftTowerDQ12W" },
+    { "object": "SkiLiftTowerDQ14", "from": "SkiLiftTowerDQ14U", "to": "SkiLiftTowerDQ14W" },
+    { "object": "SkiLiftTowerDQ16", "from": "SkiLiftTowerDQ16U", "to": "SkiLiftTowerDQ16W" },
+    { "object": "SkiLiftTowerDQ18", "from": "SkiLiftTowerDQ18U", "to": "SkiLiftTowerDQ18W" },
+    { "object": "SkiLiftTowerDQ20", "from": "SkiLiftTowerDQ20U", "to": "SkiLiftTowerDQ20W" },
+    { "object": "SkiLiftTowerDQ10HoldA", "from": "SkiLiftTowerDQ10HoldU", "to": "SkiLiftTowerDQ10HoldW" },
+    { "object": "SkiLiftTowerDQ10ComboA", "from": "SkiLiftTowerDQ10ComboU", "to": "SkiLiftTowerDQ10ComboW" },
+    { "object": "SkiLiftTowerDQ12HoldA", "from": "SkiLiftTowerDQ12HoldU", "to": "SkiLiftTowerDQ12HoldW" },
+    { "object": "SkiLiftTowerDQ12ComboA", "from": "SkiLiftTowerDQ12ComboU", "to": "SkiLiftTowerDQ12ComboW" },
+    { "object": "SkiLiftTowerDQ16HoldA", "from": "SkiLiftTowerDQ16HoldU", "to": "SkiLiftTowerDQ16HoldW" },
+    { "object": "SkiLiftTowerDQ20HoldA", "from": "SkiLiftTowerDQ20HoldU", "to": "SkiLiftTowerDQ20HoldW" }
+  ],
+  "with": ["SkiLiftTowerDQ10V", "SkiLiftTowerDQ12V", "SkiLiftTowerDQ14V", "SkiLiftTowerDQ16V", "SkiLiftTowerDQ18V", "SkiLiftTowerDQ20V"]
+}
