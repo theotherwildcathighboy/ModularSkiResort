@@ -5,8 +5,8 @@
  * missed grooming. Every worth is a number C# sent.
  * tools/test-hub-rules.js holds the oracles.
  */
-import { PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
-import type { BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
+import { AVALANCHE_MORNING, PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
+import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
 import { bandRowsOf, bandRowsShown, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, todaySummer } from "./hubRules";
@@ -172,6 +172,25 @@ export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonl
     if (worst) out.push({ area, problem: worst.row });
   }
   return out;
+}
+
+// ---- the avalanche morning ----------------------------------------------------------------------
+
+/** The morning waits for a choice: nobody chose and a blast still helps. The launcher's mark. */
+export const morningAsks = (m: AvalancheMorning): boolean => m.choice === AVALANCHE_MORNING.None && m.blastMin >= 0;
+
+/** The mornings the Overview of `sign` shows: its own (null: none), and those of other areas that wait for a choice. */
+export function morningsOf(rows: readonly AvalancheMorning[], resorts: readonly ResortRow[], sign: Entity): {
+  own: AvalancheMorning | null; away: Array<{ m: AvalancheMorning; area: ResortRow }>;
+} {
+  let own: AvalancheMorning | null = null;
+  const away: Array<{ m: AvalancheMorning; area: ResortRow }> = [];
+  for (const m of rows) {
+    if (sameEntity(m.sign, sign)) { own = m; continue; }
+    const area = morningAsks(m) ? resorts.find((r) => r.kind === 0 && sameEntity(r.sign, m.sign)) : undefined;
+    if (area) away.push({ m, area });
+  }
+  return { own, away };
 }
 
 // ---- the first steps ----------------------------------------------------------------------------

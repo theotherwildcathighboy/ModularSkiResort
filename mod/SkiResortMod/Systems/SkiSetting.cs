@@ -30,6 +30,9 @@ namespace SkiResortMod.Systems
         /// <summary>City: the last season key (SeasonWindowRules.Key) that needs neither a grooming shed nor a pump house, or
         /// OperationsRules.NeverFree. No row = a save from before the buildings.</summary>
         public const int OperationsLastFreeKey = 6;
+        /// <summary>Sign: the player's choice of the last avalanche morning with its day (AvalancheMorningRules.Pack). No row, or another
+        /// day = nobody chose.</summary>
+        public const int AvalancheMorning = 7;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

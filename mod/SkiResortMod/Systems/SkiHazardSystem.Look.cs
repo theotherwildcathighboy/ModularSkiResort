@@ -93,10 +93,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The controlled release of <paramref name="trail"/> at danger H: the slide's own path, ControlRun past the start zone at
-        /// most. False: no slope to release there.</summary>
-        private bool ControlSlide(Entity trail, in TrailMemo m, out SkiTrailSlide slide)
+        /// most. A <paramref name="blast"/> of the avalanche morning takes the longest run. False: no slope to release there.</summary>
+        private bool ControlSlide(Entity trail, in TrailMemo m, out SkiTrailSlide slide, bool blast = false)
         {
-            TrailMemo aimed = AimedTo(trail, m, 1, SlidePathRules.ZoneOf(AvalancheSlabRules.ControlLengthM) + AvalancheLookRules.ControlRun(m.H));
+            TrailMemo aimed = AimedTo(trail, m, 1, SlidePathRules.ZoneOf(AvalancheSlabRules.ControlLengthM) + AvalancheLookRules.ControlRun(blast ? 1.0 : m.H));
             slide = aimed.Slide;
             return aimed.Runout != null;
         }
@@ -156,18 +156,21 @@ namespace SkiResortMod.Systems
             }
             if (!m.HasRelease)
                 return;   // no start zone: nothing to release
+            bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
+            bool blast = MorningChoiceOf(m.Gate, dayKey) == MorningChoice.Blast;
+            if (blast && !silent && trail != m_BlastNow)
+                return;   // BlastTick releases these one after the other
             double releaseHour = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey ^ 0x2C7) < 0.5 ? 6.0 : 7.0;
-            if (hourOfDay < releaseHour)
+            if (!blast && hourOfDay < releaseHour)
                 return;
             if (m_Carriers.CarriersOn(trail) != 0)
             {
                 m_ControlWaits++;   // never with people: the next pass tries again
                 return;
             }
-            if (!ControlSlide(trail, m, out SkiTrailSlide slide))
+            if (!ControlSlide(trail, m, out SkiTrailSlide slide, blast))
                 return;
             float pace = PaceOf();
-            bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
             m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : now, Pace = pace, UntilFrame = s.UntilFrame };
             if (silent)
                 return;

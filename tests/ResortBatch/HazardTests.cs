@@ -18,7 +18,8 @@
 //   HZ-GATE      HazardRules.ReadyToPass (critique M1) and the boarding / loop inputs (critique M4).
 //   HZ-SEASON    the score, the off-season, the staff and the billing never read a hazard (critique M3): a source gate. One read is
 //                allowed: the danger word that opens a closed patrol (PatrolSeasonTests).
-//   HZ-MONEY     r15: the hazard files never reach the feature editor or the money API (a hazard close never charges): a source gate.
+//   HZ-MONEY     the hazard files never reach the feature editor or the money API (a hazard close never charges): a source gate. One
+//                payment is allowed: the blast of an avalanche morning, and only from the player's click.
 //   DB-1..DB-6   DestroyedRules. DB-SRC: every reader of our buildings still calls its rule (a source gate, so a refactor cannot drop one).
 // Not covered headless: SkiHazardSystem (ECS), the readers' ECS side (test slot 8 in T354A-REPORT).
 
@@ -932,8 +933,11 @@ namespace ResortBatch
                     continue;
                 hazardFiles++;
                 string code = StripLineComments(File.ReadAllText(path));
+                bool morning = name == "SkiHazardSystem.Morning.cs";
                 foreach (string sym in s_MoneySymbols)
-                    Check(Count(code, sym) == 0, "HZ-MONEY", name + " uses " + sym + ": a hazard close must never charge the player");
+                    Check(Count(code, sym) == 0 || (morning && sym == "PlayerMoney"), "HZ-MONEY", name + " uses " + sym + ": a hazard close must never charge the player");
+                Check(Count(code, "PayBlast(") == (morning ? 2 : 0) && Count(code, "ChooseMorning(") == (morning ? 1 : 0) && Count(code, ".Subtract(") == (morning ? 1 : 0),
+                    "HZ-MONEY", name + ": a blast is paid outside ChooseMorning, or ChooseMorning is called by the simulation");
             }
             Check(hazardFiles >= 5, "HZ-MONEY", "found only " + hazardFiles + " hazard files; the money check would be empty");
         }

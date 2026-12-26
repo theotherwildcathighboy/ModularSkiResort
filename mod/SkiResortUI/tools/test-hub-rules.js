@@ -1466,9 +1466,11 @@ function run(srcDir) {
     // page 2690: the first page (OverviewPage, OverviewReason, WorthALook, SeasonNet). It reads as sentences: each fault and hint says what it costs, and
     // of the 30 such sentences at most three stand on the page at once.
     // build 3645 -> 3960: the small card while a tool runs: its switch and what is wrong with the drawn trail or lift line (one line shows).
-    const HUB_TEXT_BUDGET = { page: 2690, overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
+    // page 2690 -> 3440: the avalanche morning (MorningRow): its line, the three choices with their times, and one short tooltip each. One line of six shows.
+    // overview 19790 -> 19840: the line of the Today page for a blast (two forms, one shows).
+    const HUB_TEXT_BUDGET = { page: 3440, overview: 19840, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
     const VIEW_FILES = {
-      page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
+      page: ["OverviewPage", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
@@ -1845,7 +1847,7 @@ function run(srcDir) {
     const TEXT = "calc(26rem * var(--fontScale))";
     const CONTROL_HEIGHT = {
       // text buttons: one height
-      actionButton: TEXT, segButton: TEXT, startButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
+      actionButton: TEXT, segButton: TEXT, mornOption: TEXT, startButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
       // icon buttons, tabs, chips, check rows
       headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
@@ -3902,7 +3904,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 143, true]);
+      [true, 160, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4823,6 +4825,19 @@ function run(srcDir) {
       [OV.skiMonthsOf(live, 6).map((x) => (x ? 1 : 0)).join(""), OV.skiMonthsOf({ seasonOpen: -1, seasonClose: -1 }, 6), OV.skiMonthsOf({ seasonOpen: 5, seasonClose: 4 }, 6)], ["000011111100", null, null]);
     const h = (t, r) => [{ sign: A, tourists: t, residents: r }];
     eq("T-ov.10 an area that had guests is no new area", [OV.everRan(h([0, 0], [0, 4]), A), OV.everRan(h([0], [0]), A), OV.everRan(h([5], [5]), B), OV.everRan([], null)], [true, false, false, false]);
+  }
+
+  // The avalanche morning: which rows the Overview shows, and when the launcher has its mark
+  {
+    const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, X = { index: 9, version: 1 }, M = BIND.AVALANCHE_MORNING;
+    const row = (sign, o) => Object.assign({ sign, choice: M.None, danger: 3, newCm: 90, trails: 3, openMin: 650, later: false, blastMin: 540, cost: 4500, canPay: true, trail: A }, o);
+    const areas = [{ sign: A, kind: 0, name: "a" }, { sign: B, kind: 0, name: "b" }];
+    eq("T-morn.1 a morning asks while nobody chose and a blast still helps, also when the city cannot pay",
+      [row(A), row(A, { canPay: false }), row(A, { blastMin: -1 }), row(A, { choice: M.Wait }), row(A, { choice: M.Closed }), row(A, { choice: M.Blast, blastMin: -1 }), row(A, { choice: M.NoPatrol, blastMin: -1 })].map(OV.morningAsks),
+      [true, true, false, false, false, false, false]);
+    const of = (rows, sign) => { const r = OV.morningsOf(rows, areas, sign); return [r.own && r.own.choice, r.away.map((x) => x.area.name)]; };
+    eq("T-morn.2 the own area's row shows in every state; another area's only while it asks, and never for a sign without a ski area",
+      [of([row(A, { choice: M.Closed }), row(B)], A), of([row(A, { choice: M.Closed }), row(B)], B), of([row(X)], A), of([], A)], [[M.Closed, ["b"]], [M.None, []], [null, []], [null, []]]);
   }
 
   // T-side: the side view of the trail being drawn

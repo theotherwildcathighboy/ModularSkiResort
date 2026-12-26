@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 143;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 160;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -596,6 +596,7 @@ namespace SkiResortMod.Systems
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
+            AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
         }
 
         private struct Request
@@ -980,6 +981,8 @@ namespace SkiResortMod.Systems
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
             AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
+            AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
+            AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -1700,6 +1703,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.HideHint:
                     ApplyHideHint(r);
+                    break;
+                case RequestKind.AvalancheMorning:
+                    ApplyAvalancheMorning(r);
                     break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
@@ -2752,6 +2758,7 @@ namespace SkiResortMod.Systems
                 case "skiDay": return m_SkiDayBinding;
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
+                case "avalancheMornings": return m_MorningsBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
                 default: return null;
             }
@@ -3516,6 +3523,7 @@ namespace SkiResortMod.Systems
             PushSkiDay();       // the day ledger and the resident scan, while observed
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
+            PushMornings();     // the avalanche mornings
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushToolFacts();    // the small card's numbers, while observed

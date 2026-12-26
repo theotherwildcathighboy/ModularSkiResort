@@ -505,7 +505,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 143, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 160, hubMotion: false, hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1637,6 +1637,14 @@
       S["Card, cat track"] = tool({ build: onTile("runGroomed"), drawRun: dr({ catTrack: true, pending: true, drawn: 1 }), toolFacts: Object.assign({}, NO_FACTS, { lengthM: 610, heightM: 42, cost: 23800, band: 1, gradePct: 9 }) });
       S["Card, lodge"] = tool({ build: onTile("lodge") });
       S["Card, planner"] = tool({ quickRuns: quickPreview });
+      // The avalanche morning: nobody chose, the three choices, no money, no patrol, another area
+      const morn = (o) => ({ avalancheMornings: [Object.assign({ sign: SIGN, choice: 0, danger: 3, newCm: 92, trails: 4, openMin: 652, later: true, blastMin: 540, cost: 6000, canPay: true, trail: one.runs[0].entity }, o)] });
+      const high = { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 90 };
+      S["Overview, avalanche morning"] = day(morn({}), high);
+      S["Overview, avalanche morning, blasted"] = day(morn({ choice: 1, openMin: 540, later: false, blastMin: -1 }), high);
+      S["Overview, avalanche morning, stay closed"] = day(morn({ choice: 2, danger: 2, trails: 1, cost: 1500, canPay: false }), high);
+      S["Overview, avalanche morning, closed past the time"] = day(morn({ choice: 2, openMin: -1, later: false, blastMin: -1 }), high);
+      S["Overview, avalanche morning, no patrol"] = day(morn({ choice: 4, openMin: -1, blastMin: -1, cost: 0, canPay: false, later: false }), high);
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"] }] });
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });
       const noTrail = okLifts.map((l) => Object.assign({}, l, { status: 0, capacityPerHour: 0, costMonth: Math.round(l.costMonth / 10) }));
@@ -1666,6 +1674,7 @@
       S["Overview, two areas"] = day({ resorts: [row(), Object.assign({}, row(), { sign: SIGN2, name: "Resort 2", customName: false })], resortLive: [Object.assign({}, one.resortLive[0], calm), moneyFrom(Object.assign({}, one.resortLive[0], calm, { sign: SIGN2, guestsThisMonth: 694 }), small)], history: [one.history[0], small],
         problems: [...hints, Object.assign({}, one.problems[0], { sign: SIGN2, subject: E(901), subjectTop: E(902), name: "Summit Express" })] });
       // The list of ski areas: a long name, a new area, and a loose trail that costs money
+      S["Overview, avalanche morning in another area"] = Object.assign({}, S["Overview, two areas"], morn({ sign: SIGN2 }));
       const SIGN3 = { index: 77, version: 1 }, two = S["Overview, two areas"], loose = one.resorts.find((r) => r.kind === 1), idleLive = S["Overview, new ski area"].resortLive[0];
       S["Overview, three areas and a loose lift"] = Object.assign({}, two, { resorts: [two.resorts[0], Object.assign({}, two.resorts[1], { name: "Garmisch-Partenkirchener Zugspitzgebiet", customName: true }), Object.assign({}, one.resorts[1], { sign: SIGN3, name: "Ski area 3" }), Object.assign({}, loose, { liftRows: 1 })],
         resortLive: [two.resortLive[0], two.resortLive[1], Object.assign({}, idleLive, { sign: SIGN3, guestsThisMonth: 0, runCostMonth: 820, costsMonth: 820, netMonth: -820 }), Object.assign({}, idleLive, { sign: NULL, guestsThisMonth: -1, liftChargedMonth: 1250, costsMonth: 1250, netMonth: -1250 })] });

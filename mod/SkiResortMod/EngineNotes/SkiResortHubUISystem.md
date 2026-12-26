@@ -589,6 +589,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 160 (avalanche morning): new binding `avalancheMornings`, one row per ski area whose trails wait for the morning control, or whose dangerous
+  trails no patrol covers (`SkiHazardSystem.Mornings`). It is always observed, because the launcher shows a mark. New trigger
+  `avalancheMorning(sign, choice)`. `SKI_DAY_EVENT` has `AvalancheBlast` (25).
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

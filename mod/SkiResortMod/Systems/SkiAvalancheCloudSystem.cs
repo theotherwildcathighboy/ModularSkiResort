@@ -87,6 +87,9 @@ namespace SkiResortMod.Systems
         internal float SlidePace() =>
             m_Sets.Count > 0 ? GraphPace : AvalancheCloudRules.Pace(m_Simulation.smoothSpeed, m_Simulation.selectedSpeed);
 
+        /// <summary>One more slide would get its cloud now.</summary>
+        internal bool HasRoom => m_Sets.Count < AvalancheCloudRules.MaxLiveSets;
+
         /// <summary>The paths of the burning cloud sets (main thread).</summary>
         internal void LivePaths(List<float3[]> into)
         {

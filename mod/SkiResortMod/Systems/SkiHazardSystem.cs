@@ -216,6 +216,7 @@ namespace SkiResortMod.Systems
             m_Disabled = m_SeenOn = m_ArmLogged = m_CostLogged = m_ClockPending = m_InactiveLogged = m_WaitLogged = m_Seeded = m_ReplayEmpty = false;
             ResetSlides();
             ResetLook();   // the visible controlled release (SkiHazardSystem.Look.cs)
+            ResetMorning();   // the avalanche morning (SkiHazardSystem.Morning.cs)
             ResetStorm();
             m_FactsVersion = m_FactsCatalog = m_SeenCatalog = m_SeenRecomputes = m_SeenClimate = m_ReplayClimate = int.MinValue;
             m_SeenFrequency = 0;
@@ -293,7 +294,10 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Hazard [switch] mountain hazards {(on ? "on" : "off (every trail reads the player's Close only)")}");
                     NoteDebrisLifts(on ? "debris close back (Mountain hazards on)" : "debris close off (Mountain hazards off)");
                     if (!on)
+                    {
                         ClearDecks();   // no slide shows with the hazards off
+                        ClearMornings();
+                    }
                     if (!on && m_StormHeld.Count > 0)
                         DropStormHolds("Mountain hazards off");
                 }
@@ -443,6 +447,7 @@ namespace SkiResortMod.Systems
                         return;
                 }
                 DeckTick(now);   // the snow on hit bridge decks (SkiHazardSystem.Deck.cs)
+                MorningTick(now);   // the avalanche morning (SkiHazardSystem.Morning.cs)
                 // The [clock] line: written when the first pass has ended, with every step's time, so a wait or a first-call compile shows where it is
                 if (m_ClockPending)
                 {
@@ -464,6 +469,7 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 m_Reason.Clear();
+                ClearMornings();
                 m_Version++;
                 Mod.Log.Error($"!!! Hazard: {e.GetType().Name}: {e.Message} — mountain hazards are off until the next load (every trail " +
                               $"reads the player's Close only)\n{e.StackTrace}");
@@ -768,6 +774,7 @@ namespace SkiResortMod.Systems
                 if (m.Gate != Entity.Null && m.Terrain > 0f && (!m_AreaDanger.TryGetValue(m.Gate, out double d) || hNow > d))
                 {
                     m_AreaDanger[m.Gate] = hNow;
+                    m_AreaNewCm[m.Gate] = newCm;
                     m_AreaCause[m.Gate] = AvalancheRules.CauseOf(hNow, newCm, warm, m.StormScale);
                 }
             }
@@ -830,6 +837,7 @@ namespace SkiResortMod.Systems
             if (changed)
                 Published();
             NoteHubFacts();
+            m_MorningDue = true;
             m_Passes++;
             double ms = SkiFrameCost.Ms(t0);
             m_PassMaxMs = Math.Max(m_PassMaxMs, ms);
