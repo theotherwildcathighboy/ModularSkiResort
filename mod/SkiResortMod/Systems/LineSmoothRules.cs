@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
         public const float SmoothMaxM = 8f;           // no sample moves farther from the raw line
         public const float CornerDeg = 30f;           // rounded: a turn of more than this between two 8 m legs
         public const float TrackPitchMax = 0.46f, TrackClimbMax = 4f;   // a cat track's limits in the planner (RunsFirstPlanner.ConnPitchMax, ConnRiseMax)
-        /// <summary>A smoothed cat track has no more climb on foot than this (m), or than the planner's own line (plus a slack that the eye does not see).</summary>
+        /// <summary>A smoothed cat track has no more climb on foot than this (m), or than the planner's own line plus a slack.</summary>
         public const float FootM = 2f;
         private const float FootSlackM = 0.3f;
         private const int SmoothRounds = 24;

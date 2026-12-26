@@ -2104,7 +2104,7 @@ export const HUB_FMT = {
   runThin: ["SkiResort.Hub.RUN_SNOW_FMT[Thin]", "Too thin to ski: {M} in {N} places"],
   runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in 1 place"],
   runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],
-  runClimb: ["SkiResort.Hub.RUN_CLIMB", "Climb on foot: {M}"],
+  runClimb: ["SkiResort.Hub.RUN_CLIMB", "Hike-out: {M}"],
   runGunsNoPump: ["SkiResort.Hub.RUN_GUNS[NoPump]", "Snow guns off: no pump free, number {N} in line"],
   runGunsPart: ["SkiResort.Hub.RUN_GUNS[Part]", "Snow guns: making snow on {PCT} of the trail"],
   runGroomPart: ["SkiResort.Hub.RUN_GROOMED[Part]", "{PCT} of the trail groomed: too few groomers"],

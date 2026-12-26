@@ -216,7 +216,7 @@ Notes...
 - Click a trail to change it. Only that trail shows its points now, so you can draw next to any other trail.
 - The dock shows Split, Cut, Add point, Park, Trees and Delete for the trail you clicked.
 - One tool draws every trail. The Shape row has Trail, Graded road, Dig only and Bowl. A graded road is the cat track of before, and the cat tracks in your saves stay as they are.
-- The trail tool warns when skiers must climb 3 m or more on foot on a trail or cat track, for example out of a small valley. It marks the place on the ground, and you can still build. In the Trails list, the tooltip of the trail says the same.
+- The trail tool warns of a hike-out: a part of a trail or cat track where skiers must climb 10 m or more on foot, for example out of a valley. It marks the place on the ground, and you can still build. In the Trails list, the tooltip of the trail names the height.
 - A trail you built can become a graded road later, and go back: the Ground row of the trail in the hub. The price is in the tooltip.
 - That row also has Undo while the last change was made to that trail.
 - Graded roads can have night lights, and their signs can be off from the start.

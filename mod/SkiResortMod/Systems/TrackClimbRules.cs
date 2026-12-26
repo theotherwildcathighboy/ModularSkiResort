@@ -54,8 +54,9 @@ namespace SkiResortMod.Systems
         public const float TrailMaxSpeed = 11f;
         /// <summary>A skater goes up this grade at most, and gains this height (m) before the legs are done. Each meter down gives one back.</summary>
         public const float SkateGrade = 0.04f, SkateClimbM = 3f;
-        /// <summary>The track warns from this height on foot (m). A climb under StretchMinM is a roll of the ground and does not count.</summary>
-        public const float WarnClimbM = 3f, StretchMinM = 1f;
+        /// <summary>From this height on foot (m) the climb is a hike-out, and the tool warns. A climb under StretchMinM is a roll of the ground
+        /// and does not count.</summary>
+        public const float WarnClimbM = 10f, StretchMinM = 2f;
         /// <summary>Two climbs with less than this between them (m) are one.</summary>
         public const float StretchGapM = 15f;
         /// <summary>Ends this close in height (m) have no downhill way: the better direction counts.</summary>

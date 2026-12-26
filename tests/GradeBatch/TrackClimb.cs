@@ -1,6 +1,6 @@
 // GR-34: how far skiers climb on foot on a cat track (TrackClimbRules), on the solved profile of tracks over made-up ground.
-//   (a) warns: down 15 m and up 10 m, a long climb at the end, a hump after a flat start, many rolls
-//   (b) does not: a steady descent, rolls the momentum carries, a flat traverse, terrain noise, a gentle rise the skater manages
+//   (a) a hike-out: down 20 m and up 15 m, a long climb at the end, a hump after a flat start, many rolls
+//   (b) none: a short hike out of a valley, a steady descent, rolls the momentum carries, a flat traverse, terrain noise, a gentle rise the skater manages
 //   (c) both drawing directions give one answer; level ends take the better direction
 //   (d) heights that are not numbers, very short tracks, null
 //   (e) the text names Even slope only where it solves it
@@ -37,12 +37,12 @@ namespace GradeBatch
         private static void TrackClimbTests()
         {
             const string W = "GR-34";
-            Func<float2, float> valley = Knots(0, 1000, 100, 985, 200, 995);          // 15 % down, 10 % up
+            Func<float2, float> valley = Knots(0, 1000, 100, 980, 200, 995);          // 20 % down, 15 % up
             Func<float2, float> toLift = Knots(0, 1000, 400, 960, 700, 978);          // a 6 % climb of 18 m at the end
-            Func<float2, float> hump = Knots(0, 1000, 100, 1000, 180, 1008, 400, 980);  // over a hill first
+            Func<float2, float> hump = Knots(0, 1000, 100, 1000, 220, 1014, 400, 980);  // over a hill first
             Func<float2, float> rolls = x => 1000f - 0.02f * x.x + 4f * math.sin(x.x * 2f * math.PI / 100f);   // 8 m rolls, 100 m apart
             foreach (var (name, len, ground, least, most) in new[]
-                     { ("valley 15 m down, 10 m up", 200f, valley, 6f, 9.5f), ("18 m up to a lift", 700f, toLift, 12f, 18f), ("a hump of 8 m", 400f, hump, 6f, 8.5f), ("rolls of 8 m", 600f, rolls, 6f, 40f) })
+                     { ("valley 20 m down, 15 m up", 200f, valley, 10f, 14.5f), ("18 m up to a lift", 700f, toLift, 12f, 18f), ("a hump of 14 m", 400f, hump, 11f, 14.5f), ("rolls of 8 m", 600f, rolls, 10f, 40f) })
             {
                 TrackClimb c = ClimbOf(len, ground), r = ClimbOf(len, ground, true);
                 Console.WriteLine($"INFO  {W} {name}: {c.ClimbM:F1} m on foot in {c.Stretches.Count}, worst {(c.Worst < 0 ? "none" : $"{c.Stretches[c.Worst].FromM:F0} to {c.Stretches[c.Worst].ToM:F0} m")}; drawn the other way {r.ClimbM:F1} m");
@@ -67,6 +67,7 @@ namespace GradeBatch
             float Noise(float2 p) => noise[math.clamp((int)(p.x / 3.5f), 0, 1999)];
             foreach (var (name, len, ground) in new (string, float, Func<float2, float>)[]
                      {
+                         ("a valley 15 m down, 10 m up: a short hike", 200f, Knots(0, 1000, 100, 985, 200, 995)),
                          ("a steady 8 % descent", 800f, p => 1000f - 0.08f * p.x),
                          ("2 m rolls on a 6 % descent", 800f, p => 1000f - 0.06f * p.x + math.sin(p.x * 2f * math.PI / 80f)),
                          ("one 3 m roll after a drop", 400f, Knots(0, 1000, 200, 980, 230, 983, 400, 970)),
@@ -126,7 +127,7 @@ namespace GradeBatch
                     return TrackClimbRules.Msg(s.Path, s.Prof, p, TrackClimbRules.Of(s.Path, s.Prof));
                 }
                 Check(Text(200f, valley, new GradeParams()).Key == "UPHILL_EVEN", W + " text", "5 m between the ends: Even slope helps");
-                Check(Text(200f, Knots(0, 1000, 100, 985, 200, 999), new GradeParams()).Key == "UPHILL", W + " text", "level ends");
+                Check(Text(200f, Knots(0, 1000, 100, 980, 200, 999), new GradeParams()).Key == "UPHILL", W + " text", "level ends");
                 Check(Text(200f, valley, GradeParams.SkiWay(new GradeParams())).Key == "UPHILL", W + " text", "Dig only fills no valley");
                 Check(Text(700f, Knots(0, 1000, 350, 940, 700, 990), new GradeParams()).Key == "UPHILL", W + " text", "a dam of 55 m is no help");
                 Check(Text(200f, valley, new GradeParams { Mode = GradeProfileMode.ConstantGrade }).IsEmpty, W + " text", "Even slope on: no climb");
