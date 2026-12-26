@@ -868,27 +868,6 @@ export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { lif
   return out.filter((h) => h.cap !== "" || h.mouse !== "").slice(0, KEY_HINTS_MAX);
 }
 
-/** The merge card's gate for a building that is not merged yet. A merged building changes tier freely ("open"). With no run
- *  outline and no lift station anywhere nothing is near ("noGeometry": the card warns, Merge is off). Out of reach of existing geometry
- *  ("far": Merge is off, the status line says it). Otherwise "open". A merge past this gate would be billed and never count. */
-export type MergeGate = "open" | "noGeometry" | "far";
-export function mergeGate(merged: boolean, geometry: boolean, near: boolean): MergeGate {
-  if (merged) return "open";
-  if (!geometry) return "noGeometry";
-  return near ? "open" : "far";
-}
-
-/** The tier a first merge starts with: the allowed one with the lowest fee, on a tie the lower monthly cost. -1 = none is allowed. */
-export function firstMergeTier(allowed: readonly number[], charge: readonly number[], monthly: readonly number[]): number {
-  const at = (v: readonly number[], t: number): number => v[t] ?? Infinity;
-  return allowed.reduce((a, t) => (a < 0 || at(charge, t) < at(charge, a) || (at(charge, t) === at(charge, a) && at(monthly, t) < at(monthly, a)) ? t : a), -1);
-}
-
-/** The city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
-export function mergeAffordable(affordMask: number, tier: number): boolean {
-  return tier >= 0 && tier < 31 && (affordMask & (1 << tier)) !== 0;
-}
-
 /** The open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
  *  never close each other. */
 export function toggledFolds(current: string, id: string): string {
@@ -1632,7 +1611,7 @@ export function touristSpendingDrawn(l: ResortLive | null, city: CityStats): num
   return l.cityIncomeEst;
 }
 
-/** The "Staying at resort hotels" row: drawn when the area has a merged hotel (C# sends -1 without one). */
+/** The "Staying at resort hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
 export function hotelShown(l: ResortLive | null): boolean {
   return !!l && typeof l.hotelGuests === "number" && l.hotelGuests >= 0;
 }

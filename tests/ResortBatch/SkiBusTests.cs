@@ -216,8 +216,6 @@ namespace ResortBatch
                  ": kind == OffSeasonRules.CloseKind.Depot && SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign)); " +
                  "OffSeasonRules.CloseAction ActionOf(bool isInactive, bool isOurs) => service " +
                  "? OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)"),
-                ("SkiResortHubUISystem.cs", "if (!SkiDepotRules.DepotTakesGuests)",
-                 "private Entity BusCardDepotOf(Entity selected) { if (!SkiDepotRules.DepotTakesGuests) return Entity.Null;"),
                 ("SkiAreaRingOverlaySystem.cs", "if (!SkiDepotRules.DepotTakesGuests)",
                  "if (!SkiDepotRules.DepotTakesGuests) return SkiDayRules.DepotSpot.InTown;"),
             })

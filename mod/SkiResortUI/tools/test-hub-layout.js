@@ -440,19 +440,19 @@ const MERGE = [
   ["merge-04-tab-buildings-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["merge-05-tab-buildings-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
   ["merge-06-card-viewport-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1 }],
-  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Merge" }],
-  ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, merge card too far", view: 8, tab: "buildings", whole: 1 }],
-  ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, merge card no geometry", view: 8, tab: "buildings", whole: 1 }],
+  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Use as lodge" }],
+  ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, building card, too far", view: 8, tab: "buildings", whole: 1 }],
+  ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, building card, no trails yet", view: 8, tab: "buildings", whole: 1 }],
   ["merge-10-tab-buildings-armed-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings" }],
   ["merge-12-tab-buildings-armed-no-geometry-1080-fs125", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", fs: 1.25 }],
-  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "Mergeable buildings" }],
+  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "Use as lodge" }],
 ];
 // 2026-11-06 follow-up: the Buildings tab in two rows with the Mergeable buildings toggle (`--list=merge2`).
 const MERGE2 = [
   ["buildings-idle-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["buildings-hover-lodge-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Chalet" }],
   ["buildings-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
-  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Mergeable buildings" }],
+  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Use as lodge" }],
   ["buildings-idle-1080-fs125", 1080, { scenario: ASH, view: 8, tab: "buildings", fs: 1.25 }],
   ["runs-tab-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "runs" }],
 ];
@@ -531,7 +531,7 @@ for (const h of [1080, 2160]) {
     [`a14-tab-buildings-${h}`, h, { scenario: ASH, view: 8, tab: "buildings" }],
     [`a15-problems-${h}`, h, { scenario: BIG, view: 8, problems: 1 }],
     [`a16-areas-${h}`, h, { scenario: ASH, view: 8, areas: 1 }],
-    [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1 }],
+    [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
     [`a18-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
     [`a19-runs-big-${h}`, h, { scenario: BIG, view: 1 }],
     [`a20-tip-status-${h}`, h, { scenario: ASH, view: 8, hover: "Open" }],
@@ -554,7 +554,7 @@ for (const h of [1080, 2160]) {
     [`h05-start-card-${h}`, h, { scenario: "connected, empty city" }],
     [`h06-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
     [`h07-tab-lifts-${h}`, h, { scenario: ASH, view: 8, tab: "lifts" }],
-    [`h08-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1 }],
+    [`h08-merge-card-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
   );
 }
 // r2/hub-views (1.0.2): T240 the Money view's price stepper and Full demand row, T245 History's "This season so far", T246 the build
@@ -659,7 +659,7 @@ POLISH.push(["polish-03-low-span-popover-1080-fs125", 1080, { scenario: "Ash Fla
 const TIERS = [];
 for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   TIERS.push(
-    [`tiers-01-card-every-tier-1080${tag}`, 1080, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1, fs: scale }],
+    [`tiers-01-card-every-tier-1080${tag}`, 1080, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1, fs: scale }],
     [`tiers-02-card-four-tiers-1080${tag}`, 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1, fs: scale }],
     [`tiers-03-merged-fold-1080${tag}`, 1080, { scenario: ASH, view: 8, fold: 2, fs: scale }],
     // Text scale 1 only: at 1.25 the harness puts the merge card over the Lodge base label, so the hover cannot reach it.
@@ -717,7 +717,7 @@ const R2TOURISM = [
 const R2FIX = [];
 for (const h of [1080, 2160]) {
   R2FIX.push(
-    [`f01-merge-card-cannot-pay-${h}`, h, { scenario: "Ash Flat, merge card cannot pay", view: 8, tab: "buildings", whole: 1 }],
+    [`f01-merge-card-cannot-pay-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
     [`f02-closed-for-summer-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 8, whole: 1 }],
     [`f03-closed-for-summer-tip-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 8, hover: "Closed for the summer" }],
     [`f04-closed-for-summer-money-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 2, whole: 1 }],
@@ -1069,7 +1069,7 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
     [`r28-20-safety-shed-${tag}`, h, { scenario: "r25 dock: snow shed 24 m", view: 8, fs }],
     [`r28-30-lodges-merge-armed-${tag}`, h, { scenario: "Ash Flat, merge overlay armed", view: 8, fs }],
     [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, fs }],
-    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "Merge", fs }],
+    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "Use as lodge", fs }],
     [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 8, fs }],
     [`r28-41-trails-pending-${tag}`, h, { scenario: "r25 dock: trail, pending", view: 8, fs }],   // Create / Cancel at 1.25 too
     [`r28-42-trails-pending-create-tip-${tag}`, h, { scenario: "r25 dock: trail, pending, no money", view: 8, hover: "Create", fs }],
@@ -1272,7 +1272,7 @@ for (const [h, fs] of LARGEST_SIZES) {
     [`13-big-trails-${ft}`, h, at({ scenario: BIG, view: 1 })], [`14-big-lifts-${ft}`, h, at({ scenario: BIG, view: 2 })], [`15-big-finances-${ft}`, h, at({ scenario: BIG, view: 5 })],
     [`16-tab-lodges-${ft}`, h, at({ tab: "lodges" })], [`17-tab-services-${ft}`, h, at({ tab: "services" })], [`18-tab-safety-${ft}`, h, at({ tab: "safety" })],
     [`19-tab-trails-${ft}`, h, at({ tab: "trails" })], [`20-start-${ft}`, h, { scenario: "connected, empty city", fs }],
-    [`21-merge-${ft}`, h, at({ scenario: "Ash Flat, merge card every tier", tab: "lodges", whole: 1 })],
+    [`21-merge-${ft}`, h, at({ scenario: "Ash Flat, building card, cannot pay", tab: "lodges", whole: 1 })],
     [`22-planner-${ft}`, h, at({ scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "trails" })],
     [`23-legend-${ft}`, h, { scenario: "Avalanche legend", hub: 0, whole: 1, fs }], [`24-map-${ft}`, h, at({ scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, whole: 1 })]);
 }
@@ -1596,7 +1596,7 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.
     [`r370-07-panel-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "alone" }],
     [`r370-08-list-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "household" }],
     [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, bus card", whole: 1, fs, selPanel: "line" }],
-    [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, merge card every tier", whole: 1, fs, selPanel: "household" }],
+    [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, building card, cannot pay", whole: 1, fs, selPanel: "household" }],
     [`r370-11-list-tall-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs, selPanel: "tall" }],
   );
 }

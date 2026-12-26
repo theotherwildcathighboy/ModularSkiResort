@@ -8,7 +8,7 @@
 //   * Number: our lodges keep LodgeNumberSystem's saved number. A row of any other own kind is numbered here by entity order among the rows
 //     of its area with the same item, while there are two or more (not saved: it may change after a load). Merged rows have none (they have names).
 //   * Order: the area's place in the snapshot (Not linked last), then own lodges, merged lodges, school, patrol, depot, shed, pump house; by
-//     entity inside a kind, merged ones by name (as the old mergedLodges fold).
+//     entity inside a kind, merged ones by name.
 //   * Writer: one TypeBegin name, every field on every row of every kind (the Gameface one-shape rule, PIPELINE). The entity
 //     writer is a delegate (UnityWriters.Write in the mod), so tests/BindingBatch runs the writer headless.
 // Pure on purpose (System, System.Collections.Generic, IJsonWriter): tests/BindingBatch links this file.

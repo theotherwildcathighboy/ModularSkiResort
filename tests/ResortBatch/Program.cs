@@ -56,6 +56,7 @@ namespace ResortBatch
             FrameCostTests.Run(Check);   // the cost lines' pure clauses, the snow-line grid over frames (GC-*, SL-STAGE, LOG-RG)
             SystemCostTests.Run(Check);   // the test bridge's perf systemCost phase rule (tools/testbridge/SystemCostRules.cs)
             SkiDayTests.Run(Check);
+            HotelWalkTests.Run(Check);   // the hotels within the walk of a road lodge (HW1-HW14)
             SkiDayTimingTests.Run(Check);
             DaylightTests.Run(Check);   // the sunset rule (DL-*)
             ResortDayTests.Run(Check);

@@ -342,11 +342,6 @@ function run(srcDir) {
   eq("T5.9 line1 cost", R.line1Variant("lodge", item({ cost: 40000 })), "cost");
   eq("T5.10 line1 cost zero", R.line1Variant("sign", item({ cost: 0 })), "cost");
   eq("T5.11 line1 name", R.line1Variant("station", item({})), "name");
-  eq("T5.12b merge gate (contract 39): merged / geometry / near", [[true, false, false], [true, true, false], [false, false, false], [false, false, true], [false, true, false], [false, true, true]].map(([m, g, n]) => R.mergeGate(m, g, n)),
-    ["open", "open", "noGeometry", "noGeometry", "far", "open"]);
-  eq("T5.12d a first merge starts with the cheapest allowed tier, on a tie the lower monthly cost",
-    [R.firstMergeTier([0, 1, 2], [900, 300, 600], [1, 9, 2]), R.firstMergeTier([0, 2], [900, 300, 600], [1, 9, 2]), R.firstMergeTier([0, 1, 2], [300, 300, 300], [5, 2, 2]), R.firstMergeTier([3], [], []), R.firstMergeTier([], [1], [1])], [1, 2, 1, 3, -1]);
-  eq("T5.12c merge afford (contract 53): mask 0b0011", [0, 1, 2, 3, -1, 31].map((t) => R.mergeAffordable(3, t)), [true, true, false, false, false, false]);
   // Every kind (a line of any lift type reads "about per km", and an unknown kind reads its cost).
   const full = item({ cost: 125000, costPerKm: 15000, price: 500, pricePerHa: 250 });
   eq("T5.14 line1 every kind", ["sign", "lodge", "school", "patrol", "station", "line", "run", undefined, "bogus"].map((k) => R.line1Variant(k, full)),
@@ -739,10 +734,10 @@ function run(srcDir) {
       [header.includes('onSelect={() => { close(); hubTriggers.launch("sign"); }}'), header.includes('tileTip({ id: "sign", item: sign }, t)'), header.includes("t(HUB_LOC.resortNew)"),
         text.includes('resortNew: ["SkiResort.Hub.RESORT_NEW", "New ski area"]')],
       [true, true, true, true]);
-    eq("T17.7c the Merge tile: a Lodges tool tile (ok panel, a sign exists or armed) that arms / disarms the overlay; arming ends the tool that runs; the status line has no merge toggle",
+    eq("T17.7c the tile Use as lodge: a Lodges tool tile (ok panel, a sign exists or armed) that arms / disarms the overlay; arming ends the tool that runs; the status line has no merge toggle",
       [strip.includes('if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;'),
         strip.includes("if (mergeOn) { hubTriggers.armMergeOverlay(false); return; }"), strip.includes("cancelEngaged(false);\n    hubTriggers.armMergeOverlay(true);"),
-        dock.includes('data-tool="merge"'), dock.includes("armMergeOverlay"), text.includes('merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Merge"]')],
+        dock.includes('data-tool="merge"'), dock.includes("armMergeOverlay"), text.includes('merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Use as lodge"]')],
       [true, true, true, false, false, true]);
   }
   eq("T14.9 BUILD_ITEMS covers every id once, table order = BUILD_ITEM_IDS", META.map((m) => m.id), BIND.BUILD_ITEM_IDS);
@@ -889,13 +884,13 @@ function run(srcDir) {
       [true, true, true, true]);
   }
   // T23.3 tier names vs building names (DECISIONS 621). A tier is a role ("Base lodge"). A building is ours ("Chalet"). Our own
-  // lodges (build tiles, parking rows) use LODGE_BUILDING. A view that can show a MERGED building (the tier picker, the best tier) uses
+  // lodges (build tiles, parking rows) use LODGE_BUILDING. A view that can show a MERGED building (the building card, the best tier) uses
   // LODGE_TIER. r30: the Buildings view lists both, so it uses both words, LODGE_TIER only in the merged fold. No tier word equals a building word.
   {
     const rd = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const uses = (src, name) => new RegExp("\\b" + name + "\\[").test(src);
     const own = ["buildTiles.tsx", "GuestsView.tsx", "StatusBlock.tsx"].map(rd);   // r25: the tile code moved to buildTiles.tsx
-    const merged = ["MergeCard.tsx", "AttractionView.tsx"].map(rd);
+    const merged = ["BuildingCard.tsx", "AttractionView.tsx"].map(rd);
     eq("T23.3 own-lodge views name buildings", own.map((s) => [uses(s, "LODGE_BUILDING"), uses(s, "LODGE_TIER")]),
       own.map(() => [true, false]));
     eq("T23.3 merged-capable views name tiers", merged.map((s) => [uses(s, "LODGE_TIER"), uses(s, "LODGE_BUILDING"), uses(s, "ASSET_NAME")]),
@@ -979,7 +974,7 @@ function run(srcDir) {
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs
+      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
     {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
@@ -1466,10 +1461,13 @@ function run(srcDir) {
     // page 2690: the first page (OverviewPage, OverviewReason, WorthALook, SeasonNet). It reads as sentences: each fault and hint says what it costs, and
     // of the 30 such sentences at most three stand on the page at once.
     // build 3645 -> 3960: the small card while a tool runs: its switch and what is wrong with the drawn trail or lift line (one line shows).
-    const HUB_TEXT_BUDGET = { page: 2690, overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
+    // overview 19790 -> 18974, card 816: the building card stands beside the game's panel, not in the Overview. The two budgets together are the
+    // overview's old one.
+    const HUB_TEXT_BUDGET = { page: 2690, overview: 18974, card: 816, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
     const VIEW_FILES = {
       page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
-      overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
+      overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
+      card: ["BuildingCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
@@ -1877,7 +1875,7 @@ function run(srcDir) {
     // 1.1 T6: the trail map's name chips sit at map positions and take their height from their text (line-height), like a tooltip.
     const NO_OWN_HEIGHT = new Set([
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
-      "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
+      "histSegNext", "infoHeader", "lodgeRow", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
@@ -3902,7 +3900,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 143, true]);
+      [true, 200, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4411,7 +4409,7 @@ function run(srcDir) {
       [BR.buildingFoldId(rows[0]), BR.buildingFoldId(b(s1, E(10, 2), K.Lodge, 0)), [...BR.byEntity([{ lodge: E(10) }, null, { lodge: E(11, 3) }], (r) => r.lodge).keys()],
         BR.byEntity(null, (r) => r.lodge).size],
       ["b10:1", "b10:2", ["10:1", "11:3"], 0]);
-    // the harness rows: one shape (BIND BuildingRow), C#'s order per area, own lodges join their seat rows, the merged rows mirror mergedLodges
+    // the harness rows: one shape (BIND BuildingRow), C#'s order per area, own lodges join their seat rows, the used city buildings are Merged rows
     const sc = harnessWin.SkiScenarios;
     const hb = sc["Ash Flat (runs, lifts, problems)"];
     const key = (e) => e.index + ":" + e.version;
@@ -4425,8 +4423,8 @@ function run(srcDir) {
     eq("TB.9 harness: each area's rows in C#'s order (lodges, merged by name, school, patrol, depot), the Not linked rows last, every own lodge with a seat row joins it",
       [signs.every((sg) => sorted(hb.buildings.filter((r) => key(r.sign) === sg))), signs[signs.length - 1],
         hb.buildings.filter((r) => r.kind === K.Lodge).every((r) => hb.lodgeSeats.some((x) => key(x.lodge) === key(r.building))),
-        hb.buildings.filter((r) => r.kind === K.Merged).map((r) => key(r.building)).sort(), hb.mergedLodges.map((r) => key(r.building)).sort()],
-      [true, "0:0", true, hb.mergedLodges.map((r) => key(r.building)).sort(), hb.mergedLodges.map((r) => key(r.building)).sort()]);
+        hb.buildings.filter((r) => r.kind === K.Merged).map((r) => key(r.building)).sort()],
+      [true, "0:0", true, ["431:1", "432:1", "433:1", "434:1"]]);
     eq("TB.10 harness: the r30 scenarios (an empty area, the Not linked view, no building at all) and every state word in Ash Flat or the big resort",
       [BR.buildingsOf(sc["Ash Flat (runs, lifts, problems), Resort 2 picked (no building)"].buildings, sc["Ash Flat (runs, lifts, problems), Resort 2 picked (no building)"].selectedResort).length,
         BR.buildingsOf(sc["Ash Flat (runs, lifts, problems), Not linked picked"].buildings, NUL).length, sc["Ash Flat (runs, lifts, problems), buildings none"].buildings.length,
@@ -4434,11 +4432,22 @@ function run(srcDir) {
       [0, 2, 0, ["closed", "destroyed", "full", "notCounted", "off", "open"]]);
     // source facts: no fact twice; the view is wired as the 4th tile
     const rd = (n) => read(path.join("hub", n));
-    const ov = rd("AttractionView.tsx"), gv = rd("GuestsView.tsx"), mf = rd("MergedFold.tsx"), panelSrc = rd("HubPanel.tsx"), tilesSrc = rd("ViewTiles.tsx");
-    eq("TB.11 no fact twice: Attraction draws no merged list (MergedFold keeps only the legend), Guests no per-lodge seat or car space row, the Buildings view both",
-      [/MergedFold\b/.test(ov.replace(/MergeLegend/g, "")), /export function MergedFold\b/.test(mf), /export function MergeLegend\b/.test(mf),
-        /LodgeParkingLines|<LodgeSeats\b|<SeatLine\b/.test(gv), /lodgeParking\$/.test(rd("BuildingsView.tsx")) && /<SeatLine /.test(rd("BuildingsView.tsx"))],
-      [false, false, true, false, true]);
+    const ov = rd("AttractionView.tsx"), gv = rd("GuestsView.tsx"), panelSrc = rd("HubPanel.tsx"), tilesSrc = rd("ViewTiles.tsx");
+    eq("TB.11 no fact twice: Guests no per-lodge seat or car space row, the Buildings view both",
+      [/LodgeParkingLines|<LodgeSeats\b|<SeatLine\b/.test(gv), /lodgeParking\$/.test(rd("BuildingsView.tsx")) && /<SeatLine /.test(rd("BuildingsView.tsx"))],
+      [false, true]);
+    // the building card: a line for every fact, a reason for every CARD_WHY, a title for every kind, and only the fields of the binding
+    const card = rd("BuildingCard.tsx"), names = (o) => Object.keys(o);
+    eq("TB.13 the building card draws every CARD_FACT (Restart in the Stop tooltip), every CARD_WHY, every kind, every slot",
+      [names(BIND.CARD_FACT).filter((n) => !card.includes("[CARD_FACT." + n + "]:")), names(BIND.CARD_WHY).filter((n) => !card.includes("CARD_WHY." + n)),
+        names(BIND.CARD_KIND).filter((n) => !card.includes("[CARD_KIND." + n + "]:")), names(BIND.CARD_SLOT).filter((n) => !card.includes("[CARD_SLOT." + n + ",")),
+        card.includes("l.fact === CARD_FACT.Restart")],
+      [["HotelNoWalk", "Restart"], [], ["None"], [], true]);
+    const cards = Object.values(sc).map((x) => x.buildingCard).filter(Boolean);
+    eq("TB.14 harness: one shape for every building card, its lines and the hotels",
+      [[...new Set(cards.map((c) => Object.keys(c).join(",")))], [...new Set(cards.flatMap((c) => c.lines.map((l) => Object.keys(l).join(","))))],
+        [...new Set(Object.values(sc).flatMap((x) => (x.hotels || []).map((r) => Object.keys(r).join(","))))]],
+      [["kind,building,area,action,payable,lines"], ["slot,fact,a,b,c"], ["sign,building,name,rented,rooms,people,skiing"]]);
     eq("TB.12 the Buildings view is mounted for its tile; the tile reads buildingsTileShown over the area's rows (Not linked: the count only; '–' before the first rows)",
       [panelSrc.includes('case "buildings": shownView = <BuildingsView />'),
         tilesSrc.includes("buildingsTileShown("), tilesSrc.includes("buildingsOf(")],

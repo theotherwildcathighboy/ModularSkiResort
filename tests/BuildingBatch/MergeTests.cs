@@ -94,14 +94,18 @@ namespace BuildingBatch
                   "MK19", "ReadFacts reads the placeholder lot and the industry properties (an office excepted)");
             var lot = new MergeRules.Facts { HasBuilding = true, Placeholder = true, IndustrialProperty = true, LotCells = 100 };
             MergeRules.Kind lotKind = MergeRules.Classify(lot, out MergeRules.Refusal lotWhy);
-            check(MergeRules.TintOf(lotKind, lotWhy, MergeRules.AllowedMask(lot.LotCells, lodges.Count), false) == MergeRules.OverlayTint.None, "MK20", "the overlay draws no placeholder lot (the r77 green candidates)");
+            check(MergeRules.TintOf(lotKind, lotWhy, false, false) == MergeRules.OverlayTint.None, "MK20", "the overlay draws no placeholder lot (the r77 green candidates)");
 
             // MS: size gates (aFrame 9, hut 4, mid 16, summit 16, grand 48).
             check(MergeRules.SmallestLot == 4, "MS1", "the smallest lot is the hut's 4 cells");
-            check(MergeRules.AllowedMask(4, 5) == 0b00010, "MS2", "2x2 (Valmerin small): hut only");
-            check(MergeRules.AllowedMask(9, 5) == 0b00011, "MS3", "3x3: hut and A-frame");
-            check(MergeRules.AllowedMask(25, 5) == 0b01111, "MS4", "5x5: up to Chalet and Summit");
-            check(MergeRules.AllowedMask(26 * 24, 5) == 0b11111, "MS5", "OldCastle01 26x24: every tier");
+            check(MergeRules.TierForLot(3) == -1 && MergeRules.TierForLot(4) == 1 && MergeRules.TierForLot(8) == 1, "MS2", "2x2 (Valmerin small): a hut; smaller: none");
+            check(MergeRules.TierForLot(9) == 0 && MergeRules.TierForLot(15) == 0, "MS3", "3x3: the A-frame");
+            check(MergeRules.TierForLot(16) == 2 && MergeRules.TierForLot(47) == 2, "MS4", "4x4 to 47 cells: the base lodge, never the Summit Lodge");
+            check(MergeRules.TierForLot(48) == 4 && MergeRules.TierForLot(26 * 24) == 4, "MS5", "OldCastle01 26x24: the Grand Lodge");
+            bool lotFits = true;
+            for (int cells = 0; cells <= 700; cells++)
+                lotFits &= MergeRules.TierForLot(cells) < 0 ? cells < MergeRules.SmallestLot : MergeRules.TierAllowed(MergeRules.TierForLot(cells), cells);
+            check(lotFits, "MS5b", "the size of a lot always fits that lot, and every lot from the smallest up has one");
             check(MergeRules.BestAllowed(4, 25, lodges) == 3 && MergeRules.BestAllowed(2, 9, lodges) == 0 &&
                   MergeRules.BestAllowed(0, 4, lodges) == 1 && MergeRules.BestAllowed(1, 3, lodges) == -1 && MergeRules.BestAllowed(2, 30, lodges) == 2,
                   "MS6", "a lot that shrank lowers the tier to the best one below that fits (Grand on 5x5 -> Summit; Chalet on 3x3 -> A-frame)");
@@ -121,8 +125,6 @@ namespace BuildingBatch
                   MergeRules.MonthlyFee(grand.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Park, 8500)) == 1500,
                   "MF4", "CityPark03 as a Grand lodge: 1,158,000 once, 1,500 a month");
             check(MergeRules.OwnCityUpkeep(MergeRules.Kind.Decor, 900) == 0, "MF5", "decor costs the city nothing of its own");
-            check(MergeRules.TierChangeCharge(1200000, 40000) == 1160000, "MF6", "a tier up charges the difference to what was paid");
-            check(MergeRules.TierChangeCharge(40000, 1200000) == 0, "MF7", "a tier down refunds nothing");
             check(MergeRules.MergeFee(40000, -5) == 40000 && MergeRules.MonthlyFee(3000, -1) == 3000, "MF8", "negative own costs read as 0");
 
             // MJ: carried jobs.
@@ -192,18 +194,17 @@ namespace BuildingBatch
             check(MergeRules.NextSerial(int.MaxValue) == int.MaxValue, "MD3", "the serial saturates");
 
             // MO: the hub-armed merge overlay (P2.6): tints from the merge card's own classification, and when it disarms / rebuilds.
-            int tiers = SkiCatalog.Lodges.Count;
-            MergeRules.OverlayTint TintFor(MergeRules.Facts f, bool merged)
+            MergeRules.OverlayTint TintFor(MergeRules.Facts f, bool merged, bool hotel = false)
             {
                 MergeRules.Kind k = MergeRules.Classify(f, out MergeRules.Refusal r);
-                return MergeRules.TintOf(k, r, MergeRules.AllowedMask(f.LotCells, tiers), merged);
+                return MergeRules.TintOf(k, r, merged, hotel);
             }
             check(TintFor(new MergeRules.Facts { HasBuilding = true, LotCells = 100 }, false) == MergeRules.OverlayTint.Allowed, "MO1",
                   "a decor building with a big lot is green");
             check(TintFor(new MergeRules.Facts { HasBuilding = true, Park = true, LotCells = MergeRules.SmallestLot }, false) == MergeRules.OverlayTint.Allowed, "MO2",
                   "a park exactly at the smallest tier's lot is green");
             check(TintFor(new MergeRules.Facts { HasBuilding = true, Park = true, LotCells = MergeRules.SmallestLot - 1 }, false) == MergeRules.OverlayTint.TooSmall, "MO3",
-                  "a park one cell under every tier is gray (AllowedMask 0)");
+                  "a park one cell under every tier is gray");
             check(TintFor(new MergeRules.Facts { HasBuilding = true, Signature = true, LotCells = 1 }, false) == MergeRules.OverlayTint.TooSmall, "MO4",
                   "a tiny signature is gray");
             check(TintFor(new MergeRules.Facts { HasBuilding = true, Spawnable = true, LotCells = 100 }, false) == MergeRules.OverlayTint.None &&
@@ -215,7 +216,12 @@ namespace BuildingBatch
                   TintFor(new MergeRules.Facts { HasBuilding = true, Spawnable = true, LotCells = 1 }, false) == MergeRules.OverlayTint.None, "MO6",
                   "a transient building, and a small growable (wrong kind before size), are not drawn");
             check(TintFor(new MergeRules.Facts { HasBuilding = true, LotCells = 100 }, true) == MergeRules.OverlayTint.None, "MO7",
-                  "an already merged building is not drawn (the fold lists it)");
+                  "an already merged building is not drawn (the Buildings view lists it)");
+            check(TintFor(new MergeRules.Facts { HasBuilding = true, Spawnable = true, LotCells = 100 }, false, true) == MergeRules.OverlayTint.Hotel &&
+                  TintFor(new MergeRules.Facts { HasBuilding = true, Signature = true, LotCells = 1 }, false, true) == MergeRules.OverlayTint.Hotel &&
+                  TintFor(new MergeRules.Facts { HasBuilding = true, Signature = true, LotCells = 100 }, false, true) == MergeRules.OverlayTint.Allowed &&
+                  TintFor(new MergeRules.Facts { HasBuilding = true, LotCells = 100 }, true, true) == MergeRules.OverlayTint.None, "MO7b",
+                  "a hotel of a ski area is blue, a zoned one too; one that can be a lodge is green; one that is a lodge is not drawn");
             check(MergeRules.NextArmed(false, 1, false, false, false, true) && !MergeRules.NextArmed(true, 0, false, false, false, true) &&
                   MergeRules.NextArmed(true, -1, false, false, false, true) && !MergeRules.NextArmed(false, -1, false, false, false, true), "MO8",
                   "the button arms and disarms; no event keeps the state");
@@ -233,11 +239,9 @@ namespace BuildingBatch
             check(!MergeRules.MoveRebuildDue(false, 1000), "MO18", "609: no move, no rebuild however long ago the last build was");
             check(!MergeRules.MoveRebuildDue(true, MergeRules.MoveRebuildFrames - 1) && MergeRules.MoveRebuildDue(true, MergeRules.MoveRebuildFrames),
                   "MO19", "609: a move rebuilds once MoveRebuildFrames have passed since the last build (a drag rebuilds twice a second at most)");
-            check(MergeRules.FirstMergeTooFar(false, true, false), "MO20", "617: a first merge out of reach of existing trails and lift stations is refused (too far)");
-            check(!MergeRules.FirstMergeTooFar(false, true, true) && !MergeRules.FirstMergeTooFar(true, true, false) && !MergeRules.FirstMergeTooFar(true, true, true),
-                  "MO21", "617: a near building merges, and a merged building changes its tier wherever it stands (the card's open gate)");
-            check(!MergeRules.FirstMergeTooFar(false, false, false) && !MergeRules.FirstMergeTooFar(true, false, false),
-                  "MO22", "617: no slopeside geometry at all (before the first recompute) is not a far refusal");
+            check(MergeRules.FirstMergeTooFar(true, false), "MO20", "617: a building out of reach of existing trails and lift stations is refused (too far)");
+            check(!MergeRules.FirstMergeTooFar(true, true), "MO21", "617: a near building is taken");
+            check(!MergeRules.FirstMergeTooFar(false, false), "MO22", "617: no slopeside geometry at all (before the first recompute) is not a far refusal");
             // MO16-MO17 (r31): a right click in the world disarms like Escape; a right drag (camera turn) and a press on a panel do not.
             check(MergeRules.RightClickDisarms(true, 0f) && MergeRules.RightClickDisarms(true, MergeRules.RightClickPixels) &&
                   !MergeRules.NextArmed(true, -1, MergeRules.RightClickDisarms(true, 3f), false, false, true), "MO16",

@@ -589,6 +589,10 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 200 (hotels and the building card): new binding `buildingCard` { kind, building, area, action, payable, lines }, always observed. Its lines are { slot, fact, a, b, c }. SkiMergeSystem.md, "Hub: the building card", has the rules.
+  New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
+  New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges` and `busCard`, the triggers
+  `mergeBuilding` and `unmergeBuilding`. The bus card could not show since depots take no guests. `ResortLive.hotel*` count every hotel of the area.
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

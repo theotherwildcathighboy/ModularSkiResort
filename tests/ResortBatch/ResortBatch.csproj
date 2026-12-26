@@ -139,6 +139,9 @@
   <!-- Ski days -->
   <ItemGroup>
     <Compile Include="SkiDayTests.cs" />
+    <!-- The hotels within the walk of a road lodge, HW1-HW14. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HotelWalkRules.cs" Link="HotelWalkRules.cs" />
+    <Compile Include="HotelWalkTests.cs" />
     <Compile Include="SkiDayTimingTests.cs" />
     <!-- 1.1 T342: the day ledger (pure: System + Unity.Mathematics). The resident half is in LiftBatch (needs SkiAbilityRules). -->
     <Compile Include="DaylightTests.cs" />

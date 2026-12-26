@@ -1,7 +1,7 @@
-// SkiMergeSystem - merge an existing building into a ski area as a lodge (see the MergeRules header).
-// The actions (merge, tier change, unmerge) come from the hub's merge card on the main thread. A merge charges the one-time fee at once
-// (MergeRules.MergeFee, never refunded). A first merge out of reach of every trail and lift station is refused "too far" whatever the trigger
-// of the area the building joins (MergeRules.FirstMergeTooFar over WouldCountSlopeside, the card's gate). It tags the building (SkiMergedLodge, a new serial). It adds an AttractivenessProvider only when the
+// SkiMergeSystem - a city building used as a lodge (see the MergeRules header; the code says merge).
+// The actions (use, stop) come from the building card on the main thread. Using charges the one-time fee at once (MergeRules.MergeFee, never
+// refunded); the lot gives the size (MergeRules.TierForLot). A building out of reach of every trail and lift station of the area it joins is
+// refused whatever the trigger (MergeRules.FirstMergeTooFar over WouldCountSlopeside). It tags the building (SkiMergedLodge, a new serial). It adds an AttractivenessProvider only when the
 // prefab has none (FlagAddedProvider: unmerge removes only that one). The building keeps its prefab, renters, jobs and own provider.
 // The monthly fee (MergeRules.MonthlyFee) accrues per elapsed frame while the building is counted and switched on (MergeRules.Billed).
 // It follows the SkiRunUpkeepSystem pattern: PlayerMoney.Subtract on the City entity, fractional carry, and the meter stops while paused.
@@ -32,17 +32,8 @@ namespace SkiResortMod.Systems
     {
         private const int ChargeIntervalFrames = 1024;
 
-        /// <summary>The outcome of an action, for the card (bindings.ts MergeOutcomeName) and the log.</summary>
-        internal enum Outcome : byte
-        {
-            None = 0,
-            Merged = 1,
-            TierChanged = 2,
-            Unmerged = 3,
-            Refused = 4,
-            NoMoney = 5,
-            TierTooBig = 6,
-        }
+        /// <summary>The outcome of an action, for the log and the bridge.</summary>
+        internal enum Outcome : byte { None, Merged, Unmerged, Refused, NoMoney }
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
@@ -70,10 +61,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>Debited this load (DUMP).</summary>
         internal long DebitedThisLoad { get; private set; }
-
-        /// <summary>The last action's outcome and building (the card shows it until another building is selected).</summary>
-        internal Outcome LastOutcome { get; private set; }
-        internal Entity LastOutcomeBuilding { get; private set; }
 
         protected override void OnCreate()
         {
@@ -110,8 +97,6 @@ namespace SkiResortMod.Systems
             DebitedThisLoad = 0;
             m_FeeLoggedRate = -1;
             m_FeeFramesSinceLine = 0.0;
-            LastOutcome = Outcome.None;
-            LastOutcomeBuilding = Entity.Null;
             if (m_Armed)
                 SkiLog.Armed("Merge", $"Merge: ARMED - {m_MergedQuery.CalculateEntityCount()} merged building(s); monthly fee billed every " +
                              $"{ChargeIntervalFrames} sim frames by elapsed frames while counted and switched on; duplicate serials untagged (later entity)");
@@ -208,26 +193,20 @@ namespace SkiResortMod.Systems
             return MergeRules.MonthlyFee(SkiCatalog.Lodges[tier].Upkeep, MergeRules.OwnCityUpkeep(kind, prefabUpkeep));
         }
 
-        /// <summary>What a merge (or a tier change) to <paramref name="tier"/> charges now.</summary>
+        /// <summary>What using <paramref name="building"/> as a lodge of <paramref name="tier"/> charges at once.</summary>
         internal int ChargeFor(Entity building, int tier)
         {
-            if (tier < 0 || tier >= SkiCatalog.Lodges.Count)
-                return 0;
-            int fee = MergeRules.MergeFee(SkiCatalog.Lodges[tier].BuildCost, OwnConstructionCost(EntityManager, building));
-            return EntityManager.TryGetComponent(building, out SkiMergedLodge tag) ? MergeRules.TierChangeCharge(fee, tag.m_FeePaid) : fee;
+            return tier < 0 || tier >= SkiCatalog.Lodges.Count ? 0 : MergeRules.MergeFee(SkiCatalog.Lodges[tier].BuildCost, OwnConstructionCost(EntityManager, building));
         }
 
         // Actions (main thread: the hub's triggers)
 
-        /// <summary>Merge <paramref name="building"/> as <paramref name="tier"/>, or change a merged building's tier. Charges at once.</summary>
-        internal Outcome Merge(Entity building, int tier)
+        /// <summary>Use <paramref name="building"/> as a lodge, in the size its lot gives (MergeRules.TierForLot). Charges at once.</summary>
+        internal Outcome Merge(Entity building)
         {
-            Outcome outcome = MergeCore(building, tier, out string detail);
-            LastOutcome = outcome;
-            LastOutcomeBuilding = building;
-            Mod.Log.Info($"Merge [{(outcome == Outcome.Merged || outcome == Outcome.TierChanged ? "merge" : "refused")}] building {SkiLog.Ent(building)} " +
-                         $"tier {TierName(tier)}: {outcome}{detail}");
-            if (outcome == Outcome.Merged || outcome == Outcome.TierChanged)
+            Outcome outcome = MergeCore(building, out string detail);
+            Mod.Log.Info($"Merge [{(outcome == Outcome.Merged ? "merge" : "refused")}] building {SkiLog.Ent(building)}: {outcome}{detail}");
+            if (outcome == Outcome.Merged)
             {
                 m_Attractiveness.RequestMergedRecompute();
                 m_Overlay.OnMerged();   // the merge overlay disarms after a merge (MergeRules.NextArmed)
@@ -235,8 +214,13 @@ namespace SkiResortMod.Systems
             return outcome;
         }
 
-        private Outcome MergeCore(Entity building, int tier, out string detail)
+        private Outcome MergeCore(Entity building, out string detail)
         {
+            if (EntityManager.HasComponent<SkiMergedLodge>(building))
+            {
+                detail = " (used as a lodge already)";
+                return Outcome.None;
+            }
             detail = string.Empty;
             MergeRules.Facts facts = ReadFacts(EntityManager, m_PrefabCatalog, building, forTag: false);
             MergeRules.Kind kind = MergeRules.Classify(facts, out MergeRules.Refusal refusal);
@@ -245,39 +229,27 @@ namespace SkiResortMod.Systems
                 detail = $" ({refusal})";
                 return Outcome.Refused;
             }
-            // 617: a trigger that skips the card (bridge, dev) meets the card's far gate too (MergeRules.FirstMergeTooFar over WouldCountSlopeside)
+            // 617: a trigger that skips the card (bridge, dev) meets the card's rule too
             bool geometry = m_Attractiveness.TryGetSlopesideBounds(out _, out _);
             Entity area = Entity.Null;
             bool near = geometry && EntityManager.TryGetComponent(building, out Game.Objects.Transform transform) &&
                         m_Attractiveness.WouldCountSlopeside(transform.m_Position.xz, out area);
-            if (MergeRules.FirstMergeTooFar(EntityManager.HasComponent<SkiMergedLodge>(building), geometry, near))
+            if (MergeRules.FirstMergeTooFar(geometry, near))
             {
                 detail = $" (too far: more than {SkiDayRules.SlopesideMaxM:F0} m from every trail and lift station of the area it joins, sign {SkiLog.Ent(area)})";
                 return Outcome.Refused;
             }
-            if (tier < 0 || tier >= SkiCatalog.Lodges.Count || !MergeRules.TierAllowed(tier, facts.LotCells))
+            int tier = MergeRules.TierForLot(facts.LotCells);
+            if (tier < 0)
             {
-                detail = $" (lot {facts.LotCells} cells, needs {MergeRules.MinCells(tier)})";
-                return Outcome.TierTooBig;
+                detail = $" (lot {facts.LotCells} cells)";
+                return Outcome.Refused;
             }
-            bool tagged = EntityManager.TryGetComponent(building, out SkiMergedLodge tag);
-            if (tagged && tag.m_Tier == tier)
-                return Outcome.None;
-            int fee = MergeRules.MergeFee(SkiCatalog.Lodges[tier].BuildCost, OwnConstructionCost(EntityManager, building));
-            int charge = tagged ? MergeRules.TierChangeCharge(fee, tag.m_FeePaid) : fee;
-            if (charge > 0 && !TryPay(charge))
+            int fee = ChargeFor(building, tier);
+            if (fee > 0 && !TryPay(fee))
             {
-                detail = $" (needs {charge})";
+                detail = $" (needs {fee})";
                 return Outcome.NoMoney;
-            }
-            if (tagged)
-            {
-                tag.m_Tier = (byte)tier;
-                tag.m_Flags = (byte)(tag.m_Flags & ~SkiMergedLodge.FlagTierLowered);
-                tag.m_FeePaid = math.max(tag.m_FeePaid, fee);
-                EntityManager.SetComponentData(building, tag);
-                detail = $", charged {charge} (paid so far {tag.m_FeePaid})";
-                return Outcome.TierChanged;
             }
             EnsureSerials();
             m_HighestSerial = MergeRules.NextSerial(m_HighestSerial);
@@ -290,7 +262,7 @@ namespace SkiResortMod.Systems
             EntityManager.AddComponentData(building, new SkiMergedLodge((byte)tier, flags, fee, m_HighestSerial));
             EntityManager.AddComponentData(building, new SkiMergedVanillaAttraction());
             SkiRulesStampSystem.StampMerged(EntityManager, building);   // the rules level of the merge
-            detail = $" as {kind}, charged {fee}, serial {m_HighestSerial}{((flags & SkiMergedLodge.FlagAddedProvider) != 0 ? ", provider added" : string.Empty)}";
+            detail = $" as {TierName(tier)} ({kind}), charged {fee}, serial {m_HighestSerial}{((flags & SkiMergedLodge.FlagAddedProvider) != 0 ? ", provider added" : string.Empty)}";
             return Outcome.Merged;
         }
 
@@ -300,8 +272,6 @@ namespace SkiResortMod.Systems
             if (!EntityManager.Exists(building) || !EntityManager.TryGetComponent(building, out SkiMergedLodge tag))
                 return Outcome.None;
             Strip(building, tag);
-            LastOutcome = Outcome.Unmerged;
-            LastOutcomeBuilding = building;
             m_Overlay.RequestRebuild();   // the building may be an overlay candidate again
             Mod.Log.Info($"Merge [unmerge] building {SkiLog.Ent(building)} tier {TierName(tag.m_Tier)} serial {tag.m_Serial} (fee paid {tag.m_FeePaid}, no refund)");
             m_Attractiveness.RequestMergedRecompute();

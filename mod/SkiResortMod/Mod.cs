@@ -580,16 +580,17 @@ namespace SkiResortMod
             // the lists. ONE registration only: an UpdateAt as well would run it twice a frame (UpdateSystem.cs:158-176).
             updateSystem.UpdateBefore<SkiRunOutlineSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
-            // Ski Resort hub. All six run at UIUpdate (every frame, paused included, UIUpdateSystem.cs:17-20). The ORDER of these lines is
+            // Ski Resort hub. All seven run at UIUpdate (every frame, paused included, UIUpdateSystem.cs:17-20). The ORDER of these lines is
             // load-bearing (plain UpdateAt runs in add order, UpdateSystem.cs:158-161). Sign names come first, then trail names.
             // SkiRunBindTriggerSystem and TrailSystem queue them, and NameSystem.SetCustomName needs EndFrameBarrier (re-allowed at
-            // SystemOrder.cs:62). Then come the catalog, the stats and the hub, in that order. The hub's OnCreate runs here.
+            // SystemOrder.cs:62). Then come the catalog, the stats, the base areas, the hotels and the hub, in that order. The hub's OnCreate runs here.
             // userInterface.bindings exists by then (GameManager.cs:593, :618).
             updateSystem.UpdateAt<SkiSignNameSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<TrailNameSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiRunCatalogSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiResortStatsSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiBaseAreaSystem>(SystemUpdatePhase.UIUpdate);   // the base areas; before the hub, whose trail map reads them
+            updateSystem.UpdateAt<SkiHotelSystem>(SystemUpdatePhase.UIUpdate);      // the hotels within the walk of a road lodge; a job while somebody looks
             updateSystem.UpdateAt<SkiResortHubUISystem>(SystemUpdatePhase.UIUpdate);
             // the trail map's relief texture (two Burst jobs, an upload when they are done). After the hub, so a box the hub asks for
             // this frame is scheduled this frame; NOT load-bearing (the hub reads the URL one frame late at most). Its own system so the

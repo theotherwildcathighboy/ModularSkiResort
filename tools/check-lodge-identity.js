@@ -22,6 +22,7 @@ const REVIEWED = {
     'SkiResortHubUISystem.Buildings.cs': [2, 'buildings rows (r30): merged buildings are skipped before the lookup (SkiMergedLodge) and come from the merged rows; staff card: a merged building carries no jobs of the area (its own WorkProvider is never touched)'],
     'SkiAreaRingOverlaySystem.cs': [1, 'parking ring while placing: the object tool places our own lodge prefabs; a merged building has no parking row'],
     'SkiBaseAreaSystem.cs': [1, 'base areas: a merged building has no catalog row and joins as BaseMemberKind.Hotel (IsMergedLodge); it links to a base, makes none and adds no score'],
+    'SkiHotelSystem.cs': [1, 'hotels on foot: the walk starts at our own road lodges; a merged building is no guest destination, and a merged hotel is read from the merged views'],
     'SkiGuestCounterSystem.cs': [1, 'guests: a merged building is not a guest destination in v1'],
     'SkiHazardSystem.MapSlide.cs': [1, 'ground of a ski area for the map avalanches: the sets of our own prefabs, and the merged buildings join one by one from SkiMergedLodge'],
     'SkiLiftTicketSystem.cs': [1, 'lodge spend: not a guest destination in v1'],

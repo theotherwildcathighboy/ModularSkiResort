@@ -11,7 +11,7 @@ All three are standalone buildings. The hub places them like any other building:
 nearest **Welcome Sign** within the ski area radius (**5 km** by default, measured in a straight line, not along roads). Placing one
 does not leave the game's Happiness view open. A view you opened yourself stays open. Costs and numbers: [Buildings](/reference/buildings/).
 
-<Shot src="buildings-tab.jpg" label="The Buildings view: every resort building and its state, with a merged hotel unfolded. Below: the Lodges family, five lodge tiles and Merge." />
+<Shot src="buildings-tab.jpg" label="The Buildings view: every resort building and its state, with a used city building unfolded. Below: the Lodges family, five lodge tiles and Use as lodge." />
 
 ## Lodges
 
@@ -27,7 +27,7 @@ Guest entry point and skier room source. No lodge: attraction score **0**.
 | <Icon name="lodge-summit" alt="Swanky Summit Lodge icon" /> **Swanky Summit Lodge** | Mountain restaurant | Luxury restaurant on the mountain. High summer appeal when a lift or a lift-served trail reaches it. Raises the ticket tolerance to **80**. |
 | <Icon name="lodge-grand" alt="Swanky Grand Lodge icon" /> **Swanky Grand Lodge** | Flagship lodge | Flagship base lodge. Most skier room. Raises the ticket tolerance to **80**. Needs a road or a cat track. |
 
-- **Tier:** the lodge's role for the score. The hub shows your own lodges by building (*A-frame*, *Chalet 2*) and merged buildings by tier.
+- **Tier:** the lodge's role for the score. The hub shows your own lodges by building (*A-frame*, *Chalet 2*) and used city buildings by tier.
 - **Build limit:** none.
 - **Stacking:** the best lodge sets the **lodge base**. Other lodges add smaller extras, capped at **24** points.
 - **Seats:** Mountain Hut **55**, A-Frame Day Lodge **100**, Swanky Summit Lodge **135**, Chalet Lodge **200**, Swanky Grand Lodge **300**. Town visitors and skiers on their lunch break share them.
@@ -38,33 +38,39 @@ Guest entry point and skier room source. No lodge: attraction score **0**.
 
 ## Base Areas
 
-Lodges, lift stations, the Welcome Sign and merged buildings of one ski area that stand within **250 m** of each other form a **base area**.
+Lodges, lift stations, the Welcome Sign and used city buildings of one ski area that stand within **250 m** of each other form a **base area**.
 
 - **Outline:** **125 m** around each of them. While the hub is open, the base areas of the ski area show on the ground with their names. The [trail map](/guides/trail-map/) shows the names too.
 - **Names:** *Main base*, *Summit* (at the top of the highest lift) and *Mid-mountain* (**50 m** or more above the main base, no lift starts there). The others are named by direction from the main base (*North base*). A second one of the same name gets a number. A single base station without a lodge has no name.
 - **Connected inside a base area:** a cat track that enters the outline reaches every lodge in it. Skiers walk to lunch between a lift station and a lodge up to **350 m** apart. A Mountain Hut or Swanky Summit Lodge counts as reached by a lift with its top station there.
 - **Not part of one:** the Ski Bus Depot, the Ski School, patrol buildings, grooming sheds and pump houses.
 
-## Merged Buildings
+## Hotels on Foot
 
-A park, landmark, signature or decor building of the city can be merged into the nearest ski area as a lodge tier,
-without being rebuilt.
+A hotel belongs to a ski area by itself when its guests can walk to one of the area's road lodges.
 
-- **Merge:** the **Merge** tile in the hub's **Lodges** family. Buildings within **800 m** of a ski area's trails or lift
-  stations are outlined: **green** when a lodge tier fits the lot, **gray** when the lot is too small. Select one (outlined
-  or not) to open the **merge card**, pick a tier and click **Merge**. The card shows while the hub is open, and always for a
-  merged building. A tier the city cannot pay for shows its fee in the warning color. **Merge** stays off for it.
-- **Keeps its own use.** A park stays a park, a signature building keeps its renters. The tier adds its lodge score,
-  skier room, staff and attraction. It is not a ski-day destination: guests still need a lodge of your own.
-- **Lot size:** smallest lots: Warming hut **4** cells, Day lodge **9**, Base lodge and Mountain restaurant **16**,
-  Flagship lodge **48**.
-- **Not mergeable:** growables, city services other than parks, company and industrial buildings, and the mod's own buildings.
+- **The walk:** at most **900 m** along roads and paths, not in a straight line. A hotel near two ski areas belongs to the one with the shorter walk.
+- **Cost:** none. The hotel pays for itself, and there is no switch.
+- **What it brings:** its guests can walk to the slopes, so they need no car space and no bus.
+- **Finding them:** the **Hotels** line in the hub's [Buildings](/guides/hub-panel/#buildings) view lists them with their taken rooms. Select one, and the card beside the game's panel shows the walk, the rooms, and how many of its guests are at the ski area now.
+
+## City Buildings as Lodges
+
+A park, landmark, signature or decor building of the city can work as a lodge of the nearest ski area, without being rebuilt.
+
+- **Switch it on:** the tile **Use as lodge** in the hub's **Lodges** family outlines the buildings within **800 m** of a ski area's trails or lift
+  stations: **green** when it can be a lodge, **gray** when the lot is too small. Hotels of the ski area are **blue**. Select a green one. The card
+  beside the game's panel shows what it adds and what it costs. Click **Use as lodge**.
+- **Keeps its own use.** A park stays a park, a signature building keeps its renters. It adds the score, skier room, staff and attraction of
+  a lodge of its size. No guest arrives there: guests still need a lodge of your own.
+- **The lot decides the size:** Warming hut from **4** cells, Day lodge from **9**, Base lodge from **16**, Flagship lodge from **48**.
+- **Not possible:** zoned buildings, city services other than parks, company and industrial buildings, and the mod's own buildings.
 - **Distance:** it counts while within **800 m** of the area's trails or lift stations, and pays its monthly fee only then.
-- **Fees:** a one-time merge fee (the tier's build cost less what the building cost) and a monthly fee (the tier's upkeep
-  less a park's own upkeep). A tier change charges the difference. Unmerging keeps the building and refunds nothing.
+- **Price:** once, the build cost of that lodge less what the building cost, and a monthly fee, the upkeep of that lodge less a park's own upkeep.
+- **Stop:** the card's **Stop** button takes a second click. The building stays, and you get no money back.
 - **Tourism:** the building's attraction combines its own with the ski area's (square root of the sum of squares). Only the
   ski area's part counts toward its share of city tourism.
-- **Finding them:** the hub's [Buildings](/guides/hub-panel/#buildings) view lists them with their tier and state. Select a merged building to change its tier or unmerge it.
+- **Merged in an older version:** the building keeps its size, its price and its fee. Its size cannot be changed any more.
 
 ## Guest Requirements
 

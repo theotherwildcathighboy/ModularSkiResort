@@ -198,7 +198,7 @@ const PANEL_BINDINGS = new Set([
  * component's subscriptions with the panel closed.
  */
 const ALWAYS_MOUNTED_FILES = new Set([
-  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BusCard.tsx", "hub/StaffCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
+  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BuildingCard.tsx", "hub/StaffCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
 ]);
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([
@@ -248,6 +248,11 @@ const ENUM_PAIRS = [
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
   ["BUILDING_KIND", "Systems/BuildingRowRules.cs", "BuildingKind"],  // contract 95 (r30 buildings)
   ["BUILDING_STATE", "Systems/BuildingRowRules.cs", "BuildingState"],  // contract 95
+  ["CARD_KIND", "Systems/ResortCardRules.cs", "CardKind"],
+  ["CARD_SLOT", "Systems/ResortCardRules.cs", "CardSlot"],
+  ["CARD_ACTION", "Systems/ResortCardRules.cs", "CardAction"],
+  ["CARD_FACT", "Systems/ResortCardRules.cs", "CardFact"],
+  ["CARD_WHY", "Systems/ResortCardRules.cs", "CardWhy"],
 ];
 /** Rule R19: components the game can render as a placeholder argument (a renderString and a propsAreEqual: LocText carries
  * LocalizedString's, src/hub/parts.tsx) */

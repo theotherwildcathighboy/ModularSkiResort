@@ -164,6 +164,20 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The attraction of a ski area now and with one more lodge of <paramref name="tier"/> away from the summits: the ladder over its
+        /// active lodges, as every "if fixed" number of the hub. False: no result yet.</summary>
+        internal bool TryPreviewLodge(Entity sign, int tier, out int now, out int then)
+        {
+            now = then = 0;
+            if (!m_Cur.TryGetSlot(sign, out AreaSlot slot) || tier < 0 || tier >= SkiCatalog.Lodges.Count)
+                return false;
+            var lodges = new List<SkiResortScore.LodgeInput>(slot.Lodges);   // one card, twice a second
+            now = HubRules.AttractionWithLadder(slot.Result, lodges);
+            lodges.Add(new SkiResortScore.LodgeInput { LodgeIndex = tier });
+            then = HubRules.AttractionWithLadder(slot.Result, lodges);
+            return true;
+        }
+
         /// <summary>A merged building of the last walk (SkiBaseAreaSystem: a hotel in a base).</summary>
         internal bool IsMergedLodge(Entity building) => m_MergedTier.ContainsKey(building);
 
@@ -185,20 +199,14 @@ namespace SkiResortMod.Systems
                 for (int p = 0; p < slot.MergedPending.Count; p++)
                 {
                     MergedCandidate c = slot.MergedPending[p];
-                    MergeRules.State state;
-                    if (c.Destroyed)
-                        state = MergeRules.State.Destroyed;
-                    else if (!Slopeside(c.Lodge, slot))
-                        state = MergeRules.State.TooFar;
-                    else if (!c.Active)
+                    MergeRules.State state = MergeRules.StateOf(true, true, c.Destroyed, !c.Active, true, c.Destroyed || Slopeside(c.Lodge, slot));
+                    if (state == MergeRules.State.Inactive)
                     {
-                        state = MergeRules.State.Inactive;
                         slot.Inactive.Add(c.Lodge);
                         slot.InactiveLodges.Add(new SkiResortScore.LodgeInput { LodgeIndex = c.Def.Index });
                     }
-                    else
+                    else if (state == MergeRules.State.Counted)
                     {
-                        state = MergeRules.State.Counted;
                         slot.Active.Add(c.Lodge);
                         slot.ActiveInfo.Add(new LodgeInfo
                         {
