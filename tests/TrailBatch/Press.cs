@@ -99,7 +99,7 @@ namespace TrailBatch
             int write = src.IndexOf("WriteRoad(e, drawn", StringComparison.Ordinal), pay = src.IndexOf("TryPay(charge", StringComparison.Ordinal);
             Check(write > 0 && src.IndexOf("CanPay(CityMoney, charge)", StringComparison.Ordinal) < write && pay > write &&
                   src.IndexOf("RefuseRoad(e, why, line, source);", StringComparison.Ordinal) < pay, G, "a road that cannot be graded is not paid");
-            Check(src.Contains("Take(e, true)") && src.Contains("step.Felled.Add(FelledOf(tree))") && src.Contains("PushUndo(step)") && earth.Contains("WriteRoad("), G,
+            Check(src.Contains("Take(e, true)") && src.Contains("KeepOwnTrees(e, step.Felled)") && src.Contains("PushUndo(step)") && earth.Contains("WriteRoad("), G,
                   "one undo step with the snow, the trees and the ground");
         }
     }
