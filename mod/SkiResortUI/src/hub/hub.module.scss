@@ -5467,19 +5467,19 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
 }
 
-// In a trail's card the choice stands at the card's own edge
-.loadCard {
-  padding-left: 10rem;
-  padding-right: 10rem;
-  padding-bottom: 5rem;
-}
-
 .mornOptions {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding-left: calc(24rem * var(--fontScale) + 16rem);
   padding-right: 8rem;
+}
+
+// In a trail's card the choice stands at the card's own edge (after .mornOptions: it takes the place of its indent)
+.loadCard {
+  padding-left: 10rem;
+  padding-right: 10rem;
+  padding-bottom: 5rem;
 }
 
 .mornOption {

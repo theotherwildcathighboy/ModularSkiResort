@@ -102,6 +102,7 @@ const CUT_DECIDED = {
   buildStatusLine: "the build footer's one status line; every tile is hovered in turn and the fullest line is reported",
   quickLineText: "the picked run's name above its feature rows, a name the player chose (whole in the run row's tooltip)",
   dockFact: "r25: a dock option row's value (a cost, a fact, the picked trail's name the player chose) in the fixed-height dock; the tile's tooltip has the whole fact",
+  loadLinkName: "a trail link in the row for several large avalanches, a name the player chose; the click opens the trail's card with the whole name",
   pagerLabel: "the pager's next-page button shows the fixed name of the part that page starts in, one line in the pinned pager row (fixed height, pager math)",
 };
 
