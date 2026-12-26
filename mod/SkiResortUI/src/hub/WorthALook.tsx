@@ -205,7 +205,7 @@ export function HintRow({ r, c, area }: { r: LookRow; c: LookContext; area: Para
 }
 
 /** `hut`: a patrol hut can be placed now. */
-export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArray<{ m: AvalancheMorning; area: ResortRow }>; hut: boolean; loads: { own: readonly SnowLoad[]; many: number; away: ReadonlyArray<{ l: SnowLoad; n: number; area: ResortRow }> } }
+export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArray<{ m: AvalancheMorning; area: ResortRow }>; hut: boolean; loads: { own: readonly SnowLoad[]; many: readonly SnowLoad[]; away: ReadonlyArray<{ l: SnowLoad; n: number; area: ResortRow }> } }
 
 /** The heading with the link to the News page. `hidden`: hints that are put aside, null = there is no list, so without news no heading. */
 export function LookHead({ hidden, t }: { hidden: number | null; t: Translate }): JSX.Element | null {
@@ -239,10 +239,10 @@ export function WorthALook({ rows, morning, c }: { rows: { faults: readonly Look
       <LookHead hidden={hidden.length} t={t} />
       {morning.own && <MorningRow m={morning.own} hut={morning.hut} t={t} />}
       {morning.away.map((x) => <MorningAway key={`${x.area.sign.index}`} m={x.m} area={x.area} t={t} />)}
-      {morning.loads.many > 0 && <LoadsRow n={morning.loads.many} t={t} />}
+      {morning.loads.many.length > 0 && <LoadsRow of={morning.loads.many} t={t} />}
       {morning.loads.own.map((l) => <LoadRow key={`l${l.trail.index}`} l={l} t={t} />)}
       {morning.loads.away.map((x) => <MorningAway key={`l${x.area.sign.index}`} m={null} head={x.n > 1 ? <LocText entry={HUB_FMT.loadMany} args={{ N: numArg(x.n, Unit.Integer) }} /> : <LocText entry={HUB_FMT.loadTitle} args={{ TRAIL: x.l.name }} />} area={x.area} t={t} />)}
-      {top.length === 0 && !morning.own && morning.away.length + morning.loads.many + morning.loads.own.length + morning.loads.away.length === 0 && (
+      {top.length === 0 && !morning.own && morning.away.length + morning.loads.many.length + morning.loads.own.length + morning.loads.away.length === 0 && (
         <div className={styles.lookNone}>
           <Glyph src="Media/Glyphs/Checkmark.svg" className={styles.lookNoneGlyph} />
           <div>{t(HUB_LOC.problemNone)}</div>

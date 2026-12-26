@@ -14,7 +14,7 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, SNOW_NOW, WORLD_PICK_KIND, buildings$, city$, convert$, entityId, hubTriggers, isNullEntity, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, SNOW_NOW, buildings$, city$, convert$, entityId, hubTriggers, isNullEntity, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
@@ -25,7 +25,7 @@ import {
   statusWord, todayAvailable, todaySummer, trailListOrder, trailsNightClosed, trailsOpenNow, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
-import { applyWorldPick, historyBack$, historyToday$, problemsOpen$, view$ } from "./hubState";
+import { historyBack$, historyToday$, openTrail, problemsOpen$, view$ } from "./hubState";
 import { Mountain } from "./Mountain";
 import { mountainOn, mountainStorm } from "./mountainRules";
 import { OverviewReason } from "./OverviewReason";
@@ -290,8 +290,7 @@ function toLooseTrail(p: ProblemRow): void {
   const entity = next ? next.entity : p.subject;
   if (isNullEntity(entity)) return;
   looseAt = entityId(entity);
-  applyWorldPick({ seq: 0, kind: WORLD_PICK_KIND.Trail, entity, top: NULL_ENTITY });
-  hubTriggers.focusRun(entity);
+  openTrail(entity);
 }
 
 export function runClick(click: ProblemClick, p: ProblemRow): void {

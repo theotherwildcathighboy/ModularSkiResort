@@ -187,6 +187,12 @@ export function applyWorldPick(pick: WorldPick): void {
   });
 }
 
+/** A trail named in another view: its card in the Trails view, and the camera flies to it. */
+export function openTrail(trail: Entity): void {
+  applyWorldPick({ seq: 0, kind: WORLD_PICK_KIND.Trail, entity: trail, top: NULL_ENTITY });
+  hubTriggers.focusRun(trail);
+}
+
 /** Open flag used only while C# is absent */
 const localOpen$ = bindLocalValue<boolean>(false);
 

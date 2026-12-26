@@ -1431,7 +1431,10 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   LOAD.push([`load-01-ask-${tag}`, h, at("")], [`load-02-ordered-${tag}`, h, at(", ordered")], [`load-03-whole-${tag}`, h, at("", { whole: 1 })],
     [`load-04-card-${tag}`, h, { scenario: "Edit, trail with a snow load", clickRun: "Trail 2", fs }], [`load-05-many-${tag}`, h, at(" on three trails")],
     [`load-06-bare-${tag}`, h, at(", no patrol")], [`load-07-bare-many-${tag}`, h, at(", no patrol, three trails")], [`load-08-names-${tag}`, h, at("", { hover: "Buildings: 5" })],
-    [`load-09-card-bare-${tag}`, h, { scenario: "Edit, trail with a snow load, no patrol", clickRun: "Trail 2", hover: "Snow load", fs }]);
+    [`load-09-card-bare-${tag}`, h, { scenario: "Edit, trail with a snow load, no patrol", clickRun: "Trail 2", hover: "Snow load", fs }],
+    [`load-10-card-asks-${tag}`, h, { scenario: "Edit, trail with a snow load, asks", clickRun: "Trail 2", fs }], [`load-11-card-names-${tag}`, h, { scenario: "Edit, trail with a snow load, asks", clickRun: "Trail 2", hover: "Buildings: 5", fs }],
+    [`load-12-card-ordered-${tag}`, h, { scenario: "Edit, trail with a snow load, ordered", clickRun: "Trail 2", fs }], [`load-13-card-lift-${tag}`, h, { scenario: "Edit, trail with a snow load, asks, one lift", clickRun: "Trail 2", fs }],
+    [`load-14-five-${tag}`, h, at(" on five trails")]);
 }
 
 // The avalanche cannon: its tile, its dock, its rows, its card. `--list=cannon`.
