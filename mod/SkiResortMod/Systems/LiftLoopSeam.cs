@@ -276,6 +276,13 @@ namespace SkiResortMod.Systems
         public double AheadM(bool lower, int chair, double clock) =>
             (lower ? LowerTurn : UpperTurn).SeamS - PlaceOf(lower ? Lower : Upper, chair, clock);
 
+        /// <summary>The way since the seam, m: once around the loop at most.</summary>
+        public double SinceM(bool lower, int chair, double clock)
+        {
+            LiftLoopCache.Loop loop = lower ? Lower : Upper;
+            return MidSeamRules.Wrap(PlaceOf(loop, chair, clock) - (lower ? LowerTurn : UpperTurn).SeamS, loop.m_Length);
+        }
+
         /// <summary>The cabins' places along the whole gondola, the lower loop's and then the upper one's: up the lower line, up and down the upper
         /// one, down the lower one.</summary>
         public void JoinedPlaces(double lowerClock, double upperClock, List<double> into)

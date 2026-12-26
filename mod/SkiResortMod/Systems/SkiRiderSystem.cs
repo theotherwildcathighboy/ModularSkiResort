@@ -1110,6 +1110,7 @@ namespace SkiResortMod.Systems
         {
             EntityManager em = EntityManager;
             uint now = m_Simulation.frameIndex;
+            DropMissedSeams();
             bool synced = false;   // the first Transform read waits for the Transform writers (SkiWaitProbe.ProximityWaitMs)
             for (int l = 0; l < m_Loops.Count; l++)
             {
@@ -1329,7 +1330,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && !r.Through && RideDownRules.OffAtBase(r.Down, comingDown, r.BoardedAt, now, rideFrames))
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && !r.Through && RideDownRules.OffAtBase(r.Down, comingDown, r.BoardedAt, now, rideFrames) && !ComesOverSeam(r))
                     m_Scratch.Add(r);
             if (m_Scratch.Count == 0)
                 return;

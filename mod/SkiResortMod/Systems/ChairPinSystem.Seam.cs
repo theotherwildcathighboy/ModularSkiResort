@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class ChairPinSystem
     {
-        private const double SeamAheadM = 60.0;  // a guest decides this far before the seam at most
+        private const double SeamAheadM = 60.0;  // a guest decides this far before the seam at most, and is past the boarding point this far behind it
 
         private sealed class Seam
         {
@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
 
         private List<Seam> m_Seams = new List<Seam>(2), m_OldSeams = new List<Seam>(2);
         private readonly List<(int Lower, int Upper)> m_CrossedCabins = new List<(int, int)>();
+        private readonly List<(MidStationRules.Pair<Entity> Pair, float3 At)> m_PairOrder = new List<(MidStationRules.Pair<Entity>, float3)>();
         private readonly List<string> m_SeamWhy = new List<string>();   // per pair without a seam: why
         private bool m_SeamsFresh;          // the pairs of a load start in step
         private bool m_SeamsOff;            // the test bridge's switch, until the next load
@@ -66,9 +67,17 @@ namespace SkiResortMod.Systems
             m_SeamWhy.Clear();
             MidStationSystem mid = Mid;
             m_SeamRevision = mid != null ? mid.Revision : -1;
+            m_PairOrder.Clear();
             for (int i = 0; mid != null && i < mid.Pairs.Count; i++)
             {
-                string why = MakeSeam(mid, mid.Pairs[i]);
+                LiftLoopCache.Loop lower = LoopAt(mid.Pairs[i].Top, true);
+                bool stands = mid.TryGetStation(lower != null ? lower.m_BaseStation : mid.Pairs[i].Top, out MidStationRules.Station<Entity> at);
+                m_PairOrder.Add((mid.Pairs[i], stands ? at.At.Position : float3.zero));
+            }
+            m_PairOrder.Sort((a, b) => MidSeamRules.Order(a.At.y, a.At.x, a.At.z, b.At.y, b.At.x, b.At.z));
+            for (int i = 0; i < m_PairOrder.Count; i++)
+            {
+                string why = MakeSeam(mid, m_PairOrder[i].Pair);
                 if (why != null)
                     m_SeamWhy.Add(why);
             }
@@ -259,9 +268,37 @@ namespace SkiResortMod.Systems
                     continue;
                 if (seam.Loops.State != SeamState.Open || seam.Loops.Part)
                     return false;
-                int c = (up ? seam.Loops.Lower : seam.Loops.Upper).m_Chairs.IndexOf(cabin);
-                double ahead = c < 0 ? -1.0 : seam.Loops.AheadM(up, c, m_LastMoveTimeS);
-                return ahead > 0.0 && ahead < SeamAheadM;
+                return Ahead(seam, up, cabin);
+            }
+            return false;
+        }
+
+        private bool Ahead(Seam seam, bool lower, Entity cabin)
+        {
+            LiftLoopCache.Loop loop = lower ? seam.Loops.Lower : seam.Loops.Upper;
+            int c = loop.m_Chairs.IndexOf(cabin);
+            double ahead = c < 0 ? -1.0 : seam.Loops.AheadM(lower, c, ClockOf(loop, m_LastMoveTimeS));
+            return ahead > 0.0 && ahead < SeamAheadM;
+        }
+
+        /// <summary>The cabin is still on its way to an open seam. It stays so while the seam waits to close: no cabin is caught between.</summary>
+        internal bool SeamStillAhead(Entity cabin)
+        {
+            for (int i = 0; i < m_Seams.Count; i++)
+                if (m_Seams[i].Loops.State == SeamState.Open && (Ahead(m_Seams[i], true, cabin) || Ahead(m_Seams[i], false, cabin)))
+                    return true;
+            return false;
+        }
+
+        /// <summary>This cabin of an upper lift came over the seam and is not past the base station yet, however long it stood there.</summary>
+        internal bool SeamJustBehind(Entity cabin)
+        {
+            for (int i = 0; i < m_Seams.Count; i++)
+            {
+                LiftLoopCache.Loop upper = m_Seams[i].Loops.Upper;
+                int c = upper.m_Chairs.IndexOf(cabin);
+                if (c >= 0)
+                    return m_Seams[i].Loops.SinceM(false, c, ClockOf(upper, m_LastMoveTimeS)) < SeamAheadM;
             }
             return false;
         }

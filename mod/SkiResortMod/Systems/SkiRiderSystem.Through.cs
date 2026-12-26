@@ -65,11 +65,41 @@ namespace SkiResortMod.Systems
             r.Leg = LegCounted;
         }
 
+        /// <summary>The guests whose cabin has no open seam ahead any more get off at the next station, whatever happened to the seam. Before each
+        /// Proximity pass.</summary>
+        private void DropMissedSeams()
+        {
+            foreach (Rider r in m_Riders.Values)
+                if (r.Through && !m_ChairPin.SeamStillAhead(r.Vehicle))
+                {
+                    r.Through = false;
+                    m_ThroughLeft++;
+                }
+        }
+
+        /// <summary>The guest rode over the seam and its cabin still comes closer to the upper base station: no ride ends there. A long stop on this
+        /// way looks like a full ride to RideDownRules.OffAtBase.</summary>
+        private bool ComesOverSeam(Rider r) => r.Leg == LegSecond && !r.Down && m_ChairPin.SeamJustBehind(r.Vehicle);
+
         /// <summary>One cabin of the lower lift and one of the upper lift trade places at the seam of a mid station: those who ride on trade
-        /// cabins. ChairPinSystem calls it in the frame in which the cabins move.</summary>
+        /// cabins. ChairPinSystem calls it in the frame in which the cabins move. Never throws: an error here stops the guests, not the lifts.</summary>
         internal void CrossSeam(Entity lowerCabin, Entity upperCabin, Entity lowerBase, Entity upperBase)
         {
-            if (!m_InGame || m_Disabled || LoadOf(lowerCabin) + LoadOf(upperCabin) == 0)
+            if (!m_InGame || m_Disabled)
+                return;
+            try
+            {
+                Cross(lowerCabin, upperCabin, lowerBase, upperBase);
+            }
+            catch (Exception e)
+            {
+                StopCustody(e);
+            }
+        }
+
+        private void Cross(Entity lowerCabin, Entity upperCabin, Entity lowerBase, Entity upperBase)
+        {
+            if (LoadOf(lowerCabin) + LoadOf(upperCabin) == 0)
                 return;
             if (!m_VehicleLoop.TryGetValue(lowerCabin, out int lowerLoop) || !m_VehicleLoop.TryGetValue(upperCabin, out int upperLoop) ||
                 m_Loops[lowerLoop].Base != lowerBase || m_Loops[upperLoop].Base != upperBase)
@@ -147,7 +177,10 @@ namespace SkiResortMod.Systems
                 }
             }
             if (up > 0)
+            {
                 SkiResortDaySystem.Current?.NoteRodeOn(upperBase, up);
+                SkiSeasonReportSystem.Current?.NoteRodeOn(upperBase, up);
+            }
         }
 
         private int SeatOf(in RideLoop loop, Rider r, int seats)
@@ -158,15 +191,25 @@ namespace SkiResortMod.Systems
                                                known ? SkiCatalog.Lifts[loop.TypeIndex].SeatTopM : 0f, known ? SkiCatalog.Lifts[loop.TypeIndex].SeatZM : 0f);
         }
 
-        /// <summary>The cabins of this mid station turn again: nobody stays seated there. The guests get off as at any station.</summary>
+        /// <summary>The cabins of this mid station turn again: nobody stays seated there. The guests get off as at any station.
+        /// Never throws.</summary>
         internal void SeamClosed(Entity lowerBase, Entity upperBase)
         {
-            foreach (Rider r in m_Riders.Values)
-                if (r.Through && (r.Host == lowerBase || r.Host == upperBase))
-                {
-                    r.Through = false;
-                    m_ThroughLeft++;
-                }
+            if (m_Disabled)
+                return;
+            try
+            {
+                foreach (Rider r in m_Riders.Values)
+                    if (r.Through && (r.Host == lowerBase || r.Host == upperBase))
+                    {
+                        r.Through = false;
+                        m_ThroughLeft++;
+                    }
+            }
+            catch (Exception e)
+            {
+                StopCustody(e);
+            }
         }
 
         /// <summary>The rope speed of this lift, m/s. At a mid station it is a little beside its type's.</summary>

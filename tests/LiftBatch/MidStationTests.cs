@@ -182,6 +182,8 @@ namespace LiftBatch
             Has("ChairPinSystem.cs", "gate = SeamGate(loop, gate);", "a lift stops with a cabin between the stations");
             Before("ChairPinSystem.cs", "SeamStep(", "RunMovePass(", "a cabin crosses a frame before or after its guests");
             Before("MidStationSystem.cs", "SetRideThrough();", "SetSummer(", "every pair of an old save looks like a new one");
+            Has("SkiRiderSystem.cs", "&& !ComesOverSeam(r))", "a long stop behind the seam puts the guests off at the base");
+            Before("SkiRiderSystem.cs", "DropMissedSeams();", "bool synced = false;", "a guest whose seam is gone rides around for ever");
             Has("SkiSetting.cs", "RideThrough = 21", "the key of the saved choice changed");
         }
 
@@ -219,6 +221,9 @@ namespace LiftBatch
                   !MidSeamRules.Speeds(5.5, 45.0, double.PositiveInfinity, out _, out _), "seam", "no pitch or no speed runs in step");
             Report.Add($"seam: two loops meet within {worst:E1} s");
 
+            // three gondolas in a row: the lowest pair first, whatever the order in which a load finds them
+            Check(MidSeamRules.Order(500f, 9f, 9f, 700f, 0f, 0f) < 0 && MidSeamRules.Order(700f, 0f, 0f, 500f, 9f, 9f) > 0 && MidSeamRules.Order(500f, 1f, 9f, 500f, 2f, 0f) < 0 &&
+                  MidSeamRules.Order(500f, 1f, 3f, 500f, 1f, 2f) > 0 && MidSeamRules.Order(5f, 1f, 2f, 5f, 1f, 2f) == 0, "seam", "the order of two mid stations");
             // Clear against a count of the cabins, and LastPast against a search
             var rng = new System.Random(8);
             for (int k = 0; k < 4000; k++)

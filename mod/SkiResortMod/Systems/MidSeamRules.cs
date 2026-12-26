@@ -43,6 +43,11 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The order in which the mid stations of a chain get their seam, by the place of the lower lift's base station: the lowest first. A lift
+        /// between two of them runs through one, so the order must not change with a load.</summary>
+        public static int Order(float ay, float ax, float az, float by, float bx, float bz) =>
+            ay != by ? ay.CompareTo(by) : ax != bx ? ax.CompareTo(bx) : az.CompareTo(bz);
+
         private static double Frac(double x) => x - Math.Floor(x);
 
         /// <summary><paramref name="s"/> in [0, length).</summary>

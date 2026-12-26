@@ -130,21 +130,26 @@ its way down. In the same frame a cabin of the upper loop jumps the other way ro
 - **Stops.** Two lifts that stop together (no power below) stop in one frame, keep the seam and start in one frame. When one has to stop alone,
   it runs on for a few seconds until the turn is clear, the seam closes, and then it stops. A station that is gone closes the seam at once.
 - **A build** keeps every cabin and the state when nothing moved both loops. Else the cabins turn first and get in step again.
-- **Three gondolas in a row.** A loop has room for one seam. The pair that comes first gets it.
+- **Three gondolas in a row.** A loop has room for one seam. The pair with the lowest lower base station gets it (`MidSeamRules.Order`), so a load changes nothing.
 
 **Order in a frame.** The hold poll, `SeamStep`, the move pass. `SeamStep` swaps the guests (`CrossSeam`) and the number plates in the same
 frame in which the cabins jump.
 
 **Guests.** A guest decides at the station, where it would change: 14 m before the station's origin. The seam is 16 m in front of it. One who goes on is
 marked `Through` and changes the cabin at the seam: same seat, or a free one when somebody has it. Everybody else gets off as at any station, and
-the line boards the free seats. A seam that closes takes the mark away, and the guest gets off in the next pass. After a load a guest in a
+the line boards the free seats. A seam that closes takes the mark away, and the guest gets off in the next pass. So does each pass that finds no open seam ahead of the cabin
+(`DropMissedSeams`). A cabin that stood for long just behind the seam keeps its guests past the upper base (`ComesOverSeam`). After a load a guest in a
 cabin gets off at the next station, as in any lift.
 
-**What counts.** One boarding is one ride, counted at the lift where the guest got on. The second lift adds only its height. The fare is paid at the
+**What counts.** One boarding is one ride, counted at the lift where the guest got on. The second lift adds its height, and it counts in what that lift carried
+(`SkiDayLift.Carried`, a lift's `SkiSeasonMonth.m_Rides`): "busiest lift" and "months without a rider" read that. The fare is paid at the
 lodge on arrival, not at a lift, so nobody pays twice.
 
 **Saves.** `SkiSetting.RideThrough` = 0 on the lower base station: the cabins turn. The first pass after a load writes it for a pair without a summer choice.
 That pair is from a save from before mid stations. A pair that forms in play clears it. So two gondolas that stood together before look as they did, until one of
 the two stations is built again.
+
+**Errors.** `CrossSeam` and `SeamClosed` run inside the mover's pass. They never throw: an error stops the guests (`StopCustody`), not the lifts.
+RideBatch tests the guests' side.
 
 The test bridge's op `midseam` reads all this. Its `off` makes the cabins turn until the next load.

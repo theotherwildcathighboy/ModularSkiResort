@@ -291,6 +291,8 @@ namespace MoverBench
                         foreach ((int i, int k) in m_Pairs)
                         {
                             Crossed++;
+                            if (m_Seam.AheadM(true, i, t) > 0.0 || m_Seam.SinceM(false, k, t) > limit + 0.05)
+                                s_Check(false, "bench/B-10", $"a cabin that crossed is {m_Seam.SinceM(false, k, t):F2} m behind the seam, the other one {m_Seam.AheadM(true, i, t):F2} m before it");
                             (m_LowerEye[i], m_UpperEye[k]) = (m_UpperEye[k], m_LowerEye[i]);
                         }
                     }

@@ -368,10 +368,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>SkiRiderSystem.CrossSeam: <paramref name="count"/> riders went on with the upper lift of a mid station without getting off. Their
-        /// ride was counted where they boarded, so this adds the height of the upper lift only.</summary>
+        /// ride was counted where they boarded, so this adds the height of the upper lift, and to what that lift carried.</summary>
         internal void NoteRodeOn(Entity upperBase, int count)
         {
-            if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0 || !m_BaseRise.TryGetValue(upperBase, out float riseM))
+            if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0)
                 return;
             long t0 = Stopwatch.GetTimestamp();
             m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
@@ -380,7 +380,9 @@ namespace SkiResortMod.Systems
                 EnsureDay();
                 if (!m_StationSign.TryGetValue(upperBase, out Entity sign) || !m_Areas.TryGetValue(sign, out SkiDayArea area))
                     return;
-                area.NoteRideVertical(count, riseM);
+                area.NoteRodeOn(KeyOf(upperBase), count);
+                if (m_BaseRise.TryGetValue(upperBase, out float riseM))
+                    area.NoteRideVertical(count, riseM);
                 Revision++;
             }
             catch (Exception e)
