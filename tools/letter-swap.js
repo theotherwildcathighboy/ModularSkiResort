@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 // Puts newly imported mesh letters behind objects that exist already (all rights reserved, see LICENSE).
 //   node tools/letter-swap.js --spec <swaps.json> --data <ImportedData> [--only <object,...>] [--write --backup <folder>]     default: dry run
-// The Editor makes a new mesh prefab for each import. It lacks what we added to the old one by hand. For each row of the spec
-// (object, from, to) this tool copies BaseProperties, ColorProperties, EmissiveProperties and the bones from the old mesh prefabs
-// to the new ones, keeps the tower's lower bound at the ground, and points the object at the new mesh. The object keeps name, type and id.
-// "move" of a row: [[old x, y, z], [new x, y, z]] pairs, the sub-objects (lights) that sit elsewhere on the new mesh.
-// It stops, and writes nothing, when: a sub-object to move is not there once, a mesh is missing or imported twice, a triangle count differs from the manifest of the
-// export, bones have other names or places, the top moved more than 2 mm ("top" of the row: the step in m that is wanted), the level list is wrong, or the game runs. Exit 0 / 1.
+// The Editor makes a new mesh prefab for each import, without what we added to the old one by hand. For each row (object, from, to) this tool copies
+// colors, light and bones from the old mesh to the new one, keeps a tower's lower bound at the ground, and points the object at the new mesh.
+// The object keeps name, type and id. The ROW FIELDS stand below. Any doubt stops it with nothing written. Exit 0 / 1.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +13,13 @@ const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : pr
 const has = (n) => process.argv.includes(n);
 const die = (m) => { console.error('FAIL letter-swap: ' + m); process.exit(1); };
 const LIB = 'c030ee3ff256df91';
+// ROW FIELDS
+//   move         [[old x, y, z], [new x, y, z]] pairs: the sub-objects (lights) that sit elsewhere on the new mesh
+//   top          the wanted step of the highest point in m; without it the top may move 2 mm
+//   extra_level  true: the new mesh has one far level more; it gets the parts of the last old level
+//   why          for the reader
+// "with" beside the rows: imported meshes that no object shows. Those with bones get an identity root.
+// It stops when a mesh is missing or imported twice, or when triangles, levels, bones, surfaces or a sub-object to move do not match.
 const ALL_LEVELS = ['', '_LOD1', '_LOD2'];
 
 const data = arg('--data');
@@ -44,42 +48,7 @@ const manifests = new Map();
   }
 })(imports);
 
-// ---- text of a prefab with type names in place of the type numbers --------------------------------------------------------------
-function open(file) {
-  const raw = fs.readFileSync(file, 'utf8');
-  if (raw.charCodeAt(0) === 0xfeff) die(file + ' has a BOM');
-  const names = {};
-  for (const m of raw.matchAll(/"\$type": "(\d+)\|([^"]+)"/g)) names[m[1]] = m[2];
-  const text = raw.replace(/\r\n/g, '\n').replace(/"\$type": (?:"\d+\|([^"]+)"|(\d+))/g, (m, full, n) => {
-    if (!full && !names[n]) die(`${file}: type ${n} is not declared`);
-    return `"$type": "@${full || names[n]}"`;
-  });
-  return { file, text, crlf: raw.includes('\r\n') };
-}
-function close(p) {
-  const types = new Map();
-  let id = 0;
-  const text = p.text.replace(/"\$id": \d+/g, () => `"$id": ${id++}`).replace(/"\$type": "@([^"]+)"/g, (m, name) => {
-    if (types.has(name)) return `"$type": ${types.get(name)}`;
-    types.set(name, types.size);
-    return `"$type": "${types.get(name)}|${name}"`;
-  });
-  if (/\$iref/.test(text)) die(p.file + ' has inner references, the ids may not be numbered again');
-  return p.crlf ? text.replace(/\n/g, '\r\n') : text;
-}
-const HEAD = /("components": \{\n[^\n]*\n[^\n]*\n\s+"\$rlength": )(\d+)(,\n\s+"\$rcontent": \[)\n?([\s\S]*?)\n?(        \]\n    \},\n    "m_GeometryAsset")/;
-function components(p) {
-  const m = p.text.match(HEAD);
-  if (!m) die(p.file + ': no component list');
-  const list = m[4].trim() ? m[4].split(/,\n(?=            \{\n)/) : [];
-  if (list.length !== Number(m[2])) die(`${p.file}: ${list.length} components, $rlength ${m[2]}`);
-  const map = new Map();
-  for (const c of list) map.set(c.match(/"\$type": "@Game\.Prefabs\.(\w+), Game"/)[1], c);
-  return map;
-}
-const setComponents = (p, map) => { p.text = p.text.replace(HEAD, (_m, a, _n, b, _c, z) => `${a}${map.size}${b}\n${[...map.values()].join(',\n')}\n${z}`); };
-const num = (t, re, what) => { const m = t.match(re); if (!m) die('no ' + what); return Number(m[1]); };
-const bound = (p, side, axis) => num(p.text, new RegExp(`"m_Bounds": \\{[\\s\\S]*?"${side}": \\{[\\s\\S]*?"${axis}": (-?[\\d.eE+-]+)`), 'bounds in ' + p.file);
+const { open, close, components, setComponents, num, bound } = require('./prefab-text')(die);
 const bones = (c) => [...c.matchAll(/"name": "([^"]+)",\n\s+"position": \{\n[^\n]*\n\s+(-?[\d.eE+-]+),\n\s+(-?[\d.eE+-]+),\n\s+(-?[\d.eE+-]+)/g)]
   .map((m) => ({ name: m[1], at: m.slice(2, 5).map(Number) }));
 
@@ -113,23 +82,25 @@ function moveSubObjects(text, moves, name) {
 }
 
 const out = new Map();
-const rows = JSON.parse(fs.readFileSync(specFile, 'utf8')).swaps.filter((r) => !only || only.includes(r.object));
+const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
+const rows = spec.swaps.filter((r) => !only || only.includes(r.object));
 if (!rows.length) die('no row to do');
 for (const r of rows) {
   if (!manifests.has(r.to)) die(`${r.to}: no manifest under ${imports}`);
   const man = JSON.parse(fs.readFileSync(manifests.get(r.to), 'utf8'));
-  const LEVELS = levelsOf(r.from);
-  if (levelsOf(r.to).join() !== LEVELS.join()) die(`${r.to}: levels ${levelsOf(r.to).join(' ') || 'none'}, the old mesh has ${LEVELS.join(' ')}`);
-  const oldMesh = LEVELS.map((l) => mesh(r.from, l)), newMesh = LEVELS.map((l) => mesh(r.to, l));
-  const notes = [];
+  const notes = [], old = levelsOf(r.from), LEVELS = r.extra_level ? levelsOf(r.to) : old;
+  if (levelsOf(r.to).join() !== LEVELS.join() || LEVELS.slice(0, old.length).join() !== old.join() || (r.extra_level && LEVELS.length !== old.length + 1)) die(`${r.to}: levels ${levelsOf(r.to).join(' ') || 'none'}, the old mesh has ${old.join(' ')}`);
+  if (r.extra_level) notes.push(`one more far level, ${LEVELS[LEVELS.length - 1]}`);
+  const oldMesh = LEVELS.map((l) => old.includes(l) ? l : old[old.length - 1]).map((l) => mesh(r.from, l)), newMesh = LEVELS.map((l) => mesh(r.to, l));
   LEVELS.forEach((l, k) => {
     const a = open(oldMesh[k].file), b = open(newMesh[k].file), ca = components(a), cb = components(b);
     const want = man.tris[k] !== undefined ? man.tris[k] : man.tris['LOD' + k];
     const got = num(b.text, /"m_IndexCount": (\d+)/, 'index count') / 3;
     const ma = num(a.text, /"m_MeshCount": (\d+)/, 'mesh count'), mb = num(b.text, /"m_MeshCount": (\d+)/, 'mesh count');
     if (ma !== mb) die(`${r.to}${l}: ${mb} surfaces, the old mesh has ${ma}`);
-    // the count in the prefab includes the window panes, the manifest's does not
-    if (mb === 1 ? got !== want : got <= want || got > want * 1.05 + 300) die(`${r.to}${l}: ${got} triangles, the export has ${want}`);
+    // the count in the prefab includes the window panes (two triangles each, far levels join some), the manifest's does not
+    const panes = man.window_kit ? 2 * man.window_kit.panes : 0;
+    if (mb === 1 ? got !== want : got <= want || got - want > Math.max(want * 0.05 + 300, panes)) die(`${r.to}${l}: ${got} triangles, the export has ${want}`);
     if (mb > 1 && k === 0) notes.push(`${got - want} pane triangles`);
     const P = 'ProceduralAnimationProperties';
     if (ca.has(P) !== cb.has(P)) die(`${r.to}${l}: bones in only one of the two meshes`);
@@ -168,6 +139,19 @@ for (const r of rows) {
     notes.push(`${r.move.length} sub-objects moved`);
   }
   console.log(`${r.object}: ${r.from} -> ${r.to}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
+}
+
+// a mesh with bones that no object shows still needs an identity root (gate BONEROOT of check-lift-align.js)
+for (const name of spec.with || []) {
+  if (!levelsOf(name).length) die(`${name}: not in the library`);
+  for (const l of levelsOf(name)) {
+    const { file } = mesh(name, l), was = fs.readFileSync(file, 'utf8');
+    if (!was.includes('Game.Prefabs.ProceduralAnimationProperties')) continue;
+    const N = '-?[0-9.]+(?:[eE][-+]?[0-9]+)?', T = '\\{\\s*"\\$type": (?:"[^"]*"|\\d+),\\s*';
+    const re = new RegExp(`("name": "Root",\\s*"position": ${T}${N},\\s*${N},\\s*${N}\\s*\\},\\s*"rotation": ${T})${N}(,\\s*)${N}(,\\s*)${N}(,\\s*)${N}(\\s*\\},\\s*"scale": ${T})${N}(,\\s*)${N}(,\\s*)${N}`, 'g');
+    if ((was.match(re) || []).length !== 1) die(`${name}${l}: no single root bone`);
+    out.set(file, was.replace(re, '$010$020$030$041$051$061$071'));
+  }
 }
 
 let changed = 0;

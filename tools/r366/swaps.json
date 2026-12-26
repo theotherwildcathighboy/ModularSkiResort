@@ -20,6 +20,7 @@
     { "object": "SkiLiftTowerFG16BreakA", "from": "SkiLiftTowerFG16BreakA", "to": "SkiLiftTowerFG16BreakB" },
     { "object": "SkiLiftTowerFG20BreakA", "from": "SkiLiftTowerFG20BreakA", "to": "SkiLiftTowerFG20BreakB" },
     { "object": "SkiLiftChair4", "from": "SkiLiftChair6O", "to": "SkiLiftChair6S" },
-    { "object": "SkiAFrameDayLodge", "from": "SkiLodgeAFrameCommercialHighK", "to": "SkiLodgeAFrameCommercialHighL" }
+    { "object": "SkiAFrameDayLodge", "from": "SkiLodgeAFrameCommercialHighK", "to": "SkiLodgeAFrameCommercialHighL", "top": 0.62,
+      "why": "two clay flue pots stand on the chimney, 0.62 m over its cap; chimney and roof keep their height" }
   ]
 }

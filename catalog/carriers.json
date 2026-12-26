@@ -13,7 +13,7 @@
            "seats": 4, "seat_pitch_m": 0.60, "bench_m": 2.40, "hang_m": 3.300, "grip_top_above_rope_m": 0.220,
            "lane_x_m": 2.6, "axle_m": 8.0, "spacing_m": 30.0, "mast_r_m": 0.50,
            "lift_type": "detachable", "speed_mps": 5.0, "seat_top_m": 0.400, "seat_z_m": 0.073,
-           "split": {"body_mesh": "SkiLiftChairDQ4N", "grip_mesh": "SkiLiftChairDQ4GripO", "grip_origin_z_m": 2.7645,
+           "split": {"body_mesh": "SkiLiftChairDQ4R", "grip_mesh": "SkiLiftChairDQ4GripO", "grip_origin_z_m": 2.7645,
                      "grip_rope_m": [0.0, 0.3155, 0.0], "grip_pin_m": [-0.2459, 0.058, 0.0], "body_pin_m": [-0.2459, 2.8225, 0.0],
                      "pin_pitch_max_deg": 45, "pin_fore_aft_max_deg": 3, "assembly_roll_max_deg": 8}},
     "gd8": {"object_prefab": "SkiGondolaCabin8", "mesh_base": "SkiGondolaCabin8", "line_prefab": "<line lens>",

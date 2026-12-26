@@ -1,0 +1,6 @@
+{
+  "doc": "The chair whose blank model is in the library already: no import, only the link in the object prefab. The mod draws the number plates on it.",
+  "swaps": [
+    { "object": "SkiLiftChairDQ4", "from": "SkiLiftChairDQ4N", "to": "SkiLiftChairDQ4R" }
+  ]
+}

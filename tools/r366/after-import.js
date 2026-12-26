@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * After the import of the new looks, with the game closed: swap, then color, then surfaces (all rights reserved, see LICENSE).
- *   node tools/r366/after-import.js [--with gondola,pump,riser,tram] [--lists 1,2,3]          rehearsal on a copy, changes nothing in the library
+ *   node tools/r366/after-import.js [--with gondola,pump,riser,tram] [--lists ready,1,2,3]    rehearsal on a copy, changes nothing in the library
  *   ... --write                                    the same rehearsal, then the library. Backups go to --back <folder> (default: under CS2-mods-aside)
  * The copy holds the prefabs, surfaces and names of the library, not its textures. Each write must change as many files as in the rehearsal,
  * and a second look must find nothing left to change. The run stops at the first difference and prints what it wrote until then.
@@ -23,7 +23,7 @@ const back = path.resolve(arg("--back") || path.join(os.homedir(), "Documents", 
 const imports = path.resolve(arg("--imports") || path.join(repo, "assets", "import"));
 const write = process.argv.includes("--write");
 const on = switches.parse(arg("--with"));
-const picked = (arg("--lists") || "1,2,3").split(",");
+const picked = (arg("--lists") || "ready,1,2,3").split(",");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "r366-after-"));
 const wrote = [];
 
@@ -54,9 +54,9 @@ function run(what, tool, args, count) {
 }
 
 if (!fs.existsSync(path.join(data, LIB))) stop(`no ${LIB} in ${data}`);
-for (const n of picked) if (!["1", "2", "3"].includes(n)) stop(`--lists ${n}: not 1, 2 or 3`);
+for (const n of picked) if (!["ready", "1", "2", "3"].includes(n)) stop(`--lists ${n}: not ready, 1, 2 or 3`);
 const read = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, f), "utf8"));
-const lists = [["1", "swaps.json", ""], ["2", "swaps-detach.json", "-detach"], ["3", "swaps-next.json", "-next"]].filter(([n]) => picked.includes(n)).map(([n, spec, tail]) => {
+const lists = [["ready", "swaps-ready.json", "-ready"], ["1", "swaps.json", ""], ["2", "swaps-detach.json", "-detach"], ["3", "swaps-next.json", "-next"]].filter(([n]) => picked.includes(n)).map(([n, spec, tail]) => {
     const s = read(spec), only = switches.objects(s, on);
     return { n, spec, tail, only, to: s.swaps.filter((r) => only.includes(r.object)).map((r) => r.to) };
 });
@@ -69,7 +69,7 @@ for (const l of lists) console.log(`list ${l.n}: ${l.only.length} objects`);
 console.log(`surfaces: ${shares.shares.map((s) => s.surface).join(", ") || "none"}`);
 for (const s of shares.shares)
     if (!fs.readdirSync(path.join(data, LIB)).some((f) => f.startsWith(s.surface + "_") && /^[0-9a-f]{32}\.Surface$/.test(f.slice(s.surface.length + 1)))) stop(`${s.surface} has no surface in the library: it was not imported`);
-if (write) for (const b of ["", "-detach", "-next", "-color", "-surfaces"]) if (fs.existsSync(back + b)) stop(`${back + b} is there already: move it away or give another --back`);
+if (write) for (const b of ["", "-ready", "-detach", "-next", "-color", "-surfaces"]) if (fs.existsSync(back + b)) stop(`${back + b} is there already: move it away or give another --back`);
 
 // one pass over a library: returns the number of changed files of each step
 function pass(where, backup, expect) {

@@ -35,7 +35,7 @@
     "SkiLiftChair6GripP": {"family":"SkiLiftChair6Grip","letter":"P","since":"2026-12-14T17:42:39Z","prefabs":["SkiLiftChair4Grip"],"ppm":{"_all":633.99},"normal_sha1":"6a0b0bee5311bedb2a536e0f6d81f096e22e0143","plate_required":true},
     "SkiLiftChair6O": {"family":"SkiLiftChair6","letter":"O","since":"2026-12-14T20:42:50Z","prefabs":["SkiLiftChair4"],"ppm":{"_all":121.18},"normal_sha1":"3da96d74f0f389041b8c0c3ccb1f7e086e527254","plate_required":true},
     "SkiLiftChairDQ4GripO": {"family":"SkiLiftChairDQ4Grip","letter":"O","since":"2026-12-14T17:42:39Z","prefabs":["SkiLiftChairDQ4Grip"],"ppm":{"_all":296.44},"normal_sha1":"0e231475b8f1fc9af251db00a98242bc7a8cd613","plate_required":true},
-    "SkiLiftChairDQ4N": {"family":"SkiLiftChairDQ4","letter":"N","since":"2026-12-14T20:42:50Z","prefabs":["SkiLiftChairDQ4"],"ppm":{"_all":72.76},"normal_sha1":"4201046c6a1693271f9b45dc7cb1966b0cc001cf","plate_required":true},
+    "SkiLiftChairDQ4R": {"family":"SkiLiftChairDQ4","letter":"R","since":"2026-12-14T17:42:39Z","prefabs":["SkiLiftChairDQ4"],"ppm":{"_all":72.76},"normal_sha1":"d8a7c823fb6f2e0525d0f0489e0b17c557c9689f","plate_required":true},
     "SkiLiftTopStationU": {"family":"SkiLiftTopStation","letter":"U","since":"2026-12-14T17:42:39Z","prefabs":["SkiTopStationBuilding"],"atlas_px":2048,"normal_sha1":"c266033fff9df5a04eca7746888f1416c6ab24a4"},
     "SkiLiftTowerDQ10P": {"family":"SkiLiftTowerDQ10","letter":"P","since":"2026-12-14T17:42:39Z","prefabs":["SkiLiftTowerDQPlaceholder"],"atlas_px":1024,"normal_sha1":"4911b34af4cf9bfa409d6c481019456daf172dc6"},
     "SkiLiftTowerET62V": {"family":"SkiLiftTowerET62","letter":"V","since":"2026-12-14T17:42:39Z","prefabs":["SkiLiftTerminalTowerTop"],"atlas_px":1024,"normal_sha1":"0f3f57958500aeb752e6ee0723b9a13883e63107"},
@@ -112,6 +112,7 @@
     "SkiWelcomeSignD": {"family":"SkiWelcomeSign","letter":"D","since":"2026-12-14T17:42:39Z","prefabs":["SkiResortGate"],"atlas_px":2048,"ppm":{"_w1":298.67},"normal_sha1":"9fc43e7aa1e65d2529efe1d71e633cffc5ca441a"}
   },
   "waivers": [
+    {"for":["SkiLiftChairDQ4"],"letters":["R"],"metric":"plate_number","reason":"The plate is blank on purpose: the mod draws the chair's own number on it","ref":"DECISIONS 985"},
     {"for":["SkiLiftTowerFG8","SkiLiftTowerFG12","SkiLiftTowerFG16","SkiLiftTowerFG20","SkiLiftTowerET68"],"letters":["S"],"metric":"normal_sha1","reason":"New tower model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1247, 1287"},
     {"for":["SkiLiftTowerDQ10","SkiLiftTowerETDQ"],"letters":["V"],"metric":"normal_sha1","reason":"New mast model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1247, 1287"},
     {"for":["SkiLiftTowerDQ10"],"letters":["W"],"metric":"normal_sha1","reason":"The tower heads W draw the normal map of mast V (settings.json, sharedAssets), so their folder holds none. The owner has seen and accepted the look","ref":"DECISIONS 1247, 1287"},
