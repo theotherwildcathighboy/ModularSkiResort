@@ -240,6 +240,7 @@
     <Compile Include="CatTrackMode.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackModeRules.cs" Link="CatTrackModeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrackClimbRules.cs" Link="TrackClimbRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeSolve.cs" Link="CatTrackGradeSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeHold.cs" Link="CatTrackGradeHold.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />

@@ -319,7 +319,7 @@ namespace SkiResortMod.Systems
             if (readout || m_Tool.HasPending)
             {
                 int from = m_Lines.Count;
-                GradeLines(dragging || drawing, readout ? live.Refusal : null);
+                GradeLines(dragging || drawing, readout ? live.Refusal : null, readout ? live : null);
                 for (int i = from; gradeAt >= 0 && i < m_Lines.Count; i++)
                 {
                     IWidget w = m_Lines[i];

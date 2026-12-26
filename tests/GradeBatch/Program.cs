@@ -14,6 +14,7 @@
 // - the default profile unchanged by hash (GR-23)
 // - the narrow full-cut profile (GR-24: no fill, 1:1 bank, tread width, grade limit, cost per m)
 // - the groomer's centerline of a generated ribbon (GR-30), the end stretch of a built track graded again and its undo (GR-33)
+// - the climbs on foot of a track (GR-34)
 // Run from the repo root: dotnet run --project tests/GradeBatch/GradeBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -75,6 +76,7 @@ namespace GradeBatch
             SplitSolve();
             LotsAndLines();
             EndStretch();
+            TrackClimbTests();
             Console.WriteLine($"SUMMARY GradeBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
@@ -514,7 +516,7 @@ namespace GradeBatch
             const string W = "GR-23";
             string locPath = RepoFile("mod/SkiResortMod/LocaleEN.cs");
             // the Cat track mode (tool, tooltip), the graded create and its engine half show these keys
-            string[] sources = { "TrailStrokeToolSystem.Grade.cs", "TrailTooltipSystem.Grade.cs", "TrailSystem.TrackEarth.cs", "TrackBed.cs", "CatTrackGrade.cs" };
+            string[] sources = { "TrailStrokeToolSystem.Grade.cs", "TrailTooltipSystem.Grade.cs", "TrailSystem.TrackEarth.cs", "TrackBed.cs", "CatTrackGrade.cs", "TrackClimbRules.cs" };
             // Connect's refusal: the hub's trail row shows the two titles (hubText.ts) and every reason
             string hubTextPath = RepoFile("mod/SkiResortUI/src/hub/hubText.ts");
             string[] paths = sources.Select(n => RepoFile("mod/SkiResortMod/Systems/" + n)).ToArray();
@@ -536,12 +538,12 @@ namespace GradeBatch
             foreach (GradeGuardKind g in Enum.GetValues(typeof(GradeGuardKind)))
                 if (!GradeGuards.Reason(g).IsEmpty)
                     used.Add(GradeGuards.Reason(g).Key);
-            var args = new HashSet<string> { "LENGTH", "MAX", "LIMIT", "CUT", "FILL", "SHORT", "MONEY" };
+            var args = new HashSet<string> { "LENGTH", "MAX", "LIMIT", "CUT", "FILL", "SHORT", "MONEY", "CLIMB" };
             // T160 T161: each argument's display unit (GradeMsg.UnitOf): lengths follow the unit setting, slopes are degrees, earthwork m³ / yd³
             Check(GradeMsg.UnitOf("LENGTH") == GradeArgUnit.Length && GradeMsg.UnitOf("SHORT") == GradeArgUnit.Length
                   && GradeMsg.UnitOf("MAX") == GradeArgUnit.Degrees && GradeMsg.UnitOf("LIMIT") == GradeArgUnit.Degrees
                   && GradeMsg.UnitOf("CUT") == GradeArgUnit.Volume && GradeMsg.UnitOf("FILL") == GradeArgUnit.Volume
-                  && GradeMsg.UnitOf("N") == GradeArgUnit.Whole, W, "GradeMsg.UnitOf maps an argument to the wrong unit");
+                  && GradeMsg.UnitOf("CLIMB") == GradeArgUnit.Height && GradeMsg.UnitOf("N") == GradeArgUnit.Whole, W, "GradeMsg.UnitOf maps an argument to the wrong unit");
             int worst = 0;
             foreach (string key in used)
             {

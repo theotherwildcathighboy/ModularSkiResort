@@ -255,6 +255,7 @@ namespace SkiResortMod.Systems
         public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep, ParkWait, ParkWaitNowCm, ParkWaitNeedCm;
         // The trails its loose top / bottom stops short of (TrailSystem.LooseEndsOf; the row's Join loose end), Entity.Null when none.
         public Entity JoinTop, JoinBottom;
+        public int ClimbM;                     // what skiers climb on foot on a cat track (TrailSystem.ClimbMetersOf), 0 = none
         public int RoadCost, DigCost;          // what the row's Ground option costs now (TrailSystem.TryRoadPrice), -1 = a road already, or none
         public bool Undo;                      // the trail tool's last undo step is this trail's (the row's Undo)
     }
@@ -2464,6 +2465,7 @@ namespace SkiResortMod.Systems
                     ParkWaitNeedCm = (int)pw.Why == 2 ? (int)math.round(pw.NeedM * 100f) : 0,
                     JoinTop = joinTop,
                     JoinBottom = joinBottom,
+                    ClimbM = trailKind == TrailRules.TrailCatTrack ? m_FrozenTrails.ClimbMetersOf(row.Entity) : 0,
                     RoadCost = roadCost,
                     DigCost = digCost,
                     Undo = trailKind > 0 && m_FrozenTrails.UndoIsOf(row.Entity),
@@ -4718,6 +4720,7 @@ namespace SkiResortMod.Systems
                 h = MixE(h, r.JoinBottom);
                 h = Mix(h, (uint)r.RoadCost);
                 h = Mix(h, (uint)r.DigCost);
+                h = Mix(h, (uint)r.ClimbM);
                 h = Mix(h, r.Undo ? 1u : 0u);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // the number and the Options switch that shows it
             }
