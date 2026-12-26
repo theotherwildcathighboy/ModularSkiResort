@@ -101,7 +101,7 @@ Notes...
 - Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
 - Skiers go around park features, halfpipe walls, signs and trees.
 - Skiers bend their knees in every turn and stand up between two turns. They stand lower when they ski fast.
-- Some skiers stop at the side of a trail for a short break, alone or in a small group. A family stops together. The skier card says "Taking a break".
+- Some skiers stop at the side of a trail for a short break, alone or in a small group. Families usually stop together. The skier card says "Taking a break".
 - Now and then a skier falls and gets up again. Nobody is hurt. It happens more often on a trail that is too hard for the skier.
 - Some groups cheer before they ski on. A family cheers when the one who fell is up again.
 - Nobody stops or falls on a closed or dark trail, near a lift, near a road or at a park feature.

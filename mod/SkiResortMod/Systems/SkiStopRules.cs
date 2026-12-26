@@ -3,6 +3,7 @@
 // Where a stop may be: SkiRestSpots (a worker). Who stops, and how long: SkiCarrierSystem.Rest.cs. Nothing is saved.
 // Pure, Burst-safe. Gate: tests/TrailBatch TB-RS. Engine notes: EngineNotes/SkiStopRules.md
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -14,8 +15,23 @@ namespace SkiResortMod.Systems
         public float Off;          // how far from the middle, m, right positive
         public float In, Out;      // the line eases over before S and back after it, m; In 0 = no stop
         public float Brake;        // m/s2
+        public float Edge;         // it stands this far inside the edge, m
 
         public bool Any => In > 0f;
+    }
+
+    /// <summary>One skier on its way to a group, for SkiStopRules.Give.</summary>
+    public struct RestComer
+    {
+        public SkiLine Line;
+        public SkiPath Path;
+        public float S, EaseM, EaseSlope, EaseS;
+        public bool Falls;
+
+        // the answer
+        public SkiStop At;         // Any false: it does not stop
+        public int Slot;          // below 0: no answer yet
+        public float InS;          // it comes there in this many seconds
     }
 
     public static class SkiStopRules
@@ -95,9 +111,9 @@ namespace SkiResortMod.Systems
             float far = math.abs(off - line.LaneFrac * usableHalfM) + 0.5f * line.AmpFrac * usableHalfM;
             float ramp = math.clamp(RampPerM * far, RampMinM, RampMaxM), room = s - fromS;
             stop = default;
-            if (room < RampMinM || room < 0.7f * ramp)
+            if (room < RampMinM || room < 0.7f * ramp || brake < LeastBrake(line, room))
                 return false;
-            stop = new SkiStop { S = s, Off = off, In = math.min(ramp, room), Out = ramp, Brake = brake };
+            stop = new SkiStop { S = s, Off = off, In = math.min(ramp, room), Out = ramp, Brake = brake, Edge = EdgeM };
             return true;
         }
 
@@ -106,7 +122,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The offset near the stop. The line eases to the edge as it runs there, so a trail that gets narrower keeps it inside.</summary>
         public static float Lateral(in SkiStop p, float s, float own, float usableHalfM) =>
-            math.lerp(own, math.sign(p.Off) * (usableHalfM + SkiCarrierRules.EdgeMarginM - EdgeM), Share(p, s));
+            math.lerp(own, math.sign(p.Off) * (usableHalfM + SkiCarrierRules.EdgeMarginM - p.Edge), Share(p, s));
 
         /// <summary>Nothing that others keep clear of stands on the way over and back.</summary>
         public static bool WayFree(ClearSection[] things, in SkiStop p)
@@ -152,5 +168,114 @@ namespace SkiResortMod.Systems
 
         /// <summary>The arc of slot <paramref name="slot"/> of a group: the first one stands lowest, so nobody passes the others.</summary>
         public static float SlotS(float spotS, int slot) => spotS - slot * SlotM;
+
+        /// <summary>This far before the lowest slot a skier gets its slot, in the order in which they come there (m): before any of them eases
+        /// over.</summary>
+        public const float GateM = RampMaxM + SlotM * (Slots - 1) + 12f;
+
+        /// <summary>The next one comes at least this much after the one below it. For that it brakes earlier and softer, down to this.</summary>
+        public const float ApartS = 1f, SoftBrakeMps2 = 0.6f;
+
+        /// <summary>The softest brake that needs no jump in speed at the start (m/s2).</summary>
+        private static float LeastBrake(in SkiLine line, float roomM) => 1.05f * line.SpeedMps * line.SpeedMps / (2f * math.max(1f, roomM));
+
+        /// <summary>How long a skier takes from arc <paramref name="s"/> to its stop (s), along its own line, in steps of 3 m and less.</summary>
+        public static float TimeTo<TSpine, T>(ref TSpine spine, ref T things, in RestComer c, in SkiStop stop) where TSpine : ISpineSource where T : struct, IClearSource
+        {
+            float s = c.S, time = 0f;
+            float2 p = PointAt(ref spine, ref things, c, stop, s);
+            while (s < stop.S - 1e-3f)
+            {
+                float next = math.min(stop.S, s + math.clamp(0.25f * (stop.S - s), 0.1f, 3f)), mid = 0.5f * (s + next);
+                float2 q = PointAt(ref spine, ref things, c, stop, next);
+                time += math.distance(p, q) / Speed(stop, mid, SkiCarrierRules.SpeedAt(c.Line, c.Path, mid));
+                p = q;
+                s = next;
+            }
+            return time;
+        }
+
+        private static float2 PointAt<TSpine, T>(ref TSpine spine, ref T things, in RestComer c, in SkiStop stop, float s) where TSpine : ISpineSource where T : struct, IClearSource
+        {
+            ClearNear near = SkierClear.Near(ref things, c.Line, c.Path, s);
+            near.EaseM = c.EaseM;
+            near.EaseSlope = c.EaseSlope;
+            near.EaseS = c.EaseS;
+            near.Stop = stop;
+            return SkiCarrierRules.Point(ref spine, c.Line, c.Path, s, near);
+        }
+
+        /// <summary>The skier <paramref name="who"/> of <paramref name="comers"/> is at the gate and gets its slot. Who comes to the group before it
+        /// gets one first, also from farther away: the slots fill from the lowest up in the order in which they are reached, and nobody skis
+        /// through one who stands. <paramref name="taken"/>: the slots given so far. <paramref name="lastInS"/>: when the last of those comes, s
+        /// from now. <paramref name="latestS"/>: who comes later than this does not stop.</summary>
+        public static void Give<TSpine, T>(ref TSpine spine, ref T things, List<RestComer> comers, int who, float spotS, int side, ref int taken, ref float lastInS, float latestS)
+            where TSpine : ISpineSource where T : struct, IClearSource
+        {
+            for (;;)
+            {
+                RestComer own = comers[who];
+                own.Slot = taken;
+                if (!Try(ref spine, ref things, ref own, spotS, side))
+                {
+                    comers[who] = own;
+                    return;
+                }
+                int first = who;
+                RestComer next = own;
+                for (int i = 0; i < comers.Count; i++)
+                {
+                    RestComer c = comers[i];
+                    if (i == who || c.Slot >= 0 || spotS - c.S > own.InS * math.max(1f, c.Line.SpeedMps))
+                        continue;   // it has its answer, or it is too far away to come first
+                    c.Slot = taken;
+                    if (Try(ref spine, ref things, ref c, spotS, side) && c.InS < next.InS)
+                    {
+                        first = i;
+                        next = c;
+                    }
+                }
+                float least = math.max(SoftBrakeMps2, LeastBrake(next.Line, next.At.S - math.max(next.S, next.Path.SStart)));
+                while (next.InS < lastInS + ApartS && next.At.Brake > least)
+                {
+                    next.At.Brake = math.max(least, 0.8f * next.At.Brake);
+                    next.InS = TimeTo(ref spine, ref things, next, next.At);
+                }
+                if (taken >= Slots || next.InS < lastInS + ApartS || next.InS > latestS)
+                    next.At = default;
+                else
+                {
+                    taken++;
+                    lastInS = next.InS;
+                }
+                comers[first] = next;
+                if (first == who)
+                    return;
+            }
+        }
+
+        private static bool Try<TSpine, T>(ref TSpine spine, ref T things, ref RestComer c, float spotS, int side) where TSpine : ISpineSource where T : struct, IClearSource
+        {
+            float s = SlotS(spotS, c.Slot);
+            spine.Sample(s, out _, out _, out float half);
+            if (!Plan(c.Line, SkiCarrierRules.UsableHalfWidth(half), math.max(c.S, c.Path.SStart), s, side * (half - EdgeM), c.Falls ? FallBrakeMps2 : BrakeMps2, out c.At))
+                return false;
+            c.InS = TimeTo(ref spine, ref things, c, c.At);
+            return true;
+        }
+
+        /// <summary>A stop on a line that changed under the skier: it stays where it is, <paramref name="beside"/> the middle of the trail, and
+        /// eases from there to its line. False: too little trail is left.</summary>
+        public static bool Moved(ref SkiStop p, in SkiLine line, in SkiPath path, float oldS, float s, float beside, float halfM)
+        {
+            float to = p.S - oldS, usable = SkiCarrierRules.UsableHalfWidth(halfM), own = SkiCarrierRules.Lateral(line, path, s, usable);
+            p.S = s + to;
+            p.Out = math.min(math.clamp(RampPerM * math.abs(beside - own), RampMinM, RampMaxM), path.SEnd - p.S - 1f);
+            if (p.Out < 0.5f * RampMinM)
+                return false;
+            float share = Share(p, s);
+            p.Edge = halfM - math.sign(p.Off) * (beside - (1f - share) * own) / math.max(0.1f, share);
+            return true;
+        }
     }
 }

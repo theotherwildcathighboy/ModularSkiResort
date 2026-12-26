@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
                     float s = SkiCarrierRules.Advance(c.S, c.S >= c.Path.Begin ? dts : DtS, here);
                     if (c.Hidden != 0)
                         s = SkiPaceRules.HiddenGlideS(c.S, s, c.Path.SStart);   // shown again at the spine entry, never past it
-                    if (c.Rest.Kind != RestNone)
+                    if (c.Rest.At.Any)
                         s = Hold(ref c, s);
                     if (s >= c.Path.Finish)
                     {
@@ -239,7 +239,7 @@ namespace SkiResortMod.Systems
                 pos.y = TerrainUtils.SampleHeight(ref Heights, pos) + c.RibbonLift + RiderGearRules.GearClearM;
                 float2 heading = p.Heading;
                 float across = 0f, down = 0f, stoodS = 0f;   // across 1 = it stands at the side of the trail, the skis across the slope; down 1 = it fell
-                bool rests = c.Rest.Kind != RestNone && math.abs(c.S - c.Rest.At.S) < SkiStopRules.FallInM, fall = rests && c.Rest.Kind == RestFall;
+                bool rests = c.Rest.At.Any && math.abs(c.S - c.Rest.At.S) < SkiStopRules.FallInM, fall = rests && c.Rest.Kind == RestFall;
                 if (rests)
                 {
                     float own = SkiPoseRules.Own(c.Body.Index, c.Body.Version);
@@ -1404,6 +1404,7 @@ namespace SkiResortMod.Systems
             c.Run = sp.Run;
             c.SpineId = sp.Id;
             c.Slice = sp.Slice;
+            float oldS = c.S;
             if (chain)
             {
                 sp.U.Sample(s, out float2 entry, out _, out _);
@@ -1417,13 +1418,15 @@ namespace SkiResortMod.Systems
             }
             c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
             c.EaseM = c.EaseSlope = 0f;
-            c.Rest = default;
             c.Phase = PhaseSki;
             c.Decided = 0;
             c.Flags = 0;
             c.GoneFrames = 0;
             if (!chain)
+            {
                 KeepPlace(ref c, sp);
+                KeepRest(ref c, sp, oldS);
+            }
             ArmFork(ref c, sp, chain ? s : c.S, chain);
             if (chain)
                 PlanRest(ref c, sp);
@@ -1959,7 +1962,7 @@ namespace SkiResortMod.Systems
                         Remove(i, c);
                         continue;
                     }
-                    if (c.Rest.Kind != RestNone && RestEvents(ref c, sp))
+                    if (c.Rest.Kind != RestNone && RestEvents(ref c, i, sp))
                         m_States[i] = c;
                     if ((c.Flags & FlagFork) != 0)
                     {

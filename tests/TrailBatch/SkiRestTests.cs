@@ -2,7 +2,8 @@
 // - RS-1  a place is free: no thing, road or other run within reach of any of its skiers, and it is far from both ends.
 // - RS-2  a skier rides its whole run with a stop, frame by frame: it stands at the edge, outside the way of the others, never leaves the
 //         trail or stands in a thing; no jump in place, speed or direction; after the way back it is on its own line again.
-// - RS-3  a group: nobody skis through the ones who stand. RS-4 the cost for a skier and frame.
+// - RS-3  families and strangers: the slots fill in the order in which they are reached, nobody skis through the ones who stand.
+// - RS-4  the cost for a skier and frame. RS-5: a trail that changes under a stop moves nobody.
 
 using System;
 using System.Collections.Generic;
@@ -74,6 +75,7 @@ namespace TrailBatch
             Check(places > 60, "TB-RS1", $"only {places} places on {runs.Count} runs");
             RestRides(runs);
             RestGroups(runs);
+            RestReshaped(runs);
             RestCost(runs);
         }
 
@@ -180,31 +182,155 @@ namespace TrailBatch
             return near;
         }
 
+        /// <summary>Families of two to five, and strangers with other speeds, ride to one place frame by frame. The slots are given as
+        /// SkiCarrierSystem.GiveSlot gives them, and who came stays until all are there.</summary>
         private static void RestGroups(List<SkiRun> runs)
         {
-            // the others stand while one more comes: its way to its place keeps off them, and off the one below it
-            float close = float.MaxValue, others = float.MaxValue;
+            const float dt = 1f / 60f;
+            var rnd = new System.Random(5);
+            float close = float.MaxValue, others = float.MaxValue, wrong = 0f;
+            int groups = 0, members = 0, refused = 0, turned = 0, pairs = 0;
+            double spent = 0.0, longest = 0.0;
             for (int r = 0; r < runs.Count; r++)
                 foreach (RestSpot spot in runs[r].Table.Rests)
-                    for (uint k = 0; k < 8; k++)
+                    for (uint k = 0; k < 10; k++)
                     {
                         SkiRun run = runs[r];
-                        SkiLine line = LineOn(run, (uint)r * 100u + 50u + k);
                         SkiPath path = PathOn(run);
-                        int slot = 1 + (int)(k % (SkiStopRules.Slots - 1));
-                        if (PlanOn(run, line, path, spot, slot, SkiStopRules.BrakeMps2, out SkiStop at))
-                            for (float s = at.S - at.In; s <= at.S; s += 0.25f)
-                                for (int o = 0; o < slot; o++)
-                                    close = math.min(close, math.distance(PoseOn(run, line, path, at, s).Position, RestPlace(run, spot, o, out _, out _)));
-                        // and a skier who passes: its line stays off the ones who stand
+                        int n = 2 + (int)(k % 4), faller = k % 5 == 0 ? rnd.Next(n) : -1;
+                        bool family = k % 3 != 0;
+                        var state = new List<RestComer>();
+                        var start = new float[n];
+                        float speed = 0f;
+                        for (int i = 0; i < n; i++)
+                        {
+                            SkiLine line = LineOn(run, (uint)r * 1000u + k * 10u + (uint)i);
+                            if (family)
+                                line.SpeedMps = speed = speed > 0f ? speed : line.SpeedMps;
+                            if (PlanOn(run, line, path, spot, 0, SkiStopRules.BrakeMps2, out _))
+                                state.Add(new RestComer { Line = line, Path = path, Falls = i == faller, Slot = -1, S = -1e4f });   // not on the trail yet
+                        }
+                        n = state.Count;
+                        for (int i = 1; i < n; i++)
+                            start[i] = start[i - 1] + 4f * (float)rnd.NextDouble();
+                        var came = new float[n];
+                        var due = new float[n];
+                        int taken = 0, done = 0;
+                        float last = float.MinValue, time = 0f;
+                        groups++;
+                        members += n;
+                        for (; done < n && time < 400f; time += dt)
+                            for (int i = 0; i < n; i++)
+                            {
+                                RestComer c = state[i];
+                                if (time < start[i] || came[i] > 0f || c.Slot >= 0 && !c.At.Any)
+                                    continue;
+                                if (c.S < 0f)
+                                {
+                                    c.S = 0f;
+                                    state[i] = c;
+                                }
+                                if (c.Slot < 0 && c.S >= spot.S - SkiStopRules.GateM)
+                                {
+                                    float lastIn = last - time;
+                                    var watch = Stopwatch.StartNew();
+                                    SkiStopRules.Give(ref run.Spine, ref run.Clear, state, i, spot.S, spot.Side, ref taken, ref lastIn, float.MaxValue);
+                                    spent += watch.Elapsed.TotalMilliseconds;
+                                    if (groups > 50)
+                                        longest = math.max(longest, watch.Elapsed.TotalMilliseconds);
+                                    last = lastIn + time;
+                                    for (int j = 0; j < n; j++)
+                                        if (state[j].Slot >= 0 && due[j] == 0f)
+                                        {
+                                            due[j] = time + state[j].InS;
+                                            done += state[j].At.Any ? 0 : 1;
+                                            refused += state[j].At.Any ? 0 : 1;
+                                        }
+                                    c = state[i];
+                                    if (!c.At.Any)
+                                        continue;
+                                }
+                                SkiPose p = PoseOn(run, c.Line, path, c.At, c.S);
+                                c.S = SkiCarrierRules.Advance(c.S, dt, p);
+                                if (c.At.Any && c.S >= c.At.S)
+                                {
+                                    c.S = c.At.S;
+                                    came[i] = time;
+                                    wrong = math.max(wrong, math.abs(time - due[i]));
+                                    done++;
+                                }
+                                if (c.At.Any && c.S > c.At.S - 30f)
+                                    for (int j = 0; j < n; j++)
+                                        if (j != i && came[j] > 0f)
+                                            close = math.min(close, math.distance(PoseOn(run, c.Line, path, c.At, c.S).Position, PoseOn(run, state[j].Line, path, state[j].At, state[j].At.S).Position));
+                                state[i] = c;
+                            }
+                        Check(done == n, "TB-RS3", $"run {r}, group {k}: {n - done} of {n} never come");
+                        for (int i = 0; i < n; i++)
+                            for (int j = 0; j < i; j++)
+                                if (came[i] > 0f && came[j] > 0f)
+                                {
+                                    pairs++;
+                                    turned += came[i] < came[j] ? 1 : 0;
+                                    Check(state[i].Slot != state[j].Slot && came[i] < came[j] == state[i].Slot < state[j].Slot, "TB-RS3",
+                                          $"run {r}, group {k}: slots {state[j].Slot} and {state[i].Slot} are reached at {came[j]:F1} and {came[i]:F1} s");
+                                }
+                        // and a skier who passes: its line stays off the ones who stand, in every slot
+                        SkiLine passer = LineOn(run, (uint)r * 100u + 50u + k);
                         for (float s = spot.S - 15f; s <= spot.S + 5f; s += 0.25f)
                             for (int o = 0; o < SkiStopRules.Slots; o++)
-                                others = math.min(others, math.distance(PoseOn(run, line, path, default, s).Position, RestPlace(run, spot, o, out _, out _)));
+                                others = math.min(others, math.distance(PoseOn(run, passer, path, default, s).Position, RestPlace(run, spot, o, out _, out _)));
                     }
-            Console.WriteLine($"INFO  TB-RS3 the next one of a group comes to {close:F2} m of the others; a skier who passes comes to {others:F2} m");
+            Console.WriteLine($"INFO  TB-RS3 {groups} groups, {members} skiers, {refused} ski on; in {turned} of {pairs} pairs the later one comes first; who comes stays {close:F2} m " +
+                              $"from the ones who stand, who passes {others:F2} m; the time to the slot is right within {wrong:F2} s; a slot costs {1000.0 * spent / members:F0} us, at most {1000.0 * longest:F0} us");
             // on the inside of a bend they stand closer than SlotM
             Check(close > 1.4f, "TB-RS3", $"a skier comes to {close:F2} m of one who stands");
             Check(others > 1f, "TB-RS3", $"a skier who passes comes to {others:F2} m of one who stands");
+            Check(turned > pairs / 10 && refused < members / 20, "TB-RS3", $"{turned} of {pairs} pairs change their order, {refused} of {members} skiers find no slot");
+            Check(wrong < 0.5f, "TB-RS3", $"the time to the slot is off by {wrong:F2} s");
+        }
+
+        /// <summary>The trail gets another shape under a skier who stands, comes or goes: it stays where it is and eases back to its line.</summary>
+        private static void RestReshaped(List<SkiRun> runs)
+        {
+            int moved = 0, dropped = 0;
+            float jump = 0f, along = 0f, back = 0f, step = 0f;
+            for (int r = 0; r < runs.Count; r++)
+                foreach (RestSpot spot in runs[r].Table.Rests)
+                    for (uint k = 0; k < 9; k++)
+                    {
+                        SkiRun run = runs[r];
+                        SkiPath path = PathOn(run);
+                        SkiLine line = LineOn(run, (uint)r * 100u + k);
+                        if (!PlanOn(run, line, path, spot, 0, SkiStopRules.BrakeMps2, out SkiStop at))
+                            continue;
+                        float s = at.S + 2f * (k % 3 - 1f), wider = 1f + 0.15f * (k / 3 - 1f);
+                        float2 was = PoseOn(run, line, path, at, s).Position;
+                        UniformSpine now = run.Spine;
+                        now.Half = now.Half.Select(h => h * wider).ToArray();
+                        now.Pos = now.Pos.Select(p => p + new float2(1.5f, 0f)).ToArray();
+                        float newS = SkiCarrierRules.NearestArc(ref now, was, out _);
+                        now.Sample(newS, out float2 mid, out float2 t, out float half);
+                        if (!SkiStopRules.Moved(ref at, line, path, s, newS, math.dot(was - mid, new float2(t.y, -t.x)), half))
+                        {
+                            dropped++;
+                            continue;
+                        }
+                        moved++;
+                        float2 before = SkiCarrierRules.Point(ref now, line, path, newS, new ClearNear { Stop = at });
+                        jump = math.max(jump, math.abs(math.dot(before - was, new float2(t.y, -t.x))));
+                        along = math.max(along, math.abs(math.dot(before - was, t)));
+                        for (float x = newS + 0.25f; x < at.S + at.Out + 5f; x += 0.25f)
+                        {
+                            float2 p = SkiCarrierRules.Point(ref now, line, path, x, new ClearNear { Stop = at });
+                            step = math.max(step, math.distance(p, before));
+                            before = p;
+                            if (x > at.S + at.Out)
+                                back = math.max(back, math.distance(p, SkiCarrierRules.Point(ref now, line, path, x)));
+                        }
+                    }
+            Console.WriteLine($"INFO  TB-RS5 {moved} skiers at a stop when the trail moved ({dropped} dropped): they jump {jump:F3} m aside and {along:F3} m along it (as every skier on a trail that moves); the longest step of 0.25 m is {step:F2} m");
+            Check(moved > 200 && jump < 0.01f && along < 0.5f && back < 0.01f && step < 0.8f, "TB-RS5", $"{moved} skiers, a jump of {jump:F3} m, a step of {step:F2} m, {back:F2} m beside the line after it");
         }
 
         private static void RestCost(List<SkiRun> runs)
