@@ -34,7 +34,7 @@ import { buildOpen$, buildShown$, folds$, foldLast$, isFoldOpen, seasonPick$, sy
 import type { HubView } from "./hubState";
 import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING, monthName } from "./hubText";
 import {
-  FIRST_LIFT_KM, FIRST_TRAIL_HA, everRan, firstLift, firstLodge, firstTrail, largestCost, liftComplete, liftDone, lookRows, offSeasonNow, otherAreaFaults, scoreWhy, stepsMissing,
+  FIRST_LIFT_KM, FIRST_TRAIL_HA, everRan, firstLift, firstLodge, firstTrail, largestCost, liftComplete, liftDone, lookRows, monthKnown, offSeasonNow, otherAreaFaults, scoreWhy, stepsMissing,
 } from "./overviewRules";
 import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits,
@@ -120,8 +120,9 @@ function attractionWhy(row: ResortRow, l: ResortLive | null, t: Translate): JSX.
 }
 
 /** The attraction with the way to its page. A new area has only this row. */
-function AttractionRow({ row, l, last, t }: { row: ResortRow; l: ResortLive | null; last: HistoryBucket | null; t: Translate }): JSX.Element {
+function AttractionRow({ row, l, last, t }: { row: ResortRow; l: ResortLive | null; last: HistoryBucket | null; t: Translate }): JSX.Element | null {
   const samples = useNumberSamples().money;
+  if (l && l.attraction < 0 && !l.attractionHeld) return null;   // a city loaded paused: it comes with the first hours
   return (
     <MonthRow id="attraction" area={row.sign} month={-1} name={t(HUB_LOC.tileAttraction)} why={attractionWhy(row, l, t)}
       now={l && !l.attractionHeld && l.attraction >= 0 ? Math.round(l.attraction) : null} unit={Unit.Integer} good={1} unknown={l && l.attractionHeld ? "…" : undefined} last={last && last.attraction >= 0 ? <Num value={Math.round(last.attraction)} unit={Unit.Integer} /> : ""}
@@ -140,7 +141,7 @@ function Month({ row, l, city, last, loss, t }: {
 }): JSX.Element {
   const samples = useNumberSamples().money;
   const summer = offSeasonNow(l);
-  const known = !!l && l.runsOpen >= 0;
+  const known = monthKnown(l);
   const cost = l && known ? largestCost(l, city) : null;
   const income = l ? netRows(l).filter((r) => r.sign > 0 && netRowShown(r.id, l, city)) : [];
   const costs = l ? netRows(l).filter((r) => r.sign < 0 && netRowShown(r.id, l, city)) : [];

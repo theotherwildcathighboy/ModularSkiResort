@@ -529,7 +529,7 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
   const areaLiftRows = sign ? liftsOf(allLifts, sign) : [];
   const liftState: TodayLifts = !sign ? { kind: "none" } : areaLifts(areaLiftRows, counts);
   const liftsOff = noLiftRuns(liftState);
-  const limited = !!sign && !todaySummer(l) && liftsLimited(liftReasons(areaLiftRows, counts), liftState);
+  const limited = !!sign && !!l && l.runsOpen >= 0 && !todaySummer(l) && liftsLimited(liftReasons(areaLiftRows, counts), liftState);
   // per-lift rows of one code fold into one; a lift idle for the night or the season does not list its power (hubRules.bandRowsShown)
   const band = foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
   const factors = factorRowsOf(problems, sign);

@@ -16,7 +16,7 @@ import edge from "./images/mountainEdge.png";
 import sun from "./images/mountainSun.png";
 import { fallSnow, moveChairs } from "./mountainMotion";
 import type { MovingLift } from "./mountainMotion";
-import { chairAt, chairCounts, chairStyle, flakeAt, flakesOf, lampsOf, liftFaulty, mountainBox, mountainLight, ropeLength, ropeLines, ropeOf, sideOf, wayS } from "./mountainRules";
+import { chairAt, chairCounts, chairStyle, flakeAt, flakesOf, lampsOf, liftFaulty, mountainBox, mountainLight, ropeLength, ropeLines, ropeOf, sideOf, skiTop, wayS } from "./mountainRules";
 import type { Rope } from "./mountainRules";
 import { cx } from "./parts";
 import { reportUiError } from "./report";
@@ -39,7 +39,7 @@ export function Mountain({ on, sign, lifts, whys, storm, snow, children }: {
   const box = mountainBox(textScale());
   return (
     <div className={shown ? styles.mountain : styles.mtPlain} style={{ height: shown ? `${box.h.toFixed(1)}rem` : "auto" }}>
-      {on && sign && <Picture sign={sign} lifts={lifts} whys={whys} storm={storm} snow={snow} zoom={box.zoom} up={box.up} plain={plain} setPlain={setPlain} />}
+      {on && sign && <Picture sign={sign} lifts={lifts} whys={whys} storm={storm} snow={snow} plain={plain} setPlain={setPlain} />}
       <div className={shown ? styles.mtWords : styles.mtPlain}>
         {shown && <img src={edge} className={styles.mtEdge} />}
         <div className={styles.mtOver}>{children}</div>
@@ -48,8 +48,8 @@ export function Mountain({ on, sign, lifts, whys, storm, snow, children }: {
   );
 }
 
-function Picture({ sign, lifts, whys, storm, snow, zoom, up, plain, setPlain }: {
-  sign: Entity; lifts: readonly LiftRow[]; whys: LiftWhys; storm: boolean; snow: number; zoom: number; up: number; plain: boolean; setPlain: (v: boolean) => void;
+function Picture({ sign, lifts, whys, storm, snow, plain, setPlain }: {
+  sign: Entity; lifts: readonly LiftRow[]; whys: LiftWhys; storm: boolean; snow: number; plain: boolean; setPlain: (v: boolean) => void;
 }): JSX.Element | null {
   const m = useValue(mountain$);
   const light = mountainLight(useValue(time.lightingState$));
@@ -60,6 +60,7 @@ function Picture({ sign, lifts, whys, storm, snow, zoom, up, plain, setPlain }: 
   useLayoutEffect(() => { if (none !== plain) setPlain(none); }, [none, plain, setPlain]);
   const lamps = useMemo(() => lampsOf(m), [m]);
   if (none) return null;
+  const { zoom, up } = mountainBox(textScale(), skiTop(m));
   return (
     <div className={styles.mtStage} style={{ transform: `scale(${zoom.toFixed(4)})`, top: `${(-up).toFixed(1)}rem` }}>
       {ready && img.shown && <img key={m.url} ref={img.ref} src={m.url} onLoad={img.onLoad} onError={img.onError} className={cx(styles.mtPicture, styles.mtFade, img.loaded && styles.mtOn)} />}

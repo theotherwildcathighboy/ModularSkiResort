@@ -214,24 +214,7 @@ namespace SkiResortMod.Systems
             {
                 if (m_Disabled || !m_Armed || !m_Counter.IsArmed)
                     return;
-                SkiGuestCounterSystem.MonthStepInfo step = m_Counter.LastMonthStep;
-                bool stepped = step.Generation != m_SeenGeneration;
-                if (stepped)
-                {
-                    m_SeenGeneration = step.Generation;
-                    switch (step.Result)
-                    {
-                        case SkiResortLedger.AdvanceResult.Started:
-                            SeedFromSave();
-                            break;
-                        case SkiResortLedger.AdvanceResult.Rolled:
-                            BeginRoll(step);
-                            break;
-                        case SkiResortLedger.AdvanceResult.Jumped:
-                            RecordJump(step);
-                            break;
-                    }
-                }
+                bool stepped = TakeStep();
                 if (m_HasPending)
                     TryCommit(force: false);
                 Mirror(stepped);
@@ -244,6 +227,39 @@ namespace SkiResortMod.Systems
             }
         }
 
+
+        /// <summary>The counter's month step since the last look: a start seeds from the save, a roll or a jump is recorded.</summary>
+        private bool TakeStep()
+        {
+            SkiGuestCounterSystem.MonthStepInfo step = m_Counter.LastMonthStep;
+            if (step.Generation == m_SeenGeneration)
+                return false;
+            m_SeenGeneration = step.Generation;
+            switch (step.Result)
+            {
+                case SkiResortLedger.AdvanceResult.Started:
+                    SeedFromSave();
+                    break;
+                case SkiResortLedger.AdvanceResult.Rolled:
+                    BeginRoll(step);
+                    break;
+                case SkiResortLedger.AdvanceResult.Jumped:
+                    RecordJump(step);
+                    break;
+            }
+            return true;
+        }
+
+        /// <summary>A city loaded paused has no tick yet: the hub's first numbers start the month here and seed it from the save, as the first tick
+        /// would. Reads the save, writes no component. Once per load.</summary>
+        internal void SeedBeforeFirstTick()
+        {
+            if (m_Disabled || !m_Armed || !m_Counter.IsArmed || m_Counter.Ledger.MonthKey != SkiResortLedger.NoMonth)
+                return;
+            m_Counter.StartMonthNow();
+            if (TakeStep())
+                ProgressRevision++;
+        }
 
         private void SeedFromSave()
         {

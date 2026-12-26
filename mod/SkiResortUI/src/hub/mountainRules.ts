@@ -14,8 +14,8 @@ export const BOX_H = 220;
 const BOX_AT = 0.8;
 /** From this text scale on the box is a strip that shows the middle of the picture, or the page below it would have no room. */
 export const STRIP_SCALE = 1.25, STRIP_H = 150;
-/** The part of the hidden height that is above the strip: it shows the summits, the words lie on its lower half. */
-const STRIP_AT = 0.2;
+/** Free sky over the ski area in every box, and where its top is without a lift (PrintRules.MountainSky). */
+const TOP_AIR = 16, TOP_Y = 0.2 * 240;
 const UNITS = 10000;
 
 /** The panel's width at a text scale (hub.module.scss .panel), in rem. */
@@ -23,11 +23,19 @@ export function mountainWidth(scale: number): number {
   return MOUNTAIN_W * (1 / 3 + scale / 1.5) + 300 * (scale - 1);
 }
 
-/** The box: its height, the zoom of the picture in it and how far the picture is moved up. */
-export function mountainBox(scale: number): { h: number; zoom: number; up: number } {
+/** The top of the ski area in the picture: its highest rope point. */
+export function skiTop(m: MountainState): number {
+  let y = MOUNTAIN_H;
+  for (const l of m.lifts) for (let i = 1; i < l.pts.length; i += 3) y = Math.min(y, l.pts[i] / UNITS * MOUNTAIN_H);
+  return y < MOUNTAIN_H ? Math.max(0, y) : TOP_Y;
+}
+
+/** The box: its height, the zoom of the picture in it and how far the picture is moved up. The top of the ski area stays in the box with some
+ *  sky over it; a low strip loses the rest of the sky and the foreground. */
+export function mountainBox(scale: number, top = TOP_Y): { h: number; zoom: number; up: number } {
   const zoom = mountainWidth(scale) / MOUNTAIN_W, full = MOUNTAIN_H * zoom;
   const h = scale < STRIP_SCALE ? BOX_H * zoom : STRIP_H;
-  return { h, zoom, up: (full - h) * (scale < STRIP_SCALE ? BOX_AT : STRIP_AT) };
+  return { h, zoom, up: Math.max(0, Math.min((full - h) * (scale < STRIP_SCALE ? BOX_AT : 1), top * zoom - TOP_AIR)) };
 }
 
 /** The Overview shows the mountain while something stands on it, in winter and in summer. */
