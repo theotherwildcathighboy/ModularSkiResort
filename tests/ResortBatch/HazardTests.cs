@@ -316,6 +316,7 @@ namespace ResortBatch
 
         // The three vanilla climates and the r2c-g high top (Continental, precipitation x1.60, air -3.00 C: the field log's 46 powder hours
         // exactly, 61 snow-hours at +1642 m; scratch calib.cjs, T354A-REPORT "Critique fixes" H1). Heights above the climate's base.
+        internal static (string Name, float[] Heights)[] Climates => s_Climates;
         private static readonly (string Name, float[] Heights)[] s_Climates =
         {
             ("ContinentalMountainVillageClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
@@ -936,8 +937,16 @@ namespace ResortBatch
                 bool morning = name == "SkiHazardSystem.Morning.cs";
                 foreach (string sym in s_MoneySymbols)
                     Check(Count(code, sym) == 0 || (morning && sym == "PlayerMoney"), "HZ-MONEY", name + " uses " + sym + ": a hazard close must never charge the player");
-                Check(Count(code, "PayBlast(") == (morning ? 2 : 0) && Count(code, "ChooseMorning(") == (morning ? 1 : 0) && Count(code, ".Subtract(") == (morning ? 1 : 0),
-                    "HZ-MONEY", name + ": a blast is paid outside ChooseMorning, or ChooseMorning is called by the simulation");
+                Check(Count(code, "PayBlast(") == (morning ? 2 : 0) && Count(code, "ChooseMorning(") == (morning ? 1 : 0) && Count(code, ".Subtract(") == (morning ? 1 : 0) &&
+                      Count(code.Replace(" ", "").ToLowerInvariant(), "money.add(") == 0,
+                    "HZ-MONEY", name + ": a blast is paid outside ChooseMorning, the money moves another way, or ChooseMorning is called by the simulation");
+            }
+            foreach (string path in Directory.GetFiles(Path.GetDirectoryName(SystemsDir), "*.cs", SearchOption.AllDirectories))
+            {
+                string name = Path.GetFileName(path);
+                if (name != "SkiHazardSystem.Morning.cs")
+                    Check(Count(StripLineComments(File.ReadAllText(path)), "ChooseMorning(") == (name == "SkiResortHubUISystem.Morning.cs" ? 1 : 0), "HZ-MONEY",
+                          name + ": only the hub's click may call ChooseMorning, it can take money");
             }
             Check(hazardFiles >= 5, "HZ-MONEY", "found only " + hazardFiles + " hazard files; the money check would be empty");
         }

@@ -2348,19 +2348,22 @@ export interface AvalancheMorning {
   sign: Entity;
   /** AVALANCHE_MORNING. */
   choice: number;
+  /** The trails open as usual, and a blast keeps some of them from closing for the rising danger later today. Only Blast and Wait. */
+  quiet: boolean;
   /** The area's danger word 0..4, -1 unknown. */
   danger: number;
   /** New snow of the last 24 hours in whole cm, at the most dangerous trail. */
   newCm: number;
-  /** The trails that wait (NoPatrol: the dangerous ones without a patrol). */
+  /** The trails that wait (NoPatrol: the dangerous ones without a patrol; quiet: those that will close). */
   trails: number;
-  /** The clock minute (0..1439) the first one opens. Closed: as it would open without that. -1 = at once, or none (NoPatrol). */
+  /** The clock minute (0..1439) the first one opens. Closed: as it would open without that. -1 = at once, or none (NoPatrol). -2 = not today. */
   openMin: number;
   /** Some of them open much later than the first. */
   later: boolean;
-  /** The clock minute they open after a blast. -1 = a blast does not help now. */
+  /** The clock minute the blasted ones open. -1 = no trail gains by a blast now. */
   blastMin: number;
-  /** What the blast costs, and whether the city has it. */
+  /** The trails that gain by a blast, what it costs, and whether the city has that. */
+  blastTrails: number;
   cost: number;
   canPay: boolean;
   /** The trail with the highest danger. */

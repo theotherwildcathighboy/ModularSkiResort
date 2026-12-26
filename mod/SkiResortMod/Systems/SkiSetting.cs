@@ -1,5 +1,5 @@
-// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a city's on the CITY entity. A new setting is a
-// new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a new saved type. No row = the
+// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a trail's on the trail, a city's on the CITY
+// entity. A new setting is a new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a new saved type. No row = the
 // default, as in every older save. A key that this build does not know is kept as read; an older build skips the whole type.
 // Layout v1 (9 bytes): frozen once released. A key's meaning is frozen too: a new meaning is a new key.
 // The city entity has no PrefabRef: LeftoverRecords.Query leaves entities with Game.City.City out.
@@ -33,6 +33,9 @@ namespace SkiResortMod.Systems
         /// <summary>Sign: the player's choice of the last avalanche morning with its day (AvalancheMorningRules.Pack). No row, or another
         /// day = nobody chose.</summary>
         public const int AvalancheMorning = 7;
+        /// <summary>Trail: the frame at which a trail that stays closed by that choice would open without it (AvalancheMorningRules.HeldFrom).
+        /// It counts on the morning it was written.</summary>
+        public const int AvalancheMorningOpen = 10;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

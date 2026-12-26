@@ -318,7 +318,7 @@ export function OverviewPage(): JSX.Element {
   const morning = morningsOf(mornings, resorts, sign), bare = !!morning.own && morning.own.choice === AVALANCHE_MORNING.NoPatrol;
   const rows = lookRows({
     band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
-    findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own ? -1 : dangerShown(l),
+    findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
     firstSteps: steps, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;

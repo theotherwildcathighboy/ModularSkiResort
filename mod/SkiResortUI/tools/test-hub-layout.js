@@ -1334,7 +1334,8 @@ const MORNING = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, avalanche morning${n}`, view: 0, fs }, o);
   MORNING.push([`morn-01-ask-${tag}`, h, at("")], [`morn-02-blasted-${tag}`, h, at(", blasted")], [`morn-03-closed-${tag}`, h, at(", stay closed")], [`morn-04-late-${tag}`, h, at(", closed past the time")],
-    [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-08-tip-${tag}`, h, at("", { hover: "Blast now" })]);
+    [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-09-quiet-${tag}`, h, at(", quiet")], [`morn-10-quiet-tip-${tag}`, h, at(", quiet", { hover: "Blast now" })], [`morn-11-not-today-${tag}`, h, at(", not today", { hover: "Blast now" })],
+    [`morn-08-tip-${tag}`, h, at("", { hover: "Blast now" })]);
 }
 
 // What moves and answers: the numbers after a while away. `--list=joy`.

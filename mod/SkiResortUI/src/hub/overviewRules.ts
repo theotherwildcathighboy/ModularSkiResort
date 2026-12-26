@@ -176,8 +176,8 @@ export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonl
 
 // ---- the avalanche morning ----------------------------------------------------------------------
 
-/** The morning waits for a choice: nobody chose and a blast still helps. The launcher's mark. */
-export const morningAsks = (m: AvalancheMorning): boolean => m.choice === AVALANCHE_MORNING.None && m.blastMin >= 0;
+/** Trails wait for a choice: nobody chose and a blast still helps. The launcher's mark. A quiet morning does not ask. */
+export const morningAsks = (m: AvalancheMorning): boolean => !m.quiet && m.choice === AVALANCHE_MORNING.None && m.blastMin >= 0;
 
 /** The mornings the Overview of `sign` shows: its own (null: none), and those of other areas that wait for a choice. */
 export function morningsOf(rows: readonly AvalancheMorning[], resorts: readonly ResortRow[], sign: Entity): {

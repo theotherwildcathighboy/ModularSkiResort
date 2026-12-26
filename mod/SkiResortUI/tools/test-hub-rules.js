@@ -1467,8 +1467,9 @@ function run(srcDir) {
     // of the 30 such sentences at most three stand on the page at once.
     // build 3645 -> 3960: the small card while a tool runs: its switch and what is wrong with the drawn trail or lift line (one line shows).
     // page 2690 -> 3440: the avalanche morning (MorningRow): its line, the three choices with their times, and one short tooltip each. One line of six shows.
+    // 3440 -> 3690: the quiet morning (its title, its line in two forms, its second choice and two tooltips) and the number of trails to blast.
     // overview 19790 -> 19840: the line of the Today page for a blast (two forms, one shows).
-    const HUB_TEXT_BUDGET = { page: 3440, overview: 19840, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
+    const HUB_TEXT_BUDGET = { page: 3690, overview: 19840, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
     const VIEW_FILES = {
       page: ["OverviewPage", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
@@ -4830,11 +4831,11 @@ function run(srcDir) {
   // The avalanche morning: which rows the Overview shows, and when the launcher has its mark
   {
     const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, X = { index: 9, version: 1 }, M = BIND.AVALANCHE_MORNING;
-    const row = (sign, o) => Object.assign({ sign, choice: M.None, danger: 3, newCm: 90, trails: 3, openMin: 650, later: false, blastMin: 540, cost: 4500, canPay: true, trail: A }, o);
+    const row = (sign, o) => Object.assign({ sign, choice: M.None, quiet: false, danger: 3, newCm: 90, trails: 3, openMin: 650, later: false, blastMin: 540, cost: 4500, canPay: true, trail: A }, o);
     const areas = [{ sign: A, kind: 0, name: "a" }, { sign: B, kind: 0, name: "b" }];
-    eq("T-morn.1 a morning asks while nobody chose and a blast still helps, also when the city cannot pay",
-      [row(A), row(A, { canPay: false }), row(A, { blastMin: -1 }), row(A, { choice: M.Wait }), row(A, { choice: M.Closed }), row(A, { choice: M.Blast, blastMin: -1 }), row(A, { choice: M.NoPatrol, blastMin: -1 })].map(OV.morningAsks),
-      [true, true, false, false, false, false, false]);
+    eq("T-morn.1 a morning asks while nobody chose and a blast still helps, also when the city cannot pay; a quiet one never asks",
+      [row(A), row(A, { canPay: false }), row(A, { blastMin: -1 }), row(A, { choice: M.Wait }), row(A, { choice: M.Closed }), row(A, { choice: M.Blast, blastMin: -1 }), row(A, { choice: M.NoPatrol, blastMin: -1 }), row(A, { quiet: true })].map(OV.morningAsks),
+      [true, true, false, false, false, false, false, false]);
     const of = (rows, sign) => { const r = OV.morningsOf(rows, areas, sign); return [r.own && r.own.choice, r.away.map((x) => x.area.name)]; };
     eq("T-morn.2 the own area's row shows in every state; another area's only while it asks, and never for a sign without a ski area",
       [of([row(A, { choice: M.Closed }), row(B)], A), of([row(A, { choice: M.Closed }), row(B)], B), of([row(X)], A), of([], A)], [[M.Closed, ["b"]], [M.None, []], [null, []], [null, []]]);

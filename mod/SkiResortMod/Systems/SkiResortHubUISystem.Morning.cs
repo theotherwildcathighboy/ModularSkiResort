@@ -58,6 +58,8 @@ namespace SkiResortMod.Systems
                 UnityWriters.Write(writer, m.Sign);
                 writer.PropertyName("choice");
                 writer.Write((int)m.Choice);
+                writer.PropertyName("quiet");
+                writer.Write(m.Quiet);
                 writer.PropertyName("danger");
                 writer.Write(m.Danger);
                 writer.PropertyName("newCm");
@@ -70,6 +72,8 @@ namespace SkiResortMod.Systems
                 writer.Write(m.Later);
                 writer.PropertyName("blastMin");
                 writer.Write(m.BlastMin);
+                writer.PropertyName("blastTrails");
+                writer.Write(m.BlastTrails);
                 writer.PropertyName("cost");
                 writer.Write(m.Cost);
                 writer.PropertyName("canPay");

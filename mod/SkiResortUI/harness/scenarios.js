@@ -1638,12 +1638,14 @@
       S["Card, lodge"] = tool({ build: onTile("lodge") });
       S["Card, planner"] = tool({ quickRuns: quickPreview });
       // The avalanche morning: nobody chose, the three choices, no money, no patrol, another area
-      const morn = (o) => ({ avalancheMornings: [Object.assign({ sign: SIGN, choice: 0, danger: 3, newCm: 92, trails: 4, openMin: 652, later: true, blastMin: 540, cost: 6000, canPay: true, trail: one.runs[0].entity }, o)] });
+      const morn = (o) => ({ avalancheMornings: [Object.assign({ sign: SIGN, choice: 0, quiet: false, danger: 3, newCm: 92, trails: 4, openMin: 652, later: true, blastMin: 540, blastTrails: 4, cost: 6000, canPay: true, trail: one.runs[0].entity }, o)] });
       const high = { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 90 };
       S["Overview, avalanche morning"] = day(morn({}), high);
       S["Overview, avalanche morning, blasted"] = day(morn({ choice: 1, openMin: 540, later: false, blastMin: -1 }), high);
-      S["Overview, avalanche morning, stay closed"] = day(morn({ choice: 2, danger: 2, trails: 1, cost: 1500, canPay: false }), high);
+      S["Overview, avalanche morning, stay closed"] = day(morn({ choice: 2, danger: 2, trails: 1, blastTrails: 1, cost: 1500, canPay: false }), high);
       S["Overview, avalanche morning, closed past the time"] = day(morn({ choice: 2, openMin: -1, later: false, blastMin: -1 }), high);
+      S["Overview, avalanche morning, quiet"] = day(morn({ quiet: true, danger: 1, newCm: 74, trails: 3, openMin: 540, later: false, blastTrails: 3, cost: 1500 }), Object.assign({}, high, { dangerLevel: 1 }));
+      S["Overview, avalanche morning, not today"] = day(morn({ openMin: -2, later: false, trails: 2, blastTrails: 1, cost: 1500 }), high);
       S["Overview, avalanche morning, no patrol"] = day(morn({ choice: 4, openMin: -1, blastMin: -1, cost: 0, canPay: false, later: false }), high);
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"] }] });
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });

@@ -837,6 +837,7 @@ namespace SkiResortMod.Systems
             if (changed)
                 Published();
             NoteHubFacts();
+            ForecastRises(precip, ambient, hourNow, baseH, lapse, freezing, frequency, hourOfDay, now);
             m_MorningDue = true;
             m_Passes++;
             double ms = SkiFrameCost.Ms(t0);

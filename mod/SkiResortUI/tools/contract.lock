@@ -161,6 +161,7 @@ shape AvalancheLegendState.shown : boolean
 shape AvalancheLegendState.small : string
 shape AvalancheLegendState.veryLarge : string
 shape AvalancheMorning.blastMin : number
+shape AvalancheMorning.blastTrails : number
 shape AvalancheMorning.canPay : boolean
 shape AvalancheMorning.choice : number
 shape AvalancheMorning.cost : number
@@ -168,6 +169,7 @@ shape AvalancheMorning.danger : number
 shape AvalancheMorning.later : boolean
 shape AvalancheMorning.newCm : number
 shape AvalancheMorning.openMin : number
+shape AvalancheMorning.quiet : boolean
 shape AvalancheMorning.sign : Entity
 shape AvalancheMorning.trail : Entity
 shape AvalancheMorning.trails : number
