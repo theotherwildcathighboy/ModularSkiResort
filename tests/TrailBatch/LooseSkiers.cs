@@ -100,12 +100,12 @@ namespace TrailBatch
         private static void SmoothBesideGully()
         {
             float2[] bent = LineSmoothRules.Even(new[] { new float2(0f, 0f), new float2(160f, 0f), new float2(190f, 24f), new float2(210f, 24f), new float2(240f, 0f), new float2(400f, 0f) }, LineSmoothRules.SampleM);
-            float Height(float2 p) => 100f - 0.03f * p.x - 25f * math.exp(-math.lengthsq((p.x - 200f) / 8f)) * (1f - math.smoothstep(17f, 21f, p.y));
+            float Height(float2 p) => 100f - 0.03f * p.x - 25f * math.exp(-math.lengthsq((p.x - 200f) / 8f)) * (1f - math.smoothstep(20f, 23f, p.y));
             float Foot(float2[] l) => TrackClimbRules.OnGround(GradePath.Build(l, 2f), Height).ClimbM;
             float2[] Smooth(bool foot) => LineSmoothRules.Smoothed(bent, true, p => LineSmoothRules.Free, Height, 2f, 50f, out _, null, foot) ?? bent;
             float raw = Foot(bent), loose = Foot(Smooth(false)), held = Foot(Smooth(true));
             Check(raw < 1f && loose > LineSmoothRules.FootM && held <= LineSmoothRules.FootM, "loose ends and skiers/TB-LS4",
-                  $"{raw:F1} m on foot on the planner's line, smoothed {held:F1} m, without the rule {loose:F1} m");
+                  $"{raw:F1} m on foot on the planner's line, smoothed {held:F1} m, without the rule {loose:F1} m (it passes the gully at {Smooth(false).Min(p => math.abs(p.x - 200f) < 3f ? p.y : 99f):F1} m)");
         }
     }
 }
