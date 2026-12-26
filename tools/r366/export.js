@@ -135,6 +135,25 @@ async function run(step, limit, log) {
     return late ? "late" : code;
 }
 
+// git holds the manifests: paths in the repo become relative, others under the home folder start with %USERPROFILE%
+function relativePaths(manifest) {
+    const home = fs.realpathSync.native(os.homedir());
+    const text = fs.readFileSync(manifest, "utf8").replace(/"[A-Za-z]:(?:\\\\|\/)(?:[^"\\]|\\.)*"/g, (m) => {
+        let p = path.resolve(JSON.parse(m));
+        const tail = [];
+        for (let up = p; ; up = path.dirname(up)) {                    // the 8.3 name of the home folder, also when the end of the path is gone
+            if (fs.existsSync(up)) { p = path.join(fs.realpathSync.native(up), ...tail); break; }
+            if (path.dirname(up) === up) break;
+            tail.unshift(path.basename(up));
+        }
+        const under = (root) => p.toLowerCase().startsWith(root.toLowerCase() + path.sep);
+        const out = under(repo) ? path.relative(repo, p) : under(home) ? "%USERPROFILE%" + p.slice(home.length) : null;
+        return out === null ? m : JSON.stringify(out.replace(/\\/g, "/"));
+    });
+    JSON.parse(text);
+    fs.writeFileSync(manifest, text);
+}
+
 function check(step, started, code, log) {
     const text = fs.readFileSync(log, "utf8"), bad = [];
     if (code === "late") return [`over its time limit, stopped`];
@@ -194,6 +213,7 @@ function check(step, started, code, log) {
             const to = path.join(s.dir, s.asset);
             fs.rmSync(to, { recursive: true, force: true });
             fs.cpSync(path.join(s.scratch, s.asset), to, { recursive: true });
+            relativePaths(path.join(to, s.asset + ".manifest.json"));
         }
         console.log(`      PASS  ${((Date.now() - started) / 60000).toFixed(1)} min${s.dir ? "  " + path.relative(repo, path.join(s.dir, s.asset)) : ""}`);
     }

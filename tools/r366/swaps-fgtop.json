@@ -1,6 +1,0 @@
-{
-  "doc": "The fixed-grip top station on its own: it goes in only with its own yes. The tower beside it (SkiLiftTerminalTowerTop) is in swaps.json and fits the released station too.",
-  "swaps": [
-    { "object": "SkiTopStationBuilding", "from": "SkiLiftTopStationU", "to": "SkiLiftTopStationV" }
-  ]
-}

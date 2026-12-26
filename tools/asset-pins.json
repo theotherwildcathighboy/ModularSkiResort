@@ -112,9 +112,9 @@
     "SkiWelcomeSignD": {"family":"SkiWelcomeSign","letter":"D","since":"2026-12-14T17:42:39Z","prefabs":["SkiResortGate"],"atlas_px":2048,"ppm":{"_w1":298.67},"normal_sha1":"9fc43e7aa1e65d2529efe1d71e633cffc5ca441a"}
   },
   "waivers": [
-    {"for":["SkiLiftTowerFG8","SkiLiftTowerFG12","SkiLiftTowerFG16","SkiLiftTowerFG20","SkiLiftTowerET68"],"letters":["S"],"metric":"normal_sha1","reason":"New tower model with its own texture, so a new normal map. The owner has seen the sheets of these towers and decided their color","ref":"DECISIONS 1247"},
-    {"for":["SkiLiftTowerDQ10","SkiLiftTowerETDQ"],"letters":["V"],"metric":"normal_sha1","reason":"New mast model with its own texture, so a new normal map. The owner has seen the sheets of these towers and decided their color","ref":"DECISIONS 1247"},
-    {"for":["SkiLiftTowerDQ10"],"letters":["W"],"metric":"normal_sha1","reason":"The tower heads W draw the normal map of mast V (settings.json, sharedAssets), so their folder holds none. The owner has seen the sheets of these towers and decided their color","ref":"DECISIONS 1247"},
+    {"for":["SkiLiftTowerFG8","SkiLiftTowerFG12","SkiLiftTowerFG16","SkiLiftTowerFG20","SkiLiftTowerET68"],"letters":["S"],"metric":"normal_sha1","reason":"New tower model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1247, 1287"},
+    {"for":["SkiLiftTowerDQ10","SkiLiftTowerETDQ"],"letters":["V"],"metric":"normal_sha1","reason":"New mast model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1247, 1287"},
+    {"for":["SkiLiftTowerDQ10"],"letters":["W"],"metric":"normal_sha1","reason":"The tower heads W draw the normal map of mast V (settings.json, sharedAssets), so their folder holds none. The owner has seen and accepted the look","ref":"DECISIONS 1247, 1287"},
     {"for":["SkiLiftChair6"],"letters":["S"],"metric":"normal_sha1","reason":"New chair model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1247"},
     {"for":["SkiLiftChair6"],"letters":["S"],"metric":"ppm:_all","reason":"102 instead of 121 px/m: the closed loop adds surface to the same 1024 px texture. The owner has seen and accepted the chair as on the reviewed sheet","ref":"DECISIONS 1247"},
     {"for":["SkiLiftChair6"],"letters":["S"],"metric":"plate_number","reason":"The plate is blank on purpose: the mod draws the chair's own number on it","ref":"DECISIONS 1247"},
@@ -122,6 +122,7 @@
     {"for":["SkiDQBaseStation"],"letters":["I"],"metric":"ppm:*","reason":"7 percent less on every part (roof 117 instead of 125 px/m): the curved shell and the finer parts share the same texture size. The owner has accepted the station as on the reviewed sheet","ref":"DECISIONS 1247, 1258"},
     {"for":["SkiDQBaseStation","SkiDQTopStation"],"letters":["I"],"metric":"roof_seam_ppm","reason":"The new roof holds more surface on the same texture: base 119 instead of 130 px/m, top 138 instead of 144. The owner has accepted the stations as on the reviewed sheet","ref":"DECISIONS 1247, 1258"},
     {"for":["SkiGondolaBaseStation","SkiGondolaTopStation"],"letters":["J"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1258, 1279"},
-    {"for":["SkiLiftBaseStation"],"letters":["U"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen the new station and likes it","ref":"DECISIONS 1233"}
+    {"for":["SkiLiftBaseStation"],"letters":["U"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1287"},
+    {"for":["SkiLiftTopStation"],"letters":["V"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1287"}
   ]
 }
