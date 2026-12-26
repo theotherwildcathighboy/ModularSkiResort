@@ -234,7 +234,7 @@
   const HISTORY_VIEW = { textContent: "", history: true, click() { throw new Error("view 6 opens through viewButton()"); } };
   const SCORE_VIEW = { textContent: "", score: true, click() { throw new Error("view 8 opens through viewButton()"); } };
   const NEWS_VIEW = { textContent: "", news: true, click() { throw new Error("view 9 opens through viewButton()"); } };
-  // The News page (view 9): its link stands in the Overview's heading "Worth a look" while there is news or a hint that is put aside
+  // The News page (view 9): its link stands in the Overview's heading "Notices" while there is news or a hidden hint
   const newsKnown = () => (H().get("news") || []).length > 0 || (H().get("hiddenHints") || []).some((x) => same(x.sign, shownRow().sign));
   const newsShown = () => qa(cls("infoHeader"), panel()).some((e) => e.textContent.trim() === "News");
   const SEASON_VIEW = { textContent: "", season: true, click() { throw new Error("view 7 opens through viewButton()"); } };
@@ -260,7 +260,7 @@
       await settle();
       const row = scoreRow();
       if (row && !/foldRowOpen/.test(row.className)) { foldsTouched.add(0); row.click(); await settle(); }
-      return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "How it adds up") || null;
+      return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "Breakdown") || null;
     }
     if (t[v].news) {
       t[0].click();
@@ -292,7 +292,7 @@
     return viewFault(v, b);
   }
   const viewFault = (v, button) => tiles()[v] && tiles()[v].news ? (newsShown() ? "" : button ? "the News link did not open the News page" : "the Overview has no News link")
-    : tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) && !newsShown() ? "" : button ? "How it adds up did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
+    : tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) && !newsShown() ? "" : button ? "Breakdown did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
     : tiles()[v] && tiles()[v].history ? (button && !q(cls("seasonHead"), panel()) ? "" : "no row opened the History view")
     : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) || q(cls("cardTop"), panel()) ? ""
     : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
@@ -351,6 +351,19 @@
   async function cardOf(want) {
     const b = q(cls("cardSwitch"));
     if (b && !!q(cls("panelCard")) !== want) { b.click(); await settle(); }
+  }
+  /** Text buttons under each other with less than 3 rem between them: rows of buttons that read as one block. Only buttons of one layer:
+   *  an open list (the ski areas) lies over the page on purpose. */
+  function tightButtons() {
+    const layer = (e) => { for (let x = e.parentElement; x && x !== panel(); x = x.parentElement) if (getComputedStyle(x).position === "absolute") return x; return null; };
+    const u = rem(), list = qa(cls("segButton"), panel()).map((e) => ({ layer: layer(e), r: e.getBoundingClientRect(), text: (e.textContent || "").trim() })).filter((b) => b.r.width > 0 && b.r.height > 0);
+    const found = [];
+    for (const a of list) for (const b of list) {
+      const gap = b.r.top - a.r.bottom;
+      if (a.layer === b.layer && b.r.top > a.r.top + a.r.height / 2 && gap < 3 * u - 0.5 && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1)
+        found.push(`"${a.text}" over "${b.text}": ${Math.round(gap / u * 10) / 10} rem`);
+    }
+    return found;
   }
   /** The cut texts of the panel as it stands. A line may cut a name the player chose. */
   function cutNow(name) {
@@ -765,6 +778,7 @@
       const scrolls = !!q(cls("listAll"), panel());
       out.cases.push(Object.assign({ scenario: name, fs, view, state, scrolls }, m));
       clippedText(`${name} x${fs} view ${view} ${state}`, out);
+      for (const pair of tightButtons()) if (!touching.has(pair)) { touching.add(pair); fail(`buttons too close, ${pair}: view ${view} ${state}`); }
       for (const c of collisions()) {
         const pair = `${c.a}|${c.b}`;
         if (!touching.has(pair)) { touching.add(pair); fail(`"${c.a}" and "${c.b}" lie on each other (${c.px} px): view ${view} ${state}`); }

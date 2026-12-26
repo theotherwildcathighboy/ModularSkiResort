@@ -144,7 +144,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
 }
 
 function AsideText({ r, a, t }: { r: LookRow; a: PutAside; t: Translate }): JSX.Element {
-  if (a.until < 0) return <>{t(HUB_LOC.ovHideToday)}</>;
+  if (a.until < 0) return <>{t(HUB_LOC.ovHiddenToday)}</>;
   const args = { MONTH: monthShortName(monthOfKey(a.until), t), YEAR: String(yearOfKey(a.until)) };
   return hintCount(r) >= 0 ? <LocText entry={HUB_FMT.ovUntilMore} args={args} /> : <LocText entry={HUB_FMT.ovUntil} args={args} />;
 }
@@ -189,7 +189,7 @@ function Row({ r, c, aside, fresh, onHide }: { r: LookRow; c: LookContext; aside
   );
 }
 
-/** A hint on the News page, with Bring back. */
+/** A hint on the News page, with Show. */
 export function HintRow({ r, c, area }: { r: LookRow; c: LookContext; area: Parameters<typeof putAside>[1] }): JSX.Element {
   return <Row r={r} c={c} aside={putAside(r, area)} fresh={null} onHide={() => undefined} />;
 }

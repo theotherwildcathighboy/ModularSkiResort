@@ -1141,7 +1141,14 @@ $tabH: calc(24rem * var(--fontScale));
 // Round F7 (D6): a class, not `.segButton + .segButton`. Each button has its own Tooltip now (one
 // focusable child per Tooltip FocusBoundary, log-audit §5.2), so the two need not be DOM siblings.
 .segButtonNext {
-  margin-left: 4rem;
+  margin-left: 6rem;
+}
+
+// Rows of buttons under each other, and the lines of a row that wraps, never touch
+.quickRow .segButton,
+.scoreWays .segButton {
+  margin-top: 3rem;
+  margin-bottom: 3rem;
 }
 
 // ---- lists (Runs and Lifts views) -----------------------------------------------------------
@@ -5518,14 +5525,16 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
+// The two months over their value columns. The columns keep their own font size, so that the widths are those of the rows below
 .scoreMonth {
-  flex-shrink: 0;
-  margin-left: 8rem;
-  margin-right: calc(20rem * var(--fontScale));
-  font-size: var(--fontSizeXS);
   color: var(--hubTextDim);
   text-transform: none;
   white-space: nowrap;
+}
+
+.scoreMonthEnd {
+  flex-shrink: 0;
+  width: calc(20rem * var(--fontScale));   // the rows' arrow (.foldEnd)
 }
 
 .foldEnd {

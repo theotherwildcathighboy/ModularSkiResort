@@ -71,6 +71,9 @@ The same rules decide who goes on in both cases.
 - When the lower lift takes nobody down (storm, no power, ruin), the hidden way home stands in, as at every top.
 - A family keeps the hidden way, up and down. That is the rule of the ride down.
 
+**In 1.2 this is off** (`MidStationRules.SummerRides` = false). Every gondola stands in summer, and the hub shows no choice. Each new pair
+is saved as closed in summer. The rest of this part describes the way with the switch on.
+
 Off-season both halves run like a tram (`LiftCharge.Sights`) while the pair is open in summer and both lifts are complete and open
 (`MidStationRules.RunsInSummer`). A lodge near the lift's own base station sends the sightseers, or the lower lift brings them. The lift is then
 not closed, bills in full, and no closed trail blocks its top (`SkiRiderSystem.RunsForSights`). Any other gondola stands still in summer.

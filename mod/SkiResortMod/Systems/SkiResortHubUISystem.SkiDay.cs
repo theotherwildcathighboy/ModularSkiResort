@@ -1,5 +1,5 @@
 // SkiResortHubUISystem, the day ledger's bindings. Data only: the
-// hub's "Skiers today" and "Residents on skis" folds, the rider level mark and "Today on the mountain" draw them.
+// hub's "Skiers today" and "Residents who ski" folds, the rider level mark and "Today on the mountain" draw them.
 //   `skiDay` (bindings.ts SkiDayState): every ski area's ledger day from SkiResortDaySystem (memory only): skiers by level, snowboarders,
 //            residents / tourists, "no trail at their level", the missing line's level, lift rides, vertical skied, lessons, levels
 //            gained, busiest lift, longest observed wait, last boarding, groomed last night, new snow, yesterday's totals, the newest 3

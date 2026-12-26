@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
         public float AxisLength;                // m, ring: ZoneByFallLine ? fall-line key range of the inside cells + step : 0, polyline 0
 
         // The difficulty layer
-        // on top of the crux. RatingGrade stays the raw crux (the oracle, "Hardest unavoidable pitch").
+        // on top of the crux. RatingGrade stays the raw crux (the oracle, "Steepest pitch").
         // Band = the band the run is RATED (the catalog, the hub and the economy read it). Polyline mode,
         // a broken Mask (!Connected) and cleared results: CruxBand == Band, BandGrade == RatingGrade,
         // Note None. Evaluated in ring mode only when the crux band is Blue, Black or Double black.
@@ -291,7 +291,7 @@ namespace SkiResortMod.Systems
             return (SlopeBand)b;
         }
 
-        /// <summary>Display rule of the tooltip's "Steepest patch (avoidable)" line. It is kept here, pure and Entities-free, so the net8 test
+        /// <summary>Display rule of the tooltip's "Steepest spot" line. It is kept here, pure and Entities-free, so the net8 test
         /// host can sweep it (SlopeBatch TooltipLineTests). Shown only when ALL hold:
         /// (a) Connected (with a broken Mask the rating is the P90 fallback, not a crux, so no patch can be called "avoidable" relative to it),
         /// (b) both grades finite,

@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The player has the pair above this lower base open in summer (SkiSetting.SummerOpen).</summary>
         internal bool SummerOpen(Entity lowerBase) =>
-            EntityManager.TryGetSetting(lowerBase, SkiSetting.SummerOpen, out int open) && open != 0;
+            MidStationRules.SummerRides && EntityManager.TryGetSetting(lowerBase, SkiSetting.SummerOpen, out int open) && open != 0;
 
         internal void SetSummerOpen(Entity lowerBase, bool open)
         {
