@@ -2,7 +2,7 @@
 // on a Welcome Sign (the ski area) and on a lift's base station (that lift, one row per ski area it belonged to in the month).
 // SkiSeasonReportSystem is the one writer. No buffer = nothing watched yet, as in every older save. An older build skips this type.
 // Layout v1 (49 bytes): it never changes once released; a new field goes in a new type.
-// SPARE RULE: a later build gives m_Flags bits a meaning WITHOUT a version bump, so a writer adds to the row there is.
+// SPARE RULE: a later build gives other m_Flags bits a meaning WITHOUT a version bump, so a writer adds to the row there is.
 // Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-SM.
 
 using Colossal.Serialization.Entities;
@@ -21,8 +21,12 @@ namespace SkiResortMod.Systems
         /// <summary>SkiMoneyRules.MonthKey.</summary>
         public int m_MonthKey;
 
-        /// <summary>Reserved, 0. Keep as read.</summary>
+        /// <summary>Bits 0 to 2, an area: the SkiDayLimit that set its room when it was full last (0 = never, or not known). The other bits: reserved, 0, keep as
+        /// read.</summary>
         public int m_Flags;
+
+        private const int FullByMask = 7;
+        internal SkiDayLimit FullBy => (SkiDayLimit)(m_Flags & FullByMask);
 
         /// <summary>Simulated frames in the lift hours while the area's season dates are open.</summary>
         public int m_DayFrames;
@@ -36,8 +40,8 @@ namespace SkiResortMod.Systems
         /// <summary>Of these, closed by the player, or without power and no storm held it. For an area the share of its lifts, all without one.</summary>
         public int m_OffFrames;
 
-        /// <summary>A lift: frames billed at its full price, at any hour. An area: of m_DayFrames, those without room for one more guest
-        /// (SkiDayRules.AreaState.Full).</summary>
+        /// <summary>A lift: frames billed at its full price, at any hour. An area: the part of m_DayFrames without room for one more guest
+        /// (SkiDayRules.AreaState.Full), measured in the hours with open unlit trails (DaylightRules.FullWeight).</summary>
         public int m_FullFrames;
 
         /// <summary>An area: frames in which a bus depot stood and no bus line served a lodge, at any hour.</summary>
@@ -71,6 +75,8 @@ namespace SkiResortMod.Systems
             m.m_OffFrames = Sum(m_OffFrames, add.Off);
             m.m_ClosedFrames = Sum(m_ClosedFrames, add.Closed);
             m.m_FullFrames = Sum(m_FullFrames, add.Full);
+            if (add.FullBy != SkiDayLimit.None)
+                m.m_Flags = m_Flags & ~FullByMask | (int)add.FullBy & FullByMask;
             m.m_DepotFrames = Sum(m_DepotFrames, add.Depot);
             m.m_DepotCents = Sum(m_DepotCents, add.DepotCents);
             m.m_Rides = Sum(m_Rides, add.Rides);

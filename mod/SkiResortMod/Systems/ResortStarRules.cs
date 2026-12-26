@@ -83,7 +83,8 @@ namespace SkiResortMod.Systems
         public int Key;
         public int Guests;
         public int OpenPct;          // the lifts' hours open, percent of those the player did not close, -1 = from before anybody watched them
-        public int FullPct;          // the part of these hours without room for one more guest, 0 also for a month nobody watched
+        public int FullPct;          // the part of the daylight hours without room for one more guest, 0 also for a month nobody watched
+        public SkiDayLimit FullBy;   // what set the room then, None = not known
     }
 
     internal static class ResortStarRules
@@ -113,7 +114,7 @@ namespace SkiResortMod.Systems
         /// <summary>Per star (4, 5): a good month has so many guests, its lifts open in LiftOpenPct of their hours and, for the fifth, room for its guests.</summary>
         public static readonly int[] GoodMonthGuests = { 0, 0, 0, 0, 300, 750 };
         public static readonly int[] GoodMonthGoal = { 0, 0, 0, 0, 4, 8 };
-        /// <summary>The fifth star: no room for one more guest in at most this part of the lift hours.</summary>
+        /// <summary>The fifth star: no room for one more guest in at most this part of the lift hours in daylight. After it the lit trails are full of the day's guests.</summary>
         public const int FullMaxPct = 25;
         /// <summary>One season year gives at most so many good months: the fifth star takes two winters on every map and with any season dates.</summary>
         public const int GoodMonthsASeason = 4;
@@ -305,6 +306,7 @@ namespace SkiResortMod.Systems
                     continue;
                 look.OpenPct = (int)(100L * Math.Max(0L, w.Day - ((long)w.Snow + w.Storm + w.Off)) / w.Day);
                 look.FullPct = (int)(100L * Math.Min(w.Full, w.Day) / w.Day);
+                look.FullBy = w.FullBy;
             }
             return look;
         }

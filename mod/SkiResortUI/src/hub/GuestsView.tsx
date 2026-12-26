@@ -110,6 +110,7 @@ function skiDayLineTip(l: ResortLive | null, t: Translate, trip: TripPlannerNote
     case "off": return t(HUB_LOC.skiDaysTipOff);
     case "noLodge": return <LocText entry={HUB_FMT.skiDaysTipNoLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />;
     case "runs": return t(HUB_LOC.skiDaysTipRuns);
+    case "dark": return t(HUB_LOC.skiDaysTipDark);
     case "parking": return <LocText entry={HUB_FMT.skiDaysTipParking} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />;
     case "lifts": return t(HUB_LOC.skiDaysTipLifts);
     case "cutOff": return t(HUB_LOC.skiDaysTipCutOff);

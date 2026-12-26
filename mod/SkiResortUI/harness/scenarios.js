@@ -527,7 +527,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 160, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 290, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -1788,10 +1788,10 @@
       // The resort stars and the season card: a season that is over, with and without a record
       const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
       const starred = (stars, needs, specialties, o) => ({ resortStars: [Object.assign({ sign: SIGN, stars, waits: false, needs, months: [], specialties: specialties || [] }, o)] });
-      const has = { done: true }, starMonth = (month, guests, open, full, good) => ({ month, guests, open, full, good: !!good });
+      const has = { done: true }, starMonth = (month, guests, open, full, good, fullBy) => ({ month, guests, open, full, fullBy: fullBy || 0, good: !!good });
       S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(3, 18, 18, has), need(1, 5, 5, has), need(2, 3, 3, has), need(13, 1, 1, has), need(15, 4, 4, has), need(10, 1, 1, has), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
       S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, has), need(3, 26, 30), need(1, 8, 8, has), need(2, 5, 5, has), need(13, 1, 2), need(15, 3, 8), need(14, 0, 1)], [2, 4],
-        { months: [starMonth(0, 1133, 88, 41, false), starMonth(1, 1016, 91, 12, true), starMonth(2, 1049, 71, 5, false), starMonth(3, 690, 84, 0, false)] }));
+        { months: [starMonth(0, 1133, 88, 41, false, 1), starMonth(1, 1016, 91, 12, true), starMonth(2, 1049, 71, 5, false), starMonth(3, 690, 84, 0, false)] }));
       S["Overview, stars, much is missing"] = day(starred(3, [need(5, 108, 150), need(6, 310, 500), need(3, 11, 18), need(1, 3, 5), need(2, 2, 3), need(13, 0, 1), need(15, 1, 4), need(10, 0, 1), need(8, -48000, 0, { months: 7, monthsNeeded: 12 })], [],
         { months: [starMonth(11, 120, -1, 0, false), starMonth(0, 310, 83, 0, true), starMonth(1, 280, 64, 0, false)] }));
       S["Overview, stars, no green trail"] = day(starred(2, [need(5, 208, 100, has), need(6, 1133, 250, has), need(3, 17, 10, has), need(1, 9, 3, has), need(2, 5, 2, has), need(16, 0, 1), need(17, 1, 1, has), need(18, 1, 1, has), need(11, 1, 1, has), need(12, 1, 1, has)], [2, 4]));

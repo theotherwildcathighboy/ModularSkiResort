@@ -40,7 +40,9 @@ namespace SkiResortMod.Systems
 
         private struct AreaNow
         {
-            public bool InHours, NoTrail, DepotIdle, Full;
+            public bool InHours, NoTrail, DepotIdle;
+            public double FullWeight;   // DaylightRules.FullWeight while it is full, else 0
+            public SkiDayLimit FullBy;
             public int Lifts, StormHeld, Off, Closed, Rides, Depots;   // Closed = of Off, by the player
         }
 
@@ -152,6 +154,7 @@ namespace SkiResortMod.Systems
             m_Areas.Clear();
             m_Attractiveness.CopySigns(m_Signs);
             double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose;
+            Daylight today = m_Daylight.Today;
             foreach (Entity sign in m_Signs)
             {
                 if (!EntityManager.LiveObject(sign))
@@ -159,11 +162,12 @@ namespace SkiResortMod.Systems
                 m_SkiDays.TryNightRunOpen(sign, out bool night);
                 bool scored = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && !v.WriteHeld;
                 bool idle = DepotIdle(sign);
+                double weight = m_SkiDays.IsFull(sign, out SkiDayLimit limit) ? DaylightRules.FullWeight(hour, night, today) : 0.0;
                 m_Areas[sign] = new AreaNow
                 {
                     InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
                     NoTrail = scored && v.Result.SeasonRuns == 0,
-                    Full = m_SkiDays.IsFull(sign), DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
+                    FullWeight = weight, FullBy = weight > 0.0 ? limit : SkiDayLimit.None, DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
                 };
             }
         }
@@ -205,7 +209,8 @@ namespace SkiResortMod.Systems
                 int day = a.InHours ? passed : 0;
                 SkiSeasonMonthRow row = SeasonReportRules.AreaHours(day, a.NoTrail, a.Lifts, a.StormHeld, a.Off, a.Closed);
                 row.Key = key;
-                row.Full = a.Full ? day : 0;
+                row.Full = (int)Math.Round(day * a.FullWeight);
+                row.FullBy = a.FullBy;
                 row.Depot = a.DepotIdle ? passed : 0;
                 row.DepotCents = (int)Math.Round(depotCents * a.Depots);
                 row.Rides = a.Rides;
@@ -254,7 +259,7 @@ namespace SkiResortMod.Systems
                 into.Add(new SkiSeasonMonthRow
                 {
                     Key = m.m_MonthKey, Day = m.m_DayFrames, Snow = m.m_SnowFrames, Storm = m.m_StormFrames, Off = m.m_OffFrames, Closed = m.m_ClosedFrames, Full = m.m_FullFrames,
-                    Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides,
+                    Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides, FullBy = m.FullBy,
                 });
             }
         }

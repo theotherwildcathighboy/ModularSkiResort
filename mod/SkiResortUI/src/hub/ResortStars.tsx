@@ -43,6 +43,7 @@ const NEED_TEXT: Readonly<Record<number, readonly [LocEntry, LocEntry | null]>> 
 
 const WHY_TEXT: Readonly<Record<MonthWhy, LocEntry>> = {
   good: HUB_LOC.starWhyGood, guests: HUB_LOC.starWhyGuests, lifts: HUB_LOC.starWhyLifts, full: HUB_LOC.starWhyFull,
+  fullTrails: HUB_LOC.starWhyFullTrails, fullLodges: HUB_LOC.starWhyFullLodges, fullLifts: HUB_LOC.starWhyFullLifts,
 };
 
 /** Five stars, the earned ones in gold. */

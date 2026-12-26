@@ -3,7 +3,7 @@
  * (ResortStarRules); here is only what of it the hub draws. The card's numbers come from the history rows and the watched months.
  * tools/test-hub-rules.js holds the oracles.
  */
-import { STAR_NEED, sameEntity } from "../bindings";
+import { SKI_DAY_LIMIT, STAR_NEED, sameEntity } from "../bindings";
 import type { HistoryArea, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { monthBuckets, seasonFirstKey, seasonTotals, seasonsOf, sumRange } from "./historyRules";
@@ -52,11 +52,12 @@ export function doneNeeds(area: ResortStarsArea | null): StarNeed[] {
 }
 
 /** What made a month fall short of a good one, by weight. */
-export type MonthWhy = "good" | "guests" | "lifts" | "full";
+export type MonthWhy = "good" | "guests" | "lifts" | "full" | "fullTrails" | "fullLodges" | "fullLifts";
+const FULL_WHY: Readonly<Record<number, MonthWhy>> = { [SKI_DAY_LIMIT.Runs]: "fullTrails", [SKI_DAY_LIMIT.Lodges]: "fullLodges", [SKI_DAY_LIMIT.Lifts]: "fullLifts" };
 export function monthWhy(m: StarMonth, star: number): MonthWhy {
   if (m.good) return "good";
   if (m.guests < GOOD_GUESTS[star >= MAX_STARS ? 1 : 0]) return "guests";
-  return m.open >= 0 && m.open < LIFT_OPEN_PCT ? "lifts" : "full";
+  return m.open >= 0 && m.open < LIFT_OPEN_PCT ? "lifts" : FULL_WHY[m.fullBy] || "full";
 }
 
 /** The filled part of a need's bar, 0 to 1. A profit has twelve months to fill, then the money decides: 0 until it is above zero. */
