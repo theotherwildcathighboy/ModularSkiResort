@@ -27,9 +27,15 @@ function named(l: SnowLoad): JSX.Element[] {
   return names.length === 0 ? [] : [...names.map((n, i) => <div key={`n${i}`}>{n}</div>), ...(rest > 0 ? [<LocText key="nm" entry={HUB_FMT.loadMore} args={{ N: count(rest) }} />] : [])];
 }
 
-/** The size, and each kind of thing in the way with its number. `names`: the buildings' names follow their number. */
-function facts(l: SnowLoad, names?: boolean): JSX.Element[] {
-  const N = count(l.size), out = [l.state === SNOW_LOAD.Bare ? <LocText key="s" entry={HUB_FMT.loadBareSize} args={{ N }} /> : <LocText key="s" entry={HUB_FMT.loadSize} args={{ N }} />];
+function Size({ l }: { l: SnowLoad }): JSX.Element {
+  const N = count(l.size);
+  return l.state === SNOW_LOAD.Bare ? <LocText entry={HUB_FMT.loadBareSize} args={{ N }} /> : <LocText entry={HUB_FMT.loadSize} args={{ N }} />;
+}
+
+/** Each kind of thing in the way with its number, under one heading; none while nothing is in the way. `names`: the buildings' names follow their number. */
+function facts(l: SnowLoad, t: Translate, names?: boolean): JSX.Element[] {
+  if (l.buildings + l.roads + l.lifts + l.trails <= 0) return [];
+  const out = [<div key="p">{t(HUB_LOC.loadPath)}</div>];
   if (l.buildings > 0) out.push(<LocText key="b" entry={HUB_FMT.loadBuildings} args={{ N: count(l.buildings) }} />, ...(names ? named(l) : []));
   if (l.roads > 0) out.push(<LocText key="r" entry={HUB_FMT.loadRoads} args={{ N: count(l.roads) }} />);
   if (l.lifts > 0) out.push(<LocText key="l" entry={HUB_FMT.loadLifts} args={{ N: count(l.lifts) }} />);
@@ -75,9 +81,14 @@ export function LoadRow({ l, t }: { l: SnowLoad; t: Translate }): JSX.Element {
         <div className={styles.lookText}>
           <div className={styles.lookTitle}><LocText entry={HUB_FMT.loadTitle} args={{ TRAIL: l.name }} /></div>
           {l.state === SNOW_LOAD.Ordered ? <div className={styles.lookDetail}>{t(HUB_LOC.loadOrdered)}</div>
-            : facts(l).map((f, i) => f.key === "b" && who.length > 0
-              ? <Tip key={i} tip={<TipLines lines={who} />}><div className={styles.lookDetail}>{f}</div></Tip>
-              : <div key={i} className={styles.lookDetail}>{f}</div>)}
+            : <>
+              <div className={styles.lookDetail}><Size l={l} /></div>
+              <div className={styles.loadPath}>
+                {facts(l, t).map((f, i) => f.key === "b" && who.length > 0
+                  ? <Tip key={i} tip={<TipLines lines={who} />}><div className={styles.loadThing}>{f}</div></Tip>
+                  : <div key={i} className={styles.loadThing}>{f}</div>)}
+              </div>
+            </>}
         </div>
         <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.lookBring)} onSelect={() => hubTriggers.focusRun(l.trail)}>{t(HUB_LOC.areaShow)}</Button>
       </div>
@@ -93,7 +104,7 @@ export function LoadLine({ trail, t }: { trail: Entity; t: Translate }): JSX.Ele
   const S = SNOW_LOAD, why = l.state === S.Bare ? HUB_LOC.loadBare : l.state === S.Closed ? HUB_LOC.loadClosed : l.state === S.Auto ? HUB_LOC.loadAuto : l.state === S.Ordered ? HUB_LOC.loadOrdered : HUB_LOC.loadHeld;
   return (
     <>
-      <InfoLine label={t(HUB_LOC.loadLabel)} value={t(HUB_LOC.loadHigh)} tip={<TipLines lines={[...facts(l, true), t(why)]} />} />
+      <InfoLine label={t(HUB_LOC.loadLabel)} value={t(HUB_LOC.loadHigh)} tip={<TipLines lines={[<Size key="s" l={l} />, ...facts(l, t, true), t(why)]} />} />
       {(l.state === S.Asks || l.state === S.Kept || l.state === S.Ordered) && <Choice l={l} t={t} />}
     </>
   );
