@@ -138,6 +138,7 @@ namespace SkiResortMod.Systems
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
         public bool LowSpan; public byte Carriers; public int LowFrom, LowTo, LowTenths;
         public int IfPowered;
+        public byte PowerCause;   // LiftPowerCause (the LiftNoPower row's Detail)
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
         public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
     }
@@ -1260,7 +1261,7 @@ namespace SkiResortMod.Systems
                     case 0:
                     case 1:
                         if (HubRules.ShowsNoPower(l.State, l.Powered))
-                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
+                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, detail: l.PowerCause, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
                         // A running lift no skier can reach (the hub's line 2 said so in the spec-line gray, and "All running"

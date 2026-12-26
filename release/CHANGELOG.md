@@ -146,6 +146,8 @@ Notes...
 - The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
 - A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
+- A lift base station at a road now takes its power from the road, like a house. It needs a low-voltage wire only away from a road. In a saved city, a station with a wire keeps it, and a station at a road without a wire starts to run.
+- The tooltip of a lift without power now says what is missing: power in its road, enough power from its wire, or any road or wire.
 - A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.

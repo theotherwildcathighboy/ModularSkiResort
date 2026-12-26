@@ -410,6 +410,13 @@ namespace ResortBatch
                 Check(!Has(problem, "full"), w,
                       problemKey + " = \"" + problem + "\" says \"full\": false while its ski area counts no run (NoOpenRun 25 %)");
             }
+            // Its second line, one per cause (LiftPowerCause): the road, the wire, or both as the way out
+            foreach (string[] cause in new[] { new[] { "Road", "road" }, new[] { "Wire", "wire" }, new[] { "None", "road or a wire" } })
+            {
+                string causeKey = "SkiResort.Hub.PROBLEM_TIP[LiftNoPower." + cause[0] + "]";
+                if (Check(loc.TryGetValue(causeKey, out string line), w, causeKey + " not found as a single-line entry"))
+                    Check(Has(line, cause[1]), w, causeKey + " = \"" + line + "\" does not name its cause (" + cause[1] + ")");
+            }
             // (d) the 25-word rule for the four reworded tooltips.
             foreach (string key in new[] { tileKey, capKey, totalKey, problemKey })
             {

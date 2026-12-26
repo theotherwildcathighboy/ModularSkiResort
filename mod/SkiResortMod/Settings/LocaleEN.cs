@@ -511,7 +511,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftBuildAids)),
                     "A guide line and the distance show while you place a station. A selected lift shows its planned towers. A ring " +
-                    "marks where a base station takes power. The bulldozer warns what a click removes. Default on."
+                    "marks where a base station takes a wire, orange while neither a wire nor a road feeds it. The bulldozer warns what a click removes. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTowerPlanner)),

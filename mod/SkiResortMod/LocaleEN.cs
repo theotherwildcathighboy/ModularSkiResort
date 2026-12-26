@@ -62,7 +62,7 @@ namespace SkiResortMod
                 // "<lift type>: <end>" for all eight stations; the tram's are terminals. The deployed .loc of the base / top station
                 // carries different texts; this source loads after it and wins.
                 { "Assets.NAME[SkiBaseStationBuilding]", "Fixed-Grip Chairlift: Base Station" },
-                { "Assets.DESCRIPTION[SkiBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
+                { "Assets.DESCRIPTION[SkiBaseStationBuilding]", "Drive terminal. A road with power at its front feeds it. Elsewhere, connect a low-voltage wire near its power pole." },
                 { "Assets.NAME[SkiTopStationBuilding]", "Fixed-Grip Chairlift: Top Station" },
                 {
                     "Assets.DESCRIPTION[SkiTopStationBuilding]",
@@ -83,22 +83,22 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiTramHV]", "Aerial Tram" },
                 { "Assets.DESCRIPTION[SkiTramHV]", "Two large cabins shuttle between the base and top terminals. Keeps running in summer for sightseers." },
                 { "Assets.NAME[SkiDQBaseStationBuilding]", "Detachable Quad Chairlift: Base Station" },
-                { "Assets.DESCRIPTION[SkiDQBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
+                { "Assets.DESCRIPTION[SkiDQBaseStationBuilding]", "Drive terminal. A road with power at its front feeds it. Elsewhere, connect a low-voltage wire near its power pole." },
                 { "Assets.NAME[SkiDQTopStationBuilding]", "Detachable Quad Chairlift: Top Station" },
                 { "Assets.DESCRIPTION[SkiDQTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiGondolaBaseStationBuilding]", "Gondola: Base Station" },
-                { "Assets.DESCRIPTION[SkiGondolaBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
+                { "Assets.DESCRIPTION[SkiGondolaBaseStationBuilding]", "Drive terminal. A road with power at its front feeds it. Elsewhere, connect a low-voltage wire near its power pole." },
                 { "Assets.NAME[SkiGondolaTopStationBuilding]", "Gondola: Top Station" },
                 { "Assets.DESCRIPTION[SkiGondolaTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiTramBaseStationBuilding]", "Aerial Tram: Base Terminal" },
                 // The base hosts the two cabins. Not in hubText.ts (check-bundle R4 has no pair for it).
-                { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. Its low-voltage hookup is the wire end near its power pole." },
+                { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. A road with power at its front feeds it. Elsewhere, connect a low-voltage wire near its power pole." },
                 { "Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal" },
                 { "Assets.DESCRIPTION[SkiTramTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiTBarHV]", "T-Bar" },
                 { "Assets.DESCRIPTION[SkiTBarHV]", "Low cost. Keeps running in storms. Adds to a terrain park it serves." },
                 { "Assets.NAME[SkiTBarBaseStationBuilding]", "T-Bar: Base Station" },
-                { "Assets.DESCRIPTION[SkiTBarBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
+                { "Assets.DESCRIPTION[SkiTBarBaseStationBuilding]", "Drive terminal. A road with power at its front feeds it. Elsewhere, connect a low-voltage wire near its power pole." },
                 { "Assets.NAME[SkiTBarTopStationBuilding]", "T-Bar: Top Station" },
                 { "Assets.DESCRIPTION[SkiTBarTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
 
@@ -250,7 +250,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiLiftMarker]", "Lift Line Stub (part of a station)" },
                 { "Assets.DESCRIPTION[SkiLiftMarker]", "A short rope end on a lift station, where the lift line connects." },
                 { "Assets.NAME[SkiLiftMarkerLV]", "Power Feed Wire Stub (part of a station)" },
-                { "Assets.DESCRIPTION[SkiLiftMarkerLV]", "A short wire end near a base station's power pole, where its low-voltage power connects." },
+                { "Assets.DESCRIPTION[SkiLiftMarkerLV]", "A short wire end near a base station's power pole, where a low-voltage wire connects." },
                 // The "needs a lift line" notification icon (LiftLineIconAsset, made in code): shown on a station or a loose lift end
                 // with no line attached. Keys by prefab name: TempNotificationTooltipSystem.cs:175 (TITLE); DESCRIPTION by the same
                 // scheme in the info panel's notification tooltip.
@@ -1663,7 +1663,7 @@ namespace SkiResortMod
                 // STATUS_WORD, SEASON_HINT, SEASON_TIP, LIFT_STATUS, RUN_TYPE, BUILD_SHORT[run kinds], NEXT, NEXT2.
                 { "SkiResort.Hub.START_TITLE", "Start a ski area" },
                 { "SkiResort.Hub.START_STEP[1]", "Welcome Sign" },
-                { "SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and low-voltage power" },
+                { "SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and power" },
                 { "SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift" },
                 { "SkiResort.Hub.START_STEP[4]", "A lodge within {DIST} of the trails" },
                 { "SkiResort.Hub.STATUS_NO_RUNS", "Closed" },
@@ -1706,16 +1706,19 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[Efficiency]", "Sign and lodges blended. Causes costing 5% or more are listed below." },
                 // The lift stops, serves no run, and its upkeep is still billed (no "full": a quarter, or a tenth while it is closed); power is the base station's only (CG-T8).
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower]", "No power at the base station: the lift stops. Upkeep is still charged." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Road]", "Its road has no power." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Wire]", "Its wire brings too little." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftNoPower.None]", "It needs a road or a wire." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftSectionMissing]", "A section was removed or is being redrawn. Until the line is complete, the lift adds no points and pays a quarter of its upkeep." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet." },
                 { "SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet." },
-                { "SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Still scoring, but its chairs stopped. The mod log says why." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or a trail that ends there. Closed, it costs a tenth." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it." },
-                { "SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each." },
+                { "SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. They add only a few points each." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating." },
-                { "SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area." },
+                { "SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "Out of range of every Welcome Sign, so they add nothing." },
                 // The tooltip's first line is the row ("Welcome Sign is not at a road" /
                 // "Lodge is not at a road: ..."), so "it" names the building; the fix hints: the deck side is the lot front,
                 // and the game links a road within 8.4 m of the front point.
@@ -1729,12 +1732,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent." },
-                { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "This depot has no road, so its buses cannot leave." },
+                { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "It has no road, so its buses cannot leave." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "A line serves a lodge when it is complete, has buses, operates by day and stops near the lodge." },
                 // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },
                 { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the lift, Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },
-                { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options." },
+                { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Guests come from homes and hotels within the longest ski-day trip in Options." },
                 { "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "No car spaces within {PARK}. Tourists from outside the city drive here, so none arrive. Hotel guests within {WALK} walk." },
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within {DIST} of this ski area's trails or lift stations." },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed (summit-served 300 m = SkiCatalog.Ladder
