@@ -13,8 +13,7 @@
 // - the run outline ribbon (GR-19: loops cut at tight bends, simple ring, legs too close refused)
 // - the default profile unchanged by hash (GR-23)
 // - the narrow full-cut profile (GR-24: no fill, 1:1 bank, tread width, grade limit, cost per m)
-// - the groomer's centerline of a generated ribbon (GR-30), the end stretch of a built track graded again and its undo (GR-33)
-// - the climbs on foot of a track (GR-34)
+// - the groomer's centerline of a generated ribbon (GR-30), the end stretch of a built track graded again and its undo (GR-33), climbs on foot (GR-34)
 // Run from the repo root: dotnet run --project tests/GradeBatch/GradeBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
