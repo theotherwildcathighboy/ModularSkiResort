@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 156;
+export const HUB_CONTRACT = 157;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2472,6 +2472,29 @@ export interface SeasonGoalsArea {
   crowdDue: boolean;
 }
 
+/** The kinds of news (C# SkiNewsKind, saved: append only). */
+export const NEWS = { SeasonResult: 1, Star: 2, Goals: 3, FirstRide: 4, Avalanche: 5, Danger: 6, NoPower: 7, BuildingsNeeded: 8, TrailsLost: 9 } as const;
+
+/** `news`: what happened and is over, the newest first, at most 30. */
+export interface NewsRow {
+  /** NEWS. An unknown kind draws nothing. */
+  kind: number;
+  /** Written since the hub was closed last. */
+  fresh: boolean;
+  /** Month key (year * 12 + month). */
+  month: number;
+  /** The ski area, Entity.Null = the city. */
+  sign: Entity;
+  /** The lift's base station or the trail, Entity.Null = none or gone. */
+  subject: Entity;
+  /** Goals reached, skiers injured, days, hours without power or trails lost. */
+  count: number;
+  /** Goals: of how many. Danger: the most trails closed on one day. */
+  total: number;
+  /** The season year (SeasonResult, Goals, Danger), the star, or the month key from which the buildings are needed. */
+  key: number;
+}
+
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
 export interface HiddenHintsArea {
   sign: Entity;
@@ -2593,6 +2616,7 @@ export const BINDING = {
   hubMotion: "hubMotion",  // the option "Animations in the hub"
   resortStars: "resortStars",  // the resort stars and what the next one needs
   seasonGoals: "seasonGoals",  // the season goals and what the last ones bring
+  news: "news",  // what happened, saved with the city
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
@@ -2790,6 +2814,7 @@ export const FALLBACK = {
   hubMotion: false,
   resortStars: [] as readonly ResortStarsArea[],
   seasonGoals: [] as readonly SeasonGoalsArea[],
+  news: [] as readonly NewsRow[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   avalancheMornings: [] as readonly AvalancheMorning[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
@@ -2900,6 +2925,8 @@ export const seasonGoals$: ValueBinding<readonly SeasonGoalsArea[]> = bindValue<
 export const guide$: ValueBinding<OpeningGuide> = bindValue<OpeningGuide>(GROUP, BINDING.guide, FALLBACK.guide);
 export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(GROUP, BINDING.mountain, FALLBACK.mountain);
 export const mountainMoves$: ValueBinding<readonly boolean[]> = bindValue<readonly boolean[]>(GROUP, BINDING.mountainMoves, FALLBACK.mountainMoves);
+/** The news. Panel only. */
+export const news$: ValueBinding<readonly NewsRow[]> = bindValue<readonly NewsRow[]>(GROUP, BINDING.news, FALLBACK.news);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The avalanche mornings. Always observed: the launcher shows a mark while one waits for a choice. */
 export const avalancheMornings$: ValueBinding<readonly AvalancheMorning[]> = bindValue<readonly AvalancheMorning[]>(GROUP, BINDING.avalancheMornings, FALLBACK.avalancheMornings);

@@ -1012,6 +1012,17 @@ namespace SkiResortMod.Systems
             return word;
         }
 
+        /// <summary>The trails that avalanche danger keeps closed now, per ski area (SkiNewsSystem). Clears <paramref name="into"/>.</summary>
+        internal void CountDanger(Dictionary<Entity, int> into)
+        {
+            into.Clear();
+            if (!On)
+                return;
+            foreach (KeyValuePair<Entity, HazardReason> kv in m_Reason)
+                if (kv.Value == HazardReason.Danger && m_Memo.TryGetValue(kv.Key, out TrailMemo m) && m.Gate != Entity.Null)
+                    into[m.Gate] = (into.TryGetValue(m.Gate, out int n) ? n : 0) + 1;
+        }
+
         /// <summary>DangerWordOf tells the truth: the first pass of this load has run, or no pass comes (hazards off, or an error).</summary>
         internal static bool DangerKnown => !Live || !Current.m_Armed || Current.m_Passes > 0;
 

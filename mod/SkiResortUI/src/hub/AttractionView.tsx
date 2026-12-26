@@ -540,7 +540,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
 }
 
 /** The way back, at the top of the page: the Overview is one step up. */
-function BackRow({ t }: { t: Translate }): JSX.Element {
+export function BackRow({ t }: { t: Translate }): JSX.Element {
   return (
     <div className={styles.backRow}>
       <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} onSelect={() => view$.update("overview")}>

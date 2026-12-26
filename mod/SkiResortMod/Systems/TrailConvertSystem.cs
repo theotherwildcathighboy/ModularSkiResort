@@ -210,6 +210,7 @@ namespace SkiResortMod.Systems
             if (!open && TrailsLost > 0)
             {
                 // The trails-lost notice's Dismiss shares this trigger (the notice shows with the card closed)
+                SkiNewsSystem.Current?.NoteTrailsLost(TrailsLost);
                 TrailsLost = 0;
                 Revision++;
                 Mod.Log.Info($"{Tag} [notice] trails-lost notice dismissed ({source})");

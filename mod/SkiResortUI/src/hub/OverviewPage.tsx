@@ -42,6 +42,7 @@ import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
 } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
+import { NewsView } from "./NewsView";
 import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
 import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
@@ -50,6 +51,7 @@ import { SeasonGoals } from "./SeasonGoals";
 import { cardSeason } from "./starRules";
 import { SyncCard, SyncLine } from "./SyncCard";
 import { WorthALook } from "./WorthALook";
+import type { LookContext } from "./WorthALook";
 import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
@@ -238,7 +240,8 @@ function FirstRide({ lift, t }: { lift: LiftRow; t: Translate }): JSX.Element {
   );
 }
 
-export function OverviewPage(): JSX.Element {
+/** `news`: the News page in place of the sections. It brings back the hints that are put aside, so it needs the same rows. */
+export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
@@ -274,6 +277,7 @@ export function OverviewPage(): JSX.Element {
   }, [area]);
 
   if (!row) return <div className={styles.dimLine}>{DASH}</div>;
+  if (news && !sign) return <NewsView look={null} />;
   if (syncOpen) return <SyncCard sign={sign} />;   // in place of the sections
   if (!sign) {
     return (
@@ -298,6 +302,8 @@ export function OverviewPage(): JSX.Element {
     firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
+  const context: LookContext = { live: l, lifts: areaLifts, factors, sign, t };
+  if (news) return <NewsView look={settled ? { rows, c: context } : null} />;
   const areaKey = `${sign.index}:${sign.version}`;   // another area: its own numbers, and its own count
   const empty = steps && row.runs <= 0 && row.liftRows <= 0;
   return (
@@ -315,7 +321,7 @@ export function OverviewPage(): JSX.Element {
       )}
       {!steps && <ResortStars sign={sign} t={t} />}
       {!steps && <SeasonGoals sign={sign} t={t} />}
-      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
+      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={context} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
       {!steps && year.some((x) => !x.none) && (
