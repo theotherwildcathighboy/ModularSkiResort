@@ -46,6 +46,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, bool> m_AskedFlag = new Dictionary<Entity, bool>();       // building -> Snow flag at its last ask
         private readonly Dictionary<Entity, Entity> m_SignOf = new Dictionary<Entity, Entity>();
         private readonly HashSet<Entity> m_Signs = new HashSet<Entity>();
+        private readonly Dictionary<Entity, RoofDress> m_DressOf = new Dictionary<Entity, RoofDress>();   // held and waiting buildings of the last pass
         private readonly List<Entity> m_Buildings = new List<Entity>(), m_LinkSigns = new List<Entity>();
         private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_Lifts = new List<SkiResortAttractivenessSystem.LiftScoreView>();
         private readonly List<Entity> m_RackPrefabs = new List<Entity>(), m_EmptyPrefabs = new List<Entity>();
@@ -63,6 +64,17 @@ namespace SkiResortMod.Systems
         /// <summary>Passes this load that started early on a quiet frame, and passes that ran when due on a busy frame (they waited).</summary>
         public int QuietPasses { get; private set; }
         public int BusyPasses { get; private set; }
+
+        /// <summary>What the last pass decided for a building: SkiRoofSnowSystem writes the same roof snow value, so both follow this one
+        /// decision. Before the first pass of a load every building waits. With the season dress off, the roof snow decides alone.</summary>
+        internal RoofDress DressOf(Entity building)
+        {
+            if (m_Failed)
+                return RoofDress.Free;
+            if (!m_Armed)
+                return RoofDress.Waiting;
+            return m_DressOf.TryGetValue(building, out RoofDress dress) ? dress : RoofDress.Free;
+        }
 
         protected override void OnCreate()
         {
@@ -192,6 +204,7 @@ namespace SkiResortMod.Systems
         {
             m_SignOf.Clear();
             m_Signs.Clear();
+            m_DressOf.Clear();
             m_Attractiveness.CopyTopLevelLinks(m_Buildings, m_LinkSigns);
             for (int i = 0; i < m_Buildings.Count; i++)
                 Link(m_Buildings[i], m_LinkSigns[i]);
@@ -235,12 +248,14 @@ namespace SkiResortMod.Systems
                 if (!SeasonDressRules.Decides(sign != Entity.Null, areaKnown, unknown, waitOver))
                 {
                     waiting++;
+                    m_DressOf[b] = RoofDress.Waiting;
                     continue;
                 }
                 bool turnsOn = false;
                 if (SeasonDressRules.HoldWinterDress(sign != Entity.Null, areaKnown, areaIn, inSeason))
                 {
                     held++;
+                    m_DressOf[b] = RoofDress.Held;
                     int v = SeasonDressRules.Held(surface.m_AccumulatedSnow, out turnsOn);
                     if (v != surface.m_AccumulatedSnow)
                     {
