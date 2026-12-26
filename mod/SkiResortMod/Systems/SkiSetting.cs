@@ -49,6 +49,9 @@ namespace SkiResortMod.Systems
         public const int GoalBuild = 13, GoalGuests = 14, GoalRun = 15;
         /// <summary>Sign: the goals of the season before. What was reached there is this season's reward.</summary>
         public const int LastGoalBuild = 16, LastGoalGuests = 17, LastGoalRun = 18;
+        /// <summary>Base station of the lower gondola of a mid station: 0 = its cabins turn there and the guests change. A save from before cabins ran
+        /// through brought the pair. No row = they run through (MidStationSystem.RidesThrough).</summary>
+        public const int RideThrough = 21;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

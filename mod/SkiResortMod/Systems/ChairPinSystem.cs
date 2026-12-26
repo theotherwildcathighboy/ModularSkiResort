@@ -63,6 +63,7 @@ namespace SkiResortMod.Systems
                 Mix(loop.m_TopStation.Index); Mix(loop.m_TopStation.Version);
                 Mix(loop.m_Chairs.Count);
                 Mix((long)System.Math.Round(loop.m_Length * 100.0));
+                Mix((long)System.Math.Round(loop.m_NominalMps * 1000.0));
             }
             return h == 0 ? 1 : h;
         }
@@ -73,7 +74,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The closed loop between two stations, in either order: the chairs riding and the CIRCUIT length (chain A + top turn +
         /// chain B + base turn). Returns false in static mode, for an open lift, or before the first rebuild.</summary>
-        internal bool TryGetLoop(Entity stationA, Entity stationB, out int chairsRiding, out double loopM)
+        internal bool TryGetLoop(Entity stationA, Entity stationB, out int chairsRiding, out double loopM) =>
+            TryGetLoop(stationA, stationB, out chairsRiding, out loopM, out _);
+
+        /// <summary>TryGetLoop with the loop's own speed (m/s). It is the lift type's, or a little beside it at a mid station
+        /// (ChairPinSystem.Seam.cs). 0 = the loop does not move.</summary>
+        internal bool TryGetLoop(Entity stationA, Entity stationB, out int chairsRiding, out double loopM, out float speedMps)
         {
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
             {
@@ -83,11 +89,13 @@ namespace SkiResortMod.Systems
                 {
                     chairsRiding = loop.m_Chairs.Count;
                     loopM = loop.m_Length;
+                    speedMps = (float)loop.m_NominalMps;
                     return true;
                 }
             }
             chairsRiding = 0;
             loopM = 0.0;
+            speedMps = 0f;
             return false;
         }
 
@@ -438,7 +446,7 @@ namespace SkiResortMod.Systems
             LoopGeneration++;
             m_LoopFingerprint = 0;
             ResetRideView();   // The rider revision (ChairPinSystem.Riders.cs)
-            s_MidSeam = false;   // a developer test never outlives its city
+            ResetSeams();
             CableLanePrefabs.Clear();
             m_LoopCacheDirty = true;
             m_RebuildCooldown = 0;
@@ -1041,7 +1049,6 @@ namespace SkiResortMod.Systems
             // one: ReadLiftPower updates the flicker-guard state, may write a Lift [power] line; it reads the census power prefetch (LiftPowerReadBurst),
             // a sync point only for a station the prefetch has not read yet. A transition re-bases or freezes the loop's offsets.
             bool holdChanged = PollHolds(timeS, rebuilt);
-            SeamsAfterPoll();
 
             // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway). Nor is new snow under a
             // T-bar's riders.
@@ -1057,6 +1064,9 @@ namespace SkiResortMod.Systems
             double passDtS = m_LastMoveTimeS >= 0.0 ? timeS - m_LastMoveTimeS : 0.0;
             m_LastMoveTimeS = timeS;
             m_DiagLastTimeS = timeS;
+
+            // Before the move pass: a cabin and its guests cross a mid station in the same frame
+            SeamStep(timeS, passDtS);
 
             // The move pass, the far-loop pace and the bounds refresh live in ChairPinSystem.Mover.cs (RunMovePass): a Burst job writes the
             // running loops' Transforms on worker threads.
@@ -1174,7 +1184,7 @@ namespace SkiResortMod.Systems
         private struct PrevSlot
         {
             public double m_Offset;
-            public double m_LoopLength;
+            public LiftLoopCache.Loop m_Loop;   // the loop it rode, as that was
         }
 
         private void BuildLoopCache()
@@ -1199,7 +1209,7 @@ namespace SkiResortMod.Systems
                     previousSlots[old.m_Chairs[i]] = new PrevSlot
                     {
                         m_Offset = old.m_Offsets[i],
-                        m_LoopLength = old.m_Length,
+                        m_Loop = old,
                     };
                 }
             }
@@ -1265,7 +1275,6 @@ namespace SkiResortMod.Systems
                         stationByOwnerIndex[subNets[k].m_SubNet.Index] = i;
             }
             m_LoopCache.Build(lanes, stations, stationPositions, stationByOwnerIndex, stationWheels, stationRoles);
-            OpenSeams();   // developer test (ChairPinSystem.Seam.cs)
 
             // Each loop's speed comes from its lift type. A loop whose lanes span several types moves nothing (no roster below, its chairs
             // static-pin), with one WARN per rebuild signature. The up-lane line is written once per loop per load.
@@ -1275,7 +1284,7 @@ namespace SkiResortMod.Systems
             {
                 LiftLoopCache.Loop loop = m_LoopCache.m_Loops[l];
                 LiftTypeDef def = SkiCatalog.LiftByIndex(loop.m_TypeIndex);
-                loop.m_SpeedMps = def != null && def.Mover == MoverKind.Loop && def.SpeedMps > 0f ? def.SpeedMps : 0.0;
+                loop.m_SpeedMps = loop.m_NominalMps = def != null && def.Mover == MoverKind.Loop && def.SpeedMps > 0f ? def.SpeedMps : 0.0;
                 if (def == null)
                 {
                     mixedLoops++;
@@ -1439,6 +1448,7 @@ namespace SkiResortMod.Systems
             //    no chair rode before (the lift has just closed, first time or again after a redrawn section) starts every chair from where
             //    it stands. Parked chairs keep their place (EngineNotes/ChairPinSystem.md, restart seeding). Mixed and length-changed loops
             //    keep the grid.
+            MakeSeams();   // the loops of a mid station get their turn and their speed there. It needs the chair counts.
             double seedTimeS = TimeS();   // each loop seeds with its own phase
             int seededChairs = 0;
             int evenLoops = 0;                          // loops re-spaced in order (LiftMoverMath.SlotPlan.EvenInOrder)
@@ -1459,31 +1469,35 @@ namespace SkiResortMod.Systems
                     continue;
 
                 int carriedChairs = 0;
-                bool lengthSame = true;
+                bool lengthSame = true, turnSame = true;   // turnSame: no mid station came or went at this loop
                 for (int i = 0; i < n; i++)
                 {
                     if (!previousSlots.TryGetValue(loop.m_Chairs[i], out PrevSlot prev))
                         continue;
                     carriedChairs++;
-                    if (math.abs(prev.m_LoopLength - loop.m_Length) > 1e-3)
+                    if (math.abs(LiftLoopCache.PlainLength(prev.m_Loop) - LiftLoopCache.PlainLength(loop)) > 1e-3)
                         lengthSame = false;
+                    if (math.abs(prev.m_Loop.m_Length - loop.m_Length) > 1e-3)
+                        turnSame = false;
                 }
                 bool anyPrevious = carriedChairs > 0;
                 int previousCount = previousCounts.TryGetValue((loop.m_BaseStation, loop.m_TopStation), out int pc) ? pc : -1;
                 LiftMoverMath.SlotPlan plan = LiftMoverMath.PlanSlots(n, carriedChairs, lengthSame, previousCount);
-                if (plan == LiftMoverMath.SlotPlan.Carry)
+                double clock = ClockOf(loop, seedTimeS);
+                if (plan == LiftMoverMath.SlotPlan.Carry && turnSame)
                 {
                     for (int i = 0; i < n; i++)
-                        loop.m_Offsets.Add(previousSlots[loop.m_Chairs[i]].m_Offset);
+                        loop.m_Offsets.Add(Carried(previousSlots[loop.m_Chairs[i]], loop, clock, clock));
                     carriedLoops.Add(l);
                     continue;
                 }
-                if (plan == LiftMoverMath.SlotPlan.EvenInOrder)
+                if (plan == LiftMoverMath.SlotPlan.EvenInOrder || plan == LiftMoverMath.SlotPlan.Carry)
                 {
-                    // the same chairs minus some (the load's re-space, a foreign delete): they keep their order and close up evenly
+                    // the same chairs minus some (the load's re-space, a foreign delete), or a mid station that came or went: they keep
+                    // their order and close up evenly
                     m_EvenScratch.Clear();
                     for (int i = 0; i < n; i++)
-                        m_EvenScratch.Add(previousSlots[loop.m_Chairs[i]].m_Offset);
+                        m_EvenScratch.Add(Carried(previousSlots[loop.m_Chairs[i]], loop, clock, seedTimeS));
                     var even = new double[n];
                     double moved = LiftMoverMath.EvenInOrder(m_EvenScratch, loop.m_Length, even);
                     loop.m_Offsets.AddRange(even);
@@ -1527,7 +1541,7 @@ namespace SkiResortMod.Systems
                 for (int rank = 0; rank < n; rank++)
                     loop.m_Offsets[order[rank]] = rank * spacing;
             }
-            SyncSeams();
+            SettleSeams(seedTimeS, carriedLoops);
 
             // The bounds tags: ONE structural change for the riders of every loop that did not carry its slots, plus every newly enrolled
             // rider. A carried loop (identity rebuild: watchdog self-heal, reconnect no-op) moved nothing and gets no tag.
@@ -2003,6 +2017,7 @@ namespace SkiResortMod.Systems
             if (!rebuilt && m_HoldPollFrame != uint.MaxValue && frame >= m_HoldPollFrame && frame - m_HoldPollFrame < HoldPollFrames)
                 return false;
             m_HoldPollFrame = frame;
+            SeamsBeforePoll();
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_DiagHoldPolls++;
 
@@ -2098,6 +2113,7 @@ namespace SkiResortMod.Systems
                 hold.Power = power;
                 bool closed = IsLoopClosed(hold);
                 LoopGate gate = ready ? LiftLoopHold.GateOf(rowKnown, complete, power, closed) : LoopGate.Run;
+                gate = SeamGate(loop, gate);
 
                 // A loop with chairs that the gate cannot judge (no census row of its pair, or a row that is not Complete) runs (fail
                 // open). The code says this once per lift per load.
@@ -2163,6 +2179,8 @@ namespace SkiResortMod.Systems
                 // time and grows the sway back: no step either way (CarrierWind.SetHeld, CP-20). A re-freeze at a rebuild is no change.
                 loop.m_Wind?.SetHeld(hold.Held, timeS);
             }
+
+            SeamsAfterPoll();
 
             // Pairs with no loop in the cache any more: dropped (the census lines and the static pin explain the lift).
             if (m_Holds.Count > m_HoldByLoop.Count)

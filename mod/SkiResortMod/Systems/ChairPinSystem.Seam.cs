@@ -1,12 +1,15 @@
-// Developer test, off in every release and set only by the test bridge (op midseam): cabins that seem to run through a mid station.
-// The two loops stay two loops, with their own riders and their own hold. OpenSeams replaces the turn around the wheel, at the lower top
-// and at the upper base, by two straight runs to the seam between the stations. A cabin that reaches the seam jumps to the other side.
-// SyncSeams gives both loops the same seconds between cabins and puts them in step (MidSeamRules), so that a cabin of the other loop
-// takes its place in the same frame. While one of the two lifts stands, both turn around their wheels as before.
-// Switching jumps every cabin of the two lifts once. Nothing is saved.
+// Cabins that run through a mid station. The two loops stay two loops, with their own riders and their own hold.
+// - MakeSeams (at a build) gives each half its turn at the mid station and both the same seconds between cabins (LiftLoopSeam).
+// - SeamStep (each pass) puts the cabins in step and opens the turns. Then a cabin that reaches the seam between the stations jumps to the other
+//   side, and a cabin of the other loop takes its place in the same frame (MidSeamRules). The guests who ride on change with it
+//   (SkiRiderSystem.Through.cs), and so does its number.
+// - While one of the two lifts stands, or in a pair that may not (MidStationSystem.RidesThrough), the cabins of both round their wheels.
+// Load-bearing: SeamStep runs after the hold poll and before the move pass, so a cabin and its guests cross in the same frame.
+// Nothing is saved. Engine notes: EngineNotes/MidStationSystem.md
 
 using System.Collections.Generic;
 using System.Text;
+using Game.Common;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -14,185 +17,307 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class ChairPinSystem
     {
-        private static bool s_MidSeam;
+        private const double SeamAheadM = 60.0;  // a guest decides this far before the seam at most
 
-        private const float SeamOffsetM = 1f;   // the two up lanes (and the two down lanes) may lie this far apart across the line
-
-        private struct Seam
+        private sealed class Seam
         {
-            public LiftLoopCache.Loop Lower, Upper;
-            public float3 Up, Down, Axis;            // the seam on the way up and on the way down, and the way up
-            public double LowerS, UpperS;            // the seam's place along each loop
-            public bool Runs;                        // in step (SyncSeams)
+            public Entity Top, Base, LowerBase;   // the mid station's two stations, and the lower lift's base
+            public LiftLoopSeam Loops;
         }
 
-        private readonly List<Seam> m_Seams = new List<Seam>();
-        private readonly StringBuilder m_SeamText = new StringBuilder();
-        private int m_SeamHeld;   // how many lifts of the city's mid stations stood at the last rebuild
+        private List<Seam> m_Seams = new List<Seam>(2), m_OldSeams = new List<Seam>(2);
+        private readonly List<(int Lower, int Upper)> m_CrossedCabins = new List<(int, int)>();
+        private readonly List<string> m_SeamWhy = new List<string>();   // per pair without a seam: why
+        private bool m_SeamsFresh;          // the pairs of a load start in step
+        private bool m_SeamsOff;            // the test bridge's switch, until the next load
+        private int m_SeamRevision = -1;    // MidStationSystem.Revision at the last build
+        private int m_SeamCrossings;        // this load
+        private MidStationSystem m_Mid;
+        private ChairNumberSystem m_NumberPlates;
 
-        /// <summary>The test bridge's switch, by reflection: "on", "off", or anything else to read. Answers what the seams do and where to put the
-        /// camera.</summary>
-        internal string DevSeam(string action)
+        private MidStationSystem Mid => m_Mid ??= World.GetExistingSystemManaged<MidStationSystem>();
+
+        private void ResetSeams()
         {
-            if (action == "on" || action == "off")
-            {
-                s_MidSeam = action == "on";
-                RequestImmediateRebuild("mid station seam test " + action);
-            }
-            return (s_MidSeam ? "on\n" : "off\n") + m_SeamText;
+            m_Seams.Clear();
+            m_OldSeams.Clear();
+            m_SeamWhy.Clear();
+            m_SeamsFresh = true;
+            m_SeamsOff = false;
+            m_SeamRevision = -1;
+            m_SeamCrossings = 0;
         }
 
-        private bool SeamHolds(LiftLoopCache.Loop loop) =>
-            m_Holds.TryGetValue(HoldKey(loop.m_BaseStation, loop.m_TopStation), out LoopHold hold) && hold.Held;
+        // ================================================================ at a build
 
-        private LiftLoopCache.Loop LoopAt(Entity station)
+        private LiftLoopCache.Loop LoopAt(Entity station, bool top)
         {
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
-                if (m_LoopCache.m_Loops[l].m_BaseStation == station || m_LoopCache.m_Loops[l].m_TopStation == station)
+                if ((top ? m_LoopCache.m_Loops[l].m_TopStation : m_LoopCache.m_Loops[l].m_BaseStation) == station)
                     return m_LoopCache.m_Loops[l];
             return null;
         }
 
-        private int HeldAtSeams()
+        /// <summary>After the roster, before the slots: the loops of every mid station get their turn there and their speed.</summary>
+        private void MakeSeams()
         {
-            MidStationSystem mid = World.GetExistingSystemManaged<MidStationSystem>();
-            int held = 0;
-            for (int i = 0; mid != null && i < mid.Pairs.Count; i++)
-            {
-                LiftLoopCache.Loop lower = LoopAt(mid.Pairs[i].Top), upper = LoopAt(mid.Pairs[i].Base);
-                held += (lower != null && SeamHolds(lower) ? 1 : 0) + (upper != null && SeamHolds(upper) ? 1 : 0);
-            }
-            return held;
-        }
-
-        /// <summary>After the hold poll: a lift at a seam stopped or started, so the loops are built again.</summary>
-        private void SeamsAfterPoll()
-        {
-            if (s_MidSeam && HeldAtSeams() != m_SeamHeld)
-                RequestImmediateRebuild("mid station seam test: a lift stopped or started");
-        }
-
-        /// <summary>Right after the loops are built, before anything reads their length.</summary>
-        private void OpenSeams()
-        {
+            (m_Seams, m_OldSeams) = (m_OldSeams, m_Seams);
             m_Seams.Clear();
-            m_SeamText.Clear();
-            m_SeamHeld = 0;
-            if (!s_MidSeam)
-                return;
-            m_SeamHeld = HeldAtSeams();
-            MidStationSystem mid = World.GetExistingSystemManaged<MidStationSystem>();
+            m_SeamWhy.Clear();
+            MidStationSystem mid = Mid;
+            m_SeamRevision = mid != null ? mid.Revision : -1;
             for (int i = 0; mid != null && i < mid.Pairs.Count; i++)
             {
-                LiftLoopCache.Loop lower = LoopAt(mid.Pairs[i].Top), upper = LoopAt(mid.Pairs[i].Base);
-                string why = lower == null || upper == null ? "a line is not closed"
-                    : SeamHolds(lower) || SeamHolds(upper) ? "a lift stands"
-                    : InSeam(lower) || InSeam(upper) ? "a lift has a seam already (one per lift in this test)"
-                    : Open(mid, mid.Pairs[i], lower, upper);
+                string why = MakeSeam(mid, mid.Pairs[i]);
                 if (why != null)
-                    m_SeamText.Append("mid station ").Append(i + 1).Append(": the cabins turn, ").Append(why).Append('\n');
+                    m_SeamWhy.Add(why);
             }
         }
 
-        private bool InSeam(LiftLoopCache.Loop loop)
+        private string MakeSeam(MidStationSystem mid, MidStationRules.Pair<Entity> pair)
         {
-            for (int i = 0; i < m_Seams.Count; i++)
-                if (m_Seams[i].Lower == loop || m_Seams[i].Upper == loop)
-                    return true;
-            return false;
-        }
-
-        private string Open(MidStationSystem mid, MidStationRules.Pair<Entity> pair, LiftLoopCache.Loop lower, LiftLoopCache.Loop upper)
-        {
+            if (m_SeamsOff)
+                return "switched off by the test bridge";
+            LiftLoopCache.Loop lower = LoopAt(pair.Top, true), upper = LoopAt(pair.Base, false);
+            if (lower == null || upper == null || lower == upper || lower.m_TypeIndex != upper.m_TypeIndex || lower.m_TypeIndex < 0)
+                return "a line is not closed";
+            if (!mid.RidesThrough(pair.Base))
+                return "it stood in a save from before cabins ran through";
             if (!mid.TryGetStation(pair.Top, out MidStationRules.Station<Entity> top) || !mid.TryGetStation(pair.Base, out MidStationRules.Station<Entity> bas))
                 return "a station is gone";
-            if (!LiftLoopCache.TryTurn(lower, true, out float3 lowerIn, out float3 lowerOut, out float lowerY) ||
-                !LiftLoopCache.TryTurn(upper, false, out float3 upperIn, out float3 upperOut, out float upperY))
-                return "no turn found";
-            float3 axis = bas.At.Position - top.At.Position;
-            axis.y = 0f;
-            axis = math.normalizesafe(axis, new float3(0f, 0f, 1f));
-            // the seam: midway between the two lot fronts
-            float3 plane = 0.5f * (top.At.Position + axis * top.Def.FrontLocalZ + bas.At.Position - axis * bas.Def.FrontLocalZ);
-            plane.y = 0.5f * (lowerY + upperY);
-            float3 OnPlane(float3 p)
+            LiftLoopSeam loops = LiftLoopSeam.Make(lower, upper, top.At.Position, top.Def.FrontLocalZ, bas.At.Position, bas.Def.FrontLocalZ, out string why);
+            if (loops != null)
+                m_Seams.Add(new Seam { Top = pair.Top, Base = pair.Base, LowerBase = lower.m_BaseStation, Loops = loops });
+            return why;
+        }
+
+        /// <summary>The clock a loop's cabins stand at: now, or the moment it stopped.</summary>
+        private double ClockOf(LiftLoopCache.Loop loop, double timeS) => TryHeld(loop, out LoopHold hold) ? hold.FrozenTimeS : timeS;
+
+        private bool SeamHeld(LiftLoopCache.Loop loop) => TryHeld(loop, out _);
+
+        private bool TryHeld(LiftLoopCache.Loop loop, out LoopHold hold) =>
+            m_Holds.TryGetValue(HoldKey(loop.m_BaseStation, loop.m_TopStation), out hold) && hold.Held;
+
+        private static double Carried(in PrevSlot was, LiftLoopCache.Loop loop, double clock, double nextClock) =>
+            LiftLoopSeam.Carried(was.m_Offset, was.m_Loop, loop, clock, nextClock);
+
+        /// <summary>After the slots are set: a seam goes on as it was when every cabin of both loops kept its place, else the cabins turn first. The
+        /// pairs of a load start in step, so nobody sees them get there. <paramref name="carried"/> = the loops that nothing moved.</summary>
+        private void SettleSeams(double timeS, HashSet<int> carried)
+        {
+            for (int i = 0; i < m_Seams.Count; i++)
             {
-                p += axis * math.dot(plane - p, axis);
-                p.y = plane.y;
-                return p;
+                Seam seam = m_Seams[i], old = m_OldSeams.Find(o => o.Top == seam.Top && o.Base == seam.Base);
+                LiftLoopSeam loops = seam.Loops;
+                if (m_SeamsFresh)
+                {
+                    loops.Start(ClockOf(loops.Lower, timeS), ClockOf(loops.Upper, timeS));
+                    LogSeam(seam, "from the load on");
+                }
+                else if (old != null && carried.Contains(m_LoopCache.m_Loops.IndexOf(loops.Lower)) && carried.Contains(m_LoopCache.m_Loops.IndexOf(loops.Upper)))
+                {
+                    loops.Continue(old.Loops);
+                }
+                loops.Changed = false;   // the build itself renews the mover, the wheels and the sounds
+                if (old != null && old.Loops.State == SeamState.Open && loops.State != SeamState.Open)
+                {
+                    HoldRiders()?.SeamClosed(seam.LowerBase, seam.Base);
+                    LogSeam(seam, "the lift changed");
+                }
             }
-            float3 up1 = OnPlane(lowerIn), up2 = OnPlane(upperOut), down1 = OnPlane(upperIn), down2 = OnPlane(lowerOut);
-            if (math.distance(up1, up2) > SeamOffsetM || math.distance(down1, down2) > SeamOffsetM)
-                return HoldInv($"the lanes do not meet ({math.distance(up1, up2):F2} m up, {math.distance(down1, down2):F2} m down)");
-            var seam = new Seam { Lower = lower, Upper = upper, Up = 0.5f * (up1 + up2), Down = 0.5f * (down1 + down2), Axis = axis };
-            if (!LiftLoopCache.OpenTurn(lower, true, seam.Up, seam.Down, out seam.LowerS) || !LiftLoopCache.OpenTurn(upper, false, seam.Down, seam.Up, out seam.UpperS))
-                return "no turn found";
-            m_Seams.Add(seam);
-            return null;
+            for (int i = 0; i < m_OldSeams.Count; i++)
+            {
+                Seam old = m_OldSeams[i];
+                if (m_Seams.Exists(s => s.Top == old.Top && s.Base == old.Base))
+                    continue;
+                HoldRiders()?.SeamClosed(old.LowerBase, old.Base);
+                Mod.Log.Info($"{nameof(ChairPinSystem)} [mid station] {SkiLog.Ent(old.Base)}: no cabins run through any more");
+            }
+            m_OldSeams.Clear();
+            if (Mid != null && Mid.Known)
+                m_SeamsFresh = false;
         }
 
-        private readonly List<int> m_SeamOrder = new List<int>();
+        // ================================================================ the hold poll
 
-        /// <summary>The loop's cabins on the even pitch, in their order, the first one at <paramref name="firstM"/>.</summary>
-        private void EvenFrom(LiftLoopCache.Loop loop, double firstM)
+        private void SeamsBeforePoll()
         {
-            double pitch = loop.m_Length / loop.m_Offsets.Count;
-            for (int k = 0; k < m_SeamOrder.Count; k++)
-                loop.m_Offsets[m_SeamOrder[k]] = Wrap(firstM + k * pitch, loop.m_Length);
+            for (int i = 0; i < m_Seams.Count; i++)
+                m_Seams[i].Loops.BeforePoll(SeamHeld(m_Seams[i].Loops.Lower), SeamHeld(m_Seams[i].Loops.Upper));
         }
 
-        private double OrderOf(LiftLoopCache.Loop loop)
+        /// <summary>The gate of a lift at a mid station: it may follow a little later (LiftLoopSeam.Stops).</summary>
+        private LoopGate SeamGate(LiftLoopCache.Loop loop, LoopGate gate)
         {
-            m_SeamOrder.Clear();
-            for (int i = 0; i < loop.m_Offsets.Count; i++)
-                m_SeamOrder.Add(i);
-            m_SeamOrder.Sort((a, b) => Wrap(loop.m_Offsets[a], loop.m_Length).CompareTo(Wrap(loop.m_Offsets[b], loop.m_Length)));
-            return Wrap(loop.m_Offsets[m_SeamOrder[0]], loop.m_Length);
+            for (int i = 0; i < m_Seams.Count; i++)
+            {
+                LiftLoopSeam loops = m_Seams[i].Loops;
+                if (loops.Lower == loop || loops.Upper == loop)
+                    return loops.Stops(loops.Lower == loop, gate == LoopGate.Hold) ? LoopGate.Hold : LoopGate.Run;
+            }
+            return gate;
         }
 
-        private static double Wrap(double s, double length) => s - System.Math.Floor(s / length) * length;
+        private void SeamsAfterPoll()
+        {
+            for (int i = 0; i < m_Seams.Count; i++)
+            {
+                if (m_Seams[i].Loops.AfterPoll(SeamHeld(m_Seams[i].Loops.Lower), SeamHeld(m_Seams[i].Loops.Upper)))
+                    m_HoldPollFrame = uint.MaxValue;
+            }
+        }
 
-        /// <summary>After the slots are set: the speeds and offsets that make both loops reach the seam together.</summary>
-        private void SyncSeams()
+        // ================================================================ each pass
+
+        /// <summary><paramref name="dt"/> = the clock's way since the last pass.</summary>
+        private void SeamStep(double timeS, double dt)
+        {
+            MidStationSystem mid = Mid;
+            if (mid != null && mid.Revision != m_SeamRevision)
+            {
+                m_SeamRevision = mid.Revision;
+                if (mid.Pairs.Count > 0 || m_Seams.Count > 0)
+                    RequestImmediateRebuild("mid station");
+            }
+            for (int i = 0; i < m_Seams.Count; i++)
+                Step(m_Seams[i], timeS, dt);
+        }
+
+        private void Step(Seam seam, double timeS, double dt)
+        {
+            LiftLoopSeam loops = seam.Loops;
+            LiftLoopCache.Loop lower = loops.Lower, upper = loops.Upper;
+            bool lowerHeld = SeamHeld(lower), upperHeld = SeamHeld(upper), turned;
+            string why = lowerHeld || upperHeld ? "one lift stands" : loops.Part ? "one lift is about to stand" : loops.State == SeamState.Open ? "out of step" : null;
+            if (StationStands(seam.LowerBase) && StationStands(seam.Top) && StationStands(seam.Base) && StationStands(upper.m_TopStation))
+            {
+                turned = loops.Step(dt, lowerHeld, upperHeld, ClockOf(lower, timeS), ClockOf(upper, timeS));
+            }
+            else
+            {
+                // Bulldozed in this frame: the cabins of the half that stays turn at once
+                turned = loops.Stop(ClockOf(upper, timeS));
+                why = "a station is gone";
+                RequestImmediateRebuild("mid station gone");
+            }
+            if (loops.Changed)
+            {
+                loops.Changed = false;
+                m_MoverArraysDirty = true;
+                WheelBuilds++;   // the sounds read the cabins' places again
+            }
+            if (turned)
+            {
+                PoseAgain(lower);
+                PoseAgain(upper);
+                LogSeam(seam, loops.State == SeamState.Open ? null : why);
+                if (loops.State != SeamState.Open)
+                {
+                    m_HoldPollFrame = uint.MaxValue;   // the lift that waited for this stops in the next frame
+                    HoldRiders()?.SeamClosed(seam.LowerBase, seam.Base);
+                }
+            }
+            if (loops.State != SeamState.Open || lowerHeld || upperHeld)
+                return;
+            loops.Crossings(timeS, m_CrossedCabins);
+            for (int i = 0; i < m_CrossedCabins.Count; i++)
+            {
+                (int a, int b) = m_CrossedCabins[i];
+                m_SeamCrossings++;
+                HoldRiders()?.CrossSeam(lower.m_Chairs[a], upper.m_Chairs[b], seam.LowerBase, seam.Base);
+                (m_NumberPlates ??= World.GetExistingSystemManaged<ChairNumberSystem>())
+                    ?.Swap(m_LoopCache.m_Loops.IndexOf(lower), a, lower.m_Chairs[a], m_LoopCache.m_Loops.IndexOf(upper), b, upper.m_Chairs[b]);
+            }
+        }
+
+        private bool StationStands(Entity e) => EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+
+        /// <summary>A lift that stands writes no poses, so a cabin whose way changed needs one.</summary>
+        private void PoseAgain(LiftLoopCache.Loop loop)
+        {
+            if (TryHeld(loop, out LoopHold hold))
+                hold.PoseDirty = hold.TagBounds = true;
+        }
+
+        private static void LogSeam(Seam seam, string why) =>
+            Mod.Log.Info($"{nameof(ChairPinSystem)} [mid station] {SkiLog.Ent(seam.Base)}: the cabins " +
+                         (seam.Loops.State == SeamState.Open ? "run through" : "turn at both stations") + (why != null ? " (" + why + ")" : string.Empty) +
+                         HoldInv($", {seam.Loops.Lower.m_NominalMps:F2} and {seam.Loops.Upper.m_NominalMps:F2} m/s"));
+
+        // ================================================================ readers
+
+        /// <summary>A guest in this cabin can stay seated from the lift that ends or starts at <paramref name="from"/> to the one at
+        /// <paramref name="to"/>, the other half of its mid station: cabins run through, and the seam is still ahead.</summary>
+        internal bool SeamAhead(Entity cabin, Entity from, Entity to)
         {
             for (int i = 0; i < m_Seams.Count; i++)
             {
                 Seam seam = m_Seams[i];
-                LiftLoopCache.Loop lower = seam.Lower, upper = seam.Upper;
-                m_SeamText.Append("mid station: ");
-                if (lower.m_Offsets.Count == 0 || upper.m_Offsets.Count == 0)
-                {
-                    m_SeamText.Append("no cabins\n");
+                bool up = seam.Top == from && seam.Base == to;
+                if (!up && !(seam.Base == from && seam.Top == to))
                     continue;
-                }
-                double lowerPitch = lower.m_Length / lower.m_Offsets.Count, upperPitch = upper.m_Length / upper.m_Offsets.Count;
-                double upperFirst = OrderOf(upper), lowerFirst = OrderOf(lower);
-                if (!MidSeamRules.Meet(lower.m_SpeedMps, lowerPitch, seam.LowerS, lowerFirst, upperPitch, seam.UpperS, upperFirst, out MidSeamRules.Beat beat))
-                {
-                    m_SeamText.Append(HoldInv($"not in step, the pitches differ too much ({lowerPitch:F1} and {upperPitch:F1} m)\n"));
-                    continue;
-                }
-                EvenFrom(lower, lowerFirst);
-                OrderOf(upper);
-                EvenFrom(upper, beat.UpperFirstM);
-                lower.m_SpeedMps = beat.LowerMps;
-                upper.m_SpeedMps = beat.UpperMps;
-                seam.Runs = true;
-                m_Seams[i] = seam;
-                float3 c = 0.5f * (seam.Up + seam.Down), side = math.normalizesafe(seam.Up - seam.Down, new float3(1f, 0f, 0f));
-                m_SeamText.Append(HoldInv($"in step, a cabin every {lowerPitch / beat.LowerMps:F2} s, {beat.LowerMps:F3} and {beat.UpperMps:F3} m/s, "))
-                          .Append(HoldInv($"pitch {lowerPitch:F2} and {upperPitch:F2} m, seam at {Spot(c)}\n"));
-                Camera("side", seam.Up + side * 14f - new float3(0f, 1f, 0f), seam.Up - new float3(0f, 2f, 0f));
-                Camera("side, close", seam.Up + side * 6f - new float3(0f, 1.5f, 0f), seam.Up - new float3(0f, 2f, 0f));
-                Camera("along the line, from below", c - seam.Axis * 45f + new float3(0f, 6f, 0f), c - new float3(0f, 2f, 0f));
-                Camera("from above", c + side * 22f - seam.Axis * 8f + new float3(0f, 26f, 0f), c);
+                if (seam.Loops.State != SeamState.Open || seam.Loops.Part)
+                    return false;
+                int c = (up ? seam.Loops.Lower : seam.Loops.Upper).m_Chairs.IndexOf(cabin);
+                double ahead = c < 0 ? -1.0 : seam.Loops.AheadM(up, c, m_LastMoveTimeS);
+                return ahead > 0.0 && ahead < SeamAheadM;
             }
+            return false;
         }
 
-        private static string Spot(float3 p) => HoldInv($"({p.x:F1}, {p.y:F1}, {p.z:F1})");
+        /// <summary>The loop on the other side of this loop's mid station, or -1. Their cabins are numbered together.</summary>
+        internal int NumberPartner(int loop, out bool lower)
+        {
+            lower = false;
+            for (int i = 0; i < m_Seams.Count; i++)
+            {
+                LiftLoopSeam loops = m_Seams[i].Loops;
+                lower = loops.Lower == m_LoopCache.m_Loops[loop];
+                if (lower || loops.Upper == m_LoopCache.m_Loops[loop])
+                    return m_LoopCache.m_Loops.IndexOf(lower ? loops.Upper : loops.Lower);
+            }
+            return -1;
+        }
+
+        internal void JoinedPlaces(int lowerLoop, List<double> into)
+        {
+            LiftLoopSeam loops = m_Seams.Find(s => s.Loops.Lower == m_LoopCache.m_Loops[lowerLoop]).Loops;
+            loops.JoinedPlaces(ClockOf(loops.Lower, TimeS()), ClockOf(loops.Upper, TimeS()), into);
+        }
+
+        /// <summary>The test bridge's reader and switch, by reflection: "off" makes the cabins turn until the next load, "on" ends that, anything else
+        /// reads. Answers what each mid station does and where to put the camera.</summary>
+        internal string DevSeam(string action)
+        {
+            if (action == "on" || action == "off")
+            {
+                m_SeamsOff = action == "off";
+                RequestImmediateRebuild("mid station test " + action);
+            }
+            var text = new StringBuilder(m_SeamsOff ? "off\n" : "on\n");
+            foreach (string why in m_SeamWhy)
+                text.Append("a mid station where the cabins turn: ").Append(why).Append('\n');
+            double now = TimeS();
+            foreach (Seam seam in m_Seams)
+            {
+                LiftLoopSeam loops = seam.Loops;
+                float3 c = 0.5f * (loops.Up + loops.Down), side = math.normalizesafe(loops.Up - loops.Down, new float3(1f, 0f, 0f));
+                text.Append(SkiLog.Ent(seam.Base)).Append(": ").Append(loops.State)
+                    .Append(HoldInv($", a cabin every {loops.LowerPitch / loops.Lower.m_NominalMps:F2} s, {loops.Lower.m_SpeedMps:F3} and {loops.Upper.m_SpeedMps:F3} m/s, "))
+                    .Append(HoldInv($"pitch {loops.LowerPitch:F2} and {loops.UpperPitch:F2} m, out of step by {loops.BehindM(ClockOf(loops.Lower, now), ClockOf(loops.Upper, now)):F4} m, "))
+                    .Append("stands ").Append(SeamHeld(loops.Lower) ? "1" : "0").Append(SeamHeld(loops.Upper) ? "1" : "0").Append(", ")
+                    .Append(m_SeamCrossings).Append(" cabins crossed, ").Append(HoldRiders()?.ThroughText() ?? "no riders").Append(HoldInv($", seam at ({c.x:F1}, {c.y:F1}, {c.z:F1})\n"));
+                Camera(text, "side", loops.Up + side * 14f - new float3(0f, 1f, 0f), loops.Up - new float3(0f, 2f, 0f));
+                Camera(text, "side, close", loops.Up + side * 6f - new float3(0f, 1.5f, 0f), loops.Up - new float3(0f, 2f, 0f));
+                Camera(text, "along the line, from below", c - loops.Axis * 45f + new float3(0f, 6f, 0f), c - new float3(0f, 2f, 0f));
+                Camera(text, "from above", c + side * 22f - loops.Axis * 8f + new float3(0f, 26f, 0f), c);
+            }
+            return text.ToString();
+        }
 
         /// <summary>One camera spot in the form of the bridge's op pm.</summary>
-        private void Camera(string name, float3 from, float3 at) =>
-            m_SeamText.Append("  ").Append(name).Append(HoldInv($": cam {{x: {from.x:F1}, y: {from.y:F1}, z: {from.z:F1}, at: [{at.x:F1}, {at.y:F1}, {at.z:F1}]}}\n"));
+        private static void Camera(StringBuilder text, string name, float3 from, float3 at) =>
+            text.Append("  ").Append(name).Append(HoldInv($": cam {{x: {from.x:F1}, y: {from.y:F1}, z: {from.z:F1}, at: [{at.x:F1}, {at.y:F1}, {at.z:F1}]}}\n"));
     }
 }

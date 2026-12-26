@@ -605,6 +605,8 @@ namespace SkiResortMod.Systems
                     if (m_XferBase.Contains(b) || !Live(b) || !m_Riders.TakesTransfer(b))
                         continue;
                     LiftNumbersAt(b, out float liftLen, out float speed, out float waitS);
+                    if (m_Riders.CanStayUp(creature, topStation, b))
+                        waitS = 0f;   // a mid station: it stays seated, past the line
                     if (!m_DevEndless &&
                         !SkiRunGraphRules.TransferInTime(now, deadline, hasDeadline,
                             SkiCarrierRules.LapBudgetFrames(waitS, liftLen, speed)))

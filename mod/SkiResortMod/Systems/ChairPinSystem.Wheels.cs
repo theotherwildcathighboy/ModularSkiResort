@@ -46,9 +46,11 @@ namespace SkiResortMod.Systems
                     if (!WheelWorld(station, out float3 wheel))
                         continue;
                     bool matched = false;
-                    for (int s = 0; s < loop.m_Segments.Count && !matched; s++)
+                    // Where the cabins run through, the wheel turns on without them
+                    List<LiftLoopCache.Segment> segments = loop.m_Seam != null ? loop.m_Seam.Closed : loop.m_Segments;
+                    for (int s = 0; s < segments.Count && !matched; s++)
                     {
-                        LiftLoopCache.Segment seg = loop.m_Segments[s];
+                        LiftLoopCache.Segment seg = segments[s];
                         if (!seg.m_IsArc ||
                             !BullwheelMath.ArcDrive(seg.m_ArcCenter, seg.m_ArcU, seg.m_ArcB, seg.m_ArcRadius, wheel, out float radius, out int sign))
                             continue;

@@ -3270,7 +3270,7 @@ namespace SkiResortMod
                 // RefusalTooltipSystem: a station snapped onto a lift line end facing away from it is refused (red preview).
                 { "SkiResort.StationFacing.REFUSED", "This station faces away from the lift line, so the line would run back through the building. Turn the station around." },
                 // RefusalTooltipSystem: a gondola station snaps front to front with another one (MidStationSnapSystem).
-                { "SkiResort.MidStation.SNAPPED", "Mid station: guests change gondolas here" },
+                { "SkiResort.MidStation.SNAPPED", "Mid station: joins the two gondolas" },
                 { "SkiResort.MidStation.REFUSED", "Cannot build a mid station here: the hill behind it is too steep. End the lower gondola on flatter ground." },
 
                 // --- Lift line tool ----------------------------------------------------------------------------

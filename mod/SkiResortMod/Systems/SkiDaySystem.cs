@@ -4187,9 +4187,10 @@ namespace SkiResortMod.Systems
                 LiftTypeDef liftDef = SkiCatalog.LiftByIndex(row.Type);
                 int riding = 0;
                 double loopM = 0.0;
+                float speedMps = 0f;
                 if (m_ChairPin != null && !row.Top.IsNull)
-                    m_ChairPin.TryGetLoop(b, top, out riding, out loopM);
-                float pitch = LiftPitchRules.RidePitchM(riding, loopM, liftDef);
+                    m_ChairPin.TryGetLoop(b, top, out riding, out loopM, out speedMps);
+                float pitch = LiftPitchRules.RidePitchM(riding, loopM, liftDef, speedMps);
                 sum += SkiDayRules.LiftSkiersPerDay(SkiDayRules.LiftPeoplePerHour(liftDef, row.LengthM, pitch));
             }
             return any ? SkiDayRules.CapacityPeople(sum) : -1;

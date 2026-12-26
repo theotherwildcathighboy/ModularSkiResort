@@ -38,6 +38,7 @@ namespace SkiResortMod.Systems
             m_DownBoardedAt.Clear();
             m_DownCabins.Clear();
             m_DownAboard = m_DownBoarded = m_RodeDown = m_DownEnded = m_MidDown = m_MidUp = 0;
+            ForgetThrough();
         }
 
         /// <summary>Custody is off and nothing counts until it starts again: no lift is kept running for riders that are gone.</summary>
@@ -216,7 +217,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Off-season a sightseer at the top of the lower lift walks across the mid station into the upper lift's line
+        /// <summary>Off-season a sightseer at the top of the lower lift stays seated, or walks across the mid station into the upper lift's line
         /// (MidStationRules.GoesOnUp). A family stays with the lower lift, as on the ride down.</summary>
         private bool RideOnUp(in RideLoop loop, Rider r, TopExit exit)
         {
@@ -227,6 +228,8 @@ namespace SkiResortMod.Systems
             if (!MidStationRules.GoesOnUp(SeasonClosedAt(loop), exit == TopExit.Lap, TakesTransfer(upper),
                                           SkiLiftDayRules.InLine(now, LiftDeadlineAt(upper, r.Deadline), ready, RideFramesAt(upper)) == LineExit.Stay))
                 return false;
+            if (StayUp(r.Body, loop.Top, upper))
+                return true;
             Anchor line = AnchorAt(upper, SkiCustodyRules.KindLineAnchor);
             if (line == null)
                 return false;
