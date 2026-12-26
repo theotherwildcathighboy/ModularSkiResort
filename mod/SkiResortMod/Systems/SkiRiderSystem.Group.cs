@@ -23,6 +23,7 @@
 // guard's next frame. SkiGroupCutSystem (ModificationEnd) now cuts such a follower out in the same frame, through CutFromGroups (the second
 // GROUPCUT writer: removes only). GroupGuard stays as the backstop (a save of an older build).
 
+using System;
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Common;
@@ -71,7 +72,17 @@ namespace SkiResortMod.Systems
                     else
                     {
                         foreach (Rider r in m_GroupScratch)
-                            ReleaseRider(r, null);
+                        {
+                            try
+                            {
+                                ReleaseRider(r, null);
+                            }
+                            catch (Exception e)
+                            {
+                                if (!PutOut(r.Body, "walking group", e))
+                                    throw;
+                            }
+                        }
                         released = m_GroupScratch.Count;
                     }
                 }
@@ -177,8 +188,18 @@ namespace SkiResortMod.Systems
             }
             m_SeatHitsLive.Clear();
             foreach ((Entity c, Entity v) in m_GroupSkiers)
-                if (ReleaseFromCarrier(c, v, Entity.Null))
-                    released++;
+            {
+                try
+                {
+                    if (ReleaseFromCarrier(c, v, Entity.Null))
+                        released++;
+                }
+                catch (Exception e)
+                {
+                    if (!PutOut(c, "walking group", e))
+                        throw;
+                }
+            }
             return released;
         }
 

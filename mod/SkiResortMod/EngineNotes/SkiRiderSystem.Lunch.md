@@ -59,8 +59,9 @@ and the lift day (`SkiRiderSystem.Day.cs`).
 - **events**: three events use the `DeckSeat` row of `SkiCustodyRules.Decide` (`LunchEvent`). They are the seat gone (`OnCarriersDeleted`),
   the lodge gone, and the watchdog (`Sweep`). `LunchHostCheck` finds a gone lodge every frame while a seat exists, so before the pass of the
   heal sees the seat.
-- **guard**: every entry point from the custody core catches its own exception (`LunchFail`: the lunch break off for the load, all custody
-  stays on). A rider whose fallback release throws too is left to the heal (`SkiCustodyHeal.NoteLunchOff`). The bridge seam `DevLunchThrow`
+- **guard**: every entry point from the custody core catches its own exception. A fault at one luncher puts out that guest alone
+  (`LunchPutOut`, the rules of `SkiFaultBook`). `LunchFail` ends the lunch break for the load, and all custody stays on. It follows a fault
+  with no guest, a second fault of the same guest, or the fifth fault of a game day. The bridge seam `DevLunchThrow`
   throws once at a named site.
 
 ## Memory and log

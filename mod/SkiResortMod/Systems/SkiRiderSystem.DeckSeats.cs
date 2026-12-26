@@ -473,7 +473,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The lunch pass's arrival test: the walk in is over, the lunch break is on and no deck seat was asked for this lunch.</summary>
         private static bool DeckArrival(Rider r, uint now, bool on) =>
-            on && !r.DeckTried && r.DeckSlot < 0 && !r.LunchAdopted && !r.LunchStuck && SkiLunchRules.AtOrAfter(now, r.ArriveAt);
+            on && !r.DeckTried && r.DeckSlot < 0 && !r.LunchAdopted && SkiLunchRules.AtOrAfter(now, r.ArriveAt);
 
         /// <summary>In the lunch pass for a luncher whose lunch is not over: an arrival asks once for a deck seat (TrySeatOnDeck); a seated
         /// one is checked (the lodge and its seat's prop where they were cached, else the lodge is cached again: re-posed or stood up); a

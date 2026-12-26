@@ -6,6 +6,7 @@
 //            custody change.
 // Main thread. Memory only (nothing saved).
 
+using System;
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Citizens;
@@ -199,6 +200,19 @@ namespace SkiResortMod.Systems
         /// calls again with <paramref name="atDoor"/>.</summary>
         private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken, bool atDoor = false)
         {
+            try
+            {
+                InterceptGroupNow(creature, lodge, now, ref taken, atDoor);
+            }
+            catch (Exception e)
+            {
+                if (!PutOut(creature, "family intake", e))   // the group walks on as the game leads it
+                    throw;
+            }
+        }
+
+        private void InterceptGroupNow(Entity creature, Entity lodge, uint now, ref int taken, bool atDoor)
+        {
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, creature);
             if (!atDoor && m_DoorWatched.Contains(leader))
@@ -378,29 +392,37 @@ namespace SkiResortMod.Systems
             bool outingParty = false;
             foreach (Entity m in m_GroupMembers)
             {
-                if (!CanSeat(m))
+                try
                 {
-                    m_PartyPartial++;   // dissolved: it walks on as a solo walker
-                    continue;
+                    if (!CanSeat(m))
+                    {
+                        m_PartyPartial++;   // dissolved: it walks on as a solo walker
+                        continue;
+                    }
+                    var r = new Rider
+                    {
+                        Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
+                        ReadyAt = now + walk,
+                        Outing = m_GroupOuting.Contains(m),
+                    };
+                    Board(r, a.Entity, float3.zero, ActivityType.Standing);
+                    Hide(r);
+                    PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
+                    JoinParty(p, m);
+                    m_Intercepted++;
+                    BookGuest(r.Citizen, lodge, lift);
+                    if (r.Outing)
+                        NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
+                    outingParty |= r.Outing;
+                    NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);
+                    m_PartyMembersTaken++;
+                    taken++;
                 }
-                var r = new Rider
+                catch (Exception e)
                 {
-                    Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
-                    ReadyAt = now + walk,
-                    Outing = m_GroupOuting.Contains(m),
-                };
-                Board(r, a.Entity, float3.zero, ActivityType.Standing);
-                Hide(r);
-                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
-                JoinParty(p, m);
-                m_Intercepted++;
-                BookGuest(r.Citizen, lodge, lift);
-                if (r.Outing)
-                    NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
-                outingParty |= r.Outing;
-                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);
-                m_PartyMembersTaken++;
-                taken++;
+                    if (!PutOut(m, "family intake", e))
+                        throw;
+                }
             }
             m_DirtyLines.Add(lift);
             if (p.Members.Count < 2)

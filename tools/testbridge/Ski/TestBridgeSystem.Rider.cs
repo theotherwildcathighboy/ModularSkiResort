@@ -31,9 +31,9 @@
 //           InterpolatedTransform and culling bounds center vs its Transform), maxStaleSeatM + seatsGone (live prop pose vs the cached
 //           seat); plus the deck counters (deckSat, deckFull, deckNoPose, deckStale, deckReposed, deckForcedHides, ...).
 //   lunchlinks: every station's lunch links with the mod's distM, the plan distance and the in-reach set (TestBridgeSystem.LunchLinks.cs).
-//   lunchthrow {site}: SkiRiderSystem.DevLunchThrow (critique H2): the next pass through that lunch site throws once (decide, end,
-//           release = end then its fallback release, event, hostcheck, retire, adopt; empty = disarm). Replies the lunch read. After it:
-//           disabled false, lunchFailed true, no rider left on kind 7.
+//   lunchthrow {site}: SkiRiderSystem.DevLunchThrow (critique H2): that lunch site throws once (sites: DevThrowSites; empty = disarm). After decide /
+//           end / release: one guest out, lunchFailed false. After the others: lunchFailed true.
+//   fault {site, times}: SkiRiderSystem.DevFault: that guarded place throws (sites: DevFaultSites; none = disarm and read).
 
 using System;
 using System.Collections.Generic;
@@ -123,6 +123,9 @@ namespace SkiTestBridge
                 case "lunchthrow":
                     // 1.1 T351a (critique H2): the throw seam at a named lunch site; the lunch break must turn off and custody stay on
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchThrow", (string)args["site"] ?? "")), ["frame"] = m_Simulation.frameIndex };
+                case "fault":
+                    // The next `times` passes through a guarded place throw (DevFault); no site = the read
+                    return new JObject { ["fault"] = JObject.Parse((string)RiderCall("DevFault", (string)args["site"] ?? "", (int?)args["times"] ?? 1)), ["frame"] = m_Simulation.frameIndex };
                 case "lunchseats":
                     // The visible deck lunch per lodge (seats, seated, inside, walking in) and the deck counters (DevLunchSeats)
                     return new JObject { ["lunchSeats"] = JObject.Parse((string)RiderCall("DevLunchSeats")), ["frame"] = m_Simulation.frameIndex };
@@ -144,7 +147,7 @@ namespace SkiTestBridge
                         RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
                         return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, groupline, parties, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, lunch, lunchread, lunchseats, lunchlinks, lunchthrow, day, close, open)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, groupline, parties, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, lunch, lunchread, lunchseats, lunchlinks, lunchthrow, fault, day, close, open)");
             }
         }
 

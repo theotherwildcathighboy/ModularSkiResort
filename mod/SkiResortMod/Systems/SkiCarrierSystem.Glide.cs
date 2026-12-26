@@ -95,9 +95,9 @@ namespace SkiResortMod.Systems
                 if (c.Hidden == 0 || c.Phase == PhaseTransfer || c.Phase == PhaseWalk || c.Slice < 0 || c.S < c.Path.SStart)
                     continue;
                 c.Hidden = 0;
-                SetRiderHidden(c, false);
                 m_States[i] = c;
                 m_GlideUnhidden++;
+                SetRiderHidden(c, false);
             }
         }
 

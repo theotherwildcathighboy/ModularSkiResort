@@ -73,4 +73,19 @@ every 8 frames, a proximity pass.
 ## Log discipline
 
 "Riders" lines: created, the prefab line per session, ARMED and adoption per load. One line comes per removal event, per power unload and
-per hold timeout. A vanished summary comes at most once per 64 frames. An EXCEPTION line disables the system for the load.
+per hold timeout. A vanished summary comes at most once per 64 frames. An EXCEPTION line names one guest or one lift that is out
+until the next load, or the full stop (next section).
+
+## Faults
+
+`SkiFaultBook` holds the rules, `SkiRiderSystem.Faults.cs` does the work, `SkiCarrierSystem.Faults.cs` is the part of the skiers.
+
+- Each loop over riders has a guard around one rider. The guest is released alone and never taken again in this load (by creature and by
+  citizen). When that release throws too, the guest leaves the tables and the heal releases it one frame later (`NoteStuck`).
+- Each loop over lifts has a guard around one lift. The lift leaves the ride loops until the next load and its riders are released.
+- A fault that belongs to no guest or lift is the full stop. A second fault of the same guest is one too, and so is the fifth fault of
+  one part in a game day. All riders are released. The hub shows the `SkiingOff` row.
+- Six game hours after the first stop custody starts again from a clean table, when nobody sits on a vehicle of ours. The faulty guests
+  and lifts stay out. A second stop is final until the next load.
+- Every fault writes one `!!!` line with its stack. A `try` costs nothing while nothing throws. No guard runs inside a Burst job.
+- The bridge op `rider fault {site, times}` throws at a named place.

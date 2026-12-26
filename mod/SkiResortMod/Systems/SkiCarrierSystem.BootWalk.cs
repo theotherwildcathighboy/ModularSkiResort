@@ -1098,7 +1098,8 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                Mod.Log.Error($"Skiers [walk]: release after a failed start EXCEPTION:\n{e}");
+                if (!m_Riders.PutOut(creature, "walk start", e, FaultPart.Skiers))
+                    StopSkiers(" at a walk start", e);
             }
         }
 

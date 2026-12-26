@@ -7,6 +7,7 @@
 // Memory only: a load lays every line out again (LaidOutAt 0), no shuffle survives it.
 // Log discipline: counters only (gate moves, fallback boardings), in the hourly "Riders [day]" line.
 
+using System;
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Objects;
@@ -134,18 +135,26 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             for (int i = m_Shuffles.Count - 1; i >= 0; i--)
             {
-                Shuffle s = m_Shuffles[i];
-                Rider r = s.Rider;
-                if (r.Vehicle != s.Anchor || r.GateAt != s.End || !RiderLive(r))
+                try
                 {
-                    m_Shuffles.RemoveAt(i);
-                    continue;
+                    Shuffle s = m_Shuffles[i];
+                    Rider r = s.Rider;
+                    if (r.Vehicle != s.Anchor || r.GateAt != s.End || !RiderLive(r))
+                    {
+                        m_Shuffles.RemoveAt(i);
+                        continue;
+                    }
+                    float span = math.max(1f, (float)(s.End - s.Start));
+                    float t = math.saturate((int)(now - s.Start) / span);
+                    em.SetComponentData(r.Body, new Relative { m_Position = math.lerp(s.From, s.To, t), m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+                    if (t >= 1f)
+                        m_Shuffles.RemoveAt(i);
                 }
-                float span = math.max(1f, (float)(s.End - s.Start));
-                float t = math.saturate((int)(now - s.Start) / span);
-                em.SetComponentData(r.Body, new Relative { m_Position = math.lerp(s.From, s.To, t), m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
-                if (t >= 1f)
-                    m_Shuffles.RemoveAt(i);
+                catch (Exception e)
+                {
+                    if (!PutOut(m_Shuffles[i].Rider.Body, "load gate", e))
+                        throw;
+                }
             }
         }
 

@@ -954,6 +954,24 @@ namespace ResortBatch
             x.Lifts = Ls(L(0, true, true, true));
             x.FreeSchools = 3;
             Expect("T100e a sign's area ignores FreeSchools", x, o);
+            // Skiing off after an error: worst while nobody skis, 2 while only the way down is off; the Not linked entry never has it.
+            for (byte off = 1; off <= 4; off++)
+            {
+                x = In(1, 1, 100, 1, 3);
+                x.Lifts = Ls(L(0, true, true, true));
+                x.SkiingOff = off;
+                Expect($"Row 40 skiing off, state {off}", x, o, P(HubProblemCode.SkiingOff, (byte)(off <= 2 ? 3 : 2), detail: off));
+                x.Unlinked = true;
+                HubProblems.Build(in x, o);
+                Check(!o.Exists(r => r.Code == HubProblemCode.SkiingOff), "hub C", $"row 40, state {off}: not on the Not linked entry");
+            }
+            x = In(1, 1, 100, 1, 3);
+            HubProblemLift outLift = L(0, true, true, true);
+            outLift.Out = true;
+            outLift.LongLine = true;
+            outLift.Feed = HubRules.FeedNoWayIn;
+            x.Lifts = Ls(outLift);
+            Expect("Row 41 a lift out: severity 2, no other rider row of that lift", x, o, P(HubProblemCode.LiftOut, 2, 0));
             x = In(1, 1, 100, 1, 3);
             x.Lifts = Ls(L(0, true, true, true));
             x.NoGuestsNearTenthsKm = 95;
@@ -1389,8 +1407,10 @@ namespace ResortBatch
             Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
             Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "HubProblemCode.SkiDaysOutOfTime");
             Eq((int)SkiDayRules.ReachCause.OutOfTime, 4, w, "the cause that HubProblems knows by number");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 40, w, "HubProblemCode has 40 values, 0 to 39 (append only)");
-            Eq((int)HubProblemCode.DepotNoLine, 39, w, "DepotNoLine is the last one");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 42, w, "HubProblemCode has 42 values, 0 to 41 (append only)");
+            Eq((int)HubProblemCode.DepotNoLine, 39, w, "HubProblemCode.DepotNoLine");
+            Eq((int)HubProblemCode.SkiingOff, 40, w, "HubProblemCode.SkiingOff");
+            Eq((int)HubProblemCode.LiftOut, 41, w, "LiftOut is the last one");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");
