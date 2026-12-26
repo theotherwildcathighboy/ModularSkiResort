@@ -39,7 +39,8 @@ namespace LiftBatch
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "supply")
             {
                 StationSupplyTests.Run(Check);
-                Console.WriteLine("SUMMARY  LiftBatch (SU only) checks=" + s_Checks + " failures=" + s_Failures);
+                LiftActTests.Run(Check);
+                Console.WriteLine("SUMMARY  LiftBatch (SU + LA only) checks=" + s_Checks + " failures=" + s_Failures);
                 return s_Failures;
             }
 
@@ -377,6 +378,7 @@ namespace LiftBatch
             PowerJoinTests.Run(Check);
             LiftIconTests.Run(Check);
             StationSupplyTests.Run(Check);
+            LiftActTests.Run(Check);
             RopePickTests.Run(Check);
             WorldPickTests.Run(Check);   // the world pick (WP-*)
             foreach (string line in WorldPickTests.Report)

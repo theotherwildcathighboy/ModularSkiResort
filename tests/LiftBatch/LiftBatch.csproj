@@ -54,6 +54,8 @@
     <!-- The station LV icon rule, LoopHoldTests LV-1..LV-4. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationLvRule.cs" Link="StationLvRule.cs" />
     <Compile Include="StationSupplyTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftActRules.cs" Link="LiftActRules.cs" />
+    <Compile Include="LiftActTests.cs" />
     <Compile Include="PowerGateTests.cs" />
     <Compile Include="LoopHoldTests.cs" />
     <!-- The custody core's pure rules (1.1 L1): the state x event matrix, the removal policy, the power debounce (CR-1..CR-6). -->

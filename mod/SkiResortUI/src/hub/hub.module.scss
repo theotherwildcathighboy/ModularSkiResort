@@ -1311,7 +1311,7 @@ $tabH: calc(24rem * var(--fontScale));
   // Now the stripe has its OWN band: border-box, content from the top under an 8 rem band (2 air + 4 stripe + 2 air, fixed rem
   // like the stripe itself). Then 28 icon + 14 label + 2 air scale with the text size:
   // 4 border + 8 band + 44 x fontScale = 56 at 100 %, 78 at 150 %.
-  // Tiles without a stripe (lifts, buildings) keep the same band: their step number and lock / hint dot sit in it.
+  // Tiles without a stripe (lifts, buildings) keep the same band: their lock / hint dot sits in it.
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
@@ -1425,15 +1425,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .stripeCatTrack {
   background-color: var(--hubKindCatTrack);   // T54 probe 1: as .kindCatTrack
-}
-
-// Step number of the lift tiles (stations first).
-.buildStep {
-  position: absolute;
-  top: 1rem;
-  left: 4rem;
-  font-size: var(--fontSizeXS);
-  color: var(--hubTextDim);
 }
 
 // The ONE dot (D37, design 7.4): on the tile hubRules.dotItem names.

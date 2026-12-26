@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 146;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 147;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -2999,11 +2999,12 @@ namespace SkiResortMod.Systems
         private int ActiveItemIndex()
         {
             ToolBaseSystem tool = m_ToolSystem.activeTool;
-            if (tool == null || tool == m_DefaultTool)
+            LiftTypeDef building = LiftBuildSys()?.ActType;   // a lift the player confirmed: other tools place its stations
+            if (building == null && (tool == null || tool == m_DefaultTool))
                 return -1;
-            if (m_LiftLineTool != null && tool == m_LiftLineTool)   // The lift tool lights its type's line tile
+            if (building != null || (m_LiftLineTool != null && tool == m_LiftLineTool))   // The lift tool lights its type's line tile
             {
-                LiftTypeDef t = m_LiftLineTool.PresetType;
+                LiftTypeDef t = building ?? m_LiftLineTool.PresetType;
                 for (int i = 0; t != null && i < ItemCount; i++)
                     if (IsLineItem(i) && Items[i].LiftTypeId == t.Id)
                         return i;

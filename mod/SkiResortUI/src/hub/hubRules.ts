@@ -650,6 +650,14 @@ export function liftTileType(types: readonly string[], activeType: string | null
   return null;
 }
 
+/** The Lifts tiles of one type: the lift first, then Parts, and the single stations behind it. `ids` = the type's drawn items. */
+export function liftTiles<T extends string>(ids: readonly T[], open: boolean): (T | "liftParts")[] {
+  const line = ids.filter((id) => BUILD_LINE_ITEMS.has(id as unknown as BuildItemId));
+  const stations = ids.filter((id) => !BUILD_LINE_ITEMS.has(id as unknown as BuildItemId));
+  if (stations.length === 0) return line;
+  return [...line, "liftParts", ...(open ? stations : [])];
+}
+
 /** The lift tool's line is drawn (a base is picked: PickTop, Edit and the build steps). The Type row is then locked: the type follows
  *  the base station, and a type change would drop the line (C# LiftLineToolSystem.TryActivate). PickBase and an unknown state are free. */
 export function liftTypeLocked(liftToolActive: boolean, state: string): boolean {

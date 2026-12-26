@@ -89,6 +89,7 @@ export const HUB_LOC = {
   mergeTileFact: ["SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge"],
   mergeTileArmed: ["SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges"],
   // The Safety family's Signs tile
+  liftPartsFact: ["SkiResort.Hub.LIFT_PARTS[Fact]", "One base or top station alone."],
   signsTool: ["SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs"],
   signsTileFact: ["SkiResort.Hub.SIGNS_TILE[Fact]", "Signs you place stay when a trail's own signs are off. Trail signs keep clear of them."],
   mergeLegendFits: ["SkiResort.Hub.MERGE_LEGEND[Fits]", "Tier fits"],
@@ -1769,6 +1770,7 @@ export const HUB_FMT = {
   ovWhyEfficiency: ["SkiResort.Hub.OVERVIEW_FMT[Efficiency]", "Efficiency {PCT}. At 100%: {N}"],
   ovWhyTrails: ["SkiResort.Hub.OVERVIEW_FMT[Trails]", "{OPEN} of {TOTAL} trails count"],
   toolSteepest: ["SkiResort.Hub.TOOL_CARD[Steepest]", "Steepest {SLOPE}"],
+  toolAbout: ["SkiResort.Hub.TOOL_CARD[About]", "about {COST}"],
   /* {N} = the drawn trails that wait for Create (2 or more) */
   toolCostTrails: ["SkiResort.Hub.TOOL_CARD[CostTrails]", "Cost, {N} trails"],
   toolCostTracks: ["SkiResort.Hub.TOOL_CARD[CostTracks]", "Cost, {N} cat tracks"],
@@ -2314,7 +2316,8 @@ export const KEY_WORD: Readonly<Record<string, LocEntry>> = {
 export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
   top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
-  line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
+  line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift"],
+  liftParts: ["SkiResort.Hub.BUILD_LABEL[LiftParts]", "Parts"],
   fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],   // the Safety family's ONE fence tile
   safetyFence: ["SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net"],   // the dock's Type chips of the fence
   ropeLine: ["SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line"],

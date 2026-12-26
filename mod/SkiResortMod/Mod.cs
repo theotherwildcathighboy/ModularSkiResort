@@ -473,6 +473,10 @@ namespace SkiResortMod
             updateSystem.UpdateBefore<SkiDeleteAllSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
 
+            // The stations of a lift act that did not get its line. Same anchor, same reason.
+            updateSystem.UpdateBefore<LiftActUndoSystem, Game.Objects.SubElementDeleteSystem>(
+                SystemUpdatePhase.PostTool);
+
             // The hub row's cat track delete. Same anchor, same reason. A Deleted tag added later in the frame never reaches
             // Game.Areas.SearchSystem (Modification5). A stale search tree entry crashes a Burst job (the system's header).
             updateSystem.UpdateBefore<SkiCatTrackDeleteSystem, Game.Objects.SubElementDeleteSystem>(

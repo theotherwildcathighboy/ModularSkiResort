@@ -8,6 +8,7 @@ Engine citations are `File.cs` in the Game.dll decompile baseline 1.7.0f1. EBGS 
 city. The valves (this system), the icon, the ring, the no-power warning and the hub's lift row all ask there.
 
 - **Wire:** something low-voltage joins the station's stub. A road that touches the stub counts too, because roads carry low voltage.
+  When only roads do, a lift without power names the road, not a wire (`TrySupply` with `stubRoad`, `StationLvRule.Cause`).
 - **Road:** no wire, and `Building.m_RoadEdge` is in the electricity graph (it has an `ElectricityNodeConnection`). Vanilla looks for that
   road up to 8.4 m from the front of the lot (`RoadConnectionSystem`, `FindRoadConnectionJob`).
 - **None:** neither. The station keeps the low-voltage icon.
