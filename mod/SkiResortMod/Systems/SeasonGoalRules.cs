@@ -45,6 +45,8 @@ namespace SkiResortMod.Systems
         public int WithGuns, NoGuns;           // trails with a lift that can carry guns
         public int Green, Blue, Black;
         public int Parks, Lit, Lifts;
+        public int Lodges;                     // SpecialtyRules reads these two
+        public double VerticalM;
     }
 
     /// <summary>One season year of an area's record.</summary>

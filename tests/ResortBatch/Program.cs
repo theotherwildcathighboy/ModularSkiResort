@@ -101,6 +101,7 @@ namespace ResortBatch
             TourismBonusTests.Run(Check);
             ResortStarTests.Run(Check);
             SeasonGoalTests.Run(Check);
+            SpecialtyTests.Run(Check);
             ResortPresenceTests.Run(Check);
             RulesStampTests.Run(Check);
             SyncCatalogTests.Run(Check);

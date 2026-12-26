@@ -1,0 +1,73 @@
+// The pure rules of what a ski area is known for: at most two specialties, the strongest, each from what stands there (with everything open).
+// Its own guests come MorePct more often, nobody comes less. Nothing is saved: SeasonGoalSystem works it out at every check.
+// The groups are ones the ski day knows already: the age, the rating a skier starts at, the hour, resident or tourist. Tests: ResortBatch SP-*.
+
+using System;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>The numbers go to the hub (bindings.ts SPECIALTY): append only.</summary>
+    internal enum Specialty : byte
+    {
+        None = 0,
+        Families = 1,      // children and teenagers
+        Experts = 2,       // skiers who start at black or harder
+        Night = 3,         // residents who decide in the evening
+        BigMountain = 4,   // tourists
+    }
+
+    internal static class SpecialtyRules
+    {
+        public const int MorePct = 15, AtMost = 2;
+        public const int FamilyGreens = 2, FamilyLodges = 2, ExpertBlacks = 2, ExpertPart = 3, NightLit = 3, NightPart = 2, BigLifts = 8;
+        public const double ExpertVerticalM = 400.0, BigVerticalM = 600.0, NightFromHour = 15.0;
+
+        /// <summary>How far an area is past what the specialty needs: 1 = just there, below 1 = not known for it.</summary>
+        public static double Strength(Specialty s, in GoalFacts f)
+        {
+            int trails = f.Green + f.Blue + f.Black;
+            switch (s)
+            {
+                case Specialty.Families: return f.School ? Math.Min(f.Green / (double)FamilyGreens, f.Lodges / (double)FamilyLodges) : 0.0;
+                case Specialty.Experts:
+                    return trails == 0 ? 0.0 : Math.Min(Math.Min(f.Black / (double)ExpertBlacks, f.VerticalM / ExpertVerticalM), f.Black * (double)ExpertPart / trails);
+                case Specialty.Night: return trails == 0 ? 0.0 : Math.Max(f.Lit / (double)NightLit, f.Lit * (double)NightPart / trails);
+                case Specialty.BigMountain: return Math.Min(f.Lifts / (double)BigLifts, f.VerticalM / BigVerticalM);
+                default: return 0.0;
+            }
+        }
+
+        /// <summary>The area's specialties as bits (1 &lt;&lt; Specialty): the two strongest of those it has. Equal ones: the lower number first.</summary>
+        public static int Of(in GoalFacts f)
+        {
+            int mask = 0;
+            for (int n = 0; n < AtMost; n++)
+            {
+                var best = Specialty.None;
+                double most = 1.0;
+                for (Specialty s = Specialty.Families; s <= Specialty.BigMountain; s++)
+                {
+                    double x = Has(mask, s) ? 0.0 : Strength(s, f);
+                    if (x > most || (x == most && best == Specialty.None))
+                    {
+                        best = s;
+                        most = x;
+                    }
+                }
+                if (best == Specialty.None)
+                    break;
+                mask |= 1 << (int)best;
+            }
+            return mask;
+        }
+
+        public static bool Has(int mask, Specialty s) => (mask & 1 << (int)s) != 0;
+
+        /// <summary>The factor on this guest's chance of a ski day here: MorePct more when one of the specialties is his. Two of them count once.</summary>
+        public static double Factor(int mask, bool tourist, bool young, bool expert, double hour) =>
+            (Has(mask, Specialty.Families) && young) || (Has(mask, Specialty.Experts) && expert) || (Has(mask, Specialty.Night) && !tourist && hour >= NightFromHour) ||
+            (Has(mask, Specialty.BigMountain) && tourist)
+                ? 1.0 + MorePct / 100.0
+                : 1.0;
+    }
+}

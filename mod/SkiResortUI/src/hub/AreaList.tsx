@@ -3,7 +3,7 @@
  * hubState.areaListOpen$ is on. A click on an area selects it, the shown one has Rename and Show, the last row starts the Welcome Sign.
  * An area with a fault says the fault, the others say the status line's sentence. Only the shown area's lifts have their night and close state
  * (liftRiders$), so the sentence of the others reads the counts C# sends for every area (ResortLive.liftsClosed).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, lifts$, liftRiders$, history$, city$, convert$, build$.
+ * Panel file (gate R11): subscribes resorts$, resortStars$, selectedResort$, resortLive$, problems$, lifts$, liftRiders$, history$, city$, convert$, build$.
  * Engine notes: EngineNotes/HubHeader.tsx.md
  */
 import { useContext, useEffect, useRef } from "react";
@@ -13,7 +13,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  build$, city$, convert$, entityId, history$, hubTriggers, liftRiders$, lifts$, problems$, resortLive$, resorts$, sameEntity, selectedResort$,
+  build$, city$, convert$, entityId, history$, hubTriggers, liftRiders$, lifts$, problems$, resortLive$, resortStars$, resorts$, sameEntity, selectedResort$,
 } from "../bindings";
 import type { ResortRow } from "../bindings";
 import { useT } from "../l10n";
@@ -28,7 +28,8 @@ import { areaFault, areasTotal, everRan, monthKnown, stepsMissing } from "./over
 import { Act, Glyph, LocText, Num, SignedNum, StableWidth, Tip, cx, numArg, useNumberSamples, useRowRename } from "./parts";
 import { RenameField } from "./RenameField";
 import { currentResort, entryKey, entrySign, liftsOf, resortEntries } from "./resortData";
-import { StarCount } from "./ResortStars";
+import { StarCount, knownText } from "./ResortStars";
+import { starsOf } from "./starRules";
 import { BandText, StatusMark, StatusSentence } from "./StatusBlock";
 import styles from "./hub.module.scss";
 
@@ -90,6 +91,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
   const riders = useValue(liftRiders$);
   const history = useValue(history$);
   const city = useValue(city$);
+  const stars = useValue(resortStars$);
   const waiting = convertWaiting(useValue(convert$));
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(signId);
   const e = resortEntries(resorts);
@@ -106,7 +108,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
     const state = counts || !l || !(l.liftsComplete > 0) || l.liftsClosed < l.liftsComplete ? areaLifts(lifts, counts) : { kind: "closed" as const, stopped: 0 };
     const fault = unlinked ? null : areaFault(r, problems, lifts, l, counts);
     const fresh = stepsMissing(r, lifts) && !everRan(history, r.sign);
-    const known = !!l && (unlinked || monthKnown(l));
+    const known = !!l && (unlinked || monthKnown(l)), specialties = unlinked ? "" : knownText(starsOf(stars, r.sign), t);
     return (
       <div key={key} className={cx(styles.areaItem, on && styles.areaItemOn)}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.areaMain }} selected={on}
@@ -126,6 +128,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
               {unlinked ? <ResortCounts row={r} t={t} /> : fault ? <BandText b={fault} t={t} /> : fresh ? t(HUB_LOC.areaNotOpen)
                 : <StatusSentence row={r} live={l} lifts={state} limited={!todaySummer(l) && liftsLimited(liftReasons(lifts, counts), state)} waiting={waiting} t={t} />}
             </div>
+            {specialties !== "" && <div className={styles.lookDetail}><LocText entry={HUB_FMT.areaKnown} args={{ LIST: specialties }} /></div>}
           </div>
           <Columns guests={guestsCell(l ? l.guestsThisMonth : -1)} net={netCell(known && l ? l.netMonth : null)} tone={known && l ? Math.sign(l.netMonth) : 0} />
         </Button>

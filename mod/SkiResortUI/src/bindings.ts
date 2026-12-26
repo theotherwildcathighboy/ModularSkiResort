@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 175;
+export const HUB_CONTRACT = 176;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2371,6 +2371,9 @@ export interface StarNeed {
   done: boolean;
 }
 
+/** What a ski area can be known for (C# Specialty). */
+export const SPECIALTY = { Families: 1, Experts: 2, Night: 3, BigMountain: 4 } as const;
+
 /** `resortStars`: one row per ski area with a score. */
 export interface ResortStarsArea {
   sign: Entity;
@@ -2378,6 +2381,8 @@ export interface ResortStarsArea {
   stars: number;
   /** What the next star needs. Empty at five stars. */
   needs: StarNeed[];
+  /** What the area is known for, at most two (SPECIALTY). */
+  specialties: number[];
 }
 
 /** One kind of season goal (C# SeasonGoalKind). */

@@ -781,7 +781,8 @@ namespace SkiResortMod.Systems
         /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
         public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);
 
-        /// <summary>Chance after the word of mouth of the last season's goals (SeasonGoalRules.WordOfMouth), outside the caps. Exactly 1 changes nothing.</summary>
+        /// <summary>Chance after the word of mouth of the last season's goals (SeasonGoalRules.WordOfMouth) and what the area is known for
+        /// (SpecialtyRules.Factor), outside the caps. Exactly 1 changes nothing.</summary>
         public static double WithWordOfMouth(double chance, double factor) => factor == 1.0 ? chance : Unit01(chance * factor);
 
         /// <summary>The powder that the rush reads on an area's opening morning with a crowd: a powder day's.</summary>

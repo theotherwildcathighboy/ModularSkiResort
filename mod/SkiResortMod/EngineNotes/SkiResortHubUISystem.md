@@ -591,6 +591,7 @@ Appended fields and bindings by contract:
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 175 (season goals): new binding `seasonGoals`, one row `{ sign, season, goals, last, crowdDue }` per ski area with goals. `goals` and `last` are rows of
   `SeasonGoalRow` `{ kind, goal, now, holds, reached, atEnd }`. `kind` is `SeasonGoalKind`. `last` is the season before, empty in the first one.
+- 176 (specialties): `ResortStarsArea.specialties` = what the area is known for (`Specialty`, at most two).
 - 170 (resort stars): new binding `resortStars`, one row `{ sign, stars, needs }` per ski area with a score. `needs` is what the next star needs, rows of
   `StarNeed` `{ kind, now, goal, months, monthsNeeded, done }`, none at five stars. `kind` is `StarNeedKind`. `ResortLive` has `bonusStars` after
   `bonusTierPoints`: the stars that count now (`ResortStarRules.Holding`). `bonusPct` includes them, `tourismBonusSumPct` does not.

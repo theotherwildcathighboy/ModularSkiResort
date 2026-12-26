@@ -3,7 +3,8 @@
 //   Season  the month of the ledger and the map's climate name it. The first check of a new one sets the goals. The player's season dates have no part.
 //   Load    an area without the rows gets goals for the season that runs, with no reward.
 //   Readers SkiDaySystem (WordOfMouth, the opening crowd) and the hub (SkiResortHubUISystem.Goals.cs, View: also while paused).
-// Logs: "Goals [new]", "Goals [reached]" and "Goals [crowd]".
+// It also keeps what each area is known for (SpecialtyRules), worked out at every check from the same facts.
+// Logs: "Goals [new]", "Goals [reached]", "Goals [crowd]" and "Goals [known]".
 
 using System;
 using System.Collections.Generic;
@@ -69,6 +70,7 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_FrameKnown = false;
             m_Goals.Clear();
+            m_Specialties.Clear();
             CheckRevision++;
         }
 
@@ -115,6 +117,7 @@ namespace SkiResortMod.Systems
                 return true;
             if (!Facts(sign, out GoalFacts facts))
                 return false;
+            KnownFor(sign, SpecialtyRules.Of(facts));
             int season = SeasonNow(out int firstMonth);
             SeasonGoals old = GoalsOf(sign);
             ReadMonths(sign, out int bestMonth);
@@ -180,6 +183,28 @@ namespace SkiResortMod.Systems
                 EntityManager.SetSetting(sign, key, row);   // perf-sync-ok: a few times per sign and season
         }
 
+        // ---- What the area is known for (SpecialtyRules), not saved
+
+        private readonly Dictionary<Entity, int> m_Specialties = new Dictionary<Entity, int>();
+
+        private void KnownFor(Entity sign, int mask)
+        {
+            if (m_Specialties.TryGetValue(sign, out int old) && old == mask)
+                return;
+            m_Specialties[sign] = mask;
+            Mod.Log.Info($"Goals [known] ski area {SkiLog.Ent(sign)} is known for: {(mask == 0 ? "nothing yet" : string.Join(", ", Names(mask)))}");
+        }
+
+        private static IEnumerable<string> Names(int mask)
+        {
+            for (Specialty s = Specialty.Families; s <= Specialty.BigMountain; s++)
+                if (SpecialtyRules.Has(mask, s))
+                    yield return s.ToString();
+        }
+
+        /// <summary>The area's specialties as bits, 0 before its first check after a load.</summary>
+        internal int SpecialtiesOf(Entity sign) => m_Specialties.TryGetValue(sign, out int mask) ? mask : 0;
+
         // ---- The reward
 
         /// <summary>The factor on the chance of a ski day at this area today.</summary>
@@ -236,6 +261,8 @@ namespace SkiResortMod.Systems
                 return false;
             f.Lifts = v.PresaleResult.LiftsCounted;
             f.School = v.PresaleResult.SchoolActive;
+            f.Lodges = v.PresaleResult.ActiveLodges;
+            f.VerticalM = v.PresaleResult.VerticalM;
             f.Pump = m_Operations.HasPumpHouse(sign);
             for (int i = 0; i < m_Catalog.RowCount; i++)
             {
@@ -297,7 +324,7 @@ namespace SkiResortMod.Systems
                 bool known = View(sign, now, out SeasonGoals g);
                 sb.Append(sb.Length > 1 ? "," : "").Append("{\"sign\":\"").Append(sign.Index).Append(':').Append(sign.Version).Append("\",\"set\":").Append(g.Set ? "true" : "false")
                   .Append(",\"known\":").Append(known ? "true" : "false").Append(",\"season\":").Append(g.Season).Append(",\"crowdDay\":").Append(g.CrowdDay)
-                  .Append(",\"wordOfMouth\":").Append(WordOfMouth(sign).ToString("0.##", CultureInfo.InvariantCulture)).Append(",\"goals\":[");
+                  .Append(",\"wordOfMouth\":").Append(WordOfMouth(sign).ToString("0.##", CultureInfo.InvariantCulture)).Append(",\"knownFor\":\"").Append(string.Join(" ", Names(SpecialtiesOf(sign)))).Append("\",\"goals\":[");
                 for (int i = 0; i < now.Count; i++)
                     sb.Append(i > 0 ? "," : "").Append("{\"kind\":\"").Append(now[i].Goal.Kind).Append("\",\"goal\":").Append(now[i].Goal.Number).Append(",\"now\":").Append(now[i].Now)
                       .Append(",\"holds\":").Append(now[i].Holds ? "true" : "false").Append(",\"reached\":").Append(now[i].Goal.Reached ? "true" : "false").Append('}');

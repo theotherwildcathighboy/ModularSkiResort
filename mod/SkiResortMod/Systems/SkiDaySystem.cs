@@ -4001,6 +4001,7 @@ namespace SkiResortMod.Systems
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
                     WordOfMouth = m_Goals.WordOfMouth(sign),
+                    Specialties = m_Goals.SpecialtiesOf(sign),
                     Ticket = areaPrice.R.Ticket,
                     Worth = areaPrice.Worth,
                     PassTicket = areaPrice.PassTicket,
