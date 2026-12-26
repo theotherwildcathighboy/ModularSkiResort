@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
                 EligibleTemp == Entity.Null
                     ? "none"
                     : $"{SkiLog.Ent(EligibleTemp)}, {EligibleNodes} nodes, " +
-                      $"{(EligibleIsNew ? "new" : "edit")}, {(EligibleComplete ? "complete" : "open")}"));
+                      (EligibleComplete ? "complete" : "open")));
             list.Add(Val("Temp candidates (ours, >= 2 nodes)", () => TempCandidates));
             list.Add(Val("Note", () => LastNote ?? "-"));
             list.Add(Val("Status", () => LastStatus.ToString()));
@@ -81,14 +81,10 @@ namespace SkiResortMod.Systems
             list.Add(Val("Row stride", () => RowStride));
             list.Add(Val("Draw ms, schedule only (last / peak)", () => $"{LastDrawMs:F3} / {PeakDrawMs:F3}"));
             list.Add(Val("First draw ms of the process (excluded from peak)", () => FirstDrawMs.ToString("F3")));
-            list.Add(Val("Gate in range", () => CurrentReadout.GateInRange));
             list.Add(Val("Last capture path", () => LastCapturePath ?? "-"));
             list.Add(Val("Last error", () => LastError == null ? "-" : RunDebugFirstLine(LastError)));
 
-            // Sibling systems, resolved once per build, read field-only.
-            SkiRunContourSystem contour = World.GetExistingSystemManaged<SkiRunContourSystem>();
-            list.Add(Val("Contour state", () =>
-                contour == null ? "contour system not registered" : (contour.StateText ?? "-")));
+            // Sibling system, resolved once per build, read field-only.
             SkiRunBindTriggerSystem bind = World.GetExistingSystemManaged<SkiRunBindTriggerSystem>();
             list.Add(Val("Bind trigger (last reason, count)", () =>
                 bind == null ? "bind trigger not registered" : $"{bind.LastReason ?? "-"}, {bind.Triggers}"));

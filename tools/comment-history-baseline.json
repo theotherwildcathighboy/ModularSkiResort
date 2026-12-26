@@ -686,7 +686,6 @@
     "mod/SkiResortMod/Systems/SkiRunRater.cs": 10,
     "mod/SkiResortMod/Systems/SkiRunReemitSystem.cs": 21,
     "mod/SkiResortMod/Systems/SkiRunSurfaceSystem.cs": 11,
-    "mod/SkiResortMod/Systems/SkiRunToolAssistSystem.cs": 15,
     "mod/SkiResortMod/Systems/SkiRunUpkeepSystem.cs": 16,
     "mod/SkiResortMod/Systems/SkiSeasonPass.cs": 9,
     "mod/SkiResortMod/Systems/SkiSeasonPassArea.cs": 9,

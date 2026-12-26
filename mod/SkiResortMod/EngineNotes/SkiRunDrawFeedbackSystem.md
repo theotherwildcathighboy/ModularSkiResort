@@ -1,7 +1,8 @@
-# SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job
+# SkiRunDrawFeedbackSystem: slope feedback while a 1.0 run area is reshaped, the terrain read, the overlay job
 
-This system gives slope feedback while the player draws or edits a ski run with the vanilla area tool. It draws a translucent heat-map of per-cell slope bands inside the Temp polygon. It also draws a white ring on the crux cell (the pitch that sets the rating). It publishes a Readout (band, crux
-grade, steepest avoidable patch, mean grade, drop, length, connected, new/edit, gate in range, fee inputs) that `SkiRunTooltipSystem` shows at the mouse.
+This system gives slope feedback while the player hovers or reshapes a 1.0 run area with the vanilla area tool. Any surface in hand does
+it. No base-game path puts a run prefab in the tool, so no new run is drawn with it (a mod that does so still gets the heat map). It draws a translucent heat-map of per-cell slope bands inside the Temp polygon. It also draws a white ring on the crux cell (the pitch that sets the rating). It publishes a Readout (band, crux
+grade, steepest avoidable patch, mean grade, drop, length, connected) that `SkiRunTooltipSystem` shows at the mouse.
 The rating is `SkiRunRater` (shared with the hub's rating cache), and the classifier owns the rules. This system keeps the heights-ready
 check, the ping-pong grids, the step hysteresis and everything after Classify. It only publishes. Engine citations are `Game.X/File.cs:line`
 in the 1.6.0f1 decompile. "1.6.2 :N" notes a line shift in 1.6.2f1.
@@ -29,11 +30,7 @@ The source of truth is never the tool's control points or `tool.prefab`.
 - Last emit's unrecycled Temps still carry Deleted during Rendering (excluded by the query). Dragging a shared vertex yields several
   Temps, and the system takes the first eligible one with the most nodes. The Temp persists on still frames (AreaToolSystem.cs:3700-3703), so a cache
   keyed on (entity, node copy) is enough.
-- Gate in range: runs carry no vanilla Owner. The link is our `SkiRunBinding`.
-  - For an edited run, the check is `ownership.IsBound(Temp.m_Original)` (Temps never carry SkiRunBinding, GenerateAreasSystem.cs:256-273).
-  - For a new run, the check is `TryNearestGate` on the Temp's center. It is false while ownership cannot bind a new run this load
-    (`ownership.BindsNewRuns`), so the "will stay unbound" warning shows.
-  - The feedback gate is `ownership.PrefabSetsReady`, not IsArmed: an ownership exception disables binding, but nothing here needs binding.
+- The feedback gate is `ownership.PrefabSetsReady`, not IsArmed: an ownership exception disables binding, but nothing here needs binding.
 
 ## The lattice
 

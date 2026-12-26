@@ -1,24 +1,23 @@
-# SkiRunTooltipSystem: the mouse-tooltip lines shown while drawing a ski run, and the vanilla tooltip machinery they rely on
+# SkiRunTooltipSystem: the mouse-tooltip lines shown while reshaping a 1.0 run area, and the vanilla tooltip machinery they rely on
 
-The mouse tooltip that shows while the vanilla area tool draws or edits one of our ski runs. Engine citations are from the 1.6.0f1
+The mouse tooltip that shows while the vanilla area tool hovers or reshapes a 1.0 run area. No base-game path puts a run prefab in the
+area tool any more (trails are drawn with the trail tool). But any vanilla surface in hand can hover a corner or an edge of an old run and drag it
+(AreaToolSystem.cs:320-322). The Temp then carries the prefab of the old run, so these lines show. Engine citations are from the 1.6.0f1
 decompile baseline, unchanged in 1.6.2f1.
 
 ## The lines
 
-Up to eight lines, on screen in the order 1-6, 8, 7:
+Up to six lines:
 
 1. Band name ("Blue square", ...): `StringTooltip`, Info (Warning for Flat). It shows the rated band
-   (`SkiRunDrawFeedbackSystem.TryGetDifficulty`). While a new outline is still open (`Readout.Open`: new run, Temp not Complete), it
-   reads "Blue square (so far)" (`RATING_SO_FAR`, T252, 1.0.2). The open Temp is already rated as a ring through the cursor node. Plan
-   closes any outline of 3+ nodes with area. So the rule is the rule of the built run. Only the shape can still change with the next click.
-   At the closing click and for an edited run, the plain band shows: that is the rating the catalog gives the built run.
+   (`SkiRunDrawFeedbackSystem.TryGetDifficulty`).
 2. "Hardest unavoidable pitch: 32 %": `IntTooltip`, unit "percentage". The value is `RatingGrade`, the crux of the easiest line. With a
    broken Mask (`Readout.Connected` false, P90 fallback), the line reads "Typical steep pitch (run outline broken, rating
    approximate): 32 %" in Warning color, with its own path.
 3. "Length: 864 m": `IntTooltip`, unit "length". The value is `Readout.Length`, horizontal meters.
 4. "Vertical drop: 140 m": `IntTooltip`, unit "length" (meters in, the UI converts).
 5. "Avg 18 ° (32 %) · steepest 31 ° (60 %)", `StringTooltip`, path `skiRunSlope`: the live grade, so the
-   player sees why the run will rate as it does before placing it. The line uses `LocalizedString.Id(SLOPE_AVG_MAX)` with four
+   player sees why the run will rate as it does before the drop. The line uses `LocalizedString.Id(SLOPE_AVG_MAX)` with four
    `LocalizedNumber<int>` args (units "angle" / "percentage"). The code rebuilds it only when a rounded number changes. The numbers come
    from `SkiRunRater.SlopeReadout`. A suffix names the deciding factor (`SkiRunRater.NoteLine`, keys `SLOPE_AVG_MAX_NARROW` / `_WIDE` /
    `_SHARE` / `_GENTLE`). It is unverified in game how a `LocalizedNumber` arg with these units renders (vanilla passes units this way,
@@ -26,18 +25,12 @@ Up to eight lines, on screen in the order 1-6, 8, 7:
 6. "Steepest patch (avoidable): 45 %": `IntTooltip`. It shows only when `SkiSlopeClassifier.SteepestPatchShown` is true (Connected, a real
    margin above the crux, a different rounded percentage, a higher band than shown). It explains red cells on a run rated easier. It
    never shows in polyline mode.
-7. "No Ski Area Welcome Sign within 5 km": `StringTooltip`, Warning, new runs only.
-8. Run fee (one-time): `IntTooltip`, money unit, Money icon, new runs only. The value is `SkiRunFees.Fee(kind, plan area)`, the function
-   that the bind charges. It has Error color when the city has less money (TempCostTooltipSystem.cs:79-82). Label key
-   `SkiResort.Tooltip.RUN_FEE`, path "skiRunFee", inputs `SkiRunDrawFeedbackSystem.TryGetFeeInputs`. It shows even when the rating
-   failed. The vanilla cost line does not show for our areas (Temp areas carry no `m_Cost`, and `AreaToolTooltipSystem` shows nothing
-   for a plain Surface). So there is no double price.
 
 ## How a mod tooltip works
 
 `TooltipSystemBase` (TooltipSystemBase.cs:9) caches `TooltipUISystem` in `OnCreate` (:14-18). `AddMouseTooltip` appends to
 `mouseGroup.children` and drops a duplicate non-empty path with a `LogError` (:32-42). So our paths are mod-unique (skiRunGrade,
-skiRunPitch, skiRunPitchApprox, skiRunLength, skiRunDrop, skiRunSlope, skiRunSteepest, skiRunNoGate, skiRunFee). At most one of the two
+skiRunPitch, skiRunPitchApprox, skiRunLength, skiRunDrop, skiRunSlope, skiRunSteepest). At most one of the two
 pitch lines shows per frame. `TooltipUISystem` clears `mouseGroup.children` and then runs the whole UITooltip phase. It does this only
 while the "tooltip.groups" binding is active, the mouse is not over UI and tooltips are not hidden (TooltipUISystem.cs:48-55). So this
 `OnUpdate` re-adds its lines every frame they should show and needs no over-UI check. The phase runs from UIUpdate (`UIUpdateSystem` at

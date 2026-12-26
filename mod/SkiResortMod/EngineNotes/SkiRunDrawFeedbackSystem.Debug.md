@@ -13,7 +13,7 @@ the list previously registered under the same name (DebugSystem.cs:1085-1095, `R
 
 ## Cost
 
-`DebugUI.Value` getters run at 10 Hz while the tab is open. So every row reads a plain field of this system, of `SkiRunContourSystem`
-(`StateText`) or of `SkiRunBindTriggerSystem` (`LastReason`, `Triggers`): no EntityQuery, no job completion, no allocation beyond the
-display string. Each tab build resolves the two sibling systems once with `World.GetExistingSystemManaged`. It returns null when a
-system is not registered, and the rows then say so. Heavier work (`DumpToLog`) runs on a button press.
+`DebugUI.Value` getters run at 10 Hz while the tab is open. So every row reads a plain field of this system or of
+`SkiRunBindTriggerSystem` (`LastReason`, `Triggers`): no EntityQuery, no job completion, no allocation beyond the
+display string. Each tab build resolves the sibling system once with `World.GetExistingSystemManaged`. It returns null when the
+system is not registered, and the row then says so. Heavier work (`DumpToLog`) runs on a button press.

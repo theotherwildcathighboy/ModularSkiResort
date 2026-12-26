@@ -40,7 +40,6 @@ SkiRunPropSystem.Placer.cs LoadSweep 2 | a run's prop settings added and orphan 
 SkiRunPropSystem.Placer.cs DeleteMembersWhere 1 | run props deleted when the player clears or redoes a run's props (edit)
 SkiRunPropSystem.Placer.cs DeleteBatch 1 | one batched owner-cascade delete of the props a run edit removed (edit)
 SkiRunPropSystem.Placer.cs NoteFreshRuns 1 | a new run's prop settings (edit)
-SkiRunPropSystem.Placer.cs SeedSpacing 1 | a run's prop spacing seeded (edit, old saves)
 SkiRunPropSystem.cs OnUpdateBody 4 | the SubObject buffer of a run area that gets props (edit)
 SkiRunReemitSystem.cs Reemit 6 | a run area re-emitted after an edit: the area entity and its parts are used at once
 SkiSeasonDressSystem.cs AddRequirement 1 | object requirement buffer on a prefab, once per prefab per load
