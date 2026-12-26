@@ -285,7 +285,7 @@ namespace LiftBatch
         private static int Su6Prefab(string prefab)
         {
             const string w = "station-supply/SU-6";
-            JsonElement? root = EishainTests.MirrorJson(prefab, w);
+            JsonElement? root = EishainTests.MirrorJson(prefab, w, s_Check);
             int demand = 0, transformers = 0, water = 0, garbage = 0;
             bool upgrade = false, optional = false;
             if (root != null)

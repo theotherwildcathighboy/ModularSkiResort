@@ -36,6 +36,13 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "supply")
+            {
+                StationSupplyTests.Run(Check);
+                Console.WriteLine("SUMMARY  LiftBatch (SU only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "tbar")
             {
                 TBarTests.Run(Check);
