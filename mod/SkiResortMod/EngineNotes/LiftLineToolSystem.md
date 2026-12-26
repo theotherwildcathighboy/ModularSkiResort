@@ -1,12 +1,11 @@
 # LiftLineToolSystem: how the lift-line tool plugs into the net pipeline and emits a fitted line
 
-`LiftLineToolSystem` is our own lift-line tool. The node set of the line is the planner's plan. The player does these steps:
+`LiftLineToolSystem` is our own lift tool. The node set of the line is the planner's plan. The player does these steps:
 
-1. Click the base station.
-2. Click the top station.
-3. See the planned towers in an overlay preview.
-4. Drag, add or remove towers. The planner re-plans around the user's pins.
-5. Build.
+1. Click one end. Open ground gets a station by itself (One act). A standing station or a loose line end works too.
+2. Move to the other end. The whole lift stands at the cursor. Click.
+3. Drag, add or remove towers. The planner re-plans around the user's pins.
+4. Build. An end on open ground: the lift build queue places the stations and the line in one act.
 
 On Build, the tool emits the line as one CreationDefinition + NetCourse per planned span. The line goes through the game's own apply path
 (validation, cost, ApplyNetSystem). The vanilla net tool stays the fallback (`LiftTowerFitSystem` fits whatever it builds). The hub's
@@ -15,7 +14,7 @@ tile is the only way in. Enter on the default plan builds what quick-place built
 
 ## Seam into the engine
 Re-derived from the vanilla net tool. Nothing is copied from the ParkManager reference (GPL). Citations are the decompile baseline 1.6.0f1.
-- A prefab-less `ToolBaseSystem` (the `SkiGladeToolSystem` skeleton):
+- A prefab-less `ObjectToolBaseSystem`, for its `CreateDefinitions` (the ghost stations). The rest is the `SkiGladeToolSystem` skeleton:
   - `base.OnCreate` registers the tool and its Apply / Secondary Apply / Cancel proxies (ToolBaseSystem.cs:292-316).
   - `TrySetPrefab` returns false (ToolSystem.cs:263-277).
   - `LiftLineHotkeySystem` activates the tool through `ToolSystem.activeTool` (ToolSystem.cs:84-98).
@@ -76,7 +75,7 @@ The "generate, edit, build" pattern. `LiftLineEdit` holds the model. The input r
   - A station's stub. The tool refuses a station that already has its line. To rework it, bulldoze the section, then click its loose ends.
   - A loose end of a lift line of the same type (a node with one lift-line edge and no station). A bulldozed section leaves this, so a
     section is redrawn between its two neighbors.
-  - Open ground (a fresh end node), once the type is known (hub tile, or the first end).
+  - Open ground, once the type is known (hub tile, or the first end). A station comes there (One act).
 - Left click on the line = add a tower (pinned). Press on a tower and drag = move it. Release it off the line = remove it.
 - Right click = step back one action: cancel a drag, undo the last edit, drop the second end, drop the first end. Right click closes the
   tool only when nothing is left.
@@ -85,6 +84,53 @@ The "generate, edit, build" pattern. `LiftLineEdit` holds the model. The input r
   Esc steps back.
 - Right click is the tool's Cancel action ONLY. Secondary Apply stays off, because both are the right mouse button by default, and with both live,
   one click removed a tower AND dropped the line.
+
+## Line to the cursor (`LiftLineToolSystem.Live.cs`)
+After the first end is picked, the second end follows the mouse with the real plan (`UpdateLive`, state PickTop). It is the plan that a
+click at that spot opens (`OpenLine`), so nothing changes at the click.
+- `LiftLivePace` (pure, LiftBatch LA-5 and LA-6) decides when the tool plans again: after 4 m of travel, and once more where the mouse
+  rests. A plan never takes more than one part in eight of the time, so a long line plans less often.
+- While the mouse moves, the tool's own overlay shows the plan. After 0.35 s of rest the ghost preview replaces it. The game then shows
+  its own price at the cursor, and the tooltip leaves its estimate out.
+- `TryFacts` gives rise, riders per hour and price to the tooltip and to the hub's card. The price is an estimate
+  (`LiftActRules.Cost`): line, plus the stations that the open ends still need. It leaves out the tower heights, which the game's price has.
+- A mouse over the hub keeps the last plan. A plan to the cursor writes no log line (`PlanLog`).
+  When it is clicked or dropped, `LiftLine [cost]` gives the number of plans and the worst, mean and last time (`LogLive`).
+
+## One act (`LiftLineToolSystem.Act.cs`)
+An end on open ground takes its station by itself. One Enter then builds base, top and line, or nothing.
+- **Why not one preview of the game:** the bridge op `liftpreview` put both stations and the line into one preview. The line never joined the
+  base station, and the owner of the top node changed from try to try (both on the r376 field run). The game merges the courses in the
+  order of a parallel job. So the parts are built one after the other, by the lift build queue (StationPlaceToolSystem.md, One act).
+- **Pose:** `PlaceComing` turns the two spots into station poses (`LiftActRules.PoseFromTips`). The heights are the ones the placer will
+  use (`StationAlign.PlaceStation`). The planner reads the ground with the pads the stations will cut, as `LiftLineInput.PlanQueueLine`
+  does. The plan at the cursor is the plan that is built, but for what the terrain does when the game cuts the lots.
+- **Roles:** `LiftActRules.RoleOfGroundEnd`. Next to a standing station: the other role. Else the lower end is the base.
+  A loose line end has the role of the station at the far end of its built line (`LiftActRules.FarEnd` walks there). The height of the loose
+  tower says nothing: the last tower of a line can stand on a crest. When no station stands there, the height of that far end counts.
+- **Ghost:** the coming stations and the spans that touch no coming station (`LiftActRules.GhostLeavesOut`). The line's end beside a ghost
+  station would be a tower in the lot of that station. The overlay draws those spans. While the mouse moves, it draws the lots too.
+- **Price:** the game adds up the prices of its preview. The spans that are left out go onto one ghost station (`PriceGhost`). So the game
+  shows one price for the lift. The left-out spans get the game's own formula (`LiftActRules.SpanCost`), tower heights included.
+- **Red span:** a span beside a coming station is judged by the game only once both stations stand. `SpanBlocked` looks for a road, a track
+  or a building in the box of that span. It draws the span red (SPAN_BLOCKED). It is a warning, not a refusal: the game decides.
+- **City limits:** the first click on ground outside the city's land is refused. At the second end the lots of both stations count too.
+  The notice is OUTSIDE_LAND. The rule is the trail tool's (`TrailSystem.Land`).
+- **Check (state Checking):** on Enter the city must have the price of the ghost (`GhostCost`, the sum the game shows at the cursor). The queue
+  checks the same price. Then the game's own validation of the ghost decides (`GhostError`). Icons below `IconPriority.Error` do not count.
+  Every error refuses, with one exception: OverlapExisting between two new parts of the ghost, since they are not built together.
+  The notice names the bottom station, the top station or the fault of the line.
+- **Hand over:** `ResortLiftBuildSystem.BuildAct` gets a `LiftAct`: the spots, the standing station or loose end, the click order and the
+  player's towers (`LiftLineEdit.Edits`).
+- **Line:** the queue comes back with `TryActivateForAct`. The tool picks the two stations, takes the player's towers and builds as Enter
+  does. After it the tool stays open for the next lift.
+- **Failure:** `ActFailed` opens the same plan again with the reason. The queue has then taken the stations back.
+  With another tool in the player's hand, or a new line in the lift tool, nothing opens. He gets only the word (`ActLeft`).
+  `DropAct` only notes that the act's line must go: the queue runs at UIUpdate, where `ToolOutputBarrier` is closed. The tool clears the
+  line in its next update, in the same frame before `LiftActUndoSystem` (PostTool) deletes the stations.
+- **A second line:** the player may draw the next lift while the first is built. The act's line needs the tool, because the game builds only
+  the preview of the active tool. So `StashLine` puts his ends and towers aside, and `RestoreLine` picks them again afterwards.
+- Logs: `LiftLine [act]` at the refusal and at the hand over.
 
 ## Preview
 The tool draws into `OverlayRenderSystem.Buffer` at `ToolUpdate`. The buffer is cleared every frame (OverlayRenderSystem.cs:738-790).
@@ -111,7 +157,7 @@ Temps render on MeshLayer.Outline (BatchInstanceSystem.cs:446-459, 589-609). Tow
 (SubObjectSystem.cs:2832-2841). ValidationSystem checks only Temp + Updated (ValidationSystem.cs:1917, 1926-1930), so errors cost one pass
 per re-emit.
 
-The tool hides the ghost while a tower is dragged. It clears the ghost on leaving Edit (the pick branch). Build clears the ghost and emits
+The tool hides the ghost while a tower is dragged. It clears the ghost on leaving Edit (the pick branch). Build between two standing ends clears the ghost and emits
 afresh (state Emitted, the old apply / refuse path). A refusal returns to Edit, and the ghost comes back with its icons. Census, chair pins
 and the fit already handle Temp lift nets (the vanilla net tool makes the same Temps). Park Manager has no Temp ghost (overlay only). Its
 build is our emitted-then-apply path. Logs: `LiftLine [ghost]` (the first three previews, then every 25th).
@@ -167,15 +213,14 @@ against the planner's default.
 A station end whose carriers leave below the ground (EndCarrier < -0.25 m, `LiftLineInput.SunkKey`) logs SUNK STATION on every plan. It also
 shows one standing tooltip notice:
 - SUNK for a picked station.
-- SUNK_END for a ground end (the station that will finish it would stand on the lower ground ahead: past a crest, FIX-LIST 55).
+- SUNK_END for a ground end (the station that comes there would stand on the lower ground ahead: past a crest, FIX-LIST 55).
 - It never applies to a loose end.
 
 A tower whose rope bends past its sheave train's cap (`LiftTowerPlan.IsOverCap`) is drawn red. The plan line reads PLAN_TRAIN. Hovering the
 tower reads TOWER_TRAIN (bend and cap). The plan line is green only for a sound plan (FIX-LIST 55). End ropes (`EndRope`):
 - A picked station reads its lowest HV rope anchor.
 - A loose end uses the node formula.
-- A ground end uses the anchor of the station that will finish it. The anchor is over the terrain at that station's lot front (`LiftLineInput.GroundEndRope`,
-  LiftLineEdit.md "Ground ends", FIX-LIST 48).
+- A ground end uses the anchor of the station that comes there, at the height the placer gives it (`ComingRope`, One act).
 - A ground end also samples the ground that station will leave (`LiftLineInput.PadSampler`, banks-pass 2026-11-09). A pad-cutting station
   holds the ground at its plane out to `PadReachM` past the stub tip. Chair and gondola bases: 12 m. The T-bar top: 8 m. Other tops, the T-bar base and the tram base: 0. The value comes from
   `StationDef.PadBackLocalZ`. An 8 m linear apron then blends back to the raw ground (the shader blend is [I]). The pad never fills.
@@ -232,7 +277,7 @@ The tool's line is straight, so it can make a plan bend only where it joins a bu
 For each LooseEnd end, the built lift-line edge at that node (no Owner, not Temp / Deleted) gives its far node. The far node, the loose end
 and this line's other end go through `LiftLineInput.JoinBendWarnDeg` (LiftAlignMath.PlanBendDeg, 0 at or under BendWarnDeg).
 
-Over BendWarnDeg, the tooltip's notice slot keeps `SkiResort.LiftTool.BEND` standing after SUNK and before OPEN_END. The {DEG} value has
+Over BendWarnDeg, the tooltip's notice slot keeps `SkiResort.LiftTool.BEND` standing after SUNK. The {DEG} value has
 one decimal and rounds up like the hub (`Deg` = LiftCensus.BendWarnTenths / 10, unit floatSingleFraction). Each plan logs one `BEND` WARN
 line. Build stays allowed. Bends on built lines (net tool, moved nodes) are the hub's LiftBend row (LiftCensus.md, Plan bends at towers).
 
@@ -295,8 +340,10 @@ aims at what the player sees and removes the section under the cursor:
   - One `DELETED` line per removal.
 
 ## Scripted entry (Resort Planner R1-c)
-- `TryActivateFor(why, type, baseStation, topStation, autoBuild)` and `TryActivateForGround(why, type, a, b, autoBuild)` open the tool
-  for one line. They return a `ScriptTicket`. The caller reads `Outcome` every frame.
+- `TryActivateFor(why, type, baseStation, topStation, autoBuild)` opens the tool for one line. `TryActivateForAct` opens it for the line of
+  a lift in one act. They return a `ScriptTicket`. The caller reads `Outcome` every frame.
+- `TryActivateForGround(why, type, a, b, autoBuild)` is two clicks on open ground (the dev trigger). With auto build it starts a lift in
+  one act. The act has a ticket of its own, so this one ends Abandoned.
 - The picks run in the next update of the tool (`UpdateScript`, then `RunScript`). They use the same `PickEnd` as two clicks. A
   station end comes from the transform and the catalog row of the station, because a fresh station may not be in the census yet.
 - With auto build, the tool calls `RequestBuild` when `LiftTowerPlan.QueueRule` allows the plan and no ALONG, CROSS or BACKWARD

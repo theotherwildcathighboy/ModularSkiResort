@@ -76,6 +76,7 @@ namespace ResortBatch
             SnowReportTests.Run(Check);
             SeasonWindowTests.Run(Check);   // the season dates per ski area (SW-*)
             PassSeasonTests.Run(Check);     // the season pass by those dates (PS-*)
+            OpeningGuideTests.Run(Check);   // the guide of a city without a skier (OG-*)
             SeasonReportTests.Run(Check);   // what the season report finds (SR-*)
             HiddenHintTests.Run(Check);     // the hints the player hid (HH-*)
             PassDayTests.Run(Check);        // the pass holders plan their own ski days (PD-*)
@@ -106,6 +107,7 @@ namespace ResortBatch
             LunchWarmListTests.Run(Check);
             SkiLogTests.Run(Check);   // r97: SkiLog (Armed once per process, OnChange, Ent)
             ErrorLatchTests.Run(Check);   // ErrorLatch: one "!!!" line per load, the free per-load reset, the line text (EL-*)
+            SafeSaveTests.Run(Check);   // SafeSaveBook: guests written as getting off, the city as before after a fault at any step (SS-*)
             SkiFaultTests.Run(Check);   // SkiFaultBook: one bad skier or lift out alone, the full stop, one new try (SF-*)
             LogLineTests.Run(Check);  // SkiLogLine: zero clauses out, entity-id compare key, lift names wait, main menu fold, no paused repeat (LL-1..LL-9)
             HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)

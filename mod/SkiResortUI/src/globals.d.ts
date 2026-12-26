@@ -20,6 +20,10 @@ declare module "*.svg" {
   const url: string;
   export default url;
 }
+declare module "*.png" {
+  const url: string;
+  export default url;
+}
 
 /**
  * The synced DropdownToggle typings declare no focusKey, but the hub gate requires focusKey={FOCUS_DISABLED} on every

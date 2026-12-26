@@ -246,8 +246,8 @@ namespace SkiResortMod
             // the other placement lines: after TempCostTooltipSystem (TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
             updateSystem.UpdateAfter<SnowShedTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
-            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
-            // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).
+            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase (and so after RoadConnectionSystem). The valves it
+            // adds to a wired station stub or takes from one without a wire then count on the same frame.
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(
                 SystemUpdatePhase.Modification4B);
 
@@ -332,6 +332,8 @@ namespace SkiResortMod
             // BatchDataSystem re-reads wetness only when WetnessSystem's LastSystemVersion moves, so we write in its tick.
             updateSystem.UpdateAfter<SkiRunSurfaceSystem, Game.Simulation.WetnessSystem>(
                 SystemUpdatePhase.GameSimulation);
+            // The snow on our buildings' roofs. The same anchor and interval, for the same reason.
+            updateSystem.UpdateAfter<SkiRoofSnowSystem, Game.Simulation.WetnessSystem>(SystemUpdatePhase.GameSimulation);
 
             // Run operating costs (snowmaking > groomed > natural = free). In GameSimulation, pause stops the meter and the Editor never
             // bills. It runs after the injection, so a same-frame top-up publishes its thermal mask before the charge pass reads it.
@@ -375,6 +377,8 @@ namespace SkiResortMod
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
             // The season report's own counters (SkiSeasonMonth, saved). Not anchored: it counts the frames since its last pass.
             updateSystem.UpdateAt<SkiSeasonReportSystem>(SystemUpdatePhase.GameSimulation);
+            // The opening guide of a city without a skier so far. Its pass only saves the end of the guide; the first ride comes from the rider system.
+            updateSystem.UpdateAt<OpeningGuideSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
             // system's year climate table (TryHazardClimate) of the same frame. Main thread, interval 256, one full pass per game hour; its
             // closures reach skiers through TrailRunSource / the catalog (UIUpdate) and the carrier graph (Modification4B) on later frames.
@@ -469,6 +473,10 @@ namespace SkiResortMod
             updateSystem.UpdateBefore<SkiDeleteAllSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
 
+            // The stations of a lift act that did not get its line. Same anchor, same reason.
+            updateSystem.UpdateBefore<LiftActUndoSystem, Game.Objects.SubElementDeleteSystem>(
+                SystemUpdatePhase.PostTool);
+
             // The hub row's cat track delete. Same anchor, same reason. A Deleted tag added later in the frame never reaches
             // Game.Areas.SearchSystem (Modification5). A stale search tree entry crashes a Burst job (the system's header).
             updateSystem.UpdateBefore<SkiCatTrackDeleteSystem, Game.Objects.SubElementDeleteSystem>(
@@ -490,6 +498,14 @@ namespace SkiResortMod
             // Load-bearing: the repair runs after the entities exist and before any OnGameLoadingComplete counts or seeds from them.
             updateSystem.UpdateBefore<LeftoverClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
             updateSystem.UpdateAfter<LeftoverRepairSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
+
+            // The safe save. Load-bearing: the change stands only around the game's own write (before the prefab check that opens it, back
+            // right after the serializer), PreSimulation is the backstop before any tick. At the load the guests are seated again after
+            // ResidentSystem linked them to their citizens and before the custody systems adopt them (EngineNotes/SafeSaveSystem.md).
+            updateSystem.UpdateBefore<SafeSaveSystem, Game.Serialization.BeginPrefabSerializationSystem>(SystemUpdatePhase.Serialize);
+            updateSystem.UpdateAfter<SafeSaveUndoSystem, Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);
+            updateSystem.UpdateAt<SafeSaveUndoSystem>(SystemUpdatePhase.PreSimulation);
+            updateSystem.UpdateAfter<SafeSaveLoadSystem, Game.Serialization.ResidentSystem>(SystemUpdatePhase.Deserialize);
 
             // A removed station's stub node that only carries a player's power line becomes a plain node of it. The city therefore does not
             // need this mod for that node. Same anchor: its Updated tag has to reach the Modification phases.
@@ -636,6 +652,11 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<BullwheelSpinSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateAfter<BullwheelBoneSystem, Game.Rendering.InitializeBonesSystem>(SystemUpdatePhase.Rendering);
 
+            // The lift sounds. AFTER ChairPinSystem at 4B: it reads the loop cache and the hold state of this frame, and its passes follow
+            // the carriers' places on the mover's clock. AudioManager empties its queue at Cleanup, later in the same frame. One line only:
+            // a second UpdateAfter would run it twice a frame. The phase must stay Modification4B or the anchor is skipped and lifts are silent.
+            updateSystem.UpdateAfter<LiftSoundSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
+
             // Custody heal: releases riders a newer build left in custody and deletes its marked placeholder vehicles, at load
             // and 64 frames later. Load-bearing: Modification4B, BEFORE vanilla's own ride release (AmusementRideDeletedBuildingCleanupSystem,
             // SystemOrder.cs:668), writing to the same ModificationBarrier4B, so the release lands in the frame's barrier before
@@ -757,6 +778,7 @@ namespace SkiResortMod
             // TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with the PostTool deletes below.
             updateSystem.UpdateAt<TrailStrokeToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<TrailHotkeySystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<HubHotkeySystem>(SystemUpdatePhase.UIUpdate);   // the hub's own key
             updateSystem.UpdateAfter<TrailTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 #if SKI_DEV
             // The trails' dev trigger (dev builds only): it queues at UIUpdate (the dev triggers' idiom) and hands requests to TrailSystem.
@@ -911,7 +933,7 @@ namespace SkiResortMod
             // its rows on Revision (no other order matters). Gate: TrailBatch TN-10.
             updateSystem.UpdateAfter<TrailNumberSystem, TrailSystem>(SystemUpdatePhase.PostTool);
 
-            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station whose LV stub has a wire (StationLvRule
+            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station that has a wire or a road (StationLvRule
             // engine notes). Phase NOT load-bearing: IconCommandSystem consumes the queued removes at ModificationEnd (SystemOrder.cs:271).
             updateSystem.UpdateAt<StationLvIconSystem>(SystemUpdatePhase.GameSimulation);
 

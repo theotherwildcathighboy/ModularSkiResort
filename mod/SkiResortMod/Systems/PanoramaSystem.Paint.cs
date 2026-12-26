@@ -296,6 +296,13 @@ namespace SkiResortMod.Systems
             /// <summary>The title plate, and the compass (PrintScene.Plate, PlateAlways, Compass).</summary>
             public bool Plate, PlateAlways, Compass;
             public float Share = PrintRules.PosterShare;
+            /// <summary>The share of the height the content ends at (PanoramaState.Bottom), 0 = the usual one.</summary>
+            public float Bottom;
+            /// <summary>The sky above the content (PanoramaState.Sky) and what lies on the ground (the Overview's mountain only).</summary>
+            public float Sky;
+            public MountainGround Lies;
+            /// <summary>Own line widths, null: PrintRules.StyleOf the Share.</summary>
+            public PrintStyle? Own;
             public int TypeH;
             /// <summary>Once the lines are known (Lines, Places, Ground, Map): the boxes no name may cover, given the ones the title and the
             /// compass took. Null: the picture is not wanted like this (NoRoom), nothing more is painted.</summary>
@@ -507,6 +514,16 @@ namespace SkiResortMod.Systems
             {
                 case 0:
                     FillFront(ref x.L, x.State, x.In, x.Look, x.W, x.PaintH);
+                    if (x.Bottom > 0f)
+                    {
+                        PanoramaState st = x.State[0];
+                        st.Bottom = x.Bottom;
+                        st.Sky = x.Sky;
+                        st.Bare = x.Lies.Step >= MountainGroundRules.Steps ? 1f : 0f;
+                        st.SnowLineM = x.Lies.Step > 0 && x.Lies.Step < MountainGroundRules.Steps ? x.Lies.LineM : 0f;
+                        st.Fall = x.Lies.Leaf;
+                        x.State[0] = st;
+                    }
                     x.FrontAt = 1;
                     x.Main("lists", t0);
                     return false;
@@ -853,6 +870,7 @@ namespace SkiResortMod.Systems
                 {
                     Name = i.TrailNames[t], Number = i.Numbers[t] >= 1 ? i.Numbers[t].ToString(System.Globalization.CultureInfo.InvariantCulture) : "",
                     Shape = (int)i.Marks[t].x, Color = i.Marks[t].yzw, Ink = i.Trails[t].Ink, Loop = i.Trails[t].Loop != 0, Pale = x.L.Trails.L[t].Pale != 0,
+                    Dry = x.State[0].Bare > 0f && x.L.Trails.L[t].Snow == 0,
                 });
             for (int l = 0; l < i.Lifts.Count; l++)
                 p.Lifts.Add(new PrintScene.Lift { Name = i.LiftNames[l], Base = i.Lifts[l].Base, Top = i.Lifts[l].Top, Shows = x.L.Lifts.L[l].Shows });
@@ -906,7 +924,7 @@ namespace SkiResortMod.Systems
             {
                 Font = t.Font, FontBase0 = t.FontBase0, FontBase1 = t.FontBase1, FontBase2 = t.FontBase2, FontBase3 = t.FontBase3, FontBase5 = t.FontBase5, Text = t.Text, Str = t.Str,
                 Lines = t.Lines, Marks = s.F(p.Marks), Points = s.F(p.Points), Reserved = s.F(), Ground = s.F(x.Ground),
-                TrailSlot = 0, LiftSlot = p.LiftSlot, NumSlot = p.NumSlot, W = x.W, H = x.PaintH, L = p.Style, Names = names ? 1 : 0,
+                TrailSlot = 0, LiftSlot = p.LiftSlot, NumSlot = p.NumSlot, W = x.W, H = x.PaintH, L = x.Own ?? p.Style, Names = names ? 1 : 0,
                 Poly = s.F(), Recs = s.F(), Raw = s.F(), Mask = s.F(), Segs = s.F(), Pts = s.F(), Cov = s.F(), Hal = s.F(), Boxes = s.F(), Best = s.F(), Order = s.F(),
                 House = s.F(), Dots = s.F(), Tmp = s.F(), Canvas = t.Canvas, OutBoxes = s.F(), OutNames = s.F(),
             };

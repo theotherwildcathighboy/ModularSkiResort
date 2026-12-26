@@ -58,6 +58,16 @@ $tabH: calc(24rem * var(--fontScale));
   --hubKindUnknown: rgba(150, 160, 170, 1);
   // 1.1 T6: the trail map (TrailMap.tsx). An SVG attribute cannot read a variable, so trailMapRules.ts MAP_COLOR repeats these and the
   // run ratings above; test-hub-rules T-map.1 checks the copies.
+  --hubMtSky: rgba(150, 178, 206, 1);       // the painted mountain's box until its picture is there (the painter's sky)
+  --hubMtNight: rgba(18, 32, 78, 0.56);
+  --hubMtStorm: rgba(186, 195, 206, 0.6);
+  --hubMtChair: rgba(255, 178, 40, 1);      // a chair of a lift that runs
+  --hubMtStill: rgba(112, 122, 136, 1);     // and of one that stands
+  --hubMtChairEdge: rgba(40, 34, 28, 0.9);
+  --hubMtLamp: rgba(255, 214, 140, 1);
+  --hubMtLampGlow: rgba(255, 190, 100, 0.3);
+  --hubMtFlake: rgba(255, 255, 255, 0.85);
+  --hubMtFault: rgba(226, 40, 32, 1);
   --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
   --hubMapLiftPrinted: rgb(150, 20, 32);   // PrintRules.LiftInk
@@ -1303,7 +1313,7 @@ $tabH: calc(24rem * var(--fontScale));
   // Now the stripe has its OWN band: border-box, content from the top under an 8 rem band (2 air + 4 stripe + 2 air, fixed rem
   // like the stripe itself). Then 28 icon + 14 label + 2 air scale with the text size:
   // 4 border + 8 band + 44 x fontScale = 56 at 100 %, 78 at 150 %.
-  // Tiles without a stripe (lifts, buildings) keep the same band: their step number and lock / hint dot sit in it.
+  // Tiles without a stripe (lifts, buildings) keep the same band: their lock / hint dot sits in it.
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
@@ -1417,15 +1427,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .stripeCatTrack {
   background-color: var(--hubKindCatTrack);   // T54 probe 1: as .kindCatTrack
-}
-
-// Step number of the lift tiles (stations first).
-.buildStep {
-  position: absolute;
-  top: 1rem;
-  left: 4rem;
-  font-size: var(--fontSizeXS);
-  color: var(--hubTextDim);
 }
 
 // The ONE dot (D37, design 7.4): on the tile hubRules.dotItem names.
@@ -3803,23 +3804,6 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
 }
 
-// T202 F3 (DECISIONS 668): the step indicator is text, not a box. It takes no click, so it must not look like a chip or a button.
-// Done steps use the disabled text color, the steps to come the dim color, the current step is bold in the normal text color.
-.stepItem {
-  margin-right: 10rem;
-  white-space: nowrap;
-  color: var(--hubTextDim);
-}
-
-.stepDone {
-  color: var(--textColorDisabled);
-}
-
-.stepNow {
-  color: var(--normalTextColor);
-  font-weight: bold;
-}
-
 .quickCaption {
   flex-grow: 0;
   flex-shrink: 0;
@@ -4527,48 +4511,15 @@ $tabH: calc(24rem * var(--fontScale));
   padding-bottom: 6rem;
 }
 
-.startStep {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  height: calc(1.3em + 10rem);
-  padding-left: 10rem;
-  padding-right: 10rem;
+.startCost {
+  padding: 4rem 10rem 6rem 10rem;
   font-size: var(--fontSizeS);
-  line-height: 130%;
-  color: var(--normalTextColor);
 }
 
-.startNum {
+.startAct {
   display: flex;
   flex-direction: row;
-  justify-content: center;
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 1.4em;
-  margin-right: 0.5em;
-  color: var(--accentColorNormal);
-}
-
-.startText {
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// E1 fixer (e1-spec 8.9 F16): the step-1 button fits its .startStep row (1.3 em of S + 10 rem). It uses 1.6 em of
-// S like .treeToolButton (U15), not .actionButton's 30 rem x fontScale (0.9 rem over the row at 100 %).
-// Declared after .actionButton, so it wins at equal specificity.
-.startButton {
-  height: calc(26rem * var(--fontScale));   // T202 mockup: was 1.6 em of S (22.4 rem)
-  padding-top: 0rem;
-  padding-bottom: 0rem;
+  padding: 6rem 10rem;
 }
 
 // -- build strip footer (design 5.2): two one-string lines -------------------------------------------
@@ -5537,7 +5488,7 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 8rem;
 }
 
-.stepDone {
+.stepCheck {
   width: calc(12rem * var(--fontScale));
   height: calc(12rem * var(--fontScale));
   background-color: var(--hubGood);
@@ -5560,6 +5511,17 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-style: solid;
   border-left-color: var(--hubTextDim);
   border-radius: 50%;
+}
+
+// The one step the guide asks for, and the ones after it
+.stepNext {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--accentColorNormal);
+}
+
+.stepLater {
+  color: var(--hubTextDim);
 }
 
 .stepPrice {
@@ -7761,6 +7723,181 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// ---- the painted mountain at the top of the Overview (Mountain.tsx) -----------------------------------------------------------
+// The box, and in it a stage of 440 x 240 rem at any text size: the picture, the layers of light, the chairs. The words stand on the foot.
+.mountain {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: var(--hubMtSky);
+}
+
+.mtPlain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+// The words lie over the dark edge
+.mtOver {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.mtStage {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 440rem;
+  height: 240rem;
+  transform-origin: 0% 0%;
+  pointer-events: none;
+}
+
+.mtPicture,
+.mtLayer {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 440rem;
+  height: 240rem;
+}
+
+.mtFade {
+  opacity: 0;
+}
+
+.mtOn {
+  opacity: 1;
+}
+
+.mtNight {
+  background-color: var(--hubMtNight);
+}
+
+.mtStorm {
+  background-color: var(--hubMtStorm);
+}
+
+.mtRope {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 0rem;
+  height: 0rem;
+}
+
+.mtChair {
+  position: absolute;
+  left: -1.8rem;
+  top: -1.8rem;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 1.2rem;
+  background-color: var(--hubMtChair);
+}
+
+.mtCabin {
+  left: -3.4rem;
+  top: -2.2rem;
+  width: 6.8rem;
+  height: 4.4rem;
+}
+
+.mtStill {
+  background-color: var(--hubMtStill);
+}
+
+// A lift with a fault: its rope is red over the painted steel one
+.mtRed {
+  position: absolute;
+  height: 1.6rem;
+  margin-top: -0.8rem;
+  transform-origin: 0% 50%;
+  background-color: var(--hubMtFault);
+}
+
+.mtFlake {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  border-radius: 1.2rem;
+  background-color: var(--hubMtFlake);
+}
+
+// A fine screen has the pixels for an edge. On 1080 lines it would be all there is of a chair
+.mtFine .mtChair {
+  box-sizing: border-box;
+  border-width: 0.5rem;
+  border-style: solid;
+  border-top-color: var(--hubMtChairEdge);
+  border-right-color: var(--hubMtChairEdge);
+  border-bottom-color: var(--hubMtChairEdge);
+  border-left-color: var(--hubMtChairEdge);
+}
+
+.mtLamp {
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  margin-left: -4.5rem;
+  margin-top: -4.5rem;
+  border-radius: 4.5rem;
+  background-color: var(--hubMtLampGlow);
+}
+
+.mtLampCore {
+  position: absolute;
+  left: 3rem;
+  top: 3rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1.5rem;
+  background-color: var(--hubMtLamp);
+}
+
+.mtFault {
+  position: absolute;
+  width: 7rem;
+  height: 7rem;
+  margin-left: -3.5rem;
+  margin-top: -3.5rem;
+  box-sizing: border-box;
+  border-radius: 3.5rem;
+  border-width: 1rem;
+  border-style: solid;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
+  background-color: var(--hubMtFault);
+}
+
+.mtWords {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  bottom: 0rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 34rem;
+}
+
+// Soft for its first 34 rem, then one even dark down past the last line: .mountain cuts it off. Never a height in %: the game's engine takes
+// that from the first line of words only
+.mtEdge {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 100%;
+  height: 240rem;
+  pointer-events: none;
+}
+
 // ---- motion (the option "Animations in the hub") --------------------------------------------------
 // The panel carries .motion while the option is on. Every transition and keyframe of the hub stands here, so one class turns all of it off.
 // Only transform, opacity and background-color move: they change no layout, and the pager measures the same rows. The end of each motion
@@ -7826,6 +7963,10 @@ $tabH: calc(24rem * var(--fontScale));
   .planRow:active,
   .overlayItem:active {
     transform: scale(0.985);
+  }
+
+  .mtFade {
+    transition: opacity 0.7s ease;
   }
 
   .scoreDelta {

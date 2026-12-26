@@ -33,6 +33,7 @@ import glyphMerge from "./toolGlyphs/merge.svg";
 import glyphTree from "./toolGlyphs/tree.svg";
 import glyphSkiWay from "./toolGlyphs/skiway.svg";
 import glyphLift from "./toolGlyphs/lifttool.svg";
+import glyphParts from "./toolGlyphs/liftparts.svg";
 import glyphBowl from "./toolGlyphs/bowl.svg";
 import glyphShed from "./toolGlyphs/shed.svg";
 import glyphKickS from "./toolGlyphs/parkKickS.svg";
@@ -97,13 +98,14 @@ export const HUB_ICON_ORDER: readonly HubIconName[] = ["green", "blue", "black",
  * mask) and lift (the cabin redrawn with a 2 px rope). The game's Slope stays. The Trail map button left the strip (the header
  * owns it), so the strip has seven tools.
  */
-export type ToolGlyphName = "tree" | "planner" | "skiWay" | "slope" | "lift" | "merge" | "bowl" | "shed" | "signs";
+export type ToolGlyphName = "tree" | "planner" | "skiWay" | "slope" | "lift" | "parts" | "merge" | "bowl" | "shed" | "signs";
 export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   tree: glyphTree,
   planner: glyphPlanner,
   skiWay: glyphSkiWay,
   slope: "Media/Glyphs/Slope.svg",
   lift: glyphLift,
+  parts: glyphParts,   // the Lifts family's Parts tile (single stations)
   merge: glyphMerge,
   bowl: glyphBowl,   // the Bowl tool tile's glyph card; drawn nowhere (Bowl is a Mode chip), kept in the glyph set
   shed: glyphShed,   // the Hazards family's glyph card; drawn nowhere (Safety shows the Patrol HQ card), kept in the glyph set

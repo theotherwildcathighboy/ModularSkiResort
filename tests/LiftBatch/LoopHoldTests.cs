@@ -146,7 +146,7 @@ namespace LiftBatch
         }
 
         /// <summary>The vanilla "low voltage not connected" icon goes when an LV wire reaches the stub, at its node or on its
-        /// middle. It stays with no wire</summary>
+        /// middle, or when a road feeds the station. It stays with neither</summary>
         private static void LvIconRule()
         {
             const string W = "lv-icon";
@@ -156,23 +156,23 @@ namespace LiftBatch
             Eq(LvStubWire.AtNode, StationLvRule.Classify(1, 1), W + "/LV-1", "both: at node wins (the vanilla check sees it)");
             // FG base with Connected 1224 / 1224 and the LV icon still up. Its stub lies fully outside the mesh, so the wire end
             // can land mid-stub
-            Check(StationLvRule.ClearsVanillaIcon(true, StationLvRule.Classify(0, 1)), W + "/LV-2",
+            Check(StationLvRule.ClearsVanillaIcon(true, StationLvRule.Supply(StationLvRule.Classify(0, 1), false)), W + "/LV-2",
                   "FG base 469677:11 replay: wire mid-stub + vanilla LV icon -> removed");
             // DQ / gondola bases, never wired (0 / 1222): the icon is the truth and stays
-            Check(!StationLvRule.ClearsVanillaIcon(true, StationLvRule.Classify(0, 0)), W + "/LV-3",
+            Check(!StationLvRule.ClearsVanillaIcon(true, StationLvRule.Supply(StationLvRule.Classify(0, 0), false)), W + "/LV-3",
                   "DQ / gondola base replay: no wire -> the icon stays");
             // Tram base (stub inside the mesh, wire at the tip node): vanilla already cleared it. Nothing to do
-            Check(!StationLvRule.ClearsVanillaIcon(false, StationLvRule.Classify(1, 0)) && StationLvRule.ClearsVanillaIcon(true, LvStubWire.AtNode),
+            Check(!StationLvRule.ClearsVanillaIcon(false, StationLvRule.Supply(StationLvRule.Classify(1, 0), false)) && StationLvRule.ClearsVanillaIcon(true, StationSupply.Wire),
                   W + "/LV-4", "tram base replay: no icon -> no command; a stale icon at a wired node is removed too");
-            // an unwired station keeps one icon, never one per LV target; a wired one keeps none
-            Check(StationLvRule.IconsKept(2, LvStubWire.None) == 1 && StationLvRule.IconsKept(1, LvStubWire.None) == 1 &&
-                  StationLvRule.IconsKept(0, LvStubWire.None) == 0 && StationLvRule.IconsKept(2, LvStubWire.MidStub) == 0 &&
-                  StationLvRule.IconsKept(2, LvStubWire.AtNode) == 0, W + "/LV-4b", "one icon per unwired station, none per wired one");
+            // a station without a supply keeps one icon, never one per LV target; one with a wire or a road keeps none
+            Check(StationLvRule.IconsKept(2, StationSupply.None) == 1 && StationLvRule.IconsKept(1, StationSupply.None) == 1 &&
+                  StationLvRule.IconsKept(0, StationSupply.None) == 0 && StationLvRule.IconsKept(2, StationSupply.Road) == 0 &&
+                  StationLvRule.IconsKept(2, StationSupply.Wire) == 0, W + "/LV-4b", "one icon per station without a supply, none per station with one");
         }
 
         /// <summary>LV-5: the LV stub marker's mode and look (StationLvMarkerSystem). Off with the aids off. Placing wins, then the power
-        /// view, then a selection. No wire is always the warning color; a wire is faint in the power view and full when selected; a ghost
-        /// is never "wired". The size holds near and grows with the zoom, capped.</summary>
+        /// view, then a selection. No supply is always the warning color; a supply is faint in the power view and full when selected; a ghost
+        /// is green only at a road that will power it. The size holds near and grows with the zoom, capped.</summary>
         private static void LvMarkRule()
         {
             const string W = "lv-mark/LV-5";
@@ -181,17 +181,17 @@ namespace LiftBatch
             Eq(LvMarkMode.Placing, StationLvRule.Decide(true, true, true, true), W, "placing a base wins");
             Eq(LvMarkMode.PowerView, StationLvRule.Decide(true, false, true, true), W, "the LV tool / power view beats a selection");
             Eq(LvMarkMode.Selected, StationLvRule.Decide(true, false, false, true), W, "a selected base alone");
-            foreach (LvStubWire wire in new[] { LvStubWire.None, LvStubWire.AtNode, LvStubWire.MidStub })
+            foreach (StationSupply supply in new[] { StationSupply.None, StationSupply.Road, StationSupply.Wire })
             {
-                Eq(LvMarkStyle.Ghost, StationLvRule.MarkStyle(LvMarkMode.Placing, wire), W, "a ghost is a ghost (" + wire + ")");
-                Eq(LvMarkStyle.None, StationLvRule.MarkStyle(LvMarkMode.None, wire), W, "mode None draws nothing (" + wire + ")");
+                Eq(supply == StationSupply.None ? LvMarkStyle.Ghost : LvMarkStyle.Wired, StationLvRule.MarkStyle(LvMarkMode.Placing, supply), W, "a ghost (" + supply + ")");
+                Eq(LvMarkStyle.None, StationLvRule.MarkStyle(LvMarkMode.None, supply), W, "mode None draws nothing (" + supply + ")");
             }
-            Eq(LvMarkStyle.Unwired, StationLvRule.MarkStyle(LvMarkMode.PowerView, LvStubWire.None), W, "power view, no wire: loud");
-            Eq(LvMarkStyle.WiredFaint, StationLvRule.MarkStyle(LvMarkMode.PowerView, LvStubWire.AtNode), W, "power view, wire at the node: faint");
-            Eq(LvMarkStyle.WiredFaint, StationLvRule.MarkStyle(LvMarkMode.PowerView, LvStubWire.MidStub), W,
-               "power view, wire mid-stub: faint (it powers the station, StationLvRule header)");
-            Eq(LvMarkStyle.Unwired, StationLvRule.MarkStyle(LvMarkMode.Selected, LvStubWire.None), W, "selected, no wire: loud");
-            Eq(LvMarkStyle.Wired, StationLvRule.MarkStyle(LvMarkMode.Selected, LvStubWire.MidStub), W, "selected, wired: full green");
+            Eq(LvMarkStyle.Unwired, StationLvRule.MarkStyle(LvMarkMode.PowerView, StationSupply.None), W, "power view, no supply: loud");
+            Eq(LvMarkStyle.WiredFaint, StationLvRule.MarkStyle(LvMarkMode.PowerView, StationSupply.Wire), W, "power view, a wire: faint");
+            Eq(LvMarkStyle.WiredFaint, StationLvRule.MarkStyle(LvMarkMode.PowerView, StationSupply.Road), W,
+               "power view, a road: faint");
+            Eq(LvMarkStyle.Unwired, StationLvRule.MarkStyle(LvMarkMode.Selected, StationSupply.None), W, "selected, no supply: loud");
+            Eq(LvMarkStyle.Wired, StationLvRule.MarkStyle(LvMarkMode.Selected, StationSupply.Road), W, "selected, at a road: full green");
             Check(StationLvRule.MarkScale(0f) == 1f && StationLvRule.MarkScale(float.NaN) == 1f && StationLvRule.MarkScale(-5f) == 1f, W,
                   "no camera zoom: scale 1");
             Check(StationLvRule.MarkScale(StationLvRule.MarkRefZoomM) == 1f, W, "scale 1 up to the reference zoom");

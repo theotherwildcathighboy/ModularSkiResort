@@ -50,9 +50,12 @@ namespace SkiTestBridge
                 case "fixture": return FixtureCommand(args);
                 case "hook": return HookCommand(args);
                 case "rider": return RiderCommand(args);
+                case "safesave": return SafeSaveCommand(args);   // guests written as getting off: read, switch, fault, census, pick, where (TestBridgeSystem.SafeSave.cs)
                 case "chirp": return ChirpCommand(args);   // TestBridgeSystem.Chirp.cs
+                case "sound": return SoundCommand(args);   // the lift sounds: what plays, tune, mute (TestBridgeSystem.Sound.cs)
                 case "patrol": return PatrolCommand(args);   // TestBridgeSystem.Patrol.cs
                 case "skier": return SkierCommand(args);
+                case "liftpreview": return LiftPreviewCommand(args);   // a whole lift as one preview, one Apply (TestBridgeSystem.LiftPreview.cs)
                 case "tbar": return TBarCommand(args);   // the T-bar look test: start, read, stop (TestBridgeSystem.TBar.cs)
                 case "outfits": return OutfitsCommand(args);   // the winter outfits, the warm pools, the drawn pick check (TestBridgeSystem.Outfits.cs)
                 case "livemap": return LiveMapCommand(args);   // the live:// trail map texture spike (dev only)
@@ -116,6 +119,7 @@ namespace SkiTestBridge
             // test events where a bulldoze's Deleted stands (the SkiDeleteAllSystem slot).
             updateSystem.UpdateBefore<TestBridgeCustodyHookSystem, Game.Simulation.AmusementRideDeletedBuildingCleanupSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateBefore<TestBridgeCustodyEventSystem, Game.Objects.SubElementDeleteSystem>(SystemUpdatePhase.PostTool);
+            updateSystem.UpdateAt<LiftPreviewProbeTool>(SystemUpdatePhase.ToolUpdate);   // runs only while op liftpreview made it the active tool
         }
     }
 }

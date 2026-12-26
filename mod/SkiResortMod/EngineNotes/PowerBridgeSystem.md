@@ -1,67 +1,79 @@
-# PowerBridgeSystem: why station stubs need a valve bootstrap to join the electricity graph
+# PowerBridgeSystem: how a base station takes power from a wire or from its road
 
-## The problem
+Engine citations are `File.cs` in the Game.dll decompile baseline 1.7.0f1. EBGS = `Game.Simulation.ElectricityBuildingGraphSystem`.
 
-Our stations connect the lift line at a marker-net subnet stub that is a real 3 m edge (needed so line attachment passes
-validation). `Game.Simulation.ElectricityBuildingGraphSystem` (EBGS) registers a building's electricity connection only for subnet
-nodes that pass `FindMarkerNodes`' gate:
+## One question: where does the power come from
 
-    m_ElectricityValveConnections.HasComponent(subNet) || IsOrphan(subNet)
+`StationLvRule.Supply` answers it for one base station: a wire, its road, or none. `StationLvStubProbe.TrySupply` reads the facts from the
+city. The valves (this system), the icon, the ring, the no-power warning and the hub's lift row all ask there.
 
-`IsOrphan` returns false when any connected edge has an Owner, so our owned stub edge disqualifies both of its nodes. Result: the
-line attaches and no power flows. On every station update, EBGS's else-branch deletes any `ElectricityBuildingConnection` the
-station has (`Execute: result.Length == 0` -> `DeleteBuildingNodes`).
+- **Wire:** something low-voltage joins the station's stub. A road that touches the stub counts too, because roads carry low voltage.
+  When only roads do, a lift without power names the road, not a wire (`TrySupply` with `stubRoad`, `StationLvRule.Cause`).
+- **Road:** no wire, and `Building.m_RoadEdge` is in the electricity graph (it has an `ElectricityNodeConnection`). Vanilla looks for that
+  road up to 8.4 m from the front of the lot (`RoadConnectionSystem`, `FindRoadConnectionJob`).
+- **None:** neither. The station keeps the low-voltage icon.
 
-## The fix
+## What the game does with a consumer
 
-The gate is an OR, so a node that carries `ElectricityValveConnection` passes regardless of orphan-ness. `PowerBridgeSystem` only
-bootstraps an `ElectricityValveConnection` onto our stations' qualifying stub nodes. It adds a fresh valve flow node from
-`ElectricityFlowSystem.nodeArchetype`. It does this before EBGS runs in the same frame. From then on vanilla does all the work and
-maintenance:
+`DispatchElectricitySystem` has two ways to feed a building:
 
-- `CreateOrUpdateMarkerNode` does four things:
-  - It reuses our valve (TryGetComponent-then-create).
-  - It creates or reuses the node's `ElectricityNodeConnection`.
-  - It wires valve to marker with the stub prefab's `ElectricityConnectionData`.
-  - It wires transformer to valve.
+- With an `ElectricityBuildingConnection` it reads the flow of the building's own consumer edge.
+- Without one it reads the share of the road edge's sink edge. This is how a house runs.
 
-  `EnsureMarkerNodeEdgeConnections` wires the marker to attached lift-line edges (dedup via `HasAnyFlowEdge`).
-- `CreateOrUpdateBuildingNodes` builds the building side. This is the station itself with its own transformer node (EBGS's
-  Building+Transformer arm). Only the base drive terminal keeps a Transformer, and `BridgeStations` skips a transformer-less station.
-  The stub edge is station-owned, so `IsOrphan` still fails and the valve bootstrap stays load-bearing. If stations were gate
-  ServiceUpgrades, EBGS would exclude them from every building arm (`None{ServiceUpgrade}`, EBGS:574-578) and register the gate. The
-  gate's `InstalledUpgrade` recursion (EBGS:189-199) reaches the station's SubNet and the same gate. `BridgeStations`' tag target is
-  still dual-mode for that case.
-- `ElectricityEdgeGraphSystem` (Modification2B) self-wires newly drawn line edges to any node carrying `ElectricityNodeConnection`
-  (`GetOrCreateNetNodeConnection`). So later line draws and deletes need nothing from us.
-- Deletion is fully vanilla. `ElectricityGraphDeleteSystem` (Modification1) reacts to Deleted on anything carrying
-  Node/Valve/BuildingConnection components. It cascades Deleted onto the flow nodes and their `ConnectedFlowEdge` entities. We need
-  no delete path and create no entity that vanilla cannot clean up. Its `DeleteValveNodesJob` strips valves only from Owner-less updated
-  nodes. Our stub nodes are station-owned, so it never touches them.
+`ElectricityRoadConnectionGraphSystem` sums the demand of a road edge over the connected buildings **without** an
+`ElectricityBuildingConnection`. So a station with a connection and no wire gets nothing: its own graph has no source, and its road leaves
+it out. That was the state of every base station at a road.
 
-## Which nodes
+## The valves
 
-The system bridges all of the station's subnet nodes whose net prefab carries `ElectricityConnectionData` (both ends of the stub edge).
-Vanilla buildings with several marker stubs register every one of them against the same transformer (EBGS's foreach over
-`FindMarkerNodes`' result list). So multiple registrations per building are normal. The max-flow solver treats a second
-transformer-valve-marker path as a parallel path. Registering both ends also means we never identify "the outer node the line
-attaches at". Whichever node the line lands on is registered.
+Our stub is a real 3 m marker edge owned by the station. EBGS registers a building only for sub-net nodes that pass
+`m_ElectricityValveConnections.HasComponent(subNet) || IsOrphan(subNet)`. `IsOrphan` is false for an owned edge, so a valve decides alone:
+
+- **Wire:** each stub node gets an `ElectricityValveConnection` with a fresh flow node. EBGS then makes the building connection, wires
+  transformer, valve and marker, and maintains them. All nodes with `ElectricityConnectionData` get one (the lift stub too). Several
+  markers per building are normal in vanilla.
+- **Road or none:** no valves. EBGS finds no marker and deletes the building connection (`DeleteBuildingNodes`).
+
+`ElectricityGraphDeleteSystem.DeleteValveNodesJob` removes valves only from nodes without an owner. So this system removes its own the same
+way: `Deleted` on the valve flow node and its flow edges, and the component off the net node. The net node keeps its
+`ElectricityNodeConnection`: it belongs to the wires, and `ElectricityEdgeGraphSystem` reuses it.
+
+## Two things vanilla does not do here
+
+1. **Wire to road:** EBGS queues the road edge for a new count only when it finds a marker. When it removes the connection it does not. This
+   system puts the road edge into `ElectricityRoadConnectionGraphSystem.GetEdgeUpdateQueue`. That queue is read in Modification5, after
+   ModificationBarrier4B removed the connection.
+2. **Road to wire:** EBGS makes the consumer edge with capacity 0. `AdjustElectricityConsumptionSystem` writes the capacity only when the
+   demand changes. A station that ran on its road has its demand already. So this system writes the capacity once, on the next frame
+   (`FillConsumers`).
+
+`tests/LiftBatch` SU-2 and SU-3 replay both on a model of the graph.
+
+## When it looks
+
+- On each load, every base station once. An old save with a wire keeps its valves. An old save at a road without a wire loses them, and the
+  lift starts to run.
+- On a frame where any net of the electricity graph was built, changed or removed. A wire drawn to a stub or bulldozed off it does not tag
+  the station.
+- On a frame where a station was placed, moved or changed.
+
+A road that comes, goes or loses its power needs no step here: the valves depend on the wire only, and vanilla follows
+`Building.m_RoadEdge` itself (`RoadConnectionUpdated`).
+
+A destroyed station keeps the registration it has. A top station has no `Transformer` and no low-voltage stub, so it is never touched.
 
 ## Scheduling
 
-The system is anchored `UpdateBefore<PowerBridgeSystem, EBGS>` at Modification4B, EBGS's own phase (SystemOrder line 185). Our
-EntityManager writes are immediate. So EBGS's job (scheduled after us, same frame) sees the valve and takes its maintain path instead of
-its delete path. A freshly placed station carries Created / Updated, so the update pass bridges it before EBGS processes it the same
-frame. On the repair/load pass, we tag the station itself Updated, or its Owner when it has one (EBGS cannot see ServiceUpgrade
-carriers). This is the dual-mode block in `BridgeStations`. Saves reload the whole flow graph natively. This pass only heals valve loss,
-and it is idempotent.
+`UpdateBefore<PowerBridgeSystem, EBGS>` at Modification4B, which is also after `RoadConnectionSystem`. Our EntityManager writes are immediate,
+so EBGS's job sees the valves and the `Updated` tag the same frame. Systems earlier in the frame never see that tag.
 
-## Near station prefab resolution
+## Known limits
 
-Station names live in the pure `SkiCatalog.cs` (Stations). `SkiPrefabCatalogSystem` resolves them per load and revalidates them at
-the first catalog call of each frame. `LiftReconnectSystem` reads the catalog's live set (`StationPrefabSet`) each
-frame. On each Game / Editor load, `OnGameLoadingComplete` writes this system's own lines:
+- With a wire the road is not used, also when the wire brings nothing. Vanilla buildings with their own connection behave the same.
+- The base station's prefab carries a low-voltage node, so vanilla draws no cable from the road to it
+  (`RoadConnectionSystem.FindRoadUtilityLanes`, `BuildingFlags.HasLowVoltageNode`).
 
-- a WARN per station prefab not found
-- a WARN when none resolved (bridging inactive this load)
-- else one Info line naming the stations
+## Station names
+
+Station names live in the pure `SkiCatalog.cs` (Stations). `SkiPrefabCatalogSystem` resolves them per load. On each Game / Editor load,
+`OnGameLoadingComplete` writes a WARN per station prefab not found, a WARN when none resolved, else one Info line that names them.

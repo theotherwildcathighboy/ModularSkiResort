@@ -105,6 +105,9 @@ Entry points: `BuildAll(why)`, `BuildOne(key, why)`, `Stop(why)`, `ClearSheet(wh
 step runs in a later tick of `ResortLiftBuildSystem` (UIUpdate, every frame, whatever tool is active). No step runs inside the update of
 another tool.
 
+A job is a `LiftOrder` (type, two spots, price) and an `ILiftCaller`. The queue tells the caller the stations, the state and an over-limit
+tower. The planner's caller is a row of the sheet (`SheetCaller`). A new plan replaces the rows, and the old caller then writes nothing.
+
 Per lift, lowest bottom spot first:
 
 1. Money. The city must pay the lift estimate less the stations that the row already has. If not: Refused MONEY, and nothing is placed.
@@ -131,6 +134,26 @@ Per lift, lowest bottom spot first:
    ends, `HandToolBack` gives the tool back if it is the placer with nothing queued, or the lift tool with nothing in hand
    (`IdleAfterScript`). A line that waits for the player keeps the lift tool open. A tool that the player took is never touched.
    Log: `ResortLifts [queue]: the tool goes back to the default tool` or `the tool stays (...)`.
+
+### One act (`ResortLiftBuildSystem.Act.cs`)
+The lift tool gives the queue a lift with open ends (`BuildAct`, LiftLineToolSystem.md, One act). It is refused while the queue is busy. The
+steps are the steps above, with these differences:
+
+- A standing station or a loose line end stays as it is. Only the open ends get a station.
+- The line is built also with a warning, because the player asked for this plan. There is no NeedsFitting: a line that waits is a failure.
+- All or nothing. After any failure `LiftActUndoSystem` takes back the stations that this act placed, never one that stood before. The city
+  gets the full price back. The price is `Recent.m_ModificationCost`, which the game writes when it charges (ApplyObjectsSystem.cs:705). Without it, the
+  money that the placer saw leave counts. The game's bulldozer pays only a share.
+- Then the queue waits `SettleMinFrames`, since the ground comes back after the stations. The lift tool opens the same plan with the reason.
+- The player closes the tool in the middle (Esc, another tool): the same undo, but the tool does not open again. This includes a tool that he
+  takes while the ground settles: the act never takes a tool out of his hand (`LiftActRules.MayTake`).
+- The planner's Build lifts and an act never run together. The hub says "Busy" (`LiftActRules.StartRefusal`). An act does not count in the
+  hub's "lift 2 / 3".
+- An exception in the queue ends the act too (`AbortAct`). `LiftActUndoSystem` is a system of its own, so it still takes the stations back,
+  also one that the placer has in hand (`TakeWhenPlaced`).
+- A game saved during the few seconds of the act can hold the stations without their line. After the load they are normal stations.
+- Test: the dev trigger `"failact"` lets the next act fail at its line.
+- Log: `ResortLifts [act]` and `LiftAct [undo]`.
 
 More rules:
 
@@ -206,7 +229,7 @@ of a row. `ResortLiftBuildSystem.TickHandBuilt` catches that and makes the row B
 - `skiResortDev.probePlaceStation`: `"<station prefab> <x> <z> <yaw deg> [<y>]"`, one station through the placer.
 - `skiResortDev.planLifts`: `"build all"`, `"build <row name or hex key>"`, `"stop"`, `"clear"`, `"dump"`, `"height vanilla"`,
   `"height lowest"`, `"height fit"`, and
-  `"line <lift type id> <x1> <z1> <x2> <z2> [manual]"` (a scripted line between two ground points).
+  `"line <lift type id> <x1> <z1> <x2> <z2> [manual]"` (a lift between two ground points, built in one act unless "manual"), `"failact"`.
 
 ## Logs
 Silence is impossible. Every part logs ARMED or NOT ARMED per load. One line for each of these:

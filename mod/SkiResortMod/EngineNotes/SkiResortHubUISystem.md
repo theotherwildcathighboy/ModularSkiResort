@@ -593,6 +593,16 @@ Appended fields and bindings by contract:
   New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
   New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges`, `busCard` and `staffCard`, the triggers
   `mergeBuilding` and `unmergeBuilding`. The bus card could not show since depots take no guests. The staff card is a line of the building card. `ResortLive.hotel*` count every hotel of the area.
+- 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
+  `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
+  the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.
+- 146 (opening guide): new binding `guide` (`{ steps, lift }`, `OpeningGuideSystem`). `steps` is true until the city's first skier boards. `lift` is the base
+  station of that ride for one day. `KeyHints` ends with `hub`, the key of the hub, and the hub's button observes the binding for its tooltip.
+- 145 (painted mountain): two new bindings. `mountain` is `{ state, sign, url, lifts: [{ entity, top, pts }], lodges }`, sent when a picture is done or
+  another area is shown. `pts` holds x, y (1/10,000 of the picture) and 1 for seen, for each station and tower from the base up. `mountainMoves` has
+  one bool per lift of `mountain`, read from the hold of its loop or its tram's state. C# paints only while the UI observes `mountain`.
+- 144 (several drawn trails): `toolFacts` ends with `pieces`, the drawn trails that wait for Create. `cost` is for all of them, the other facts are
+  the focus piece's. 0 while a stroke is being drawn and for a lift line. The refused pieces are red on the map (`TrailPending.Blocker`, `refused`).
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

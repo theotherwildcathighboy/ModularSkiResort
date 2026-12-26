@@ -24,7 +24,7 @@ import { FitContext, bodyRoom } from "./fit";
 import { areaLifts, convertWaiting, liftReasons, liftsLimited, liveOf, noLiftRuns, resortCountsVariant, resortListCounts, todaySummer } from "./hubRules";
 import { areaListOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { areaFault, areasTotal, everRan, stepsMissing } from "./overviewRules";
+import { areaFault, areasTotal, everRan, monthKnown, stepsMissing } from "./overviewRules";
 import { Act, Glyph, LocText, Num, SignedNum, StableWidth, Tip, cx, numArg, useNumberSamples, useRowRename } from "./parts";
 import { RenameField } from "./RenameField";
 import { currentResort, entryKey, entrySign, liftsOf, resortEntries } from "./resortData";
@@ -104,8 +104,8 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
     // without the night and close state of its lifts, an area whose lifts are all closed says so by C#'s count
     const state = counts || !l || !(l.liftsComplete > 0) || l.liftsClosed < l.liftsComplete ? areaLifts(lifts, counts) : { kind: "closed" as const, stopped: 0 };
     const fault = unlinked ? null : areaFault(r, problems, lifts, l, counts);
-    const fresh = stepsMissing(r) && !everRan(history, r.sign);
-    const known = !!l && (unlinked || l.runsOpen >= 0);
+    const fresh = stepsMissing(r, lifts) && !everRan(history, r.sign);
+    const known = !!l && (unlinked || monthKnown(l));
     return (
       <div key={key} className={cx(styles.areaItem, on && styles.areaItemOn)}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.areaMain }} selected={on}

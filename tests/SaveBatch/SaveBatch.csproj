@@ -113,6 +113,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiStopRules.cs" Link="SkiStopRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
     <!-- T2b SL-TR6: the junction census and the edit rules on a reloaded network (TrailEditRules needs RunSourceRules' normals) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />

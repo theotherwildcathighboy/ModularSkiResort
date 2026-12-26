@@ -5,8 +5,8 @@
 //   engine.trigger("skiResortDev.planLifts", "<command>"), commands (ResortLiftBuildSystem):
 //     "build all" | "build <row name or hex key>" | "stop" | "clear" | "dump"
 //     "height vanilla" | "height lowest" | "height fit": the station height rule of the queue (StationAlign.StationHeightRule), to compare in game
-//     "line <lift type id> <x1> <z1> <x2> <z2> [manual]": a scripted ground-to-ground line (LiftLineToolSystem.TryActivateForGround),
-//     auto build unless "manual"
+//     "line <lift type id> <x1> <z1> <x2> <z2> [manual]": a whole lift between two spots, built in one act unless "manual"
+//     "failact": the next lift in one act fails at its line, so its stations go again with their price
 // cs2/api trigger(group, name, ...args) is engine.trigger(`${group}.${name}`, ...args) in the game's UI bundle. One string argument because
 // TriggerBinding takes at most four (Colossal.UI.Binding has TriggerBinding`1..`4). Numbers are invariant culture. y absent or NaN = the
 // vanilla height (StationPlaceToolSystem.ResolveY). Yaw: the direction of the station's local +z, 0 = +z, 90 = +x (quaternion.RotateY). The
@@ -209,11 +209,13 @@ namespace SkiResortMod.Systems
                 m_LiftBuild.DumpSheet("dev trigger");
             else if (verb == "line" && (parts.Length == 6 || parts.Length == 7))
                 GroundLine(command, parts);
+            else if (verb == "failact" && parts.Length == 1)
+                m_LiftBuild.FailNextLine = true;
             else if (verb == "height" && parts.Length == 2 && HeightRuleOf(parts[1], out StationAlign.StationHeightRule rule))
                 m_LiftBuild.SetStationHeight(rule, "dev trigger");
             else
                 Mod.Log.Warn($"ResortLifts [dev]: '{command}' REFUSED — expected \"build all\", \"build <row name or hex key>\", \"stop\", \"clear\", " +
-                             "\"dump\", \"height vanilla|lowest|fit\" or \"line <lift type id> <x1> <z1> <x2> <z2> [manual]\"");
+                             "\"dump\", \"height vanilla|lowest|fit\", \"failact\" or \"line <lift type id> <x1> <z1> <x2> <z2> [manual]\"");
         }
 
         private static bool HeightRuleOf(string word, out StationAlign.StationHeightRule rule)
@@ -237,7 +239,7 @@ namespace SkiResortMod.Systems
             return uint.TryParse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out key) && m_LiftBuild.Sheet.Find(key) != null;
         }
 
-        /// <summary>"line &lt;lift type id&gt; x1 z1 x2 z2 [manual]": a scripted ground-to-ground line, y from the terrain.</summary>
+        /// <summary>"line &lt;lift type id&gt; x1 z1 x2 z2 [manual]": a lift between two spots, y from the terrain.</summary>
         private void GroundLine(string command, string[] parts)
         {
             LiftTypeDef type = SkiCatalog.LiftById(parts[1]);
