@@ -1807,6 +1807,7 @@
       const goalsRow = (season, goals, last, crowdDue, from) => ({ seasonGoals: [{ sign: SIGN, season, from: from === undefined ? -1 : from, goals, last, crowdDue: !!crowdDue }] });
       const thisSeason = one.seasonReport[0].season;
       S["Overview, new season goals"] = day(Object.assign(starred(3, [need(5, 122, 150), need(6, 410, 500)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(12, -42000, 0)], [])));
+      S["Overview, goals, a full month at a loss"] = day(Object.assign(starred(3, [need(5, 122, 150)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(13, 1, 0)], [])));
       S["Overview, goals for next season"] = day(Object.assign(starred(2, [need(3, 7, 10), need(17, 1, 1, has)]), goalsRow(thisSeason + 1, [goal(16, 7, 10), goal(9, 0, 1050), goal(12, 0, 0)], [], false, 6)));
       S["Overview, season goals nearly there"] = day(Object.assign(starred(5, [], [2, 4]), goalsRow(thisSeason, [goal(8, 7, 7, got), goal(10, 921, 970), goal(15, 1312000, 1501000)], [goal(1, 0, 9, got), goal(9, 0, 6750, got), goal(14, 0, 85, got)], true)));
       // The news: three seasons with every kind, the first row of a new city, areas with a long name, a lift and a trail that are gone, a kind of a later build

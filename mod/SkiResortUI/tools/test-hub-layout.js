@@ -1291,6 +1291,7 @@ const R391 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R391.push([`r391-1-line-${tag}`, h, { scenario: "Overview, new season goals", view: 0, fs }], [`r391-2-open-${tag}`, h, { scenario: "Overview, new season goals", view: 0, fold: 0, fs }],
+    [`r391-9-loss-${tag}`, h, { scenario: "Overview, goals, a full month at a loss", view: 0, fold: 0, fs, hover: "No full ski month at a loss" }],
     [`r391-3-near-${tag}`, h, { scenario: "Overview, season goals nearly there", view: 0, fold: 0, fs }],
     [`r391-4-card-${tag}`, h, { scenario: "Season card, goals so far", view: 7, fs }], [`r391-5-final-${tag}`, h, { scenario: "Season card, goals final", view: 7, fs }],
     [`r391-8-card-more-${tag}`, h, { scenario: "Season card, goals so far", view: 7, page: 2, fs }],
