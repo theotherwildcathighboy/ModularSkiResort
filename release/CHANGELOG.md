@@ -265,7 +265,7 @@ Notes...
 
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
-- The list "Worth a look" names each problem and what it costs you. You can put a hint aside, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are put aside for one day only.
+- The list "Notices" names each problem and what it costs you. You can hide a hint, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are hidden for one day only.
 - "News" on the Overview opens a new page: the result of each ski season, stars, season goals, avalanches, and lifts that had no power. Each line leads to its place. The news is saved with your city, and a number shows how many are new.
 - In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
 - A new ski area in a city that already had skiers shows what is missing too.
@@ -280,7 +280,7 @@ Notes...
 - "Other figures" is gone from the Finances view. The season's pass sales are in "Season pass", last month's ticket income is in the tooltip of the lift tickets, and the tourist spending is in the Attraction view.
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
-- Trail ends that stop short of another trail are one line in "Worth a look" now, with their number. A click goes from one trail to the next. An end where skiers get across anyway no longer counts, and its trail has no warning mark.
+- Trail ends that stop short of another trail are one line in "Notices" now, with their number. A click goes from one trail to the next. An end where skiers get across anyway no longer counts, and its trail has no warning mark.
 - When the ground rises under a lift line, for example from a new trail, the towers now adjust so that the chairs do not hang too low.
 - At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.
 - The card of a building no longer covers the game's panel when a list of stops or residents stands beside it. At large text sizes, its labels are no longer cut.
