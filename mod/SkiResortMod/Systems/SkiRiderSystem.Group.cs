@@ -15,8 +15,8 @@
 // vehicle (the ski carriers' skiers are in no table) in the frame of the load and every SeatedScanEvery frames. The same scan asserts the
 // custody invariant (no Disembarking, Relative kept: `Riders [assert]`). Dev seam DevGroupGuard(false) turns the release off and logs the
 // trigger instead (the A/B of section 5.8).
-// Families ride: the arrival intercept takes a whole family by dissolving its group first (DissolveGroup, all or nothing, the
-// leader buffer cleared, never removed) and seating every member as a solo rider in the same frame. Custody still never holds a group
+// Families ride: the arrival intercept dissolves the group (DissolveGroup) or, with a pet or a leader who does not ski, cuts the skiing
+// followers out (CutFromGroups; SkiPartyRules.PlanSplit), and seats every skier as a solo rider in the same frame. Custody still never holds a group
 // member: the family is a memory-only party of ours (SkiRiderSystem.Party.cs). Gate GROUPCUT (tools/check-custody.js): no other code
 // writes GroupMember / GroupCreature, and DissolveGroup is called only from a method that calls CanSeat and Board.
 // vanilla GroupSystem forms new groups in Modification5, AFTER GroupGuard, and a follower of a seated rider boarded our vehicle before the
@@ -377,7 +377,7 @@ namespace SkiResortMod.Systems
         /// 1.7.0f1): GroupMember off, and a walking follower's path reset (element 0, Obsolete, elements cleared: it paths on its own). A
         /// seated follower keeps its path (custody owns it until the release resets the walker). The leader's GroupCreature buffer loses the
         /// follower's entry; the buffer itself stays, empty or not. Only removes: it never adds a group. A follower that is
-        /// gone or follows another leader by now is skipped. Called from SkiGroupCutSystem in ModificationEnd. Returns the followers cut.</summary>
+        /// gone or follows another leader by now is skipped. Called from SkiGroupCutSystem in ModificationEnd and TakeParty. Returns the followers cut.</summary>
         internal int CutFromGroups(List<GroupCut> cuts)
         {
             EntityManager em = EntityManager;
