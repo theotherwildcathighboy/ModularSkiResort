@@ -488,6 +488,7 @@ namespace SkiResortMod.Systems
                 cutOff: size >= AvalancheSizeRules.Large);   // the ledger kind 13 (Count = skiers hurt, 0 in the morning; flag 1 = a very large one)
             if (size > AvalancheSizeRules.Min)
                 Cloud(trail, m);   // the powder cloud (a look only; it never blocks the slide)
+            BreakTrees(NameOf(trail), m.Snow, m.Path, m.Slide.LengthM, m.HalfWidthM, size, now, m_LookPace[trail]);   // SkiHazardSystem.Forest.cs
             bool changed = SetReason(trail, HazardReason.Debris, m.H, m.Covered);
             if (m_NextExpiry == 0 || (int)((uint)until - (uint)m_NextExpiry) < 0)
                 m_NextExpiry = until;

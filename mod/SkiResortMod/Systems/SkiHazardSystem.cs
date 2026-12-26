@@ -174,6 +174,7 @@ namespace SkiResortMod.Systems
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Cannons = World.GetOrCreateSystemManaged<SkiAvalancheCannonSystem>();
             m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // RefreshAnchors (SkiHazardSystem.Forest.cs)
+            m_TreeRO = GetComponentLookup<Game.Objects.Tree>(isReadOnly: true);
             m_PieceDataRO = GetComponentLookup<NetPieceData>(isReadOnly: true);   // StripOf (SkiHazardSystem.Deck.cs)
             CreateSlides();
             Current = this;

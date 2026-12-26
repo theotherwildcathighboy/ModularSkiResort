@@ -409,6 +409,8 @@ namespace SkiResortMod
             // is load-bearing: their Damage, Destroy and Endanger events must exist before vanilla's Modification phases of the same frame.
             // Interval 16.
             updateSystem.UpdateAfter<SkiMapSlideSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
+            // The trees in the snow of a large slide. After SkiHazardSystem, which asks for them. No interval: the front moves every frame.
+            updateSystem.UpdateAfter<SlideTreeSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
             // The cloud's own wind. After VFXSystem in Rendering is load-bearing: VFXSystem hands every graph the city's wind texture
             // in each update (VFXSystem.cs:274); this system then swaps in the cloud's field on our graph alone, before the frame renders.
             updateSystem.UpdateAfter<SkiAvalancheCloudWindSystem, Game.Effects.VFXSystem>(SystemUpdatePhase.Rendering);

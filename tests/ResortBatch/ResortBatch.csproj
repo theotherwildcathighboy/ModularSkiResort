@@ -95,6 +95,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CannonDayRules.cs" Link="CannonDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SlopeLoadRules.cs" Link="SlopeLoadRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlideTreeRules.cs" Link="SlideTreeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="CatalogGuardTests.cs" />
     <Compile Include="DeleteAllTests.cs" />
@@ -182,6 +183,7 @@
     <Compile Include="HazardTests.cs" />
     <Compile Include="AvalancheMorningTests.cs" />
     <Compile Include="SlopeLoadTests.cs" />
+    <Compile Include="SlideTreeTests.cs" />
     <Compile Include="RushTests.cs" />
     <Compile Include="MorningTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTripDay.cs" Link="SkiDayTripDay.cs" />

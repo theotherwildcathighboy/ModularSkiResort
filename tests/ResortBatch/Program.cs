@@ -116,6 +116,7 @@ namespace ResortBatch
             HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)
             AvalancheCannonTests.Run(Check);   // the avalanche cannon (AV-K1..AV-K7)
             SlopeLoadTests.Run(Check);
+            SlideTreeTests.Run(Check);
             AvalancheMorningTests.Run(Check);   // the player's choice of an avalanche morning (AV-M1..AV-M6)
             SettingsPageTests.Run(Check);   // the options page: rows, texts, a stored 1.1.3 file, the reset (OP-1..OP-5)
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)

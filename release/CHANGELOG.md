@@ -145,6 +145,7 @@ Notes...
 - New building: the avalanche cannon, in the hub under Safety. Place it above a steep start zone. After heavy snow it fires on its own in the early morning, and the trails it covers open on time. It costs 25,000, and each shot takes 150 of gas for a trail. The ski area needs a patrol building. While you place it, the trails it covers light up and the cursor shows how many.
 - Snow now builds up on steep start zones from storm to storm. The patrol and the cannons clear it on quiet mornings too, so it stays low and their avalanches stay small. Where nobody clears it, avalanches come more often and get larger.
 - A blast on a trail with a lot of snow starts a real avalanche. The trail stays closed until then. When buildings, roads, tracks or lifts lie in its path, the hub names them and asks you: fire, or keep the trail closed. The card of the trail shows a high snow load.
+- A large avalanche breaks the trees in its path. Stumps and dead trees stay behind, and new trees grow in their place within a year. Until then the slope holds less snow and is more dangerous. Trees of buildings, roads and parks stay.
 - You hear the blasts of the patrol and of the cannon: a dull thump, then its echo from the slopes. From far away it comes later.
 - On some mornings the trails open as usual, but the hub says that some of them will close for 2 hours later in the day. For 500 a trail you can blast early, and they stay open.
 - Where no patrol covers a dangerous trail, the same message has a button that places a patrol hut.

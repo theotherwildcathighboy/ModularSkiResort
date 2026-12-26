@@ -84,6 +84,7 @@ namespace SkiResortMod.Systems
             m_Ribbons.LayMapSlide(v.Key, look, v.StartFrame, v.Pace, v.UntilFrame);
             if (!cloud)
                 return;
+            BreakTrees(NameOf(v.Key), new SlideSnow(v.Zone, v.Rows), path, v.LengthM, v.HalfM, v.Size, v.StartFrame, v.Pace);
             try
             {
                 SkiAvalancheCloudSystem.Current?.Request(v.Key, NameOf(v.Key), CloudPath(m_Trails.HeightFunc(waitForPending: false), v.Walk, v.LengthM), s, v.Pace);
