@@ -45,6 +45,8 @@ namespace SkiResortMod.Systems
             public uint NextTry;    // of an ordered or automatic blast that waits for people
 
             public bool Clear => Buildings + Roads + Lifts == 0;
+
+            public bool ReachesMore(in HighLoad seen) => Buildings > seen.Buildings || Roads > seen.Roads || Lifts > seen.Lifts;
         }
 
         private const uint LoadTryFrames = 1024;
@@ -175,19 +177,27 @@ namespace SkiResortMod.Systems
             bool works = m.Covered && !PlayerClosedTrail(trail);
             if (works && !(was && l.State != LoadHold.Bare) && hourOfDay < AvalancheRules.ControlHour)
                 works = false;   // the patrol starts at ControlHour
+            int choice = EntityManager.TryGetComponent(trail, out SkiTrailLoad saved) ? saved.m_Flags : 0;
             if (!works)
             {
+                if ((choice & SkiTrailLoad.FlagOrdered) != 0 && (!m.Covered || PlayerClosedTrail(trail)))
+                    SetChoice(trail, 0);   // nobody can carry out the order now: the next patrol asks again
                 m_High[trail] = new HighLoad { State = LoadHold.Bare, Size = size, SeenDay = int.MinValue };
                 return false;
             }
             if (l.Size != size || l.SeenDay != dayKey || l.SeenTrails != m_Trails.Version)
             {
+                HighLoad seen = l;
                 l.Size = size;
                 l.SeenDay = dayKey;
                 l.SeenTrails = m_Trails.Version;
                 CountReach(trail, m, ref l);
+                if ((choice & SkiTrailLoad.FlagOrdered) != 0 && (seen.State != LoadHold.Ordered || l.Size > seen.Size || l.ReachesMore(seen)))
+                {
+                    choice = 0;   // more than the player was told, or not known after a load: ask again
+                    SetChoice(trail, 0);
+                }
             }
-            int choice = EntityManager.TryGetComponent(trail, out SkiTrailLoad saved) ? saved.m_Flags : 0;
             LoadHold next = StateOf(choice, l.Clear);
             if (next != l.State)
                 Mod.Log.Info($"Hazard [load] \"{NameOf(trail)}\" stays closed: {m.LoadM:F1} m of snow lies in its start zone, a blast starts a size {size} avalanche " +
@@ -275,7 +285,7 @@ namespace SkiResortMod.Systems
             TrailMemo aimed = CountReach(trail, m, ref l);
             if (aimed.Runout == null)
                 return false;
-            if (l.Buildings > seen.Buildings || l.Roads > seen.Roads || l.Lifts > seen.Lifts)
+            if (l.ReachesMore(seen))
             {
                 SetChoice(trail, 0);   // never more than the player was told: ask again
                 l.State = StateOf(0, l.Clear);
@@ -340,7 +350,7 @@ namespace SkiResortMod.Systems
             {
                 HighLoad seen = l;
                 CountReach(trail, m, ref l);
-                bool more = l.Buildings > seen.Buildings || l.Roads > seen.Roads || l.Lifts > seen.Lifts;
+                bool more = l.ReachesMore(seen);
                 if (more || !CanPayLoad(m))
                 {
                     m_High[trail] = l;

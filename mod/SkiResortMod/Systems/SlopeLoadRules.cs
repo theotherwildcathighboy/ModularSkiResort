@@ -4,7 +4,7 @@
 //   Release  the patrol and the cannons clear a zone from RoutineM on, before the lifts open. One day of snow cannot reach HighM from there.
 //            From HighM on a blast brings a real slide down (BlastSize).
 // Meters are snow as it falls (RunSnowRules.MapAddPerPrecipHourM an hour), from the same year table as the danger.
-// Pure file (RunSnowRules, AvalancheRules), linked into tests/ResortBatch (AV-B1..AV-B5). Engine notes: EngineNotes/SlopeLoadRules.md
+// Pure file (RunSnowRules, AvalancheRules), linked into tests/ResortBatch (AV-W1..AV-W5). Engine notes: EngineNotes/SlopeLoadRules.md
 
 using Unity.Mathematics;
 
