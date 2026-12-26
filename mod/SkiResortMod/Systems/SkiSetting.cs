@@ -36,6 +36,10 @@ namespace SkiResortMod.Systems
         /// <summary>Trail: the frame at which a trail that stays closed by that choice would open without it (AvalancheMorningRules.HeldFrom).
         /// It counts on the morning it was written.</summary>
         public const int AvalancheMorningOpen = 10;
+        /// <summary>Sign: the stars the ski area has earned, 1 to 5 (ResortStarSystem). It only goes up. No row = none yet, or a save from before them.</summary>
+        public const int Stars = 8;
+        /// <summary>Base station of a lift: the stars of its Welcome Sign that was bulldozed (ResortStarRules.KeptRow), until a new sign takes them.</summary>
+        public const int StarsKept = 11;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

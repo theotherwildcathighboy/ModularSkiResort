@@ -45,6 +45,8 @@ import { currentResort, liftsOf, resortEntries } from "./resortData";
 import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
 import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
+import { ResortStars } from "./ResortStars";
+import { cardSeason } from "./starRules";
 import { SyncCard, SyncLine } from "./SyncCard";
 import { WorthALook } from "./WorthALook";
 import { CLICK_SOUND } from "./sounds";
@@ -286,12 +288,13 @@ export function OverviewPage(): JSX.Element {
   const done = firstSteps(row, areaLifts, build, guide.steps), rode = areaLifts.find((x) => sameEntity(x.entity, guide.lift));
   const ops = operationsAreaOf(operations, sign);
   const loss = guestLossShown(ops) ? ops.guestLossPct : 0;
+  const card = cardSeason(area, report);
   const factors: readonly ProblemRow[] = factorRowsOf(problems, sign);
   const morning = morningsOf(mornings, resorts, sign), bare = !!morning.own && morning.own.choice === AVALANCHE_MORNING.NoPatrol;
   const rows = lookRows({
     band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
     findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
-    firstSteps: steps, liftStep: steps && !liftDone(areaLifts), areas: otherAreaFaults(resorts, problems, lifts, live, row),
+    firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
   const areaKey = `${sign.index}:${sign.version}`;   // another area: its own numbers, and its own count
@@ -309,6 +312,7 @@ export function OverviewPage(): JSX.Element {
             wait={skierWait(l, city.month, snowmakingMisses(operations, sign))} t={t} />
         </>
       )}
+      {!steps && <ResortStars sign={sign} t={t} />}
       {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}

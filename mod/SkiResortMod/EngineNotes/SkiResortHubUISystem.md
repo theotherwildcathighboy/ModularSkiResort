@@ -589,6 +589,13 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 150 (resort stars): new binding `resortStars`, one row `{ sign, stars, needs }` per ski area with a score. `needs` is what the next star needs, rows of
+  `StarNeed` `{ kind, now, goal, months, monthsNeeded, done }`, none at five stars. `kind` is `StarNeedKind`. `ResortLive` has `bonusStars` after
+  `bonusTierPoints`: the stars that count now (`ResortStarRules.Holding`). `bonusPct` includes them, `tourismBonusSumPct` does not.
+  `SeasonWatchMonth` ends with `rides`. `SeasonReportArea.card` = the season whose card waits (`SeasonReportRules.CardSeason`), -1 = none.
+  `ResortLive.ticketWaits` = the automatic ticket starts there with the next season.
+  `CityStats.ticketAuto` = the Options `LiftTicketAutomatic`. While it is on, `ticketPrice` is not in use and `areaTicket` has the price.
+  `setTicketPrice` turns the switch off, and on with a price below 0.
 - 149 (avalanche morning): new binding `avalancheMornings`, one row per ski area whose trails wait for the morning control, or whose dangerous
   trails no patrol covers (`SkiHazardSystem.Mornings`). `quiet` rows are for trails that will close later that day. It is always observed, because the launcher shows a mark. New trigger
   `avalancheMorning(sign, choice)`. `SKI_DAY_EVENT` has `AvalancheBlast` (25).

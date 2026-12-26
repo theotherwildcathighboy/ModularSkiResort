@@ -88,6 +88,11 @@ namespace SkiResortMod
                 { "SkiResort.Chirp[AvalancheStreet]:0", "An avalanche left debris on {LINK_1}. Cars drive slowly there until the plows clear it." },
                 { "SkiResort.Chirp[AvalancheStreet]:1", "Drive with care on {LINK_1}: avalanche debris slows the cars until it is plowed." },
 
+                // --- The area got one more resort star (Mountain Report). {LINK_1} = the ski area. ----
+                { "SkiResort.Chirp[ResortStar]:0", "{LINK_1} has one more resort star. Thank you, skiers!" },
+                { "SkiResort.Chirp[ResortStar]:1", "One more star for {LINK_1}. More tourists hear about the mountain now." },
+                { "SkiResort.Chirp[ResortStar]:2", "{LINK_1} earned a new star today. The whole team is proud." },
+
                 // --- 8. The evening sweep is over and every patroller is home (Ski Patrol). {LINK_1} = the ski area. ----
                 { "SkiResort.Chirp[PatrolAllClear]:0", "All clear at {LINK_1}. The last patroller is off the mountain. Good night." },
                 { "SkiResort.Chirp[PatrolAllClear]:1", "The evening sweep at {LINK_1} is over, and the patrol is home. All clear." },

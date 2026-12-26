@@ -27,6 +27,7 @@ The **Ski Resort hub** is the mod's single panel.
 The first page. It answers what is wrong, how the month goes and how the season goes. A row with an arrow down opens in place, a row with an arrow to the side opens a page.
 
 - **Reason line:** one sentence under the status. It names the worst problem, or that no trail is open, or the temperature at the top and the last ride.
+- **Resort stars:** one to five, with what the next star still needs. Each need has a bar. See [Resort Stars](/reference/attraction/#resort-stars).
 - **Worth a look:** problems first, then hints by what they cost. Three rows show, *More to look at* has the rest. The **x** hides a hint until the next ski season. *N hidden* brings hidden hints back. A problem cannot be hidden.
 - **The month so far:** guests, net and attraction beside last month. In the off-season: income, costs and attraction. A number that changed since you last looked counts up to its new value, with the difference beside it for a moment.
 - **Ski season:** the net of each month, with last season in gray behind. A click opens the [season page](#season-page).
@@ -44,7 +45,7 @@ A new city shows the way to its first ski day: Welcome Sign, lift with power, tr
 
 The row **Attraction** on the Overview opens in place. *How it adds up* there opens this page.
 
-Ski area score on the game's attraction scale, **0** to **300** (a landmark is **120**). Derivation: [Attraction Formula](/reference/attraction/).
+Ski area score on the game's attraction scale, **0** to **300** (a landmark is **120**). The marks on the bar are the scores that the stars 2 to 5 need. Derivation: [Attraction Formula](/reference/attraction/).
 
 - **Receipt:** **Lodge base**, the fold *Trails, lifts and school* (**Trails**, **Lifts**, **Ski school**, **Variety**, **Vertical**), **Efficiency** and the result, **Attraction**. A [terrain park](/guides/terrain-parks/) adds the row **Terrain parks** to the fold. The fold's number is the attraction scale × the square root of its terms combined. The section header tooltip has the full equation.
 - **Missing lines:** a row tooltip ends with what the row misses, in yellow (*Missing: blue trail*, *Not in full: 2 closed · 1 no lift*).
@@ -109,9 +110,9 @@ Counts tourists arriving at the ski area's lodge or Welcome Sign, and residents 
 At the top is what you set. The fold **Prices** has the lift ticket and the ski lesson, and it is open at first. The fold **Season pass** has the pass plan, and below it the passes sold this season with their income. The headings show the ticket price and the passes sold, for example *32 of 173 sold*, also while a fold is closed. Below are three rows, as in the game's budget panel: **Income** (a fold), **Running costs** (a fold) and **Net so far**. The rows in the last two folds sum to the net.
 
 - **Income:** lift tickets, lodge spend, season passes sold, lessons. Tourists on a destination pass pay a day fee of a quarter of the season pass price, at most 80 % of the ticket.
-- **Prices:** each ski area has its own lift ticket price, season pass plan and lesson price. A slider sets the ticket price. With a Ski School, one more sets the price of a lesson. The pass plan has the early price, the size of each price rise (at most 3) and a 12-month strip. The strip shows the months on sale and the months a rise starts.
+- **Prices:** each ski area has its own lift ticket price, season pass plan and lesson price. Until you set a ticket price it is automatic and follows the attraction, and the line above the slider says *Automatic ticket*. A slider sets your own price. With a Ski School, one more sets the price of a lesson. The pass plan has the early price, the size of each price rise (at most 3) and a 12-month strip. The strip shows the months on sale and the months a rise starts.
   - **Words:** each slider says what its price does. Tickets: from *no guests turned away* to *most guests turned away*. Passes and lessons: from *no buyers put off* to *most buyers put off*. A lesson below its default price reads *more buyers than usual*. When the ski area has sold as many passes as it can, a line below says *Sold out*, with the numbers. The tooltip of the sale line shows the valid passes and the limit then.
-  - **Default:** an area with no price of its own uses the default from Options. The round arrow above a slider goes back to it. Its tooltip reads *Use the default ticket price*, *Use the default pass plan* or *Use the default lesson price*. It shows only while the area has its own value.
+  - **Default:** an area with no price of its own uses the default from Options. The round arrow above a slider goes back to it. Its tooltip reads *Use the automatic ticket price*, *Use the default pass plan* or *Use the default lesson price*. It shows only while the area has its own value.
   - **Passes:** the default early price is automatic, 6 day tickets of the ski area. The line above the slider says *automatic*, and its tooltip gives the rule. A pass of an area on the default plan is good at every such area that costs at most a quarter more. One bought because a nearer area is sold out is good only where it was sold. After the first pass is sold, this season's price is fixed. The slider then sets the next season's price, and its line says so.
   - **Rules and tables:** [Passes and Lessons](/guides/passes-and-lessons/).
 - **Running costs:** lifts, trails, building upkeep and staff wages.
@@ -152,6 +153,7 @@ The row **Ski season** opens it, on the Overview, in the Finances view and above
 - **Lifts open:** the share of the lift hours in which the lifts could operate. The tooltip names the share without an open trail, with a storm hold, and without power or a finished lift. Lifts you closed do not count. Seasons before version 1.2 have no such row.
 - **Income and costs:** what each kind of income and cost was, in percent, and the average ticket.
 - **Whole city:** with two or more ski areas, a switch shows all of them together.
+- **Season card:** the result of a season on one card, with a stamp when no season had more guests. After a season ends, the card stands in front of the page until you close it. The row **Season card** opens it again, also for older seasons.
 
 ## Build Strip
 

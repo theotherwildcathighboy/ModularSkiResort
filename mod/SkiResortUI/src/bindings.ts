@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 149;
+export const HUB_CONTRACT = 150;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1350,13 +1350,14 @@ export interface ResortLive {
   /** VarietyBands' bits plus VARIETY_BAND.CatTrack over the member runs that count while open (open or not; C#
    *  Result.BandsWhenOpen). A bit here that varietyBands lacks = such runs exist and none is open ("open green run"). -1 without a score. */
   bandsWhenOpen: number;
-  /** This area's part of the resort tourism bonus in percent, size x open share, before the
-   *  city-wide cap (C# ResortTourismBonusSystem.AreaView). -1 without a score. bonusSizePct = the size term (2 % + 0.25 % per lift line
-   *  and lodge point), bonusLiftLines / bonusTierPoints = its inputs, bonusOpenSharePct = the open share 0..100. */
+  /** This area's part of the resort tourism bonus in percent, (size + stars) x open share, before the
+   *  city-wide limits (C# ResortTourismBonusSystem.AreaView). -1 without a score. bonusSizePct = the size term (2 % + 0.25 % per lift line
+   *  and lodge point), bonusLiftLines / bonusTierPoints = its inputs, bonusStars = the stars that count now, bonusOpenSharePct = the open share 0..100. */
   bonusPct: number;
   bonusSizePct: number;
   bonusLiftLines: number;
   bonusTierPoints: number;
+  bonusStars: number;
   bonusOpenSharePct: number;
   /** The hotels of this area together: the people of the tourist households renting their rooms, the rooms rented, and all their
    *  rooms. Their own row, never added into the lodge guests. -1 = no hotel here. */
@@ -1377,6 +1378,8 @@ export interface ResortLive {
   areaTicket: number;
   /** The ticket is the area's own (not the Options default). */
   ticketOwn: boolean;
+  /** The automatic ticket starts here with the next season: this season's passes were sold before there was one. Until then areaTicket is the Options price. */
+  ticketWaits: boolean;
   /** What a lesson costs at the area, in money. 0 = no lessons (tickets off, or the Options share is 0). */
   areaLesson: number;
   /** What a lesson costs there without an own price, in money: demand is judged against it (hubRules.lessonFactor). 0 = no lessons, -1 unknown. */
@@ -2159,7 +2162,10 @@ export interface CityStats {
   daysPerYear: number;
   scaleK: number;
   backcountryPct: number;
+  /** The Options default ticket. Not in use while ticketAuto is on. */
   ticketPrice: number;
+  /** An area without its own ticket follows its attraction (C# SkiMoneyRules.AutoTicket). ResortLive.areaTicket has the price. */
+  ticketAuto: boolean;
   snowGating: boolean;
   snowmakingMarginC: number;
   snowVisualsOff: boolean;
@@ -2182,7 +2188,7 @@ export interface CityStats {
    *  ledger counts). -1 = not known. The views name it through vanilla Common.MONTH:<n> (hubText.monthEntry). */
   month: number;
   /** The resort tourism bonus in the city's attractiveness modifier now, percent (0 = none), the Options cap
-   *  "Resort tourism bonus" (0 = off) and the areas' sum before the cap. */
+   *  "Resort tourism bonus" (0 = off) and the areas' sum before the cap, without the stars. */
   tourismBonusPct: number;
   tourismBonusSumPct: number;
   tourismBonusCapPct: number;
@@ -2275,6 +2281,8 @@ export interface SeasonWatchMonth {
   snowMin: number;
   stormMin: number;
   offMin: number;
+  /** Riders who boarded a lift of the area. */
+  rides: number;
 }
 
 /** `seasonReport`: one row per ski area with a month on record. Its months are the `history` rows, so both show one number. */
@@ -2284,6 +2292,8 @@ export interface SeasonReportArea {
   season: number;
   /** The newest season whose dates are over: `findings` are about it. */
   over: number;
+  /** The season whose card waits (C# SeasonReportRules.CardSeason). -1 = none. */
+  card: number;
   /** Months of `season` on record, the one in progress too, and their result. */
   months: number;
   net: number;
@@ -2322,6 +2332,30 @@ export interface ToolFacts {
   /** The drawn trails that wait for Create. The cost is for all of them, every other fact is about the one under the mouse or drawn last.
    *  0 while a stroke is being drawn and for a lift. */
   pieces: number;
+}
+
+/** One thing a resort star needs (C# StarNeedKind). */
+export const STAR_NEED = { Lift: 1, Lodge: 2, Trail: 3, FirstGuest: 4, Attraction: 5, MonthGuests: 6, Grades: 7, YearProfit: 8, LiftHours: 9 } as const;
+
+export interface StarNeed {
+  /** STAR_NEED. An unknown kind draws nothing. */
+  kind: number;
+  /** What the area has and what the star asks for. YearProfit: the result of the months on record, goal 0. */
+  now: number;
+  goal: number;
+  /** YearProfit, LiftHours: the months it counts so far of the ones it needs. Else 0. */
+  months: number;
+  monthsNeeded: number;
+  done: boolean;
+}
+
+/** `resortStars`: one row per ski area with a score. */
+export interface ResortStarsArea {
+  sign: Entity;
+  /** 0 to 5. They never fall. */
+  stars: number;
+  /** What the next star needs. Empty at five stars. */
+  needs: StarNeed[];
 }
 
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
@@ -2439,6 +2473,7 @@ export const BINDING = {
   seasonReport: "seasonReport",  // the season report per area
   toolFacts: "toolFacts",  // the small card's numbers
   hubMotion: "hubMotion",  // the option "Animations in the hub"
+  resortStars: "resortStars",  // the resort stars and what the next one needs
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
@@ -2631,6 +2666,7 @@ export const FALLBACK = {
   toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, perHour: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [], pieces: 0 } as ToolFacts,
   /** Still without C#. */
   hubMotion: false,
+  resortStars: [] as readonly ResortStarsArea[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   avalancheMornings: [] as readonly AvalancheMorning[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
@@ -2734,6 +2770,8 @@ export const seasonReport$: ValueBinding<readonly SeasonReportArea[]> = bindValu
 export const toolFacts$: ValueBinding<ToolFacts> = bindValue<ToolFacts>(GROUP, BINDING.toolFacts, FALLBACK.toolFacts);
 /** The option "Animations in the hub". Panel only. */
 export const hubMotion$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.hubMotion, FALLBACK.hubMotion);
+/** The resort stars of every ski area. Panel only. */
+export const resortStars$: ValueBinding<readonly ResortStarsArea[]> = bindValue<readonly ResortStarsArea[]>(GROUP, BINDING.resortStars, FALLBACK.resortStars);
 /** The hints the player hid. Panel only; the Overview subscribes it. */
 export const guide$: ValueBinding<OpeningGuide> = bindValue<OpeningGuide>(GROUP, BINDING.guide, FALLBACK.guide);
 export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(GROUP, BINDING.mountain, FALLBACK.mountain);

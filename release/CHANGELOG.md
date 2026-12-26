@@ -77,6 +77,16 @@ Notes...
 - A pass is worth less to residents in a shorter season and more in a longer one, from 50 % to 125 % of one for the map's own season. Only months with snow count. You still set the price.
 - With the map's own months, the season pass sells as before.
 
+**Resort stars:**
+- Every ski area now has one to five stars, on the first page of the hub. Under them you see what the next star still needs, each with a bar.
+- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50 and 100 guests in one month.
+- Three stars: 100 and 250 guests, with green, blue and black trails. Four stars: 150 and 500 guests, with a profit over twelve months.
+- Five stars: 200 and 1,000 guests, with lifts open in 80 % of their hours.
+- A ski area never loses a star. A bad day, a storm or a closed season changes nothing. A new Welcome Sign on the same lifts gets the stars of the old one.
+- An existing city gets the stars that its records show when you load it.
+- Each star adds 1 % to the resort tourism bonus, up to 5 %, on top of the limit in the options. It counts while the ski area still has the attraction for that star.
+- After each ski season, the hub has a season card with guests, net, lift rides and the best month beside the season before. A new record gets a stamp. The row "The ski season is over" on the first page opens it.
+
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
 - A large resort gets one picture for each part of the mountain, in the hub and on the poster. You can rename a part, turn its picture, move a lift to another part, or leave a part off the poster.
@@ -139,6 +149,10 @@ Notes...
 - The attraction of a ski area now goes up to 300, before it was 200. Only a very large ski area gets above 200. It draws more tourists and can ask more for a ticket.
 - More of the people who live close by go skiing at a resort with an attraction above 100.
 - At an attraction of 100 or less, guests react to ticket prices up to 200 as before. Your own prices stay as you set them.
+- The lift ticket is now automatic: 1 per point of attraction with everything open, at least 100. So a small ski area keeps its 100, and a large one no longer sells its days too cheaply. The season pass and the lesson follow.
+- You can still set the ticket of each ski area in its Finances view. The round arrow there goes back to the automatic price.
+- Ticket prices you set stay. Only a default price of 100 that you never changed becomes automatic. To keep 100 everywhere, turn off "Automatic lift ticket price" in the options.
+- In an existing city that already sells this season's passes, the automatic ticket starts with the next season.
 - The default season pass price is now automatic: 6 day tickets of the ski area, 1,200 at most. Until now it was 400 everywhere, so a large ski area sold its passes far too cheaply. You can still set your own price in Options or in the Finances view.
 - A default price you never changed becomes automatic with the next season's sale. Your own prices stay.
 - A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 380. So a ski area with a ticket above that sells somewhat fewer passes than before.

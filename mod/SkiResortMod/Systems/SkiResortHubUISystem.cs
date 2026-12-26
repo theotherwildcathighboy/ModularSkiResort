@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 149;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 150;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -356,6 +356,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(value.BackcountryPct));
                 writer.PropertyName("ticketPrice");
                 writer.Write(Fin(value.TicketPrice));
+                writer.PropertyName("ticketAuto");
+                writer.Write(value.TicketAuto);
                 writer.PropertyName("snowGating");
                 writer.Write(value.SnowGating);
                 writer.PropertyName("snowmakingMarginC");
@@ -406,7 +408,7 @@ namespace SkiResortMod.Systems
             public override bool Equals(CityStats a, CityStats b)
             {
                 return a.Known == b.Known && a.DaysPerYear == b.DaysPerYear && a.ScaleK == b.ScaleK &&
-                       a.BackcountryPct == b.BackcountryPct && a.TicketPrice == b.TicketPrice && a.SnowGating == b.SnowGating &&
+                       a.BackcountryPct == b.BackcountryPct && a.TicketPrice == b.TicketPrice && a.TicketAuto == b.TicketAuto && a.SnowGating == b.SnowGating &&
                        a.SnowmakingMarginC.Equals(b.SnowmakingMarginC) && a.SnowVisualsOff == b.SnowVisualsOff &&
                        a.TourismOverhaul == b.TourismOverhaul && a.RealisticWorkplaces == b.RealisticWorkplaces &&
                        a.TripPlanner == b.TripPlanner && a.TripPlannerBlocksSkiDays == b.TripPlannerBlocksSkiDays &&
@@ -426,6 +428,7 @@ namespace SkiResortMod.Systems
                     h = h * 31 + c.ScaleK;
                     h = h * 31 + c.BackcountryPct;
                     h = h * 31 + c.TicketPrice;
+                    h = h * 31 + (c.TicketAuto ? 1 : 0);
                     h = h * 31 + (c.SnowGating ? 1 : 0);
                     h = h * 31 + c.SnowmakingMarginC.GetHashCode();
                     h = h * 31 + (c.SnowVisualsOff ? 1 : 0);
@@ -919,6 +922,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
             AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
+            AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
@@ -1748,7 +1752,8 @@ namespace SkiResortMod.Systems
         private SkiLiftTicketSystem m_LiftTicket;
 
         /// <summary>Trigger setTicketPrice writes the Options setting LiftTicketPrice (one price for every ski
-        /// area) and saves the options file, as the Options page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
+        /// area without its own) and turns LiftTicketAutomatic off, or on with a price below 0. It saves the options file, as the Options
+        /// page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
         /// SkiLiftTicketSystem and the stats read the setting live, so the city binding shows the new price at the next stats pass.</summary>
         private void ApplyTicketPrice(int price, string source)
         {
@@ -1760,13 +1765,15 @@ namespace SkiResortMod.Systems
                 return;
             }
             int was = settings.LiftTicketPrice;
-            int now = SkiMoneyRules.SnapTicketPrice(price);
-            LastTriggerText = $"setTicketPrice({price}) -> {now}";
-            if (now == was)
+            bool wasAuto = settings.LiftTicketAutomatic, auto = price < 0;
+            int now = auto ? was : SkiMoneyRules.SnapTicketPrice(price);
+            LastTriggerText = $"setTicketPrice({price}) -> {(auto ? "automatic" : now.ToString())}";
+            if (now == was && auto == wasAuto)
                 return;
+            settings.LiftTicketAutomatic = auto;
             settings.LiftTicketPrice = now;
             settings.ApplyAndSave();
-            Mod.Log.Info($"Hub: lift ticket price {was} -> {now} (Options LiftTicketPrice saved, every ski area){SourceSuffix(source)}");
+            Mod.Log.Info($"Hub: default lift ticket {(wasAuto ? "automatic" : was.ToString())} -> {(auto ? "automatic" : now.ToString())} (Options saved, every ski area without its own){SourceSuffix(source)}");
         }
 
         /// <summary>The Money view's season pass slider writes the Options setting SeasonPassPrice (money,
@@ -2703,6 +2710,7 @@ namespace SkiResortMod.Systems
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
                 case "avalancheMornings": return m_MorningsBinding;
+                case "resortStars": return m_StarsBinding;
                 case "mountain": return m_MountainBinding;
                 case "mountainMoves": return m_MountainMovesBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
@@ -3396,6 +3404,7 @@ namespace SkiResortMod.Systems
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
             PushMornings();     // the avalanche mornings
+            PushStars();        // the resort stars, while observed
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
@@ -4177,6 +4186,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.BonusLiftLines));
                 writer.PropertyName("bonusTierPoints");
                 writer.Write(Fin(r.BonusTierPoints));
+                writer.PropertyName("bonusStars");
+                writer.Write(Fin(r.BonusStars));
                 writer.PropertyName("bonusOpenSharePct");
                 writer.Write(Fin(r.BonusOpenSharePct));
                 writer.PropertyName("hotelGuests");
@@ -4197,6 +4208,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.AreaTicket));
                 writer.PropertyName("ticketOwn");
                 writer.Write(r.TicketOwn);
+                writer.PropertyName("ticketWaits");
+                writer.Write(r.TicketWaits);
                 writer.PropertyName("areaLesson");
                 writer.Write(Fin(r.AreaLesson));
                 writer.PropertyName("lessonDefault");

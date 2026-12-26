@@ -73,6 +73,7 @@ namespace SkiResortMod.Systems
 
             live.AreaTicket = full.AreaTicket;
             live.TicketOwn = full.TicketOwn;
+            live.TicketWaits = full.TicketWaits;
             live.AreaLesson = full.AreaLesson;
             live.LessonDefault = full.LessonDefault;
             live.LessonOwn = full.LessonOwn;

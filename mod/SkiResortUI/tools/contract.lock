@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 149
+contract 150
 core build
 core buildStamp
 core contract
@@ -55,6 +55,7 @@ binding problems : readonly ProblemRow[]
 binding quickRuns : QuickRunsState
 binding residentSkiers : ResidentSkiersState
 binding resortLive : readonly ResortLive[]
+binding resortStars : readonly ResortStarsArea[]
 binding resorts : readonly ResortRow[]
 binding runLive : readonly RunLive[]
 binding runReplaced : RunReplaced
@@ -233,6 +234,7 @@ shape CityStats.seasonFirstMonth : number
 shape CityStats.snowGating : boolean
 shape CityStats.snowVisualsOff : boolean
 shape CityStats.snowmakingMarginC : number
+shape CityStats.ticketAuto : boolean
 shape CityStats.ticketPrice : number
 shape CityStats.tourismBonusCapPct : number
 shape CityStats.tourismBonusPct : number
@@ -631,6 +633,7 @@ shape ResortLive.bonusLiftLines : number
 shape ResortLive.bonusOpenSharePct : number
 shape ResortLive.bonusPct : number
 shape ResortLive.bonusSizePct : number
+shape ResortLive.bonusStars : number
 shape ResortLive.bonusTierPoints : number
 shape ResortLive.budgets : number[]
 shape ResortLive.buildingsMonth : number
@@ -786,6 +789,7 @@ shape ResortLive.ticketIncomeEstimated : boolean
 shape ResortLive.ticketIncomeMonth : number
 shape ResortLive.ticketOwn : boolean
 shape ResortLive.ticketPaidMonth : number
+shape ResortLive.ticketWaits : boolean
 shape ResortLive.ticketsLastMonth : number
 shape ResortLive.ticketsThisMonth : number
 shape ResortLive.topTempC : number
@@ -827,6 +831,9 @@ shape ResortRow.runs : number
 shape ResortRow.sign : Entity
 shape ResortRow.verticalApprox : boolean
 shape ResortRow.verticalM : number
+shape ResortStarsArea.needs : StarNeed[]
+shape ResortStarsArea.sign : Entity
+shape ResortStarsArea.stars : number
 shape RiderRow.entity : Entity
 shape RiderRow.flags : number
 shape RiderRow.level : number
@@ -902,6 +909,7 @@ shape SeasonFinding.lift : Entity
 shape SeasonFinding.month : number
 shape SeasonFinding.monthMask : number
 shape SeasonFinding.worth : number
+shape SeasonReportArea.card : number
 shape SeasonReportArea.findings : SeasonFinding[]
 shape SeasonReportArea.months : number
 shape SeasonReportArea.net : number
@@ -913,6 +921,7 @@ shape SeasonReportArea.watch : SeasonWatchMonth[]
 shape SeasonWatchMonth.dayMin : number
 shape SeasonWatchMonth.key : number
 shape SeasonWatchMonth.offMin : number
+shape SeasonWatchMonth.rides : number
 shape SeasonWatchMonth.snowMin : number
 shape SeasonWatchMonth.stormMin : number
 shape SignFactorRow.factor : string
@@ -1010,6 +1019,12 @@ shape SnowReport.summitSeasonCm : number
 shape SnowReport.summitSnowNow : number
 shape SnowReport.summitTempC : number
 shape SnowReport.tempKnown : boolean
+shape StarNeed.done : boolean
+shape StarNeed.goal : number
+shape StarNeed.kind : number
+shape StarNeed.months : number
+shape StarNeed.monthsNeeded : number
+shape StarNeed.now : number
 shape SyncArea.n : number
 shape SyncArea.sign : Entity
 shape SyncRow.entity : Entity

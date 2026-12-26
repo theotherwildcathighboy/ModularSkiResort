@@ -94,6 +94,8 @@ namespace SkiResortMod.Systems
             writer.Write(season);
             writer.PropertyName("over");
             writer.Write(over);
+            writer.PropertyName("card");
+            writer.Write(SeasonReportRules.CardSeason(nowKey, firstMonth, open, close));
             writer.PropertyName("months");
             writer.Write(months);
             writer.PropertyName("net");
@@ -118,6 +120,8 @@ namespace SkiResortMod.Systems
                 writer.Write(SeasonMinutes(m.Storm));
                 writer.PropertyName("offMin");
                 writer.Write(SeasonMinutes(m.Off));
+                writer.PropertyName("rides");
+                writer.Write(m.Rides);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

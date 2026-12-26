@@ -307,7 +307,6 @@ namespace SkiResortMod.Systems
         private SkiDayRules.MonthFlags m_Month;
         private SkiDayCityMonth m_CityThis;
         private SkiDayRules.Knobs m_Knobs;
-        private int m_Price;           // the Options default ticket (lines only)
         private int m_PriceRevision = int.MinValue;   // SkiLiftTicketSystem.PriceRevision at the last snapshot
         private bool m_KnobsKnown;
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
@@ -3698,16 +3697,13 @@ namespace SkiResortMod.Systems
         {
             m_PassesSinceRebuild++;
             SkiDayRules.Knobs knobs = ReadKnobs();
-            // the prices are per area; their revision (SkiLiftTicketSystem.PriceRevision) is the price part of the key. m_Price keeps
-            // the Options default ticket for the lines.
-            int price = m_Ticket.Price;
+            // the prices are per area; their revision (SkiLiftTicketSystem.PriceRevision) is the price part of the key
             int priceRevision = m_Ticket.PriceRevision;
             bool settingsChanged = !m_KnobsKnown || knobs.LocalsPct != m_Knobs.LocalsPct || knobs.TouristsPct != m_Knobs.TouristsPct ||
                                    knobs.ReachKm != m_Knobs.ReachKm || knobs.PowderPct != m_Knobs.PowderPct || priceRevision != m_PriceRevision;
             if (settingsChanged && m_KnobsKnown)
-                SettingsLine(knobs, price);
+                SettingsLine(knobs);
             m_Knobs = knobs;
-            m_Price = price;
             m_PriceRevision = priceRevision;
             m_KnobsKnown = true;
 
@@ -5040,10 +5036,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A settings change (folded: a slider drag writes one line per value otherwise).</summary>
-        private void SettingsLine(SkiDayRules.Knobs k, int price)
+        private void SettingsLine(SkiDayRules.Knobs k)
         {
             m_SettingsLog.Offer($"locals {k.LocalsPct}%, tourists {k.TouristsPct}%, reach {k.ReachKm} km, " +
-                                $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
+                                $"powder pull {k.PowderPct}%, default ticket {m_Ticket.PriceText} (each area's own prices: the ticket system's DUMP)");
         }
 
         /// <summary>The trailing fold summaries (on the pass: silence impossible), or every waiting fold

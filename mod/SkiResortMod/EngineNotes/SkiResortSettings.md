@@ -39,6 +39,13 @@ The Default / Min / Max constants alias those of `SkiDayRules` (one source). tes
 `SkiDayReachKm` uses unit "integer" with "(km)" in the label (Game.UI/Unit.cs:5) because "length" would read meters.
 `SkiDayRules.ClampKnobs` is a second, defensive clamp. Lodge spend constants alias `SkiCatalog.LodgeSpend`.
 
+## Automatic lift ticket (1.2)
+
+`LiftTicketAutomatic` (default on): an area without its own ticket asks `SkiMoneyRules.AutoTicket` of its attraction with everything open.
+It is a switch of its own because 0 in `LiftTicketPrice` means "tickets off". The price row shows only while the switch is off.
+`Mod.MigrateSettings` sets the switch once, while the hidden flag `LiftTicketMigrated` is false: on at a stored price of 100, off at any
+other. An untouched 100 was never in the file, so a 100 set on purpose becomes automatic too.
+
 ## Season pass price (1.0.2)
 
 `SeasonPassPrice` is a money slider: 0..3,000, step 20, default 0 = automatic (`SkiMoneyRules.PassPrice*`). It replaced the

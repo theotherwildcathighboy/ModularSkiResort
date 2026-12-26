@@ -133,13 +133,13 @@ namespace SkiResortMod.Systems
         // Result.
         public int BandsWhenOpen;
         // The area's part of the resort tourism bonus (ResortTourismBonusSystem.AreaView):
-        // BonusPct = size x open share in percent (before the city-wide cap), BonusSizePct = the size term, BonusLiftLines / BonusTierPoints
-        // its inputs, BonusOpenSharePct = the open share 0..100. -1 (and -1f) without a score.
+        // BonusPct = (size + stars) x open share in percent (before the city-wide limits), BonusSizePct = the size term, BonusLiftLines / BonusTierPoints
+        // its inputs, BonusStars = the stars that count now, BonusOpenSharePct = the open share 0..100. -1 (and -1f) without a score.
         // HotelGuests / HotelRented / HotelRooms = the merged buildings counted in this area: the people of the tourist households renting
         // their rooms, the rooms rented, the rooms (LodgingProvider). Their own row, never added into lodge guests. -1 without a merged
         // hotel in the area.
         public float BonusPct, BonusSizePct;
-        public int BonusLiftLines, BonusTierPoints, BonusOpenSharePct;
+        public int BonusLiftLines, BonusTierPoints, BonusStars, BonusOpenSharePct;
         public int HotelGuests, HotelRented, HotelRooms;
         // LodgesOffSeason = the area's lodges the resort closed for the off-season (0 none). SchoolOffSeason = its
         // ski school is closed that way. The hub says "Closed: off-season" for them, not "Deactivated".
@@ -150,6 +150,7 @@ namespace SkiResortMod.Systems
         public int PassesSoldMonth;
         // The area's own prices (SkiLiftTicketSystem.AreaPriceOf), appended in this order.
         // AreaTicket = the area's day ticket (0 = tickets off there), TicketOwn = it is the area's own (else the Options default).
+        // TicketWaits = the automatic ticket starts there with the next season.
         // AreaLesson = what a lesson costs there (0 = no lessons: tickets off or the Options share 0), LessonOwn = the area's own price,
         // LessonDefault = the price without one (demand 1 there).
         // The plan in force this season (Pass*: early price, rise %, sale months, rise months; masks are 12 bits of season months, 0 = the
@@ -158,7 +159,7 @@ namespace SkiResortMod.Systems
         // PassNow = the pass price now (0 = not on sale), PassDemandPct = the pass demand now in percent (value left), ValueLeftPct = the
         // share of the winter (with the player's months, of that season) still ahead, SeasonMonth = the season month now (0..11), SeasonFirstMonth = the calendar month (1..12) of
         // season month 0, WinterStart / WinterEnd = the winter in season positions. -1 on the Not linked row.
-        public int AreaTicket; public bool TicketOwn;
+        public int AreaTicket; public bool TicketOwn, TicketWaits;
         public int AreaLesson, LessonDefault; public bool LessonOwn;
         public int PassEarly, PassRisePct, PassSaleMask, PassRiseMask;
         public int PassNextEarly, PassNextRisePct, PassNextSaleMask, PassNextRiseMask;
@@ -320,6 +321,7 @@ namespace SkiResortMod.Systems
     {
         public bool Known; public int DaysPerYear;
         public int ScaleK, BackcountryPct, TicketPrice;
+        public bool TicketAuto;   // the Options LiftTicketAutomatic: an area without its own ticket does not use TicketPrice
         public bool SnowGating; public float SnowmakingMarginC; public bool SnowVisualsOff;
         public bool TourismOverhaul, RealisticWorkplaces;
         // "" = the game's own trip systems all run. Else the known replacement(s), joined ", ", or "?" (SkiTripSystems.UnknownLabel =
@@ -344,7 +346,7 @@ namespace SkiResortMod.Systems
         public bool Equals(CityStats o)
         {
             return Known == o.Known && DaysPerYear == o.DaysPerYear && ScaleK == o.ScaleK && BackcountryPct == o.BackcountryPct &&
-                   TicketPrice == o.TicketPrice && SnowGating == o.SnowGating && SnowmakingMarginC.Equals(o.SnowmakingMarginC) &&
+                   TicketPrice == o.TicketPrice && TicketAuto == o.TicketAuto && SnowGating == o.SnowGating && SnowmakingMarginC.Equals(o.SnowmakingMarginC) &&
                    SnowVisualsOff == o.SnowVisualsOff && TourismOverhaul == o.TourismOverhaul &&
                    RealisticWorkplaces == o.RealisticWorkplaces && TripPlanner == o.TripPlanner &&
                    TripPlannerBlocksSkiDays == o.TripPlannerBlocksSkiDays &&
@@ -368,6 +370,7 @@ namespace SkiResortMod.Systems
                 h = h * 31 + ScaleK;
                 h = h * 31 + BackcountryPct;
                 h = h * 31 + TicketPrice;
+                h = h * 31 + (TicketAuto ? 1 : 0);
                 h = h * 31 + (SnowGating ? 1 : 0);
                 h = h * 31 + SnowmakingMarginC.GetHashCode();
                 h = h * 31 + (SnowVisualsOff ? 1 : 0);
@@ -3368,12 +3371,13 @@ namespace SkiResortMod.Systems
                     live.BonusSizePct = bonus.SizePct;
                     live.BonusLiftLines = bonus.LiftLines;
                     live.BonusTierPoints = bonus.TierPoints;
+                    live.BonusStars = bonus.Stars;
                     live.BonusOpenSharePct = bonus.OpenSharePct;
                 }
                 else
                 {
                     live.BonusPct = live.BonusSizePct = -1f;
-                    live.BonusLiftLines = live.BonusTierPoints = live.BonusOpenSharePct = -1;
+                    live.BonusLiftLines = live.BonusTierPoints = live.BonusStars = live.BonusOpenSharePct = -1;
                 }
                 HotelRentersOf(sign, out live.HotelGuests, out live.HotelRented, out live.HotelRooms);
                 live.LodgesOffSeason = work.LodgesClosedByResort;
@@ -3645,7 +3649,7 @@ namespace SkiResortMod.Systems
                 // no ski area: the lesson, pre-season and city-income numbers unknown.
                 LessonsThisMonth = -1, LessonsLastMonth = -1, LessonIncomeMonth = -1, PassesPreSeason = -1, PassIncomePreSeason = -1, CityIncomeEst = -1,
                 // no ski area: no tourism bonus part, no resort hotel.
-                BonusPct = -1f, BonusSizePct = -1f, BonusLiftLines = -1, BonusTierPoints = -1, BonusOpenSharePct = -1,
+                BonusPct = -1f, BonusSizePct = -1f, BonusLiftLines = -1, BonusTierPoints = -1, BonusStars = -1, BonusOpenSharePct = -1,
                 HotelGuests = -1, HotelRented = -1, HotelRooms = -1,
                 // no ski area: no prices of its own.
                 AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
@@ -3690,6 +3694,7 @@ namespace SkiResortMod.Systems
         {
             live.AreaTicket = ap.R.Ticket;
             live.TicketOwn = ap.R.OwnTicket != 0;
+            live.TicketWaits = ap.TicketWaits;
             live.AreaLesson = ap.LessonPrice;
             live.LessonDefault = ap.LessonDefault;
             live.LessonOwn = ap.LessonOwn;
@@ -3939,6 +3944,7 @@ namespace SkiResortMod.Systems
                 ScaleK = math.clamp(k, SkiResortScore.MinK, SkiResortScore.MaxK),
                 BackcountryPct = math.clamp(backcountry, 0, 100),
                 TicketPrice = SkiMoneyRules.ClampTicketPrice(ticket),
+                TicketAuto = settings == null || settings.LiftTicketAutomatic,
                 SnowGating = m_SnowLine.IsSnowGatingEnabled(),
                 SnowmakingMarginC = m_SnowLine.GetSnowmakingMarginC(),
                 SnowVisualsOff = m_Injection.GetSnowSummary().SnowVisualsOff,
@@ -4550,6 +4556,7 @@ namespace SkiResortMod.Systems
                 h = MixF(h, r.BonusSizePct);
                 h = Mix(h, (uint)r.BonusLiftLines);
                 h = Mix(h, (uint)r.BonusTierPoints);
+                h = Mix(h, (uint)r.BonusStars);
                 h = Mix(h, (uint)r.BonusOpenSharePct);
                 h = Mix(h, (uint)r.HotelGuests);
                 h = Mix(h, (uint)r.HotelRented);
@@ -4558,7 +4565,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, r.SchoolOffSeason ? 1u : 0u);
                 h = Mix(h, (uint)r.PassesSoldMonth);
                 h = Mix(h, (uint)r.AreaTicket);
-                h = Mix(h, r.TicketOwn ? 1u : 0u);
+                h = Mix(h, (r.TicketOwn ? 1u : 0u) | (r.TicketWaits ? 2u : 0u));
                 h = Mix(h, (uint)r.AreaLesson);
                 h = Mix(h, (uint)r.LessonDefault);
                 h = Mix(h, r.LessonOwn ? 1u : 0u);
@@ -4808,7 +4815,7 @@ namespace SkiResortMod.Systems
                   .Append(ResortsRevision).Append('/').Append(ResortLiveRevision).Append('/').Append(RunsRevision).Append('/')
                   .Append(RunLiveRevision).Append('/').Append(LiftsRevision).Append('/').Append(ProblemsRevision)
                   .Append("; city known ").Append(c.Known).Append(", days/year ").Append(c.DaysPerYear).Append(", K ").Append(c.ScaleK)
-                  .Append(", backcountry ").Append(c.BackcountryPct).Append(" %, ticket ").Append(c.TicketPrice)
+                  .Append(", backcountry ").Append(c.BackcountryPct).Append(" %, default ticket ").Append(c.TicketAuto ? "automatic" : c.TicketPrice.ToString())
                   .Append(", gating ").Append(c.SnowGating ? "on" : "off").Append(", margin ").Append(F(c.SnowmakingMarginC, "F0"))
                   .Append(" C, snow visuals ").Append(c.SnowVisualsOff ? "off" : "on").Append(", Tourism Overhaul ").Append(c.TourismOverhaul)
                   .Append(", Realistic Workplaces ").Append(c.RealisticWorkplaces)
@@ -5001,7 +5008,7 @@ namespace SkiResortMod.Systems
               .Append("; passes this season ").Append(l.PassesSoldSeason).Append(" +").Append(l.PassIncomeSeason)
               .Append(", pass-holder guests this month ").Append(l.PassHoldersThisMonth).Append(" / last ").Append(l.PassHoldersLastMonth)
               .Append(", passes sold this month ").Append(l.PassesSoldMonth)
-              .Append(", ticket ").Append(l.AreaTicket).Append(l.TicketOwn ? " own" : " default")
+              .Append(", ticket ").Append(l.AreaTicket).Append(l.TicketOwn ? " own" : l.TicketWaits ? " default, automatic from the next season on" : " default")
               .Append(", lesson ").Append(l.AreaLesson).Append(l.LessonOwn ? " own" : " default")
               .Append(", pass plan early ").Append(l.PassEarly).Append(" +").Append(l.PassRisePct).Append(" % sale 0x").Append(l.PassSaleMask.ToString("X3"))
               .Append(" rise 0x").Append(l.PassRiseMask.ToString("X3")).Append(l.PlanLocked ? " locked" : "").Append(l.PlanOnDefault ? " default" : " own")
