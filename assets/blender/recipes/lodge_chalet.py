@@ -305,6 +305,9 @@ def _roof_b(K):
     """Mass B's gable (ridge along Y at x 7.5, 27 deg, plate 6.60): the kit gable_roof
     pieces with the -X eave overhang only north of Mass A's L2 (y >= -6.5)."""
     t, ov, ro, ext = T27, EAVE_OVER, RAKE_OVER, 0.35        # ext = cs2_bldg.RIDGE_EXT
+    sheet = K.RAKE["miter"]         # a bent sheet on slabs cut at the ridge, as on the other roofs of this lodge
+    if sheet:
+        ext = K.RIDGE_GAP
     a_lo, a_hi, a_cut = B_Y0 - ro, B_Y1 + ro, A2_Y1
     r_z = B_RIDGE_Z + ext * t
     tip_w = (B_X0 - ov, L1_TOP - t * ov)                     # (0.80, 5.99)
@@ -312,11 +315,13 @@ def _roof_b(K):
     P = []
     gl = (B_Y0, B_Y1)       # cull kit v2 only (T273): the B0 / B1 gable walls' outer planes, rake undersides -> soffit_
     P += K.roof_slab("BAn", "Y", a_cut, a_hi, tip_w[0], tip_w[1], B_RIDGE_X + ext, r_z,
-                     ROOF_T, wall_line=B_X0, mat="slate", gable_lines=gl)
+                     ROOF_T, wall_line=B_X0, mat="slate", gable_lines=gl,
+                     ridge_x=B_RIDGE_X + ext if sheet else None)
     P += K.roof_slab("BAs", "Y", a_lo, a_cut, B_X0, L1_TOP, B_RIDGE_X + ext, r_z, ROOF_T,
-                     wall_line=None, mat="slate", gable_lines=gl)
+                     wall_line=None, mat="slate", gable_lines=gl, ridge_x=B_RIDGE_X + ext if sheet else None)
     P += K.roof_slab("BB", "Y", a_lo, a_hi, tip_e[0], tip_e[1], B_RIDGE_X - ext, r_z, ROOF_T,
-                     wall_line=B_X1, mat="slate", gable_lines=gl)
+                     wall_line=B_X1, mat="slate", gable_lines=gl,
+                     ridge_x=B_RIDGE_X - ext if sheet else None)
     for nm, a, (ex, ez) in (("BAs0", a_lo - 0.06, (B_X0, L1_TOP)), ("BAn1", a_hi + 0.06, tip_w),
                             ("BB0", a_lo - 0.06, tip_e), ("BB1", a_hi + 0.06, tip_e)):
         P += K.roof_slab(nm, "Y", a - 0.06, a + 0.06, ex, ez - 0.05, B_RIDGE_X, B_RIDGE_Z - 0.02,
@@ -333,7 +338,10 @@ def _roof_b(K):
     zb = cross - 0.03
     zt = max(zb + 0.14, tip + 0.02)
     hw = max(0.225, ext + 0.05)
-    P += K.box_part("ridge_B", (B_RIDGE_X - hw, a_lo, zb), (B_RIDGE_X + hw, a_hi, zt), "galv")
+    if sheet:
+        P += K.ridge_flashing("B", "Y", B_RIDGE_X, B_RIDGE_Z, t, t, ROOF_T, a_lo, a_hi)
+    else:
+        P += K.box_part("ridge_B", (B_RIDGE_X - hw, a_lo, zb), (B_RIDGE_X + hw, a_hi, zt), "galv")
     # shake gable triangles facing -Y / +Y
     P += K.prism_gable("B0", "Y", B_Y0, B_Y0 + 0.3, B_X0, B_X1, L1_TOP, B_RIDGE_Z - 0.02,
                        ridge_at=B_RIDGE_X, mat="timber_shake")

@@ -9,6 +9,8 @@ Previews only: reads the game's imported data, writes PNG files under --out, cha
 jobs.json is a list of {"key", "mesh": name or list | "vanilla": name | "built": folder of a new build ("mesh" then names the
 shipped mesh whose colors it takes; "shipped_maps": true = its textures too),
 "mate": folder of a second new build that stands turned by half a turn, "mate_y" meters along Y from the first,
+"props": [{"mesh": [shipped names], "at": [x, y, z], "turn": degrees}] more shipped meshes in the picture (a cabin in its station),
+"signs": folders of the sign sets built with it (boards and names; they are their own mesh in the game),
 "shots": [...], "light": "day" | "dusk" | "snow",
 "ground": "snow" | "grass", "sun": compass turn of the sun (135 lights the -Y side, 315 the +Y side), "slot1": [r, g, b] a trial color for recolor slot 1, in the values of the prefab}.
 A shot is [name, [dx, dy, dz], distance m, aim, width px, height px, tilt]. The picture shows what a 1080 px high game frame with
@@ -513,10 +515,17 @@ def main():
                     for o in mate:
                         o.data.transform(mathutils.Matrix.Translation((0, j["mate_y"], 0)) @ mathutils.Matrix.Rotation(math.pi, 4, "Z"))
                     objs += mate
+                for folder in j.get("signs", ()):
+                    objs += built_objects(folder, src.tint(j["mesh"]), 10.0)
                 for old in olds:
                     bpy.data.objects.remove(old)
             for name in ([] if "vanilla" in j or "built" in j else [j["mesh"]] if isinstance(j["mesh"], str) else j["mesh"]):
                 objs += src.load(name)
+            for q in j.get("props", ()):
+                more = [o for name in q["mesh"] for o in src.load(name)]
+                for o in more:
+                    o.data.transform(mathutils.Matrix.Translation(q["at"]) @ mathutils.Matrix.Rotation(math.radians(q.get("turn", 0)), 4, "Z"))
+                objs += more
         except (KeyError, FileNotFoundError, AssertionError, RuntimeError) as e:
             print(f"[view] SKIP {j['key']}: {e!r}")
             continue

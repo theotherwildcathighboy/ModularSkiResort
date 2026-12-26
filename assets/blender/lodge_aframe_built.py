@@ -123,6 +123,17 @@ def _roof_windows(c, spec):
     return P
 
 
+TAIL_Y = [-20.8 + i * 2.6 for i in range(17)]
+
+
+def _tails(tag, axis, at, wall, sgn, eave_z, pitch, over):
+    """Rafter tails under the eave: they follow the slope and end 0.10 m behind the fascia."""
+    g = K._Geo()
+    for a in at:
+        K.sloped_tail(g, axis, a, wall + sgn * over, eave_z, wall - sgn * 0.05, pitch)
+    return [(g.finish(f"tail_{tag}"), "timber_heavy")]
+
+
 def _roof_metal(c):
     """Ice belt along the eaves and pans in the valleys, one tone under the roof."""
     from mathutils import Vector
@@ -317,7 +328,7 @@ def rework(parts, c, opts):
         g = _group(n)
         if g.startswith("porch") and n.startswith(("roof_", "ridge_", "gable_", "rake_", "soffit_")):
             return True
-        return n.startswith(("trail_F", "trail_S", "trail_N", "trail_landing", "col_decklanding", "rwin_", "win_rw", "snowguard_W", "fascia_park", "gutter_W", "tail_W", "gable_mainS", "gable_mainN")) \
+        return n.startswith(("trail_F", "trail_S", "trail_N", "trail_landing", "col_decklanding", "rwin_", "win_rw", "snowguard_W", "fascia_park", "gutter_W", "tail_", "gable_mainS", "gable_mainN")) \
             or g.startswith("ParkC") or "_ParkC" in n
     parts = _drop(parts, gone)
     ez, over = c["EAVE_Z"], c["OVER"]
@@ -330,9 +341,10 @@ def rework(parts, c, opts):
     for tag, a, b in (("S", -22.05, -hw), ("N", hw, 22.05)):
         P += K.box_part(f"fascia_park{tag}", (fx - 0.06, a, ez - 0.27), (fx + 0.06, b, ez + 0.15), "trim")
         P += K.gutter(f"W{tag}", (c["S2_X0"] - over - 0.25, max(a, -22.0)), (c["S2_X0"] - over - 0.25, min(b, 22.0)), ez - 0.10)
-        ys = [(-20.8 + i * 2.6) for i in range(17)]
-        P += K.boxes_part(f"tail_W{tag}", [((c["S2_X0"] - 0.86, y - 0.06, ez + 0.42), (c["S2_X0"] - 0.24, y + 0.06, ez + 0.58))
-                                           for y in ys if a + 0.3 < y < b - 0.3], "timber_heavy")
+        P += _tails(f"W{tag}", "Y", [y for y in TAIL_Y if a + 0.3 < y < b - 0.3], c["S2_X0"], -1, ez, c["MAIN_PITCH"], over)
+    P += _tails("E", "Y", TAIL_Y, c["S2_X1"], 1, ez, c["MAIN_PITCH"], over)
+    for tag, y, sgn in (("PS", c["PROW_Y0"], -1), ("PN", c["PROW_Y1"], 1)):
+        P += _tails(tag, "X", [5.8 + i * 1.5 for i in range(4)], y, sgn, ez, c["PROW_PITCH"], 1.0)
     P += K.snow_guard("W", spec, "-X", spans=((-22.0, -hw - 0.1), (hw + 0.1, 22.0)))
     P += _hall(c) + _porch(c) + _roof_windows(c, spec) + _roof_metal(c) + _stone_story(c) + _gable_ends(c) + _prow(c)
     P += _deck_braces(c) + _railing(c)

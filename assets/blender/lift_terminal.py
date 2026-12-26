@@ -3787,6 +3787,8 @@ def build_station_m(kind):
     if TEXPASS_M and IDENTITY_M == "built":
         import lift_terminal_built as BT
         parts = BT.rebuild(sys.modules[__name__], parts, kind)
+        if kind != "drive":
+            BT.close_wheel(sys.modules[__name__], parts)
     names = [o.name for o, _ in parts]
     bad = sorted(n for n in names if "." in n)
     if bad or len(set(names)) != len(names):
@@ -6561,6 +6563,7 @@ def main_m(args):
             t1 = int(round(LOD1_RATIO_M * n0)) - rope_tris
         else:
             fx, t1 = S.lod_fixed(), int(round(LOD1_RATIO_M * n0))
+        cs2_asset.lod_close.reset(IDENTITY_M == "built", panes=(win,), protect=M_ENGINE_BASE[kind])
         lods = cs2_asset.make_lod_chain(t, name, targets=(t1, LOD2_TARGET_M[kind]),
                                         delete_prefixes=(lod1_drop_m(table), lod2_drop_m(table)),
                                         shade_angle=M_SHADE, fixed=fx)   # T62 round 2: WHEEL_LOD

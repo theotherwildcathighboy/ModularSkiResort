@@ -27,7 +27,7 @@ BATH = WinSpec(0.9, 1.35, 1.2, lights=1)
 
 LOD0_CAP = 35200
 LOD1_GONE = ("chimhat_",)
-LOD2_GONE = ("chimhat_", "trim_floor", "fascia_pent", "soffit_pent")
+LOD2_GONE = ("chimhat_", "trim_floor", "fascia_pent", "soffit_pent", "poolcope_", "poolcap_", "poolwall_")
 
 
 def _at(L, name, side, plane, s, win, floor):
@@ -169,6 +169,8 @@ def _tower(L):
 
 
 _PARTS = []
+BANNER_FOOT = 1.45
+LOD2_TRIS = 780                     # the merged far panes (far_panes.py) pay for a body that keeps its chimneys
 
 
 def _bounds_of(L, name):
@@ -186,11 +188,29 @@ def _hats(L):
     return P
 
 
+def _collar(L):
+    """A cone at the foot of the tower's spire: it covers the tips of the four hip flashings."""
+    lo, hi = _bounds_of(L, "tower_ctfin")
+    x, y = 0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])
+    return K._single("tower_ctcollar", lambda g: g.cyl((x, y, lo[2] - 0.10), (x, y, lo[2] + 0.34), 0.34, 8, r1=0.10, cap0=False, cap1=False),
+                     "metal_roof")
+
+
+def _lift_banners(L):
+    """The banners at the hall's piers end above the stone ledge that runs into them."""
+    for o, _ in _PARTS:
+        if o.name.startswith("banner_h"):
+            for v in o.data.vertices:
+                if v.co.z < 1.0:
+                    v.co.z = BANNER_FOOT
+
+
 def finish(L, parts, recipe, opts):
     """Floor board, tower and chimneys. The recipe fields that follow go to opts["recipe_replace"]."""
     _PARTS[:] = parts
-    parts = parts + _floor_board(L) + _hats(L) + (_tower(L) if opts.get("tower", True) else [])
-    opts["recipe_replace"] = {"budget": dataclasses.replace(recipe.budget, lod0_cap=LOD0_CAP),
+    _lift_banners(L)
+    parts = parts + _floor_board(L) + _hats(L) + _collar(L) + (_tower(L) if opts.get("tower", True) else [])
+    opts["recipe_replace"] = {"budget": dataclasses.replace(recipe.budget, lod0_cap=LOD0_CAP, lod2=LOD2_TRIS),
                               "lod1_extra": tuple(recipe.lod1_extra) + LOD1_GONE, "lod2_extra": tuple(recipe.lod2_extra) + LOD2_GONE}
     _PARTS.clear()
     return parts

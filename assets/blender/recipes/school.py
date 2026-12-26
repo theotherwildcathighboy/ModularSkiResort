@@ -1133,6 +1133,7 @@ def build(recipe, opts):
         replaced["lod1_extra"] = tuple(replaced.get("lod1_extra", recipe.lod1_extra)) + SB.LOD1_GONE
         replaced["budget"] = SB.budget(recipe.budget)
         replaced["lod2_extra"] = tuple(replaced.get("lod2_extra", recipe.lod2_extra)) + SB.LOD1_GONE
+        replaced["texpass"] = {**recipe.texpass, "drip_skip": SB.DRIP_SKIP}
     if opts.get("texpass", "off") != "off":     # T278: the v1 emblem on the tower field + the flags (v1_labels)
         opts.setdefault("recipe_replace", {})["labels"] = v1_labels()
     return P

@@ -2019,6 +2019,7 @@ def run(recipe, args):
         if recipe.key not in LOOK_RECIPES:
             raise RuntimeError(f"{recipe.key}: --look {args.look} is made for {', '.join(LOOK_RECIPES)}")
         opts["look"] = args.look                       # absent on a shipped build
+    K._Geo.WINDING = K.RAKE["miter"] = "look" in opts
     clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
     if clock_hands.bones_on():
         opts["clock_hands"] = "bones"                  # absent on a shipped build
@@ -2193,6 +2194,7 @@ def run(recipe, args):
     # 12 cull (after the rooms so panes are not occluders). T85: the backing plates sit out of the mesh during the cull (a
     # surface plate 1-3 cm in front of a wall would hide that wall, and LOD2 drops the plates)
     pobj = _lift_plates(obj, table) if glass == "gls" else None
+    K.lod_close.reset(getattr(args, "look", None) == "built", panes=(win,))
     with K.cull_kit(cull_v):
         cull = K.cull_hidden(obj, protect=tuple(recipe.ground_prefixes) + K.LABEL_PREFIXES
                              + (K.KIT2_RECESSED if wk else ()) + (door2["protect"] if door2 else ()),
@@ -2428,6 +2430,13 @@ def run(recipe, args):
             if (subsfx == "Gls" and args.far_glass == "lod1") or (subsfx == "Win" and far_win == "lod1"):
                 far_lods = (1,)
             try:
+                if getattr(args, "look", "off") == "built" and subsfx == "Win" and 2 in far_lods:
+                    import far_panes
+                    last = far_panes.merged(win_far, _merge_rects)
+                    cs2_submesh.export_submeshes(last, name, subsfx, asset_dir, lods=(2,))
+                    result["tris_win2"] = cs2_asset.tri_count(last)
+                    bpy.data.objects.remove(last, do_unlink=True)
+                    far_lods = (1,)
                 cs2_submesh.export_submeshes(win_far, name, subsfx, asset_dir, lods=far_lods)
             finally:
                 win.name = keep
@@ -2438,6 +2447,8 @@ def run(recipe, args):
     lods = []
     if args.lods:
         src = far if tiled else obj
+        dark = (win_far if win_far is not None else win) if subsfx == "Win" else None
+        K.lod_close.reset(getattr(args, "look", None) == "built", panes=(dark,))
         (t1, t2), plan = plan_lod_targets(src, table, recipe, plates=glass == "gls")
         d1, d2 = delete_lists(recipe, table, plates=glass == "gls")
         lods, infos = K.lod_chain(src, name, (t1, t2), (d1, d2), recipe.ground_prefixes)

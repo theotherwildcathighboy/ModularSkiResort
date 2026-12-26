@@ -13,6 +13,8 @@ Frame: the authoring frame of recipes/operations.py (yard at +X, Z up).
 import dataclasses
 import math
 
+from mathutils import Vector
+
 import cs2_bldg as K
 from cs2_bldg import WallRef, WinSpec
 
@@ -24,7 +26,7 @@ VENT_Y = (-1.9, 1.9)                                                    # ridge 
 LOD0_CAP = 3050
 GROUND = ("wall_pump", "block_main")
 LOD1_GONE = ("main_wheel", "main_bolt", "flange_main")
-LOD2_GONE = ("main_", "ridgevent_")
+LOD2_GONE = ("main_", "flange_main", "ridgevent_")
 
 
 def front(L, wall):
@@ -46,9 +48,24 @@ def main_pipe(L, C):
     x, z, r, y0 = MAIN_X, MAIN_Z, MAIN_R, L.PY[0]
     y1 = y0 - MAIN_OUT
     d, seg = 0.24, 12
-    P = C.cyl_part("main_wall", (x, y0, z), (x, y1 + d, z), r, "trim", segs=seg, cap0=False, cap1=False)
-    P += C.cyl_part("main_bend", (x, y1 + d, z), (x, y1, z - d), r, "trim", segs=seg, cap0=False, cap1=False)
-    P += C.cyl_part("main_drop", (x, y1, z - d), (x, y1, 0.40), r, "trim", segs=seg, cap0=False, cap1=False)
+    # one pipe in three runs: neighbors share the ring on the miter plane, so the bend stays closed
+    m = 1.0 / math.cos(math.radians(22.5))
+    up = [(0.0, 1.0), (-m * math.sin(math.radians(22.5)), m * math.cos(math.radians(22.5))),
+          (-m * math.sin(math.radians(67.5)), m * math.cos(math.radians(67.5))), (-1.0, 0.0)]
+    at = [(y0, z), (y1 + d, z), (y1, z - d), (y1, 0.40)]
+
+    def ring(i, k):
+        a = 2.0 * math.pi * k / seg
+        return Vector((x + r * math.cos(a), at[i][0] + r * math.sin(a) * up[i][0], at[i][1] + r * math.sin(a) * up[i][1]))
+
+    P = []
+    for i, tag in enumerate(("wall", "bend", "drop")):
+        def run(g, i=i):
+            mid = Vector((x, 0.5 * (at[i][0] + at[i + 1][0]), 0.5 * (at[i][1] + at[i + 1][1])))
+            for k in range(seg):
+                q = [ring(i, k), ring(i, k + 1), ring(i + 1, k + 1), ring(i + 1, k)]
+                g.poly(q, sum(q, Vector()) / 4.0 - mid)
+        P += K._single(f"main_{tag}", run, "trim")
     P += C.cyl_part("flange_mainw", (x, y0, z), (x, y0 - 0.06, z), r + 0.11, "galv", segs=seg, cap0=False)
     for k, zf in enumerate((1.02, 0.56)):
         P += C.cyl_part(f"flange_main{k}", (x, y1, zf - 0.035), (x, y1, zf + 0.035), r + 0.10, "galv", segs=seg)
@@ -75,6 +92,13 @@ def ridge_vent(L):
                 g.poly([(x + sg * 0.09, a, za - 0.13), (x + sg * 0.09, b, za - 0.13), (x + sg * 0.01, b, za), (x + sg * 0.01, a, za)],
                        (sg, 0.0, 0.8))
     P += K._single("ridgevent_slats", slats, "galv")
+
+    def gables(g):                       # closes the ends between the box and its little roof
+        rise = t * (w + 0.22) - 0.03
+        for y, n in ((a, -1.0), (b, 1.0)):
+            g.poly([(xc - w, y, z1), (xc + w, y, z1), (xc + w, y, z1 - 0.03 + t * 0.22), (xc, y, z1 + rise), (xc - w, y, z1 - 0.03 + t * 0.22)],
+                   (0.0, n, 0.0))
+    P += K._single("ridgevent_gables", gables, "ski_black")
     for sg, tag in ((-1.0, "a"), (1.0, "b")):
         P += K.roof_slab(f"vent{tag}", "Y", a - 0.14 + 0.004 * (sg > 0), b + 0.14 - 0.004 * (sg > 0), xc + sg * (w + 0.22), z1 - 0.03, xc, z1 - 0.03 + t * (w + 0.22),
                          thick=0.07, mat="metal_roof", prefix="ridgevent_")

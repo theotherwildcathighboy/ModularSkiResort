@@ -95,6 +95,11 @@ _DENSITY = {
 _done = False
 
 
+def close_wheel(L, parts):
+    """The top station's bullwheel gets the inner wall of its rim, as the base has it."""
+    L.sv_rim_band_m(parts)
+
+
 def install(L):
     """Extend the tables of lift_terminal once per process (the builder and every contract read them)."""
     global _done
@@ -108,6 +113,7 @@ def install(L):
     L.M_LOD1_DELETE = L.M_LOD1_DELETE + _LOD1_GONE
     L.M_LOD2_DELETE = tuple(p for p in L.M_LOD2_DELETE if p != "houseroof") + _LOD1_GONE + _LOD2_GONE
     L.M_BEVEL_EXCLUDE = L.M_BEVEL_EXCLUDE + ("house", "hutroof", "hutcorner", "hutsill")
+    L.M_BEVEL_EXCLUDE += ("crest", "rampup", "rampdown")        # rounded edges leave a slot where two slabs meet
     L.TP1_DENSITY = {**L.TP1_DENSITY, **_DENSITY}
     L.TP1_RIG_LOD0_CAP = {**L.TP1_RIG_LOD0_CAP, "drive": LOD0_CAP, "return": TOP_CAP}
     L.TP1_ROLES = {**L.TP1_ROLES, "hutdoor": "paint_metal", "sheet": "galv", "zinc": "galv",
@@ -290,11 +296,14 @@ def _house(L, B):
             x = ox0 + 0.33 + k * (ox1 - ox0 - 0.66) / 9.0
             out.append((_seam(L, f"roofseam_{tag}{k}", (x, s * 0.06, _gable(0.06) + t - 0.004), (x, s * oy, _gable(oy) + t - 0.004),
                               up=(0.0, s * math.sin(a), math.cos(a))), "sheet"))
-        for ex, e in ((ox0, -1.0), (ox1, 1.0)):
-            x = ex + e * 0.02
-            z = lambda y: _gable(y) + t / 2.0 - 0.03
-            out.append((_beam(L, f"rakeboard_{tag}{'f' if e < 0 else 'b'}", (x, 0.0, z(0.0)), (x, s * (oy + 0.02), z(oy + 0.02)),
-                              0.045, 0.21), "paint1"))
+    # rake boards: one chevron at each end, so no notch opens at the peak
+    h, ye = 0.105 / math.cos(a), oy + 0.02
+    z = lambda y: _gable(y) + t / 2.0 - 0.03
+    for ex, e in ((ox0, -1.0), (ox1, 1.0)):
+        x = ex + e * 0.02
+        out.append((_prism(L, f"rakeboard_{'f' if e < 0 else 'b'}", [
+            (-ye, z(ye) - h), (0.0, z(0.0) - h), (ye, z(ye) - h), (ye, z(ye) + h), (0.0, z(0.0) + h), (-ye, z(ye) + h)],
+            x - 0.0225, x + 0.0225), "paint1"))
     out.append((_seam(L, "ridgecap", (ox0, 0.0, _gable(0.0) + t - 0.035), (ox1, 0.0, _gable(0.0) + t - 0.035), w=0.36, h=0.085),
                 "paint1"))
     # ridge vent

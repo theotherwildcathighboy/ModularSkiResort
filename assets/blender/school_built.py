@@ -21,6 +21,7 @@ HALL = ((2.1, 1.9), (5.9, 1.9), (9.75, 1.9))             # (y, width) of the tal
 SMALL_UP = (-6.0, -2.2, 13.2)
 AWNING = (-0.45, 3.05)                                   # y0, y1
 LOD1_GONE = ("awning_",)
+DRIP_SKIP = ("sill_twf",)                                # its strip ran over the rim of the tower sign
 
 
 def budget(b):

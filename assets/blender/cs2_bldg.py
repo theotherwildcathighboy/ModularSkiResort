@@ -121,6 +121,7 @@ import cs2_kit       # noqa: E402
 import cs2_submesh   # noqa: E402
 import cs2_uv        # noqa: E402
 import cs2_validate  # noqa: E402
+import lod_close     # noqa: E402
 
 
 # ======================================================================================
@@ -456,6 +457,8 @@ class _Geo:
             for k in range(1, segs - 1):
                 self.face([ring1[0], ring1[k], ring1[k + 1]], ax)
 
+    WINDING = False     # True: prism sides face out by the outline's winding, which also holds on a concave outline
+
     def prism(self, base_pts, extrude, caps=(True, True), outward_hint=None):
         """Extrude a planar polygon (world points) by vector `extrude`. Side quads face away from the polygon centroid, caps
         along -/+ extrude."""
@@ -466,10 +469,12 @@ class _Geo:
         vt = [self.v(p) for p in T]
         cen = sum(B, Vector()) / len(B)
         n = len(B)
+        turn = sum((B[k].cross(B[(k + 1) % n]) for k in range(n)), Vector())
         for k in range(n):
             k1 = (k + 1) % n
             mid = (B[k] + B[k1]) * 0.5
-            self.face([vb[k], vb[k1], vt[k1], vt[k]], mid - cen)
+            out = (B[k1] - B[k]).cross(turn) if self.WINDING else mid - cen
+            self.face([vb[k], vb[k1], vt[k1], vt[k]], out)
         if caps[0]:
             self.face(list(vb), -E)
         if caps[1]:
@@ -897,6 +902,9 @@ def _slab_split_v2(g, P, st, inside, Et, Eb, Rt, Rb, W, up3, dd3, aout):
     return soff
 
 
+RAKE = {"miter": False}     # True: two rake boards meet on the ridge plane. False: square ends, an open notch at the peak
+
+
 def roof_slab(name, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick=0.24, wall_line=None,
               mat="slate", prefix="roof_", ridge_x=None, gable_lines=None):
     """`roof_<name>` slab from the eave line (e_edge, e_z) to the ridge line (r_edge, r_z), spanning a0..a1 along `axis` (the
@@ -905,6 +913,8 @@ def roof_slab(name, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick=0.24, wall_lin
     ridge cut, None = unchanged). `gable_lines` (cull kit v2 only): the gable walls' outer planes along the axis; the rake
     overhang undersides past them join `soffit_<name>` (see _slab_geo)."""
     g = _Geo()
+    if RAKE["miter"] and prefix == "rake_" and ridge_x is None:
+        ridge_x = r_edge + math.copysign(RIDGE_GAP, r_edge - e_edge)
     res = _slab_geo(g, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick, wall_line, ridge_x=ridge_x,
                     gable_lines=gable_lines)
     parts = [(g.finish(f"{prefix}{name}"), mat)]
@@ -915,6 +925,14 @@ def roof_slab(name, axis, a0, a1, e_edge, e_z, r_edge, r_z, thick=0.24, wall_lin
         pts, out = res
         parts += _single(f"soffit_{name}", lambda gg: gg.poly(pts, out), "timber_lap")
     return parts
+
+
+def sloped_tail(g, axis, a, tip, tip_z, inner, pitch, thick=0.24):
+    """One rafter tail under an eave: it follows the slope from 0.10 m behind the slab end (tip, tip_z) to `inner`."""
+    s = math.copysign(1.0, inner - tip)
+    drop = (0.5 * thick + 0.08) * math.sqrt(1.0 + pitch * pitch) + 0.004       # half the slab + half the tail
+    _slab_geo(g, axis, a - 0.06, a + 0.06, tip + s * 0.10, tip_z + pitch * 0.10 - drop,
+              inner, tip_z + pitch * abs(inner - tip) - drop, 0.16)
 
 
 def _ridge_cap_parts(name, spec, g, w, h, a_lo, a_hi, mat="galv"):
@@ -1386,7 +1404,9 @@ def gable_roof(name, spec, fascia=0.42, rake=0.40, ridge_cap=(0.45, 0.14), tails
             for k in range(n_t):
                 a = g["a0"] + (g["a1"] - g["a0"]) * k / (n_t - 1)
                 ec = wl - sgn * 0.31
-                if g["ax"] == "Y":
+                if RAKE["miter"]:
+                    sloped_tail(gg, g["ax"], a, et, zt, wl + sgn * 0.05, t, spec.thick)
+                elif g["ax"] == "Y":
                     gg.aabb((ec - 0.31, a - 0.06, tz - 0.08), (ec + 0.31, a + 0.06, tz + 0.08))
                 else:
                     gg.aabb((a - 0.06, ec - 0.31, tz - 0.08), (a + 0.06, ec + 0.31, tz + 0.08))
@@ -6029,6 +6049,7 @@ def cull_hidden(obj, protect=(), rays=24, samples=9, contact_m=0.02, horizon_z=N
     if starved:
         raise RuntimeError(f"cull_hidden: parts below {min_keep:.0%} of their faces (add them "
                            f"to recipe.cull_ok if attic-only): {starved[:12]}")
+    kill_idx = lod_close.uncull(obj, kill_idx)
     if kill_idx:
         bm2 = bmesh.new()
         bm2.from_mesh(me)
@@ -6305,7 +6326,7 @@ def _faces_of(bm, layer, table, prefixes):
 
 
 def lod_level(obj, table, name, target, delete_prefixes, protect_prefixes=(), planar_deg=1.0,
-              min_tris=60, shade_angle=66.0):
+              min_tris=60, shade_angle=66.0, level=1):
     """
     One LOD level from the finished `obj`: copy -> delete faces of `delete_prefixes` ->
     split the ground (protect) faces off -> planar dissolve (planar_deg, delimit UV + SHARP)
@@ -6320,11 +6341,15 @@ def lod_level(obj, table, name, target, delete_prefixes, protect_prefixes=(), pl
     lod.name = name
     lod.data.name = name
     bpy.context.scene.collection.objects.link(lod)
+    closed = 0
+    if lod_close.ON:
+        closed = lod_close.prune(lod, table, delete_prefixes, target, level, protect_prefixes)
+        delete_prefixes = ()
     bm = bmesh.new()
     bm.from_mesh(lod.data)
     layer = bm.faces.layers.int.get("part")
     dead = _faces_of(bm, layer, table, delete_prefixes) if delete_prefixes else []
-    n_del = len(dead)
+    n_del = len(dead) + closed
     if dead:
         bmesh.ops.delete(bm, geom=dead, context="FACES")
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
@@ -6428,11 +6453,11 @@ def plan_lod_targets(obj, table, recipe, delete_lists=None, protect_prefixes=Non
     targets, rep = [], {}
     for level, (cap_t, dl) in enumerate(((min(b.lod1, int(round(0.45 * n0))), d1),
                                          (b.lod2, d2)), start=1):
-        probe, info = lod_level(obj, table, f"{obj.name}Plan{level}", 10 ** 9, dl, prot)
+        probe, info = lod_level(obj, table, f"{obj.name}Plan{level}", 10 ** 9, dl, prot, level=level)
         achievable = info["tris"]
         _remove_obj(probe)
         t = min(cap_t, achievable)
-        lod, info2 = lod_level(obj, table, f"{obj.name}Plan{level}b", t, dl, prot)
+        lod, info2 = lod_level(obj, table, f"{obj.name}Plan{level}b", t, dl, prot, level=level)
         got = info2["tris"]
         _remove_obj(lod)
         note = "ok"
@@ -6452,7 +6477,7 @@ def lod_chain(obj, name, targets, delete_lists, protect_prefixes=(), tol=0.25):
     lods, infos = [], []
     for level, (t, dl) in enumerate(zip(targets, delete_lists), start=1):
         lod, info = lod_level(obj, json.loads(obj.data[cs2_asset.PART_TABLE_PROP]),
-                              f"{name}_LOD{level}", t, dl, protect_prefixes)
+                              f"{name}_LOD{level}", t, dl, protect_prefixes, level=level)
         if abs(info["tris"] - t) > tol * max(t, 1):
             raise RuntimeError(f"{lod.name}: {info['tris']} tris vs target {t} (+-{tol:.0%})")
         print(f"[lod] {lod.name}: {info}")

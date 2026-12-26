@@ -18,7 +18,7 @@ import look_parts
 from cs2_bldg import WallRef, WinSpec
 
 LOD1_GONE = ("purlin_",)
-LOD2_GONE = ("truss_ugab",)
+LOD2_GONE = ("truss_ugab", "pier_plinth")
 
 #: released windows that go. The porch, the balcony and the doors keep their parts
 KIT = K.KIT2_PARTS + ("win_", "cmull_", "ctran_")

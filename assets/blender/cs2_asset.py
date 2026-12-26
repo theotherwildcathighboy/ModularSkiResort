@@ -32,6 +32,8 @@ import os
 
 import numpy as np
 
+import lod_close
+
 
 # --------------------------------------------------------------------------------------
 # Orientation
@@ -1110,7 +1112,10 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
         lod.name = f"{name}_LOD{level}"
         lod.data.name = lod.name
         bpy.context.collection.objects.link(lod)
-        removed = _delete_tagged_faces(lod, table, tuple(prefixes))
+        if lod_close.ON:
+            removed = lod_close.prune(lod, table, prefixes, target, level, fixed_ids=fixed_ids)
+        else:
+            removed = _delete_tagged_faces(lod, table, tuple(prefixes))
         fixed_obj, fixed_tris = None, 0
         if fixed is not None:
             n_fixed, fixed_tris = fixed.apply(lod, table, level)
@@ -1122,6 +1127,8 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
                 _keep_tagged_ids(fixed_obj, fixed_ids, keep=True)
                 _keep_tagged_ids(lod, fixed_ids, keep=False)
         before = tri_count(lod)
+        if lod_close.ON:
+            target = min(target, before)
         ratio = min(1.0, max(min_tris, target) / max(before, 1))
         bpy.ops.object.select_all(action="DESELECT")
         lod.select_set(True)
