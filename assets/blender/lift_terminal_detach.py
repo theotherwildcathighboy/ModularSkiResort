@@ -641,6 +641,7 @@ GD_LOD0_TARGET = {"base": 12000, "top": 9000}  # ROUND-SPEC section 4 budgets (c
 # tops (+12) and the pane backs (+152, overnight call 2026-11-21) put the top at about 9,240; the gate3 closures (pin
 # ends, rope socket, downspout outlets, about +50) at about 9,290. Its budget under the pass is 9,400 (+4.4 % over the
 # shipped 9,000, the small-overage rule; the 10,000 cap is untouched). Flag off: 9,000 as shipped
+GD_TOP_CAP = 10000
 GD_LOD0_TARGET_PASS = {"base": 12000, "top": 9400}
 GD_EAVE = 1.20                 # deep eaves: roof edge 1.20 m past the long walls' outer faces
 GD_ROOF_RISE = 0.95            # shallow segmental standing-seam roof: crown = eave + 0.95 (0 -> 14.5 deg)
@@ -1010,7 +1011,7 @@ def params_for(kind, gondola, carrier):
         x_wheel=x_wheel, ped_f=None, ped_r=None, anchor_x=anchor_x, slot_half=0.0,
         notch_top=None, lowest_abs=DECK_H + GONDOLA_STEP_IN,
         env=GD_ENV,
-        lod0_cap=13000 if base else 10000, lod1_max=None, lod2=500, hosted_tower=base and not BASE_NOSE_TRAIN,
+        lod0_cap=13000 if base else GD_TOP_CAP, lod1_max=None, lod2=500, hosted_tower=base and not BASE_NOSE_TRAIN,
         engine_base=("wall_n", "wall_p", "wall_back", "wall_nose", "stonebase_n", "stonebase_p",
                      "stonebase_back", "stonebase_nose", "stepside_n", "stepside_p"),
         win_part="ctrlwin", folder="stations/gondola/A",
@@ -1064,14 +1065,16 @@ MARK_WHITE = _lin((0.85, 0.86, 0.88))  # lift_terminal.py:240 white, as written 
 # sub-object rows stay.
 # --------------------------------------------------------------------------------------
 TEXPASS = None                 # "v1" under --texpass v1, None = off. main() sets it from its own args on every run
-LOOK = "classic"               # --look: "built" = lift_detach_built.py, "shell" = lift_detach_shell.py (DQ, previews)
+LOOK = "classic"               # --look: "built" = lift_detach_built.py (DQ), "shell" = lift_detach_shell.py / lift_gondola_shell.py
 
 
-def look_module():
+def look_module(gondola=False):
     """The module of the chosen look, None for the shipped station."""
     if LOOK == "classic":
         return None
     import importlib
+    if gondola:
+        return importlib.import_module("lift_gondola_shell")
     return importlib.import_module({"built": "lift_detach_built", "shell": "lift_detach_shell"}[LOOK])
 
 
@@ -4988,6 +4991,8 @@ def build_station(p):
         parts += build_comm(p)
         parts += build_wx(p)
         parts += build_gd_dress(p)           # revision 1: the detail pass's kit where it fits
+        if LOOK != "classic":
+            parts = look_module(True).rebuild(sys.modules[__name__], parts, p)
     parts = cut_long_parts(parts)
     if roof_slices_on(p):                      # T273: the train's main pivot pins end in closed faces
         import re as _re
@@ -9174,6 +9179,8 @@ def gd_mat_roles():
     the dressing keys included) + the gondola's own safety stripe (paint)."""
     import cs2_sheaves as S
     extra = GD_IDENTITY_ROLES if (TEXPASS and GD_IDENTITY) else {}
+    if LOOK != "classic":
+        extra = look_module(True).ROLES
     return {**_LD().DQ_MAT_ROLES, "stripe": "paint", **extra, **S.wheel_roles()}
 
 
@@ -10233,6 +10240,8 @@ def parse_args(argv=None):
     ap.add_argument("--wx-mast", dest="wx_mast", default="shipped", choices=("shipped", "flange"),
                     help="r147 (previews): flange = a base plate and a sleeve at the crown wind mast's foot; "
                          "shipped = byte for byte")
+    ap.add_argument("--seam", action="store_true",
+                    help="gondola with --look shell: one half of a mid station, the shell runs on to the lot's edge")
     ap.add_argument("--look", default="classic", choices=("classic", "built", "shell"),
                     help="DQ, with --texpass v1: built = the second look (lift_detach_built.py): tapered legs, window groups, "
                          "battens, roof hoops, plank huts; shell = one curved body (lift_detach_shell.py): a dark skin tangent to the "
@@ -10359,12 +10368,21 @@ def main(argv=None):
     LOOK = args.look
     import lift_detach_built
     import lift_detach_shell
+    import lift_gondola_shell
+    lift_gondola_shell.uninstall(sys.modules[__name__])
     lift_detach_shell.uninstall(sys.modules[__name__])
     lift_detach_built.uninstall(sys.modules[__name__])
     if LOOK != "classic":
-        if args.gondola or TEXPASS != "v1":
-            raise SystemExit(f"--look {LOOK} is a DQ station option and needs --texpass v1")
-        look_module().install(sys.modules[__name__])
+        if TEXPASS != "v1" or GD_IDENTITY:
+            raise SystemExit(f"--look {LOOK} needs --texpass v1, without --gd-identity")
+        if args.gondola and LOOK != "shell":
+            raise SystemExit("the gondola stations have one new look: --look shell")
+        if args.gondola:
+            look_module(True).install(sys.modules[__name__], args.kind, args.seam)
+        else:
+            look_module().install(sys.modules[__name__])
+    if args.seam and not (args.gondola and LOOK == "shell"):
+        raise SystemExit("--seam needs --gondola --look shell")
     if GD_IDENTITY and not (TEXPASS and args.gondola):
         raise SystemExit("--gd-identity needs --gondola --texpass v1")
     if LIVERY != "off" and not TEXPASS:

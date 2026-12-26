@@ -26,7 +26,8 @@ BACK_OUT, BACK_IN = 0.08, 0.74      # the back frame: past the back plane at the
 FRAME_W = 0.30              # frame width in the end plane
 GLASS_IN = 0.10
 BELT = (4.56, 0.115, 0.005)         # outer |y|, belt from / to below the skin foot
-RIB_W, RIB_H = 0.075, 0.055
+RIB_W, RIB_H = 0.045, 0.035
+SOFFIT_TINT = (2.9, 2.15, 1.55)
 MULLIONS = (-2.90, -1.45, 0.0, 1.45, 2.90)
 RAIL = (0.08, 0.075)        # edge rails under the soffit: width (the rods of the hanging boards are 11 cm inside), depth
 
@@ -59,7 +60,7 @@ def install(D):
     D.MATERIALS = {
         **D.MATERIALS,
         "skin": MS(albedo=D._lin((0.17, 0.19, 0.21)), metal=0.0, rough=0.60),
-        "soffitwood": MS(texture_set="Planks021", metres_per_tile=1.54, tint=(1.75, 1.15, 0.80), metal=0.0, rough=0.60),
+        "soffitwood": MS(texture_set="Planks021", metres_per_tile=1.54, tint=SOFFIT_TINT, metal=0.0, rough=0.60),
         "bronze": MS(albedo=D._lin((0.23, 0.20, 0.17)), metal=0.0, rough=0.50),
     }
 
@@ -116,6 +117,27 @@ def extent(p):
     return round(x_nose_plane(p, z_skin(p) - 0.12) + 0.06, 3), round(p.x_back - BACK_IN - 0.05, 3)
 
 
+def ribs(D, xa, xb, pts, zc):
+    """skinrib_<k>: thin seams with a three-sided profile over the joints of the skin's slices and in their middle. They use
+    the skin's own points `pts`: with fewer points a seam dips toward the skin between them and looks wavy."""
+    out = []
+    sl, _k = D.roof_slices(xa, xb)
+    xs = [x0 for x0, _x1 in sl[1:]] + [(x0 + x1) / 2 for x0, x1 in sl]
+
+    def off(q, d):
+        ln = math.hypot(q[0], q[1] - zc)
+        return q[0] + q[0] / ln * d, q[1] + (q[1] - zc) / ln * d
+    for k, x in enumerate(sorted(xs)):
+        mb = D._MB()
+        for a, b in zip(pts, pts[1:]):
+            n = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - zc)
+            for s in (-1.0, 1.0):
+                mb.f([(x + s * RIB_W / 2, *off(a, -0.004)), (x + s * RIB_W / 2, *off(b, -0.004)), (x, *off(b, RIB_H)),
+                      (x, *off(a, RIB_H))], (s * 3.0, *n))
+        out.append((mb.obj(f"skinrib_{k}"), "bronze"))
+    return out
+
+
 def _skin(D, p):
     xa, xb = extent(p)
     pts = section(p, D.ROOF_SEGS)
@@ -131,21 +153,7 @@ def _skin(D, p):
             mb.f([(x0, y, z), (plane(p, z), y, z), (plane(p, z - D.ROOF_T), y, z - D.ROOF_T), (x0, y, z - D.ROOF_T)],
                  (0.0, s, 0.0))
         out.append((mb.obj(f"hood_{tag}"), "paint1"))
-    # ribs over the joints of the slices and in their middle
-    sl, _k = D.roof_slices(xa, xb)
-    xs = [x0 for x0, _x1 in sl[1:]] + [(x0 + x1) / 2 for x0, x1 in sl]
-    rp = section(p, D.ROOF_SEGS // 2)
-    for k, x in enumerate(sorted(xs)):
-        mb = D._MB()
-        for (y0, z0), (y1, z1) in zip(rp, rp[1:]):
-            n = (0.0, (y0 + y1) / 2, (z0 + z1) / 2 - zc)
-            ln = [math.hypot(y, z - zc) for y, z in ((y0, z0), (y1, z1))]
-            q = [(y + y / r * RIB_H, z + (z - zc) / r * RIB_H) for (y, z), r in zip(((y0, z0), (y1, z1)), ln)]
-            mb.f([(x - RIB_W / 2, *q[0]), (x + RIB_W / 2, *q[0]), (x + RIB_W / 2, *q[1]), (x - RIB_W / 2, *q[1])], n)
-            for s in (-1.0, 1.0):
-                mb.f([(x + s * RIB_W / 2, *q[0]), (x + s * RIB_W / 2, *q[1]), (x + s * RIB_W / 2, y1, z1 - 0.03),
-                      (x + s * RIB_W / 2, y0, z0 - 0.03)], (s, 0.0, 0.0))
-        out.append((mb.obj(f"skinrib_{k}"), "bronze"))
+    out += ribs(D, xa, xb, pts, zc)
     # the inside of the shoulder, which is seen through the chair slots
     ip = [q for q in section(p, D.ROOF_SEGS, D.ROOF_T)]
     mb = D._MB()
@@ -245,19 +253,30 @@ def _bands(D, p):
     return out
 
 
-def _end(D, p, tag, s, plane, z_foot, y_foot):
+class Body:
+    """The section of a station's shell, for the parts that both kinds of station share."""
+
+    def __init__(self, D, p):
+        self.segs = D.ROOF_SEGS
+        self.foot = z_skin(p)
+        self.section = lambda segs, inset=0.0: section(p, segs, inset)
+        self.z_at = lambda y, inset=0.0: skin_z_at(p, y, inset)
+        self.y_at = lambda z, inset=0.0: skin_y_at(p, z, inset)
+
+
+def end_wall(D, p, body, tag, s, plane, z_foot, y_foot, mullions=MULLIONS, transom=1.25, frame="paint1"):
     """One glazed end on a leaning plane: the glass, the frame ring, the mullions and a transom."""
-    segs = D.ROOF_SEGS                      # the hood's own, so the two edges meet
+    segs = body.segs                        # the hood's own, so the two edges meet
 
     def at(y, z, off=0.0):
         return (plane(p, z) - s * off, y, z)
 
     def ring(inset, zf):
-        body = section(p, segs, inset)
-        yb = y_foot - inset if y_foot else body[-1][0]
-        if z_foot < z_skin(p) - 0.2:
-            return [(-yb, zf)] + body + [(yb, zf)]
-        return body
+        ring_ = body.section(segs, inset)
+        yb = y_foot - inset if y_foot else ring_[-1][0]
+        if z_foot < body.foot - 0.2:
+            return [(-yb, zf)] + ring_ + [(yb, zf)]
+        return ring_
     out_r, in_r = ring(0.0, z_foot), ring(FRAME_W, z_foot + 0.22)
     if len(in_r) == segs + 1:               # the back: the frame's foot rises with its lower rail
         in_r = [(y, max(z, z_foot + 0.22)) for y, z in in_r]
@@ -265,13 +284,13 @@ def _end(D, p, tag, s, plane, z_foot, y_foot):
     mb = D._MB()
     for a, b, c, d in zip(out_r, out_r[1:], in_r[1:], in_r):
         mb.f([at(*a), at(*b), at(*c), at(*d)], n)
-        mb.f([at(*d), at(*c), at(*c, GLASS_IN), at(*d, GLASS_IN)], (0.0, -(c[0] + d[0]) / 2, z_skin(p) - (c[1] + d[1]) / 2))
+        mb.f([at(*d), at(*c), at(*c, GLASS_IN), at(*d, GLASS_IN)], (0.0, -(c[0] + d[0]) / 2, body.foot - (c[1] + d[1]) / 2))
     a, b, c, d = out_r[0], out_r[-1], in_r[-1], in_r[0]
     mb.f([at(*a), at(*b), at(*c), at(*d)], n)
     mb.f([at(*d), at(*c), at(*c, GLASS_IN), at(*d, GLASS_IN)], (0.0, 0.0, 1.0))
-    out = [(mb.obj(f"endframe_{tag}"), "paint1")]
+    out = [(mb.obj(f"endframe_{tag}"), frame)]
     mb = D._MB()
-    zc = z_skin(p) + 0.4
+    zc = body.foot + 0.4
     for a, b in zip(in_r, in_r[1:] + in_r[:1]):
         mb.f([at(0.0, zc, GLASS_IN), at(*a, GLASS_IN), at(*b, GLASS_IN)], n)
         if tag == "nose" and min(a[1], b[1]) < zc:
@@ -290,12 +309,12 @@ def _end(D, p, tag, s, plane, z_foot, y_foot):
         mb.f([at(*q, GLASS_IN - 0.05) for q in f], n)
         for a, b, d in sides:
             mb.f([at(*a, GLASS_IN - 0.05), at(*b, GLASS_IN - 0.05), at(*b, GLASS_IN), at(*a, GLASS_IN)], d)
-        return mb.obj(name), "paint1"
+        return mb.obj(name), frame
     zl = z_foot + 0.20
-    for k, y in enumerate(MULLIONS):
-        out.append(bar(f"endmull_{tag}_{k}", y - 0.045, y + 0.045, zl, skin_z_at(p, abs(y) + 0.045, FRAME_W) + 0.04, 0, 0))
-    zt = z_skin(p) + 1.25
-    yt = skin_y_at(p, zt + 0.05, FRAME_W) + 0.04
+    for k, y in enumerate(mullions):
+        out.append(bar(f"endmull_{tag}_{k}", y - 0.045, y + 0.045, zl, body.z_at(abs(y) + 0.045, FRAME_W) + 0.04, 0, 0))
+    zt = body.foot + transom
+    yt = body.y_at(zt + 0.05, FRAME_W) + 0.04
     out.append(bar(f"endmull_{tag}_t", -yt, yt, zt - 0.045, zt + 0.045, zt - 0.045, zt + 0.045))
     return out
 
@@ -357,5 +376,5 @@ def rebuild(D, parts, p):
     xa, xb = extent(p)
     ceil = D._quad("ceil_canopy", [(xa, -y, p.z_top), (xb, -y, p.z_top), (xb, y, p.z_top), (xa, y, p.z_top)], (0, 0, -1))
     return (keep + [(ceil, "darksteel")] + A._legs(D, p) + A._corners(D, keep) + _skin(D, p) + _bands(D, p)
-            + _end(D, p, "nose", -1.0, x_nose_plane, p.z_soffit + NOSE_Z, p.w_half)
-            + _end(D, p, "back", 1.0, x_back_plane, z_skin(p), None) + _under(D, p))
+            + end_wall(D, p, Body(D, p), "nose", -1.0, x_nose_plane, p.z_soffit + NOSE_Z, p.w_half)
+            + end_wall(D, p, Body(D, p), "back", 1.0, x_back_plane, z_skin(p), None) + _under(D, p))

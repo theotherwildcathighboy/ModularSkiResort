@@ -8,6 +8,7 @@ Previews only: reads the game's imported data, writes PNG files under --out, cha
 
 jobs.json is a list of {"key", "mesh": name or list | "vanilla": name | "built": folder of a new build ("mesh" then names the
 shipped mesh whose colors it takes; "shipped_maps": true = its textures too),
+"mate": folder of a second new build that stands turned by half a turn, "mate_y" meters along Y from the first,
 "shots": [...], "light": "day" | "dusk" | "snow",
 "ground": "snow" | "grass", "slot1": [r, g, b] a trial color for recolor slot 1, in the values of the prefab}.
 A shot is [name, [dx, dy, dz], distance m, aim, width px, height px, tilt]. The picture shows what a 1080 px high game frame with
@@ -507,6 +508,11 @@ def main():
                     for new, old in zip(*(sorted(x, key=lambda o: o["tris"]) for x in (objs, olds))):
                         new.data.materials.clear()
                         new.data.materials.append(old.data.materials[0])
+                if "mate" in j:
+                    mate = built_objects(j["mate"], src.tint(j["mesh"]), extent(olds))
+                    for o in mate:
+                        o.data.transform(mathutils.Matrix.Translation((0, j["mate_y"], 0)) @ mathutils.Matrix.Rotation(math.pi, 4, "Z"))
+                    objs += mate
                 for old in olds:
                     bpy.data.objects.remove(old)
             for name in ([] if "vanilla" in j or "built" in j else [j["mesh"]] if isinstance(j["mesh"], str) else j["mesh"]):
