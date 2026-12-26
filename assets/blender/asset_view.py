@@ -233,10 +233,13 @@ def built_objects(folder, tint, size=20.0):
                 o.data.materials.append(window_material(f"{stem}_win") if suffix == "_Win" else clear_glass(f"{stem}_gls"))
             else:
                 maps = {}
+                settings = os.path.join(folder, "settings.json")
+                shared = json.load(open(settings)).get("sharedAssets", {}) if os.path.exists(settings) else {}
                 for key, tail, space in (("_BaseColorMap", "BaseColor", "sRGB"), ("_NormalMap", "Normal", "Non-Color"),
                                          ("_MaskMap", "MaskMap", "Non-Color"), ("_ControlMask", "ControlMask", "Non-Color"),
                                          ("_EmissiveColorMap", "Emissive", "sRGB")):
-                    f = os.path.join(folder, f"{stem}_{tail}.png")
+                    own = f"{stem}_{tail}.png"
+                    f = os.path.join(folder, shared.get(own, own))
                     if os.path.exists(f):
                         im = bpy.data.images.load(f, check_existing=False)
                         im.colorspace_settings.name, im.alpha_mode = space, "CHANNEL_PACKED"

@@ -1716,12 +1716,17 @@ def density_table(spec):
         t["tipsign_rim"] = 1.0
     if LOOK == "built" and spec.role == "line":
         t.update(LOOK_DENSITY, plate_=t["plate_"] * 1.05)
+        if spec.top >= 20.0:
+            t.update(LOOK_TALL_DENSITY)
     return t
 
 
 # The built look has more parts in the same atlas: the 16 m number plate fell to 306 px/m (glyph 43 px, DT-C7 wants 44). The
 # long plain parts give the texels back, as on the tall gondola towers below.
 LOOK_DENSITY = {"ladder_": 0.5, "pier": 0.15, "conduit_": 0.5, "pad": 0.8}
+# the 20 m tower: the long mast takes the texels, the lift posts and their braces fell to 1.9 texels an edge (DT-C8 wants 2)
+LOOK_TALL_DENSITY = {"ladder_": 0.4, "pier": 0.1, "rail_": 0.75, "post_": 0.75, "liftpost_": 1.1, "cwbrace_": 1.1,
+                     "tipdeflector": 1.35}
 
 
 TIPSIGN_DENSITY = 4.5          # T309: tipsign_face weight: >= 4 px word strokes (paint_board t2); 3.0 gave 210 px/m, 2.9 px
@@ -3386,8 +3391,8 @@ def fg_parts(spec):
                                         spec.sheave_r, spec.sheave_w, pin_z=lane_y(spec, True),
                                         inboard=FG_CROWN_INBOARD, shift=SKIN_HALF_SHIFT["FG"], arm_t=FG_ARM_T,
                                         hanger=FG_HANGER, ins=ins, lap_gap=SKIN_LAP_GAP, **SKIN_FG,
-                                        # T256 S4: the bogie pins in their straps on the hosted-lane build only (ET62Q)
-                                        pin_links=hosted_pin_links(spec))
+                                        # T256 S4: the bogie pins in their straps: the hosted-lane build (ET62Q) and the built look
+                                        pin_links=hosted_pin_links(spec) or LOOK == "built")
             continue
         # the Yan rocker tree of this lane: cs2_sheaves.fg_train_side (this loop's body, moved verbatim)
         P += S.fg_train_side(tag, s, y, main_z, sub_z, axle_z, n_sub, sub_span, main_span,

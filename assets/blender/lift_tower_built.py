@@ -10,6 +10,7 @@ look changes these things:
 - The crossarm has end plates and a pair of ribs over each hanger.
 - Hangers, beams and rockers of the sheave trains are galvanized steel, as on the fixed-grip stations. The mast, the
   crossarm and the lifting frame keep the paint, so a player's color still covers the tower.
+- The pins between beam and wheel rocker hang in straps. On the old towers they float in the gap.
 
 All parts keep the known name prefixes, so the LOD tables and the skin table need no new rows.
 """
@@ -123,9 +124,33 @@ def _crossarm(T, parts, spec):
         yh = hang.location.y
         for ft, fx in (("f", 1.0), ("b", -1.0)):
             for i, dy in enumerate((-0.09, 0.09)):
+                if abs(yh + dy) > half - 0.03:          # the hanger sits at the arm's end: the end plate stands there
+                    continue
                 o = K.add_box(f"stiff_armrib_{tag}{ft}{i}", (0.045, 0.018, t - 0.05),
                               (fx * (d / 2.0 + 0.0175), yh + dy, z), drop=("-X" if fx > 0 else "+X",))
                 parts.append((_prism_uv(o, (0.0, 0.0, 1.0)), "paint"))
+
+
+def _pin_lugs(parts):
+    """The stiff trains of the older towers show loose pins between beam and rocker: a lug closes each gap."""
+    def box(o):
+        p = [o.matrix_world @ v.co for v in o.data.vertices]
+        return [(min(v[i] for v in p), max(v[i] for v in p)) for i in range(3)]
+    import bpy
+    bpy.context.view_layer.update()
+    by = {o.name: box(o) for o, _k in parts if o.name.startswith(("pivot_", "rocker_"))}
+    for name, pin in by.items():
+        if not name.startswith("pivot_"):
+            continue
+        tag = name.split("_")[1]
+        x, y = sum(pin[0]) / 2.0, sum(pin[1]) / 2.0
+        main, sub = by.get(f"rocker_main_{tag}"), by.get(name.replace("pivot_", "rocker_sub_", 1))
+        if not main or not sub or main[2][0] <= sub[2][1]:
+            continue
+        z0, z1 = sub[2][1] - 0.02, main[2][0] + 0.02
+        o = K.add_box(name.replace("pivot_", "yoke_pin_", 1), (0.12, (pin[1][1] - pin[1][0]) * 0.55, z1 - z0),
+                      (x, y, (z0 + z1) / 2.0), drop=("+Z", "-Z"))
+        parts.append((_prism_uv(o, (0.0, 0.0, 1.0)), "galv"))
 
 
 def rebuild(T, parts, spec, info):
@@ -137,5 +162,7 @@ def rebuild(T, parts, spec, info):
     if "conduit" in info:
         _conduit(T, parts, spec, info)
     _crossarm(T, parts, spec)
+    if not T.SKINNED:
+        _pin_lugs(parts)
     parts[:] = [(o, "galv" if o.name.startswith(TRAIN) else k) for o, k in parts]
     return parts
