@@ -1,0 +1,23 @@
+{
+  "sharedAssets": {
+    "SkiLiftTowerDQ18W_BaseColor.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_BaseColor.png",
+    "SkiLiftTowerDQ18W_ControlMask.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_ControlMask.png",
+    "SkiLiftTowerDQ18W_MaskMap.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_MaskMap.png",
+    "SkiLiftTowerDQ18W_Normal.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_Normal.png",
+    "SkiLiftTowerDQ18W_LOD1_BaseColor.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_BaseColor.png",
+    "SkiLiftTowerDQ18W_LOD1_ControlMask.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_ControlMask.png",
+    "SkiLiftTowerDQ18W_LOD1_MaskMap.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_MaskMap.png",
+    "SkiLiftTowerDQ18W_LOD1_Normal.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_Normal.png",
+    "SkiLiftTowerDQ18W_LOD2_BaseColor.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_BaseColor.png",
+    "SkiLiftTowerDQ18W_LOD2_ControlMask.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_ControlMask.png",
+    "SkiLiftTowerDQ18W_LOD2_MaskMap.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_MaskMap.png",
+    "SkiLiftTowerDQ18W_LOD2_Normal.png": "../SkiLiftTowerDQ18V/SkiLiftTowerDQ18V_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}

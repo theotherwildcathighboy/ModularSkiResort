@@ -1,0 +1,1843 @@
+{
+  "name": "SkiLiftTowerET62S",
+  "written_utc": "2026-12-26T13:21:06Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiLiftTowerET62S.fbx": {
+      "bytes": 264572,
+      "sha1": "2fe61366df0c02104ab11a999e775d4cfe208b38"
+    },
+    "SkiLiftTowerET62S_BaseColor.png": {
+      "bytes": 954867,
+      "sha1": "c65e84ec448e00f384c1302f5978896a184e9e9c"
+    },
+    "SkiLiftTowerET62S_ControlMask.png": {
+      "bytes": 31686,
+      "sha1": "05855148b0be341e0d4db193b6637b10171c949e"
+    },
+    "SkiLiftTowerET62S_LOD1.fbx": {
+      "bytes": 126396,
+      "sha1": "60c7e8241253bef6d159b71b00ccf970c5b84911"
+    },
+    "SkiLiftTowerET62S_LOD2.fbx": {
+      "bytes": 44364,
+      "sha1": "3422387d6e45309bbc9f17cec4ffa4a4bc4fddb3"
+    },
+    "SkiLiftTowerET62S_MaskMap.png": {
+      "bytes": 502383,
+      "sha1": "0645eb7efb410b091f46b6ff44bc9e7b0b21e7ad"
+    },
+    "SkiLiftTowerET62S_Normal.png": {
+      "bytes": 396568,
+      "sha1": "a139de1838f076a3b914d54758f9c0e51e29db1a"
+    },
+    "settings.json": {
+      "bytes": 770,
+      "sha1": "035035049b6aaa9295fec78af20e0fcc03616dad"
+    }
+  },
+  "shading": {
+    "SkiLiftTowerET62S.fbx": 0.1104,
+    "SkiLiftTowerET62S_LOD1.fbx": 0.5138,
+    "SkiLiftTowerET62S_LOD2.fbx": 0.1208
+  },
+  "generator": "lift_tower.py@9669d3b04",
+  "args": {
+    "variant": "ET62",
+    "out": "assets/import/towers/S",
+    "letter": "S",
+    "name": null,
+    "head": null,
+    "kagelok": "%USERPROFILE%/Documents/ClaudeProjects/ModularSkiResort/assets/external/kagelok-chair-lift/source/Sketchfab_2017_09_02_17_41_10.blend",
+    "preview": null,
+    "ab": null,
+    "review": null,
+    "export": true,
+    "finish": true,
+    "lods": true,
+    "no_validate": false,
+    "atlas": 1024,
+    "ao_samples": 48,
+    "weather": "on",
+    "weather_i": null,
+    "weather_probe": false,
+    "rope_on_crown": false,
+    "wheel_dress": null,
+    "wheels": "v2",
+    "skinned": true,
+    "hosted_lane": 5.24,
+    "skin_views": null,
+    "texpass": "v1",
+    "look": "built",
+    "tipsign": true,
+    "gd_sheaves": null
+  },
+  "spec": "towers-v2 + skeptic",
+  "variant": "ET62",
+  "family": "FG",
+  "role": "terminal",
+  "kind": "support",
+  "head": "yan",
+  "derived_from": null,
+  "tris": {
+    "0": 3404,
+    "1": 1324,
+    "2": 366
+  },
+  "lod_drift_top_m": {
+    "1": 0.0,
+    "2": 0.0
+  },
+  "parts": 140,
+  "axle": 5.0074,
+  "gauge": 3.6,
+  "h_top": 1.974,
+  "bounds_m": {
+    "min_z": -4.0,
+    "max_z": 6.981400012969971,
+    "lateral": 1.8849999904632568,
+    "travel": 1.040000081062317
+  },
+  "top_anchor_y": 6.9814,
+  "pier": 4.0,
+  "comm_lv_y": null,
+  "atlas": 1024,
+  "ao_samples": 48,
+  "pack_margin_px": 6,
+  "sheave_profile": "lite (lift_tower.lite_sheave, 6 x segs tris)",
+  "wheels": {
+    "generation": "v2 (T62 round 3: cs2_sheaves.wheel, 16 segments, groove, seen hub bosses)",
+    "builder": "cs2_sheaves.wheel",
+    "r": 0.2,
+    "w": 0.13,
+    "segs": 16,
+    "profile": {
+      "groove": 0.18,
+      "groove_min": 0.02,
+      "chamfer": 0.0,
+      "boss_r": 0.45,
+      "boss_top": 0.35,
+      "boss_h": 0.1,
+      "boss_segs": 8,
+      "root_segs": 8
+    },
+    "tris_per_wheel_max": 120,
+    "discs": "n-gon",
+    "groove": "V (max(0.02, 0.18 r))",
+    "hub_boss": "seen faces only",
+    "material": "wheelsteel",
+    "lod": {
+      "1": "flat band on the crest rings + 2 n-gon discs (no boss)",
+      "2": "no wheel"
+    }
+  },
+  "sheaves_per_side": 4,
+  "train_sag_m": 0.0,
+  "density_worst": [
+    {
+      "part": "rail_catwalk_top",
+      "source_px_per_m": 6947.8,
+      "shipped_px_per_m": 65.4
+    },
+    {
+      "part": "rail_catwalk_knee",
+      "source_px_per_m": 6947.8,
+      "shipped_px_per_m": 65.4
+    },
+    {
+      "part": "pier",
+      "source_px_per_m": 1024.0,
+      "shipped_px_per_m": 16.4
+    },
+    {
+      "part": "arrest_0",
+      "source_px_per_m": 1024.0,
+      "shipped_px_per_m": 32.7
+    },
+    {
+      "part": "ladder_rung_8",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 49.1
+    },
+    {
+      "part": "ladder_rung_9",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 49.1
+    },
+    {
+      "part": "ladder_rung_16",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 49.1
+    },
+    {
+      "part": "ladder_rung_13",
+      "source_px_per_m": 1079.2,
+      "shipped_px_per_m": 49.1
+    }
+  ],
+  "lod_switch_m": {
+    "csum": 16.83139967918396,
+    "bias": 0.41971719570278954,
+    "distances": [
+      46.8709903672223,
+      75.1544867541506,
+      142.94150919042065
+    ],
+    "switch": {
+      "1": 75.1544867541506,
+      "2": 142.94150919042065
+    },
+    "cull": 2734.6333651161112
+  },
+  "ingest": null,
+  "bake": {
+    "A": 1024,
+    "margin_px": 6,
+    "ao": "self",
+    "uncovered_texels": 673052
+  },
+  "prefab_notes": {
+    "size_y": "ObjectUtils.GetSize y = bounds.max.y (1.6.0f1 ObjectUtils.cs:51-58)",
+    "switch_points": "FG 8/3, 20/3, 32/3; DQ 4/3, 10/3, 16/3 m (M10; Revision 1: FG20 / DQ16 add the last point)",
+    "leg_size_y": "StandingObject.m_LegSize.y = leg zone above the origin (ObjectInitializeSystem.cs:1293); pick it on purpose (FG/ET use the mast height)"
+  },
+  "rope_on_crown": {
+    "rule": "lane on the sheave crown (T27): support lane = axle + seat, compression lane = axle - seat",
+    "kind": "support",
+    "axle": 5.0074,
+    "sheave_r": 0.2,
+    "sheave_w": 0.13,
+    "groove": 0.036,
+    "seat": 0.2326,
+    "lane_y_old": 5.0074,
+    "lane_y_new": 5.24,
+    "delta": 0.2326,
+    "rope": "vanilla LV cable mesh hexagon r 0.06 / h 0.052 (round 4; was HV r 0.100 / h 0.0866)",
+    "mesh_changes": false
+  },
+  "texpass": {
+    "version": "v1",
+    "materials": {
+      "galv": {
+        "tint": [
+          2.09,
+          1.93,
+          1.76
+        ]
+      },
+      "paint": {
+        "rough": 0.42
+      }
+    },
+    "uv": "flag-off pack (pixels only)",
+    "tris_added": 0,
+    "textures_added_mb": 0.0
+  },
+  "skin": {
+    "rule": "lift alignment phase 2 round 2 (articulation design note, option C): skinned to Root / TrainFront / TrainBack; our code pitches TrainFront by the rope leaving toward game +z and TrainBack by the rope toward -z, about each bone's local X (+ lowers the game +z end), each clamped to theta_max, the half-break |front - back| / 2 to 20 deg",
+    "bones": {
+      "Root": {
+        "parent": null,
+        "head_game": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "TrainFront": {
+        "parent": "Root",
+        "head_game": [
+          0.0,
+          5.24,
+          0.0
+        ],
+        "rest_rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "side": "game +z"
+      },
+      "TrainBack": {
+        "parent": "Root",
+        "head_game": [
+          0.0,
+          5.24,
+          0.0
+        ],
+        "rest_rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "side": "game -z"
+      }
+    },
+    "axis": {
+      "game_plus_z": "net -Y = authoring +X (TrainFront = the halves built at authoring +X: rocker_main_<side>_f, yoke_<side>_f)",
+      "chain": [
+        "cs2_asset.orient_for_net (cs2_asset.py:40): (x, y, z) -> (y, -x, z), authoring +X -> net -Y",
+        "cs2_asset.export_fbx_skinned (cs2_asset.py:1484-1487): -90 deg about X baked, (x, y, z) -> (x, z, -y) x 100 cm: net -Y -> file +z",
+        "the game negates FBX x on import (docs/PIPELINE.md frame rule T): game = (-x_net, z_net, -y_net)"
+      ],
+      "tests": [
+        "skin_part_bones: the _f plates ride TrainFront by travel side (build time)",
+        "cs2_skin.roundtrip: every exported level's TrainFront group bbox center at raw z > 0, TrainBack < 0",
+        "tests/test_tower_skinned.py K8 (the axis test)"
+      ]
+    },
+    "rope_points_game": [
+      [
+        -1.8,
+        5.24,
+        0.0
+      ],
+      [
+        1.8,
+        5.24,
+        0.0
+      ]
+    ],
+    "lane_y": 5.24,
+    "crown_seat": 0.2326,
+    "theta_max_deg": 30.0,
+    "half_break_max_deg": 20.0,
+    "half_shift_m": 0.07,
+    "sheaves": 4,
+    "g6": {
+      "poses": [
+        {
+          "pose": {
+            "TrainFront": -30.0,
+            "TrainBack": -30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -30.0,
+            "TrainBack": -15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -30.0,
+            "TrainBack": 0.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -15.0,
+            "TrainBack": -30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -15.0,
+            "TrainBack": -15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -15.0,
+            "TrainBack": 0.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -15.0,
+            "TrainBack": 15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 0.0,
+            "TrainBack": -30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 0.0,
+            "TrainBack": -15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 0.0,
+            "TrainBack": 0.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 0.0,
+            "TrainBack": 15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 0.0,
+            "TrainBack": 30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 15.0,
+            "TrainBack": -15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 15.0,
+            "TrainBack": 0.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 15.0,
+            "TrainBack": 15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 15.0,
+            "TrainBack": 30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 30.0,
+            "TrainBack": 0.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 30.0,
+            "TrainBack": 15.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 30.0,
+            "TrainBack": 30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -10.0,
+            "TrainBack": -30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -30.0,
+            "TrainBack": -10.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -2.5,
+            "TrainBack": -30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -30.0,
+            "TrainBack": -2.5
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 5.0,
+            "TrainBack": -30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01503,
+          "nearest": [
+            "rocker_main_n_b",
+            "rocker_main_n_f"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -30.0,
+            "TrainBack": 5.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.0112,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 12.5,
+            "TrainBack": -27.5
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "rocker_main_n_b",
+            "hanger_n"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -27.5,
+            "TrainBack": 12.5
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "yoke_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 20.0,
+            "TrainBack": -20.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "rocker_main_n_b",
+            "hanger_n"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -20.0,
+            "TrainBack": 20.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "yoke_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 27.5,
+            "TrainBack": -12.5
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "rocker_main_n_b",
+            "hanger_n"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -12.5,
+            "TrainBack": 27.5
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "yoke_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 30.0,
+            "TrainBack": -5.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.015,
+          "nearest": [
+            "rocker_main_n_b",
+            "hanger_n"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": -5.0,
+            "TrainBack": 30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.0112,
+          "nearest": [
+            "rocker_main_n_b",
+            "rocker_main_n_f"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 30.0,
+            "TrainBack": 2.5
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 2.5,
+            "TrainBack": 30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 30.0,
+            "TrainBack": 10.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        },
+        {
+          "pose": {
+            "TrainFront": 10.0,
+            "TrainBack": 30.0
+          },
+          "overlaps": 0,
+          "overlap_pairs": [],
+          "clear_m": 0.01,
+          "nearest": [
+            "rocker_main_n_f",
+            "rocker_main_n_b"
+          ],
+          "pin_gap_m": 0.0,
+          "rope_overlaps": 0,
+          "rope_clear_m": 0.08213,
+          "seat_tops": 8,
+          "seat_m": [
+            -2e-05,
+            -2e-05
+          ]
+        }
+      ],
+      "min_clear": {
+        "m": 0.01,
+        "pose": {
+          "TrainFront": -30.0,
+          "TrainBack": -30.0
+        },
+        "parts": [
+          "rocker_main_n_f",
+          "rocker_main_n_b"
+        ]
+      },
+      "seat_rest_m": {
+        "TrainFront_n": [
+          [
+            0.32,
+            -2e-05
+          ],
+          [
+            0.84,
+            -2e-05
+          ]
+        ],
+        "TrainFront_p": [
+          [
+            0.32,
+            -2e-05
+          ],
+          [
+            0.84,
+            -2e-05
+          ]
+        ],
+        "TrainBack_n": [
+          [
+            0.32,
+            -2e-05
+          ],
+          [
+            0.84,
+            -2e-05
+          ]
+        ],
+        "TrainBack_p": [
+          [
+            0.32,
+            -2e-05
+          ],
+          [
+            0.84,
+            -2e-05
+          ]
+        ]
+      }
+    },
+    "train_parts": {
+      "TrainFront": [
+        "axlecap_stub_n_1_m",
+        "axlecap_stub_n_1_p",
+        "axlecap_stub_p_1_m",
+        "axlecap_stub_p_1_p",
+        "liner_n_1_m",
+        "liner_n_1_p",
+        "liner_p_1_m",
+        "liner_p_1_p",
+        "pivot_n_1",
+        "pivot_p_1",
+        "rocker_main_n_f",
+        "rocker_main_p_f",
+        "rocker_sub_n_1",
+        "rocker_sub_p_1",
+        "sheave_arm_n_1_m",
+        "sheave_arm_n_1_p",
+        "sheave_arm_p_1_m",
+        "sheave_arm_p_1_p",
+        "sheave_hubn_1_m",
+        "sheave_hubp_1_m",
+        "sheave_n_1_hubp",
+        "sheave_n_1_m_rim",
+        "sheave_n_1_p_rim",
+        "sheave_p_1_hubp",
+        "sheave_p_1_m_rim",
+        "sheave_p_1_p_rim",
+        "yoke_n_f",
+        "yoke_p_f"
+      ],
+      "TrainBack": [
+        "axlecap_stub_n_0_m",
+        "axlecap_stub_n_0_p",
+        "axlecap_stub_p_0_m",
+        "axlecap_stub_p_0_p",
+        "liner_n_0_m",
+        "liner_n_0_p",
+        "liner_p_0_m",
+        "liner_p_0_p",
+        "pivot_n_0",
+        "pivot_p_0",
+        "rocker_main_n_b",
+        "rocker_main_p_b",
+        "rocker_sub_n_0",
+        "rocker_sub_p_0",
+        "sheave_arm_n_0_m",
+        "sheave_arm_n_0_p",
+        "sheave_arm_p_0_m",
+        "sheave_arm_p_0_p",
+        "sheave_hubn_0_m",
+        "sheave_hubp_0_m",
+        "sheave_n_0_hubp",
+        "sheave_n_0_m_rim",
+        "sheave_n_0_p_rim",
+        "sheave_p_0_hubp",
+        "sheave_p_0_m_rim",
+        "sheave_p_0_p_rim",
+        "yoke_n_b",
+        "yoke_p_b"
+      ]
+    },
+    "weights": {
+      "0": {
+        "Root": 1008,
+        "TrainFront": 580,
+        "TrainBack": 580
+      },
+      "1": {
+        "Root": 310,
+        "TrainFront": 231,
+        "TrainBack": 231
+      },
+      "2": {
+        "Root": 118,
+        "TrainFront": 48,
+        "TrainBack": 48
+      }
+    },
+    "roundtrip": {
+      "0": {
+        "file": "SkiLiftTowerET62S.fbx",
+        "verts": 2168,
+        "tris": 3404,
+        "groups": {
+          "Root": 1008,
+          "TrainFront": 580,
+          "TrainBack": 580
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "TrainFront": [
+            0.0,
+            524.0,
+            0.0
+          ],
+          "TrainBack": [
+            0.0,
+            524.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "TrainFront": 47.0,
+          "TrainBack": -47.0
+        }
+      },
+      "1": {
+        "file": "SkiLiftTowerET62S_LOD1.fbx",
+        "verts": 772,
+        "tris": 1324,
+        "groups": {
+          "Root": 310,
+          "TrainFront": 231,
+          "TrainBack": 231
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "TrainFront": [
+            0.0,
+            524.0,
+            0.0
+          ],
+          "TrainBack": [
+            0.0,
+            524.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "TrainFront": 47.0,
+          "TrainBack": -47.0
+        }
+      },
+      "2": {
+        "file": "SkiLiftTowerET62S_LOD2.fbx",
+        "verts": 214,
+        "tris": 366,
+        "groups": {
+          "Root": 118,
+          "TrainFront": 48,
+          "TrainBack": 48
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "TrainFront": [
+            0.0,
+            524.0,
+            0.0
+          ],
+          "TrainBack": [
+            0.0,
+            524.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "TrainFront": 34.0,
+          "TrainBack": -34.0
+        }
+      }
+    },
+    "mesh_changes": "cs2_sheaves.fg_train_side_halves: per lane two 2-wheel bogies, each on its main-rocker half (a half beam at the shipped height on a yoke strap rising from the main pin, the two halves lapping, the front outboard; the bogie pivots between beam and bar as shipped), the bogies 0.07 m further out; the hanger one slab inboard holds the main pin",
+    "surgery": [
+      "after EVERY import, every LOD prefab: the root bone (parentId -1) m_Rotation (0, 0, 0, 1) and m_Scale (1, 1, 1) (the import gives it -90 deg X / scale 100; gate BONEROOT)",
+      "TrainFront / TrainBack: m_Type 0 (None); our code writes each Bone m_Rotation = rest x pitch about local X and sets Skeleton.m_CurrentUpdated (PIPELINE 'Skinned (procedural-bone) assets'); bone names map through ProceduralBone.m_BindIndex (the engine re-sorts bones by hierarchy depth)",
+      "LOD0 / LOD1 / LOD2 FBXs are all skinned (SetupLODs copies LOD0's ProceduralAnimationProperties to every LOD); settings.json useProceduralAnimation",
+      "rope-lane anchors at the crown lane (+-1.8, 5.24, 0) (T27, phase 1)"
+    ]
+  },
+  "hosted_lane": {
+    "variant": "ET62",
+    "lane_y": 5.24,
+    "crown_seat": 0.2326,
+    "mast": 5.9674,
+    "axle": 5.0074,
+    "shipped_mast": 6.2
+  },
+  "detail_pass_1": {
+    "relief": {
+      "drawn": {
+        "edge_round": 121,
+        "marks:band": 32,
+        "bolts": 198,
+        "marks:ring": 32,
+        "grate": 2
+      },
+      "skipped": {}
+    },
+    "tone": {
+      "drawn": {
+        "mottle": 1317,
+        "chalk": 95
+      },
+      "skipped": {}
+    },
+    "tone_gate": {
+      "material": {
+        "galv": {
+          "texels": 99580,
+          "s0": 0.0167,
+          "s1": 0.0285,
+          "want": 0.0259,
+          "delivered": 0.988,
+          "ok": true
+        },
+        "paint": {
+          "texels": 185568,
+          "s0": 0.0115,
+          "s1": 0.0335,
+          "want": 0.0235,
+          "delivered": 1.344,
+          "ok": true
+        }
+      },
+      "class": {
+        "arrest": {
+          "texels": 376,
+          "s0": 0.0166,
+          "s1": 0.0206,
+          "want": 0.0258,
+          "delivered": 0.522
+        },
+        "axlecap_stub": {
+          "texels": 1186,
+          "s0": 0.0176,
+          "s1": 0.0282,
+          "want": 0.0263,
+          "delivered": 0.943
+        },
+        "bolt_mastbase": {
+          "texels": 588,
+          "s0": 0.0135,
+          "s1": 0.0226,
+          "want": 0.0243,
+          "delivered": 0.775
+        },
+        "conduit": {
+          "texels": 784,
+          "s0": 0.0179,
+          "s1": 0.0339,
+          "want": 0.0265,
+          "delivered": 1.229
+        },
+        "crossarm": {
+          "texels": 38474,
+          "s0": 0.0111,
+          "s1": 0.0352,
+          "want": 0.0233,
+          "delivered": 1.425
+        },
+        "cwbrace": {
+          "texels": 377,
+          "s0": 0.0118,
+          "s1": 0.0234,
+          "want": 0.0236,
+          "delivered": 0.864
+        },
+        "flange_armcap": {
+          "texels": 5423,
+          "s0": 0.0062,
+          "s1": 0.0376,
+          "want": 0.0218,
+          "delivered": 1.584
+        },
+        "flange_mastbase": {
+          "texels": 9178,
+          "s0": 0.0106,
+          "s1": 0.0375,
+          "want": 0.0231,
+          "delivered": 1.536
+        },
+        "grate_catwalk": {
+          "texels": 12528,
+          "s0": 0.0151,
+          "s1": 0.0229,
+          "want": 0.025,
+          "delivered": 0.737
+        },
+        "grate_catwalk_lip": {
+          "texels": 4033,
+          "s0": 0.0148,
+          "s1": 0.0223,
+          "want": 0.0249,
+          "delivered": 0.714
+        },
+        "gusset_arm": {
+          "texels": 985,
+          "s0": 0.0085,
+          "s1": 0.012,
+          "want": 0.0224,
+          "delivered": 0.359
+        },
+        "hanger": {
+          "texels": 10777,
+          "s0": 0.0169,
+          "s1": 0.0318,
+          "want": 0.026,
+          "delivered": 1.151
+        },
+        "insulator": {
+          "texels": 504,
+          "s0": 0.0063,
+          "s1": 0.0167,
+          "want": 0.0218,
+          "delivered": 0.661
+        },
+        "jbox": {
+          "texels": 1952,
+          "s0": 0.0135,
+          "s1": 0.0206,
+          "want": 0.0243,
+          "delivered": 0.664
+        },
+        "kick_catwalk": {
+          "texels": 2733,
+          "s0": 0.0147,
+          "s1": 0.0222,
+          "want": 0.0248,
+          "delivered": 0.714
+        },
+        "ladder_rail": {
+          "texels": 6169,
+          "s0": 0.0171,
+          "s1": 0.0269,
+          "want": 0.0261,
+          "delivered": 0.89
+        },
+        "ladder_rung": {
+          "texels": 2252,
+          "s0": 0.0167,
+          "s1": 0.0315,
+          "want": 0.0259,
+          "delivered": 1.141
+        },
+        "ladder_standoff": {
+          "texels": 237,
+          "s0": 0.0167,
+          "s1": 0.0239,
+          "want": 0.0259,
+          "delivered": 0.734
+        },
+        "liftbar": {
+          "texels": 4472,
+          "s0": 0.0091,
+          "s1": 0.0329,
+          "want": 0.0226,
+          "delivered": 1.35
+        },
+        "liftpost": {
+          "texels": 564,
+          "s0": 0.0091,
+          "s1": 0.0257,
+          "want": 0.0226,
+          "delivered": 1.03
+        },
+        "mast": {
+          "texels": 59280,
+          "s0": 0.0117,
+          "s1": 0.0215,
+          "want": 0.0235,
+          "delivered": 0.772
+        },
+        "pivot": {
+          "texels": 3387,
+          "s0": 0.0162,
+          "s1": 0.0277,
+          "want": 0.0256,
+          "delivered": 0.962
+        },
+        "pivot_main": {
+          "texels": 983,
+          "s0": 0.0145,
+          "s1": 0.0243,
+          "want": 0.0248,
+          "delivered": 0.831
+        },
+        "post_catwalk": {
+          "texels": 1458,
+          "s0": 0.0093,
+          "s1": 0.0228,
+          "want": 0.0227,
+          "delivered": 0.888
+        },
+        "rail_catwalk_knee": {
+          "texels": 1544,
+          "s0": 0.018,
+          "s1": 0.0298,
+          "want": 0.0266,
+          "delivered": 1.015
+        },
+        "rail_catwalk_top": {
+          "texels": 1712,
+          "s0": 0.0171,
+          "s1": 0.0357,
+          "want": 0.0261,
+          "delivered": 1.336
+        },
+        "rocker_main": {
+          "texels": 7038,
+          "s0": 0.0175,
+          "s1": 0.03,
+          "want": 0.0263,
+          "delivered": 1.044
+        },
+        "rocker_main_f": {
+          "texels": 6935,
+          "s0": 0.0159,
+          "s1": 0.0217,
+          "want": 0.0255,
+          "delivered": 0.628
+        },
+        "rocker_sub": {
+          "texels": 15479,
+          "s0": 0.0154,
+          "s1": 0.0271,
+          "want": 0.0252,
+          "delivered": 0.956
+        },
+        "sheave_arm": {
+          "texels": 8502,
+          "s0": 0.0136,
+          "s1": 0.0272,
+          "want": 0.0244,
+          "delivered": 1.009
+        },
+        "stiff_armend": {
+          "texels": 1923,
+          "s0": 0.0142,
+          "s1": 0.0154,
+          "want": 0.0246,
+          "delivered": 0.263
+        },
+        "tipdeflector": {
+          "texels": 18671,
+          "s0": 0.0084,
+          "s1": 0.0195,
+          "want": 0.0224,
+          "delivered": 0.753
+        },
+        "tipsign_face": {
+          "texels": 45924,
+          "s0": 0.012,
+          "s1": 0.026,
+          "want": 0.0237,
+          "delivered": 0.987
+        },
+        "yoke": {
+          "texels": 3856,
+          "s0": 0.0166,
+          "s1": 0.0352,
+          "want": 0.0258,
+          "delivered": 1.329
+        },
+        "yoke_f": {
+          "texels": 3868,
+          "s0": 0.0151,
+          "s1": 0.0263,
+          "want": 0.0251,
+          "delivered": 0.921
+        }
+      }
+    },
+    "tone_gate_ok": true,
+    "plates": [
+      {
+        "px": [
+          62,
+          138
+        ],
+        "ppm": 387.5,
+        "glyph_px": 55,
+        "cap_px": 0.0,
+        "numeral": null,
+        "rect": [
+          397,
+          459,
+          276,
+          414
+        ]
+      },
+      {
+        "px": [
+          62,
+          138
+        ],
+        "ppm": 387.5,
+        "glyph_px": 55,
+        "cap_px": 0.0,
+        "numeral": null,
+        "rect": [
+          397,
+          459,
+          425,
+          563
+        ]
+      }
+    ],
+    "decal_rects": 4,
+    "numeral": null,
+    "subtexel_fill": {
+      "faces": 0,
+      "texels": 0,
+      "by_class": {},
+      "f3b_faces": 0,
+      "f3b_texels": 0,
+      "f3b_by_class": {},
+      "slivers_unfilled": {},
+      "black_after": 0,
+      "black_after_faces": [],
+      "black_after_lods": {
+        "1": 0,
+        "2": 0
+      }
+    },
+    "tipsign": {
+      "kind": "tipsup_wrap",
+      "rect": [
+        6,
+        264,
+        173,
+        352
+      ],
+      "px_per_m": [
+        296.26,
+        294.49
+      ],
+      "size_m": [
+        0.6042,
+        0.8761
+      ],
+      "cap_m": 0.07,
+      "stroke_px": 4.15,
+      "t1_ok": true,
+      "t2_ok": true,
+      "l1_ppm_ok": false
+    },
+    "weather": {
+      "intensity": 0.3,
+      "slot_wear": "free",
+      "snow": 0.0,
+      "ok": true,
+      "failed": [],
+      "VL1": 0.038,
+      "VL2": 0.03846,
+      "VL3": -0.00952,
+      "VL4": 0.1648,
+      "dLstar": 1.0432,
+      "share_dLstar_gt_2": 0.1885,
+      "G5_ctl_identity": true,
+      "G6_protect_identical": true,
+      "roles": {
+        "paint_steel": 185568,
+        "galv": 99580,
+        "masonry": 11602,
+        "none": 52017
+      },
+      "protect_texels": 63464
+    }
+  },
+  "weather": {
+    "A": 1024,
+    "N": 348767,
+    "compose_contact": false,
+    "coverage": {
+      "edge": 0.16758,
+      "grime": 0.53657,
+      "grime_cavity": 0.27643,
+      "grime_door": 0.0,
+      "grime_eave": 0.32696,
+      "grime_ground": 0.04097,
+      "rust": 0.20636,
+      "scuff": 0.0,
+      "snow": 0.0
+    },
+    "doors": [],
+    "fields_MB": 31.0,
+    "ground": "grade",
+    "guards": {
+      "G1_alpha_kept": true,
+      "G2_msk_GB_kept": true,
+      "G3_worst_full_slot_rel": 0.255,
+      "G4_worst_floor_gap": 0.1526363,
+      "G5_ctl_identity": true,
+      "G6_protect_identical": true,
+      "G7_range_ok": true
+    },
+    "intensity": 0.3,
+    "name": "SkiLiftTowerET62S",
+    "perceptual": {
+      "mean_Lstar_before": 67.698,
+      "mean_abs_dLstar": 1.0432,
+      "p95_abs_dLstar": 3.919,
+      "share_dLstar_gt_2": 0.1885,
+      "texels": 176631,
+      "tinted": false
+    },
+    "protect_texels": 63464,
+    "role_source": {
+      "material": 124,
+      "override": 16
+    },
+    "roles": {
+      "galv": 99580,
+      "masonry": 11602,
+      "none": 52017,
+      "paint_steel": 185568
+    },
+    "roles_refined": 0,
+    "seed": 223756642,
+    "slot_wear": "free",
+    "snow": 0.0,
+    "sources": {
+      "cover_overflow_cells": 150,
+      "doors": 0,
+      "down_faces": 489,
+      "geo_candidates": 7910,
+      "geo_pairs": 802,
+      "lattice_curtain_faces": 0,
+      "lattice_faces": 56,
+      "lattice_skipped": 0,
+      "rust_sources": 110,
+      "traffic_parts": 0
+    },
+    "spec_key": "b976685b046109490294d7db6c220e506c9cf246",
+    "vanilla": {
+      "VL1_all_covered": 0.03658,
+      "VL1_mean_rel_dL": 0.038,
+      "VL2_share_rel_dL_gt_0.15": 0.03846,
+      "VL3_max_abs_dsmooth": 0.16012,
+      "VL3_mean_dsmooth": -0.00952,
+      "VL4_max": 0.1648,
+      "VL4_parts": [
+        {
+          "floored": false,
+          "part": "mast",
+          "ratio": 0.0975,
+          "role": "paint_steel",
+          "std_L": 0.13151,
+          "texels": 54586
+        },
+        {
+          "floored": false,
+          "part": "crossarm",
+          "ratio": 0.0891,
+          "role": "paint_steel",
+          "std_L": 0.12455,
+          "texels": 23349
+        },
+        {
+          "floored": false,
+          "part": "tipdeflector",
+          "ratio": 0.1648,
+          "role": "paint_steel",
+          "std_L": 0.07621,
+          "texels": 9439
+        },
+        {
+          "floored": false,
+          "part": "flange_mastbase",
+          "ratio": 0.1554,
+          "role": "paint_steel",
+          "std_L": 0.07994,
+          "texels": 7263
+        },
+        {
+          "floored": false,
+          "part": "grate_catwalk",
+          "ratio": 0.0526,
+          "role": "galv",
+          "std_L": 0.05599,
+          "texels": 6229
+        }
+      ],
+      "VL5_snow_share": 0.0,
+      "budget": {
+        "VL1": 0.05,
+        "VL2": 0.08,
+        "VL3_abs": 0.3,
+        "VL3_hi": 0.01,
+        "VL3_lo": -0.06,
+        "VL4": 0.5
+      },
+      "failed": [],
+      "ok": true,
+      "visible_texels": 176631
+    }
+  }
+}

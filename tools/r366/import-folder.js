@@ -6,6 +6,7 @@
  * --spec <file> takes another list than tools/r366/swaps.json; it goes to its own folder. "to" and "with" names of a list must be
  * siblings in one import action: tower twins draw the maps of their member. Assets of shares-next.json draw a sheet that is in the
  * game: they get flat 64 px placeholders, and surface-retarget.js --spec tools/r366/shares-next.json points them at it afterwards.
+ * --with gondola,pump,riser,tram adds the parts of the third list that wait for a yes (switches.js); without it they stay out.
  * Exit: 0 ok, 1 a source is missing or differs from its manifest, or the target holds something else.
  */
 "use strict";
@@ -13,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const switches = require("./switches");
 
 const repo = path.resolve(__dirname, "..", "..");
 const at = process.argv.indexOf("--spec");
@@ -20,7 +22,9 @@ const specFile = at < 0 ? path.join(__dirname, "swaps.json") : path.resolve(proc
 const spec = JSON.parse(fs.readFileSync(specFile, "utf8"));
 const target = path.join(repo, "assets", "staging", path.basename(specFile, ".json").replace(/^swaps/, "r366"), "import");
 const write = process.argv.includes("--write");
-const names = spec.swaps.map((s) => s.to).concat(spec.with || []);
+const wIdx = process.argv.indexOf("--with");
+const goes = switches.objects(spec, switches.parse(wIdx < 0 ? "" : process.argv[wIdx + 1]));
+const names = spec.swaps.filter((s) => goes.includes(s.object)).map((s) => s.to).concat(spec.with || []);
 const FLAT = { BaseColor: [200, 200, 200, 255], Normal: [128, 128, 255, 255], MaskMap: [0, 0, 0, 100], ControlMask: [0, 0, 0, 0], Emissive: [0, 0, 0, 255] };
 const SLOT = { _BaseColorMap: "BaseColor", _NormalMap: "Normal", _MaskMap: "MaskMap", _ControlMask: "ControlMask", _EmissiveColorMap: "Emissive" };
 const shipped = new Map(JSON.parse(fs.readFileSync(path.join(__dirname, "shares-next.json"), "utf8")).shares
