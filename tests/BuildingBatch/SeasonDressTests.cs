@@ -15,7 +15,7 @@
 //        props that stay out, the row's place in the forbid-snow group, the game's check on our building and on a vanilla building with
 //        and without snow (the heaters still follow the snow), the one rebuild per load for a bare deck, the wiring
 // - SD6: the building frame (a turned building: the world place of a row maps back to its row)
-// - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), probability 100, group 0),
+// - SD7: the mirror gate: the gondola base ships the back roof light row (RoofLightRandom01 at (-5.325, 14.98), probability 100, group 0),
 //        and the Grand lodge's parasol and deck chair rows are the vanilla Parasol / DeckChair placeholders the patio patch keeps out
 // - SD8: the wiring: both systems at Modification1 in Mod.cs, the dress writes the roof snow (never Deleted, never Hidden), the season
 //        comes from OffSeasonStaffSystem.IsInSeason, the old delete and hide systems are gone, the retrofit filters our prefabs
@@ -294,10 +294,10 @@ namespace BuildingBatch
             {
                 int end = text.IndexOf("\"m_Probability\"", at, StringComparison.Ordinal);
                 string row = end > at ? text.Substring(at, Math.Min(text.Length - at, end - at + 24)) : string.Empty;
-                ok = row.Contains("\"x\": -5,") && row.Contains("\"z\": 14.98") && row.Contains("\"m_GroupIndex\": 0") && row.Contains("\"m_Probability\": 100");
+                ok = row.Contains("\"x\": -5.325,") && row.Contains("\"z\": 14.98") && row.Contains("\"m_GroupIndex\": 0") && row.Contains("\"m_Probability\": 100");
                 at = text.IndexOf("\"m_Object\": $fstrref:\"UnityGUID:b0ea4a4915b28f14a826bb809e02db7a\"", at + 1, StringComparison.Ordinal);
             }
-            check(ok, "SD7", "the gondola base ships the back roof light row (RoofLightRandom01 at (-5, 14.98), group 0, probability 100)");
+            check(ok, "SD7", "the gondola base ships the back roof light row (RoofLightRandom01 at (-5.325, 14.98), group 0, probability 100)");
 
             string lodge = Path.Combine(root, "SkiLodgeGrand", "SkiLodgeGrand.Prefab");
             if (!File.Exists(lodge))
