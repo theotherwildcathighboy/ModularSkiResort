@@ -1360,6 +1360,7 @@ namespace SkiResortMod.Systems
             m_SigTexels = m_Injection.RunTexelGeneration;
             m_SigSnow = m_Injection.RunSnowGeneration;
             m_SigGuns = m_Injection.GunGeneration;
+            SeedMonthAfterLoad();
             m_SigGuests = m_GuestCounter.Revision;
             m_SigCharge = m_LiftCharge.Revision;
             m_SigSkiDays = m_SkiDays != null ? m_SkiDays.Revision : 0;
@@ -1411,14 +1412,13 @@ namespace SkiResortMod.Systems
                 BuildProblems(resorts, city);
                 Section(SecProblems, ref sec);
                 City = city;
-                // Paused right after a load, the simulation systems have not run. Their readings are not known yet (not "Closed, no lodge").
+                // Paused right after a load, the simulation systems have not run. Their readings are not known yet (not "Closed, no lodge"): AfterLoad.cs.
                 if (!HubRules.FactsKnownAfterLoad(unchecked(m_Simulation.frameIndex - m_LoadFrameIndex)))
                 {
                     for (int i = 0; i < m_ResortLiveNext.Count; i++)
                     {
-                        ResortLiveStats blank = NotLinkedLive();
-                        blank.Sign = m_ResortLiveNext[i].Sign;
-                        m_ResortLiveNext[i] = blank;
+                        if (m_ResortLiveNext[i].Sign != Entity.Null)
+                            m_ResortLiveNext[i] = LiveFromSave(m_ResortLiveNext[i]);
                     }
                     m_ProblemsNext.Clear();
                 }
@@ -4229,8 +4229,8 @@ namespace SkiResortMod.Systems
         private LiftPowerCause PowerCauseOf(in LiftStats lift)
         {
             bool ruin = IsRuin(lift.Entity) || IsRuin(lift.Top);
-            StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply);
-            return StationLvRule.Cause(ruin, supply);
+            StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply, out bool stubRoad);
+            return StationLvRule.Cause(ruin, supply, stubRoad);
         }
 
         private bool IsRuin(Entity station) => EntityManager.Exists(station) && EntityManager.HasComponent<Game.Common.Destroyed>(station);

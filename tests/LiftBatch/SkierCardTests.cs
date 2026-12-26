@@ -42,6 +42,8 @@ namespace LiftBatch
 
         private static SkierFacts OnRun(bool run = true) => new SkierFacts { OnSlope = true, HasRun = run, Booked = true };
 
+        private static SkierFacts Stopped() => new SkierFacts { OnSlope = true, HasRun = true, Break = true, Booked = true };
+
         private static SkierFacts Walk(BootWalkGoal goal) => new SkierFacts { OnSlope = true, Walks = true, WalkGoal = goal, Booked = true };
 
         /// <summary>A frame in which no table holds the person: the book does, and the body is there.</summary>
@@ -82,6 +84,7 @@ namespace LiftBatch
                 S("on the chair", Rider(CustodyState.Chair), SkierDoing.OnLift),
                 S("handed off at the top", Between(), SkierDoing.None),
                 S("on a trail", OnRun(), SkierDoing.Skiing),
+                S("at the side of the trail", Stopped(), SkierDoing.Break),
                 S("a glide to another lift", OnRun(false), SkierDoing.SkiToLift),
                 S("into the line", Between(), SkierDoing.None),
                 S("in line again", Rider(CustodyState.Line), SkierDoing.InLine),
@@ -131,6 +134,10 @@ namespace LiftBatch
         {
             Check(Of(OnRun(), out _) == SkierDoing.Skiing, "SC-2", "a trail");
             Check(Of(OnRun(false), out _) == SkierDoing.SkiToLift, "SC-2", "a glide");
+            Check(Of(Stopped(), out _) == SkierDoing.Break && R.PlaceOf(SkierDoing.Break) == SkierPlace.Trail, "SC-2", "a break names its trail");
+            SkierFacts fell = Stopped();
+            fell.Fell = true;
+            Check(Of(fell, out _) == SkierDoing.Fell && R.PlaceOf(SkierDoing.Fell) == SkierPlace.Trail, "SC-2", "a fall names its trail");
             Check(Of(Walk(BootWalkGoal.ToLine), out _) == SkierDoing.WalkToLift, "SC-2", "a walk to the line");
             Check(Of(Walk(BootWalkGoal.Lunch), out _) == SkierDoing.WalkToLunch, "SC-2", "a walk to lunch");
             Check(Of(Walk(BootWalkGoal.Home), out _) == SkierDoing.BackToLodge, "SC-2", "a walk back");
@@ -298,7 +305,7 @@ namespace LiftBatch
                 Check((R.PlaceOf(d) == SkierPlace.None) == (d == SkierDoing.None || d == SkierDoing.Home), "SC-9", $"{d}: {R.PlaceOf(d)}");
             // the hub's words follow the enum's order (hubText.ts SKIER_DOING_TEXT, test-hub-rules T-r370.1)
             Check(string.Join(" ", Enum.GetNames(typeof(SkierDoing))) ==
-                  "None ToLodge AtLodge WalkToLift InLine OnLift Skiing SkiToLift LineDown RideDown WalkToLunch Lunch BackToLodge Home WaitFamily", "SC-9", "the order of the words");
+                  "None ToLodge AtLodge WalkToLift InLine OnLift Skiing SkiToLift LineDown RideDown WalkToLunch Lunch BackToLodge Home WaitFamily Break Fell", "SC-9", "the order of the words");
             Check(string.Join(" ", Enum.GetNames(typeof(SkierTicket))) == "None Ticket SeasonPass DestinationPass ParkEntry", "SC-9", "the order of the tickets");
             Check(R.PlaceOf(SkierDoing.Skiing) == SkierPlace.Trail && R.PlaceOf(SkierDoing.InLine) == SkierPlace.Lift && R.PlaceOf(SkierDoing.WaitFamily) == SkierPlace.Lift && R.PlaceOf(SkierDoing.Lunch) == SkierPlace.Lodge, "SC-9", "the three kinds");
         }

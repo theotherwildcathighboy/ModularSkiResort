@@ -35,7 +35,8 @@ with the last one it handled. Three cases exist:
   - The system adds the buffer on first use (main thread).
 - Jumped: the system records the month in progress before the jump from the mirror (below, <= `MirrorEveryFrames` old) as Partial +
   SnapshotMissing. The months the calendar skipped become a Gap marker at the next roll (Append).
-- Started (the first counter tick after a load): the system seeds (below).
+- Started: the system seeds (below). After a load the hub's first stats rebuild asks for it (`SeedBeforeFirstTick`), so a city loaded paused
+  shows its saved month. Without the hub the first counter tick does it.
 
 ## Month in progress
 

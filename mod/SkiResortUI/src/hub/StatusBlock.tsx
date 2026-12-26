@@ -14,7 +14,7 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, SNOW_NOW, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
@@ -529,7 +529,7 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
   const areaLiftRows = sign ? liftsOf(allLifts, sign) : [];
   const liftState: TodayLifts = !sign ? { kind: "none" } : areaLifts(areaLiftRows, counts);
   const liftsOff = noLiftRuns(liftState);
-  const limited = !!sign && !todaySummer(l) && liftsLimited(liftReasons(areaLiftRows, counts), liftState);
+  const limited = !!sign && !!l && l.runsOpen >= 0 && !todaySummer(l) && liftsLimited(liftReasons(areaLiftRows, counts), liftState);
   // per-lift rows of one code fold into one; a lift idle for the night or the season does not list its power (hubRules.bandRowsShown)
   const band = foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
   const factors = factorRowsOf(problems, sign);
@@ -578,7 +578,7 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
   );
 
   return (
-    <Mountain on={reason && !card && mountainOn(l, row ? row.runs : 0, areaLiftRows.length)} sign={sign} lifts={areaLiftRows} whys={counts} storm={mountainStorm(l, counts ?? [])}>
+    <Mountain on={reason && !card && mountainOn(l, row ? row.runs : 0, areaLiftRows.length)} sign={sign} lifts={areaLiftRows} whys={counts} storm={mountainStorm(l, counts ?? [])} snow={l && l.snowReport ? l.snowReport.summitSnowNow : SNOW_NOW.None}>
       <Tip tip={statusTip(row, l, city, t, inches)}>
         <div ref={statusRef} className={cx(styles.statusRow, todayOk && styles.statusRowButton)}>
           {todayOk ? (

@@ -463,7 +463,7 @@ namespace ResortBatch
         /// <summary>r34: the texts that state a rule distance (each through a placeholder, T6d).</summary>
         private static readonly string[] s_RuleDistanceKeys =
         {
-            "SkiResort.Hub.BUILD_HINT_LODGE", "SkiResort.Hub.START_STEP[4]", "SkiResort.Hub.PROBLEM_TIP[NoLodge]", "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]",
+            "SkiResort.Hub.BUILD_HINT_LODGE", "SkiResort.Hub.OVERVIEW_FMT[StepLodge]", "SkiResort.Hub.PROBLEM_TIP[NoLodge]", "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]",
             "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "SkiResort.Hub.GUESTS_TIP[CarSpaces]",
             "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]",
             "SkiResort.Hub.PROBLEM_TIP[NoLift]", "SkiResort.Hub.PROBLEM_TIP[RunsUnserved]", "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "SkiResort.Hub.BUILD_TIP_PATROL",

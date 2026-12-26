@@ -122,6 +122,7 @@ Key bindings are plain `ModSetting` members (no `UIInputActionCollection`, no re
   what the prohibition processors suggest. A default must therefore avoid its letter in every modifier family. J is the only letter
   with no binding among vanilla and the audited mods (docs/research/post-release-round1/T214-keys.md, private).
   Ctrl+Shift+W showed the triangle in the integration build: Write Everywhere (BelzontWE) `EnableTool` defaults to Ctrl+Shift+W.
+- Hub (`ToggleHub`) is Ctrl+Shift+J since 1.2. City Stats holds Ctrl+Shift+S. J is free since the Ski way key is gone. Game 1.7.0f1 still binds no J.
 - Trail tool (`ToggleTrailTool`) is Ctrl+Shift+T since r25 (1.1, owner pick 2026-12-07). Before r25 it had no default key. Vanilla binds T
   only as the plain camera tilt (Rotate Up, a with-modifiers composite, 1.7.0f1). So the exact-chord match does not flag it. It breaks the
   strict letter rule above: Traffic and Toggleable Overlays use Ctrl+T, Network Tools Shift+T. Watch the field for a cross-fire like the

@@ -24,6 +24,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <RootNamespace>LiftBatch</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
@@ -53,6 +54,8 @@
     <!-- The station LV icon rule, LoopHoldTests LV-1..LV-4. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationLvRule.cs" Link="StationLvRule.cs" />
     <Compile Include="StationSupplyTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftActRules.cs" Link="LiftActRules.cs" />
+    <Compile Include="LiftActTests.cs" />
     <Compile Include="PowerGateTests.cs" />
     <Compile Include="LoopHoldTests.cs" />
     <!-- The custody core's pure rules (1.1 L1): the state x event matrix, the removal policy, the power debounce (CR-1..CR-6). -->
@@ -105,6 +108,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiStopRules.cs" Link="SkiStopRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SpineNearest.cs" Link="SpineNearest.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="SkiCarrierTests.cs" />
@@ -166,6 +170,9 @@
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="RiderGearTests.cs" />
+    <!-- the skiers' bodies on a run (SP-*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPoseRules.cs" Link="SkiPoseRules.cs" />
+    <Compile Include="SkiPoseTests.cs" />
     <Compile Include="GondolaHolderTests.cs" />
     <!-- r142: the FG LV service off the loading deck, the old-save stub move (LS142-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LvStubMoveRules.cs" Link="LvStubMoveRules.cs" />
@@ -276,6 +283,9 @@
     <!-- the ride pitch and the capacity truth (RP-1..RP-7) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftPitchRules.cs" Link="LiftPitchRules.cs" />
     <Compile Include="PitchTests.cs" />
+    <!-- The lift sounds: the table, the voices, the tower passes, the samples (LS387-*). The rules take pointers: the Burst job calls them. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftSoundRules.cs" Link="LiftSoundRules.cs" />
+    <Compile Include="LiftSoundTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />

@@ -99,7 +99,6 @@ const CUT_DECIDED = {
   liftLine2Main: "the left part of a lift row's second line (liftLine2's text) beside the right-aligned last ride time, fixed rows (T6)",
   mapTitle: "the trail map panel's one-line title, \"Trail map: \" and an area name the player chose (T6)",
   mapAreaLabel: "a row label of the card that changes a trail map area; over the list it is the picked lift's name, which the player chose",
-  startText: "a numbered start step beside its button",
   buildStatusLine: "the build footer's one status line; every tile is hovered in turn and the fullest line is reported",
   quickLineText: "the picked run's name above its feature rows, a name the player chose (whole in the run row's tooltip)",
   dockFact: "r25: a dock option row's value (a cost, a fact, the picked trail's name the player chose) in the fixed-height dock; the tile's tooltip has the whole fact",
@@ -1316,6 +1315,13 @@ for (const [tag, h, fs] of [["1080", 1080, 1], ["4k", 2160, 1], ["1080-t125", 10
   for (const [k, name] of ["Overview, winter day", ASH, "Overview, mountain at sunset", "Overview, mountain at dusk", "Overview, mountain at night", "Overview, mountain in a storm", "Overview, mountain being painted",
     "Overview, no mountain picture", "Overview, long texts", "Overview, spring without an open trail", "Overview, summer", "Overview, half built"].entries())
     R375.push([`r375-${String(k + 1).padStart(2, "0")}-${tag}`, h, { scenario: name, view: 0, fs }]);
+// The opening guide: before the sign, each step as the next one, all built, the first ride; at two text sizes. `--list=guide`.
+const GUIDE = [];
+for (const [tag, h, fs] of [["1080", 1080, 1], ["1080-fs15", 1080, 1.5]])
+  for (const [i, name] of ["no Welcome Sign", "no Welcome Sign, had skiers", "the sign stands", "a station alone", "a lift without power", "all built in August",
+    "all built, no snow and no pump house", "all built and open", "the first skier rides"].entries())
+    GUIDE.push([`guide-${i + 1}-${tag}`, h, i < 2 ? { scenario: "Guide, " + name, fs } : { scenario: "Guide, " + name, view: 0, fs }]);
+
 // The Overview as a new player meets it: a winter day, faults, a spring without an open trail, the summer, a new area, a half built one, two
 // areas, the largest text, 4K; then its rows open, the hidden hints and the way to the attraction's page. `--list=r369`.
 const R369 = [];
@@ -2067,6 +2073,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }
+    if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }

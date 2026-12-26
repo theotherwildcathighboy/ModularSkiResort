@@ -461,7 +461,7 @@ namespace LiftBatch
                 Check(request.Contains("if (" + flag), W, "RequestBuild does not look at " + flag);
             // DEG: the BEND notice's plan bend and TOWER_TRAIN's rope bend (LiftLineToolSystem.Deg). CAP: TOWER_TRAIN's cap. LIMIT: TOWER_CLEARANCE's
             // carrier-clearance limit (one decimal, LiftLineToolSystem.Deg).
-            var args = new HashSet<string> { "TYPE", "TOWERS", "LENGTH", "N", "COUNT", "HEIGHT", "CLEAR", "MIN", "MAX", "M", "DEG", "CAP", "LIMIT" };
+            var args = new HashSet<string> { "TYPE", "TOWERS", "LENGTH", "N", "COUNT", "HEIGHT", "CLEAR", "MIN", "MAX", "M", "DEG", "CAP", "LIMIT", "RISE", "SKIERS", "COST" };
             int worst = 0;
             foreach (string key in used)
             {
