@@ -26,13 +26,12 @@ The save must exercise every persisted thing:
 - one of every lift type with chairs moving, a hosted tram
 - a lodge of each tier, a painted run of each surface, one run and one lift built by the Resort Planner
 - the ski bus depot with a working route
-- a grooming shed with more than one snowcat (SkiGroomingShed) and a pump house with more than one pump (SkiPumpHouse); the city itself
-  holds SkiOperationsGrace
+- a grooming shed with more than one snowcat (SkiGroomingShed) and a pump house with more than one pump (SkiPumpHouse)
 - a trail moved in the snowmaking order (SkiSnowOrder)
-- a ski area with its own lesson price (SkiLessonPrice)
-- a ski area with its own season months (SkiSeasonDates)
-- a city that had its season without the two buildings, its notice closed (SkiNoticesClosed): load a save of 1.1 for it
-- a trail map in another style than Classic (SkiMapStyle)
+- the small settings (SkiSetting, one row per key): a ski area with its own lesson price, its own season months and a trail map in another
+  style than Classic; the city itself holds its last season without the operations buildings
+- a ski area with a lift that ran for some hours (SkiSeasonMonth)
+- a city that had its season without the two buildings, its notice closed (SkiSetting): load a save of 1.1 for it
 
 Every row of `mod/SkiResortMod/Systems/SaveLayouts.cs` must appear in the save: a new persisted type means a new item here.
 

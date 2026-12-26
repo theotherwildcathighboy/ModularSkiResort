@@ -4,7 +4,7 @@
 #   blender -b --factory-startup --python-exit-code 1 --python ski_icons_3d.py -- <pack.blend> <out_dir> <icon_name> [az_deg|-] [line]
 # az_deg = the plan direction from the asset toward the camera (default -50). line (lift stations, optional) =
 #   "line=<base|top>,y=<rope anchor, pack y>,z=<rope z>,lanes=<x0;x1>,cabin=<carrier fbx>,hang=<m|auto>,at=<m>,cabscale=<k>,
-#   slope=<rise/run>,focus=<m>": both rope strands out of the nose (rising from a base, falling from a top), one carrier on
+#   slope=<rise/run>,focus=<m>,r=<rope radius, m>": both rope strands out of the nose (rising from a base, falling from a top), one carrier on
 #   its hanger `at` m out; focus frames only the asset within `focus` m of the anchor. ICON_LOOK / ICON_EXPOSURE (env)
 #   override the tone map. Writes <out_dir>/<icon_name>.png (256 x 256 RGBA) and the raw render _raw_<icon_name>.png.
 # ICON_MODE=bare (env, T210, 2026-11-16): the vanilla menu look instead of the card: the asset with its lot and contact
@@ -70,6 +70,16 @@ def _mat_from_png(png):
     return m
 
 
+def _plain(name, rgb):
+    """A plain material. Blender 5 renders the node color, the diffuse_color alone comes out white."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.diffuse_color = (*rgb, 1)
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1)
+    m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    return m
+
+
 if LINE:
     ay, rz = float(LINE["y"]), float(LINE["z"])
     lanes = [float(v) for v in LINE["lanes"].split(";")]
@@ -78,14 +88,13 @@ if LINE:
     for lx in lanes:
         a = Vector((lx, ay, rz))
         b = Vector((lx, ay + L_OUT, rz + L_OUT * slope))
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.09, depth=(b - a).length, vertices=8, location=(a + b) / 2)
+        bpy.ops.mesh.primitive_cylinder_add(radius=float(LINE.get("r", 0.09)), depth=(b - a).length, vertices=8, location=(a + b) / 2)
         cy = bpy.context.active_object
         cy.rotation_euler = (b - a).to_track_quat("Z", "Y").to_euler()
         cy.name = "xrope"
         if BARE:
             frame_objs.append(cy)
-        cy.data.materials.append(bpy.data.materials.new("rope"))
-        cy.data.materials[0].diffuse_color = (0.05, 0.05, 0.05, 1)
+        cy.data.materials.append(_plain("rope", (0.05, 0.05, 0.05)))
     if "cabin" in LINE:
         before = set(bpy.data.objects)
         bpy.ops.wm.fbx_import(filepath=LINE["cabin"])
@@ -122,8 +131,7 @@ if LINE:
         bpy.ops.mesh.primitive_cylinder_add(radius=0.07, depth=grip.z - hz_top + 0.05, vertices=8,
                                             location=(grip.x, grip.y, (grip.z + hz_top) / 2))
         hg = bpy.context.active_object
-        hg.data.materials.append(bpy.data.materials.new("hanger"))
-        hg.data.materials[0].diffuse_color = (0.25, 0.25, 0.27, 1)
+        hg.data.materials.append(_plain("hanger", (0.25, 0.25, 0.27)))
         frame_objs.append(hg)
         for o in new:
             o.location += off

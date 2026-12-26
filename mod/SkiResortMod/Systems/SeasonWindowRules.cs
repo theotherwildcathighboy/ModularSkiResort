@@ -1,6 +1,6 @@
 // The dates of a ski area's season. Pure (System, SnowGunPlumeRules, SnowLineRules and RunSnowRules only).
 // Automatic: SnowGunPlumeRules' open season around the climate's winter, longer by the neighboring months that are cold on the area's
-// mountain (ColdMonths). Own: the player's opening month to the end of the player's last month, on the Welcome Sign (SkiSeasonDates).
+// mountain (ColdMonths). Own: the player's opening month to the end of the player's last month, on the Welcome Sign (SkiSetting).
 // Months equal to the automatic ones are never own (SameMonths).
 // SkiSeasonSystem builds one window per ski area and answers from it.
 // Engine notes: EngineNotes/SkiSeasonSystem.md

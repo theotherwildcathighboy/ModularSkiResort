@@ -1,0 +1,22 @@
+{
+  "sharedAssets": {
+    "SkiTBarStickA_BaseColor.png": "../SkiLiftChair6O/SkiLiftChair6O_BaseColor.png",
+    "SkiTBarStickA_ControlMask.png": "../SkiLiftChair6O/SkiLiftChair6O_ControlMask.png",
+    "SkiTBarStickA_MaskMap.png": "../SkiLiftChair6O/SkiLiftChair6O_MaskMap.png",
+    "SkiTBarStickA_Normal.png": "../SkiLiftChair6O/SkiLiftChair6O_Normal.png",
+    "SkiTBarStickA_LOD1_BaseColor.png": "../SkiLiftChair6O/SkiLiftChair6O_BaseColor.png",
+    "SkiTBarStickA_LOD1_ControlMask.png": "../SkiLiftChair6O/SkiLiftChair6O_ControlMask.png",
+    "SkiTBarStickA_LOD1_MaskMap.png": "../SkiLiftChair6O/SkiLiftChair6O_MaskMap.png",
+    "SkiTBarStickA_LOD1_Normal.png": "../SkiLiftChair6O/SkiLiftChair6O_Normal.png",
+    "SkiTBarStickA_LOD2_BaseColor.png": "../SkiLiftChair6O/SkiLiftChair6O_BaseColor.png",
+    "SkiTBarStickA_LOD2_ControlMask.png": "../SkiLiftChair6O/SkiLiftChair6O_ControlMask.png",
+    "SkiTBarStickA_LOD2_MaskMap.png": "../SkiLiftChair6O/SkiLiftChair6O_MaskMap.png",
+    "SkiTBarStickA_LOD2_Normal.png": "../SkiLiftChair6O/SkiLiftChair6O_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

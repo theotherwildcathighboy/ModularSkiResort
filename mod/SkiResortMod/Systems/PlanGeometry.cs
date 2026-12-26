@@ -1,5 +1,4 @@
 // Plan geometry: the pure static helpers and constants of the ski run planner that the tool layer, the tests and any planner share.
-// Every reader calls PlanGeometry directly; the one forwarder is SkiRunAutoPlanner.SnapshotRect (for the frozen scorecard probes).
 // The result and input types are in PlanContract.cs.
 // Pure on purpose: no state, no logging, no throwing. Usings are System, System.Collections.Generic and Unity.Mathematics ONLY
 // (plus the project's own pure grade helpers), so the file also links into the net8 test host.
@@ -38,20 +37,20 @@ namespace SkiResortMod.Systems
         public const float RailRaisedM = 4f;             // RailAtGrade: both ends this far up, the line is a bridge a run passes under
         public const int StageCount = 16;    // the v1 probe slots (AutoPlanResult.StageMs)
 
-        // Station lot half-diagonals by lift type (fixed grip, detachable, gondola, tram): lots 16x24, 16x32, 24x32, 48x24 m ([C1] table
+        // Station lot half-diagonals by lift type (fixed grip, detachable, gondola, tram, T-bar): lots 16x24, 16x32, 24x32, 48x24, 16x16 m ([C1] table
         // 3b, lot cell 8 m, DC/Game.Prefabs/BuildingInitializeSystem.cs:1266-1272). Private: read through StationHalfDiagonalOf.
-        private static readonly float[] s_StationHalfDiagonal = { 14.4f, 17.9f, 20.0f, 26.8f };
-        public const int StationTypes = 4;
+        private static readonly float[] s_StationHalfDiagonal = { 14.4f, 17.9f, 20.0f, 26.8f, 11.3f };
+        public const int StationTypes = 5;
 
         // ---------------------------------------------------------------- seed, snapshot window, station lots, score band
 
         /// <summary>Default seed: FNV-1a over the region's node bits, starting at the lexicographically smallest node and walking
-        /// counterclockwise, so the start vertex and the drawing direction never change the layout. Shuffle adds a counter.</summary>
-        public static uint SeedOf(float2[] region, uint shuffle)
+        /// counterclockwise, so the start vertex and the drawing direction never change the layout.</summary>
+        public static uint SeedOf(float2[] region)
         {
             uint h = 2166136261u;
             if (region == null || region.Length == 0)
-                return (h ^ shuffle) | 1u;
+                return h | 1u;
             int n = region.Length, start = 0;
             for (int i = 1; i < n; i++)
                 if (region[i].x < region[start].x || (region[i].x == region[start].x && region[i].y < region[start].y))
@@ -66,7 +65,7 @@ namespace SkiResortMod.Systems
                 h = Fnv(h, FloatBits(p.x));
                 h = Fnv(h, FloatBits(p.y));
             }
-            h = Fnv(h, shuffle);
+            h = Fnv(h, 0u);
             return h | 1u;
         }
 

@@ -56,6 +56,14 @@ namespace SkiResortMod.Settings
                     "Shows a Ski Resort button at the top left. The hub is also always in the Universal Mod Panel. Default on."
                 },
                 {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.HubAnimations)),
+                    "Animations in the hub"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.HubAnimations)),
+                    "Numbers count up, signs turn over and pages slide in. Off: every change shows at once. Default on."
+                },
+                {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OpenHubOnSignSelect)),
                     "Open the hub when a Welcome Sign is selected"
                 },
@@ -511,7 +519,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftBuildAids)),
                     "A guide line and the distance show while you place a station. A selected lift shows its planned towers. A ring " +
-                    "marks where a base station takes power. The bulldozer warns what a click removes. Default on."
+                    "marks where a base station takes a wire, orange while neither a wire nor a road feeds it. The bulldozer warns what a click removes. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTowerPlanner)),
@@ -604,7 +612,8 @@ namespace SkiResortMod.Settings
                     "Deletes everything Modular Ski Resort placed in this city. That is lifts, stations, lodges, ski schools, " +
                     "patrol huts, grooming sheds, pump houses, ski bus depots and Welcome Signs. Trails, cat tracks, snow guns, " +
                     "lights, safety fences and season passes go too. It also deletes trees planted by the tree tool or the " +
-                    "Resort Planner. Use it before you unsubscribe. Your own roads, power lines and buildings stay. Changed " +
+                    "Resort Planner. Use it before you unsubscribe, then save the city. Otherwise every guest on a lift, on a trail, " +
+                    "in a lift line, at lunch or on the walk to a lift is lost. Your own roads, power lines and buildings stay. Changed " +
                     "terrain and felled trees stay as they are. If one of your power lines ends at a base station, bulldoze that " +
                     "last span first. This cannot be undone: save your city first."
                 },

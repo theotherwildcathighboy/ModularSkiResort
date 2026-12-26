@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
             public int LessonPrice;       // SkiMoneyRules.AreaLessonPrice, 0 = no lessons (tickets off, or the Options share is 0)
             public int LessonDefault;     // SkiMoneyRules.LessonPrice(multiplier, ticket): the price without an own one, 0 = no lessons
             public double LessonDemand;   // SkiMoneyRules.LessonFactor(LessonPrice, the default price at the Judged ticket): 1 at the default price
-            public bool LessonOwn;        // the area's own lesson price (SkiLessonPrice), else the Options default
+            public bool LessonOwn;        // the area's own lesson price (SkiSetting.LessonPrice), else the Options default
             public double Worth;          // SkiWorthRules.DayWorth of the area when fully open: every price curve reads it. SkiWorthRules.UnknownWorth while not known
             public bool WorthKnown;       // the area has a score past the first-write hold
             public int Judged;            // SkiWorthRules.JudgedTicket(ticket, Worth): what the lesson and the lodge spend are judged against
@@ -128,6 +128,14 @@ namespace SkiResortMod.Systems
                 h *= 1099511628211UL;
             }
             return h;
+        }
+
+        /// <summary>The share of the area's pass income that stays when a pass is worth <paramref name="worth"/> (PassSeason.Worth) and not what it
+        /// is now (SkiPassSeasonRules.Kept).</summary>
+        internal double PassIncomeKept(Entity sign, double worth)
+        {
+            AreaPrice ap = AreaPriceOf(sign);
+            return ap.WorthKnown ? SkiPassSeasonRules.Kept(SkiPassPlanRules.Automatic(ap.R, ReadPassPrice()), ap.R.Plan.Early, ap.PassTicket, ap.SeasonWorth, worth) : double.NaN;
         }
 
         /// <summary>The area's prices: this tick's cache entry, else resolved now without a lock (a sign the cache has not seen yet, the
@@ -222,8 +230,7 @@ namespace SkiResortMod.Systems
 
         private AreaPrice Compose(Entity sign, in SkiPassPlanRules.Resolved r, int season, double pos, int firstMonth, double ws, double we)
         {
-            bool hasLesson = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiLessonPrice>(sign);
-            SkiLessonPrice lesson = hasLesson ? EntityManager.GetComponentData<SkiLessonPrice>(sign) : default;
+            bool ownLesson = EntityManager.TryGetSetting(sign, SkiSetting.LessonPrice, out int lesson);
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
             AreaWorth w = WorthOf(sign, r.Ticket, ps);
             bool settled = r.Locked != 0 || SkiPassPlanRules.Settled(SkiPassPlanRules.Automatic(r, ReadPassPrice()), w.Known, w.Attraction, r.Ticket);
@@ -247,9 +254,9 @@ namespace SkiResortMod.Systems
                 ValueLeft = ps.Own ? SkiPassSeasonRules.ValueLeft(ps, pos, ws, we) : SkiPassPlanRules.ValueLeft(pos, ws, we),
                 WindowPos = SkiPassPlanRules.WindowPosition(r.Plan, pos),
                 DestFee = SkiPassRules.DestFee(r.Plan.Early, r.Ticket),
-                LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0,
+                LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(ownLesson, lesson, LessonMultiplier, r.Ticket) : 0,
                 LessonDefault = LessonShare > 0 ? SkiMoneyRules.LessonPrice(LessonMultiplier, r.Ticket) : 0,
-                LessonOwn = lesson.IsOwn,
+                LessonOwn = ownLesson,
             };
             ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, w.Judged));
             ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, ap.SeasonTicket, ap.ValueLeft);
@@ -339,13 +346,10 @@ namespace SkiResortMod.Systems
             if (own && was.R.Ticket <= 0)
                 return $"ski area {SkiLog.Ent(sign)}: no lesson price while lift tickets are off";
             int price = SkiMoneyRules.SnapLessonPrice(value, SkiMoneyRules.LessonPrice(LessonMultiplier, was.R.Ticket));
-            if (EntityManager.HasComponent<SkiLessonPrice>(sign))
-            {
-                SkiLessonPrice c = EntityManager.GetComponentData<SkiLessonPrice>(sign);
-                EntityManager.SetComponentData(sign, own ? c.Own(price) : c.Default());
-            }
-            else if (own)
-                EntityManager.AddComponentData(sign, new SkiLessonPrice(price));   // SPARE-OK: the sign has none yet
+            if (own)
+                EntityManager.SetSetting(sign, SkiSetting.LessonPrice, price);
+            else
+                EntityManager.DropSetting(sign, SkiSetting.LessonPrice);
             AreaPrice now = Compose(sign, was.R, was.Season, was.SeasonPos, was.FirstMonth, was.WinterStart, was.WinterEnd);
             m_AreaPrices[sign] = now;
             AreaEditCount++;

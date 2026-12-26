@@ -262,6 +262,9 @@ const groups = [
     { type: 'gondola', lane: 'SkiGondolaHaulRope', sag: 0.025,
       prefabs: ['SkiGondolaPiece', 'SkiLiftTowerGD12', 'SkiLiftTowerGD16', 'SkiLiftTowerGD20', 'SkiGondolaLattice25', 'SkiGondolaLattice32',
                 'SkiGondolaLattice40', 'SkiGondolaBaseStationBuilding', 'SkiGondolaTopStationBuilding'] },
+    { type: 'tbar', lane: 'SkiTBarHaulRope', sag: 0.01,
+      prefabs: ['SkiTBarPiece', 'SkiTBarTower41A', 'SkiTBarTower44A', 'SkiTBarTower48A', 'SkiTBarTower41HoldA', 'SkiTBarTower44HoldA',
+                'SkiTBarBaseStationBuilding', 'SkiTBarTopStationBuilding'] },
 ];
 function prefabFile(rel) {
     const dir = path.join(root, rel);
@@ -463,6 +466,7 @@ const LADDER_TYPES = [
     // The gondola placeholder also holds the lattice towers (not planner members): tops from lift_tower.py GD_LATTICE (25 / 32 / 40).
     { ladder: 'GondolaLadder', twins: 'GondolaTwins', placeholder: 'SkiGondolaTowerPlaceholder', line: 'SkiGondolaHV',
       extra: { SkiGondolaLattice25: 25, SkiGondolaLattice32: 32, SkiGondolaLattice40: 40 } },
+    { ladder: 'TBarLadder', twins: 'TBarTwins', placeholder: 'SkiTBarTowerPlaceholder', line: 'SkiTBarHV' },
 ];
 const LADDER_MIN_GAP_M = 0.1, ANCHOR_TOL_M = 0.001;
 

@@ -87,6 +87,11 @@ namespace SkiResortMod.Systems
         SkiDaysOutOfTime = 38,
         // A bus depot with a road stands and no line serves a lodge of any ski area (SkiDepotRules.NoLineRow). One row per area with such a depot.
         DepotNoLine = 39,
+        // Guests do not ski after an error of the mod. Detail = SkiingOff (1 all, a new try comes; 2 all, until the next load; 3 / 4 the same for
+        // the way down only: they ride and the top sends them home). One row per area, first of its severity 3.
+        SkiingOff = 40,
+        // A lift that takes no guests until the next load after an error of its own (SkiRiderSystem.IsLiftOut). It stands for the lift's other rider rows.
+        LiftOut = 41,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -130,15 +135,17 @@ namespace SkiResortMod.Systems
     /// tower's number. TrainTower = the number of the tower whose rope goes furthest past what its sheave train follows
     /// (LiftCensus.Row.TrainTower). 0 = every train follows its rope. LowSpan = a span's carriers pass under the floor
     /// (LiftCensus.Row.LowSpan). LowFrom / LowTo = its tower numbers (0 = a station). LowTenths = LiftCensus.LowTenths of their height
-    /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs. IfPowered = the area's attraction with this
+    /// above the ground. Carriers = 0 chairs, 1 cabins (gondola, tram), 2 a T-bar's bars. IfPowered = the area's attraction with this
     /// lift's base station powered (one row), or with every no-power lift of the area powered (folded rows), the raw what-if. −1 = none.
     /// Build keeps it only above the attraction (GainOrNone), so the struct default 0 reads "none" too.</summary>
     public struct HubProblemLift
     {
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
-        public bool LowSpan, Cabins; public int LowFrom, LowTo, LowTenths;
+        public bool LowSpan; public byte Carriers; public int LowFrom, LowTo, LowTenths;
         public int IfPowered;
+        public byte PowerCause;   // LiftPowerCause (the LiftNoPower row's Detail)
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
+        public bool Out;    // SkiRiderSystem.IsLiftOut (the LiftOut row)
         public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
     }
 
@@ -146,6 +153,7 @@ namespace SkiResortMod.Systems
     public struct HubProblemInput
     {
         public bool Unlinked;
+        public byte SkiingOff;                    // SkiRiderSystem.OffState (SkiingOff), 0 = guests ski
         public int Lodges, LodgesActive, FreeLodges;
         public int EfficiencyPct;                 // −1 = no result
         public List<HubProblemFactor> Factors;    // < 100 %, worst first. May be null = none
@@ -949,7 +957,8 @@ namespace SkiResortMod.Systems
         /// −1 when a list is null or a length differs, or no flagged lift is complete (an unfinished line has no honest number).</summary>
         public static int AttractionIfLiftPowered(in SkiResortScore.AreaInput area, List<SkiResortScore.RunInput> runs,
                                                   List<bool> servedIfPowered, List<SkiResortScore.LiftInput> lifts, List<bool> powerLift,
-                                                  List<SkiResortScore.RunInput> runScratch, List<SkiResortScore.LiftInput> liftScratch)
+                                                  List<SkiResortScore.RunInput> runScratch, List<SkiResortScore.LiftInput> liftScratch,
+                                                  List<bool> parkLiftIfPowered = null)
         {
             if (runs == null || servedIfPowered == null || lifts == null || powerLift == null || runScratch == null || liftScratch == null ||
                 servedIfPowered.Count != runs.Count || powerLift.Count != lifts.Count)
@@ -973,6 +982,8 @@ namespace SkiResortMod.Systems
             {
                 SkiResortScore.RunInput run = runs[i];
                 run.Served = servedIfPowered[i];
+                if (parkLiftIfPowered != null && i < parkLiftIfPowered.Count)
+                    run.ParkLift = parkLiftIfPowered[i];
                 runScratch.Add(run);
             }
             return SkiResortScore.Compute(area, runScratch, liftScratch, null).Attraction;
@@ -1180,6 +1191,10 @@ namespace SkiResortMod.Systems
                 return;
             }
 
+            // 1b. An error of the mod stopped the skiing.
+            if (input.SkiingOff != 0)
+                output.Add(Row(HubProblemCode.SkiingOff, (byte)(input.SkiingOff <= 2 ? 3 : 2), detail: input.SkiingOff));
+
             // 2. Lodges.
             // The resort's own off-season closing is no problem. The player's switched-off lodges still are.
             int resortClosed = input.OffSeason ? Math.Max(0, Math.Min(input.LodgesClosedByResort, input.Lodges - input.LodgesActive)) : 0;
@@ -1257,9 +1272,11 @@ namespace SkiResortMod.Systems
                     case 0:
                     case 1:
                         if (HubRules.ShowsNoPower(l.State, l.Powered))
-                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
+                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, detail: l.PowerCause, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
+                        else if (l.Out)
+                            output.Add(Row(HubProblemCode.LiftOut, 2, liftIndex: k));
                         // A running lift no skier can reach (the hub's line 2 said so in the spec-line gray, and "All running"
                         // stood above it). No way in is the cause (2); only from lifts without riders follows from another row (1).
                         else if (l.Feed == HubRules.FeedNoWayIn)
@@ -1323,10 +1340,10 @@ namespace SkiResortMod.Systems
                 if (l.State >= 0 && l.State <= 2 && l.TrainTower > 0)
                     output.Add(Row(HubProblemCode.LiftTrainLimit, 1, liftIndex: k, count: l.TrainTower));
                 // 4d. The same lines with a span whose carriers pass under the floor: dim (1), a fact only. Count / More = the
-                // tower numbers at its ends (0 = a station), Detail = tenths of a meter above the ground, Pct = 1 for cabins.
+                // tower numbers at its ends (0 = a station), Detail = tenths of a meter above the ground, Pct = Carriers.
                 if (l.State >= 0 && l.State <= 2 && l.LowSpan)
                     output.Add(Row(HubProblemCode.LiftLowSpan, 1, liftIndex: k, count: l.LowFrom, more: l.LowTo, detail: l.LowTenths,
-                                   pct: l.Cabins ? 1 : 0));
+                                   pct: l.Carriers));
             }
 
             // 5-8. Lifts and runs of the area.

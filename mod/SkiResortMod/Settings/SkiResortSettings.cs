@@ -131,6 +131,12 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGeneral, GroupHub)]
         public bool ShowHubButton { get; set; }
 
+        /// <summary>The hub's motion: numbers count up, a sign turns over, a page slides in. The game has no such option of its own.
+        /// Pushed to the UI as skiResort.hubMotion. Off: every change shows at once, the hub's sounds stay.</summary>
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabGeneral, GroupHub)]
+        public bool HubAnimations { get; set; }
+
         /// <summary>Selecting a Ski Area Welcome Sign opens the Ski Resort hub (once per selection change). It never forces the hub closed.
         /// SkiResortHubUISystem.</summary>
         [SettingsUIAdvanced]
@@ -479,8 +485,12 @@ namespace SkiResortMod.Settings
         /// :410-421).</summary>
         [SettingsUISlider(min = 0f, max = 16f, step = 1f, unit = "integer")]
         [SettingsUIAdvanced]
+        [SettingsUIHideByCondition(typeof(SkiResortSettings), nameof(RunOutlineHidden))]
         [SettingsUISection(TabAppearance, GroupLook)]
         public int RunOutlineSize { get; set; }
+
+        /// <summary>The run outline's hide condition: no run of version 1.0 in the city. The stored value stays.</summary>
+        public bool RunOutlineHidden() => !ResortPresence.Unknown && ResortPresence.Runs == 0;
 
         // ==== Building ====
 
@@ -494,7 +504,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabBuilding, GroupTools)]
         public bool QuickRunsEnabled { get; set; }
 
-        /// <summary>While the area tool holds one of our run prefabs or the object tool places the Ski Area Welcome Sign, draw the winter
+        /// <summary>While the trail tool is active or the object tool places the Ski Area Welcome Sign, draw the winter
         /// snow line and a fainter snowmaking line on the terrain, with one tooltip line (SkiSnowLineOverlaySystem +
         /// SkiSnowLineTooltipSystem). The winter snow line is where the mean December-February climate temperature, lapsed with elevation,
         /// crosses 0 C. Read live every frame. Default on.</summary>
@@ -741,6 +751,11 @@ namespace SkiResortMod.Settings
         [SettingsUIHidden]
         public bool LodgeSpendMigrated { get; set; }
 
+        /// <summary>The hints the player hid on the hub's Overview, with the month each shows again (HiddenHintRules). "" = none. Saved by name:
+        /// never rename.</summary>
+        [SettingsUIHidden]
+        public string HiddenHubHints { get; set; }
+
         /// <summary>Legacy (1.0.0-1.0.1): the pass price in lift tickets (2-10). Hidden since 1.0.2. Mod.MigrateSettings turns it into
         /// SeasonPassPrice once and nothing reads it after that. Kept so an old options file loads. Never rename.</summary>
         [SettingsUIHidden]
@@ -755,31 +770,6 @@ namespace SkiResortMod.Settings
         /// a changed value into CatTrackGradeMaxDeg once (DisplayUnits.LegacyPctToDeg) and puts this back to 25. Never rename.</summary>
         [SettingsUIHidden]
         public int CatTrackGradeMaxPct { get; set; }
-
-        /// <summary>Legacy (1.0.4): "Runs need snow top to bottom". The rule is always on. Hidden, nothing reads it. Kept so an
-        /// options file with the key loads. Never rename.</summary>
-        [SettingsUIHidden]
-        public bool EnableTopToBottomRule { get; set; }
-
-        /// <summary>Legacy (1.0): "Bind a run the frame it is drawn". Hidden since 1.1, nothing reads it: SkiRunBindTriggerSystem always
-        /// binds on draw. Kept so an options file with the key loads. Never rename.</summary>
-        [SettingsUIHidden]
-        public bool EnableBindOnDraw { get; set; }
-
-        /// <summary>Legacy (1.0): "Slope heat-map and grade tooltip while drawing a run". Hidden since 1.1, nothing reads it: the area
-        /// tool feedback (SkiRunDrawFeedbackSystem + SkiRunTooltipSystem) is always on. Kept so an options file with the key loads. Never rename.</summary>
-        [SettingsUIHidden]
-        public bool ShowRunGradeWhileDrawing { get; set; }
-
-        /// <summary>Legacy (1.0): "Contour lines while drawing runs". Hidden since 1.1, nothing reads it: SkiRunContourSystem always
-        /// turns them on while the area tool holds a run prefab. Kept so an options file with the key loads. Never rename.</summary>
-        [SettingsUIHidden]
-        public bool ContourLinesWhileDrawingRuns { get; set; }
-
-        /// <summary>Legacy (1.0.4): "Moving parts for older lift stations". The retrofit always runs (BoneRetrofitSystem).
-        /// Hidden, nothing reads it. Kept so an options file with the key loads. Never rename.</summary>
-        [SettingsUIHidden]
-        public bool LiftStationRetrofit { get; set; }
 
         /// <summary>net48 has no Math.Clamp</summary>
         private static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
@@ -806,6 +796,7 @@ namespace SkiResortMod.Settings
             LiftTicketPrice = SkiMoneyRules.TicketPriceDefault;
             LodgeSpendPerGuest = DefaultLodgeSpendPerGuest;
             LodgeSpendMigrated = false;
+            HiddenHubHints = "";
             SeasonPassShare = DefaultSeasonPassShare;
             SeasonPassMultiplier = DefaultSeasonPassMultiplier;
             SeasonPassPrice = DefaultSeasonPassPrice;
@@ -829,11 +820,7 @@ namespace SkiResortMod.Settings
             AvalanchesWholeMap = DefaultAvalanchesWholeMap;
             StormHolds = DefaultStormHolds;
             EnableSnowGating = DefaultEnableSnowGating;
-            EnableTopToBottomRule = true;
             SnowmakingBonusCelsius = DefaultSnowmakingBonusCelsius;
-            EnableBindOnDraw = true;
-            ShowRunGradeWhileDrawing = true;
-            ContourLinesWhileDrawingRuns = true;
             ShowSnowLineWhilePlacing = true;
             ShowSkiAreaRadius = true;
             ShowSlopeOverlay = false;
@@ -857,12 +844,12 @@ namespace SkiResortMod.Settings
             CatTrackGradeConstant = false;
             QuickRunsEnabled = DefaultQuickRunsEnabled;
             ShowHubButton = true;
+            HubAnimations = true;
             OpenHubOnSignSelect = true;
             SkiAreaChirps = DefaultSkiAreaChirps;
             LiftBuildAids = true;
             LiftTowerPlanner = true;
             AnimatedLiftCarriers = DefaultAnimatedLiftCarriers;
-            LiftStationRetrofit = true;
             DiagnosticMeasurements = DefaultDiagnosticMeasurements;
             // Key bindings are deliberately absent: the base constructor generated them (ModSetting.cs:43, 56-64) before this runs
         }

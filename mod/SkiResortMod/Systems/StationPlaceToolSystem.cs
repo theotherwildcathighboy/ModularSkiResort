@@ -627,8 +627,10 @@ namespace SkiResortMod.Systems
             // The queue's station height rule is one pure function, shared with the planner's and the realizer's tower checks
             // (StationAlign.PlaceStation, LiftLineInput.PlanQueueLine), so a line they call sound is the line the queue plans.
             TerrainHeightData h = hd;
+            StationDef row = m_PrefabSystem.TryGetPrefab(prefab, out PrefabBase named) ? SkiCatalog.StationByPrefab(named.name) : null;
+            float plane = row != null && row.LevelsApproach ? StationAlign.LevelPlane(row, p, rotation, q => TerrainUtils.SampleHeight(ref h, q)) : float.NaN;
             StationAlign.QueueStation qs = StationAlign.PlaceStation(rule, kind, p, rotation, lotDepthM, float.NaN, 0f, float.NaN, offset,
-                q => TerrainUtils.SampleHeight(ref h, q));
+                q => TerrainUtils.SampleHeight(ref h, q), plane);
             float originGround = qs.OriginGround, frontGround = qs.FrontGround, lineGround = qs.LineSideGround;
             float vanilla = StationAlign.StationY(StationAlign.StationHeightRule.VanillaFront, kind, frontGround, originGround, lineGround, offset);
             float y = qs.StationY;

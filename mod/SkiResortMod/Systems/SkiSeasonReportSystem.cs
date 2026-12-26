@@ -1,0 +1,288 @@
+// What the season report needs and nothing else stored: the hours a ski area and each lift could not run, a depot without a bus line, the
+// riders of a lift. Saved per month (SkiSeasonMonth) on the Welcome Sign and on the lift's base station, the running month in place.
+// A pass every 512 frames in GameSimulation (pause stops it, the Editor never arms it), main thread; the frames since the last pass count.
+// The findings themselves are pure (SeasonReportRules); SkiResortHubUISystem.Season.cs asks for them and sends them.
+// Engine notes: EngineNotes/SkiSeasonReportSystem.md
+
+using System;
+using System.Collections.Generic;
+using Colossal.Entities;   // EntityManager.TryGetComponent
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Common;
+using Game.Simulation;
+using Unity.Entities;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiSeasonReportSystem : GameSystemBase
+    {
+        private const int PassFrames = 512;
+        /// <summary>Months kept on a Welcome Sign and on a lift.</summary>
+        private const int AreaMonths = 36, LiftMonths = 24;
+
+        internal static SkiSeasonReportSystem Current { get; private set; }
+
+        private SimulationSystem m_Simulation;
+        private TimeSystem m_Time;
+        private SkiGuestCounterSystem m_Counter;
+        private SkiResortAttractivenessSystem m_Attractiveness;
+        private SkiDaySystem m_SkiDays;
+        private SkiSeasonSystem m_Season;
+        private SkiDaylightSystem m_Daylight;
+        private SkiLiftChargeSystem m_LiftCharge;
+        private SkiCarrierSystem m_Carriers;
+
+        private bool m_Armed, m_Disabled, m_FrameKnown;
+        private uint m_LastFrame;
+        private ErrorLatch m_Error;
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
+        private struct AreaNow
+        {
+            public bool InHours, NoTrail, DepotIdle;
+            public int Lifts, StormHeld, Off, Closed, Rides, Depots;   // Closed = of Off, by the player
+        }
+
+        private readonly List<Entity> m_Signs = new List<Entity>(8), m_Depots = new List<Entity>(4);
+        private readonly Dictionary<Entity, AreaNow> m_Areas = new Dictionary<Entity, AreaNow>();
+        private readonly List<SkiLiftChargeSystem.LiftSeasonRow> m_Lifts = new List<SkiLiftChargeSystem.LiftSeasonRow>(32);
+        private readonly List<SeasonLift> m_LiftPool = new List<SeasonLift>(32);   // CopyLifts' rows, used again
+        private readonly Dictionary<Entity, int> m_Rides = new Dictionary<Entity, int>();   // boarded since the last pass, by base station
+
+        public override int GetUpdateInterval(SystemUpdatePhase phase) => PassFrames;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_Counter = World.GetOrCreateSystemManaged<SkiGuestCounterSystem>();
+            m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_Season = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
+            m_LiftCharge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
+            Current = this;
+            Mod.Log.Info($"{nameof(SkiSeasonReportSystem)} created (what kept a ski area and its lifts from running, per month)");
+        }
+
+        protected override void OnDestroy()
+        {
+            if (ReferenceEquals(Current, this))
+                Current = null;
+            base.OnDestroy();
+        }
+
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            m_Armed = false;
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_Disabled = false;
+            m_FrameKnown = false;
+            m_Rides.Clear();
+            m_Armed = mode == GameMode.Game;
+            if (m_Armed)
+                SkiLog.Armed("Season report", $"Season report: ARMED (lift hours, hours without a trail, storm hours, hours without a lift, riders and full billing per month, saved on the " +
+                             $"Welcome Sign for {AreaMonths} months and on a lift for {LiftMonths}; a pass every {PassFrames} frames)");
+        }
+
+        /// <summary>SkiRiderSystem.BoardFrom: riders who boarded from the line at this base station.</summary>
+        internal void NoteRides(Entity baseStation, int count)
+        {
+            if (!m_Armed || m_Disabled || count <= 0)
+                return;
+            m_Rides.TryGetValue(baseStation, out int n);
+            m_Rides[baseStation] = n + count;
+        }
+
+        protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiSeasonReportSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
+            if (!m_Armed || m_Disabled)
+                return;
+            try
+            {
+                uint frame = m_Simulation.frameIndex;
+                // a pass after a pause or a load counts at most two intervals
+                int passed = m_FrameKnown ? (int)Math.Min(unchecked(frame - m_LastFrame), 2u * PassFrames) : 0;
+                m_LastFrame = frame;
+                m_FrameKnown = true;
+                int key = m_Counter.IsArmed ? m_Counter.Ledger.MonthKey : SkiResortLedger.NoMonth;
+                if (passed <= 0 || key == SkiResortLedger.NoMonth || !m_Attractiveness.HasSnapshot)
+                    return;
+                Areas();
+                Lifts(key, passed);
+                Store(key, passed);
+                m_Rides.Clear();
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                m_Error.Fail(nameof(SkiSeasonReportSystem), " (the season report counts no more hours and riders until the next game load; the money and the guests " +
+                                                            "in it are not affected). Please report this stack", e);
+            }
+        }
+
+        private void Areas()
+        {
+            m_Areas.Clear();
+            m_Attractiveness.CopySigns(m_Signs);
+            double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose;
+            foreach (Entity sign in m_Signs)
+            {
+                if (!EntityManager.LiveObject(sign))
+                    continue;
+                m_SkiDays.TryNightRunOpen(sign, out bool night);
+                bool scored = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && !v.WriteHeld;
+                bool idle = DepotIdle(sign);
+                m_Areas[sign] = new AreaNow
+                {
+                    InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
+                    NoTrail = scored && v.Result.SeasonRuns == 0,
+                    DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
+                };
+            }
+        }
+
+        private void Lifts(int key, int passed)
+        {
+            m_Carriers ??= World.GetExistingSystemManaged<SkiCarrierSystem>();
+            m_LiftCharge.CopyLiftSeason(m_Lifts);
+            foreach (SkiLiftChargeSystem.LiftSeasonRow lift in m_Lifts)
+            {
+                if (lift.Sign == Entity.Null || !EntityManager.LiveObject(lift.Base) || !m_Areas.TryGetValue(lift.Sign, out AreaNow a))
+                    continue;
+                bool closed = lift.PlayerClosed, storm = !closed && SkiHazardSystem.StormHeld(lift.Base), off = closed || (!storm && lift.NoPower);
+                m_Rides.TryGetValue(lift.Base, out int rides);
+                int trails = 0, open = 0;
+                if (a.InHours && !a.NoTrail)
+                    m_Carriers?.TrailCountAtTop(lift.Top, out trails, out open);
+                a.Lifts++;
+                a.StormHeld += storm ? 1 : 0;
+                a.Off += off ? 1 : 0;
+                a.Closed += closed ? 1 : 0;
+                a.Rides += rides;
+                m_Areas[lift.Sign] = a;
+                int day = a.InHours ? passed : 0;
+                Add(lift.Base, LiftMonths, lift.Sign, new SkiSeasonMonthRow
+                {
+                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides,
+                });
+            }
+        }
+
+        private void Store(int key, int passed)
+        {
+            double depotCents = 100.0 * SkiCatalog.Depots[0].Upkeep * passed / SkiMoneyRules.MonthFrames(m_Time.daysPerYear);
+            foreach (KeyValuePair<Entity, AreaNow> kv in m_Areas)
+            {
+                AreaNow a = kv.Value;
+                int day = a.InHours ? passed : 0;
+                SkiSeasonMonthRow row = SeasonReportRules.AreaHours(day, a.NoTrail, a.Lifts, a.StormHeld, a.Off, a.Closed);
+                row.Key = key;
+                row.Depot = a.DepotIdle ? passed : 0;
+                row.DepotCents = (int)Math.Round(depotCents * a.Depots);
+                row.Rides = a.Rides;
+                Add(kv.Key, AreaMonths, Entity.Null, row);
+            }
+        }
+
+        private void Add(Entity owner, int keep, Entity area, in SkiSeasonMonthRow add)
+        {
+            int key = add.Key;
+            if (add.Day == 0 && add.Full == 0 && add.Depot == 0 && add.Rides == 0)
+                return;
+            if (!EntityManager.HasBuffer<SkiSeasonMonth>(owner))
+                EntityManager.AddBuffer<SkiSeasonMonth>(owner);   // perf-sync-ok: once per owner and city
+            DynamicBuffer<SkiSeasonMonth> rows = EntityManager.GetBuffer<SkiSeasonMonth>(owner);
+            while (rows.Length > 0 && rows[rows.Length - 1].m_MonthKey > key)
+                rows.RemoveAt(rows.Length - 1);   // the calendar went back (a tool): those months come again
+            int at = rows.Length - 1;
+            while (at >= 0 && rows[at].m_MonthKey == key && rows[at].m_Area != area)
+                at--;   // a lift that changed its area this month has a row for each
+            if (at < 0 || rows[at].m_MonthKey != key)
+            {
+                rows.Add(SkiSeasonMonth.New(key, area));   // SPARE-OK: a new month
+                at = rows.Length - 1;
+            }
+            rows[at] = rows[at].Plus(add);
+            if (rows.Length > keep)
+                rows.RemoveRange(0, rows.Length - keep);
+        }
+
+        // ------------------------------------------------------------------------------------------------ the hub's reads
+
+        /// <summary>The watched months of a Welcome Sign (<paramref name="area"/> Null), or of a base station while its lift belonged to
+        /// <paramref name="area"/>, oldest first. Clears <paramref name="into"/>.</summary>
+        internal void CopyMonths(Entity owner, Entity area, List<SkiSeasonMonthRow> into)
+        {
+            into.Clear();
+            if (owner == Entity.Null || !EntityManager.HasBuffer<SkiSeasonMonth>(owner))
+                return;
+            DynamicBuffer<SkiSeasonMonth> rows = EntityManager.GetBuffer<SkiSeasonMonth>(owner, isReadOnly: true);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                SkiSeasonMonth m = rows[i];
+                if (m.m_Area != area)
+                    continue;
+                into.Add(new SkiSeasonMonthRow
+                {
+                    Key = m.m_MonthKey, Day = m.m_DayFrames, Snow = m.m_SnowFrames, Storm = m.m_StormFrames, Off = m.m_OffFrames, Closed = m.m_ClosedFrames, Full = m.m_FullFrames,
+                    Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides,
+                });
+            }
+        }
+
+        /// <summary>The area's lifts for the findings; SeasonLift.Id = the place in <paramref name="bases"/>. The rows belong to this system:
+        /// they hold until the next call.</summary>
+        internal void CopyLifts(Entity sign, List<SeasonLift> into, List<Entity> bases)
+        {
+            into.Clear();
+            bases.Clear();
+            m_Carriers ??= World.GetExistingSystemManaged<SkiCarrierSystem>();
+            m_LiftCharge.CopyLiftSeason(m_Lifts);
+            foreach (SkiLiftChargeSystem.LiftSeasonRow row in m_Lifts)
+            {
+                if (row.Sign != sign || bases.Contains(row.Base))
+                    continue;
+                if (into.Count == m_LiftPool.Count)
+                    m_LiftPool.Add(new SeasonLift());
+                SeasonLift lift = m_LiftPool[into.Count];
+                lift.Id = bases.Count;
+                lift.FullPerMonth = row.FullPerMonth;
+                lift.GunsHelp = !row.PlayerClosed && !row.NoPower && GunsHelp(row.Top);
+                CopyMonths(row.Base, sign, lift.Months);
+                bases.Add(row.Base);
+                into.Add(lift);
+            }
+        }
+
+        /// <summary>A groomed trail at this top station has no snow guns and the player has not closed it.</summary>
+        private bool GunsHelp(Entity top)
+        {
+            if (m_Carriers == null)
+                return false;
+            foreach ((Entity run, bool painted, bool _) in m_Carriers.TrailsAtTop(top))
+                if (!painted && EntityManager.TryGetComponent(run, out SkiTrail t) && t.m_Kind == TrailRules.TrailGroomed &&
+                    (t.m_Flags & (TrailRules.FlagSnowmaking | TrailRules.FlagClosed)) == 0)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The area has a bus depot and no bus line serves a lodge (the hub's depot row). m_Depots holds its depots then.</summary>
+        internal bool DepotIdle(Entity sign) =>
+            m_SkiDays.TryGetArea(sign, out SkiDayAreaView day) && day.DepotNoLine != Entity.Null && m_Attractiveness.CopyActiveDepots(sign, m_Depots) > 0;
+    }
+}

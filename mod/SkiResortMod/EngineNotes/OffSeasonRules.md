@@ -55,6 +55,7 @@ except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load
   - In the work season a trail has snow enough for a groomer.
 - A patrol close waits while the danger lasts (`PatrolCloseDue`). A storm in the rest months opens the patrol for the time of the danger.
   Which patrols wait is not saved. After a load such a patrol stays open until the next season is over.
+- After a load, the close of an open patrol also waits until the first hazard pass has given the danger (`AwaitsDanger`, at most 32 polls).
 - Trails open on snow alone. The score and the season never read a closure for avalanche danger (gate HZ-SEASON).
 - A close happens on the edge only (`RestDue`). So a building that the player switched on in summer stays on, and one that the player
   switched off is never opened: it has no `CloseMarker`.

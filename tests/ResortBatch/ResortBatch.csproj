@@ -50,6 +50,8 @@
     <Compile Include="SkiLogTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLog.cs" Link="SkiLog.cs" />
     <Compile Include="ErrorLatchTests.cs" />
+    <Compile Include="SkiFaultTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFaultBook.cs" Link="SkiFaultBook.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ErrorLatch.cs" Link="ErrorLatch.cs" />
     <Compile Include="LogLineTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLogLine.cs" Link="SkiLogLine.cs" />
@@ -108,6 +110,8 @@
     <!-- The run-name labels' pure rules. -->
     <Compile Include="RunLabelTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunLabelRules.cs" Link="RunLabelRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunLabelGround.cs" Link="RunLabelGround.cs" />
+    <Compile Include="RunLabelGroundTests.cs" />
     <!-- r48: the test bridge's deny-name check before a photo (a tool rule, linked here so a machine checks it). -->
     <Compile Include="DenyNameTests.cs" />
     <Compile Include="..\..\tools\testbridge\DenyNameRules.cs" Link="DenyNameRules.cs" />
@@ -122,8 +126,13 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowReportRules.cs" Link="SnowReportRules.cs" />
     <Compile Include="SnowReportTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonMonthRow.cs" Link="SkiSeasonMonthRow.cs" />
     <Compile Include="SeasonWindowTests.cs" />
     <Compile Include="PassSeasonTests.cs" />
+    <Compile Include="SeasonReportTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HiddenHintRules.cs" Link="HiddenHintRules.cs" />
+    <Compile Include="HiddenHintTests.cs" />
     <Compile Include="PassDayTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunOutlineRules.cs" Link="RunOutlineRules.cs" />
   </ItemGroup>

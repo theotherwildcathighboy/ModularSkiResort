@@ -367,14 +367,14 @@ namespace SkiResortMod.Systems
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            bool eu = SkiRunDrawFeedbackSystem.EuNow;   // the shown grading scheme
+            bool eu = SlopeBandColors.EuNow;   // the shown grading scheme
             for (int i = 1; i < s.Count; i++)
             {
                 float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);
                 float3 b = RunAreaEmit.Ground(ref hd, s.Pos[i]);
                 float run = math.distance(a.xz, b.xz);
                 float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
-                UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                 c.a = 0.95f;
                 buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(a, b), width, round);
             }

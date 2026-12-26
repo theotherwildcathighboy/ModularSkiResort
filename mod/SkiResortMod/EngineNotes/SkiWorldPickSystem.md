@@ -1,14 +1,15 @@
-# SkiWorldPickSystem: a click on a skiing cim or a trail
+# SkiWorldPickSystem: a click on a skier, a lift rider or a trail
 
 A plain left click with the default tool picks, only when no vanilla object is under the
-cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/LiftBatch WP-1..WP-10). Hub side:
-`SkiResortHubUISystem.WorldPick.cs`. Rider read: `SkiRiderSystem.Pick.cs`. Bridge op: `worldpick` (tools/testbridge).
+cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/LiftBatch WP-*). Hub side:
+`SkiResortHubUISystem.WorldPick.cs`. Reads: `SkiCarrierSystem.Pick.cs` (the slopes), `SkiRiderSystem.Pick.cs` (lines, lifts, decks). Bridge op: `worldpick` (tools/testbridge).
 
 ## Why vanilla never hits these
 
 - A rider in custody left the moving search tree (`LeaveWalkPlace`). Vanilla hits moving objects only through that tree
   (Game.Common/RaycastSystem.cs:983-1030) and vehicle passengers only through a `Passenger` buffer (Game.Objects/RaycastJobs.cs:1131-1195).
-  Our carriers have none. Keeping 500 riders in the tree cost 1.4 ms per tick (SPIKE-RESULTS Problem 4), so the pick is our own, on a
+  Our carriers have none.
+- Riders in the tree (500) cost 1.4 ms per tick (SPIKE-RESULTS Problem 4), so the pick is our own, on a
   click only.
 - A trail is a prefab-less entity without Area or geometry (SkiTrail.cs), and the ribbon is a GameObject. The default tool does not ask
   for the terrain either (DefaultToolSystem.InitializeRaycast, 1.7.0f1:798-822: Terrain only with debugLandValue).
@@ -32,14 +33,22 @@ cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/Li
   SkiMergeOverlaySystem idiom). No gamepad pick.
 - Gate: the default tool is active, and `ToolRaycastSystem.raycastFlags` has no DebugDisable or UIDisable (the default tool's own gate,
   :903). UIDisable mirrors `InputManager.controlOverWorld` (ToolRaycastSystem.cs:105-112). Game mode only.
-- The ray: `ToolRaycastSystem.CalculateRaycastLine` (the tool raycast's own line), tan(fov / 2) as RaycastSystem.PerformRaycast.
+- Photo mode: the game closes its "Tool" action map there (PhotoModeUISystem.cs:115, :158) and behind every blocking panel
+  (GamePanelUISystem.cs:93). Its own tool gets no click then. We read the mouse directly, so `ToolInputOpen` asks for that map on a press.
+- Without that check a click on a skier closes photo mode: GamePanelUISystem closes its panel on any selection (NeedsClear).
+- FreeCameraDisable (photo mode with the interface hidden, PhotoModeUISystem.cs:171, :192) counts as "not over the world" too.
+- The ray: `ToolRaycastSystem.CalculateRaycastLine` (the tool raycast's own line). Its direction gives the cursor on the screen.
 - Terrain: a march in steps of 0.4 x the height over the terrain (2-64 m), 16 bisections, at most 2048 steps.
-- A 63 degree ridge is not tunneled (WP-6). The terrain hit + 1.5 m limits the cim pick (never a cim behind a hill).
-- Cims: `SkiRiderSystem.VisibleBodies` gives every custody rider whose body lives without Unspawned. That is skiing, on a chair or
-  cabin, held, in line, or on a deck seat. A hidden one on the way or inside is left out.
-- The pose is `SkiRiderSystem.Compose` (vehicle Transform x Relative). A 1.8 x 0.4 m capsule goes up the pose.
-- Far away, the capsule grows to 1 % of the half view height (vanilla's lane pick share), about 5 px.
-- A ray through a capsule: the nearest wins. Else, in tolerance: the smallest miss wins.
+- A 63 degree ridge is not tunneled (WP-6).
+- Skiers on the slopes: `SkiCarrierSystem.SkiersForPick`. At the top of the lift `SkiRiderSystem.HandOff` takes a rider out of its
+  table. `VisibleBodies` never has one. The 1.1 versions read only that table: no skier on a slope could be clicked.
+- Everyone else in custody: `SkiRiderSystem.VisibleBodies` (on a chair or cabin, held, in line, on a deck seat).
+- Hidden ones (Unspawned) and ones the game does not draw (`CullingInfo.m_CullingIndex` 0) are left out.
+- The distance counts on the screen, in shares of the view height. At 1080p it is 22 px for a skier on a slope, 12 px for the others.
+- The radius shrinks to 5 px while the body is under 6 px tall. So a trail stays clickable from far away.
+- A skier counts along its path: from its place 0.35 s ago to its place in 0.1 s, in real time. The move job keeps one place per 0.1 s.
+- On the drawn body: the nearest to the camera wins. Else the smallest distance. The sight line to the chest must be free of terrain.
+- A building corner in front does not hide a cim beside the cursor. A click on the building itself is vanilla's.
 - Trails: every catalog row's outline (trails, cat tracks, bowls, 1.0.x run areas), the smallest area holding the terrain point.
 - Priority (`WorldPickRules.Decide`): vanilla, cim, trail. An empty click while an info panel was open only closes it (vanilla): no hub.
 - Cim: `SetSelection(body)`, `selectedIndex = -1`, the vanilla citizen sound (`CitizenUtils.GetCitizenSelectedSound`, as
@@ -58,6 +67,13 @@ cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/Li
   shown area's trail under the cursor becomes `SetWorldHover`.
 - `HoveredRun` gives it to the piste map after a hub row hover. The piste map draws it twice as wide (its own hover emphasis).
 - It is tested again only when the camera ray or the catalog revision moved.
+
+## After the click
+
+- The selection is the creature. `SelectedInfoUISystem.FilterSelection` shows its citizen, resident or tourist alike.
+- The rider keeps the same creature on the slope, in line, on the lift and at a lodge. The panel and the follow camera stay.
+- When the creature is removed (at home, or out of the city), `Game.Tools.SelectedUpdateSystem` selects its citizen.
+- PostTool runs in a paused game too. The pose is the one of the last drawn frame.
 
 ## Cost and logs
 

@@ -202,8 +202,8 @@ namespace LiftBatch
                         ok &= Math.Abs(t.LocalPos.z - (zFace + s * depth)) < 1e-5f;
                         ok &= Math.Abs(t.LocalPos.y - p.Y) < 1e-5f;
                         float w = t.Glyph == TowerNumberTiles.Blank ? 3f * c.CellW : c.CellW;
-                        float u = -s * t.LocalPos.x;                               // along the face's viewer-right
-                        ok &= u - w / 2f >= c.WinU - 1.5f * c.CellW - 1e-5f && u + w / 2f <= c.WinU + 1.5f * c.CellW + 1e-5f;
+                        float u = -s * (t.LocalPos.x - p.X);                               // along the face's viewer-right
+                        ok &= u - w / 2f >= p.WinU - 1.5f * c.CellW - 1e-5f && u + w / 2f <= p.WinU + 1.5f * c.CellW + 1e-5f;
                         float3 fwd = math.mul(t.LocalRot, new float3(0f, 0f, 1f));
                         float3 right = math.mul(t.LocalRot, new float3(-1f, 0f, 0f));   // the tile's text axis
                         ok &= math.distance(fwd, new float3(0f, 0f, s)) < 1e-4f && math.distance(right, new float3(-s, 0f, 0f)) < 1e-4f;
@@ -221,6 +221,15 @@ namespace LiftBatch
             TowerNumberTiles.Desired(fg12, 7, tiles);
             Check(Math.Abs(tiles[1].LocalPos.x + TowerNumberTiles.Classes[0].WinU) < 1e-5f && Math.Abs(tiles[3].LocalPos.x - TowerNumberTiles.Classes[0].WinU) < 1e-5f,
                   W, "7 on FG12: +Z digit at x -WinU, -Z digit at x +WinU");
+            // the T-bar's plate: beside the post, its number in the middle of the blank plate, the same place from both sides
+            TowerNumberTiles.TryPlate("SkiTBarTower44A", out TowerNumberTiles.TowerPlate bar);
+            TowerNumberTiles.Desired(bar, 7, tiles);
+            Check(tiles.Count == 4 && tiles.TrueForAll(t => Math.Abs(t.LocalPos.x - 0.70f) < 1e-5f && t.LocalPos.y == 4.64f), W, "7 on the T-bar's 44: every tile at x 0.70");
+            foreach (TowerNumberTiles.TowerPlate p in TowerNumberTiles.Plates)
+            {
+                bool tbar = p.Prefab.StartsWith("SkiTBar", StringComparison.Ordinal);
+                Check(tbar ? p.X == 0.70f && p.WinU == 0f && !p.OnHead : p.X == 0f && p.WinU == TowerNumberTiles.Classes[p.Class].WinU && p.OnHead, W, p.Prefab + ": plate frame");
+            }
         }
 
         private static List<TowerNumberTiles.Existing> AsExisting(List<TowerNumberTiles.TileSpec> d, float3 shift = default)
@@ -318,8 +327,8 @@ namespace LiftBatch
             var rows = new HashSet<string>();
             bool ok = true;
             foreach (TowerNumberTiles.TowerPlate p in TowerNumberTiles.Plates)
-                ok &= rows.Add(p.Prefab) && p.ZPos > 0f && p.ZNeg < 0f && p.Class >= 0 && p.Class < TowerNumberTiles.Classes.Length && p.Y > 5f;
-            Check(ok && rows.Count == 18 + 1 + 21, W, rows.Count + " unique plate rows (want 40: 18 class towers + FG8 + 21 head twins, art-601 +5), +Z / -Z faces, valid class");
+                ok &= rows.Add(p.Prefab) && p.ZPos > 0f && p.ZNeg < 0f && p.Class >= 0 && p.Class < TowerNumberTiles.Classes.Length && p.Y > 4f;
+            Check(ok && rows.Count == 18 + 1 + 21 + 5, W, rows.Count + " unique plate rows (want 45: 18 class towers + FG8 + 21 head twins + 5 T-bar), +Z / -Z faces, valid class");
             Check(TowerNumberTiles.TryPlate("SkiLiftTowerGD16", out TowerNumberTiles.TowerPlate gd) && gd.Class == 0 &&
                   !TowerNumberTiles.TryPlate("SkiLiftTerminalTowerBase", out _), W, "lookup: GD16 is T1, a hosted terminal tower has no row");
         }
@@ -354,6 +363,21 @@ namespace LiftBatch
             string first = null;
             foreach (TowerNumberTiles.TowerPlate p in TowerNumberTiles.Plates)
             {
+                if (p.Prefab.StartsWith("SkiTBar", StringComparison.Ordinal))
+                {
+                    // its own measurement: the manifest of the exported model
+                    string own = CatalogTests.RepoFile("assets/import/towers/P/" + p.Prefab + "/" + p.Prefab + ".manifest.json");
+                    using JsonDocument m = JsonDocument.Parse(File.ReadAllText(own));
+                    JsonElement g = m.RootElement.GetProperty("number_plate_game"), at = g.GetProperty("center"), z = g.GetProperty("faces_z"), size = g.GetProperty("size");
+                    TowerNumberTiles.TileClass k = TowerNumberTiles.Classes[p.Class];
+                    if (Math.Abs(at[0].GetDouble() - p.X) > 1e-3 || Math.Abs(at[1].GetDouble() - p.Y) > 1e-3 || Math.Abs(z[0].GetDouble() - p.ZPos) > 1e-3 ||
+                        Math.Abs(z[1].GetDouble() - p.ZNeg) > 1e-3 || size[0].GetDouble() < 3f * k.CellW || size[1].GetDouble() < k.WinH)
+                    {
+                        bad++;
+                        first = first ?? p.Prefab;
+                    }
+                    continue;
+                }
                 if (!doc.RootElement.TryGetProperty(p.Prefab, out JsonElement row))
                 {
                     bad++;

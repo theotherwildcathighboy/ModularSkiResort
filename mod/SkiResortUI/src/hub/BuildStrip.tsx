@@ -14,7 +14,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  GRADE_SCHEME, LIFT_TYPE_IDS, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
+  GRADE_SCHEME, LIFT_TYPE_IDS, NULL_ENTITY, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
   mergeOverlay$, problems$, quickRuns$, resortLive$, resorts$, selectedResort$, signTool$, slopeOverlay$,
 } from "../bindings";
 import type { BuildItemId } from "../bindings";
@@ -28,9 +28,9 @@ import {
   SLOPESIDE_M,
 } from "./hubRules";
 import type { BuildFamily, DockTool, KeyHint, NextVariant } from "./hubRules";
-import { buildOpen$, buildShown$, dockMore$, fenceLast$, footerShape$, liftTypeLast$, shedLast$, signLast$ } from "./hubState";
+import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$, liftTypeLast$, reshapeRun$, shedLast$, signLast$, toolOn$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
-import { AssetIcon, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
+import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./MergedFold";
 import { currentResort, resortEntries } from "./resortData";
 import { Dock, KeyHintsView, ViewToggles, dockCells } from "./BuildDock";
@@ -48,6 +48,8 @@ export interface FooterInfo {
   followName: string | null;
   /* collapsible: the build half may close (the ok panel). The mismatch panel's footer is always open. */
   collapsible?: boolean;
+  /* The panel may shrink to a card while a tool runs (a ski area exists and no conversion waits). */
+  cardMay?: boolean;
   /* A family the build half turns to when this value arrives, while it has tiles (the conversion card: Trails, the family the old runs
      become). A family click after that works as always. */
   family?: BuildFamily;
@@ -223,12 +225,18 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   // The view pager re-fits on a new footer shape (HubPanel): open / closed only, every open state has one height.
   const shape = open ? "1" : "0";
   useEffect(() => { if (footerShape$.value !== shape) footerShape$.update(shape); }, [shape]);
+  // The panel is a small card while a tool runs (HubPanel). The switch is in the lead row, at one place in both sizes.
+  const cardOff = useValue(cardOff$);
+  const running = info.collapsible && tool ? tool : "";
+  useEffect(() => { if (toolOn$.value !== running) toolOn$.update(running); }, [running]);
+  useEffect(() => () => toolOn$.update(""), []);   // the hub closed: a tool may end before it opens again
 
   // the merge overlay is a tool: another tool that starts from a tile disarms it (one tool at a time, as vanilla's)
   const endMerge = (): void => { if (mergeOn) hubTriggers.armMergeOverlay(false); };
   const launch = (e: OrderedBuildItem): void => {
     setLockedClick(e.item.locked ? e.id : null);
     endMerge();
+    if (!draw?.active) reshapeRun$.update(NULL_ENTITY);
     hubTriggers.launch(e.id); // also when locked: C# refuses and logs it
   };
   // The Trail tile: a click while the trail mode draws stops the tool; from the bowl or park mode it switches back to the trail mode.
@@ -409,6 +417,12 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
         <div className={styles.buildLead}>
           <div className={styles.buildLeadText}>{t(HUB_LOC.buildLead)}</div>
           <div className={styles.buildLeadLine} />
+          {running !== "" && info.cardMay && (
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.cardSwitch }} onSelect={() => cardOff$.update(!cardOff)}>
+              {t(cardOff ? HUB_LOC.cardSmall : HUB_LOC.cardFull)}
+              <Glyph src={cardOff ? GLYPH_MORE : GLYPH_LESS} className={styles.cardSwitchGlyph} />
+            </Button>
+          )}
         </div>
       )}
       {row}
@@ -423,7 +437,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 }
 
 /* The ok panel's footer. It computes FooterInfo from the non-CORE bindings (panel file). */
-export function OkFooter({ family }: { family?: BuildFamily }): JSX.Element {
+export function OkFooter({ family, cardMay }: { family?: BuildFamily; cardMay: boolean }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
@@ -439,6 +453,9 @@ export function OkFooter({ family }: { family?: BuildFamily }): JSX.Element {
   const slope = useValue(slopeOverlay$);
   const eu = useValue(gradeScheme$) === GRADE_SCHEME.European;
   const signs = useValue(signTool$);   // the Signs tile and dock
+  // The trail tool closed, also while the hub was closed or on another page: no trail edit any more. A refused Edit ends with the next
+  // pick or tile.
+  useEffect(() => { if (!draw.active) reshapeRun$.update(NULL_ENTITY); }, [draw.active]);
   const [noticeOn, setNoticeOn] = useState(false);
   const baseline = useRef(follow);
 
@@ -461,6 +478,7 @@ export function OkFooter({ family }: { family?: BuildFamily }): JSX.Element {
     next: nextVariant(hasSign, unlinked, l),
     followName: noticeOn && shown ? (unlinked ? t(HUB_LOC.unlinkedEntry) : shown.name) : null,
     collapsible: true,
+    cardMay,
     family,
     dock: {
       draw, keys, glade, quick, liftLine, slope: !!slope, eu,

@@ -40,7 +40,36 @@ Constants provenance:
   b / c by d*m_Hanging*4/3. The result is a parabola 4*d*m_Hanging*t(1-t) (mid-span sag = d*m_Hanging).
 - floor margin(t) = rope(t) - CarrierDropM - high(t) - floor(t) (>= 0 required). floor(t) = FloorM, ramped near a station end (Station
   ends below).
-- rope height(t) = rope(t) - center(t) (<= MaxRopeAboveGroundM when that is > 0, the tram has no cap).
+- rope height(t) = rope(t) - center(t) (<= MaxRopeAboveGroundM when that is > 0, the tram has no cap). The cap is an array per sample
+  (`m_Cap`). Every type except the T-bar has the same number in all places.
+
+### The T-bar's band (`SampleBand`, `FollowsGround`)
+T-bar riders stand on the snow, so the rope must follow the ground in a band. The bar has a reach of 2.58 to 4.41 m at a rake of 15
+degrees (`TBarRules`). Each sample gets its own floor and its own cap:
+- Both are measured to the ground under the riders' feet, on the up lane. The feet are 0.5 to 1.0 m behind the rope point.
+- The floor counts the snow of a full winter. Snow depth is no height in the game. Only the drawn snow rises, by 0.15 m at most
+  (`WinterLiftM`). The cap counts none, so the reach holds in every season. Near a station the track lies on the cleared pad, and the
+  extra lift fades out.
+- The floor also keeps an empty bar 0.5 m over the ground under both lanes.
+- A plan with a sample outside the band is not clear. The planner then adds a tower or takes a taller one. If nothing helps, the lift tool
+  refuses the line (`LiftLineInput.TBarLine`).
+
+Differences to the other types:
+- A sample is every 2.5 m, plus one at the last place for a tower before the top. The place of that tower decides whether a steep line can
+  be built.
+- The first tower stands 12 m or more from the stub tip (the game joins a nearer span to the station). A tower is worth its price when it
+  brings the first span down to about 20 m (`EndCost`, at most two extra towers).
+- The 44 wins where several towers serve alike, then the 48, then the 41 (`MemberAt`). Phase (c) keeps a clear line as the search made it.
+- The ground must be level for about 12 m before the top station. The rope leaves the last tower for a fixed height at the station, and no
+  tower may stand at the edge. The station cuts this ground itself (TBarStationPadSystem.md), and the lift tool plans with the cut. A
+  hill that goes on up behind the station works to about 21 %, and a level hilltop works behind every grade to 45 %.
+- The bend cap is `TBarRules.BendCapDeg` (40) for every train. The chairs' cap counts wheels, 4 degrees each, and every T-bar tower has
+  two. But the band fixes the rope's height, so the rope bends as the hill does. The planned lines of LiftBatch TB-25 bend up to 31
+  degrees. A player could not change that, so the refusals judge the ground and the bend gives no warning.
+- `KeepTol` is 0.10 m, not 0.5 m, because the whole floor of an empty bar is 0.5 m. The fit, the hub's low-span row and the cat track read
+  the same number (`LowSpan`).
+- The extra samples break the 2.5 m grid. So the shortest span is also compared in meters (`TooNear`).
+- `BaseAtB` says which end is the base. Without it the planner takes the end with the lower rope.
 
 ## Phases
 - (a) Anchors: the planner splits the station-to-station chord (or a seed-to-seed span) that has a violation where the terrain forces it.
@@ -411,6 +440,7 @@ Limits checked for one 3 km edge:
   Workaround: rebuild the section with the lift tool.
 - Elevation segmentation (CourseSplitSystem.cs:2884-3040, `m_ElevatedLength`) is off while the tool is open, because ShoreLine gates it.
   `NodeReductionSystem` merges collinear Temp edges only for nodes with `Temp.m_Original`, so fresh tool nodes never merge.
+  `LiftTowerKeepSystem` keeps the standing ones too (StationJoinSystem.md, "The first tower").
 - Rope sag is linear in length (4*d*h*t(1-t), LaneSystem.cs:4128-4134): 12 m mid-span at 3 km with the tram's 0.004, exact at any length.
   Every span is tested at every 10 m sample with the sag, floor = cabin bottom (rope - 10.5 m drop) >= 5 m over the high side.
 - Terrain cut: ceiling = chord + 11.75 for the tram, and a clear plan keeps the ground <= chord + 10.75 - sag, so a clear span never cuts.

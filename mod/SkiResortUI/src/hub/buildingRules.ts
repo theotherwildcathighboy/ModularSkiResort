@@ -3,8 +3,8 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, entityId, sameEntity } from "../bindings";
-import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
+import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
 /** The word a row shows: the binding's state, and "full" for an open lodge whose people inside reach its seats. */
@@ -108,8 +108,20 @@ export function operationsReady(area: OperationsArea | null): boolean {
 export function snowmakingMisses(state: OperationsState | null | undefined, sign: Entity | null | undefined): "pump" | "guns" | null {
   if (!state || !state.needed || state.pumpBuy <= 0 || !sign) return null;
   const area = operationsAreaOf(state, sign);
-  if (!area || area.pumpHouses + area.pumpHousesOff === 0) return "pump";
+  if (area && area.gunsCost >= 0 && !area.gunsSome) return "guns";
+  if (!area || (!(area.gunsCost >= 0) && area.pumpHouses + area.pumpHousesOff === 0)) return "pump";
   return area.order.length === 0 ? "guns" : null;
+}
+
+/** The pump house's offer: the open groomed trails without snow guns, and whether none of the area's trails has any (a run area of an older city
+ *  that makes snow counts as one that has). null = no offer. */
+export function gunlessOffer(area: OperationsArea | null, runs: readonly RunRow[]): { trails: readonly RunRow[]; none: boolean } | null {
+  if (!area || area.gunsCost < 0) return null;
+  const byId = new Map(runs.map((r) => [entityId(r.entity), r]));
+  return {
+    trails: area.gunless.map((e) => byId.get(entityId(e))).filter((r): r is RunRow => !!r),
+    none: !area.gunsSome && !runs.some((r) => sameEntity(r.sign, area.sign) && r.trailKind === TRAIL_KIND.Area && r.kind !== RUN_KIND.CatTrack && r.gunSpacingM > 0),
+  };
 }
 
 /** The snowmaking order shows: a pump house stands there, and there is something to order. */

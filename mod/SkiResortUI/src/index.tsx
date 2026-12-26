@@ -11,6 +11,7 @@ import "./base.module.scss"; // LOAD-BEARING: keeps SkiResortMod.css in existenc
 import { AvalancheLegend } from "./hub/AvalancheLegend";
 import { BusCard } from "./hub/BusCard";
 import { StaffCard } from "./hub/StaffCard";
+import { SkierCard } from "./hub/SkierCard";
 import { MergeCard } from "./hub/MergeCard";
 import { SnowCard } from "./hub/SnowReport";
 import { ErrorBoundary } from "./hub/ErrorBoundary";
@@ -85,6 +86,15 @@ function SkiStaffCardRoot(): JSX.Element {
   );
 }
 
+/** "Game": the skier card, beside the game's panel for a selected citizen on a ski day. */
+function SkiSkierCardRoot(): JSX.Element {
+  return (
+    <ErrorBoundary where="skierCard">
+      <SkierCard />
+    </ErrorBoundary>
+  );
+}
+
 /** "Game": the snow report card, beside the game's panel for a selected Welcome Sign. */
 function SkiSnowCardRoot(): JSX.Element {
   return (
@@ -110,6 +120,11 @@ const register: ModRegistrar = (moduleRegistry) => {
       moduleRegistry.append("Game", SkiAvalancheLegendRoot);   // before the hub: a hub dragged over the legend covers it
     } catch (e) {
       queueRegistrarError("append Game avalancheLegend", e);
+    }
+    try {
+      moduleRegistry.append("Game", SkiSkierCardRoot);   // before the hub: its name buttons open the hub over it
+    } catch (e) {
+      queueRegistrarError("append Game skierCard", e);
     }
     try {
       moduleRegistry.append("Game", SkiHubRoot);

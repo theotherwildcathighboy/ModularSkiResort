@@ -89,8 +89,12 @@ namespace SkiResortMod.Systems
         /// <summary>The load point: the point of the straight up lane nearest the base station (xz), with the travel direction there
         /// (SkiLiftDayRules.FindLoadPoint: LoadSamples even samples, then a fine pass). False without both stations, a loop length or an
         /// up-lane sample. <paramref name="top"/>: the mirror, the point of the down lane nearest the top station.</summary>
-        private bool TryLoadPoint(LiftLoopCache.Loop loop, bool top, out float3 point, out float3 dir)
+        private bool TryLoadPoint(LiftLoopCache.Loop loop, bool top, out float3 point, out float3 dir) => TryLoadPoint(loop, top, out point, out dir, out _);
+
+        /// <summary>TryLoadPoint with the point's loop distance (0 for the mirror at the top).</summary>
+        private bool TryLoadPoint(LiftLoopCache.Loop loop, bool top, out float3 point, out float3 dir, out double at)
         {
+            at = 0.0;
             point = dir = float3.zero;
             EntityManager em = EntityManager;
             if (!(loop.m_Length > 1.0) || loop.m_Segments.Count == 0 || loop.m_BaseStation == Entity.Null || loop.m_TopStation == Entity.Null ||
@@ -100,7 +104,7 @@ namespace SkiResortMod.Systems
             float3 b = em.GetComponentData<Transform>(loop.m_BaseStation).m_Position;
             float3 t = em.GetComponentData<Transform>(loop.m_TopStation).m_Position;
             // searched again only when the geometry changed
-            return top ? m_LoadPoints.FindAtTop(loop, b, t, LoadSamples, out point, out dir) : m_LoadPoints.Find(loop, b, t, LoadSamples, out point, out dir);
+            return top ? m_LoadPoints.FindAtTop(loop, b, t, LoadSamples, out point, out dir) : m_LoadPoints.Find(loop, b, t, LoadSamples, out point, out dir, out at);
         }
 
         /// <summary>The gate of the loop between these stations at the last hold poll: held (no power or closed) and whether its census row

@@ -159,6 +159,36 @@ namespace BuildingBatch
             string staffSrc = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
             check(staffSrc.Contains("OffSeasonRules.SameActionNow(action,") && staffSrc.Contains("InactiveNow(b), oursNow = ClosedByResortNow(b)"),
                   "OS9k", "SyncClosing re-reads the flags right before a close or an open");
+            // OS9p: the job's bits give the same answer as reading the state again and asking the rule, for every case
+            bool B(int bits, int i) => (bits >> i & 1) != 0;
+            int differs = 0, sent = 0;
+            for (int c = 0; c < 1 << 9; c++)
+            {
+                OffSeasonRules.CloseAction Lodge(bool inactive, bool ours) => OffSeasonRules.CloseActionOf(B(c, 0), B(c, 1), B(c, 2), B(c, 3), B(c, 4), inactive, ours, B(c, 5));
+                OffSeasonRules.CloseAction Service(bool inactive, bool ours) =>
+                    OffSeasonRules.ServiceActionOf(B(c, 0), B(c, 1), B(c, 2), B(c, 3), B(c, 6), B(c, 7), B(c, 4), inactive, ours, B(c, 5));
+                Func<bool, bool, OffSeasonRules.CloseAction> actionOf = B(c, 8) ? Lodge : (Func<bool, bool, OffSeasonRules.CloseAction>)Service;
+                for (int row = 0; row < 4; row++)
+                {
+                    OffSeasonRules.CloseAction action = actionOf(B(row, 0), B(row, 1));
+                    byte states = OffSeasonRules.StatesFor(action, actionOf);
+                    for (int now = 0; now < 4; now++)
+                    {
+                        bool want = OffSeasonRules.SameActionNow(action, actionOf(B(now, 0), B(now, 1)));
+                        bool got = (states & OffSeasonRules.StateBit(B(now, 0), B(now, 1))) != 0;
+                        differs += got == want ? 0 : 1;
+                        sent += got ? 1 : 0;
+                    }
+                }
+            }
+            check(differs == 0 && sent > 0, "OS9p", $"the job's answer differs from the rule in {differs} cases ({sent} sent)");
+            string jobSrc = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "StaffBurst.cs"));
+            check(staffSrc.Contains("Allowed = OffSeasonRules.StatesFor(action, ActionOf)") && jobSrc.Contains("(ask.Allowed & OffSeasonRules.StateBit(inactive, ours != 0)) != 0"),
+                  "OS9q", "the close job does not test the building's own state");
+            // OS9r: the areas step on the poll's rows, before the closes that they make due
+            int apply = staffSrc.IndexOf("private void Apply()", StringComparison.Ordinal), steps = staffSrc.IndexOf("StepAreas(m_Simulation.frameIndex, enabled);", StringComparison.Ordinal),
+                closes = staffSrc.IndexOf("SyncClosing(m_PollCloseEnabled);", StringComparison.Ordinal);
+            check(apply > 0 && steps > apply && closes > steps, "OS9r", "the areas do not step between the rows and the closes");
             // OS9m: a lodge's close waits for the tram lodges; the school's does not, and an open never waits
             check(OffSeasonRules.HoldsCloseForTram(Close, true, false, 0) && !OffSeasonRules.HoldsCloseForTram(Close, true, true, 0) &&
                   !OffSeasonRules.HoldsCloseForTram(Close, false, false, 0) && !OffSeasonRules.HoldsCloseForTram(Open, true, false, 0) &&
@@ -323,6 +353,52 @@ namespace BuildingBatch
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
             check(src.Contains("OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)") &&
                   src.Contains("ActionOf(inactiveNow, oursNow)"), "OS13j", "SyncClosing asks ServiceActionOf, and again right before the write");
+            SameFrame(check);
+        }
+
+        /// <summary>OS14: the policy events of one frame, applied in order as vanilla's ModifiedSystem does (the last one stays), after
+        /// PlayerSwitchSystem. Up to four events: the resort's close and the player's switch of building 1 or 2.</summary>
+        private static void SameFrame(Func<bool, string, string, bool> check)
+        {
+            int cases = 0, lost = 0;
+            for (int count = 1; count <= 4; count++)
+                for (int code = 0; code < 1 << (2 * count); code++)
+                {
+                    var events = new (int building, bool active, float adjustment)[count];
+                    for (int i = 0; i < count; i++)
+                        events[i] = (((code >> (2 * i)) & 1) + 1, true, ((code >> (2 * i)) & 2) != 0 ? OffSeasonRules.CloseMarker : 0f);
+                    var sent = ((int building, bool active, float adjustment)[])events.Clone();
+                    bool ByResort(int i) => OffSeasonRules.ClosedByResort(sent[i].active, sent[i].adjustment);
+                    for (int i = 0; i < count; i++)
+                    {
+                        int player = ByResort(i) ? OffSeasonRules.PlayerSwitchOver(i, count, k => sent[k].building == sent[i].building, ByResort) : -1;
+                        if (player >= 0)
+                            events[i] = sent[player];
+                    }
+                    for (int building = 1; building <= 2; building++)
+                    {
+                        bool switched = false, any = false, marked = false, before = false;
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (sent[i].building != building)
+                                continue;
+                            any = true;
+                            switched |= !ByResort(i);
+                            before = ByResort(i);
+                            marked = OffSeasonRules.ClosedByResort(events[i].active, events[i].adjustment);
+                        }
+                        cases++;
+                        lost += switched && before ? 1 : 0;
+                        if (!check(!any || marked == !switched, "OS14", $"{count} events, case {code}, building {building}: {(marked ? "closed by the resort" : "the player's")}"))
+                            return;
+                    }
+                }
+            check(cases > 0 && lost > 0, "OS14", "no case in which the resort's event is the last one");
+            string mod = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Mod.cs"));
+            string system = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "PlayerSwitchSystem.cs"));
+            check(mod.Contains("UpdateBefore<PlayerSwitchSystem, Game.Policies.ModifiedSystem>(SystemUpdatePhase.Modification4)") &&
+                  system.Contains("close.m_Policy != inactive || !ByResort(i)") && system.Contains("OffSeasonRules.PlayerSwitchOver("), "OS14",
+                  "PlayerSwitchSystem does not run right before ModifiedSystem, or reads another policy");
         }
     }
 }

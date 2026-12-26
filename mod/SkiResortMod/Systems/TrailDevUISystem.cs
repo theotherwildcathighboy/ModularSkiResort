@@ -352,6 +352,7 @@ namespace SkiResortMod.Systems
                     return "next stroke kind " + m_Tool.Kind;
                 case "flags":
                     m_Tool.Flags = int.Parse(t[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    m_Tool.GunsChoice = (m_Tool.Flags & TrailRules.FlagSnowmaking) != 0;
                     return $"next stroke flags 0x{m_Tool.Flags:X}";
                 case "pending":
                     if (t.Length < 6)
@@ -376,7 +377,7 @@ namespace SkiResortMod.Systems
                     return "snapping " + (m_Tool.Snapping ? "on" : "off");
                 default:
                     TrailStrokeToolSystem.Live live = m_Tool.Current;
-                    return $"active {m_Tool.Active}, drawing {m_Tool.Drawing}, width {m_Tool.WidthM:F1} m, kind {m_Tool.Kind} flags 0x{m_Tool.NewFlags:X}, snapping {(m_Tool.Snapping ? "on" : "off")}, " +
+                    return $"active {m_Tool.Active}, drawing {m_Tool.Drawing}, width {m_Tool.WidthM:F1} m, kind {m_Tool.Kind} flags 0x{m_Tool.StrokeFlags:X}, snapping {(m_Tool.Snapping ? "on" : "off")}, " +
                            $"strokes {m_Tool.Strokes}, hover {SkiLog.Ent(m_Tool.Hover)}, {m_Tool.PendingStatus()}, {m_Tool.OverlayCostText()}" +
                            (live != null ? $", live {live.Profile.LengthM:F0} m fee {live.Fee} skiers {live.SkiersPerDay} snow {live.NaturalShare:P0}/{live.GunsShare:P0}" : "");
             }

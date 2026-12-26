@@ -1,6 +1,6 @@
 ---
 title: Lift Types
-description: "Fixed-grip, detachable, gondola and aerial tram: speeds, seats, limits, prices and score values."
+description: "T-bar, fixed-grip, detachable, gondola and aerial tram: speeds, seats, limits, prices and score values."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,51 +10,58 @@ import Icon from '../../../components/Icon.astro';
 Station and line prices are defaults. The build tile tooltip shows the actual price.
 </Aside>
 
-Four lift types. A line and its two stations share one type.
+Five lift types. A line and its two stations share one type.
 
-| | <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> Fixed-grip triple | <Icon name="lift-detachable" alt="Detachable lift icon" /> Detachable quad | <Icon name="lift-gondola" alt="Gondola icon" /> Gondola | <Icon name="lift-tram" alt="Aerial tram icon" /> Aerial tram |
-|---|---|---|---|---|
-| Carrier | 3-seat chair | 4-seat chair | 8-person cabin | 100-person cabin, two cabins shuttling |
-| Line speed | 2.5 m/s | 5.0 m/s | 5.5 m/s | 10 m/s, 60 s dwell at each terminal |
-| Design spacing | 15 m | 30 m | 60 m | n/a (shuttle) |
-| Steepest slope | 38.7° | 42° | 50.2° | 68.2° |
-| Steepest rope through one tower | 38° | 40° | 40° | 55° |
-| Most a tower leans | 25° | 20° | 20° | 25° |
-| Longest span between towers (tower planner) | 90 m | 245 m | 245 m | 3,000 m |
-| Tower heights | 8, 12, 16, 20 m | 10 to 20 m, steps of 2 m | 12, 16, 20 m | 30, 45, 60 m |
-| Base station | 60,000 | 125,000 | 190,000 | 300,000 |
-| Top station | 30,000 | 65,000 | 110,000 | 190,000 |
-| Line, per km | 7,500 | 15,000 | 21,875 | 33,750 |
-| Upkeep, per month | 1,250 + 500 per km | 2,500 + 1,000 per km | 4,000 + 1,500 per km | 5,500 + 2,250 per km |
-| Score value (winter) | 6 | 15 | 25 | 30 |
-| Share of that value in summer | 25 % | 25 % | 25 % | 100 % |
-| Serves a run if | within 150 m of the line, ≤ 15 m above the top station | Same | Same | within 300 m of the top terminal, ≤ 15 m above it |
+| | <Icon name="lift-tbar" alt="T-bar icon" /> T-bar | <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> Fixed-grip triple | <Icon name="lift-detachable" alt="Detachable lift icon" /> Detachable quad | <Icon name="lift-gondola" alt="Gondola icon" /> Gondola | <Icon name="lift-tram" alt="Aerial tram icon" /> Aerial tram |
+|---|---|---|---|---|---|
+| Carrier | bar for two, skis on the snow | 3-seat chair | 4-seat chair | 8-person cabin | 100-person cabin, two cabins shuttling |
+| Line speed | 2.5 m/s | 2.5 m/s | 5.0 m/s | 5.5 m/s | 10 m/s, 60 s dwell at each terminal |
+| Design spacing | 15 m on average | 15 m | 30 m | 60 m | n/a (shuttle) |
+| Steepest slope | 24.2° (45 %) | 38.7° | 42° | 50.2° | 68.2° |
+| Steepest rope through one tower | 25° | 38° | 40° | 40° | 55° |
+| Most a tower leans | never leans | 25° | 20° | 20° | 25° |
+| Longest span between towers (tower planner) | 50 m | 90 m | 245 m | 245 m | 3,000 m |
+| Tower heights | 5.4, 5.7, 6.1 m | 8, 12, 16, 20 m | 10 to 20 m, steps of 2 m | 12, 16, 20 m | 30, 45, 60 m |
+| Base station | 30,000 | 60,000 | 125,000 | 190,000 | 300,000 |
+| Top station | 15,000 | 30,000 | 65,000 | 110,000 | 190,000 |
+| Line, per km | 3,750 | 7,500 | 15,000 | 21,875 | 33,750 |
+| Upkeep, per month | 650 + 250 per km | 1,250 + 500 per km | 2,500 + 1,000 per km | 4,000 + 1,500 per km | 5,500 + 2,250 per km |
+| Score value (winter) | 3 | 6 | 15 | 25 | 30 |
+| Share of that value in summer | 0 % | 25 % | 25 % | 25 % | 100 % |
+| Staff | 1 | 1 | 2 | 2 | 3 |
+| Stops in storms | never | most storms | most storms | fewer | only the strongest |
+| Serves a run if | within 150 m of the line, ≤ 15 m above the top station | Same | Same | Same | within 300 m of the top terminal, ≤ 15 m above it |
 
-{/* Spans and heights: LiftTowerPlanner.For (maxSpanM 90 / 245 / 245 / 3000) and its ladders; steepest slope: the line prefabs' m_MaxSlopeSteepness. Rope through one tower: LiftAlignMath.PitchCapDeg (warn only); lean: FgMaxLeanDeg / MaxLeanDeg / TramMaxLeanDeg. */}
+What a T-bar is good for, and the ground it needs: [T-Bar](/guides/lifts/#t-bar).
+
+{/* Spans and heights: LiftTowerPlanner.For (maxSpanM T-bar 50, 90 / 245 / 245 / 3000) and its ladders; steepest slope: the line prefabs' m_MaxSlopeSteepness. Rope through one tower: LiftAlignMath.PitchCapDeg (warn only); lean: FgMaxLeanDeg / MaxLeanDeg / TramMaxLeanDeg. */}
 
 ## Running Cost
 
 - **Billing:** full upkeep every month while the lift can run.
-- **Reduction:** ×**0.25** while the lift is unfinished or has no power, ×**0.1** while its ski area has no open trail. A tram that runs in summer pays in full.
+- **Reduction to 0.25:** while the lift is unfinished or has no power.
+- **Reduction to 0.1:** while its ski area has no open trail, or while you closed the lift. A tram that runs in summer pays in full.
+- **Close lift:** the lower upkeep starts when the last rider is off and ends when you open the lift. Outside the lift hours it needs a full day closed, from opening to closing time. Less than an hour open does not count as open. During a storm hold it does not start. A closed lift needs no staff. Its base station still uses power.
 
 ## Score Value
 
-Added by a complete, powered lift.
+Added by a complete, powered lift. A lift you kept closed for a full day adds nothing, and its trails count as trails without a lift. Both come back after an hour open in the lift hours. Days outside the season do not count as closed days.
 
 - **Winter:** table value.
-- **No run counts (summer):** the share row of the table. Chairlifts and gondolas ×**0.25**, the tram in full.
+- **No run counts (summer):** the share row of the table. Chairlifts and gondolas ×**0.25**, the tram in full, the T-bar nothing.
+- **Terrain park:** a running T-bar that serves a park adds **4**, once per ski area ([Terrain Parks](/guides/terrain-parks/#attraction)).
 
 ## Station Names
 
-Format: type and end. *Fixed-Grip Chairlift: Base Station*, *Gondola: Top Station*, *Aerial Tram: Base Terminal*.
+Format: type and end. *T-Bar: Base Station*, *Fixed-Grip Chairlift: Base Station*, *Gondola: Top Station*, *Aerial Tram: Base Terminal*.
 
 ## Capacity
 
 Skiers per hour from the carriers on the line, shown in the hub. Line waits and the ski area's room on the hill use the same figure.
 
-- **Typical:** fixed-grip triple about 1,800, detachable quad about 2,400, gondola about 2,600. Aerial tram: about 2,100 on a 1 km line, less on a longer one.
+- **Typical:** T-bar about 1,200, from 930 to 1,430 by the length of the line. Fixed-grip triple about 1,800, detachable quad about 2,400, gondola about 2,600. Aerial tram: about 2,100 on a 1 km line, less on a longer one.
 - **Trip:** base to top at line speed, at 1× game speed.
 
 ## Summer
 
-A ski area with no open run for one game hour stops its chairlifts and gondolas. Only the tram keeps running, as sightseeing. What each then pays: [Running Cost](#running-cost).
+A ski area with no open run for one game hour stops its T-bars, chairlifts and gondolas. Only the tram keeps running, as sightseeing. What each then pays: [Running Cost](#running-cost).

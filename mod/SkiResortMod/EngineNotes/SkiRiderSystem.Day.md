@@ -21,6 +21,14 @@ The lodge feeds its nearest open lift. It also feeds every open lift whose base 
 farther. One seeded draw per arrival picks among them by the extra walk and the line (`EntryLift`). A family draws once per party. A
 farther lift that fails `MayBoard` falls back to the nearest.
 
+A family can have a pet or a member without a ski day (`SkiPartyRules.PlanSplit`). The others ski then:
+
+- **with a pet, or a leader without a ski day**: the leader keeps the game's group. It goes into the lodge with all who do not ski. The
+  skiing followers are cut out (`CutFromGroups`). A pet never walks alone: the game deletes a pet without a leader at
+  the end of its path (`PetAISystem.PathEndReached`, 1.7.0f1). One guest with a pet does not ski.
+- **no pet, and the leader skis**: the group is dissolved. The members who do not ski walk on alone to the same lodge.
+- **not in reach**: the whole family walks on, as the game leads it.
+
 ## Line
 
 Every `DayEvery` frames, each line is laid out again. Ready riders stand in `SkiLiftDayRules.LineOrder` on the corral slots
@@ -107,4 +115,4 @@ starts for a guest in its line only when that guest may still board (`LineWaitin
 
 `RequestClose` and `RequestOpen` queue a change of `SkiLiftService` bit 0 on the lift's base station. This is the only saved bit. When a
 lift closes, boarding stops. Riders in line or in holding are rerouted to another lift in reach (`SkiCustodyRules.Decide`: Reroute), or
-they leave.
+they leave. When the last rider is off, the lift costs a tenth of its upkeep (`SkiLiftChargeSystem.md`).

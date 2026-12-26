@@ -363,7 +363,7 @@ namespace SkiResortMod.Systems
                 if (!Exists.Exists(it.Vehicle) || !Exists.Exists(it.Body) || !Transforms.TryGetComponent(it.Vehicle, out Transform v) ||
                     !Relatives.TryGetComponent(it.Body, out Relative rel))
                     return;
-                if (it.Mode == RiderGearRules.ModeLine)
+                if (it.Mode == RiderGearRules.ModeLine || it.Mode == RiderGearRules.ModeBar)
                 {
                     Line(it, ObjectUtils.LocalToWorld(v, rel.ToTransform()));
                     return;
@@ -406,6 +406,8 @@ namespace SkiResortMod.Systems
                 left.y = TerrainUtils.SampleHeight(ref Heights, left);
                 rightP.y = TerrainUtils.SampleHeight(ref Heights, rightP);
                 quaternion ground = RiderGearRules.GroundRotation(behind, ahead, left, rightP);
+                if (it.Mode == RiderGearRules.ModeBar)
+                    boot.y = body.m_Position.y;   // the bar holds the feet on the drawn snow, which lies over the terrain
                 RiderGearRules.LineGear(it.Board, BoardFlip, boot, ground, out float3 gp, out quaternion gr);
                 Write(it.Gear, gp, gr);
                 if (it.Poles != Entity.Null)

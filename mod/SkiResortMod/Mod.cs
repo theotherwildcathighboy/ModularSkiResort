@@ -246,8 +246,8 @@ namespace SkiResortMod
             // the other placement lines: after TempCostTooltipSystem (TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
             updateSystem.UpdateAfter<SnowShedTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
-            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
-            // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).
+            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase (and so after RoadConnectionSystem). The valves it
+            // adds to a wired station stub or takes from one without a wire then count on the same frame.
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(
                 SystemUpdatePhase.Modification4B);
 
@@ -373,6 +373,8 @@ namespace SkiResortMod
             // (Modification4B) and ticket (GameSimulation) systems at the event; its own pass (interval 512) only rolls the day at 05:00, re-reads
             // the attraction model's lift views and runs the event detectors. Pause stops it. The Editor never arms it.
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
+            // The season report's own counters (SkiSeasonMonth, saved). Not anchored: it counts the frames since its last pass.
+            updateSystem.UpdateAt<SkiSeasonReportSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
             // system's year climate table (TryHazardClimate) of the same frame. Main thread, interval 256, one full pass per game hour; its
             // closures reach skiers through TrailRunSource / the catalog (UIUpdate) and the carrier graph (Modification4B) on later frames.
@@ -415,6 +417,16 @@ namespace SkiResortMod
             // frame, paused too, so a hidden toggle or an edit shows at once; no anchor (it reads main-thread state and completes its own
             // height job). Game mode only (OnGameLoadingComplete).
             updateSystem.UpdateAt<TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
+
+            // The white tracks of the T-bars, with the ribbons' materials and shown shares, never saved. After the ribbons, so a share
+            // that moved this frame is read this frame. PreCulling for the same reason as the ribbons.
+            updateSystem.UpdateAfter<TBarTrackSystem, TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
+
+            // The numbers on chairs and cabins: runtime plates near the camera, never saved. PreCulling, where the camera of this frame is
+            // known (vanilla's CameraUpdateSystem runs before every system of the phase) and the mover has written the poses. The second half
+            // runs at CompleteRendering: the engine has waited there for its own readers of those poses, so ours costs no wait.
+            updateSystem.UpdateAt<ChairNumberSystem>(SystemUpdatePhase.PreCulling);
+            updateSystem.UpdateAt<ChairNumberPlaceSystem>(SystemUpdatePhase.CompleteRendering);
 
             // Glade tool: registration order between these four is not load-bearing (UpdateAt creates each system immediately,
             // UpdateSystem.cs:158-161). The tool goes first only so its "created" log line precedes its dependents'.
@@ -530,11 +542,15 @@ namespace SkiResortMod
             // reason as PowerJoinRefusalSystem's. The error map must be written after ValidationSystem fills it and before Components reads
             // it.
             updateSystem.UpdateBefore<StationFacingRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
-            // A station on steep ground joins a line's end: its stub reaches further while CourseSplitSystem reads it. Both anchors are
-            // load-bearing. Before: the tool's definitions exist since ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides
-            // the join. After: the band is back before anything else reads it, so no save and no other net sees the wider one.
+            // A station joins the end of a lift line in its reach, and nothing else. Anchor is load-bearing: the tool's definitions exist since
+            // ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides the game's own joins.
             updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
-            updateSystem.UpdateAfter<StationJoinRestoreSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
+            // A station moved a little keeps the line's end node. Anchor is load-bearing: FindOwnersSystem2 has just given the new stub its
+            // station, and NodeReductionSystem and SubObjectSystem read the node's owner later in Modification2B.
+            updateSystem.UpdateAfter<StationMoveNodeSystem, Game.Tools.FindOwnersSystem2>(SystemUpdatePhase.Modification2B);
+            // The towers of a standing lift line stay when a station joins its end. Anchor is load-bearing: GenerateNodesSystem has made the
+            // preview nodes (Modification1), and NodeReductionSystem merges the spans.
+            updateSystem.UpdateBefore<LiftTowerKeepSystem, Game.Tools.NodeReductionSystem>(SystemUpdatePhase.Modification2B);
 
             // Slope heat-map overlay. Anchor is load-bearing: OverlayRenderSystem consumes and clears the overlay lists each frame
             // (OverlayRenderSystem.cs:781, 790), so our strips must be added BEFORE it in Rendering.
@@ -555,19 +571,10 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiRunTooltipSystem, Game.UI.Tooltip.AreaToolTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
 
-            // Run tool helpers (Esc restarts the outline, money icon on the run Temp). Anchor is load-bearing: the icon command
-            // must play back in this frame's IconCommandSystem, before the area tool rebuilds the Temp (a dead owner is skipped).
-            updateSystem.UpdateBefore<SkiRunToolAssistSystem, Game.Notifications.IconCommandSystem>(SystemUpdatePhase.ModificationEnd);
-
             // Glade-tool tooltip. Anchor is load-bearing: it runs after TempCostTooltipSystem (SystemOrder.cs:911), so our lines sit
             // directly below its cost line. The reason is the same as for the grade tooltip above.
             updateSystem.UpdateAfter<SkiGladeTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
-
-            // Contour lines while drawing. Anchor is load-bearing: UndergroundViewSystem derives contourLinesOn from globalContourLinesOn
-            // each frame (UndergroundViewSystem.cs:67, 120), so our write must land BEFORE it. PreCulling runs paused too.
-            updateSystem.UpdateBefore<SkiRunContourSystem, Game.Rendering.UndergroundViewSystem>(
-                SystemUpdatePhase.PreCulling);
 
             // Run outline. Before OverlayRenderSystem (same reason as the piste map below) so the Burst job is scheduled before it clears
             // the lists. ONE registration only: an UpdateAt as well would run it twice a frame (UpdateSystem.cs:158-176).
@@ -655,12 +662,22 @@ namespace SkiResortMod
             // ResidentAISystem's BoardingJob adds the follower to the leader's vehicle without a HasBuffer check (:3984). In Modification4B
             // (GroupGuard) it came one frame late. A plain UpdateAt sorts after every vanilla Modification system.
             updateSystem.UpdateAt<SkiGroupCutSystem>(SystemUpdatePhase.ModificationEnd);
+            // The T-bar stations' level ground: the preview's height and the redraw of a built pad. ModificationEnd is load-bearing: the
+            // frame's preview and new stations exist, and the frame's Deleted ones are not destroyed yet.
+            updateSystem.UpdateAt<TBarStationPadSystem>(SystemUpdatePhase.ModificationEnd);
             // Ski carriers: skiers ski down the runs. Load-bearing: Modification4B, registered AFTER the SkiRiderSystem line (so
             // it sorts after SkiRiderSystem, whose top unload calls this system's TopHandoff) and BEFORE SkiCustodyHeal: a ski carrier
             // deleted this frame still carries Deleted here, and its skier must be moved onto a new carrier or released in this frame
             // (ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef, :1136-1140). The job writes the carriers'
             // Transform before Rendering, where SkiRiderComposeSystem composes the drawn skiers.
             updateSystem.UpdateBefore<SkiCarrierSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+#if SKI_DEV
+            // The T-bar look test (dev builds only, idle until the test bridge starts it). In the ski carriers' place for the same reasons:
+            // its carriers' Transform is written before Rendering composes the riders, its deleted ones pass the frame's later phases. The
+            // PreSerialize hook takes the test down before BeginPrefabSerializationSystem and SerializerSystem read the world for a save.
+            updateSystem.UpdateBefore<TBarLookSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            updateSystem.UpdateBefore<Game.Serialization.PreSerialize<TBarLookSystem>>(SystemUpdatePhase.Serialize);
+#endif
             // The riders' gear off the runs (chairs, lift lines). Load-bearing: Modification4B right AFTER ChairPinSystem, whose
             // mover job writes the chairs' Transform this frame (the pose job reads it on Dependency), and so after SkiRiderSystem and
             // SkiCarrierSystem (anchored before vanilla's 4B ride cleanup, ahead of every mod UpdateAt): a rider that boarded, unloaded
@@ -751,6 +768,9 @@ namespace SkiResortMod
             // the active tool (ToolSystem.cs:312-327). Its dev trigger runs at UIUpdate (every frame, paused included), queues the call for
             // its own OnUpdate and ticks the placer's follow-up line while the tool is closed.
             updateSystem.UpdateAt<StationPlaceToolSystem>(SystemUpdatePhase.ToolUpdate);
+            // Which net node a lift station on the object tool may snap to. Anchor is load-bearing: the tool starts its snap job in this
+            // update and reads the station prefab's snap flags there, for the same cursor.
+            updateSystem.UpdateBefore<StationSnapSystem, Game.Tools.ObjectToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<StationPlaceProbeUISystem>(SystemUpdatePhase.UIUpdate);
 
             // Resort Planner lift side: the plan sheet's owner and the lift build queue. UIUpdate is load-bearing: it runs every frame,
@@ -854,6 +874,9 @@ namespace SkiResortMod
             // hours (OffSeasonRules). Polls every 256 frames. Phase NOT load-bearing (WorkProviderSystem reads m_MaxWorkers whenever it
             // runs).
             updateSystem.UpdateAt<OffSeasonStaffSystem>(SystemUpdatePhase.GameSimulation);
+            // The player's own Off switch wins over a close by the resort in the same frame. Load-bearing: right before vanilla ModifiedSystem,
+            // which applies the policy events of the frame (SystemOrder.cs:147).
+            updateSystem.UpdateBefore<PlayerSwitchSystem, Game.Policies.ModifiedSystem>(SystemUpdatePhase.Modification4);
 
             // Lit night windows: our lodges, school and patrol buildings get a presence from opening hours and the guests inside
             // (BuildingLightRules). Load-bearing: right after vanilla CitizenPresenceSystem with the same interval (64), so the offset is
@@ -887,7 +910,7 @@ namespace SkiResortMod
             // its rows on Revision (no other order matters). Gate: TrailBatch TN-10.
             updateSystem.UpdateAfter<TrailNumberSystem, TrailSystem>(SystemUpdatePhase.PostTool);
 
-            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station whose LV stub has a wire (StationLvRule
+            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station that has a wire or a road (StationLvRule
             // engine notes). Phase NOT load-bearing: IconCommandSystem consumes the queued removes at ModificationEnd (SystemOrder.cs:271).
             updateSystem.UpdateAt<StationLvIconSystem>(SystemUpdatePhase.GameSimulation);
 

@@ -79,7 +79,7 @@ namespace AutoGenBatch
                 foreach (double g in new[] { 0.15, 0.30, 0.50 })
                 {
                     float2[] plane = Terrain.Square(0f, 0f, 400f);
-                    var input = new AutoPlanInput { Snapshot = Terrain.Snapshot(Terrain.Plane(g), plane), Region = plane, Knobs = AutoPlanKnobs.Default(PlanGeometry.SeedOf(plane, 0)), Mode = AutoPlanMode.Resort };
+                    var input = new AutoPlanInput { Snapshot = Terrain.Snapshot(Terrain.Plane(g), plane), Region = plane, Knobs = AutoPlanKnobs.Default(PlanGeometry.SeedOf(plane)), Mode = AutoPlanMode.Resort };
                     AutoPlanResult scan = RunsFirstRealizer.Realize(null, input, null);
                     Check(System.Math.Abs(scan.MeanGrade - g) < 0.02, W, $"scan mean grade on a {g:P0} plane: {scan.MeanGrade:P1} (status {scan.Status})");
                 }
@@ -261,11 +261,14 @@ namespace AutoGenBatch
                 "warning keys in bit order, planner first, the retired bit 16 (ChecksOff, DECISIONS 648) gives no key: " + string.Join(", ", keys));
 
             // Knobs
-            Check(QuickRunsRules.ClampMix(2) == AutoMix.Expert && QuickRunsRules.ClampMix(7) == AutoMix.Balanced && QuickRunsRules.ClampMix(-1) == AutoMix.Balanced, W, "mix clamp");
             Check(QuickRunsRules.ClampDensity(2) == AutoDensity.Dense && QuickRunsRules.ClampDensity(3) == AutoDensity.Normal, W, "density clamp");
             // R3: Groomed is always on. The chips are Natural, Snowmaking and Night (DECISIONS 578).
             Check(QuickRunsRules.ClampKinds(0) == AutoKinds.Groomed && QuickRunsRules.ClampKinds(0x40) == AutoKinds.Groomed &&
                   QuickRunsRules.ClampKinds(4) == (AutoKinds.Groomed | AutoKinds.Snowmaking), W, "kinds clamp");
+            const AutoKinds withGuns = AutoKinds.Default | AutoKinds.Snowmaking;
+            Check(QuickRunsRules.DefaultSnowmaking(AutoKinds.Default, false, true) == withGuns && QuickRunsRules.DefaultSnowmaking(withGuns, false, false) == AutoKinds.Default &&
+                  QuickRunsRules.DefaultSnowmaking(AutoKinds.Default, true, true) == AutoKinds.Default && QuickRunsRules.DefaultSnowmaking(withGuns, true, false) == withGuns,
+                  W, "snowmaking follows the pump house until the player sets it");
             Check(QuickRunsRules.ToggleKind(AutoKinds.Default, AutoKinds.Snowmaking) == (AutoKinds.Default | AutoKinds.Snowmaking), W, "kind on");
             Check(QuickRunsRules.ToggleKind(AutoKinds.Default, AutoKinds.Natural) == AutoKinds.Groomed, W, "kind off");
             Check(QuickRunsRules.ToggleKind(AutoKinds.Groomed, AutoKinds.Groomed) == AutoKinds.Groomed, W, "Groomed stays on");
@@ -320,7 +323,6 @@ namespace AutoGenBatch
         }
 
         // Resort Planner v2 hub rules (QuickRunsPlanRules.cs, task A7). The checks cover:
-        // - Knob clamps.
         // - Which runs a pod / lift toggle leaves out.
         // - The pod rows.
         // - The pod ring / lift chord picks.
@@ -328,12 +330,7 @@ namespace AutoGenBatch
         private static void QuickRunsPlanTests()
         {
             const string W = "quick-plan";
-            Check(QuickRunsPlanRules.ClampLifts(-3) == 0 && QuickRunsPlanRules.ClampLifts(0) == 0 && QuickRunsPlanRules.ClampLifts(4) == 4 &&
-                  QuickRunsPlanRules.ClampLifts(15) == 15 && QuickRunsPlanRules.ClampLifts(16) == 15 && QuickRunsPlanRules.MaxLifts == 15, W,
-                  "Lifts knob clamps to 0 (Auto) .. 15 (plan 7.8: runs-first plans 6 to 15 lifts)");
-            Check(QuickRunsPlanRules.ClampHome(0) == HomeLevel.Auto && QuickRunsPlanRules.ClampHome(1) == HomeLevel.Green &&
-                  QuickRunsPlanRules.ClampHome(2) == HomeLevel.Blue && QuickRunsPlanRules.ClampHome(3) == HomeLevel.Auto &&
-                  QuickRunsPlanRules.ClampHome(-1) == HomeLevel.Auto, W, "Home knob: 0 Auto, 1 Green, 2 Blue, anything else Auto");
+            Check(QuickRunsPlanRules.MaxLifts == 15, W, "the hub lists up to 15 lift rows (runs-first plans 6 to 15 lifts)");
             Check(QuickRunsPlanRules.Letter(0) == "A" && QuickRunsPlanRules.Letter(11) == "L" && QuickRunsPlanRules.Letter(26) == "A", W, "pod letters A.. by id");
 
             // Two pods (A: lift 0 proposed, B: lift 1 pinned) and a third pod without a lift

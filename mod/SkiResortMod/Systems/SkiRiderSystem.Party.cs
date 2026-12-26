@@ -1,11 +1,12 @@
-// SkiRiderSystem.Party - families at the arrival intercept.
+// SkiRiderSystem.Party - families at the arrival intercept. A family with a pet or a member without a ski day is split (PlanSplit).
 //   census   (step 0) every walking group the intercept meets is looked at once per pass (by its leader) and classified: the first
-//            reason that holds of pet, unclaimed member, not in reach, other (SkiPartyRules.FirstReason), or None (every member could
-//            be taken). Per load: distinct creatures passed over, distinct groups with their last reason and size, distinct solos taken
+//            reason that holds of pet, unclaimed member, not in reach, other (SkiPartyRules.FirstReason), or None (its skiers
+//            can be taken). Per load: distinct creatures passed over, distinct groups with their last reason and size, distinct solos taken
 //            in. DevDayJson "groupCensus" and the day log line. The census answers "do families matter on this city?" before any
 //            custody change.
 // Main thread. Memory only (nothing saved).
 
+using System;
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Citizens;
@@ -30,6 +31,11 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_SoloTaken = new HashSet<Entity>();               // distinct solos taken in
         private readonly HashSet<Entity> m_GroupPass = new HashSet<Entity>();               // leaders looked at in this intercept pass
         private readonly List<Entity> m_GroupMembers = new List<Entity>();
+        private readonly List<Entity> m_SplitSkiers = new List<Entity>();   // the members ClassifyGroup lets ski (all, or the able ones of a split)
+        private readonly List<(bool IsPet, bool Skis)> m_SplitFacts = new List<(bool, bool)>();
+        private readonly List<int> m_SplitScratch = new List<int>();
+        private readonly List<GroupCut> m_SplitCuts = new List<GroupCut>();
+        private PartySplit m_GroupSplit;
 
         private void ForgetCensus()
         {
@@ -58,7 +64,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Classifies the group in m_GroupMembers (GroupMembersOf first) for the intercept at <paramref name="lodge"/>: the first
-        /// reason of SkiPartyRules.FirstReason, None when every member could be taken. A member counts as claimed when its ski-day Leisure
+        /// reason of SkiPartyRules.FirstReason, None when every member could be taken, or the able ones of a group with a pet or a member
+        /// without a ski day (m_GroupSplit, m_SplitSkiers). A member counts as claimed when its ski-day Leisure
         /// aims at the lodge, or when it is a sightseeing tourist the outing scan would take (option on, outing on its way to the lodge in
         /// the snapshot, price paid); those members go into m_GroupOuting. On None, <paramref name="deadline"/> is the earliest member
         /// deadline (DayDeadline, or an outing's stay: OutingDeadline), <paramref name="walk"/> the longest member walk to the lift's load
@@ -70,6 +77,9 @@ namespace SkiResortMod.Systems
             lift = Entity.Null;
             EntityManager em = EntityManager;
             bool pet = false, unclaimed = false, reach = false, other = m_GroupMembers.Count < 2;
+            m_SplitFacts.Clear();
+            m_SplitSkiers.Clear();
+            m_GroupSplit = PartySplit.None;
             float farthest = 0f;
             bool anyDeadline = false, anyClaimed = false;
             m_GroupOuting.Clear();   // the members taken as sightseeing tourists (TakeParty reads it)
@@ -86,6 +96,9 @@ namespace SkiResortMod.Systems
                 if (!em.HasComponent<Game.Creatures.Resident>(m))
                 {
                     pet = true;
+                    m_SplitFacts.Add((true, false));
+                    if (m == leader || !em.TryGetComponent(m, out GroupMember pm) || pm.m_Leader != leader || em.HasComponent<TripSource>(m))
+                        other = true;
                     continue;
                 }
                 // a consistent record: the leader follows nobody, every follower follows the leader; no TripSource (GroupSystem would pair it)
@@ -100,9 +113,13 @@ namespace SkiResortMod.Systems
                 bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge) &&
                                   !m_OutingTaken.Contains(citizen) &&    // a member taken (or adopted) today walks in, no second ride
                                   !OutingTurnedAway(citizen, lodge);   // a party the price turns away rides no lift
+                m_SplitFacts.Add((false, claimedHere || outingHere));
                 if (!claimedHere && !outingHere)
                 {
                     unclaimed = true;
+                    // it goes on to the same lodge on its own feet, or nobody of the group is taken
+                    reach |= !em.HasComponent<HumanCurrentLane>(m) || em.HasComponent<CurrentVehicle>(m) || em.HasComponent<Temp>(m) ||
+                             m_Riders.ContainsKey(m) || !em.TryGetComponent(m, out Target its) || its.m_Target != lodge;
                     continue;
                 }
                 if (!em.HasComponent<HumanCurrentLane>(m) || em.HasComponent<CurrentVehicle>(m) || em.HasComponent<Unspawned>(m) ||
@@ -131,8 +148,15 @@ namespace SkiResortMod.Systems
                     deadline = dl;
                 anyDeadline = true;
             }
-            if (!pet && !unclaimed && !reach && !other)
+            if (!reach && !other)
             {
+                m_GroupSplit = SkiPartyRules.PlanSplit(m_SplitFacts, m_SplitScratch);
+                foreach (int i in m_SplitScratch)
+                    m_SplitSkiers.Add(m_GroupMembers[i]);
+            }
+            if (m_GroupSplit != PartySplit.None)
+            {
+                pet = unclaimed = false;   // the able members ski, the others go in as the game leads them
                 Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
                 Entity nearest = EntryLiftOf(lodge, leaderCitizen);
                 lift = nearest;
@@ -176,14 +200,14 @@ namespace SkiResortMod.Systems
         /// intake (SkiLiftDayRules.IntakeReadyAt): the party waits inside the lodge, its boot walk planned to end then.</summary>
         private uint IntakeWalk(uint now, uint walk) => SkiLiftDayRules.IntakeReadyAt(now, walk, SkiDayRules.HourOf(m_Time.normalizedTime)) - now;
 
-        /// <summary>The longest walk of the group's members (m_GroupMembers) to this lift's load point, frames; never shorter than the route
+        /// <summary>The longest walk of the group's skiers (m_SplitSkiers) to this lift's load point, frames; never shorter than the route
         /// from the lodge's door (EntryWalkFrames).</summary>
         private uint GroupWalk(Entity lodge, Entity lift)
         {
             EntityManager em = EntityManager;
             float3 load = LoadPointOf(lift);
             uint walk = 0u;
-            foreach (Entity m in m_GroupMembers)
+            foreach (Entity m in m_SplitSkiers)
                 if (Live(m) && em.HasComponent<Transform>(m))
                     walk = math.max(walk, SkiLiftDayRules.WalkFrames(math.distance(em.GetComponentData<Transform>(m).m_Position.xz, load.xz)));
             return EntryWalkFrames(lodge, lift, walk);
@@ -198,6 +222,19 @@ namespace SkiResortMod.Systems
         /// deadline. A family that could be taken walks on to the lodge's door first, watched by its leader (SkiRiderSystem.Door.cs), which
         /// calls again with <paramref name="atDoor"/>.</summary>
         private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken, bool atDoor = false)
+        {
+            try
+            {
+                InterceptGroupNow(creature, lodge, now, ref taken, atDoor);
+            }
+            catch (Exception e)
+            {
+                if (!PutOut(creature, "family intake", e))   // the group walks on as the game leads it
+                    throw;
+            }
+        }
+
+        private void InterceptGroupNow(Entity creature, Entity lodge, uint now, ref int taken, bool atDoor)
         {
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, creature);
@@ -221,7 +258,7 @@ namespace SkiResortMod.Systems
                 why = ClassifyGroup(leader, lodge, now, out deadline, out walk, out lift);
             if (!atDoor && why == PartySkip.None && m_PartiesOn && FamilyWalksOn(leader, lodge, deadline, now))
                 return;
-            bool took = why == PartySkip.None && m_PartiesOn && taken + m_GroupMembers.Count <= InterceptCap &&
+            bool took = why == PartySkip.None && m_PartiesOn && taken + m_SplitSkiers.Count <= InterceptCap &&
                         TakeParty(leader, lodge, now, deadline, walk, lift, ref taken);
             CensusGroup(leader, why, !took);
             if (!took)
@@ -269,7 +306,7 @@ namespace SkiResortMod.Systems
         private readonly List<Party> m_PartyScratch = new List<Party>();
         private int m_NextParty = 1;
         private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on without family parties
-        private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
+        private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded, m_PartiesSplit, m_PartyStayed;
         private string m_FirstPartyLine;   // the first family's line, written after the frame's timer (FlushTakeLines)
 
         /// <summary>The take's once-per-load line, after the frame's timer (the take's own cost holds no log write).</summary>
@@ -286,7 +323,7 @@ namespace SkiResortMod.Systems
             m_Parties.Clear();
             m_PartyOf.Clear();
             m_NextParty = 1;
-            m_PartiesTaken = m_PartyMembersTaken = m_PartyRefused = m_PartyPartial = m_PartiesEnded = 0;
+            m_PartiesTaken = m_PartyMembersTaken = m_PartyRefused = m_PartyPartial = m_PartiesEnded = m_PartiesSplit = m_PartyStayed = 0;
             ForgetPartyLine();
             ForgetPartyLoad();
         }
@@ -356,8 +393,9 @@ namespace SkiResortMod.Systems
             return hm.m_Household;
         }
 
-        /// <summary>Takes the classified group in m_GroupMembers (ClassifyGroup said None) as a party in ONE frame: the group is
-        /// dissolved (DissolveGroup, all or nothing), then every member is seated hidden on the line anchor of <paramref name="lift"/> as a
+        /// <summary>Takes the skiers of the classified group (ClassifyGroup said None; m_SplitSkiers, m_GroupSplit) as a party in ONE frame: the group is
+        /// dissolved (DissolveGroup, all or nothing) or its skiers are cut out (CutFromGroups),
+        /// then every skier is seated hidden on the line anchor of <paramref name="lift"/> as a
         /// day rider with the party's deadline (the earliest) and ReadyAt (the longest walk). A member the seat refuses after the dissolve
         /// walks on as a solo walker (safe: it is in no group any more; counted). False when nothing was taken (the group walks on).</summary>
         private bool TakeParty(Entity leader, Entity lodge, uint now, uint deadline, uint walk, Entity lift, ref int taken)
@@ -365,7 +403,16 @@ namespace SkiResortMod.Systems
             Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
             if (a == null)
                 return false;
-            DissolveRefusal refused = DissolveGroup(leader, m_GroupMembers);
+            DissolveRefusal refused = DissolveRefusal.None;
+            if (m_GroupSplit == PartySplit.Cut)
+            {
+                m_SplitCuts.Clear();
+                foreach (Entity m in m_SplitSkiers)
+                    m_SplitCuts.Add(new GroupCut { Follower = m, Leader = leader });
+                CutFromGroups(m_SplitCuts);   // one it did not cut still walks in the group: CanSeat refuses it below
+            }
+            else
+                refused = DissolveGroup(leader, m_GroupMembers);
             if (refused != DissolveRefusal.None)
             {
                 m_PartyRefused++;
@@ -376,30 +423,47 @@ namespace SkiResortMod.Systems
             }
             Party p = NewParty(HouseholdOf(leader), lodge, deadline, leader.Index);
             bool outingParty = false;
-            foreach (Entity m in m_GroupMembers)
+            if (m_GroupSplit != PartySplit.All)
             {
-                if (!CanSeat(m))
+                m_PartiesSplit++;
+                m_PartyStayed += m_GroupMembers.Count - m_SplitSkiers.Count;
+                if (m_PartiesSplit == 1)
+                    LogAfterFrame($"Riders [party]: first family split at frame {now}: {m_SplitSkiers.Count} ski, {m_GroupMembers.Count - m_SplitSkiers.Count} go in " +
+                                  $"({m_GroupSplit}, group of {leader.Index}:{leader.Version})");
+            }
+            foreach (Entity m in m_SplitSkiers)
+            {
+                try
                 {
-                    m_PartyPartial++;   // dissolved: it walks on as a solo walker
-                    continue;
+                    if (!CanSeat(m))
+                    {
+                        m_PartyPartial++;   // dissolved: it walks on as a solo walker
+                        continue;
+                    }
+                    var r = new Rider
+                    {
+                        Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
+                        ReadyAt = now + walk,
+                        Outing = m_GroupOuting.Contains(m),
+                    };
+                    Board(r, a.Entity, float3.zero, ActivityType.Standing);
+                    Hide(r);
+                    PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
+                    JoinParty(p, m);
+                    m_Intercepted++;
+                    BookGuest(r.Citizen, lodge, lift);
+                    if (r.Outing)
+                        NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
+                    outingParty |= r.Outing;
+                    NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);
+                    m_PartyMembersTaken++;
+                    taken++;
                 }
-                var r = new Rider
+                catch (Exception e)
                 {
-                    Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
-                    ReadyAt = now + walk,
-                    Outing = m_GroupOuting.Contains(m),
-                };
-                Board(r, a.Entity, float3.zero, ActivityType.Standing);
-                Hide(r);
-                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
-                JoinParty(p, m);
-                m_Intercepted++;
-                if (r.Outing)
-                    NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
-                outingParty |= r.Outing;
-                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);
-                m_PartyMembersTaken++;
-                taken++;
+                    if (!PutOut(m, "family intake", e))
+                        throw;
+                }
             }
             m_DirtyLines.Add(lift);
             if (p.Members.Count < 2)
@@ -502,7 +566,7 @@ namespace SkiResortMod.Systems
             foreach (Party p in m_Parties.Values)
                 members += p.Members.Count;
             return $"\"parties\":{m_Parties.Count},\"partyMembers\":{members},\"partiesTaken\":{m_PartiesTaken},\"partyMembersTaken\":{m_PartyMembersTaken}," +
-                   $"\"partyRefused\":{m_PartyRefused},\"partyPartial\":{m_PartyPartial},\"partiesEnded\":{m_PartiesEnded},\"dissolved\":{m_Dissolved}," +
+                   $"\"partyRefused\":{m_PartyRefused},\"partyPartial\":{m_PartyPartial},\"partiesEnded\":{m_PartiesEnded},\"partiesSplit\":{m_PartiesSplit},\"partyStayed\":{m_PartyStayed},\"dissolved\":{m_Dissolved}," +
                    $"\"partiesOn\":{(m_PartiesOn ? "true" : "false")}," + PartyLineJson() + PartyLoadJson();
         }
 

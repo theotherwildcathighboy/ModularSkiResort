@@ -86,14 +86,15 @@ namespace SkiResortMod.Systems
             public double H, PrevH, StormScale, Load;   // Load: the new snow term of H (0..1), the size roll reads it
             public bool Covered;
             // The slide this memo was aimed for (SkiHazardSystem.Path.cs Aimed; empty in the facts): its path down the slope, the
-            // corridor's line and half width, the debris span on this trail's spine (cm), the other trails it reaches, its record
+            // runout's line and the most it reaches beside it, the debris span on this trail's spine (cm), the other trails it reaches, its record
             public float2[] Path, Runout;
             public int DebrisFromCm, DebrisToCm;
             public List<CrossedTrail> Crossed;
             public SkiTrailSlide Slide;
             public int TopXCm, TopZCm;    // the top in cm (the dice seed)
             public float TopM, BottomM;   // The trail's highest and lowest height (the storm holds' area vertical)
-            public float HalfWidthM;
+            public float HalfWidthM;   // what is hit within it, Snow says
+            public SlideSnow Snow;
             public float2 Release;     // The start zone's first end on the spine (SteepFromM); the slide starts at the higher end
             public bool HasRelease;
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's
@@ -146,6 +147,11 @@ namespace SkiResortMod.Systems
         private double m_PassMaxMs, m_CoverMaxMs, m_ScaleMaxMs, m_ReplayMaxMs;
         private readonly List<double> m_PassMs = new List<double>(CostReportPasses);
         private bool m_CostLogged, m_ClockPending;
+        private HazardRules.Owed m_Owed;   // the steps that the last facts rebuild made due and that have not run since
+        private int m_Slices;              // the updates of this load's first pass that stopped early (HazardRules.SliceFirstPass)
+        // the [clock] line's times, summed over those updates
+        private double m_PreMs, m_FactsMs, m_HeightsWaitMs, m_ForestMs, m_ScalesMs, m_ReplayMs, m_CoverMs, m_FirstPassMs, m_StormMs, m_WorstSliceMs;
+        private int m_ClockDefers;
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => Interval;
 
@@ -229,7 +235,25 @@ namespace SkiResortMod.Systems
                 m_Reopens = m_Published = m_ExpertsHeld = 0;
             m_PassMaxMs = m_CoverMaxMs = m_ScaleMaxMs = m_ReplayMaxMs = 0.0;
             m_PassMs.Clear();
+            m_Owed = HazardRules.Owed.None;
+            m_Slices = m_ClockDefers = 0;
+            m_PreMs = m_FactsMs = m_ForestMs = m_ScalesMs = m_ReplayMs = m_CoverMs = m_FirstPassMs = m_StormMs = m_WorstSliceMs = 0.0;
+            m_HeightsWaitMs = -1.0;
             m_Version++;
+        }
+
+        /// <summary>The first pass of a load stops after this step and goes on at the next update (HazardRules.SliceFirstPass). Every step's own
+        /// "due" test still holds then. Until the pass has run, the saved closures expire as in the ready wait.</summary>
+        private bool StopsHere(bool firstPass, long tStart, uint now)
+        {
+            double spent = SkiFrameCost.Ms(tStart);
+            if (!HazardRules.SliceFirstPass(firstPass, spent, m_Slices))
+                return false;
+            m_Slices++;
+            m_WorstSliceMs = Math.Max(m_WorstSliceMs, spent);
+            if (m_Passes == 0)
+                ExpireSeeded(now);
+            return true;
         }
 
         // ------------------------------------------------------------------------------------------------ hub reads
@@ -312,9 +336,13 @@ namespace SkiResortMod.Systems
                                  $"of settled 24 h new snow, closing at {AvalancheRules.CloseCm:F0} cm");
                     m_ClockPending = true;   // the "Hazard [clock]" line, written after the first facts and anchors with their times
                 }
+                bool firstPass = m_Passes == 0;
+                m_PreMs += SkiFrameCost.Ms(tStart);   // the sweep, the seed, the ready test and the climate read
+                if (StopsHere(firstPass && m_Slices == 0, tStart, now))
+                    return;
                 int catalog = ((IRunSource)m_Catalog).Version;
                 bool facts = m_Trails.Version != m_FactsVersion || catalog != m_FactsCatalog;
-                bool anchorsDue = facts || hourNow / 24 != m_AnchorDay;
+                bool anchorsDue = facts || (m_Owed & HazardRules.Owed.Forest) != 0 || hourNow / 24 != m_AnchorDay;
                 // No main-thread wait for the static search tree's writer. While its job runs, this update is skipped (the facts,
                 // the anchors and the pass go together), at most TreeDeferCap times in a row. Measurement diagnostics keep the old waits
                 // and time them (the clock line).
@@ -329,59 +357,62 @@ namespace SkiResortMod.Systems
                         Expire(now);
                     return;
                 }
-                int deferred = m_TreeDeferred;
+                if (m_ClockPending)
+                    m_ClockDefers += m_TreeDeferred;
                 m_TreeDeferred = 0;
-                double heightsWaitMs = -1.0, factsMs = 0.0, anchorsMs = 0.0;
-                double preMs = SkiFrameCost.Ms(tStart);   // the sweep, the seed, the ready test and the climate read of this update
                 if (facts)
                 {
                     if (measure)
                     {
                         long tw = Stopwatch.GetTimestamp();
                         m_Terrain.GetHeightData(true);   // perf-sync-ok: Measurement diagnostics only, the first pass: the old wait, timed
-                        heightsWaitMs = SkiFrameCost.Ms(tw);
+                        m_HeightsWaitMs = SkiFrameCost.Ms(tw);
                     }
                     long tf = Stopwatch.GetTimestamp();
                     RebuildFacts(catalog);
-                    factsMs = SkiFrameCost.Ms(tf);
+                    m_Owed = HazardRules.Owed.All;
+                    m_FactsMs += SkiFrameCost.Ms(tf);
                 }
+                // Storm holds (SkiHazardSystem.Storm.cs) read the facts and the climate only. So a hold is back at the first facts of a load, not
+                // after the last slice.
+                long tst = Stopwatch.GetTimestamp();
+                StormTick(hourNow, frequency, precip);
+                m_StormMs += SkiFrameCost.Ms(tst);
+                if (facts && StopsHere(firstPass, tStart, now))
+                    return;
                 if (anchorsDue)
                 {
                     m_AnchorDay = hourNow / 24;
                     long ta = Stopwatch.GetTimestamp();
                     RefreshAnchors();   // The forest anchor, at a trail edit and once a game day (SkiHazardSystem.Forest.cs)
-                    anchorsMs = SkiFrameCost.Ms(ta);
+                    HazardRules.Take(ref m_Owed, HazardRules.Owed.Forest);
+                    m_ForestMs += SkiFrameCost.Ms(ta);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
                 }
-                // The [clock] line: written at the end of this update with every step's time, so a wait or a first-call compile shows
-                // where it is
-                bool clock = m_ClockPending && anchorsDue;
-                if (clock)
-                    m_ClockPending = false;
                 long ts = Stopwatch.GetTimestamp();
                 int climate = m_SkiDays.HazardClimateGeneration;
-                bool scales = facts || climate != m_SeenClimate;
+                bool scales = HazardRules.Take(ref m_Owed, HazardRules.Owed.Scales) || climate != m_SeenClimate;
                 if (scales)
                 {
                     m_SeenClimate = climate;
                     RefreshStormScales(precip, ambient, baseH, lapse, freezing);
-                }
-                long tr = Stopwatch.GetTimestamp();
-                if (climate != m_ReplayClimate || (facts && m_ReplayEmpty))
-                {
-                    // a city with no trail at the arm logs its replay on the first facts rebuild that has terrain
-                    bool first = climate != m_ReplayClimate;
-                    m_ReplayClimate = climate;
-                    m_ReplayEmpty = !LogReplay(precip, ambient, baseH, lapse, freezing, frequency, first);
+                    m_ScalesMs += SkiFrameCost.Ms(ts);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
                 }
                 long tc = Stopwatch.GetTimestamp();
                 int recomputes = m_Attraction.RecomputeCount;
                 bool coverage = false;
-                if (facts || catalog != m_SeenCatalog || recomputes != m_SeenRecomputes)
+                if (HazardRules.Take(ref m_Owed, HazardRules.Owed.Coverage) || catalog != m_SeenCatalog || recomputes != m_SeenRecomputes)
                 {
                     m_SeenCatalog = catalog;
                     m_SeenRecomputes = recomputes;
                     coverage = RebuildCoverage();
                     NoteHubFacts();   // A coverage percent can move with no trail changing its cover
+                    m_CoverMs += SkiFrameCost.Ms(tc);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
                 }
                 long tp = Stopwatch.GetTimestamp();
                 bool hourStep = hourNow != m_LastHour || frequency != m_SeenFrequency;
@@ -390,27 +421,43 @@ namespace SkiResortMod.Systems
                     m_LastHour = hourNow;
                     m_SeenFrequency = frequency;
                     Pass(now, precip, ambient, hourNow, baseH, lapse, freezing, frequency);
+                    if (firstPass)
+                        m_FirstPassMs = SkiFrameCost.Ms(tp);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
                 }
                 else if (m_NextExpiry != 0 && !AvalancheRules.FrameAfter(m_NextExpiry, now))
                 {
                     Expire(now);
                 }
-                long tst = Stopwatch.GetTimestamp();
-                StormTick(hourNow, frequency, precip);   // Storm holds (SkiHazardSystem.Storm.cs)
-                DeckTick(now);                           // the snow on hit bridge decks (SkiHazardSystem.Deck.cs)
-                if (clock)
+                long tr = Stopwatch.GetTimestamp();
+                if ((HazardRules.Take(ref m_Owed, HazardRules.Owed.Replay) && m_ReplayEmpty) || climate != m_ReplayClimate)
                 {
-                    long tEnd = Stopwatch.GetTimestamp();
-                    double ms(long a, long b) => (b - a) * 1000.0 / Stopwatch.Frequency;
+                    // After the pass, because it only writes the log: a dangerous trail closes one slice earlier.
+                    // A city with no trail at the arm logs its replay on the first facts rebuild that has terrain.
+                    bool first = climate != m_ReplayClimate;
+                    m_ReplayClimate = climate;
+                    m_ReplayEmpty = !LogReplay(precip, ambient, baseH, lapse, freezing, frequency, first);
+                    m_ReplayMs += SkiFrameCost.Ms(tr);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
+                }
+                DeckTick(now);   // the snow on hit bridge decks (SkiHazardSystem.Deck.cs)
+                // The [clock] line: written when the first pass has ended, with every step's time, so a wait or a first-call compile shows where it is
+                if (m_ClockPending)
+                {
+                    m_ClockPending = false;
+                    m_WorstSliceMs = Math.Max(m_WorstSliceMs, SkiFrameCost.Ms(tStart));
+                    double all = m_PreMs + m_FactsMs + m_ForestMs + m_ScalesMs + m_ReplayMs + m_CoverMs + m_FirstPassMs + m_StormMs;
                     Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow} (game load {s_GameLoads} of this " +
-                                 $"process: a step much faster on a later load paid first-call compilation, not a wait); {ms(tStart, tEnd):F2} ms in " +
-                                 $"all: before the facts {preMs:F2}, facts {factsMs:F2} (heights read without a wait), forest {anchorsMs:F2} (static " +
-                                 "tree " +
-                                 (m_LastTreeReady ? (deferred == 0 ? "ready at the first look" : $"ready after {deferred} skipped update(s) of {Interval} frames")
-                                                  : $"not ready after {deferred} skipped update(s): waited {m_LastTreeWaitMs:F2} ms") + "), " +
-                                 $"storm scales {ms(ts, tr):F2}, replay {ms(tr, tc):F2}, coverage {ms(tc, tp):F2}, pass {ms(tp, tst):F2}, " +
-                                 $"storm {ms(tst, tEnd):F2} ms" +
-                                 (measure ? $"; Measurement diagnostics, the old waits timed: heights {heightsWaitMs:F2} ms, static tree {m_LastTreeWaitMs:F2} ms" : ""));
+                                 $"process: a step much faster on a later load paid first-call compilation, not a wait); {all:F2} ms in " +
+                                 $"all over {m_Slices + 1} update(s), at most {m_WorstSliceMs:F2} ms in one: before the facts {m_PreMs:F2}, facts {m_FactsMs:F2} " +
+                                 $"(heights read without a wait), forest {m_ForestMs:F2} (static tree " +
+                                 (m_LastTreeReady ? (m_ClockDefers == 0 ? "ready at the first look" : $"ready after {m_ClockDefers} skipped update(s) of {Interval} frames")
+                                                  : $"not ready after {m_ClockDefers} skipped update(s): waited {m_LastTreeWaitMs:F2} ms") + "), " +
+                                 $"storm scales {m_ScalesMs:F2}, replay {m_ReplayMs:F2}, coverage {m_CoverMs:F2}, pass {m_FirstPassMs:F2}, " +
+                                 $"storm {m_StormMs:F2} ms" +
+                                 (measure ? $"; Measurement diagnostics, the old waits timed: heights {m_HeightsWaitMs:F2} ms, static tree {m_LastTreeWaitMs:F2} ms" : ""));
                 }
             }
             catch (Exception e)
@@ -912,6 +959,9 @@ namespace SkiResortMod.Systems
             return word;
         }
 
+        /// <summary>DangerWordOf tells the truth: the first pass of this load has run, or no pass comes (hazards off, or an error).</summary>
+        internal static bool DangerKnown => !Live || !Current.m_Armed || Current.m_Passes > 0;
+
         /// <summary>The hub's read of one trail: its reason, the clock minute (0..1439) the closure ends (-1 none or unknown) and the danger
         /// word 0..4 (-1 unknown: a cat track, a 1.0.x area, a trail with no start zone). <paramref name="nowFrame"/> and
         /// <paramref name="nowMinute"/> place the until frame on the clock.</summary>
@@ -922,7 +972,7 @@ namespace SkiResortMod.Systems
             if (!m_SeenOn || m_Disabled || trail == Entity.Null)
                 return HazardReason.None;
             HazardReason reason = m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
-            if (m_Memo.TryGetValue(trail, out TrailMemo m) && m.Terrain > 0f)
+            if (m_Passes > 0 && m_Memo.TryGetValue(trail, out TrailMemo m) && m.Terrain > 0f)   // before the first pass no danger is known
                 dangerLevel = (int)AvalancheRules.LevelOf(m.H);
             if (reason != HazardReason.None && EntityManager.TryGetComponent(trail, out SkiTrailHazard hz))
             {

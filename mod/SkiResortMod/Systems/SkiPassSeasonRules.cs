@@ -132,6 +132,21 @@ namespace SkiResortMod.Systems
         /// gives the same number back.</summary>
         public static int Ticket(int ticket, double worth) => worth == 1.0 ? ticket : (int)math.floor(ticket * worth + 0.5);
 
+        /// <summary>The share of its pass income an area keeps when the worth of a pass goes from <paramref name="now"/> to <paramref name="then"/>.
+        /// An automatic price follows the worth. A price the player set does not, so it finds fewer buyers (SkiPassPlanRules.Demand).
+        /// 1 = all of it, also for a higher worth. NaN = not known.</summary>
+        public static double Kept(bool automatic, int earlyPrice, int passTicket, double now, double then)
+        {
+            if (!(now > 0.0) || !(then >= 0.0))
+                return double.NaN;
+            if (then >= now)
+                return 1.0;
+            if (automatic)
+                return then / now;
+            double before = SkiPassPlanRules.Demand(earlyPrice, Ticket(passTicket, now), 1.0);
+            return before > 0.0 ? math.min(1.0, SkiPassPlanRules.Demand(earlyPrice, Ticket(passTicket, then), 1.0) / before) : double.NaN;
+        }
+
         /// <summary>The pass-year month (0..11) the season opens in.</summary>
         private static int OpeningOf(in SeasonWindow w, int turnMonth) => (SeasonWindowRules.OpenMonth(w) - turnMonth + Months) % Months;
 

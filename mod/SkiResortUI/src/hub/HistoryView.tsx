@@ -2,8 +2,8 @@
  * src/hub/HistoryView.tsx - the History view: guests and money month by month, by ski season for long ranges.
  * The first page is the Today card (TodayCard) while the area has a day to show. Controls are local values (hubState.ts, nothing sent).
  * Everything comes from the history rows. Snow is never one number: the Attraction strip's hover names depth and run coverage.
- * Hover: one index shared by every chart of the view.
- * Panel file (gate R11): subscribes history$ (only this view, so C# builds `history` only while it is shown), resorts$, selectedResort$.
+ * Hover: one index shared by every chart of the view. One season's report is a page of its own (SeasonView); its row stands above the charts.
+ * Panel file (gate R11): subscribes history$ (this view and SeasonView, so C# builds `history` only while one is shown), resorts$, selectedResort$.
  * Engine notes: EngineNotes/HistoryView.tsx.md
  */
 import { useMemo, useState } from "react";
@@ -17,18 +17,18 @@ import type { HistoryArea } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BarChart, HISTORY_COLOR, Legend, LineStrip, plotFor2Labels } from "./HistoryChart";
-import { RevenueChart } from "./RevenueChart";
 import type { ChartBehind, ChartSeries, ChartSlot } from "./HistoryChart";
 import {
   HISTORY_RANGES, compareOf, effectiveRange, labelStep, linePoints, monthOfKey, netChange, niceMax, pctChange,
-  rangeEnabled, seasonIsOneYear, seasonSoFar, setSeasonFirstMonth0, sumAreas, windowOf, yearOfKey, yearOnYear,
+  rangeEnabled, seasonIsOneYear, setSeasonFirstMonth0, sumAreas, windowOf, yearOfKey, yearOnYear,
 } from "./historyRules";
-import type { HistoryBucket, HistoryRange, SeasonSoFar } from "./historyRules";
+import type { HistoryBucket, HistoryRange } from "./historyRules";
 import { historyRange$, historyScope$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
-import { InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
+import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
+import { SeasonLink } from "./SeasonLink";
 import { TodayCard, useTodayPageBreak } from "./TodayCard";
 import styles from "./hub.module.scss";
 
@@ -46,25 +46,24 @@ const RANGE_TIP: Readonly<Record<HistoryRange, LocEntry>> = {
 
 /** Plot heights in rem: each chart, the attraction strip. Both charts are always drawn (there is no Guests /
 *  Finances / Both segment and no check box on the strip). The pager (fit.tsx) puts the money chart on a second page if needed.
-*  The season block (about 290 rem) never fits beside the charts, so the pager gives it page 2 and the charts own page 1.
-*  H_TWO grew from 64 to 110 into that room: page 1 keeps 28 rem slack at text scale 1 (the rem rule: any screen height). */
-const H_TWO = 110, H_STRIP = 26;
+*  The charts own a page: the season row (28 rem) and both charts fit it at text scale 1 (the rem rule: any screen height). */
+const H_TWO = 96, H_STRIP = 26;
 
 function asRange(v: string): HistoryRange {
   return (HISTORY_RANGES as readonly string[]).includes(v) ? (v as HistoryRange) : "months12";
 }
 
-const pad2 = (n: number): string => String(((n % 100) + 100) % 100).padStart(2, "0");
+export const pad2 = (n: number): string => String(((n % 100) + 100) % 100).padStart(2, "0");
 
 /** The bucket's name: "January 2027", "Ski season 2026/27", or "Ski season 2027" where the season starts in January. */
-function bucketTitle(b: HistoryBucket, t: Translate): JSX.Element {
+export function bucketTitle(b: HistoryBucket, t: Translate): JSX.Element {
   if (b.kind === "season" && seasonIsOneYear()) return <LocText entry={HUB_FMT.historySeasonYear} args={{ YEAR: String(b.key) }} />;
   if (b.kind === "season") return <LocText entry={HUB_FMT.historySeason} args={{ FROM: String(b.key), TO: pad2(b.key + 1) }} />;
   return <LocText entry={HUB_FMT.historyMonthYear} args={{ MONTH: monthName(monthOfKey(b.key), t), YEAR: String(yearOfKey(b.key)) }} />;
 }
 
 /** The axis labels: a short month (the year on January when the range spans more than a year). A season gets "25/26" ("2026" from January). */
-function axisLabels(buckets: readonly HistoryBucket[], t: Translate): string[] {
+export function axisLabels(buckets: readonly HistoryBucket[], t: Translate): string[] {
   const n = buckets.length;
   if (n === 0) return [];
   const step = labelStep(n, buckets[0].kind);
@@ -77,7 +76,7 @@ function axisLabels(buckets: readonly HistoryBucket[], t: Translate): string[] {
 }
 
 /** The bucket's state line for its tooltip (null for a whole bucket). */
-function stateLine(b: HistoryBucket, t: Translate): string | null {
+export function stateLine(b: HistoryBucket, t: Translate): string | null {
   if (b.none && !b.current) return t(HUB_LOC.historyGap);
   if (b.current) return t(b.kind === "season" ? HUB_LOC.historyCurrentSeason : HUB_LOC.historyCurrent);
   if (b.partial) return t(b.kind === "season" ? HUB_LOC.historyPartialSeason : HUB_LOC.historyPartial);
@@ -94,7 +93,7 @@ function moneyCell(v: number, samples: NumberSamples, signed = true): JSX.Elemen
 }
 
 /** One segmented control (the Trees tool's idiom): a flat Button per option, the chosen one `buttonOn`. */
-function Segment<K extends string>({ options, value, label, tip, enabled, onSelect }: {
+export function Segment<K extends string>({ options, value, label, tip, enabled, onSelect }: {
   options: readonly K[];
   value: K;
   label: (k: K) => string;
@@ -128,90 +127,12 @@ function Segment<K extends string>({ options, value, label, tip, enabled, onSele
 
 /** A season drawn as its average month is faded only while it runs. The average already makes a partial season comparable,
 *  and its tooltip still says "Partial" and "{N} of 12 months". */
-function slotsOf(buckets: readonly HistoryBucket[]): ChartSlot[] {
+export function slotsOf(buckets: readonly HistoryBucket[]): ChartSlot[] {
   return buckets.map((b) => ({ none: b.none, partial: b.perMonth > 0 ? b.current : b.partial, current: b.current, gap: b.gap }));
 }
 
 const pos = (v: number): number => (v > 0 ? v : 0);
 const round = (v: number): number => Math.round(v);
-
-/** A season's short name, "25/26", or "2025" where the season starts in January. */
-function seasonShort(season: number): string {
-  return seasonIsOneYear() ? String(season) : `${pad2(season)}/${pad2(season + 1)}`;
-}
-
-/** One running-total row: label, the value, the change against last season (a StableWidth cell each, so nothing jitters). */
-function SeasonRow({ label, value, change, tip, wide }: {
-  label: string; value: JSX.Element | string; change: JSX.Element | string; tip: ReactNode; wide: readonly string[];
-}): JSX.Element {
-  return (
-    <Tip tip={tip}>
-      <div className={styles.infoLine}>
-        <div className={styles.infoLabel}>{label}</div>
-        <StableWidth samples={wide} align="end" className={styles.valueCell}>{value}</StableWidth>
-        <div className={styles.histSeasonChange}>{change}</div>
-      </div>
-    </Tip>
-  );
-}
-
-/** "This season so far". Flat rows (no wrapper), so the view pager can move them to a second page at a large text scale. */
-function SeasonBlock({ s, samples, t }: { s: SeasonSoFar; samples: NumberSamples; t: Translate }): JSX.Element {
-  const now = s.now, whole = s.nowWhole, before = s.before;
-  const cmp = !!whole && !!before;
-  const pctCellOf = (a: number, b: number): JSX.Element | string => {
-    if (!cmp) return "–";
-    const p = pctChange(a, b);
-    return <StableWidth samples={samples.percent} align="end">{p === null ? "–" : <SignedNum value={p} unit={Unit.Percentage} />}</StableWidth>;
-  };
-  const beforeOf = (v: number | null, unit: Unit): ReactNode => cmp && v !== null
-    ? <LocText key="b" entry={HUB_FMT.historySeasonBefore} args={{ N: numArg(round(v), unit, unit === Unit.Money) }} /> : null;
-  const headTip = <TipLines lines={[
-    t(HUB_LOC.historySeasonTip),
-    cmp && whole ? <LocText key="c" entry={HUB_FMT.historySeasonCompared} args={{ FROM: monthName(monthOfKey(whole.firstKey), t), TO: monthName(monthOfKey(whole.firstKey + whole.months - 1), t) }} />
-      : t(HUB_LOC.historySeasonNoCompare),
-  ]} />;
-  const tipOf = (label: LocEntry, line: ReactNode): ReactNode => <TipLines lines={[t(label), line as TipLine]} />;
-  const money = (v: number, signed = false): JSX.Element => (signed ? <SignedNum value={round(v)} unit={Unit.Money} /> : <Num value={round(v)} unit={Unit.Money} />);
-  const netDiff = cmp && whole && before ? whole.net - before.net : null;
-  const avgTicket = now.ticketsPaid > 0 ? now.ticketIncome / now.ticketsPaid : -1;
-  const best = s.best;
-  return (
-    <>
-      <InfoLine
-        header
-        className={styles.pagerKeepTail}
-        label={t(HUB_LOC.historySeasonHead)}
-        value={<div className={styles.histVs}><LocText entry={HUB_FMT.historySeasonVs} args={{ SEASON: seasonShort(s.season - 1) }} /></div>}
-        tip={headTip}
-      />
-      <SeasonRow label={t(HUB_LOC.historyGuests)} wide={samples.count} value={<Num value={round(now.guests)} unit={Unit.Integer} />}
-        change={pctCellOf(whole ? whole.guests : 0, before ? before.guests : 0)} tip={tipOf(HUB_LOC.historyGuests, beforeOf(before ? before.guests : null, Unit.Integer))} />
-      <SeasonRow label={t(HUB_LOC.historySkiDays)} wide={samples.count} value={now.skiDays >= 0 ? <Num value={round(now.skiDays)} unit={Unit.Integer} /> : "–"}
-        change={whole && before && whole.skiDays >= 0 && before.skiDays >= 0 ? pctCellOf(whole.skiDays, before.skiDays) : "–"}
-        tip={tipOf(HUB_LOC.historySkiDays, beforeOf(before && before.skiDays >= 0 ? before.skiDays : null, Unit.Integer))} />
-      <SeasonRow label={t(HUB_LOC.historyIncome)} wide={samples.money} value={money(now.income)}
-        change={pctCellOf(whole ? whole.income : 0, before ? before.income : 0)} tip={tipOf(HUB_LOC.historyIncome, beforeOf(before ? before.income : null, Unit.Money))} />
-      <SeasonRow label={t(HUB_LOC.historyCosts)} wide={samples.money} value={money(-now.costs, true)}
-        change={pctCellOf(whole ? whole.costs : 0, before ? before.costs : 0)} tip={tipOf(HUB_LOC.historyCosts, beforeOf(before ? -before.costs : null, Unit.Money))} />
-      <SeasonRow label={t(HUB_LOC.historyNet)} wide={samples.money} value={money(now.net, true)}
-        change={netDiff === null ? "–" : <StableWidth samples={samples.money} align="end"><SignedNum value={round(netDiff)} unit={Unit.Money} /></StableWidth>}
-        tip={tipOf(HUB_LOC.historyNet, beforeOf(before ? before.net : null, Unit.Money))} />
-      <InfoLine
-        label={t(HUB_LOC.historyBestMonth)}
-        value={best ? <LocText entry={HUB_FMT.historyBestValue} args={{ MONTH: monthName(monthOfKey(best.key), t), N: numArg(round(best.guests), Unit.Integer) }} /> : "–"}
-        tip={best ? <LocText entry={HUB_FMT.historyBestTip} args={{ MONTH: monthName(monthOfKey(best.key), t), YEAR: String(yearOfKey(best.key)),
-          N: numArg(round(best.guests), Unit.Integer), NET: numArg(round(best.net), Unit.Money, true) }} /> : undefined}
-      />
-      <InfoLine
-        label={t(HUB_LOC.historyAvgTicket)}
-        value={avgTicket >= 0 ? <Num value={round(avgTicket)} unit={Unit.Money} /> : "–"}
-        tip={<LocText entry={HUB_FMT.historyAvgTicketTip} args={{ N: numArg(round(now.ticketsPaid), Unit.Integer) }} />}
-      />
-      <RevenueChart s={s} t={t} />
-    </>
-  );
-}
 
 export function HistoryView(): JSX.Element {
   const t = useT();
@@ -236,7 +157,6 @@ export function HistoryView(): JSX.Element {
   const buckets = useMemo(() => windowOf(area, range), [area, range]);
   const compare = useMemo(() => compareOf(area, range), [area, range]);
   const yoy = useMemo(() => yearOnYear(area), [area]);
-  const soFar = useMemo(() => seasonSoFar(area), [area]);
   // The attraction is per ski area. Whole city has no strip.
   const attraction = scope === "area";
 
@@ -379,7 +299,7 @@ export function HistoryView(): JSX.Element {
         { key: "t", color: HISTORY_COLOR.tourists, label: t(HUB_LOC.historyTourists) },
         { key: "r", color: HISTORY_COLOR.residents, label: t(HUB_LOC.historyResidents) },
         { key: "s", color: HISTORY_COLOR.skiDays, label: t(HUB_LOC.historySkiDays), line: true },
-        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeasonBar, label: t(HUB_LOC.historyLastSeason) }] : []),
         ...gapLegend,
       ]} />
     </>
@@ -439,7 +359,7 @@ export function HistoryView(): JSX.Element {
         { key: "i", color: HISTORY_COLOR.income, label: t(HUB_LOC.historyIncome) },
         { key: "c", color: HISTORY_COLOR.costs, label: t(HUB_LOC.historyCosts) },
         { key: "n", color: HISTORY_COLOR.net, label: t(HUB_LOC.historyNet), line: true },
-        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeasonBar, label: t(HUB_LOC.historyLastSeason) }] : []),
         ...gapLegend,
       ]} />
     </>
@@ -473,6 +393,9 @@ export function HistoryView(): JSX.Element {
       {todayBreak && <div className={styles.pageBreak} />}
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
+      {/* in summer the row follows the day's events on one page: a line keeps it apart from them */}
+      {!todayBreak && <Divider />}
+      {signRow && <SeasonLink sign={signRow.sign} t={t} />}
       {scopeRow}
       {rangeRow}
       {guestsBlock}
@@ -480,8 +403,6 @@ export function HistoryView(): JSX.Element {
       {moneyBlock}
       {attractionBlock && <PagePart name={t(HUB_LOC.pageHistoryAttraction)} />}
       {attractionBlock}
-      {soFar && <PagePart name={t(HUB_LOC.pageHistorySeason)} />}
-      {soFar && <SeasonBlock s={soFar} samples={samples} t={t} />}
     </>
   );
 }

@@ -90,12 +90,12 @@ function render({ version, rows }) {
   L.push("        };");
   L.push("");
   L.push("        /// <summary>Per struct, the bit set of the Owners that hold it.</summary>");
-  L.push("        public static readonly uint[] OwnerMask =");
+  L.push("        public static readonly ulong[] OwnerMask =");
   L.push("        {");
   for (const r of rows) {
-    let m = 0;
-    for (const o of r.owners) if (owners.includes(o)) m |= 1 << owners.indexOf(o);
-    L.push(`            0x${(m >>> 0).toString(16)}u,   // ${r.name}: ${r.owners.join(", ")}`);
+    let m = 0n;
+    for (const o of r.owners) if (owners.includes(o)) m |= 1n << BigInt(owners.indexOf(o));
+    L.push(`            0x${m.toString(16)}ul,   // ${r.name}: ${r.owners.join(", ")}`);
   }
   L.push("        };");
   L.push("");
@@ -124,10 +124,10 @@ function render({ version, rows }) {
 function main() {
   const check = process.argv.includes("--check");
   const model = readLock(fs.readFileSync(lockPath, "utf8"));
-  // OwnerMask and FallbackMask are uints: at most 32 switch-off owners and 32 fallback owners
+  // OwnerMask is a ulong and FallbackMask a uint: at most 64 switch-off owners and 32 fallback owners
   const all = new Set(model.rows.flatMap((r) => r.owners));
   const fallbacks = [...all].filter((o) => FALLBACK_OWNERS.includes(o)).length;
-  if (all.size - fallbacks > 32) throw new Error("more than 32 switch-off owners: OwnerMask is a uint");
+  if (all.size - fallbacks > 64) throw new Error("more than 64 switch-off owners: OwnerMask is a ulong");
   if (FALLBACK_OWNERS.length > 32) throw new Error("more than 32 fallback owners: FallbackMask is a uint");
   const text = render(model);
   if (check) {

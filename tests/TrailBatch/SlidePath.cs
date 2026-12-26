@@ -163,6 +163,7 @@ namespace TrailBatch
             k.Shape = SlidePathRules.Frame(q, half);
             k.HalfCapM = half / AvalancheSlabRules.DepositFan;
             k.SizeClass = size;
+            GameSides(ref k, h, q, half, 77u);
             ReliefPlan pile = AvalancheLookRules.Pile(k.Shape, k, 77u, 0), curb = AvalancheLookRules.Curb(k.Shape, k, 77u, p => 1e9f);
             float top = AvalancheLookRules.PileTop(k), most = 0f, wide = 0f;
             for (int i = 0; i < pile.Vertices; i++)
@@ -265,6 +266,7 @@ namespace TrailBatch
             k.Shape = SlidePathRules.Frame(q, half);
             k.HalfCapM = half / AvalancheSlabRules.DepositFan;
             k.Seed = 77u;
+            GameSides(ref k, s.Height, q, half, k.Seed);
             k.Over = new[] { s.Shape };
             var frame = new SpineFrame(k.Shape);
             var field = new SlideField(k);

@@ -6,7 +6,7 @@
  * averages leave out the month in progress and GAP months, so a season with missing months is not drawn as a slump.
  */
 import { HISTORY_FLAG } from "../bindings";
-import type { HistoryArea } from "../bindings";
+import type { HistoryArea, SeasonWatchMonth } from "../bindings";
 
 export type HistoryRange = "months12" | "seasonVs" | "bySeason";
 export const HISTORY_RANGES: readonly HistoryRange[] = ["months12", "seasonVs", "bySeason"];
@@ -253,6 +253,14 @@ export function compareOf(area: HistoryArea | null, range: HistoryRange): Histor
   return monthBuckets(area, seasonFirstKey(s), seasonFirstKey(s) + 11);
 }
 
+/** The twelve months of the season before `season`, drawn gray behind it on the season page. null without a month of it. */
+export function compareSeason(area: HistoryArea | null, season: number): HistoryBucket[] | null {
+  if (!area) return null;
+  const first = seasonFirstKey(season - 1);
+  const b = monthBuckets(area, first, first + 11);
+  return b.every((x) => x.none) ? null : b;
+}
+
 /** A line's points: `pick` of each bucket. A point is null where the line has none. That is an empty bucket, the month in progress (so
  *  the line ends at the last whole month), or an unknown value */
 export function linePoints(buckets: readonly HistoryBucket[], pick: (b: HistoryBucket) => number): Array<number | null> {
@@ -330,40 +338,49 @@ export function yearOnYear(area: HistoryArea | null): YearOnYear {
   return { now: now.none ? null : now, before: before && !before.none ? before : null };
 }
 
-/** "This season so far", the running totals of the season in progress and last season at the same point. */
-export interface SeasonSoFar {
+/** One season's totals, and the season before over the same months. The season in progress counts to its newest month. */
+export interface SeasonTotals {
   /** The season key (the year of its first month). */
   season: number;
-  /** This season from its first month to the newest month, the month in progress included (sums). */
+  /** The season from its first month to the newest on record, the month in progress included (sums). */
   now: HistoryBucket;
-  /** This season's whole months (the month in progress left out). null = none yet. */
+  /** The season's whole months (the month in progress left out). null = none yet. */
   nowWhole: HistoryBucket | null;
-  /** Last season over the same calendar months as nowWhole. null = no data for all of them (a partial season does not compare). */
+  /** The season before over the same calendar months as nowWhole. null = no data for all of them (a partial season does not compare). */
   before: HistoryBucket | null;
-  /** The month of this season with the most guests (the month in progress counts). null = none. */
+  /** The month with the most guests (the month in progress counts). null = none. */
   best: HistoryBucket | null;
-  /** This season's buildings and wages apart (the bucket has only their sum). -1 = unknown in every month. */
+  /** The first and the last month with a ski-day trip (its key). -1 = none. */
+  firstTrips: number;
+  lastTrips: number;
+  /** The season's buildings and wages apart (the bucket has only their sum). -1 = unknown in every month. */
   buildings: number;
   wages: number;
 }
 
-export function seasonSoFar(area: HistoryArea | null): SeasonSoFar | null {
+/** The seasons an area has a month of, first and last. null without data. */
+export function seasonsOf(area: HistoryArea | null): { first: number; last: number } | null {
+  return area && lengthOf(area) > 0 ? { first: seasonOf(area.firstMonthKey), last: seasonOf(lastKeyOf(area)) } : null;
+}
+
+export function seasonTotals(area: HistoryArea | null, season: number): SeasonTotals | null {
   const n = lengthOf(area);
   if (!area || n === 0) return null;
-  const last = lastKeyOf(area);
-  const season = seasonOf(last);
   const first = seasonFirstKey(season);
+  const last = Math.min(lastKeyOf(area), first + 11);
+  if (last < first) return null;
   const now = sumRange(area, "season", season, first, last);
   if (now.none) return null;
-  const wholeLast = ((area.flags[n - 1] | 0) & HISTORY_FLAG.Current) ? last - 1 : last;
+  const wholeLast = ((area.flags[last - area.firstMonthKey] | 0) & HISTORY_FLAG.Current) ? last - 1 : last;
   const whole = wholeLast >= first ? sumRange(area, "season", season, first, wholeLast) : null;
   const nowWhole = whole && !whole.none ? whole : null;
   const prev = nowWhole ? sumRange(area, "season", season - 1, first - 12, wholeLast - 12) : null;
   const before = prev && nowWhole && !prev.none && prev.months >= nowWhole.months ? prev : null;
-  let best: HistoryBucket | null = null;
+  let best: HistoryBucket | null = null, firstTrips = -1, lastTrips = -1;
   for (let k = Math.max(first, area.firstMonthKey); k <= last; k++) {
     const m = sumRange(area, "month", k, k, k);
     if (!m.none && (best === null || m.guests > best.guests)) best = m;
+    if (!m.none && m.skiDays > 0) { if (firstTrips < 0) firstTrips = k; lastTrips = k; }
   }
   let buildings = 0, wages = 0, bKnown = 0, wKnown = 0;
   for (let k = Math.max(first, area.firstMonthKey); k <= last; k++) {
@@ -372,7 +389,27 @@ export function seasonSoFar(area: HistoryArea | null): SeasonSoFar | null {
     if (area.buildingsCost[i] >= 0) { buildings += area.buildingsCost[i]; bKnown++; }
     if (area.wagesCost[i] >= 0) { wages += area.wagesCost[i]; wKnown++; }
   }
-  return { season, now, nowWhole, before, best, buildings: bKnown > 0 ? buildings : -1, wages: wKnown > 0 ? wages : -1 };
+  return { season, now, nowWhole, before, best, firstTrips, lastTrips, buildings: bKnown > 0 ? buildings : -1, wages: wKnown > 0 ? wages : -1 };
+}
+
+/** The lift hours of a season (bindings.ts SeasonWatchMonth): the whole percent with no open trail, with a storm hold, without power or
+ *  a complete lift, and the rest. C# leaves out the lifts the player closed. null = none counted. */
+export function liftHours(watch: readonly SeasonWatchMonth[], season: number): { snowPct: number; stormPct: number; offPct: number; openPct: number } | null {
+  const first = seasonFirstKey(season);
+  let day = 0, snow = 0, storm = 0, off = 0;
+  for (const m of watch) if (m.key >= first && m.key < first + 12) { day += m.dayMin; snow += m.snowMin; storm += m.stormMin; off += m.offMin; }
+  if (!(day > 0)) return null;
+  const [snowPct, stormPct, offPct, openPct] = sharesPct([snow, storm, off, Math.max(0, day - snow - storm - off)]);
+  return { snowPct, stormPct, offPct, openPct };
+}
+
+/** The months of a finding (bits 0..11 = January..) in the season's order: one, two, a run without a gap, else (and for all twelve) their number. */
+export function monthSpan(mask: number): { kind: "one" | "two" | "run" | "count"; a: number; b: number; n: number } {
+  const m: number[] = [];
+  for (let i = 0; i < 12; i++) if (mask & (1 << ((seasonFirstMonth0 + i) % 12))) m.push(i);
+  const month = (i: number): number => (seasonFirstMonth0 + i) % 12;
+  const n = m.length, a = n > 0 ? month(m[0]) : -1, b = n > 0 ? month(m[n - 1]) : -1;
+  return { kind: n <= 1 ? "one" : n === 2 ? "two" : n < 12 && m[n - 1] - m[0] === n - 1 ? "run" : "count", a, b, n };
 }
 
 /** Whole percents of each part (largest remainder, so they add up to 100; ties go to the earlier part). Parts below 0 read 0.
@@ -399,11 +436,30 @@ export function netChange(y: YearOnYear): number | null {
   return y.now && y.before ? y.now.net - y.before.net : null;
 }
 
-export function niceMax(v: number): number {
+const NICE = [1, 2, 2.5, 5, 10], NICE_FINE = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
+/** The scale's end for a largest value `v`. `fine` = more steps, so the bars fill more of one large chart (132,000 ends at 150,000, not 200,000). */
+export function niceMax(v: number, fine = false): number {
   if (!(v > 0) || !Number.isFinite(v)) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v - 1e-9) return m * p;
+  for (const m of fine ? NICE_FINE : NICE) if (m * p >= v - 1e-9) return m * p;
   return 10 * p;
+}
+
+export const YEAR_H_MIN = 110, YEAR_H_MAX = 230;
+
+/** The plot height (rem) of the season page's year chart: what the first page has left beside the blocks that fit it with the chart at its
+ *  least height. The findings always count, then the totals, then the skiing. The text heights are the hub's own (a row = its padding + a
+ *  130 % line at `fs`), as Gameface draws them, a little taller than the harness: a wrong one moves a block to the next page and cuts nothing. `room` = the page (viewRoom$). */
+export function yearChartHeight(room: number, fs: number, scope: boolean, findings: number, skiRows: number, links = 0): number {
+  const k = fs + 1.15 * Math.max(0, fs - 1);   // how the hub's text sizes grow with the text scale
+  const row = 12.5 + 18.5 * k;
+  let left = room - (scope ? 38 + 31 * k : 20 + 17 * k) - 36 * k - 10 - links * row - (findings > 0 ? row + findings * (11 + 38 * k) : 0);
+  for (const b of [4 * row, (1 + skiRows) * row]) {
+    if (left - b < YEAR_H_MIN) break;
+    left -= b;
+  }
+  return Math.round(Math.max(YEAR_H_MIN, Math.min(YEAR_H_MAX, left)));
 }
 
 export function bucketAt(x: number, count: number): number {

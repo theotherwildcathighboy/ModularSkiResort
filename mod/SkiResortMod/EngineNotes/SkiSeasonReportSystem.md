@@ -1,0 +1,73 @@
+# SkiSeasonReportSystem and SeasonReportRules: what a season report knows
+
+## What is stored
+
+The history already holds guests, money and snow for each month of a ski area. It does not say why a month was poor. `SkiSeasonMonth` adds that
+part, one row for each month: 36 months on the Welcome Sign and 24 months on the base station of a lift.
+
+- **Lift hours:** frames inside the lift hours while the season dates are open. The night runs count when the area has them.
+- **No open trail:** the part of the lift hours without an open trail. For a lift it counts the trails at its top station, and only while the
+  area has another open trail. A thaw that closes the whole area is not the fault of one lift.
+- **Storm:** the part of the lift hours with a storm hold. The area counts the share of its lifts that the storm holds. A lift the player closed never
+  counts.
+- **Closed or without power:** the part of the lift hours in which the player had closed the lift or it had no power. A storm hold comes before the power.
+  The area counts the share of its lifts. An area without a complete lift counts all of them.
+- **Closed by the player:** that part of it alone. The findings read the whole number. "Lifts open" on the season page leaves these hours out
+  (`SeasonReportRules.InService`): a lift the player closed is no fault. With every lift closed, no hour is left to count.
+- **Area hours without an open trail** (`SeasonReportRules.AreaHours`): the share of the closed lifts is closed, and the rest waits for snow.
+  Example: 3 of 4 lifts are closed and a fifth of the hours has no trail. The page shows 80 % open and 20 % without a trail.
+- **Full billing (lift):** frames billed at the full price, at any hour.
+- **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
+  runs up, so a depot built later does not raise the bill of the last season.
+- **Ski area (lift):** the Welcome Sign the lift belonged to. A lift that changes its area starts a second row in that month. The season page of an area
+  reads only the rows with its sign. The reference is remapped on load, like `SkiMapLift.m_Lift`, and is empty when the sign was gone at the save.
+- **Riders:** everyone who boarded.
+
+A pass runs every 512 frames. It counts the frames since the last pass, two passes at most. A pause counts nothing. A pass with nothing to add
+writes nothing, so a lift that is never billed and never ridden gets no buffer.
+
+## Which season the hub shows
+
+`SeasonReportRules.Shown` names the last season from the month after its closing month until the next one opens. Then it names the season that
+runs. A city without a month of the last season on record shows the running one. The findings are always about the last season that is over.
+
+## Findings
+
+A finding that could be wrong is not shown. The hub gets three at most: savings first, the largest first, then by cost.
+
+**End earlier, open later.** Months at the end or the start of the dates that lost more than a closed month costs. The worth is that loss, at least
+1,000 and 2 % of the costs of the season. All of these must be true:
+
+- "Trails need snow to open" is on. Without it the dates do nothing.
+- The season is on record from its first month to its last, each month whole. Otherwise its pass income is not known.
+- A closed month after the last month is on record. It is the first one without a guest and without lift hours. An older closed month can be from
+  before the resort grew. So the finding comes a month after the season.
+- The month has watched lift hours. No open trail, storms and lifts that stood take less than half of them. So late snow or a resort that is still
+  being built never reads as "open later". This also covers dates the player changed since: a month that was closed then has no lift hours.
+- The month had guests, or nobody rode a lift in it. A month without guests in which lifts carried riders was a month of pass holders.
+
+Pass money is booked in the months of the sale, so it never counts as income of a month. It counts against the finding instead. Fewer months lower the
+worth of a pass (`PassSeason.Worth`), so `PassWorthWith` and `SkiPassSeasonRules.Kept` give the share of the pass income that stays. Of all the new
+dates the one that saves most counts. A later opening also keeps the snow guns: they run in the month before the opening, whichever that is.
+
+**Lift without an open trail.** Nobody rode it in the month, and its trails were closed in 98 % of the lift hours. It was billed in full for at least
+half the month, and it was not closed or without power. At least one of its groomed trails has no snow guns. Otherwise the lever would not help.
+
+**Depot without a line.** Its upkeep in the months without a bus line to a lodge. It goes away once a line serves a lodge. The depot may still supply
+other lines of the city, so the text says only that no line reaches a lodge.
+
+**Lift without power.** `SeasonReportRules.NoPower` gives the hub a list of its own, three lifts at most, the longest first. A lift is on it
+when it had no power in at least half of the lift hours of a month. It is the part of "closed or without power" that the player had not closed. It has no cost and no
+worth, because nothing tells what the lift would have earned.
+
+The lift without an open trail and the depot name a cost, not a saving. Snow guns and a bus line cost money, and the lift or the depot is billed as before. Each needs a cost of
+1,000.
+
+## What is left out, and why
+
+- **Guests for each depot:** guests start at home, not at a depot. The count would always be 0.
+- **Wages as a share of the costs:** true, but no control changes it alone. The cost bar of the season page shows it.
+- **A lift the player closed:** it pays a tenth already, and the player chose it.
+- **"Close the tram in summer":** only a summer tram pays in full without skiers. Its saving cannot be calculated from the tram alone. With the tram closed, the
+  lodges fall from their summer share to a quarter of their winter value (`SkiResortScore.LodgeSeasonOf`). That costs lodge guests, and it lowers
+  the attraction the ski area adds to the city. A tram without a summer lodge holds by itself and pays the tenth.

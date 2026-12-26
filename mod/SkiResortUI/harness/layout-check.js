@@ -198,6 +198,7 @@
       if (o.r - o.l > 1 && o.b - o.t > 1 && s.visibility !== "hidden" && s.opacity !== "0") items.push(o);
     };
     for (const e of qa("*", p)) {
+      if (e.closest(`${cls("mtStage")}, ${cls("mtEdge")}`)) continue;   // the painted mountain lies under the status block's words (T-mountain.14)
       const texts = Array.from(e.childNodes).filter((n) => n.nodeType === 3 && n.nodeValue.trim());
       for (const n of texts) { const range = document.createRange(); range.selectNodeContents(n); add(e, range.getBoundingClientRect(), n.nodeValue.trim(), true); }
       if (texts.length || e.textContent.trim() || (e.tagName !== "BUTTON" && e.children.length) || (e.tagName !== "svg" && e.closest("svg"))) continue;
@@ -215,15 +216,73 @@
     }
     return out;
   }
-  // r31 (DECISIONS 821): the view buttons: the six tiles, then the header's History button (the last header icon button), so a button's index
-  // is the view's index in HUB_VIEWS (History = 6), as the ?view= parameter and the shot lists use it.
+  // The views' ways in: the six tiles, then a stand-in for each view without a tile, so an index is the view's index in HUB_VIEWS (History = 6),
+  // as the ?view= parameter and the shot lists use it.
   function tiles() {
     const r = q(cls("tileRow"));
     const t = r ? qa("button", r) : [];
-    const sw = q(cls("switcher"));
-    const hb = sw ? qa(cls("headerButton"), sw) : [];
-    return t.length && hb.length ? [...t, hb[hb.length - 1]] : t;
+    if (!t.length) return t;
+    // the History view (view 6) has no button of its own: the season page's row opens it, else the status line (viewButton)
+    const hist = seasonReported() || q(cls("statusButton"), panel()) ? HISTORY_VIEW : NO_VIEW;
+    // the season page (view 7) has no button of its own: its row in Finances opens it (viewButton). Only while the shown area has a report.
+    // the attraction's page (view 8) neither: its button is in the Overview's Attraction row. Not linked has no such page.
+    if (t.length !== 6) return [...t, hist];
+    const row = shownRow(), areas = !!row && row.kind === 0;
+    return [...t, hist, ...(areas || seasonReported() ? [seasonReported() ? SEASON_VIEW : NO_VIEW] : []), ...(areas ? [SCORE_VIEW] : [])];
   }
+  const NO_VIEW = { textContent: "", none: true, click() {} };
+  const HISTORY_VIEW = { textContent: "", history: true, click() { throw new Error("view 6 opens through viewButton()"); } };
+  const SCORE_VIEW = { textContent: "", score: true, click() { throw new Error("view 8 opens through viewButton()"); } };
+  const SEASON_VIEW = { textContent: "", season: true, click() { throw new Error("view 7 opens through viewButton()"); } };
+  /** The shown area has a season report with a month in it, so Finances must have the row that opens the season page. */
+  const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+  function shownRow() {
+    const resorts = H().get("resorts") || [], sel = H().get("selectedResort");
+    return resorts.find((r) => r && same(r.sign, sel)) || resorts[0];
+  }
+  function seasonReported() {
+    const row = shownRow();
+    return !!row && row.kind === 0 && (H().get("seasonReport") || []).some((r) => same(r.sign, row.sign) && r.months > 0);
+  }
+  /** The Overview's row "Attraction" (its fold), null while the page has none. */
+  const scoreRow = () => qa(cls("scoreRow"), panel()).find((e) => /^Attraction/.test(e.textContent.trim())) || null;
+  /** The element whose click opens view v. For the season page Finances opens first, and its row is there once React has drawn it. For the
+   *  attraction's page the Overview opens first, then its Attraction row. null = no such row. */
+  async function viewButton(v) {
+    const t = tiles();
+    if (t[v].score) {
+      if (q(cls("backRow"), panel())) return t[0].querySelector("*") && { click() {} };   // the page shows already
+      t[0].click();
+      await settle();
+      const row = scoreRow();
+      if (row && !/foldRowOpen/.test(row.className)) { foldsTouched.add(0); row.click(); await settle(); }
+      return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "How it adds up") || null;
+    }
+    if (!t[v].season && !t[v].history) return t[v];
+    if (t[v].history && !seasonReported()) {
+      t[0].click();   // the status line closes an open History view
+      await settle();
+      return q(cls("statusButton"), panel());
+    }
+    t[5].click();
+    await settle();
+    const season = q(cls("seasonLink"), panel());
+    if (!t[v].history || !season) return season;
+    season.click();
+    await settle();
+    return qa(cls("seasonLink"), panel()).find((e) => e.textContent.trim() === "History") || null;
+  }
+  /** Opens view v. Returns "" or why it does not show: a season page that is not there must fail and never pass as Finances. */
+  async function openView(v) {
+    const b = await viewButton(v);
+    if (b) b.click();
+    await settle();
+    return viewFault(v, b);
+  }
+  const viewFault = (v, button) => tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) ? "" : button ? "How it adds up did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
+    : tiles()[v] && tiles()[v].history ? (button && !q(cls("seasonHead"), panel()) ? "" : "no row opened the History view")
+    : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
+    : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
   /**
    * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
    * text pass skips them; the harness has no shrink, so a cut here is the width the game would have to shrink away (r30: seven tiles cut
@@ -257,9 +316,11 @@
   function chev() { return buildTabs().find((b) => /famButtonOn/.test(b.className)) || null; }
   // A fold header only: the lodge rows (car spaces, lodge seats) wear the fold button's class too, but they are rows, not folds. Open
   // folds put their rows between the headers, so the i-th fold must not count them.
-  function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow/.test(e.className)) : []; }
+  function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow|seasonLink/.test(e.className)) : []; }
   function openFolds() { const p = panel(); return p ? qa(cls("foldRowOpen"), p) : []; }
   async function closeFolds() { for (const f of openFolds()) { f.click(); await settle(); } }
+  // The views whose folds this page has touched: before that a view shows its default folds (hubState FOLD_DEFAULT)
+  const foldsTouched = new Set();
 
   // The player-chosen names of the current scenario (every string "name" field: lifts, runs, areas, problem subjects). A cut line in a
   // class that holds such a name (test-hub-layout.js NAME_LINES) is allowed only when the line holds one of them (round 624).
@@ -272,6 +333,168 @@
     }
     return out;
   }
+  /** While a tool runs the panel is a small card, but every state from before the card is about the full panel: the switch in the build half
+   *  picks it. The panel keeps the choice between scenarios. Only the "Card, " scenarios want the card. */
+  async function cardOf(want) {
+    const b = q(cls("cardSwitch"));
+    if (b && !!q(cls("panelCard")) !== want) { b.click(); await settle(); }
+  }
+  /** The cut texts of the panel as it stands. A line may cut a name the player chose. */
+  function cutNow(name) {
+    const out = { clipped: {} };
+    clippedText(name, out);
+    return Object.values(out.clipped).filter((c) => !c.playerName || c.kind !== "cut").map((c) => `${c.cls}: ${c.text}`);
+  }
+  /** The small card: it fits, it is much lower than the panel, and neither the families nor the dock move when it opens or closes. */
+  async function toolCardPass(opts) {
+    const fails = [], done = [];
+    for (const name of Object.keys(window.SkiScenarios).filter((n) => /^Card, /.test(n))) for (const fs of opts.scales || [1, 1.5]) {
+      setScale(fs);
+      await applyScenario(name);
+      const at = () => [cls("famGrid"), "[data-dock]"].map((s) => { const e = q(s, panel()); return e ? Math.round(e.getBoundingClientRect().top) : null; }).join("/");
+      const shown = () => qa(":scope > div", panel()).reduce((a, e) => a + e.getBoundingClientRect().height, 0);
+      const say = (what) => fails.push(`${name} fs ${fs}: ${what}`);
+      if (!q(cls("panelCard"))) { say("no card"); continue; }
+      const m = measure(), small = shown(), place = at(), cut = cutNow(name);
+      if (m.overPx > 0 && !/planner/.test(name)) say(`over by ${m.overPx} px`);
+      if (cut.length) say("cut text " + JSON.stringify(cut.slice(0, 3)));
+      await cardOf(false);
+      if (q(cls("panelCard"))) say("the switch does not open the panel");
+      if (at() !== place) say(`the dock moves: ${place} -> ${at()}`);
+      const full = shown();
+      if (small >= full * 0.75 && !/planner/.test(name)) say(`the card is ${Math.round(small)} of ${Math.round(full)} px`);
+      await cardOf(true);
+      if (!q(cls("panelCard")) || at() !== place) say("the switch does not close the panel again in its place");
+      done.push(`${name} fs ${fs}: ${Math.round(small)} of ${Math.round(full)} px`);
+    }
+    return { fails, done };
+  }
+  /** Edit of a built trail or of its park: the full panel stays with the trail's own rows, on every page, and there is no switch to the card.
+   *  The next new trail has the card again. */
+  async function editPass(opts) {
+    const fails = [], done = [], name = "Edit, trail and its park, long name";
+    const act = (text, nth) => qa("button", panel()).filter((b) => b.textContent.trim() === text)[nth || 0];
+    for (const fs of opts.scales || [1, 1.5]) for (const what of ["trail", "park"]) {
+      const say = (s) => fails.push(`edit ${what} fs ${fs}: ${s}`);
+      setScale(fs);
+      await applyScenario("Card, trail not started");   // the choice of the player is the card
+      if (!q(cls("panelCard"))) say("no card before");
+      await applyScenario(name);
+      qa(cls("tile"), panel())[1].click(); await settle();
+      const rowNow = () => qa(cls("runRow"), panel()).find((e) => /Kaiserschmarrn/.test(e.textContent));
+      const fly = rowNow() && q('button[class*="runFly"]', rowNow());
+      if (!fly) { say("no trail row"); continue; }
+      fly.click(); await settle();
+      const edit = act("Edit", what === "park" ? 1 : 0);
+      if (!edit) { say("no Edit button"); continue; }
+      edit.click(); await settle();
+      const full = (at) => {
+        if (!H().get("drawRun").active) say(`${at}: the tool is not on`);
+        if (q(cls("panelCard")) || q(cls("toolCard")) || !q(cls("viewSlot"), panel()).getClientRects().length) say(`${at}: the card stands in the place of the panel`);
+        if (q(cls("cardSwitch"))) say(`${at}: a switch to the card`);
+      };
+      full("after Edit");
+      if (!act("Edit")) say("the trail's own rows are gone");
+      const cut = cutNow(name);
+      if (cut.length) say("cut text " + JSON.stringify(cut.slice(0, 3)));
+      qa(cls("tile"), panel())[0].click(); await settle();
+      full("another page");
+      // the tool ends on that page, then a new trail starts
+      const draw = H().get("drawRun");
+      H().set("drawRun", Object.assign({}, draw, { active: false, park: false })); await settle();
+      H().set("drawRun", Object.assign({}, draw, { active: true, park: false })); await settle();
+      if (!q(cls("panelCard"))) say("no card for the next trail");
+      H().set("drawRun", Object.assign({}, draw, { active: false, park: false })); await settle();
+      done.push(`${what} fs ${fs}`);
+    }
+    return { fails, done };
+  }
+  /** The motion: with the option on every page ends in the same place as with it off; the numbers count once from what the hub showed last;
+   *  the slot, the row and the other rows stand still meanwhile; opening and closing make one sound each. */
+  async function motionPass() {
+    const fails = [], done = [], say = (what) => fails.push(what);
+    const places = () => qa("*", panel()).filter((e) => e.offsetParent && !e.closest(cls("mtStage"))).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2).join(","); }).join(" ");
+    const still = async (on, view) => {
+      H().set("hubMotion", on);
+      await applyScenario("Overview, winter day");
+      H().set("hubMotion", on);
+      const tiles = qa(cls("tile"), panel());
+      for (const v of [view, 0, view]) { tiles[v].click(); await settle(); }
+      await wait(260);
+      return places();
+    };
+    for (const [view, name] of [[0, "Overview"], [1, "Trails"], [4, "Guests"]]) {
+      const off = await still(false, view), on = await still(true, view);
+      if (off.length < 1000) say(`${name}: nothing measured`);
+      if (off !== on) say(`${name}: the page ends in another place with the motion on`);
+      done.push(name);
+    }
+    for (const on of [true, false]) {
+      H().set("hubMotion", on);
+      await applyScenario("Overview, winter day");
+      H().set("hubMotion", on);
+      qa(cls("tile"), panel())[0].click();
+      await settle();
+      const row = () => qa(cls("scoreRow"), panel())[0], value = () => q(`${cls("scoreNow")} ${cls("stableValue")}`, row()).textContent, delta = () => { const e = q(cls("scoreDelta"), row()); return e ? e.textContent : ""; };
+      const box = () => qa(`${cls("scoreRow")}, ${cls("scoreNow")}`, panel()).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); }).join(" ");
+      const num = (s) => Number(s.replace(/[^0-9-]/g, "")), before = num(value());
+      const sounds = [], drop = H().onLog((x) => { if (x && x.group === "audio") sounds.push(x.args[0]); });
+      H().set("hubOpen", false);
+      await settle();
+      const live = H().get("resortLive");
+      H().set("resortLive", live.map((l) => Object.assign({}, l, { guestsThisMonth: l.guestsThisMonth + 169 })));
+      await wait(120);
+      H().set("hubOpen", true);
+      const seen = [], boxes = new Set(), t0 = performance.now();
+      let short = "";
+      while (performance.now() - t0 < 900) { await frames(1); if (row()) { seen.push(num(value())); short = short || delta(); if (performance.now() - t0 > 150) boxes.add(box()); } }
+      const tag = `motion ${on ? "on" : "off"}`, kinds = new Set(seen).size;
+      if (seen[seen.length - 1] !== before + 169) say(`${tag}: the count ends at ${seen[seen.length - 1]}, not ${before + 169}`);
+      if (seen.some((v, i) => i > 0 && v < seen[i - 1]) || seen[0] < before) say(`${tag}: the count falls: ${seen.slice(0, 12).join(" ")}`);
+      if (on ? kinds < 8 : kinds !== 1) say(`${tag}: ${kinds} different value(s) shown`);
+      if (num(short) !== 169) say(`${tag}: the difference reads "${short}"`);
+      if (boxes.size !== 1) say(`${tag}: ${boxes.size} different row boxes while it counts`);
+      if (sounds.join(" ") !== "close-panel open-panel") say(`${tag}: sounds ${sounds.join(" ") || "none"}`);
+      await wait(2300);
+      if (delta()) say(`${tag}: the difference stays`);
+      seen.length = 0;
+      qa(cls("tile"), panel())[1].click(); await settle(); qa(cls("tile"), panel())[0].click(); await settle();
+      if (delta() || num(value()) !== before + 169) say(`${tag}: it counts again on the way back to the page`);
+      if (typeof drop === "function") drop();
+      done.push(`${tag}: ${before} to ${before + 169}, ${kinds} value(s), ${short}`);
+    }
+    // The trail being drawn: the sign turns once per rating and ends on the last one, the card keeps its height, one sound per Create
+    for (const on of [true, false]) {
+      const tag = `sign, motion ${on ? "on" : "off"}`, high = () => Math.round(q(cls("toolCard"), panel()).getBoundingClientRect().height);
+      H().set("hubMotion", on);
+      await applyScenario("Card, trail not started");
+      H().set("hubMotion", on);
+      const empty = high(), sounds = [], drop = H().onLog((x) => { if (x && x.group === "audio") sounds.push(x.args[0]); });
+      const S = window.SkiScenarios, facts = (name, o) => H().set("toolFacts", Object.assign({}, S[name].toolFacts, o));
+      const sign = () => q(cls("toolSign"), panel()), mark = () => sign().innerHTML;
+      facts("Card, trail drawn");
+      await wait(400);
+      const black = mark();
+      if (high() !== empty) say(`${tag}: the card grows from ${empty} to ${high()} px`);
+      facts("Card, trail for experts");
+      await wait(30);
+      facts("Card, trail green and long");
+      let turns = 0, was = false;
+      for (const t0 = performance.now(); performance.now() - t0 < 500;) { await frames(1); const out = sign().className.includes("signOut"); if (out && !was) turns++; was = out; }
+      const green = mark();
+      if (turns > (on ? 1 : 0)) say(`${tag}: ${turns} turns for one stroke`);
+      if (green === black || sign().className.includes("signOut")) say(`${tag}: the sign stays on the old rating`);
+      if (sounds.length) say(`${tag}: ${sounds.join(" ")} while drawing`);
+      facts("Card, trail not started", { built: 1 });
+      await wait(200);
+      if (sounds.join(" ") !== "purchase") say(`${tag}: sounds ${sounds.join(" ") || "none"} for one Create`);
+      if (high() !== empty) say(`${tag}: the card does not go back to its height`);
+      if (typeof drop === "function") drop();
+      done.push(`${tag}: ${turns} turn(s), ${empty} px, ${sounds.join(" ")}`);
+    }
+    H().set("hubMotion", false);
+    return { fails, done };
+  }
   /** "name >card": the scenario with the trail map's card that changes the areas open. */
   async function applyScenario(fullName) {
     const name = fullName.replace(/ >card$/, "");
@@ -281,6 +504,7 @@
     sel.value = name; sel.onchange();
     H().set("hubOpen", true);
     await settle();
+    await cardOf(/^Card, /.test(name));
     const pen = q(`${cls("mapBar")} ${cls("mapIconAct")}`);
     if (pen && !!q(cls("mapAreaCard")) !== (name !== fullName)) { pen.click(); await settle(); }   // the panel keeps its state between scenarios
   }
@@ -374,7 +598,9 @@
     const T = async (label, act) => { out.push(await traceAction(label, act, ms)); await settle(); };
     const n = tiles().length, statusBtn = () => q(cls("statusButton"), panel());
     for (let v = 0; v < n; v++) {
-      await T(`view ${v}`, () => tiles()[v].click());
+      if (tiles()[v].none) continue;
+      const vb = await viewButton(v);
+      if (vb) await T(`view ${v}`, () => vb.click());
       if (statusBtn()) { await T(`view ${v}: top row -> Today`, () => statusBtn().click()); await T("Today: top row -> back", () => statusBtn().click()); }
       for (let i = 0; i < Math.min(folds().length, o.folds || 3); i++) {
         await T(`view ${v}: fold ${i} open`, () => folds()[i].click());
@@ -441,10 +667,12 @@
         // Walk the pages until the count holds still; the count read after that must not move while paging.
         await goTo(1);
         for (let pass = 0; pass < 4; pass++) {
+          // Every page of the walk must show the same count: a count that went 3, 4, 3 has left the last page undrawn at this size
           const before = pageOfPager()[1];
-          for (let p = 1; p <= before; p++) await goTo(p);
+          let held = true;
+          for (let p = 1; p <= pageOfPager()[1]; p++) { await goTo(p); held = held && pageOfPager()[1] === before; }
           await goTo(1);
-          if (pageOfPager()[1] === before) break;
+          if (held && pageOfPager()[1] === before) break;
         }
         const n0 = pageOfPager()[1];
         const seq = [];
@@ -529,13 +757,14 @@
       if (!scrolls && (!m || m.overPx > 1 || m.slackRem < MIN_SLACK_REM)) fail(`overflow: view ${view} ${state}`, m);
       if (m && !m.headerFits) fail(`header overflows: view ${view} ${state}`, m);
       // A section heading (an InfoLine header that is not a fold) is never the last drawn row of a page that has a next page: the pager keeps it
-      // with its first row (a total line that ends the view is no heading)
+      // with its first row (a total line that ends the view is no heading, and neither is a row whose next row opens another part: Tram rides today)
       const slot = q(cls("viewSlot"), panel());
       if (slot && !scrolls) {
         const kids = Array.from(slot.children).filter((c) => c.style.display !== "none");
         const last = kids.slice().reverse().find((c) => c.getBoundingClientRect().height > 0);
         const more = last && Array.from(slot.children).slice(Array.from(slot.children).indexOf(last) + 1).some((c) => c.style.display === "none");   // rows on the next page
-        if (last && more && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
+        const own = last && last.nextElementSibling && !/sr-(pagePart|divider)_/.test(String(last.nextElementSibling.className));   // the row under it is its own
+        if (last && more && own && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
           fail(`heading ends the page: "${(last.textContent || "").trim()}" view ${view} ${state}`, m);
       }
       // T166 (post-release round 1): the planner's plan has no scroll box of its own. An inner box scrolled here but not in game (the
@@ -578,12 +807,28 @@
     });
     for (let v = 0; v < nViews; v++) {
       // go to another view first, so the switch is a real one
-      tiles()[(v + 1) % nViews].click();
-      await settle();
-      tiles()[v].click();
+      if (tiles()[v].none) continue;
+      const from = await openView(v === 0 ? 1 : 0);
+      if (from) fail(from);
+      const button = await viewButton(v);
+      if (button) button.click();
       const flash = await switchFrames(v);
       if (flash.length) fail(`a frame after the switch to view ${v} showed rows past the box (T298): ${JSON.stringify(flash.slice(0, 3))}`);
       await settle();
+      const fault = viewFault(v, button);
+      if (fault) { fail(fault); continue; }
+      if (tiles()[v].season) out.seasonPages = (out.seasonPages || 0) + 1;
+      if (!foldsTouched.has(v)) {
+        await allPages(v, "first look (default folds)");
+        // the open Prices fold must leave the month's result on the first page at the hub's normal size
+        if (/Finances/.test(tiles()[v].textContent) && fs === 1 && window.innerWidth === 1920 && window.innerHeight === 1080) {
+          tiles()[v].click();
+          await settle();
+          const net = qa("div", q(cls("viewSlot"), panel())).find((e) => !e.children.length && /^Net so far$/.test(e.textContent.trim()) && e.getClientRects().length);
+          if (pagerNow()[0] === 1 && !net) fail("Net so far is not on the first page with the default folds");
+        }
+        foldsTouched.add(v);
+      }
       await closeFolds();
       await settle();
       const pt = await allPages(v, "default");
@@ -637,10 +882,10 @@
     const NULL_SIGN = { index: 0, version: 0 };
     const shown = H().get("selectedResort") || NULL_SIGN;
     const linked = (H().get("resorts") || []).filter((r) => r && r.kind === 0 && r.sign);
-    const away = shown.index ? NULL_SIGN : (linked.length > 1 ? linked[linked.length - 1].sign : null);
+    const away = (H().get("resorts") || []).length < 2 ? null : shown.index ? NULL_SIGN : (linked.length > 1 ? linked[linked.length - 1].sign : null);
     for (let v = 0; away && v < nViews; v++) {
-      tiles()[v].click();
-      await settle();
+      if (tiles()[v].none) continue;
+      await openView(v);
       const lift = q('button[class*="liftFly"]', panel());
       if (!lift) continue;
       lift.click();
@@ -651,8 +896,8 @@
       if (q(cls("riderMore"), panel())) fail(`lift pick survived the area round trip: view ${v}`);
       break;
     }
-    // Overlays (on the Attraction view): the ski-area list and the +N popover.
-    tiles()[0].click(); await settle();
+    // Overlays (on the attraction's page: the Overview has a list in the place of the band): the ski-area list and the +N popover.
+    await openView(tiles()[8] ? 8 : 0);
     // r31: each click finds its button again. The Not linked name button is a new element once the list is open (its Tip drops the
     // hint), so a click on the old one was lost: the list stayed open and leaked into every later scenario (it toggled each pass).
     // An overlay still open after its second click fails here, where it happens.
@@ -815,7 +1060,7 @@
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
     const hoverAll = async (state) => {
       for (const bad of unitSplits(panel(), re)) fail(`number split from its unit in the panel (${state}): "${bad}"`);
-      const targets = [...qa(cls("infoLine"), panel()), ...tiles()];
+      const targets = [...qa(`${cls("infoLine")}, ${cls("scoreRow")}, ${cls("lookMain")}`, panel()), ...tiles().filter((e) => e instanceof Element)];
       for (const el of targets) {
         el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await frames(3);
@@ -842,20 +1087,23 @@
         await frames(1);
       }
     };
-    const t0 = tiles()[0];
-    if (t0) { t0.click(); await settle(); }
-    await closeFolds();
-    await hoverAll("view 0, folds closed");
-    const nFolds = folds().length;
-    for (let i = 0; i < nFolds; i++) {
+    for (const v of [0, 8]) {
+      if (!tiles()[v]) continue;
+      const fault = await openView(v);
+      if (fault) { fail(fault); continue; }
       await closeFolds();
-      const f = folds()[i];
-      if (!f) continue;
-      f.click();
-      await settle();
-      await hoverAll(`view 0, fold ${i}`);
+      await hoverAll(`view ${v}, folds closed`);
+      const nFolds = folds().length;
+      for (let i = 0; i < nFolds; i++) {
+        await closeFolds();
+        const f = folds()[i];
+        if (!f) continue;
+        f.click();
+        await settle();
+        await hoverAll(`view ${v}, fold ${i}`);
+      }
+      await closeFolds();
     }
-    await closeFolds();
   }
 
   /** The page now and the page count, from the pager text ("N / M"), else [1, 1]. */
@@ -882,7 +1130,7 @@
 
   /**
    * T284 price edges (owner harness pass, 2026-11-21: "page jumps around a lot, and the slider acts weird and disappears if I jump to
-   * 0"). The Finances view with the Income fold open, on every page that shows a price control, with this season's plan locked and
+   * 0"). The Finances view with the Prices and Season pass folds open, on every page that shows a price control, with this season's plan locked and
    * not locked. On each page the pass uses the controls the player sees there, as the player does: each slider dragged to its
    * minimum, its maximum and back, every month chip clicked (one that is on too), both "Use the default" buttons. After each edit:
    *   - the view shows the same page with the same first row (the pager never moves the view under an edit),
@@ -1343,10 +1591,12 @@
     tiles()[money].click();
     await settle();
     await closeFolds();
-    const income = folds().find((f) => /Income/.test(f.textContent));
-    if (!income) { fail("no Income fold"); return; }
-    income.click();
-    await settle();
+    for (const re of [/^Prices/, /^Season pass/]) {
+      const f = folds().find((e) => re.test(e.textContent.trim()));
+      if (!f) { fail(`no fold ${re}`); return; }
+      f.click();
+      await settle();
+    }
     const sign = H().get("selectedResort");
     const setLive = (patch) => H().set("resortLive", (H().get("resortLive") || []).map((l) => (l.sign && sign && l.sign.index === sign.index ? Object.assign({}, l, patch) : l)));
     const api = window["cs2/api"];
@@ -1395,7 +1645,7 @@
       const s = slot();
       const sl = qa(cls("sliderHit"), s).map((h) => h.parentElement).filter((e) => shownRow(e));
       const chips = qa(cls("monthChip"), s).filter((e) => shownRow(e));
-      const defs = qa("button", s).filter((b) => b.closest(cls("priceDefaultRow")) && shownRow(b));
+      const defs = qa(cls("priceDefault"), s).filter((b) => shownRow(b));
       return { sl, chips, defs };
     };
     for (const locked of [true, false]) {
@@ -1449,8 +1699,76 @@
     await closeFolds();
   }
 
+  /** The cards beside the game's selected-info panel (src/hub/SideCard.tsx), with the longest words each one has. */
+  const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known", "Ash Flat, bus card",
+    "Ash Flat, staff card", "Ash Flat, snow report card", "Ash Flat, merge card every tier", "Ash Flat, merge card too far"];
+  /** The game's panel: alone, with a scroll bar, behind the family list, behind the stops of a transit line, and as tall as it gets. */
+  const CARD_PANELS = [["alone", { side: "" }], ["scroll bar", { side: "", scroll: true }], ["family list", { side: "household" }], ["family list, scroll bar", { side: "household", scroll: true }],
+    ["line stops", { side: "line" }], ["family list, tall panel", { side: "household", rows: 20 }]];
+
+  /** The game shows no list beside a Welcome Sign: nobody lives there and no line stops there. */
+  const cardPanels = (name) => (/snow report/.test(name) ? CARD_PANELS.filter(([, v]) => !v.side) : CARD_PANELS);
+
+  /**
+   * No card may cover the game's panel, the list beside it or the hub, and none may cut its own words (a name the player chose may be cut).
+   * Then the list goes and comes back with the same person selected, and the card must follow. opts.fault: the card stays at the stylesheet's
+   * place, and the pass must fail.
+   */
+  async function cardPass(opts) {
+    const out = { cases: 0, places: [], fails: [] };
+    gameRem();
+    const names = new Set(opts.playerNames || []);
+    const side = document.getElementById("side");
+    side.style.display = "none"; document.getElementById("stage").style.left = "0px";
+    const fault = document.createElement("style");
+    if (opts.fault) { fault.textContent = cls("busCard") + " { left: calc(18rem + 400rem * (0.33333 + var(--fontScale) / 1.5)) !important; top: 60rem !important; }"; document.head.appendChild(fault); }
+    for (const name of CARD_SCENARIOS) for (const fs of opts.scales) {
+      await applyScenario(name);
+      setScale(fs);
+      const check = (what) => {
+        const u = rem(), fail = (m) => out.fails.push({ scenario: name + ", " + what, fs, what: "side card: " + m });
+        out.cases++;
+        const card = qa(cls("busCard")).find((e) => e.getBoundingClientRect().width > 0);
+        if (!card || getComputedStyle(card).visibility !== "visible") { fail("no card drawn"); return; }
+        const c = card.getBoundingClientRect(), game = q(".selected-info-panel_gG8").getBoundingClientRect();
+        const over = (r) => Math.min(c.right, r.right) - Math.max(c.left, r.left) > 0.5 && Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top) > 0.5;
+        for (const p of qa("#h-selected .panel_YqS")) if (over(p.getBoundingClientRect())) fail(`covers the game's ${p.className.split(" ")[1]}`);
+        const hub = panel();
+        for (const part of hub ? qa(":scope > div", hub) : []) if (over(part.getBoundingClientRect())) { fail("lies under the hub"); break; }   // the small panel leaves the top free
+        const right = Math.abs(c.left - game.right - 6 * u) < 1, under = Math.abs(c.top - game.bottom - 6 * u) < 1 && Math.abs(c.left - game.left) < 1;
+        if (!right && !under) fail(`stands neither beside nor under the panel (left ${c.left}, top ${c.top}; panel right ${game.right}, bottom ${game.bottom})`);
+        if (c.right > window.innerWidth || c.bottom > window.innerHeight) fail("runs off the screen");
+        for (const e of qa("*", card)) {
+          const text = (e.textContent || "").trim(), klass = (String(e.className).match(/sr-([A-Za-z0-9]+)_/) || [])[1];
+          if (!text || e.children.length > 0 || names.has(klass)) continue;
+          const slack = klass === "pickerLabel" ? 0.1 * e.clientWidth : 1;   // the game shrinks a tier's name to its box (coh-font-fit-mode)
+          if (getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + slack) fail(`cuts "${text}" (+${e.scrollWidth - e.clientWidth} px)`);
+          const r = document.createRange(); r.selectNodeContents(e);
+          if (r.getBoundingClientRect().right > c.right + 0.5) fail(`"${text}" runs out of the box`);
+        }
+        out.places.push(`${name.replace("Ash Flat, ", "")}, ${what}, fs ${fs}: ${right ? "beside" : under ? "under" : "?"}, ${Math.round(c.width / u)} rem`);
+      };
+      for (const [what, v] of cardPanels(name)) {
+        H().set("selectedPanel", v);
+        await settle(); await frames(8); await settle();
+        check(what);
+      }
+      if (cardPanels(name) !== CARD_PANELS) { H().set("selectedPanel", null); continue; }
+      H().set("selectedPanel", { side: "household" });
+      await settle(); await frames(8); await settle();
+      const list = q("#h-selected .sidebar_fgt"), row = list.parentElement;
+      list.remove(); await settle(); check("the list goes");
+      row.insertBefore(list, row.firstChild); await settle(); check("the list comes back");
+      H().set("selectedPanel", null);
+    }
+    fault.remove();
+    setScale(1);
+    side.style.display = ""; document.getElementById("stage").style.left = "";
+    return out;
+  }
+
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**
@@ -1517,11 +1835,15 @@
     setScale(Number(p.get("fs") || 1));
     await settle();
     if (p.get("hub") === "0") { H().set("hubOpen", false); await settle(); }   // a card without the hub
-    if (p.get("view")) { tiles()[Number(p.get("view"))].click(); await settle(); }
+    if (p.get("view")) {
+      const want = Number(p.get("view")), v = want === 8 && !tiles()[8] ? 0 : want;   // Not linked: its Overview is the old first page
+      const why = tiles()[v] && !tiles()[v].none ? await openView(v) : "this scenario has no such view";
+      if (why) throw new Error(`view ${v}: ${why}`);
+    }
     if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }
     // 1.1 hub life: open folds by their text (foldText, a regex; every match), or every fold of the view (allFolds), and the Today card.
-    if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent))) { f.click(); await settle(); } }
+    if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent) && !/foldRowOpen/.test(x.className))) { f.click(); await settle(); } }
     if (p.get("allFolds")) { const n = folds().length; for (let i = 0; i < n; i++) { const f = folds()[i]; if (f && !/foldRowOpen/.test(f.className)) { f.click(); await settle(); } } }
     if (p.get("today")) { const b = q(cls("statusButton"), panel()); if (b) { b.click(); await settle(); } }
     if (p.get("page")) { for (let i = 1; i < Number(p.get("page")); i++) { const b = pagerButton("next"); if (b) { b.click(); await settle(); } } }
@@ -1530,6 +1852,13 @@
     if (p.get("mapEdit")) {   // the trail map's area card (the pen); 2 = also the areas of its first lift
       const b = q(cls("mapIconAct")); if (b) { b.click(); await settle(); }
       if (Number(p.get("mapEdit")) > 1) { const l = q(`${cls("mapAreaList")} ${cls("mapAreaPick")}`); if (l) { l.click(); await settle(); } }
+    }
+    if (p.get("selPanel")) { H().set("selectedPanel", { alone: { side: "" }, tall: { side: "household", rows: 20 } }[p.get("selPanel")] || { side: p.get("selPanel") }); await settle(); await frames(8); await settle(); }
+    if (p.get("back")) {   // the player closed the hub and comes back: the numbers rose meanwhile (seenRules.ts)
+      H().set("hubOpen", false); await settle();
+      const up = { guestsThisMonth: 169, netMonth: 12650, attraction: 2, incomeMonth: 8400, costsMonth: 2100 };
+      H().set("resortLive", H().get("resortLive").map((l) => { const o = Object.assign({}, l); for (const k in up) if (o[k] >= 0) o[k] += up[k]; return o; }));
+      H().set("hubOpen", true); await settle(); await wait(700);
     }
     if (p.get("free")) {   // debug aid, never in the check: let the panel grow to show what the Scrollable hid
       const pn = panel(); pn.style.maxHeight = "none"; pn.style.height = "auto";
@@ -1560,5 +1889,5 @@
     }
   }
 
-  window.SkiLayout = { run, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
+  window.SkiLayout = { run, cardPass, toolCardPass, editPass, motionPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();

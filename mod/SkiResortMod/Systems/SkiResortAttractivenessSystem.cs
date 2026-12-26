@@ -491,6 +491,7 @@ namespace SkiResortMod.Systems
         private bool m_SupplyRawKnown;
         private int m_SupplyWalks;   // this load (DUMP)
         private readonly List<LiftServedRule.Lift> m_ServeLifts = new List<LiftServedRule.Lift>(8);
+        private readonly List<bool> m_ServeClosed = new List<bool>(8);   // parallel to m_ServeLifts: a park lift the player closed
         private readonly List<LiftServedRule.Chord> m_Chords = new List<LiftServedRule.Chord>(64);
         private readonly List<int> m_ServingLift = new List<int>(32);
         private readonly List<float> m_ServingDistance = new List<float>(32);
@@ -874,7 +875,7 @@ namespace SkiResortMod.Systems
                     bool open = i < slot.ActiveInfo.Count;
                     LodgeInfo info = open ? slot.ActiveInfo[i] : slot.InactiveInfo[i - slot.ActiveInfo.Count];
                     if (m_TopXz.TryGetValue(info.Lodge, out float2 xz) && EntityManager.Exists(info.Lodge) &&
-                        SkiLiftSpreadRules.TakesArrivals(info.HasRoad, info.Merged, EntityManager.HasComponent<Destroyed>(info.Lodge), Slopeside(info.Lodge, s, slot), open,
+                        SkiLiftSpreadRules.TakesArrivals(info.HasRoad, info.Merged, EntityManager.HasComponent<Destroyed>(info.Lodge), Slopeside(info.Lodge, slot), open,
                                                          !open && offSeason != null && offSeason.IsClosedByResort(info.Lodge)))
                         into.Add(xz);
                 }
@@ -1470,10 +1471,15 @@ namespace SkiResortMod.Systems
             // 3. The served rule, once for every member run against every lift of the city.
             bool censusArmed = m_Census.IsArmed;
             m_ServeLifts.Clear();
+            m_ServeClosed.Clear();
             m_Chords.Clear();
             if (censusArmed)
             {
                 m_Census.CopyServeLifts(m_ServeLifts, m_Chords);
+                m_LiftCharge.MarkClosedForDay(m_ServeLifts);   // a lift the player keeps closed serves nothing, in both passes below
+                for (int i = 0; i < m_ServeLifts.Count; i++)
+                    m_ServeClosed.Add(m_ServeLifts[i].ParkLift && (PlayerClosed(LiftCensusSystem.Ent(m_ServeLifts[i].Base)) ||
+                                                                    PlayerClosed(LiftCensusSystem.Ent(m_ServeLifts[i].Top))));
                 // THE served rule with downhill run links (a run skiers get onto downhill from a served run is served). Links are
                 // rebuilt only when an outline or height array, a slot or the run set changed (RunLinks.Build keeps its graph
                 // otherwise). So the pair pass does not run on every soft recompute. The lift part (Assign) is the same cost as before.
@@ -1514,6 +1520,9 @@ namespace SkiResortMod.Systems
                 AreaSlot slot = next.Slots[rr.Slot];
                 SkiResortScore.RunInput input = slot.Runs[rr.Index];
                 input.Served = !censusArmed || m_ServedRoot[i] >= 0;  // directly served OR reached downhill from a served run
+                input.ParkLift = input.ParkLiftBuilt = false;
+                if (censusArmed && input.ParkSize > 0)
+                    input.ParkLift = LiftServedRule.ParkLiftReaches(m_RunTops[i], m_ServeLifts, m_Chords, m_ServeClosed, out input.ParkLiftBuilt);
                 if (censusArmed && m_ServedVia[i] >= 0)
                 {
                     RunRef via = m_RunRefs[m_ServedVia[i]];   // same slot by construction (links never cross areas)
@@ -2858,9 +2867,11 @@ namespace SkiResortMod.Systems
                 bool seasonHeld = complete && m_LiftCharge.IsLiftClosed(baseStation, topStation);
                 // the player's Close at either station: no sightseer rides it (summer mode: no value, no sightseeing season)
                 bool playerClosed = complete && (PlayerClosed(baseStation) || PlayerClosed(topStation));
+                bool closedForDay = complete && m_LiftCharge.IsClosedForDay(baseStation, topStation);   // no value in any season
                 slot.Lifts.Add(new SkiResortScore.LiftInput
                 {
                     Complete = complete, Powered = powered, TypeIndex = row.Type, SeasonHeld = seasonHeld, PlayerClosed = playerClosed,
+                    ClosedForDay = closedForDay,
                 });
                 slot.LiftServe.Add(aligned && m_ServeLifts[k].Id == row.Id && m_ServeLifts[k].Top == row.Top ? k : -1);
                 Entity id = LiftCensusSystem.Ent(row.Id);
@@ -2872,7 +2883,7 @@ namespace SkiResortMod.Systems
                     Sign = sign,
                     Complete = complete,
                     Powered = power != LiftPower.NoPower,
-                    Counted = complete && powered,
+                    Counted = complete && powered && !closedForDay,
                 };
                 next.LiftCount++;
             }
@@ -2916,7 +2927,7 @@ namespace SkiResortMod.Systems
                 };
                 slot.Result = SkiResortScore.Compute(input, slot.Runs, slot.Lifts, slot.Parts);
                 slot.PresaleResult = ComputePresale(slot, settings);
-                slot.PresaleTolerance = PresaleToleranceOf(slot, s);
+                slot.PresaleTolerance = PresaleToleranceOf(slot);
 
                 // The first write of this load waits for ratings and snow, at most 1,024 ticks.
                 bool firstWrite = false, expired = false;
@@ -2936,7 +2947,7 @@ namespace SkiResortMod.Systems
 
                 // One active lodge carries the area's attraction, the others 0 (SkiWorthRules.CarriesBefore) — or, while held, each keeps the
                 // value saved in the city.
-                slot.DrawLodge = DrawLodgeOf(slot, s);
+                slot.DrawLodge = DrawLodgeOf(slot);
                 for (int i = 0; i < slot.Active.Count; i++)
                 {
                     Entity lodge = slot.Active[i];
@@ -2988,7 +2999,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The active lodge that carries the area's attraction (SkiWorthRules.CarriesBefore). Entity.Null without an active lodge.</summary>
-        private Entity DrawLodgeOf(AreaSlot slot, int slotIndex)
+        private Entity DrawLodgeOf(AreaSlot slot)
         {
             Entity best = Entity.Null;
             SkiWorthRules.Carrier bestAs = default;
@@ -3001,7 +3012,7 @@ namespace SkiResortMod.Systems
                     // The ski days' test of a target (CheckLodge): a lodge that takes arrivals by road, near the runs. A merged building takes
                     // visitors of the game by its own road, whatever its tier's road rule says.
                     Reachable = info.HasRoad && (info.Merged || def == null || !LodgeSupplyRule.NoRoadNeeded(def.RoadRule, info.HasRoad, info.Supplied)) &&
-                                Slopeside(info.Lodge, slotIndex, slot),
+                                Slopeside(info.Lodge, slot),
                     Merged = info.Merged,
                     Capacity = def != null ? def.Capacity : 0,
                     Index = info.Lodge.Index,
@@ -3063,14 +3074,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The best price tolerance of the area's lodges near its runs, open or closed: the ski days' tolerance with every lodge open.
         /// The pass is judged with it (SkiWorthRules.PassTicket), so a lodge closed for the summer moves no pass demand.</summary>
-        private int PresaleToleranceOf(AreaSlot slot, int slotIndex)
+        private int PresaleToleranceOf(AreaSlot slot)
         {
             int best = 0;
             for (int k = 0; k < slot.ActiveInfo.Count + slot.InactiveInfo.Count; k++)
             {
                 LodgeInfo info = k < slot.ActiveInfo.Count ? slot.ActiveInfo[k] : slot.InactiveInfo[k - slot.ActiveInfo.Count];
                 LodgeDef def = info.LodgeIndex >= 0 && info.LodgeIndex < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[info.LodgeIndex] : null;
-                if (def != null && def.PriceTolerance > best && Slopeside(info.Lodge, slotIndex, slot))
+                if (def != null && def.PriceTolerance > best && Slopeside(info.Lodge, slot))
                     best = def.PriceTolerance;
             }
             return best;
@@ -3203,6 +3214,7 @@ namespace SkiResortMod.Systems
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsOpenSection));
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsUnpowered));
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsCounted));
+            structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsClosedForDay));
             structKey = SkiRunRatingRules.Mix(structKey, (uint)r.Flags);
             // The ladder's best tier, the school and the patrolled runs.
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LodgeBestIndex));
@@ -3249,6 +3261,8 @@ namespace SkiResortMod.Systems
             string liftsText = r.LiftsValue == SkiResortScore.LiftValue * r.LiftsCounted
                 ? Invariant($"lifts {r.LiftsCounted} × 6 × {r.LiftShare:0.##}")
                 : Invariant($"lifts {r.LiftsCounted} = {r.LiftsValue:0.##} pts × {r.LiftShare:0.##}");
+            if (r.LiftsClosedForDay > 0)
+                liftsText += Invariant($" ({r.LiftsClosedForDay} closed by the player for a day: 0)");
             string extras = (r.SchoolActive ? (r.SchoolRunCounted ? "; school on (+" + r.SchoolValue.ToString("0.##", CultureInfo.InvariantCulture) + ")"
                                                               : "; school on (no counted green run or cat track: +0)") : "") +
                             (r.RunsPatrolled > 0 ? Invariant($"; patrolled {r.RunsPatrolled}") : "");
@@ -3425,7 +3439,7 @@ namespace SkiResortMod.Systems
             SkiResortScore.RunInput x = a.Input, y = b.Input;
             return a.Run == b.Run && a.Sign == b.Sign && a.Part.Equals(b.Part) &&
                    x.Kind == y.Kind && x.State == y.State && x.Band == y.Band && x.Served == y.Served &&
-                   x.Patrolled == y.Patrolled && x.ParkSize == y.ParkSize &&
+                   x.Patrolled == y.Patrolled && x.ParkSize == y.ParkSize && x.ParkLift == y.ParkLift && x.ParkLiftBuilt == y.ParkLiftBuilt &&
                    x.OpenEstimated == y.OpenEstimated && Bits(x.AreaM2) == Bits(y.AreaM2) &&
                    Bits(x.OpenFactor) == Bits(y.OpenFactor) && Bits(x.TopM) == Bits(y.TopM) && Bits(x.BottomM) == Bits(y.BottomM);
         }

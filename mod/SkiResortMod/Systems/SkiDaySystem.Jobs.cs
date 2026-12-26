@@ -279,6 +279,7 @@ namespace SkiResortMod.Systems
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
             public double HolderShare;  // the part of the pass holders who want to ski today (SkiPassDayRules.Share), before the room
             public double HolderPeople; // the people in households whose pass is good here, -1 = not counted yet
+            public int HoldersSent;     // of them, those who set out on a plan today, since a load
         }
 
         /// <summary>One active lodge of the snapshot (the sign itself excluded). Lodges of one area are contiguous.
@@ -2313,8 +2314,8 @@ namespace SkiResortMod.Systems
                         continue;
                     if ((who == SkiDayRules.GuestKind.Resident ? Knobs.LocalsPct : Knobs.TouristsPct) <= 0)
                         continue;   // a knob at 0 turns its kind off
-                    if (planned && !PlansAt(a, planRoll, held))
-                        continue;   // the plan is for the area of the pass
+                    if (planned && (!PlansAt(a, planRoll, held) || !HolderRoom(a)))
+                        continue;   // the plan is for the area of the pass, in the holders' part of its room
                     if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= co.ClosingFrame)
                     {
                         leaving = true;   // a Tourism Overhaul stay that ends before closing

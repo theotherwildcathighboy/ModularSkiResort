@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Colossal.Collections;
 using Colossal.Entities;
 using Colossal.Mathematics;
 using Colossal.Serialization.Entities;
@@ -84,7 +85,7 @@ namespace SkiResortMod.Systems
         internal LiftTypeDef PresetType => m_Preset;
         /// <summary>The notice line of the tooltip (a LocaleEN SkiResort.LiftTool.* key), else null. A refusal shows for NoticeSeconds and
         /// wins while live. Under it, the STANDING notices show for as long as the plan has the condition. The notices are: the line runs
-        /// along another lift, a crossing that cannot be built (CROSS_*), a station faces away, the line crosses another lift (CROSSES_OVER
+        /// along another lift, a crossing that cannot be built (CROSS_*), ground a T-bar cannot use (TBAR_*), a station faces away, the line crosses another lift (CROSSES_OVER
         /// / CROSSES_UNDER / CROSSES, LiftLineInput.CrossKey), SUNK / SUNK_END (a station end, or a ground end's coming station, sinks the
         /// carriers), and BEND. BEND means the line turns the rope by more than LiftAlignMath.BendWarnDeg where it joins a built line at a
         /// loose end. It is a warning, never a refusal. Then comes the open-ground end hint (the second end is open ground).</summary>
@@ -92,6 +93,7 @@ namespace SkiResortMod.Systems
             m_Notice.HasValue && UnityEngine.Time.unscaledTime - m_NoticeTime < NoticeSeconds ? m_Notice
             : m_AlongStanding ? T("ALONG")
             : m_CrossRefused ? CrossNotice()
+            : m_TBarRefusal != TBarRefusal.None ? TBarNotice()
             : m_BackwardStanding ? T("BACKWARD")
             : m_CrossKey != null ? CrossNotice()
             : m_SunkStanding != null ? T(m_SunkStanding)
@@ -149,6 +151,9 @@ namespace SkiResortMod.Systems
         private Entity m_LinePrefab;
         private LineEnd m_Base, m_Top;
         private readonly List<LooseEnd> m_LooseEnds = new List<LooseEnd>();
+        private readonly List<Entity> m_StubNodes = new List<Entity>(4);            // TryStubNode scratch, and what the pick needs of each
+        private readonly List<StationJoinRules.StubNodeAt> m_StubNodesAt = new List<StationJoinRules.StubNodeAt>(4);
+        private readonly List<StationJoinRules.EndEdge<Entity>> m_AtEnd = new List<StationJoinRules.EndEdge<Entity>>(4);   // AddLoose scratch
         private readonly List<Entity> m_NodeEdges = new List<Entity>(4);            // LineEdgesOf scratch
         private readonly List<LiftTypeDef> m_NodeEdgeTypes = new List<LiftTypeDef>(4);
         private int m_LooseFrame = int.MinValue / 2;
@@ -173,8 +178,14 @@ namespace SkiResortMod.Systems
         private bool m_CrossRefused;       // a crossing with another type cannot be built: Build is refused
         private float m_CrossNeedM;        // the separation that crossing needs (CROSS_CLEARANCE's {M})
         private readonly List<LiftPlanCrossing> m_Crossings = new List<LiftPlanCrossing>();
+        private readonly List<Entity> m_NearEdges = new List<Entity>();     // CollectNear, per plan
+        private readonly List<Entity> m_LooseOwners = new List<Entity>();   // RefreshLooseEnds scratch
+        private Game.Net.SearchSystem m_NetSearch;
         // Road keep-outs: CollectKeepouts fills them before each plan. WarnKeepouts logs a tower the planner still put there.
         private readonly List<float2> m_Keepouts = new List<float2>();
+        private bool m_RoadOnTrack;            // T-bar only: a road, track or path lies on the riders' track (CollectKeepouts, per plan)
+        private TBarRefusal m_TBarRefusal;     // the ground or the planned rope does not suit a T-bar: Build is refused (WarnTBar, per plan)
+        private WaterSystem m_Water;
         private readonly HashSet<string> m_CompositionChecked = new HashSet<string>();
         private bool m_AlongStanding;   // the current line runs along another lift: Build is refused (WarnAlong sets it per plan, Reset clears it)
         private float m_BendStandingDeg;   // the plan bend over the warning angle at a loose-end joint, else 0 (WarnBend per plan, Reset clears it)
@@ -192,8 +203,10 @@ namespace SkiResortMod.Systems
             base.OnCreate();   // ToolBaseSystem.cs:292-316: registers the tool and its proxies
             m_Barrier = World.GetOrCreateSystemManaged<ToolOutputBarrier>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_DefinitionQuery = GetDefinitionQuery();   // All CreationDefinition, None Updated (ToolBaseSystem.cs:689-692)
             m_TempEdgeQuery = GetEntityQuery(new EntityQueryDesc
@@ -201,7 +214,7 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>() },
             });
-            // Player-built line edges (a station's own stub edge carries Owner): the loose-end search
+            // Player-built edges (a station's own stub edge carries Owner): LineOwners' fallback while the census has not built
             m_LineEdgeQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Net.Edge>(), ComponentType.ReadOnly<PrefabRef>() },
@@ -238,8 +251,8 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed("LiftLine [tool]", $"LiftLine [tool]: ARMED — '{toolID}' (THE lift tool, opened by the hub's line tiles): click one end " +
                              "(station stub, loose line end, or open ground once the type is known), then the other; left click on the " +
                              "line adds a tower, drag moves one (released off the line: removed), right click steps back one action " +
-                             "(closes the tool when nothing is left), Build key builds, Esc closes. Objective: fewest towers (spans up " +
-                             "to FG 90 / DQ 245 / GD 245 / tram 1000 m), tall members where they save a tower");
+                             "(closes the tool when nothing is left), Build key builds, Esc closes. Objective: fewest towers, tall " +
+                             "members where they save a tower");
             }
             catch (Exception e)
             {
@@ -322,7 +335,9 @@ namespace SkiResortMod.Systems
         /// crossing joined.
         /// Each type gets its own bit in both masks, PowerlineHigh kept. Two types do not connect. The same type, the station stub
         /// marker and city power lines still connect (their RequiredLayers is PowerlineHigh alone). The change is permanent while the game
-        /// runs: the vanilla tool and the fit's edits must not join either. Readers of the masks that test only PowerlineHigh (connection
+        /// runs: the vanilla tool and the fit's edits must not join either.
+        /// A line's end also gets no local connection (LocalConnectData.m_Layers): the game would pass power from an end that only stops near a
+        /// free station. The station's stubs keep theirs. Readers of the masks that test only PowerlineHigh (connection
         /// warnings, the voltage UI, raycasts) are unaffected (EngineNotes/LiftLineToolSystem.md, Type layers).</summary>
         private void SetTypeLayers()
         {
@@ -343,6 +358,11 @@ namespace SkiResortMod.Systems
                     net.m_RequiredLayers = req;
                     net.m_ConnectLayers = con;
                     EntityManager.SetComponentData(line, net);
+                }
+                if (EntityManager.TryGetComponent<LocalConnectData>(line, out var local) && local.m_Layers != Layer.None)
+                {
+                    local.m_Layers = Layer.None;
+                    EntityManager.SetComponentData(line, local);
                 }
                 sb.Append(def.Id).Append(" required 0x").Append(((uint)req).ToString("X")).Append(" connect 0x")
                   .Append(((uint)con).ToString("X")).Append("; ");
@@ -615,6 +635,17 @@ namespace SkiResortMod.Systems
                     "say why)", CrossNotice());
                 return;
             }
+            if (m_TBarRefusal != TBarRefusal.None)
+            {
+                Say($"LiftLine [build]: refused — not a line for a T-bar ({m_TBarRefusal})", TBarNotice());
+                return;
+            }
+            if (m_BackwardStanding)
+            {
+                Say("LiftLine [build]: refused — a station faces away from the line (BACKWARD); the line would run back through it",
+                    T("BACKWARD"));
+                return;
+            }
             m_BuildRequested = true;
         }
 
@@ -792,6 +823,8 @@ namespace SkiResortMod.Systems
                 return "ALONG";
             if (m_CrossRefused)
                 return m_CrossKey ?? "CROSS";
+            if (m_TBarRefusal != TBarRefusal.None)
+                return TBarRules.KeyOf(m_TBarRefusal);
             if (m_BackwardStanding)
                 return "BACKWARD";
             return null;
@@ -1191,7 +1224,8 @@ namespace SkiResortMod.Systems
             }
             float3 a = EndPos(m_Base), b = EndPos(end);
             bool bothStations = m_Base.Kind == LiftLineEndKind.Station && end.Kind == LiftLineEndKind.Station;
-            float min = LiftLineInput.MinLengthM(m_C, bothStations);
+            bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || end.Kind == LiftLineEndKind.LooseEnd;
+            float min = LiftLineInput.MinLengthM(m_C, bothStations, looseEnd);
             if (math.distance(a.xz, b.xz) < min)
             {
                 Say($"LiftLine [pick]: the ends are {math.distance(a.xz, b.xz):F0} m apart — under {min:F0} m, too short for a line",
@@ -1215,6 +1249,8 @@ namespace SkiResortMod.Systems
             m_Edit = new LiftLineEdit(m_C, a, b, ropeA, ropeB, m_Base.Kind != LiftLineEndKind.LooseEnd, end.Kind != LiftLineEndKind.LooseEnd);
             m_Edit.AnchorRunA = runA;
             m_Edit.AnchorRunB = runB;
+            if (m_C.FollowsGround)
+                m_Edit.BaseIsB = LiftLineInput.BaseIsB(RoleOf(m_Base), RoleOf(end), ropeA, ropeB);
             // A loose end is a tower of the built line: its rope deflection is judged with the built neighbor's rope point beyond it.
             string outerA = OuterPoint(m_Base, a, out m_Edit.OuterDistA, out m_Edit.OuterRopeA);
             string outerB = OuterPoint(end, b, out m_Edit.OuterDistB, out m_Edit.OuterRopeB);
@@ -1322,45 +1358,63 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The station's own net node nearest its stub tip (the node the vanilla net tool snaps a line to: the station-owned
-        /// stub node, LiftCensusSystem.StationOfNode), from its SubNet buffer. Only power nodes count (the net prefab carries
-        /// ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
+        /// <summary>The station's own net node with a lift line, else the one nearest its stub tip (StationJoinRules.PickStubNode; the vanilla net tool
+        /// snaps a line to it), from its SubNet buffer. An end that its stub holds without an owner counts while it has a line. Only power nodes
+        /// count (the net prefab carries ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
         /// near the stub tip is never taken for the stub (stations carry no walk lanes, gate
         /// STATIONLANES).</summary>
         private bool TryStubNode(Entity station, float3 stubTip, out Entity node, bool quiet = false)
         {
             node = Entity.Null;
-            float best = StubNodeSearchM;
+            m_StubNodes.Clear();
+            m_StubNodesAt.Clear();
             if (EntityManager.TryGetBuffer(station, true, out DynamicBuffer<Game.Net.SubNet> subNets))
             {
                 for (int i = 0; i < subNets.Length; i++)
                 {
                     Entity e = subNets[i].m_SubNet;
+                    if (EntityManager.TryGetComponent<Game.Net.Edge>(e, out var stub) && !EntityManager.HasComponent<Deleted>(e) &&
+                        EntityManager.TryGetComponent<PrefabRef>(e, out var net) && net.m_Prefab == m_Catalog.MarkerEntity)
+                    {
+                        AddHeldNode(stub.m_Start, stubTip);
+                        AddHeldNode(stub.m_End, stubTip);
+                        continue;
+                    }
                     if (!EntityManager.TryGetComponent<Game.Net.Node>(e, out var n) || EntityManager.HasComponent<Deleted>(e) ||
                         !EntityManager.TryGetComponent<PrefabRef>(e, out var nodePrefab) ||
                         !EntityManager.HasComponent<ElectricityConnectionData>(nodePrefab.m_Prefab))
                         continue;
-                    float d = math.distance(n.m_Position.xz, stubTip.xz);
-                    if (d <= best)
-                    {
-                        best = d;
-                        node = e;
-                    }
+                    m_StubNodes.Add(e);
+                    m_StubNodesAt.Add(new StationJoinRules.StubNodeAt { DistM = math.distance(n.m_Position.xz, stubTip.xz), HasLine = LineEdgesAt(e) > 0 });
                 }
             }
+            int pick = StationJoinRules.PickStubNode(m_StubNodesAt, StubNodeSearchM);
+            if (pick >= 0)
+                node = m_StubNodes[pick];
             if (node == Entity.Null && !quiet)
                 Say($"LiftLine [pick]: station {SkiLog.Ent(station)} has no own net node within {StubNodeSearchM:F0} m of its stub tip " +
                     $"({stubTip.x:F1}, {stubTip.z:F1}) — not usable (is the station's stub missing?)", T("NO_STUB"));
             return node != Entity.Null;
         }
 
-        /// <summary>A stub that lost its line keeps its outer node at the height of the old line's end, up to 20 m off the station. A new line
-        /// would be planned from there, under or over the ground. So the stub goes back to the station's height
-        /// (StationJoinRules.StubY). Only a stub with nothing else on its nodes: any other net keeps its place.</summary>
+        /// <summary>A node of the station's stub without an owner, as a move before 1.2 left it: a candidate of TryStubNode while a line ends there.</summary>
+        private void AddHeldNode(Entity node, float3 stubTip)
+        {
+            if (EntityManager.HasComponent<Owner>(node) || EntityManager.HasComponent<Deleted>(node) ||
+                !EntityManager.TryGetComponent<Game.Net.Node>(node, out var n) || LineEdgesAt(node) == 0)
+                return;
+            m_StubNodes.Add(node);
+            m_StubNodesAt.Add(new StationJoinRules.StubNodeAt { DistM = math.distance(n.m_Position.xz, stubTip.xz), HasLine = true });
+        }
+
+        /// <summary>A stub that lost its line keeps its outer node at the old line's end, up to 20 m over or under the station and up to 3.5 m
+        /// along (StationJoinRules). A new line would be planned from there. So the stub goes back to its own place on the station, at the
+        /// station's height. Only a stub with nothing else on its nodes: any other net keeps its place.</summary>
         private void LevelStub(Entity station, Entity node)
         {
             if (!EntityManager.TryGetComponent(station, out Game.Objects.Transform t) || !EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> edges) ||
-                edges.Length != 1)
+                edges.Length != 1 || !EntityManager.TryGetComponent(station, out PrefabRef building) ||
+                !m_Catalog.TryGetStation(building.m_Prefab, out StationDef def) || def == null)
                 return;
             Entity stub = edges[0].m_Edge;
             if (!EntityManager.TryGetComponent(stub, out Owner owner) || owner.m_Owner != station || EntityManager.HasComponent<Deleted>(stub) ||
@@ -1370,18 +1424,20 @@ namespace SkiResortMod.Systems
             Entity other = ends.m_Start == node ? ends.m_End : ends.m_Start;
             if (!EntityManager.TryGetBuffer(other, true, out DynamicBuffer<ConnectedEdge> atOther) || atOther.Length != 1)
                 return;
-            float3 a = NodePos(ends.m_Start), d = NodePos(ends.m_End);
-            float y = t.m_Position.y, off = NodePos(node).y - y;
-            if (!StationJoinRules.OffStation(a.y, y) && !StationJoinRules.OffStation(d.y, y))
+            float3 tip = StationAlign.StubTip(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX);
+            float3 inner = StationAlign.StubInner(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX);
+            tip.y = inner.y = StationJoinRules.StubY(t.m_Position.y);
+            float off = math.distance(NodePos(node), tip);
+            if (off <= 0.01f && math.distance(NodePos(other), inner) <= 0.01f)
                 return;
-            a.y = d.y = StationJoinRules.StubY(y);
+            float3 a = ends.m_Start == node ? tip : inner, d = ends.m_Start == node ? inner : tip;
             SetNodePos(ends.m_Start, a);
             SetNodePos(ends.m_End, d);
             curve.m_Bezier = NetUtils.StraightCurve(a, d);
             curve.m_Length = MathUtils.Length(curve.m_Bezier);
             EntityManager.SetComponentData(stub, curve);
             EntityManager.AddComponent<Updated>(stub);
-            Mod.Log.Info($"LiftLine [pick]: the stub of station {SkiLog.Ent(station)} stood {off:F1} m off the station (an old line's end): put back");
+            Mod.Log.Info($"LiftLine [pick]: the stub of station {SkiLog.Ent(station)} stood {off:F1} m off its place (an old line's end): put back");
         }
 
         private void SetNodePos(Entity node, float3 position)
@@ -1402,26 +1458,24 @@ namespace SkiResortMod.Systems
         private bool LineEdgesOf(Entity node) =>
             LiftLineEdges.At(EntityManager, node, m_Catalog.LiftLineTypes, skipOwned: true, m_NodeEdges, m_NodeEdgeTypes);
 
-        /// <summary>Every loose end of a player-built lift line: a node with exactly one lift-line edge and no Owner (not a station's
-        /// stub). What bulldozing a section leaves at both sides, and the far end of a line drawn line-first. Refreshed every
-        /// LooseRefreshFrames while picking (a handful of lines: a main-thread walk).</summary>
+        /// <summary>Every loose end of a player-built lift line: a node with exactly one lift-line edge that no station has, by its Owner or by the
+        /// station's stub (StationJoinRules.IsLooseEnd). What bulldozing a section leaves at both sides, and the far end of a line drawn line-first. Refreshed every
+        /// LooseRefreshFrames while picking, from the census's line edges (LineOwners).</summary>
         private void RefreshLooseEnds()
         {
             if (m_Frame - m_LooseFrame < LooseRefreshFrames)
                 return;
             m_LooseFrame = m_Frame;
             m_LooseEnds.Clear();
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            LineOwners(m_LooseOwners);
+            for (int i = 0; i < m_LooseOwners.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
-                {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef def))
-                        continue;
-                    Game.Net.Edge ed = EntityManager.GetComponentData<Game.Net.Edge>(edges[i]);
-                    AddLoose(ed.m_Start, def);
-                    AddLoose(ed.m_End, def);
-                }
+                Entity edge = m_LooseOwners[i];
+                if (!EntityManager.TryGetComponent<Game.Net.Edge>(edge, out var ed) || !EdgeAlive(edge) || EntityManager.HasComponent<Owner>(edge) ||
+                    !EntityManager.TryGetComponent<PrefabRef>(edge, out var pr) || !m_Catalog.LiftLineTypes.TryGetValue(pr.m_Prefab, out LiftTypeDef def))
+                    continue;
+                AddLoose(ed.m_Start, def);
+                AddLoose(ed.m_End, def);
             }
         }
 
@@ -1433,7 +1487,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_LooseEnds.Count; i++)
                 if (m_LooseEnds[i].Node == node)
                     return;
-            if (LineEdgesAt(node) != 1)
+            bool held = StationJoinSystem.TryHolder(EntityManager, m_Catalog.MarkerEntity, node, m_AtEnd, out Entity _);
+            if (!StationJoinRules.IsLooseEnd(false, LineEdgesAt(node), held))
                 return;
             m_LooseEnds.Add(new LooseEnd { Node = node, Pos = NodePos(node), Type = def });
         }
@@ -1469,7 +1524,19 @@ namespace SkiResortMod.Systems
                 padStation = st;
                 padY = LiftLineInput.GroundEndStationY(pos.y, frontY);
                 anchorRun = LiftLineInput.ComingStationAnchorRunM(st);
-                float groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
+                float groundRope;
+                if (math.isfinite(frontY) && st.LevelsApproach)
+                {
+                    float2 o = math.normalize(outward), right = new float2(o.y, -o.x);
+                    padY = StationAlign.LevelPlane(st, (z, x) =>
+                    {
+                        float2 q = pos.xz + o * (z - st.StubTipLocalZ) + right * x;
+                        return TerrainUtils.SampleHeight(ref hd, new float3(q.x, 0f, q.y));
+                    });
+                    groundRope = LiftLineInput.LevelEndRope(st, pos.y, padY, out source);
+                }
+                else
+                    groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
                 if (anchorRun != 0f)
                     source += $", anchored {anchorRun:F1} m past the node";
                 return groundRope;
@@ -1620,23 +1687,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The refused-Build notice for the error type the game flagged most (REFUSED[type], else REFUSED[Other]).</summary>
-        private static LocalizedString RefusedBuild(string type)
-        {
-            switch (type)
-            {
-                case nameof(ErrorType.SteepSlope):
-                case nameof(ErrorType.OverlapExisting):
-                case nameof(ErrorType.LongDistance):
-                case nameof(ErrorType.ShortDistance):
-                case nameof(ErrorType.InWater):
-                case nameof(ErrorType.ExceedsCityLimits):
-                case nameof(ErrorType.NotEnoughMoney):   // ValidationSystem flags every costed Temp edge when the city cannot pay (:1437-1468, :1598-1621)
-                    return T("REFUSED[" + type + "]");
-                default:
-                    return T("REFUSED[Other]");
-            }
-        }
+        /// <summary>The refused-Build notice for the error type the game flagged most (LiftLineInput.RefusedKey).</summary>
+        private static LocalizedString RefusedBuild(string type) => T(LiftLineInput.RefusedKey(type));
 
         internal const string LocPrefix = "SkiResort.LiftTool.";
 
@@ -1689,6 +1741,7 @@ namespace SkiResortMod.Systems
             // points a line drawn from that end first reads. So the plan does not depend on which end was clicked first.
             LiftTerrainSampler fromB = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointFromB(s, l));
             fromB = LiftLineInput.PadSampler(fromB, edit.LengthM, true, m_PadStationA, m_PadYA, m_PadStationB, m_PadYB);
+            CollectNear(edit);        // the built nets close to the line, for the three checks below
             CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type
             CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -1725,6 +1778,7 @@ namespace SkiResortMod.Systems
             WarnAlong(edit);
             WarnCrossing(plan);
             WarnKeepouts(plan, edit);
+            WarnTBar(plan, edit, sampler);
             WarnBackward();
             WarnBend();
         }
@@ -1741,6 +1795,67 @@ namespace SkiResortMod.Systems
             if (m_BendStandingDeg > 0f)
                 Mod.Log.Warn($"LiftLine [plan]: BEND — the rope turns {m_BendStandingDeg:F1}° at {Describe(a >= b ? m_Base : m_Top)} " +
                              $"(warning above {LiftAlignMath.BendWarnDeg:F0}°; building stays allowed)");
+        }
+
+        /// <summary>A T-bar's riders ski up on the snow, so the ground decides whether the line can be built (LiftLineInput.TBarLine). While
+        /// a reason stands, the tooltip shows it and RequestBuild refuses. Only new lines are judged: a built one keeps running.</summary>
+        private void WarnTBar(LiftTowerPlan plan, LiftLineEdit edit, LiftTerrainSampler ground)
+        {
+            m_TBarRefusal = TBarRefusal.None;
+            if (!m_C.FollowsGround)
+                return;
+            WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle deps);
+            deps.Complete();
+            LiftTerrainSampler depth = water.depths.IsCreated ? (s, l) => WaterUtils.SampleDepth(ref water, edit.PointAt(s, l)) : (LiftTerrainSampler)null;
+            bool baseIsB = edit.BaseIsB ?? edit.RopeB < edit.RopeA;
+            bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || m_Top.Kind == LiftLineEndKind.LooseEnd;
+            m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth, BuiltLengthM());
+            if (m_TBarRefusal != TBarRefusal.None)
+                Mod.Log.Warn($"LiftLine [plan]: {TBarRules.KeyOf(m_TBarRefusal)} — not a line for a T-bar ({m_TBarRefusal}; base at end " +
+                             $"{(baseIsB ? "B" : "A")}), so Build is refused");
+        }
+
+        /// <summary>The plan length of the built lines at this line's loose ends, m (0 without one). A line that closes a gap counts its
+        /// two parts, and a lift met at both ends counts once.</summary>
+        private float BuiltLengthM()
+        {
+            float sum = 0f;
+            int first = -1;
+            foreach (LineEnd end in new[] { m_Base, m_Top })
+            {
+                if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) || !LineEdgesOf(end.Node))
+                    continue;
+                for (int i = 0; i < m_NodeEdges.Count; i++)
+                    if (m_Census.TryGetRowOfLine(m_NodeEdges[i], out int row, out float horizontalM) && row != first)
+                    {
+                        first = row;
+                        sum += horizontalM;
+                        break;
+                    }
+            }
+            return sum;
+        }
+
+        private StationRole? RoleOf(LineEnd end) =>
+            end.Kind == LiftLineEndKind.Station && EntityManager.TryGetComponent(end.Station, out PrefabRef pr) &&
+            m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd) ? sd.Role : (StationRole?)null;
+
+        /// <summary>The sentence of m_TBarRefusal (literal keys, so LiftBatch LP-31 sees each one).</summary>
+        private LocalizedString TBarNotice()
+        {
+            switch (m_TBarRefusal)
+            {
+                case TBarRefusal.TooShort: return T("TOO_SHORT", ("MIN", M(TBarRules.MinLengthM)));
+                case TBarRefusal.TooLong: return T("TBAR_LONG", ("MAX", M(TBarRules.MaxLengthM)));
+                case TBarRefusal.Grade: return T("TBAR_GRADE");
+                case TBarRefusal.Downhill: return T("TBAR_DOWN");
+                case TBarRefusal.Tilt: return T("TBAR_TILT");
+                case TBarRefusal.Road: return T("TBAR_ROAD");
+                case TBarRefusal.Water: return T("TBAR_WATER");
+                case TBarRefusal.TopEdge: return T("TBAR_TOP", ("MIN", M(TBarRules.FirstTowerM)));
+                case TBarRefusal.BaseEdge: return T("TBAR_BASE");
+                default: return T("TBAR_BAND");
+            }
         }
 
         private float JoinBend(LineEnd end, LineEnd other)
@@ -1784,23 +1899,61 @@ namespace SkiResortMod.Systems
         private void WarnAlong(LiftLineEdit edit)
         {
             m_AlongStanding = false;
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            for (int i = 0; i < m_NearEdges.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
-                {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef def))
-                        continue;
-                    Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]);
-                    float m = LiftLineInput.AlongOverlapM(edit.A.xz, edit.B.xz, curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM);
-                    if (m <= LiftLineInput.AlongMinOverlapM)
-                        continue;
-                    m_AlongStanding = true;
-                    Mod.Log.Warn($"LiftLine [plan]: ALONG — the line runs along {def.Id} edge {edges[i].Index}:{edges[i].Version} for " +
-                                 $"{m:F0} m (within {LiftLineInput.AlongMaxOffsetM:F0} m, {LiftLineInput.AlongMaxAngleDeg:F0} deg); building " +
-                                 "would merge them, so Build is refused");
-                    return;
-                }
+                Entity edge = m_NearEdges[i];
+                if (!m_Catalog.LiftLineTypes.TryGetValue(EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab, out LiftTypeDef def))
+                    continue;
+                Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edge);
+                float m = LiftLineInput.AlongOverlapM(edit.A.xz, edit.B.xz, curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM);
+                if (m <= LiftLineInput.AlongMinOverlapM)
+                    continue;
+                m_AlongStanding = true;
+                Mod.Log.Warn($"LiftLine [plan]: ALONG — the line runs along {def.Id} edge {edge.Index}:{edge.Version} for " +
+                             $"{m:F0} m (within {LiftLineInput.AlongMaxOffsetM:F0} m, {LiftLineInput.AlongMaxAngleDeg:F0} deg); building " +
+                             "would merge them, so Build is refused");
+                return;
+            }
+        }
+
+        /// <summary>The built, unowned net edges near the line into m_NearEdges: one read of the game's net search tree per plan
+        /// (NearLineCollector, LiftLineInput.BoxNearLine), instead of a walk over every edge of the city. CollectCrossings,
+        /// CollectKeepouts and WarnAlong judge these edges only. LiftLineInput.NearReachM covers the reach of all three (LiftBatch KO-4).
+        /// Entity order, so a plan does not depend on the tree's order.</summary>
+        private void CollectNear(LiftLineEdit edit)
+        {
+            m_NearEdges.Clear();
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new Unity.Collections.NativeList<Entity>(256, Unity.Collections.Allocator.Temp);
+            try
+            {
+                var it = new NearLineCollector { A = edit.A.xz, B = edit.B.xz, Results = found };
+                tree.Iterate(ref it);
+                for (int i = 0; i < found.Length; i++)
+                    if (EntityManager.HasComponent<Game.Net.Edge>(found[i]) && EdgeAlive(found[i]) && EntityManager.HasComponent<PrefabRef>(found[i]) &&
+                        EntityManager.HasComponent<Game.Net.Curve>(found[i]) && !EntityManager.HasComponent<Owner>(found[i]))
+                        m_NearEdges.Add(found[i]);
+            }
+            finally
+            {
+                found.Dispose();
+            }
+            m_NearEdges.Sort();
+        }
+
+        private struct NearLineCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public float2 A, B;
+            public Unity.Collections.NativeList<Entity> Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) =>
+                LiftLineInput.BoxNearLine(A, B, LiftLineInput.NearReachM, bounds.m_Bounds.min.xz, bounds.m_Bounds.max.xz);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (Intersect(bounds))
+                    Results.Add(entity);
             }
         }
 
@@ -1817,24 +1970,21 @@ namespace SkiResortMod.Systems
         {
             m_SameTypeCrossing = false;
             m_Crossings.Clear();
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            for (int i = 0; i < m_NearEdges.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
-                {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef def))
-                        continue;
-                    Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]);
-                    if (!edit.CrossAt(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM, out float along, out float t))
-                        continue;
-                    // The same type goes to the planner too. CourseSplitSystem joins a crossing only
-                    // while neither box is wholly over the other at the intersection (IsOver / IsUnder, CourseSplitSystem.cs:2119-2185,
-                    // 2301-2312). With the tight box, a same-type line a few meters higher was "over" there (no join). The game's
-                    // validation over the whole overlap still found the boxes touching: "Clearance too low" and no join. When planned over
-                    // with the box rule, the game still split the drawn course beside the crossing (unjoined). So the planner refuses a
-                    // same-type crossing before planning (LiftCrossRefusal.SameType, CROSS_SAME_TYPE).
-                    m_Crossings.Add(Crossing(edit, edges[i], def, curve.m_Bezier, along, t));
-                }
+                Entity edge = m_NearEdges[i];
+                if (!m_Catalog.LiftLineTypes.TryGetValue(EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab, out LiftTypeDef def))
+                    continue;
+                Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edge);
+                if (!edit.CrossAt(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM, out float along, out float t))
+                    continue;
+                // The same type goes to the planner too. CourseSplitSystem joins a crossing only
+                // while neither box is wholly over the other at the intersection (IsOver / IsUnder, CourseSplitSystem.cs:2119-2185,
+                // 2301-2312). With the tight box, a same-type line a few meters higher was "over" there (no join). The game's
+                // validation over the whole overlap still found the boxes touching: "Clearance too low" and no join. When planned over
+                // with the box rule, the game still split the drawn course beside the crossing (unjoined). So the planner refuses a
+                // same-type crossing before planning (LiftCrossRefusal.SameType, CROSS_SAME_TYPE).
+                m_Crossings.Add(Crossing(edit, edge, def, curve.m_Bezier, along, t));
             }
             edit.Crossings = m_Crossings.Count > 0 ? m_Crossings.ToArray() : null;
         }
@@ -1848,34 +1998,37 @@ namespace SkiResortMod.Systems
         private void CollectKeepouts(LiftLineEdit edit)
         {
             m_Keepouts.Clear();
+            m_RoadOnTrack = false;
             float head = edit.C.HalfWidthM + LiftLineEdit.KeepoutClearM;
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            TerrainHeightData hd = m_TerrainSystem.GetHeightData();
+            for (int i = 0; i < m_NearEdges.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
+                Entity edge = m_NearEdges[i];
+                Entity prefab = EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab;
+                if (!EntityManager.HasComponent<RoadData>(prefab) && !EntityManager.HasComponent<TrackData>(prefab) &&
+                    !EntityManager.HasComponent<TaxiwayData>(prefab) && !EntityManager.HasComponent<PathwayData>(prefab))
+                    continue;
+                if (EntityManager.TryGetComponent<TaxiwayData>(prefab, out var taxi) && (taxi.m_Flags & TaxiwayFlags.Airspace) != 0)
+                    continue;   // an aircraft lane in the sky, not on the ground
+                float half = 4f;
+                if (EntityManager.TryGetComponent<Game.Net.Composition>(edge, out var comp) &&
+                    EntityManager.TryGetComponent<NetCompositionData>(comp.m_Edge, out var ncd))
                 {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!EntityManager.HasComponent<RoadData>(prefab) && !EntityManager.HasComponent<TrackData>(prefab) &&
-                        !EntityManager.HasComponent<TaxiwayData>(prefab) && !EntityManager.HasComponent<PathwayData>(prefab))
+                    if ((ncd.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
                         continue;
-                    if (EntityManager.TryGetComponent<TaxiwayData>(prefab, out var taxi) && (taxi.m_Flags & TaxiwayFlags.Airspace) != 0)
-                        continue;   // an aircraft lane in the sky, not on the ground
-                    float half = 4f;
-                    if (EntityManager.TryGetComponent<Game.Net.Composition>(edges[i], out var comp) &&
-                        EntityManager.TryGetComponent<NetCompositionData>(comp.m_Edge, out var ncd))
-                    {
-                        if ((ncd.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
-                            continue;
-                        half = 0.5f * ncd.m_Width;
-                    }
-                    Bezier4x3 curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]).m_Bezier;
-                    float2 prev = curve.a.xz;
-                    for (int q = 1; q <= 4; q++)
-                    {
-                        float2 next = MathUtils.Position(curve, q * 0.25f).xz;
-                        if (edit.KeepoutOf(prev, next, half + head, out float2 stretch))
-                            m_Keepouts.Add(stretch);
-                        prev = next;
-                    }
+                    half = 0.5f * ncd.m_Width;
+                }
+                Bezier4x3 curve = EntityManager.GetComponentData<Game.Net.Curve>(edge).m_Bezier;
+                float3 prev = curve.a;
+                for (int q = 1; q <= 4; q++)
+                {
+                    float3 next = MathUtils.Position(curve, q * 0.25f);
+                    if (edit.KeepoutOf(prev.xz, next.xz, half + head, out float2 stretch))
+                        m_Keepouts.Add(stretch);
+                    // riders ski under a high bridge
+                    m_RoadOnTrack |= edit.C.FollowsGround && edit.KeepoutOf(prev.xz, next.xz, half + TBarRules.TrackOuterM, out _) &&
+                                     (!hd.isCreated || TBarRules.RoadOnTrack(prev.y, TerrainUtils.SampleHeight(ref hd, prev), next.y, TerrainUtils.SampleHeight(ref hd, next)));
+                    prev = next;
                 }
             }
             LiftLineEdit.MergeStretches(m_Keepouts);
@@ -2177,8 +2330,8 @@ namespace SkiResortMod.Systems
             {
                 string kinds = DescribeErrors(out string summary, out string top);
                 Mod.Log.Warn($"LiftLine [build]: the game refuses the line ({errors} error(s) on the preview: {summary}; {temps} new Temp " +
-                             $"edge(s) of {expected}, {touched} existing edge(s) touched) — nothing built; back to editing. Move the towers " +
-                             $"off whatever blocks them and Build again{kinds}");
+                             $"edge(s) of {expected}, {touched} existing edge(s) touched) — nothing built; back to editing. The error icons " +
+                             $"show where{kinds}");
                 LastMessage = $"Build refused: {errors} error(s), {summary}";
                 m_Notice = RefusedBuild(top);
                 m_NoticeTime = UnityEngine.Time.unscaledTime;
@@ -2288,6 +2441,8 @@ namespace SkiResortMod.Systems
                 case nameof(ErrorType.NotEnoughMoney): return "the city cannot pay";
                 case nameof(ErrorType.LowElevation): return "too low";
                 case nameof(ErrorType.TightCurve): return "a curve too tight";
+                case nameof(ErrorType.NotEnoughClearance): return "too close above or below something";
+                case nameof(ErrorType.InvalidShape): return "a shape the game does not accept";
                 default: return type;
             }
         }
@@ -2496,6 +2651,8 @@ namespace SkiResortMod.Systems
             m_SameTypeCrossing = false;
             m_CrossKey = null;
             m_CrossRefused = false;
+            m_TBarRefusal = TBarRefusal.None;
+            m_RoadOnTrack = false;
             m_CrossNeedM = 0f;
             m_Crossings.Clear();
             m_AlongStanding = false;

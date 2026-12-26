@@ -15,7 +15,7 @@ initialization order, so that path does not exist.
 - **Pending trail** (`TrailStrokeToolSystem.Pending.cs`, pure part `TrailPendingRules.cs`). The pending trail has the handles of a built trail and the same edit rules (`TrailEditRules`). A split or a section cut can make two pieces. Each edit is one Ctrl+Z step. Ctrl+Z with no step left discards the stroke. The next Ctrl+Z undoes built trails. A stroke that meets an end of a pending piece joins it (`TrailStrokeJoinRules`). Else it is one more piece. One Ctrl+Z takes back one stroke. A click that draws nothing keeps it. A right click takes one stroke or edit back. Create is the dock's cell or the Build key (Enter by default). It sends each piece to `TrailSystem.RequestCreate`. That system handles the fee, the money, the trees, the sign link and the name. Create is off while a piece is refused or the city cannot pay the total (`TrailPending.Blocker`). Cancel, Esc (the frontend's Back closes the tool) and any close discard it. It is never saved.
 - **Snapping** (`TrailEditRules`). The start snaps to a lift top station. The end snaps to a lift bottom station. Either end can snap to another trail where the corridors touch (both half widths + 12 m, the gap the run graph counts as a branch). Its spine gives a junction. Its start or end gives a chain. The stroke bends onto the snap. The snap target shows as a ring while drawing.
 - **Snap cost (r252).** The tool passes plan boxes (`TrailBox.Of`) to the snap calls. They are cached on `TrailSystem.Version` and the pending revision. Trails out of reach are skipped with the same answer. A spine hit takes its point from `DistanceToSpine`, with no arc table. With Measurement diagnostics on, the `[cost]` overlay line adds the snap calls and ms.
-- **Handles.** On the hovered trail, a dot shows on each control node and on both walls at each node. Drag a node: it moves and the two sections next to it follow. An end node re-snaps. Drag a wall: the width changes by the drag and the point moves by half, so the other wall holds. At a snapped end only the width changes. Alt + drag on the trail adds a node there and drags it. The edit applies on release (`TrailSystem.RequestEdit`: the fee delta, the pinned band cleared).
+- **Handles.** On the hovered trail, a dot shows on each control node and on both walls at each node. Drag an inner node: it moves and the two sections next to it follow. A plain press on an end starts a stroke that goes on from it. Alt + drag moves an end, and it re-snaps. Drag a wall: the width changes by the drag and the point moves by half, so the other wall holds. At a snapped end only the width changes. Alt + drag on the trail adds a node there and drags it. The edit applies on release (`TrailSystem.RequestEdit`: the fee delta, the pinned band cleared).
 - **Sections.** Shift + click on a node splits the trail there. Shift + click on an end node that meets another trail's start or end joins the two. Shift + right click on a trail cuts out the section under the cursor, between its two nodes. Its share is refunded.
 - **Width.** Ctrl + mouse wheel scales the width (`TrailRules.MinWidthM` to `MaxWidthM`), also during a drag. While Ctrl is held, a vanilla `InputBarrier` blocks "Camera / Zoom" (`InputManager.CreateActionBarrier`, `InputBarrier.cs:27-40`). So the wheel does not also zoom.
 - **Snapping check.** `Snapping` (the dock, on at start, kept across loads) gates `SnapFor`, the one place that snaps an end. Off: no lift station and no built trail takes an end, and `PendingJoins` is empty, so Create bends no built trail. Pending strokes still join (`TrailStrokeJoinRules`). An end inside a pending piece's corridor still branches off it. Skiers still change between trails whose corridors touch: that is the run graph, not a join.
@@ -23,6 +23,28 @@ initialization order, so that path does not exist.
 - **Right click** (`TrailRightClick`, pure). It takes back at most one stroke, wherever the cursor is, and never deletes a built trail or bowl. While drawing it drops the stroke. While dragging a handle it drops the drag. Else it is one pending step back (`PendingUndo`, as Ctrl+Z), and with nothing pending it does nothing. Shift + right click cuts a section, but never the whole of a built trail. A click is 6 px, or a tap under 0.3 s while the left hand draws. If the left button comes up between the press and the release, the click still means that stroke. The hub's trash deletes trails, bowls and cat tracks (`deleteTrail`, refunded, undoable).
 - **Undo.** Ctrl+Z while the tool is open. It is raw keyboard input like Ctrl + wheel. Vanilla 1.7.0f1 has no undo action to clash with. The pending trail's steps come first. Then every create, delete and edit is one step.
 - **Raw input.** Shift, Alt, right click, Ctrl+Z and Ctrl + wheel are read raw. No vanilla action covers them.
+
+## New trails and snow guns
+
+`TrailStrokeToolSystem.Guns.cs`. `PieceFlags` (a pending trail) and `StrokeFlags` (the stroke being drawn) say whether a new trail gets snow guns.
+The fee, its label, the skiers line and Create read them.
+
+- **The player's switch wins.** `GunsChoice` is null until the player sets the check. A load sets it back.
+- **Else the pump house decides.** Guns are on when a pump house stands in the ski area the trail will belong to. A pump house counts while it is
+  switched off or rests off-season. A destroyed one does not (`SkiOperationsSystem.HasPumpHouse`).
+- **The ski area** is the one of the trail's middle, as in `TrailSystem`. Before the stroke it is the one under the cursor, and before that the
+  one the hub shows. Each pending stroke has its own answer. The check is on when one of them
+  gets snow guns. The fee label and the check's tooltip then say how many.
+- **Cat tracks** get guns from the start, with or without a pump house (`CatGuns`). They cost nothing to build.
+- The Resort Planner has a snowmaking check of its own with the same default (EngineNotes/QuickRunsToolSystem.md, Hub). Conversions, splits, joins and cuts keep what a trail had. Natural trails and bowls
+  carry no guns.
+- Built trails never change by themselves. Without a pump house their guns stand still and cost no upkeep.
+
+The answers are worked out every `GunsEveryFrames`, and at once when a pending piece changed. The pump houses and trails are read again when the
+tool opens and when a trail changed, because the simulation may be paused.
+
+- **Undo and money.** The Resort Planner's Undo deletes trails without a step here and pays back all they paid. A step whose trails are all gone is
+  dropped (`TrailRules.UndoIsVoid`). A purchase for several trails pays back only the living ones (`UndoStep.Costs`, `TrailRules.LiveCharged`).
 
 ## Readout and overlay
 

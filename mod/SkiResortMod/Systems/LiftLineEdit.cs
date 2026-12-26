@@ -6,6 +6,7 @@
 // saved). Therefore LiftTowerFitSystem recognizes a tool line (Match / MatchSplit) and fits heights only, never Moved.
 // Engine notes: EngineNotes/LiftLineEdit.md
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -256,6 +257,9 @@ namespace SkiResortMod.Systems
         /// end); PlanQueueLine sets both from the coming stations' rows.</summary>
         public float AnchorRunA, AnchorRunB;
 
+        /// <summary>The T-bar's base is end B (LiftLineInput.BaseIsB). Null = the end with the lower rope.</summary>
+        public bool? BaseIsB;
+
         /// <summary>Re-plan with the pins as seeds (the fewest-towers objective fills between them), then the breakover / hold-down pairs
         /// (LiftTowerPlanner.Pairs: tool plans only, partners are Free nodes, pins never move). <paramref name="terrain"/> is sampled from
         /// A (PointAt). <paramref name="terrainFromB"/> (optional) is the same ground from B (PointFromB). The planner reads it when it
@@ -272,6 +276,7 @@ namespace SkiResortMod.Systems
             m_Planner.EndOuterRopeB = OuterRopeB;
             m_Planner.EndAnchorRunA = AnchorRunA;
             m_Planner.EndAnchorRunB = AnchorRunB;
+            m_Planner.BaseAtB = BaseIsB;
             var seeds = new List<LiftPlanNode>(m_Pins.Count);
             for (int i = 0; i < m_Pins.Count; i++)
                 seeds.Add(new LiftPlanNode { AlongM = m_Pins[i], Member = -1, Flags = LiftPlanNodeFlags.Seed });   // the planner sets its height
@@ -563,8 +568,11 @@ namespace SkiResortMod.Systems
             LiftTerrainSampler fromB = (s, l) => ground(e.PointFromB(s, l));
             // A placed station's cut ends at its stub tip (the ground 10 m past a base stub tip reads as the bare terrain,
             // not the plane a 12 m runway would leave): PlacedPadReachM, then the apron.
-            fromA = PadSampler(fromA, e.LengthM, false, baseStation, bottom.StationY, topStation, top.StationY, PlacedPadReachM);
-            fromB = PadSampler(fromB, e.LengthM, true, baseStation, bottom.StationY, topStation, top.StationY, PlacedPadReachM);
+            // The T-bar's stations cut their whole pad (TBarStationPadSystem redraws the ground over it).
+            float reach = c.FollowsGround ? float.NaN : PlacedPadReachM;
+            e.BaseIsB = false;
+            fromA = PadSampler(fromA, e.LengthM, false, baseStation, bottom.StationY, topStation, top.StationY, reach);
+            fromB = PadSampler(fromB, e.LengthM, true, baseStation, bottom.StationY, topStation, top.StationY, reach);
             return e.Replan(fromA, fromB);
         }
 
@@ -610,9 +618,105 @@ namespace SkiResortMod.Systems
         public static bool DragRemoves(float lateralM, float pickLateralM) => math.abs(lateralM) > pickLateralM;
 
         /// <summary>The shortest line the tool draws: two planner samples, the fit's own floor (LiftTowerFitSystem "too short to fit"). A
-        /// station-to-station line also needs room for its two station run-outs (2 x MinSpanM).</summary>
-        public static float MinLengthM(LiftTowerPlanConstants c, bool bothStations) =>
-            bothStations ? 2f * c.MinSpanM : 2f * c.StepM;
+        /// station-to-station line also needs room for its two station run-outs (2 x MinSpanM). A T-bar needs TBarRules.MinLengthM, except
+        /// a section that joins a built line (<paramref name="looseEnd"/>).</summary>
+        public static float MinLengthM(LiftTowerPlanConstants c, bool bothStations, bool looseEnd = false) =>
+            c.FollowsGround && !looseEnd ? TBarRules.MinLengthM : bothStations || c.FollowsGround ? 2f * c.MinSpanM : 2f * c.StepM;
+
+        /// <summary>The T-bar's base is end B. The rule of the running lift (LiftLoopTopology): the station with the Base role, else the
+        /// lower end. A null role = no station there yet.</summary>
+        public static bool BaseIsB(StationRole? roleA, StationRole? roleB, float ropeA, float ropeB)
+        {
+            bool baseA = roleA == StationRole.Base, baseB = roleB == StationRole.Base, topA = roleA == StationRole.Top, topB = roleB == StationRole.Top;
+            return baseA != baseB ? baseB : topA != topB ? topA : ropeB < ropeA;
+        }
+
+        /// <summary>The ground of a T-bar line is read at most this far apart, m.</summary>
+        public const float TBarStepM = 2.5f;
+
+        /// <summary>Why this T-bar line cannot be built (None for every other lift type): its length, the ground under the riders' track,
+        /// a <paramref name="road"/> on it, water, then the planned rope (a span out of the band). <paramref name="ground"/> and
+        /// <paramref name="waterM"/> (null = dry) read a point by meters along from A and to the right of A -> B. The track lies on the
+        /// right looking from the base to the top. A section that joins a built line (<paramref name="looseEnd"/>) may be short, and
+        /// <paramref name="builtM"/> of that line counts toward the longest one.</summary>
+        internal static TBarRefusal TBarLine(LiftTowerPlan plan, bool baseIsB, bool looseEnd, LiftTerrainSampler ground, bool road, LiftTerrainSampler waterM,
+                                             float builtM = 0f)
+        {
+            if (plan == null || !plan.Constants.FollowsGround)
+                return TBarRefusal.None;
+            float length = plan.LengthM, side = baseIsB ? -1f : 1f, wet = 0f;
+            int n = math.max(1, (int)math.ceil(length / TBarStepM));
+            float step = length / n;
+            float[] mid = new float[n + 1], left = new float[n + 1], right = new float[n + 1];
+            for (int i = 0; i <= n; i++)
+            {
+                float along = baseIsB ? length - i * step : i * step;
+                mid[i] = ground(along, side * TBarRules.HalfGaugeM);
+                left[i] = ground(along, side * TBarRules.TrackInnerM);
+                right[i] = ground(along, side * TBarRules.TrackOuterM);
+                if (waterM != null)
+                    wet = math.max(wet, waterM(along, side * TBarRules.HalfGaugeM));
+            }
+            TBarRefusal line = TBarRules.LineRefusal(looseEnd ? math.max(length + builtM, TBarRules.MinLengthM) : length, mid, left, right, step, road, wet);
+            // The hill between the stations is not too steep, but the bank of a station's cut is: name that station, the bottom one first.
+            int cut = math.clamp((int)math.ceil(TBarRules.BaseCutM / step), 1, n);
+            if (line == TBarRefusal.Grade && !looseEnd && n - 2 * cut >= 1 &&
+                TBarRules.MaxGradeUp(mid, step, TBarRules.GradeWindowM, cut, n - cut) <= TBarRules.MaxGrade)
+                return TBarRules.MaxGradeUp(mid, step, TBarRules.GradeWindowM, 0, n - cut) > TBarRules.MaxGrade ? TBarRefusal.BaseEdge : TBarRefusal.TopEdge;
+            bool steepRamp = !looseEnd && line == TBarRefusal.None && n - cut >= 1 &&
+                             TBarRules.MaxGradeUp(mid, step, TBarRules.PadApronM, n - cut) > TBarRules.MaxRampGrade;
+            if (line != TBarRefusal.None)
+                return line;
+            int topSpan = baseIsB ? 0 : plan.Spans.Length - 1, other = 0;
+            bool atTop = false, atBase = false;
+            for (int i = 0; i < plan.Spans.Length; i++)
+                if (plan.Spans[i].FloorViolated || plan.Spans[i].HeightViolated)
+                {
+                    // the span over the bottom station's bank, or the one after the tower that stands on it
+                    bool nearBase = (baseIsB ? length - plan.Nodes[i + 1].AlongM : plan.Nodes[i].AlongM) < TBarRules.BaseCutM + TBarRules.SpanMinM;
+                    if (nearBase)
+                        atBase = true;
+                    else if (i == topSpan)
+                        atTop = true;
+                    else
+                        other++;
+                }
+            // Only spans beside a station are out, and the hill runs up to the station or begins at its cut: name that place, the player can
+            // level it. The bottom station comes first, so its answer does not depend on what stands at the top.
+            if (atBase && other == 0 && !looseEnd && mid[cut] - mid[0] > TBarRules.LevelGrade * cut * step)
+                return TBarRefusal.BaseEdge;
+            if (steepRamp)
+                return TBarRefusal.TopEdge;
+            if (other == 0 && !atBase && !atTop)
+                return TBarRefusal.None;
+            int back = math.clamp((int)math.round(TBarRules.FirstTowerM / step), 1, n);
+            return atTop && !atBase && other == 0 && !looseEnd && mid[n] - mid[n - back] > TBarRules.LevelGrade * back * step ? TBarRefusal.TopEdge : TBarRefusal.Band;
+        }
+
+        /// <summary>A T-bar can leave a bottom station that stands here: TBarLine for a test line up the station's axis does not name the
+        /// station. So the placement refuses the same spots as the line. <paramref name="groundAt"/> reads the bare terrain by the station's
+        /// local z and x, <paramref name="stationY"/> = the station's height. Past TestGroundM the hill goes on evenly.</summary>
+        internal static bool TBarBaseFits(StationDef station, float stationY, Func<float, float, float> groundAt, LiftTowerPlanner planner = null)
+        {
+            const float length = 120f, level = 20f;
+            float far = groundAt(station.StubTipLocalZ - TestGroundM, 0f);
+            float climb = math.clamp((far - groundAt(station.StubTipLocalZ - TestGroundM + 20f, 0f)) / 20f, 0f, 0.25f);
+            float Ground(float s, float right)
+            {
+                float raw = s <= TestGroundM ? groundAt(station.StubTipLocalZ - s, -right) : far + climb * (math.min(s, length - level) - TestGroundM);
+                return PadGround(raw, s, station, stationY);
+            }
+            LiftTowerPlanConstants c = LiftTowerPlanConstants.For(station.LiftTypeId);
+            float top = Ground(length, 0f);
+            var edit = new LiftLineEdit(c, new float3(0f, stationY, 0f), new float3(0f, top, length), stationY + station.RopeAnchorLocalY,
+                                        top + TBarRules.StationRopeM, planner: planner)
+                { AnchorRunA = station.RopeAnchorRunM, AnchorRunB = station.RopeAnchorRunM, BaseIsB = false };
+            LiftTerrainSampler at = (s, l) => { float3 p = edit.PointAt(s, l); return Ground(p.z, p.x); };
+            LiftTowerPlan plan = edit.Replan(at, (s, l) => { float3 p = edit.PointFromB(s, l); return Ground(p.z, p.x); });
+            return TBarLine(plan, false, false, at, false, null) != TBarRefusal.BaseEdge;
+        }
+
+        private const float TestGroundM = 60f;
 
         /// <summary>The plan bend, in degrees, that the drawn line makes where it joins a built line at a loose end.
         /// <paramref name="builtFar"/> = the built edge's other node, <paramref name="joint"/> = the loose end, <paramref name="otherEnd"/>
@@ -622,6 +726,40 @@ namespace SkiResortMod.Systems
         {
             float bend = LiftAlignMath.PlanBendDeg(builtFar, joint, otherEnd);
             return bend > LiftAlignMath.BendWarnDeg ? bend : 0f;
+        }
+
+        /// <summary>How far from the drawn line (xz) the tool reads built nets. A road counts within its half width + the tower head's half
+        /// width + LiftLineEdit.KeepoutClearM, a lift within AlongMaxOffsetM. So this covers every net up to 180 m wide.</summary>
+        public const float NearReachM = 100f;
+
+        /// <summary>The box <paramref name="min"/>..<paramref name="max"/> (xz) comes within <paramref name="reachM"/> of the line a..b,
+        /// measured per axis (a box grown by the reach). It may name a box a little farther off, never miss a nearer one.</summary>
+        public static bool BoxNearLine(float2 a, float2 b, float reachM, float2 min, float2 max)
+        {
+            float s0 = 0f, s1 = 1f;
+            return ClipLinear(a.x, b.x, min.x - reachM, max.x + reachM, ref s0, ref s1) &&
+                   ClipLinear(a.y, b.y, min.y - reachM, max.y + reachM, ref s0, ref s1);
+        }
+
+        /// <summary>The text key for a build that the game refused, by the error type it flagged most (Game.Tools.ErrorType's name).
+        /// ValidationSystem flags every costed Temp edge NotEnoughMoney when the city cannot pay (:1437-1468, :1598-1621).</summary>
+        public static string RefusedKey(string type)
+        {
+            switch (type)
+            {
+                case "SteepSlope":
+                case "OverlapExisting":
+                case "LongDistance":
+                case "ShortDistance":
+                case "InWater":
+                case "ExceedsCityLimits":
+                case "NotEnoughMoney":
+                case "LowElevation":
+                case "NotEnoughClearance":
+                    return "REFUSED[" + type + "]";
+                default:
+                    return "REFUSED[Other]";
+            }
         }
 
         /// <summary>A line drawn ALONG a built lift. A gondola drawn on top of an FG line would read as a
@@ -765,15 +903,29 @@ namespace SkiResortMod.Systems
             return rope;
         }
 
+        /// <summary>The rope of a GROUND end whose coming station levels its approach (StationDef.LevelsApproach): its anchor over the plane
+        /// <paramref name="planeY"/> (StationAlign.LevelPlane).</summary>
+        public static float LevelEndRope(StationDef station, float nodeY, float planeY, out string source)
+        {
+            float rope = planeY + station.RopeAnchorLocalY;
+            source = "ground end, node " + LiftTowerPlan.Sg(rope - nodeY) + " (the top station's anchor, its plane node " + LiftTowerPlan.Sg(planeY - nodeY) + ")";
+            return rope;
+        }
+
         /// <summary>The engine's smoothing apron past a lot's cut window: GetTerrainSmoothingWidth = max(8, |lot size| / 12)
         /// (ObjectUtils.cs:1004-1007) = 8 m for every station lot. The blend inside it lives in the terrain shader [I]: modeled linear.</summary>
-        public const float PadApronM = 8f;
+        public const float PadApronM = TBarRules.PadApronM;
 
         /// <summary>How far past the stub tip, along the line, a station holds the ground at its plane (StationDef.PadBackLocalZ). NaN when
-        /// the station keeps the slope or the row has no pad. Bases: 12 m (the runway). Tops and the tram base: 0 (the pad ends at the stub
-        /// tip, the lot's back edge).</summary>
+        /// the station keeps the slope or the row has no pad. Chair and gondola bases: 12 m (the runway). The T-bar's top: 8 m, as far as the
+        /// game draws it. Every other station: 0 (the pad ends at the stub tip, the lot's back edge).</summary>
         public static float PadReachM(StationDef station) =>
-            station == null || !math.isfinite(station.PadBackLocalZ) ? float.NaN : math.max(0f, station.StubTipLocalZ - station.PadBackLocalZ);
+            station == null || !math.isfinite(station.PadBackLocalZ) ? float.NaN
+                : math.max(0f, station.StubTipLocalZ - (station.LiftTypeId == "tbar" ? StationAlign.DrawnBackZ(station) : station.PadBackLocalZ));
+
+        /// <summary>Where the soft edge past the pad ends, meters from the stub tip. A T-bar's pad ends where the game stops drawing it.</summary>
+        private static float PadEndM(StationDef station, float reach) =>
+            station.LiftTypeId == "tbar" ? math.min(reach + PadApronM, station.StubTipLocalZ + station.FrontLocalZ + PadApronM) : reach + PadApronM;
 
         /// <summary>How far past the stub tip a station the build queue PLACED holds its plane: 0. The bare terrain is read
         /// 10 m past a DQ base's stub tip at one site (e.g. a 12 m runway would leave the plane 10 m lower). Whether a
@@ -791,10 +943,14 @@ namespace SkiResortMod.Systems
             float reach = PadReachM(station);
             if (math.isfinite(reach) && math.isfinite(reachOverrideM))
                 reach = reachOverrideM;
-            if (!math.isfinite(reach) || !math.isfinite(stationY) || distM >= reach + PadApronM)
+            if (!math.isfinite(reach) || !math.isfinite(stationY))
                 return raw;
-            float t = math.saturate((distM - reach) / PadApronM);
-            return math.min(raw, math.lerp(stationY, raw, t));
+            float end = PadEndM(station, reach);
+            if (distM > reach && distM >= end)
+                return raw;
+            float t = distM <= reach ? 0f : math.saturate((distM - reach) / (end - reach));
+            float leveled = math.lerp(stationY, raw, t);
+            return math.min(raw, leveled);
         }
 
         /// <summary>The plane a GROUND end's coming station stands at: vanilla stands it on the terrain at its lot front
@@ -847,7 +1003,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A lift type id with its own TYPE[id] name in LocaleEN.</summary>
         public static bool KnownType(string typeId) =>
-            typeId == "fixedGrip" || typeId == "detachable" || typeId == "gondola" || typeId == "tram";
+            typeId == "fixedGrip" || typeId == "detachable" || typeId == "gondola" || typeId == "tram" || typeId == "tbar";
 
         /// <summary>The plan line's key: the first thing wrong, else PLAN_CLEAR. PLAN_CLEAR is only ever the key of a Sound plan. The
         /// things that can be wrong are:
@@ -869,6 +1025,8 @@ namespace SkiResortMod.Systems
                 high |= plan.Spans[i].HeightViolated;
                 lengthM += plan.Spans[i].LengthM;
             }
+            if (plan.Constants.FollowsGround && (low || high))
+                return "PLAN_BAND";   // too low or too high is one thing for a T-bar, and Build is refused (TBarLine)
             return low ? "PLAN_LOW" : steep ? "PLAN_STEEP" : high ? "PLAN_HIGH" : plan.OverCapTowers > 0 ? (plan.Constants.HasTrains ? "PLAN_TRAIN" : "PLAN_SADDLE")
                 : plan.TooSteepTowers > 0 ? "PLAN_PITCH" : plan.ClearanceTowers > 0 ? "PLAN_CLEARANCE" : "PLAN_CLEAR";
         }
@@ -876,7 +1034,7 @@ namespace SkiResortMod.Systems
         /// <summary>The hovered tower's key, its height (the ladder member's tower top above its base, as the model stands) and how high a
         /// chair or cabin passes over the ground at the tower (rope above the base - the carrier's drop). The keys are:
         ///   * TOWER_LOW when a span beside it is below the floor (the span minimum is not used: at a station end the chairs are at loading
-        ///     height by design)
+        ///     height by design), TOWER_BAND on a T-bar when one is too low or too high for the bars
         ///   * TOWER_TRAIN when its rope bends past its sheave train's cap (<paramref name="bendDeg"/> = the bend,
         ///     <paramref name="capDeg"/> = the cap, both 0 otherwise)
         ///   * TOWER_SADDLE for the same on a tram saddle (its cap 2 x SaddleHalfCapDeg)
@@ -894,6 +1052,8 @@ namespace SkiResortMod.Systems
             bool over = plan.IsOverCap(node);
             bendDeg = over ? math.abs(plan.Nodes[node].DeflectionDeg) : 0f;
             capDeg = over ? plan.Nodes[node].CapDeg : 0f;
+            if (c.FollowsGround && (plan.Spans[node - 1].HeightViolated || plan.Spans[node].HeightViolated || plan.Spans[node - 1].FloorViolated || plan.Spans[node].FloorViolated))
+                return "TOWER_BAND";
             if (plan.Spans[node - 1].FloorViolated || plan.Spans[node].FloorViolated)
                 return "TOWER_LOW";
             if (over)

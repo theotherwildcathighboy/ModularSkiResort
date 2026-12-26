@@ -132,10 +132,10 @@ namespace LiftBatch
 
         private static readonly Dictionary<string, string> s_CidName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        private static JsonElement? MirrorJson(string name, string w)
+        internal static JsonElement? MirrorJson(string name, string w, Func<bool, string, string, bool> check = null)
         {
             string path = CatalogTests.RepoFile("gamedata-mirror/ImportedData/" + name + "/" + name + ".Prefab");
-            if (!Check(path != null, w, name + ".Prefab not in gamedata-mirror"))
+            if (!(check ?? s_Check)(path != null, w, name + ".Prefab not in gamedata-mirror"))
                 return null;
             string text = Regex.Replace(File.ReadAllText(path), "\\$fstrref:(\"[^\"]*\")", "$1");
             return JsonDocument.Parse(text).RootElement;
@@ -238,6 +238,28 @@ namespace LiftBatch
             return -lotDepth * 4f;
         }
 
+        /// <summary>The other edge of the same cut window: the lot front + m_SmoothMaxOffset.y.</summary>
+        private static float MirrorPadFront(string prefab, string w, int lotDepth)
+        {
+            JsonElement? root = MirrorJson(prefab, w);
+            if (root != null)
+                foreach (JsonElement comp in root.Value.GetProperty("components").GetProperty("$rcontent").EnumerateArray())
+                    if (comp.TryGetProperty("m_DontLower", out JsonElement _) && comp.TryGetProperty("m_SmoothMaxOffset", out JsonElement sm))
+                        return lotDepth * 4f + sm.GetProperty("y").GetSingle();
+            return lotDepth * 4f;
+        }
+
+        /// <summary>The pad never raises the ground (m_DontRaise true).</summary>
+        private static bool MirrorOnlyCuts(string prefab, string w)
+        {
+            JsonElement? root = MirrorJson(prefab, w);
+            if (root != null)
+                foreach (JsonElement comp in root.Value.GetProperty("components").GetProperty("$rcontent").EnumerateArray())
+                    if (comp.TryGetProperty("m_DontRaise", out JsonElement dr) && comp.TryGetProperty("m_SmoothMinOffset", out JsonElement _))
+                        return dr.GetBoolean();
+            return false;
+        }
+
         /// <summary>LV-6: the catalog's LV stub (StationDef.LvStubLocalA / B, the ghost mark of StationLvMarkerSystem) equals the mirror's
         /// SkiLiftMarkerLV curve on every base station; tops have none in either; the stub is 3 m and its net is LOW voltage (the probe
         /// counts only Low nets, StationLvStubProbe.IsLv; ElectricityConnection.Voltage Low = 0).</summary>
@@ -285,7 +307,7 @@ namespace LiftBatch
                     if (comp.TryGetProperty("m_Voltage", out JsonElement v))
                         voltage = v.GetInt32();
             Check(voltage == 0, w, "SkiLiftMarkerLV's ElectricityConnection m_Voltage is " + voltage + ", want 0 (Low)");
-            Check(bases == 4 && tops == 4, w, "4 base and 4 top stations checked; got " + bases + " / " + tops);
+            Check(bases == 5 && tops == 5, w, "5 base and 5 top stations checked; got " + bases + " / " + tops);
         }
 
         // LV-7 constants. The vanilla PowerLinePole8m01 mesh, its 3 insulators (mesh-local x, y, z; the vanilla dump) and the vanilla
@@ -318,6 +340,7 @@ namespace LiftBatch
                 string who = st.Prefab + " (" + st.LiftTypeId + " " + st.Role + ")";
                 var poles = new List<(float3 p, quaternion q)>();
                 int boxes = 0;
+                var service = new List<float3>();
                 foreach (JsonElement m in root.Value.GetProperty("m_Meshes").GetProperty("$rcontent").EnumerateArray())
                 {
                     string mesh = m.GetProperty("m_Mesh").GetString();
@@ -327,6 +350,8 @@ namespace LiftBatch
                         poles.Add((P(m, "m_Position"), q));
                     else if (mesh == BoxMesh)
                         boxes++;
+                    if (mesh == PoleMesh || mesh == BoxMesh)
+                        service.Add(P(m, "m_Position"));
                 }
                 var single = new List<(float3 a, int idx)>();
                 var riser = new List<(float3 a, float3 d, int2 idx)>();
@@ -359,6 +384,16 @@ namespace LiftBatch
                     !Check(uniqueIdx, w, who + ": two sub-lane rows share a node index"))
                     continue;
                 (float3 pole, quaternion pq) = poles[0];
+                if (st.LiftTypeId == "tbar")
+                {
+                    // behind the hut, in the rear corner: on the lot, off the riders' track, the queue (z > 0) and the way from the hut's door
+                    // (x -4.96 to -3.96). The stub's outer end lies at the lot's edge on the line side, where a wire comes in from outside.
+                    foreach (float3 at in service)
+                        Check(at.x > -8f && at.x < -6.5f && at.z > -8f && at.z < -3f, w, who + ": pole or box at " + V(at) + ", not in the rear corner on the hut side");
+                    foreach (float3 end in new[] { st.LvStubLocalA, st.LvStubLocalB })
+                        Check(end.x < -5.5f && end.x < -TBarRules.TrackOuterM - 2f && end.z < -3f, w, who + ": the LV stub at " + V(end) + " is in the way");
+                    Check(st.LvStubLocalB.z >= -8f && st.LvStubLocalB.z <= -7f && st.LvStubLocalB.z < st.LvStubLocalA.z, w, who + ": no wire from outside reaches the LV stub at " + V(st.LvStubLocalB));
+                }
                 var insulators = new float3[3];
                 bool anchorsOk = true;
                 for (int i = 0; i < 3; i++)
@@ -405,7 +440,7 @@ namespace LiftBatch
                 }
                 s_Report.Add(line);
             }
-            Check(bases == 4, w, "4 base stations checked; got " + bases);
+            Check(bases == 5, w, "5 base stations checked; got " + bases);
         }
 
         private static string V(float3 v) => "(" + F(v.x) + ", " + F(v.y) + ", " + F(v.z) + ")";
@@ -446,6 +481,14 @@ namespace LiftBatch
                           F(st.StubTipLocalX) + ", 0, " + F(st.StubTipLocalZ + StationAlign.StubLengthM) + ")");
                     // banks-pass 2026-11-09: the pad a ground end plans with is the prefab's cut window (LiftLineInput.PadGround).
                     float pad = MirrorPadBack(st.Prefab, w, lotDepth);
+                    if (st.LiftTypeId == "tbar")
+                        Check(MirrorOnlyCuts(st.Prefab, w), w, who + ": its pad may raise the ground (m_DontRaise, tools/r341/surgery.js)");
+                    if (st.LevelsApproach)
+                    {
+                        float front = MirrorPadFront(st.Prefab, w, lotDepth);
+                        Check(math.abs(front - TBarRules.TopPadFrontM) <= 0.005f, w, who + ": TBarRules.TopPadFrontM " + F(TBarRules.TopPadFrontM) +
+                              " but the mirror cuts to z " + F(front));
+                    }
                     Check(math.isfinite(pad) == math.isfinite(st.PadBackLocalZ) && (!math.isfinite(pad) || math.abs(pad - st.PadBackLocalZ) <= 0.005f),
                           w, who + ": PadBackLocalZ " + F(st.PadBackLocalZ) + " but the mirror's BuildingTerraformOverride cuts to z " + F(pad) +
                           " (NaN = keeps the slope)");
@@ -459,7 +502,7 @@ namespace LiftBatch
                                  " m from the stub tip");
                 }
             }
-            Check(rows == 8, w, "8 catalog stations checked against the mirror; got " + rows);
+            Check(rows == 10, w, "10 catalog stations checked against the mirror; got " + rows);
         }
 
         // Tram 2 (Mod.log 1790-1846): ground (5448, -5687) -> ground (4835, -6201), 800 m, nodes y 1470.12 / 1608.99 (terrain 1469.99 /
@@ -692,19 +735,25 @@ namespace LiftBatch
             // 20 m floor next to the top end. Before, a tower 10 m from the end carried the rope over the crest (the game would refuse it,
             // LP-34). Now the last span stays low over the crest: PLAN_LOW, and the over-cap tower stays.
             Check(key == "PLAN_LOW" && !p.Sound && p.OverCapTowers >= 1, w + " over cap kept", "key " + key + ": " + Desc(p));
-            // PadGround per catalog row: bases hold 12 m past the stub tip, tops and the tram base 0, the FG top and tram top keep the slope.
+            // PadGround per catalog row: bases hold 12 m past the stub tip, the T-bar top 8 m, the T-bar and tram bases and other tops 0, the FG top and tram top keep the slope.
             foreach (LiftTypeDef def in SkiCatalog.Lifts)
                 foreach (StationRole role in new[] { StationRole.Base, StationRole.Top })
                 {
                     StationDef st = SkiCatalog.StationOf(def.Index, role);
                     float reach = LiftLineInput.PadReachM(st);
                     bool keeps = (def.Id == "fixedGrip" || def.Id == "tram") && role == StationRole.Top;
-                    float want = keeps ? float.NaN : role == StationRole.Base && def.Id != "tram" ? 12f : 0f;
+                    float want = keeps ? float.NaN : st.LevelsApproach ? 8f : role == StationRole.Base && def.Id != "tram" && def.Id != "tbar" ? 12f : 0f;
                     Check(keeps ? !math.isfinite(reach) : math.abs(reach - want) < 1e-3f, w + " reach", st.Prefab + ": reach " + F(reach) + ", want " + F(want));
                 }
             Check(LiftLineInput.PadGround(110f, 0f, bas, 100f) == 100f && LiftLineInput.PadGround(110f, 12f, bas, 100f) == 100f &&
                   math.abs(LiftLineInput.PadGround(110f, 16f, bas, 100f) - 105f) < 1e-3f && LiftLineInput.PadGround(110f, 20f, bas, 100f) == 110f &&
                   LiftLineInput.PadGround(95f, 0f, bas, 100f) == 95f, w + " ground", "pad, runway edge, apron half, apron end, never fills");
+            StationDef level = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top);
+            Check(LiftLineInput.PadGround(95f, 0f, level, 100f) == 95f && LiftLineInput.PadGround(110f, 0f, level, 100f) == 100f &&
+                  LiftLineInput.PadGround(110f, 8f, level, 100f) == 100f && LiftLineInput.PadGround(110f, 8.01f, level, 100f) == 110f, w + " level", "the T-bar top's pad never fills and ends hard, 8 m past the lot");
+            StationDef soft = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base);
+            Check(LiftLineInput.PadGround(110f, 0f, soft, 100f) == 100f && math.abs(LiftLineInput.PadGround(110f, 4f, soft, 100f) - 105f) < 1e-3f &&
+                  LiftLineInput.PadGround(110f, 8f, soft, 100f) == 110f && LiftLineInput.PadGround(95f, 4f, soft, 100f) == 95f, w + " soft", "the T-bar base's bank is 8 m long, never fills");
             Check(LiftLineInput.PadGround(110f, 0f, SkiCatalog.StationOf(SkiCatalog.LiftById("fixedGrip").Index, StationRole.Top), 100f) == 110f,
                   w + " keeps slope", "the FG top keeps the slope: its ground end reads the raw ground");
             s_Report.Add("EI-55 pad: plane A node " + F(planeA - yA) + ", B node " + F(planeB - yB) + " | " + e.Describe() + " | key " + key +

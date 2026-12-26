@@ -10,7 +10,8 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, hubMotion$, isNullEntity, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$, toolFacts$ } from "../bindings";
+import type { Entity } from "cs2/utils";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
 import { ConvertCard, ConvertLine, convertDue, convertLineShown } from "./ConvertCard";
@@ -19,20 +20,26 @@ import { operationsAreaOf, operationsReady } from "./buildingRules";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
-import { AreaList, HubHeader } from "./HubHeader";
+import { SeasonView } from "./SeasonView";
+import { AttractionView } from "./AttractionView";
+import { AreaList } from "./AreaList";
+import { HubHeader } from "./HubHeader";
 import { BuildingsView } from "./BuildingsView";
-import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, useHubConnection, view$ } from "./hubState";
+import { NO_FOCUS, areaListOpen$, cardOff$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, reshapeRun$, runToolSeen, sendHoverRun, syncCardOpen$, toolOn$, useHubConnection, view$ } from "./hubState";
 import { FitContext, Pager, useViewPager } from "./fit";
 import type { HubConnection } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { useLayoutReport } from "./layoutReport";
 import { LiftsView } from "./LiftsView";
 import { MoneyView } from "./MoneyView";
-import { OverviewView } from "./OverviewView";
+import { OverviewPage } from "./OverviewPage";
 import { LocText, cx } from "./parts";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
+import { hubClosed } from "./seenRules";
+import { playEvent } from "./sounds";
 import { StatusBlock } from "./StatusBlock";
+import { ToolCard } from "./ToolCard";
 import { HubEscape, TrailMapPanel } from "./TrailMap";
 import { TreesFoldout } from "./TreeControls";
 import { ViewTiles } from "./ViewTiles";
@@ -75,6 +82,17 @@ function RunsTabFollow(): null {
   return null;
 }
 
+/** One sound when the drawn trails are built (ToolFacts.built rises). It hears the first number only. Renders nothing. */
+function BuiltSound(): null {
+  const built = useValue(toolFacts$).built;
+  const heard = useRef(built);
+  useEffect(() => {
+    if (built > heard.current) playEvent("trailBuilt");
+    heard.current = built;
+  }, [built]);
+  return null;
+}
+
 function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | null }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
@@ -97,6 +115,10 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const problemsRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
+  // A new page slides in. Two classes with the same keyframes take turns, because a class that stays does not run again
+  const motion = useValue(hubMotion$);
+  const turn = useRef({ view, n: 0 });
+  if (turn.current.view !== view) turn.current = { view, n: turn.current.n + 1 };
 
   const entries = resortEntries(resorts);
   const hasSign = entries.signs.length > 0;
@@ -106,6 +128,15 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   // pages need the whole height.
   const noticeShown = operations.notice && resorts.some((r) => !sameEntity(r.sign, NULL_ENTITY)) && !convertShown && !convertLineShown(convert)
     && (view === "overview" || view === "runs" || view === "buildings") && !operationsReady(operationsAreaOf(operations, shownSign));
+  // A tool runs: the panel is a small card, so the mountain is free. The views stay mounted (display none), so the picked trail and lift, the
+  // page and the folds are as they were when the tool ends. The header's area list needs the room of the full panel.
+  const tool = useValue(toolOn$);
+  const cardOff = useValue(cardOff$);
+  const areasOpen = useValue(areaListOpen$);
+  // Edit of a built trail keeps the full panel: the trail's own rows stand there.
+  const editing = !isNullEntity(useValue(reshapeRun$));
+  const cardMay = hasSign && !convertShown && !editing;
+  const card = cardMay && tool !== "" && !cardOff && !areasOpen;
   const fixed = hasSign || (runs?.length ?? 0) > 0 || (lifts?.length ?? 0) > 0;
   const rows = view === "runs" ? runsOf(runs, shownSign).length : view === "lifts" ? liftsOf(lifts, shownSign).length : 0;
   useLayoutReport({
@@ -115,10 +146,15 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
 
   // Panel mount: forget the last hover (no send). Panel unmount: clear it in C#
   useEffect(() => {
+    playEvent("hubOpen");
     resetHoverRun();
     areaListOpen$.update(false);
     problemsOpen$.update(false);
-    return () => sendHoverRun(NULL_ENTITY);
+    return () => {
+      sendHoverRun(NULL_ENTITY);
+      playEvent("hubClose");
+      hubClosed();
+    };
   }, []);
 
   // Area switch: keep the view, drop a focused row of the old area, clear the hover
@@ -126,10 +162,11 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   useEffect(() => {
     const f = focused$.value;
     if (f.kind !== "none") {
-      // A run runs$ does not hold yet stays picked (a world pick opens the hub before its list is pushed)
+      // A run or lift its list does not hold yet stays picked (a world pick opens the hub before the list is pushed)
+      const isLift = (l: { entity: Entity; top: Entity }): boolean => sameEntity(l.entity, f.entity) && sameEntity(l.top, f.top);
       const still = f.kind === "run"
         ? runsOf(runs, shownSign).some((r) => sameEntity(r.entity, f.entity)) || !(runs ?? []).some((r) => sameEntity(r.entity, f.entity))
-        : liftsOf(lifts, shownSign).some((l) => sameEntity(l.entity, f.entity) && sameEntity(l.top, f.top));
+        : liftsOf(lifts, shownSign).some(isLift) || !(lifts ?? []).some(isLift);
       if (!still) focused$.update(NO_FOCUS);
     }
     sendHoverRun(NULL_ENTITY);
@@ -159,9 +196,9 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   if (foldSeen.current.view !== view) foldSeen.current = { view, fold, seq: foldSeen.current.seq };
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };
   // The Today card is the History view's first page (HistoryView); its end is a page break (styles.pageBreak, fit.tsx breakClass)
-  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && view !== "runs" && view !== "lifts",
+  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && !card && view !== "runs" && view !== "lifts",
     `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
-    [], [], styles.divider, `${view}|${areaKey}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
+    [], [], styles.divider, `${view}|${areaKey}|${card ? "card" : ""}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
 
   // Plain markup only: an error-boundary fallback must not be able to throw
   const title = t(LOC.title);
@@ -189,17 +226,19 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       case "guests": shownView = <GuestsView />; break;
       case "money": shownView = <MoneyView />; break;
       case "history": shownView = <HistoryView />; break;
-      default: shownView = <OverviewView />; break;
+      case "season": shownView = <SeasonView />; break;
+      case "attraction": shownView = <AttractionView />; break;
+      default: shownView = <OverviewPage />; break;
     }
     body = (
       <>
         <ErrorBoundary where="panel.status" fallback={failed}>
-          <StatusBlock statusRef={statusRef} problemsRef={problemsRef} />
+          <StatusBlock statusRef={statusRef} problemsRef={problemsRef} card={card} />
         </ErrorBoundary>
         <ErrorBoundary where="panel.tiles" fallback={failed}>
           <ViewTiles tilesRef={tilesRef} />
         </ErrorBoundary>
-        <div ref={viewRef} className={styles.viewSlot}>
+        <div ref={viewRef} className={cx(styles.viewSlot, motion && turn.current.n > 0 && (turn.current.n % 2 ? styles.pageInA : styles.pageInB))}>
           <ErrorBoundary key={view} where={`panel.${view}`} fallback={failed}>
             {shownView}
           </ErrorBoundary>
@@ -224,21 +263,26 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       footer={
         <div ref={footerRef} className={styles.footerSlot}>
           {/* the pager at the top of the footer, over the tab row: its corners are where reading a page ends */}
-          {hasSign && !convertShown && viewPager.pages > 1 && <Pager fit={viewPager} />}
+          {hasSign && !convertShown && !card && viewPager.pages > 1 && <Pager fit={viewPager} />}
           <ErrorBoundary where="panel.build" fallback={failed}>
             {/* the conversion card shows the Trails family (the old runs become trails), never the remembered Safety tab */}
-            <OkFooter family={convertShown ? "trails" : undefined} />
+            <OkFooter family={convertShown ? "trails" : undefined} cardMay={cardMay} />
           </ErrorBoundary>
         </div>
       }
       onClose={onClose}
       initialPosition={HUB_PANEL_INITIAL_POSITION}
-      className={cx(styles.panel, fixed && styles.panelFixed)}
-      contentClassName={styles.panelContent}
+      className={cx(styles.panel, motion && styles.motion, fixed && styles.panelFixed, card && styles.panelCard)}
+      contentClassName={cx(styles.panelContent, card && styles.panelContentCard)}
     >
       <FitContext.Provider value={contentRef}>
+        {card && (
+          <ErrorBoundary where="panel.toolCard" fallback={failed}>
+            <ToolCard tool={tool} />
+          </ErrorBoundary>
+        )}
         {/* the two views that scroll as a whole keep a right gutter for the bar (it draws over the content, no gutter of its own) */}
-        <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor, hasSign && !convertShown && (view === "runs" || view === "lifts") && styles.bodyScrolls)}>
+        <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor, card && styles.bodyHidden, hasSign && !convertShown && (view === "runs" || view === "lifts") && styles.bodyScrolls)}>
           {convertLineShown(convert) && (
             <ErrorBoundary where="panel.convertLine" fallback={failed}>
               <ConvertLine state={convert} />
@@ -253,6 +297,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
           {stampNote && <div className={styles.stampNote}>{stampNote}</div>}
           <OverlayBackdrop />
           <RunsTabFollow />
+          <BuiltSound />
           <ErrorBoundary where="panel.areas" fallback={failed}>
             <AreaList />
           </ErrorBoundary>

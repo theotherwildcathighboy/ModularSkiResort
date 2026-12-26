@@ -5,13 +5,13 @@
  *   node tools/export-hub-symbols.js --check   change nothing, exit 1 when any output differs from what the sources produce
  *
  * Sources (read as text, no compiler):
- *   - mod/SkiResortUI/src/hub/hubIcons.ts: HUB_ICON (name, image, wide, word entry, optional European art and width), HUB_ICON_GROUPS (legend groups, in order) and
+ *   - mod/SkiResortUI/src/hub/hubIcons.ts: HUB_ICON (name, image, wide, word entry, optional European art and width), HUB_ICON_ORDER and
  *     the `import x from "./icons/y.svg"` lines.
- *   - mod/SkiResortUI/src/hub/hubText.ts: the English text of each word entry and group title (the hub's own words).
+ *   - mod/SkiResortUI/src/hub/hubText.ts: the English text of each word entry (the hub's own words).
  *   - docs-site/src/data/hub-symbol-meanings.json: the one hand-written part, one meaning per icon NAME. It must name exactly the
  *     HUB_ICON names (a new icon without a meaning fails, a removed icon with a meaning fails).
  * Outputs:
- *   - docs-site/src/data/hub-symbols.json: the groups and their symbols, in legend order. docs-site/src/components/HubSymbols.astro
+ *   - docs-site/src/data/hub-symbols.json: the groups and their symbols, in the order of the hub's tooltip key. docs-site/src/components/HubSymbols.astro
  *     renders it.
  *   - docs-site/public/icons/hub/<file>.svg: byte copies of our own icon files. An icon the hub takes from the game (a `Media/` path)
  *     is NEVER copied: game art is not ours to publish. The docs show our own drawing of it instead,
@@ -36,6 +36,14 @@ const CONTENT = path.join(DOCS, "src", "content", "docs");
 const DOCS_ART = path.join(DOCS, "src", "hub-symbol-art");
 
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
+/** The table's groups. Their names, one after the other, are HUB_ICON_ORDER. The hub shows no group titles. */
+const GROUPS = [
+  { title: "Trail ratings", names: ["green", "blue", "black", "dblack"] },
+  { title: "Trail states", names: ["open", "patchy", "closed", "openpatchy"] },
+  { title: "Ski area", names: ["school", "lift"] },
+  { title: "City services", names: ["power", "snow"] },
+];
+
 class ExportError extends Error {}
 const fail = (msg) => { throw new ExportError(msg); };
 const read = (p) => { try { return fs.readFileSync(p, "utf8").replace(/^﻿/, ""); } catch (e) { return fail(`cannot read ${rel(p)}: ${e.message}`); } };
@@ -72,19 +80,11 @@ function build() {
   for (const m of textTs.matchAll(/^\s*(\w+): \["(SkiResort\.Hub\.[^"]+)", "((?:[^"\\]|\\.)*)"\],?\s*$/gm)) loc.set(m[1], { key: m[2], en: JSON.parse(`"${m[3]}"`) });
   const en = (name) => loc.get(name) || fail(`${rel(TEXT_TS)}: HUB_LOC.${name} not found`);
 
-  const groupsBlock = (iconsTs.split("export const HUB_ICON_GROUPS")[1] || "").split("];")[0];
-  const groups = [];
-  const seen = new Set();
-  for (const m of groupsBlock.matchAll(/\{ title: HUB_LOC\.(\w+), names: \[([^\]]*)\] \}/g)) {
-    const names = [...m[2].matchAll(/"(\w+)"/g)].map((x) => x[1]);
-    groups.push({ title: en(m[1]).en, titleKey: en(m[1]).key, names });
-    for (const n of names) {
-      if (!icons.has(n)) fail(`HUB_ICON_GROUPS names "${n}", which is not in HUB_ICON`);
-      if (seen.has(n)) fail(`HUB_ICON_GROUPS lists "${n}" twice`);
-      seen.add(n);
-    }
-  }
-  for (const n of icons.keys()) if (!seen.has(n)) fail(`HUB_ICON.${n} is in no legend group (HUB_ICON_GROUPS)`);
+  const orderLine = (iconsTs.split("export const HUB_ICON_ORDER")[1] || "").split("];")[0];
+  const order = [...orderLine.matchAll(/"(\w+)"/g)].map((x) => x[1]).join(" ");
+  const grouped = GROUPS.map((g) => g.names.join(" ")).join(" ");
+  if (order !== grouped) fail(`GROUPS (${grouped}) is not HUB_ICON_ORDER (${order})`);
+  if (order.split(" ").sort().join(" ") !== [...icons.keys()].sort().join(" ")) fail("HUB_ICON_ORDER does not list every HUB_ICON name once");
 
   let meanings;
   try { meanings = JSON.parse(read(MEANINGS)); } catch (e) { if (e instanceof ExportError) throw e; fail(`${rel(MEANINGS)}: ${e.message}`); }
@@ -102,9 +102,8 @@ function build() {
   const svgs = new Map();
   const out = {
     _generated: "tools/export-hub-symbols.js from mod/SkiResortUI/src/hub/hubIcons.ts and hubText.ts. Do not edit: run the script.",
-    groups: groups.map((g) => ({
+    groups: GROUPS.map((g) => ({
       title: g.title,
-      titleKey: g.titleKey,
       symbols: g.names.map((n) => {
         const ic = icons.get(n);
         const out = ic.file || `${n}.svg`;
@@ -115,7 +114,7 @@ function build() {
       }),
     })),
   };
-  return { json: JSON.stringify(out, null, 2) + "\n", svgs, count: icons.size, groups: groups.length };
+  return { json: JSON.stringify(out, null, 2) + "\n", svgs, count: icons.size, groups: GROUPS.length };
 }
 
 function pagesUsingTable() {

@@ -177,7 +177,7 @@ tower reads TOWER_TRAIN (bend and cap). The plan line is green only for a sound 
 - A ground end uses the anchor of the station that will finish it. The anchor is over the terrain at that station's lot front (`LiftLineInput.GroundEndRope`,
   LiftLineEdit.md "Ground ends", FIX-LIST 48).
 - A ground end also samples the ground that station will leave (`LiftLineInput.PadSampler`, banks-pass 2026-11-09). A pad-cutting station
-  holds the ground at its plane out to `PadReachM` past the stub tip. Bases: 12 m. Tops and the tram base: 0. The value comes from
+  holds the ground at its plane out to `PadReachM` past the stub tip. Chair and gondola bases: 12 m. The T-bar top: 8 m. Other tops, the T-bar base and the tram base: 0. The value comes from
   `StationDef.PadBackLocalZ`. An 8 m linear apron then blends back to the raw ground (the shader blend is [I]). The pad never fills.
   The FG top and the tram top keep the slope and read raw ground. Before, every pad-cutting base ground end on a slope read a false
   SUNK_END (EI-55 pad).
@@ -235,6 +235,21 @@ and this line's other end go through `LiftLineInput.JoinBendWarnDeg` (LiftAlignM
 Over BendWarnDeg, the tooltip's notice slot keeps `SkiResort.LiftTool.BEND` standing after SUNK and before OPEN_END. The {DEG} value has
 one decimal and rounds up like the hub (`Deg` = LiftCensus.BendWarnTenths / 10, unit floatSingleFraction). Each plan logs one `BEND` WARN
 line. Build stays allowed. Bends on built lines (net tool, moved nodes) are the hub's LiftBend row (LiftCensus.md, Plan bends at towers).
+
+## Built nets near the line
+Each plan judges built nets three times: crossings, road keep-outs and lines that run along the drawn one. `CollectNear` reads the net
+search tree of the game once per plan (`Game.Net.SearchSystem`, the edges with their node geometry, SearchSystem.cs:99-222). It keeps
+what stands within 100 m of the line (`LiftLineInput.NearReachM`, `BoxNearLine`), and all three read that list in entity order. The tree
+holds no Temp edge. The tool drops nodes, owned edges and deleted edges. LiftBatch KO-4 shows that no judged net falls outside.
+The loose ends come from the census (`LineOwners`), like the ropes.
+
+## Refused builds
+`RequestBuild` refuses ALONG, a crossing that cannot be built, a T-bar fault and BACKWARD. The game may still refuse the Temps. Then the
+notice follows the error type it flagged most (`LiftLineInput.RefusedKey`, code lines of 1.7.0f1):
+- LowElevation: the net must be elevated (RequireElevated). The edge and both of its nodes stand lower than twice its elevation limit
+  (Game.Net/ValidationHelpers.cs:1551-1566).
+- NotEnoughClearance: the height boxes overlap only in the clearance zone (ValidationHelpers.cs:406-409).
+- Any other type names no cause (InvalidShape and TightCurve too: the edge or node geometry folds). The error icons stay on the ghost.
 
 ## Section delete by the rope (2026-11-03, DECISIONS 591, F1)
 The vanilla bulldozer tests a lift edge only on its sheet: EdgeGeometry + the composition's m_SurfaceHeight.max (Game.Net/
@@ -333,6 +348,9 @@ PowerlineHigh alone, inside every lift's ConnectLayers). Readers that test only 
 - ConnectionWarningSystem.cs:2363-2367
 - ElectricityUIUtils.cs:12-43
 - RaycastJobs.cs:562-563
+
+SetTypeLayers also sets LocalConnectData.m_Layers of each line prefab to none. A line's end that only stops near another net then gets no
+local connection to it. See EngineNotes/StationJoinSystem.md, "No power past the reach".
 
 Vanilla net-tool snapping uses CanConnect too (NetToolSystem.cs:527, 718, 1043), so it no longer snaps one type onto another's node.
 

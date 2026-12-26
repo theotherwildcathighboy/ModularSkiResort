@@ -1,5 +1,5 @@
 /*
- * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area.
+ * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area (on the Overview the reason line in its place).
  * Both have fixed heights (the line 1.6 em; the band always ONE 1.45 em slot row with "+N"), so a value change never moves the layout.
  * Each row is ONE text node (one <LocText> per branch, gate R13); the row text is the tooltip's first line, so the ellipsis is the net.
  * The line never says "Open" while no lift runs, and says "Limited" in the warning color while a lift is out for a fault or the weather
@@ -14,19 +14,21 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  isCatTrackRow, BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOverNight, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer, trailsNightClosed, trailsOpenNow,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
-import { focused$, historyBack$, problemsOpen$, reshapeRun$, view$ } from "./hubState";
-import { runTitle } from "./RunList";
+import { historyBack$, problemsOpen$, view$ } from "./hubState";
+import { Mountain } from "./Mountain";
+import { mountainOn, mountainStorm } from "./mountainRules";
+import { OverviewReason } from "./OverviewReason";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry, monthName } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
 import { clockText } from "./trailMapRules";
@@ -34,7 +36,7 @@ import { IconText } from "./iconText";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
-function StatusSentence({ row, live, lifts, limited, waiting, t }: {
+export function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; limited: boolean; waiting: boolean; t: Translate;
 }): JSX.Element {
   const twelve = useTwelveHour();   // a hook: called on every render (React #300)
@@ -55,7 +57,9 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
     // at -8 C read "Closed for the summer"), else the summer
     const kind = closedSeasonLine(live, waiting);
     if (kind === "convert") return <>{t(HUB_LOC.statusLineConvert)}</>;
-    if (kind === "snow") return <>{t(HUB_LOC.statusLineSnow)}</>;
+    if (kind === "snow") return live.topTempKnown
+      ? <LocText entry={HUB_FMT.statusLineSnowTemp} args={{ TEMP: numArg(live.topTempC, Unit.Temperature, false, false) }} />
+      : <>{t(HUB_LOC.statusLineSnow)}</>;
     if (month >= 0 && kind === "autumn") return <LocText entry={HUB_FMT.statusLineOffSeason} args={{ MONTH: monthName(month, t) }} />;
     return month >= 0 ? <LocText entry={HUB_FMT.statusLineSummer} args={{ MONTH: monthName(month, t) }} />
       : <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
@@ -81,7 +85,7 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   }
 }
 
-function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; live: ResortLive | null; liftsOff: boolean }): JSX.Element {
+export function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; live: ResortLive | null; liftsOff: boolean }): JSX.Element {
   if (row && row.kind === 1) return <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.statusMark, styles.glyphWarnTone)} />;
   const s = !live ? -1 : liftsOff && live.status > 0 ? 1 : live.status;   // No lift runs (night or closed): the closed mark
   const shape = s === 3 ? styles.openFull : s === 2 ? styles.openPartly : s >= 0 ? styles.openClosed : null;
@@ -161,6 +165,11 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
     case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
     case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }} />;   // detail = the people in line
+    case "liftOut": return <LocText entry={HUB_FMT.problemLiftOut} args={{ NAME }} />;
+    case "skiingOffForNow": return <>{t(HUB_LOC.problemSkiingOffForNow)}</>;
+    case "skiingOff": return <>{t(HUB_LOC.problemSkiingOff)}</>;
+    case "trailsOffForNow": return <>{t(HUB_LOC.problemTrailsOffForNow)}</>;
+    case "trailsOff": return <>{t(HUB_LOC.problemTrailsOff)}</>;
     case "runsUnserved": return <LocText entry={HUB_FMT.problemRunsUnserved} args={{ N }} />;
     case "runsUnrateable": return <LocText entry={HUB_FMT.problemRunsUnrateable} args={{ N }} />;
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
@@ -174,7 +183,6 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "skiDaysCannotReach": return <>{t(HUB_LOC.problemSkiDaysCannotReach)}</>;
     case "skiDaysNoGuestsNear": return <LocText entry={HUB_FMT.problemSkiDaysNoGuestsNear} args={{ KM: numArg(p.detail * 100, Unit.Length) }} />;
     case "noParkingNearLodge": return <ParkingProblemText p={p} t={t} />;
-    case "trailLooseEndTop": case "trailLooseEndBottom": return <LooseEndProblemText p={p} t={t} />;
     case "lodgeNotSlopeside": return <>{t(HUB_LOC.problemLodgeNotSlopeside)}</>;
     case "depotNoRoad": return <>{t(HUB_LOC.problemDepotNoRoad)}</>;
     case "depotNoLine": return <>{t(HUB_LOC.problemDepotNoLine)}</>;
@@ -191,9 +199,9 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
 }
 
 /** The LiftLowSpan row: "Lift 1: chairs pass 1.2 m above the ground". detail is the height in tenths (0 = the carriers touch the
- *  ground). pct 1 = cabins. The tip names the span (LowSpanTip). */
+ *  ground). pct 1 = cabins, 2 = a T-bar's bars. The tip names the span (LowSpanTip). */
 function LowSpanText({ p, t, NAME }: { p: ProblemRow; t: Translate; NAME: string }): JSX.Element {
-  const CARRIERS = t(p.pct === 1 ? HUB_LOC.carriersCabins : HUB_LOC.carriersChairs);
+  const CARRIERS = t(p.pct === 1 ? HUB_LOC.carriersCabins : p.pct === 2 ? HUB_LOC.carriersBars : HUB_LOC.carriersChairs);
   return p.detail > 0
     ? <LocText entry={HUB_FMT.problemLiftLowSpan} args={{ NAME, CARRIERS, M: numArg(p.detail / 10, Unit.Height) }} />
     : <LocText entry={HUB_FMT.problemLiftLowSpanGround} args={{ NAME, CARRIERS }} />;
@@ -206,6 +214,7 @@ function LowSpanTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     : p.count > 0 || p.more > 0
       ? <LocText entry={HUB_FMT.lowSpanStation} args={{ N: numArg(Math.max(p.count, p.more), Unit.Integer) }} />
       : t(HUB_LOC.lowSpanStations);
+  if (p.pct === 2) return <LocText entry={HUB_FMT.problemTipLiftLowSpanTBar} args={{ WHERE }} />;
   /* the planner floors (C# LiftTowerPlanConstants): 3 m chairs and cabins, 5 m tram cabins */
   return <LocText entry={HUB_FMT.problemTipLiftLowSpan} args={{ WHERE, CHAIR: numArg(3, Unit.Height), TRAM: numArg(5, Unit.Height) }} />;
 }
@@ -254,31 +263,10 @@ function NoRoadTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   return <TipLines lines={[gap, rule]} />;
 }
 
-/** Skiers do not count for a cat track: its tip is the lever alone. */
-function LooseEndTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
-  const run = (useValue(runs$) ?? []).find((x) => x && sameEntity(x.entity, p.subject));
-  return <TipLines lines={[!(run && isCatTrackRow(run)) && t(HUB_LOC.problemTipTrailLooseEnd), t(HUB_LOC.problemTipTrailLooseEndLever)]} />;
-}
-
-/** The loose-end row names its trail and the trail it stops short of (C#'s subject and subjectTop, their names from the runs rows):
- *  "Pine: its bottom stops short of Cat track 2". A name not in the rows yet reads the dash. */
-function LooseEndProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
-  const runs = useValue(runs$);
-  const nameOf = (e: ProblemRow["subject"]): string => {
-    const r = (runs ?? []).find((x) => x && sameEntity(x.entity, e));
-    return r ? runTitle(r, t) : "–";
-  };
-  const args = { NAME: nameOf(p.subject), HOST: nameOf(p.subjectTop) };
-  return p.detail === 1
-    ? <LocText entry={HUB_FMT.problemTrailLooseEndBottom} args={args} />
-    : <LocText entry={HUB_FMT.problemTrailLooseEndTop} args={args} />;
-}
-
-/** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5", "10 trail ends stop short of another trail"). A plain row is ProblemText. */
-function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
+/** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5"). A plain row is ProblemText. */
+export function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   if (b.group.length < 2) return <ProblemText p={b.row} t={t} />;
-  const N = numArg(groupCount(b.group), Unit.Integer);
-  if (b.row.code === PROBLEM.TrailLooseEnd) return <LocText entry={HUB_FMT.problemGroupTrailLooseEnd} args={{ N }} />;
+  const N = numArg(b.group.length, Unit.Integer);
   const NAMES = liftNameList(b.group.map((p) => p.name));
   switch (b.row.code) {
     case PROBLEM.LiftUnfinished: return <LocText entry={HUB_FMT.problemGroupLiftUnfinished} args={{ N, NAMES }} />;
@@ -287,23 +275,16 @@ function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   }
 }
 
-/** A folded row opens the view of what it names (hubRules.groupClick). A plain row clicks as before. */
-function bandClick(b: BandRow): ProblemClick {
-  return b.group.length >= 2 ? groupClick(b.row.code) : problemClick(b.row);
+/** A folded row opens the Lifts view (only lift codes fold here). A plain row clicks as before. */
+export function bandClick(b: BandRow): ProblemClick {
+  return b.group.length >= 2 ? "liftsView" : problemClick(b.row);
 }
 
-function runClick(click: ProblemClick, p: ProblemRow): void {
+export function runClick(click: ProblemClick, p: ProblemRow): void {
   if (click === "sign") hubTriggers.focusBuilding(p.subject);
   else if (click === "lift") hubTriggers.focusLift(p.subject, p.subjectTop);
   else if (click === "liftsView") view$.update("lifts");
   else if (click === "runsView") view$.update("runs");
-  else if (click === "trail") {
-    // as a click on the trail's row in the Runs view: picked, the camera flies there
-    reshapeRun$.update(NULL_ENTITY);
-    view$.update("runs");
-    focused$.update({ kind: "run", entity: p.subject, top: NULL_ENTITY });
-    hubTriggers.focusRun(p.subject);
-  }
 }
 
 /** The single band rows whose row says it all: problemTip has no body for them, so a tooltip would only repeat the title. */
@@ -311,7 +292,7 @@ const TITLE_ONLY_TIP: ReadonlySet<ProblemVariant> = new Set<ProblemVariant>(["un
 
 /** The tooltip of a band row. A folded row lists its lifts, one line each. A TITLE_ONLY_TIP row has none (null: Tip draws no
  *  balloon). */
-function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element | null {
+export function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element | null {
   if (b.group.length < 2) {
     const v = problemVariant(b.row);
     return v !== null && TITLE_ONLY_TIP.has(v) ? null : problemTip(b.row, factors, live, t);
@@ -324,9 +305,6 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
       lines={[
         <BandText key="h" b={b} t={t} />,
         ...b.group.map((p, i) => <ProblemText key={i} p={p} t={t} />),
-        // the rows C# cut: the line says the whole count, the tip names the rest
-        groupCount(b.group) > b.group.length && <LocText key="m" entry={HUB_FMT.problemGroupTrailLooseEndMore} args={{ N: numArg(groupCount(b.group) - b.group.length, Unit.Integer) }} />,
-        b.row.code === PROBLEM.TrailLooseEnd && t(HUB_LOC.problemTipTrailLooseEndLever),
         all,
       ]}
     />
@@ -344,6 +322,16 @@ function reachTip(cause: number): LocEntry {
   }
 }
 
+/** The second line of the no-power tip: what the base station lacks, the row's `detail` (C# LiftPowerCause). 0 or unknown: no line. */
+function powerCause(cause: number): LocEntry | null {
+  switch (cause) {
+    case POWER_CAUSE.RoadDead: return HUB_LOC.problemTipLiftNoPowerRoad;
+    case POWER_CAUSE.WireDead: return HUB_LOC.problemTipLiftNoPowerWire;
+    case POWER_CAUSE.NoSupply: return HUB_LOC.problemTipLiftNoPowerNone;
+    default: return null;
+  }
+}
+
 function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element {
   const PCT = numArg(p.pct, Unit.Percentage);
   // the lift reach (along the line) and its top margin (a height), in the player's units (hubRules RULE_DIST_M)
@@ -355,7 +343,11 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "lodgesAllOff": body = t(HUB_LOC.problemTipLodgesAllOff); break;
     case "lodgesSomeOff": body = t(HUB_LOC.problemTipLodgesSomeOff); break;
     case "efficiency": case "efficiencyMore": case "notRunning": case "notRunningMore": body = t(HUB_LOC.problemTipEfficiency); break;
-    case "liftNoPower": body = t(HUB_LOC.problemTipLiftNoPower); break;
+    case "liftNoPower": {
+      const cause = powerCause(p.detail);
+      body = <TipLines lines={[t(HUB_LOC.problemTipLiftNoPower), cause !== null ? t(cause) : null]} />;
+      break;
+    }
     case "liftSectionMissing": body = t(HUB_LOC.problemTipLiftSectionMissing); break;
     case "liftUnfinished": body = t(HUB_LOC.problemTipLiftUnfinished); break;
     case "noLift": body = <LocText entry={HUB_FMT.problemTipNoLift} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
@@ -363,9 +355,9 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
-    case "trailLooseEndTop": case "trailLooseEndBottom":
-      body = <LooseEndTip p={p} t={t} />;
-      break;
+    case "liftOut": body = t(HUB_LOC.problemTipLiftOut); break;
+    case "skiingOffForNow": case "skiingOff": body = t(HUB_LOC.problemTipSkiingOff); break;
+    case "trailsOffForNow": case "trailsOff": body = t(HUB_LOC.problemTipTrailsOff); break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;
@@ -418,11 +410,11 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
   );
 }
 
-function ProblemIconEl({ p }: { p: ProblemRow | null }): JSX.Element {
+export function ProblemIconEl({ p, className = styles.problemIcon }: { p: ProblemRow | null; className?: string }): JSX.Element {
   const icon = problemIcon(p);
-  if (icon.kind === "img") return <NotifIcon src={icon.src} className={styles.problemIcon} />;
+  if (icon.kind === "img") return <NotifIcon src={icon.src} className={className} />;
   const tone = icon.tone === "warn" ? styles.glyphWarnTone : icon.tone === "info" ? styles.glyphDimTone : styles.glyphDimmerTone;
-  return <Glyph src={icon.src} className={cx(styles.problemIcon, tone)} />;
+  return <Glyph src={icon.src} className={cx(className, tone)} />;
 }
 
 /** A band slot: always a `.problemSlotRow` (1.45 em). The last slot carries the "+N" cell. */
@@ -514,8 +506,8 @@ function useStatusDrop(rowRef: RefObject<HTMLDivElement>, key: string): number {
   return drop;
 }
 
-export function StatusBlock({ statusRef, problemsRef }: {
-  statusRef: RefObject<HTMLDivElement>; problemsRef: RefObject<HTMLDivElement>;
+export function StatusBlock({ statusRef, problemsRef, card }: {
+  statusRef: RefObject<HTMLDivElement>; problemsRef: RefObject<HTMLDivElement>; card: boolean;
 }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
@@ -542,7 +534,9 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const band = foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
-  const popOpen = useValue(problemsOpen$) && more > 0;
+  const reason = useValue(view$) === "overview" && !!sign;   // the Overview's own list has the problems
+  const fault = reason ? band.find((b) => b.row.severity >= 2) : undefined;
+  const popOpen = useValue(problemsOpen$) && more > 0 && !reason;
   // the condition word (Powder day, Thawing, Waiting for snow, Too warm) has its own fixed place before the snow pair; the
   // pair shows whenever known ("64 cm · 88% covered"), so the slot never changes meaning. With no number known the slot keeps the
   // season word (statusHint "season").
@@ -584,14 +578,14 @@ export function StatusBlock({ statusRef, problemsRef }: {
   );
 
   return (
-    <>
+    <Mountain on={reason && !card && mountainOn(l, row ? row.runs : 0, areaLiftRows.length)} sign={sign} lifts={areaLiftRows} whys={counts} storm={mountainStorm(l, counts ?? [])}>
       <Tip tip={statusTip(row, l, city, t, inches)}>
         <div ref={statusRef} className={cx(styles.statusRow, todayOk && styles.statusRowButton)}>
           {todayOk ? (
             <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.statusButton, todayOpen && styles.buttonOn) }}
               onSelect={() => {
                 if (view === "history") view$.update(historyBack$.value);
-                else { historyBack$.update(view); view$.update("history"); }
+                else { if (view !== "season") historyBack$.update(view); view$.update("history"); }
               }}>
               {statusInner}
               <Glyph src={todayOpen ? "Media/Glyphs/ThickStrokeArrowUp.svg" : "Media/Glyphs/ThickStrokeArrowDown.svg"} className={styles.statusChevron} />
@@ -600,7 +594,12 @@ export function StatusBlock({ statusRef, problemsRef }: {
         </div>
       </Tip>
       <div ref={problemsRef} className={cx(styles.problems, styles.problemsAnchor)}>
-        {slots.map((b, i) => (
+        {reason && row && (
+          <div className={styles.reasonRow}>
+            <div className={styles.reasonText}><OverviewReason row={row} l={l} fault={fault ? <BandText b={fault} t={t} /> : null} lifts={areaLiftRows} t={t} /></div>
+          </div>
+        )}
+        {!reason && slots.map((b, i) => (
           <ProblemSlot key={i} b={b} slot={i} more={i === BAND_SLOTS - 1 ? more : 0} factors={factors} live={l} t={t}
             noneLine={i === 0 && band.length === 0 && !(l && (statusVariant(row, l) === "unknown" || statusVariant(row, l) === "settling"))} popOpen={popOpen} />
         ))}
@@ -631,6 +630,6 @@ export function StatusBlock({ statusRef, problemsRef }: {
           </div>
         )}
       </div>
-    </>
+    </Mountain>
   );
 }

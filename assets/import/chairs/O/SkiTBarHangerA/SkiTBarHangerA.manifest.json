@@ -1,0 +1,96 @@
+{
+  "name": "SkiTBarHangerA",
+  "written_utc": "2026-12-25T04:24:55Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiTBarHangerA.fbx": {
+      "bytes": 33116,
+      "sha1": "82ec198a611132504b0a83a6f80cc5c2f4ec279b"
+    },
+    "SkiTBarHangerA_LOD1.fbx": {
+      "bytes": 22604,
+      "sha1": "0183e7447d25aafeba3d0f09e1234c36926aac09"
+    },
+    "SkiTBarHangerA_LOD2.fbx": {
+      "bytes": 18860,
+      "sha1": "019e2451c0d7559b5e01f442f59c5f055a4faacd"
+    },
+    "settings.json": {
+      "bytes": 1173,
+      "sha1": "334fa557e036c957298073d5efb638adffb6b9f7"
+    }
+  },
+  "generator": "lift_tbar_finish.py",
+  "args": {
+    "textures": "assets/textures",
+    "import_root": "assets/import",
+    "only": "SkiTBarHangerA,SkiTBarBaseA,SkiTBarTopA",
+    "ao": 48,
+    "atlas": 0,
+    "work": "assets/preview/tbar-work"
+  },
+  "kind": "hanging",
+  "caps": {
+    "kind": "hanging",
+    "lod0_cap": 315,
+    "lod1_ratio": 0.5,
+    "lod2_cap": 100,
+    "expected_lods": [
+      1,
+      2
+    ]
+  },
+  "warnings": [],
+  "tris": {
+    "LOD0": 276,
+    "LOD1": 116,
+    "LOD2": 76
+  },
+  "part_table": [
+    "clamp",
+    "neck",
+    "drum",
+    "cord"
+  ],
+  "bounds_game": {
+    "min": [
+      -0.097,
+      0.0,
+      -0.1706
+    ],
+    "max": [
+      0.2618,
+      2.64,
+      0.1706
+    ]
+  },
+  "colors_srgb": [
+    [
+      0.62,
+      0.62,
+      0.635
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ],
+    [
+      0.55,
+      0.55,
+      0.56
+    ]
+  ],
+  "shared_from": "../SkiLiftChair6O/SkiLiftChair6O",
+  "atlas_px": 512,
+  "pivot_game": [
+    0.0,
+    2.58,
+    0.0
+  ],
+  "reach_m": [
+    2.6,
+    4.46
+  ],
+  "rake_deg": 15.0
+}

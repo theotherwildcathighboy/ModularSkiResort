@@ -5,8 +5,8 @@
 // area, any state.
 // The fold's overlay chip fires armMergeOverlay (bool). `mergeOverlay` says whether SkiMergeOverlaySystem is armed and how many
 // buildings it tints (green: a tier fits, gray: lot too small).
-// The card says, before a merge, whether the building is Near: within SlopesideMaxM of any area's runs or lift stations
-// (the overlay's test SkiResortAttractivenessSystem.NearAnySlopeside). So a player sees before paying that it would not count.
+// The card names the area the building joins and says, before a merge, whether it is Near: within SlopesideMaxM of that area's runs or lift
+// stations (SkiResortAttractivenessSystem.WouldCountSlopeside, the test of the count). So a player sees before paying that it would not count.
 // The Buildings tab's Mergeable buildings toggle and the fold's chip both fire armMergeOverlay.
 // The card and the overlay state also say whether any ski area has a run outline or a lift station (Geometry, TryGetSlopesideBounds)
 // and the reach in meters (ReachM = SlopesideMaxM). With none, nothing can be Near: the card warns and its Merge button is off, and the
@@ -31,8 +31,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>bindings.ts MergeCardState. Tier -1 = not merged. AllowedMask: bit t = tier t fits the lot (MergeRules.AllowedMask).
         /// Refusal / State / Outcome: MergeRules.Refusal, MergeRules.State, SkiMergeSystem.Outcome numbers. Charge[t]: what merging (or
-        /// changing) to tier t costs now. Monthly[t]: its monthly fee. Near: within SkiDayRules.SlopesideMaxM of any area's run
-        /// outline or lift station now (NearAnySlopeside, the last recompute's geometry). For a merged building, the State says it.
+        /// changing) to tier t costs now. Monthly[t]: its monthly fee. Area: the area it belongs to, or would join. Near: within
+        /// SkiDayRules.SlopesideMaxM of a run outline or lift station of that area now (WouldCountSlopeside, the last recompute's geometry). For a merged building, the State says it.
         /// Geometry: some ski area has a run outline or a lift station (TryGetSlopesideBounds). ReachM:
         /// SkiDayRules.SlopesideMaxM in whole meters, for the card's "no runs or lift stations yet" warning.
         /// AffordMask: bit t = the city can pay Charge[t] now (PlayerMoney). The card turns the fee red and the button off when
@@ -346,8 +346,11 @@ namespace SkiResortMod.Systems
                 Monthly = new int[tiers],
             };
             bool merged = EntityManager.TryGetComponent(b, out SkiMergedLodge tag);
+            Entity joins = Entity.Null;
             card.Near = EntityManager.TryGetComponent(b, out Game.Objects.Transform transform) &&
-                        m_Attractiveness.NearAnySlopeside(transform.m_Position.xz);
+                        m_Attractiveness.WouldCountSlopeside(transform.m_Position.xz, out joins);
+            if (!merged)
+                card.Area = AreaNameOf(joins);
             card.Geometry = HasSlopeside();
             card.ReachM = (int)SkiDayRules.SlopesideMaxM;
             MergeRules.Facts facts = SkiMergeSystem.ReadFacts(EntityManager, m_PrefabCatalog, b, forTag: merged);
@@ -374,12 +377,11 @@ namespace SkiResortMod.Systems
             return card;
         }
 
-        /// <summary>True when the merge card shows a merged building: only its card reads the stats rows (AreaNameOf). An unmerged
-        /// building's card needs no catalog or stats rebuild (opt pass hub-01).</summary>
+        /// <summary>True while the merge card shows: it names the area of the building from the stats rows (AreaNameOf).</summary>
         private bool MergeCardNeedsStats()
         {
             Entity b = m_MergeCardBuilding;
-            return b != Entity.Null && EntityManager.Exists(b) && EntityManager.HasComponent<SkiMergedLodge>(b);
+            return b != Entity.Null && EntityManager.Exists(b) && MergeCardMayShow(b);
         }
 
         private string AreaNameOf(Entity sign)

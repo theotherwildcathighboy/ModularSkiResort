@@ -55,7 +55,7 @@ const LIFT_WHY_GAME = "SkiResort.Tooltip.QUICK_LIFT_WHY[GAME]";
 
 /* A build in flight (QuickRunsToolSystem.Building): the tool builds runs a chunk at a time until the build is done or stopped. */
 function building(q: QuickRunsState): boolean {
-  return q.phase === "Emitted" || q.phase === "Retry" || q.phase === "Applying";
+  return q.phase === "Emitted" || q.phase === "Retry";
 }
 
 /* A tree job in flight: planting, or Undo trees (planting false with a progress total). */

@@ -196,6 +196,16 @@ namespace ResortBatch
             Score.Result bump2 = free;
             bump2.LiftsClosedByPlayer = 1;
             Check(!free.Equals(bump2), w + " SH14", "Equals compares LiftsClosedByPlayer");
+            // SH15: one the player closed for a whole lift day adds nothing in the winter either, as if fully open too; the others keep their value
+            winterClosed[0] = new Score.LiftInput { Complete = true, Powered = true, PlayerClosed = true, ClosedForDay = true };
+            Score.Result shutDay = Score.Compute(Area(2), Medium(), winterClosed, null), two = Score.Compute(Area(2), Medium(), Lifts(2), null);
+            Check(shutDay.S == two.S && shutDay.Attraction == two.Attraction && shutDay.LiftsValue == two.LiftsValue && shutDay.S < winter.S && shutDay.LiftsCounted == 3 &&
+                  shutDay.LiftsClosedByPlayer == 1 && shutDay.LiftsClosedForDay == 1 && winterPlayer.LiftsClosedForDay == 0, w + " SH15",
+                  $"winter, one of three lifts closed for a whole lift day: worth what two lifts are (S {shutDay.S} vs {two.S}, three {winter.S})");
+            var asOpen = new List<Score.LiftInput>();
+            foreach (Score.LiftInput l in winterClosed)
+                asOpen.Add(Score.AsIfOpen(l));
+            Check(Score.Compute(Area(2), Medium(), asOpen, null).S == two.S && !Score.LiftAdds(winterClosed[0], true), w + " SH15", "as if fully open it counts again (pass price and limit)");
         }
 
         private static bool Check(bool cond, string where, string msg)

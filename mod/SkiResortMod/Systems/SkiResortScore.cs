@@ -150,6 +150,9 @@ namespace SkiResortMod.Systems
             public double TopM, BottomM; // heights for the vertical. Non-finite values are skipped
             public bool Patrolled; // PatrolRule.Patrolled(run top xz, the area's active patrol huts)
             public int ParkSize; // the terrain park standing on it, 0 none, 1-3 = S / M / L (ParkFeatureSystem.StandingSize)
+            // Appended: a park lift (a T-bar) serves its park now / would with power and open (LiftServedRule.ParkLiftReaches). Default
+            // false = the old behavior.
+            public bool ParkLift, ParkLiftBuilt;
         }
 
         public struct LiftInput
@@ -164,15 +167,20 @@ namespace SkiResortMod.Systems
             // Appended: the player's Close lift is on at either station (SkiLiftService). A lift the player closed carries nobody;
             // in summer mode it adds nothing and is no sightseeing lift (LiftAdds). Default false = the old behavior.
             public bool PlayerClosed;
+            // Appended: the player closed it through one whole lift day, and no game hour open since (SkiLiftChargeSystem.IsClosedForDay). It
+            // adds nothing in any season, nor to the as-if-open score. A shorter close keeps its winter value. Default false.
+            public bool ClosedForDay;
         }
 
         /// <summary>Whether a complete, powered lift adds its value to S. In summer mode (no counted run but
         /// cat tracks) only the lifts that run add their summer share (the tram that carries sightseers); a lift held for the season adds
-        /// nothing, and so does a lift the player closed (it carries no sightseer). In winter mode every counted lift adds, as before (the
-        /// hold's hysteresis hour after an opening reads open; a lift closed for a day keeps the area's value).</summary>
-        public static bool LiftAdds(in LiftInput lift, bool summer) => !(summer && (lift.SeasonHeld || lift.PlayerClosed));
+        /// nothing, and so does a lift the player closed (it carries no sightseer). In winter mode every counted lift adds (the hold's
+        /// hysteresis hour after an opening reads open; one closed for an afternoon keeps its value), except a lift the player closed through a
+        /// whole lift day: a spare lift costs a tenth then, and is worth nothing.</summary>
+        public static bool LiftAdds(in LiftInput lift, bool summer) => !lift.ClosedForDay && !(summer && (lift.SeasonHeld || lift.PlayerClosed));
 
-        /// <summary>A lift in the as-if-open score: a finished one runs, with power, and neither the season nor the player holds it.</summary>
+        /// <summary>A lift in the as-if-open score: a finished one runs, with power, and neither the season nor a Close of the day holds it. One
+        /// closed for a whole lift day stays out: the pass price and the pass limit do not count it either.</summary>
         public static LiftInput AsIfOpen(LiftInput lift)
         {
             lift.Powered = true;
@@ -185,6 +193,7 @@ namespace SkiResortMod.Systems
         {
             run.Served |= served;
             run.Patrolled |= patrolled;
+            run.ParkLift |= run.ParkLiftBuilt;
             return run;
         }
 
@@ -287,9 +296,14 @@ namespace SkiResortMod.Systems
             public int LiftsHeld;
             // Appended, in Equals: the lodge base's season (LodgeSeasonOf). Full outside summer mode.
             public LodgeSeason LodgeSeason;
-            // Appended, in Equals: of LiftsCounted, the lifts the player closed in summer mode (not held for the season). They
-            // add nothing (LiftAdds) and keep no sightseeing season. LiftsCounted - LiftsHeld - LiftsClosedByPlayer = the lifts that run.
+            // Appended, in Equals: of LiftsCounted, the lifts that add nothing for the player's Close (LiftAdds; not held for the season): closed
+            // in summer mode, or for a whole lift day. LiftsCounted - LiftsHeld - LiftsClosedByPlayer = the lifts that run.
             public int LiftsClosedByPlayer;
+            // Appended, in Equals: of LiftsCounted, the lifts closed for a whole lift day (LiftInput.ClosedForDay): no lift line for the city's
+            // tourism bonus either.
+            public int LiftsClosedForDay;
+            // Appended, in Equals: ParkLiftBonus while a park lift serves a counted park, else 0. In S beside ParkValue, not in it.
+            public double ParkLiftValue;
 
             /// <summary>THE area-season state, as a count (derived, not a field: Equals and every layout stay as they were). The
             /// counted runs while the area is open for skiing; 0 while it is closed for the season (SummerMode: no counted run but cat
@@ -323,7 +337,8 @@ namespace SkiResortMod.Systems
                        SchoolActive == o.SchoolActive && GreenCounted == o.GreenCounted && VarietyBands == o.VarietyBands &&
                        SchoolRunCounted == o.SchoolRunCounted && BandsWhenOpen == o.BandsWhenOpen &&
                        Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted && LiftsHeld == o.LiftsHeld &&
-                       LodgeSeason == o.LodgeSeason && LiftsClosedByPlayer == o.LiftsClosedByPlayer;
+                       LodgeSeason == o.LodgeSeason && LiftsClosedByPlayer == o.LiftsClosedByPlayer &&
+                       LiftsClosedForDay == o.LiftsClosedForDay && Same(ParkLiftValue, o.ParkLiftValue);
             }
         }
 
@@ -342,6 +357,9 @@ namespace SkiResortMod.Systems
         /// <summary>The terrain park term. Best = 8 / 12 / 16 for the largest counted park's size
         /// S / M / L, plus 4 for each other counted park, at most 8 more (24 in all). 0 without a counted park.</summary>
         public const double ParkBestS = 8.0, ParkBestM = 12.0, ParkBestL = 16.0, ParkEachOther = 4.0, ParkOthersMax = 8.0;
+
+        /// <summary>A lift made for park laps serves a counted park: +4 once per ski area, over the parks' own 24.</summary>
+        public const double ParkLiftBonus = 4.0;
 
         public static double ParkValueOf(int bestSize, int counted)
         {
@@ -408,6 +426,7 @@ namespace SkiResortMod.Systems
             bool green = false, blue = false, black = false, heights = false;
             int catCounted = 0;   // counted cat tracks: not a reason to leave the summer mode
             int parkBest = 0;     // the largest counted park (1-3)
+            bool parkLift = false;   // a park lift serves a counted park
             int whenOpen = 0;     // Result.BandsWhenOpen
             double top = double.NegativeInfinity, bottom = double.PositiveInfinity;
             int runCount = runs?.Count ?? 0;
@@ -480,6 +499,7 @@ namespace SkiResortMod.Systems
                 {
                     r.ParksCounted++;   // a park counts while its run counts (open and served) and a feature stands
                     parkBest = Math.Max(parkBest, Math.Min(run.ParkSize, 3));
+                    parkLift |= run.ParkLift;
                 }
                 s_CountedValues.Add(part.Value);
                 double skiers = RunSkiersPerDay(run, part);
@@ -539,12 +559,14 @@ namespace SkiResortMod.Systems
                     if (lift.Powered)
                     {
                         r.LiftsCounted++;
+                        if (lift.ClosedForDay)
+                            r.LiftsClosedForDay++;
                         if (!LiftAdds(lift, summer))
                         {
                             if (lift.SeasonHeld)
                                 r.LiftsHeld++;   // closed for the season, no value (LiftsValue and the summer share follow the lifts that run)
                             else
-                                r.LiftsClosedByPlayer++;   // the player's Close in summer mode: no sightseer rides it
+                                r.LiftsClosedByPlayer++;   // the player's Close in summer mode or for a whole lift day
                             continue;
                         }
                         LiftTypeDef def = SkiCatalog.LiftByIndex(lift.TypeIndex) ?? SkiCatalog.LiftByIndex(0);
@@ -587,7 +609,8 @@ namespace SkiResortMod.Systems
             r.SchoolValue = SchoolRule.ScoreValueOf(area.SchoolActive, r.SchoolRunCounted);
             // the terrain park term beside the school's, before variety and vertical (+0.0 without a park: S stays bit-exact)
             r.ParkValue = ParkValueOf(parkBest, r.ParksCounted);
-            r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue) * r.VarietyMultiplier * r.VerticalMultiplier;
+            r.ParkLiftValue = parkLift ? ParkLiftBonus : 0.0;   // + 0.0 without one: S stays bit-exact
+            r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue + r.ParkLiftValue) * r.VarietyMultiplier * r.VerticalMultiplier;
             // The lodge season: in summer mode the calendar and the lifts that still run (a sightseeing tram) decide; the off-season
             // takes OffSeasonLodgeShare of the winter ladder (the winter best and extras, scaled).
             r.LodgeSeason = LodgeSeasonOf(summer, area.Calendar, r.LiftsCounted - r.LiftsHeld - r.LiftsClosedByPlayer > 0);

@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 132;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 145;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -167,6 +167,12 @@ namespace SkiResortMod.Systems
         // Offered this load. The row's ForbidMultiple for the AlreadyBuilt lock. The
         // row's luxury label (the DUMP only: no lock hangs on it). The per-load "drift logged" marks (one WARN per item per load).
         private readonly bool[] m_ItemSent = new bool[ItemCount];
+        /// <summary>A developer build also offers the lift types marked LiftTypeDef.DevOnly.</summary>
+#if SKI_DEV
+        private static readonly bool DevBuild = true;
+#else
+        private static readonly bool DevBuild = false;
+#endif
         private readonly bool[] m_ItemForbidMultiple = new bool[ItemCount];
         private readonly bool[] m_ItemLuxury = new bool[ItemCount];
         private readonly bool[] m_ItemDriftLogged = new bool[ItemCount];
@@ -575,6 +581,7 @@ namespace SkiResortMod.Systems
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
+            OpenTrail, OpenLift,             // the skier card's name buttons (SkiResortHubUISystem.SkierCard.cs; Entity2 = the lift's top)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
             TrailMapOpen,                    // the trail map (SkiResortHubUISystem.TrailMap.cs)
@@ -587,7 +594,8 @@ namespace SkiResortMod.Systems
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
-            OperationsUnits, SnowOrderMove, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
+            OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
+            HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
         }
 
         private struct Request
@@ -644,6 +652,7 @@ namespace SkiResortMod.Systems
         private ValueBinding<int> m_Contract;
         private ValueBinding<string> m_BuildStamp;
         private ValueBinding<bool> m_ShowHubButton;
+        private ValueBinding<bool> m_HubMotion;   // the option HubAnimations
         private RawValueBinding m_Build;
         private ValueBinding<HubGladeState> m_Glade;
         private ValueBinding<HubLiftLineState> m_LiftLine;
@@ -890,6 +899,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_Contract = new ValueBinding<int>(Group, "contract", HubContract));
             AddBinding(m_BuildStamp = new ValueBinding<string>(Group, "buildStamp", s_DllStamp ?? ""));
             AddBinding(m_ShowHubButton = new ValueBinding<bool>(Group, "showHubButton", showButton));
+            AddBinding(m_HubMotion = new ValueBinding<bool>(Group, "hubMotion", Mod.Settings == null || Mod.Settings.HubAnimations));
             AddBinding(m_Build = new RawValueBinding(Group, "build", GuardWriter("build", WriteBuildRows)));
             AddBinding(m_Glade = new ValueBinding<HubGladeState>(Group, "glade",
                 new HubGladeState(false, false, SkiGladeCompose.DefaultLevel, false, "")));
@@ -925,12 +935,14 @@ namespace SkiResortMod.Systems
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed, like busCard
             AddBinding(m_StaffCard = new ValueBinding<HubStaffCardState>(Group, "staffCard", default));   // always observed, like busCard (.Buildings.cs)
+            AddBinding(m_SkierCard = new ValueBinding<HubSkierCardState>(Group, "skierCard", default));   // always observed, like busCard (.SkierCard.cs)
             AddBinding(m_AvalancheLegend = new ValueBinding<HubAvalancheLegendState>(Group, "avalancheLegend", default));   // always observed, like busCard (.AvalancheLegend.cs)
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // panel binding, no Demand
             AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // panel binding, Demand while open
             AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", GuardWriter("skiDay", WriteSkiDayState)));   // the day ledger, panel binding, no Demand
             AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", GuardWriter("residentSkiers", WriteResidentSkiersState)));   // the city scan, while observed
+            AddBinding(m_SeasonBinding = new RawValueBinding(Group, "seasonReport", GuardWriter("seasonReport", WriteSeasonReport)));   // the season report, panel binding, no Demand (.Season.cs)
             InitSkiDay();
             AddBinding(m_LodgeSeats);   // lodge seats and the people inside (the Guests view), panel binding, no Demand
             InitLodgeSeats();
@@ -938,6 +950,7 @@ namespace SkiResortMod.Systems
             InitBuildings();
             AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // not a panel binding (HubRoot, .WorldPick.cs)
             AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // panel binding, no Demand (.Signs.cs)
+            AddBinding(m_ToolFactsBinding = new ValueBinding<HubToolFacts>(Group, "toolFacts", HubToolFacts.None));   // panel binding, no Demand (.ToolFacts.cs)
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
@@ -963,6 +976,12 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding(Group, "convertUndo", OnConvertUndo));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "operationsUnits", OnOperationsUnits));   // grooming sheds and pump houses
             AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
+            AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
+            AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
+            AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
+            AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
+            AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
+            AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -998,6 +1017,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "ridersOpen", OnRidersOpen));
             AddBinding(new TriggerBinding<Entity>(Group, "selectRider", OnSelectRider));
             AddBinding(new TriggerBinding<Entity>(Group, "followSkier", OnFollowSkier));
+            AddBinding(new TriggerBinding<Entity>(Group, "openTrail", OnOpenTrail));
+            AddBinding(new TriggerBinding<Entity, Entity>(Group, "openLift", OnOpenLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
             // The trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailGuns", OnSetTrailGuns));
@@ -1073,6 +1094,7 @@ namespace SkiResortMod.Systems
                 m_MergedPush.Reset();
                 ResetMergeCard();
                 ResetSnowCard();
+                ResetSkierCard();
                 m_LodgeParkingRows.Clear();
                 m_LodgeParkingSigAttract = m_LodgeParkingSigCensus = m_LodgeParkingSigNumbers = m_LodgeParkingSigGroups = int.MinValue;
                 m_NextLockRefresh = 0f;
@@ -1116,6 +1138,7 @@ namespace SkiResortMod.Systems
                 m_FollowBinding.Update(0);
                 ResetRiders();   // no open rider list, no remembered Close lift choice
                 ResetSkiDay();   // no resident scan known, fresh day pushes
+                m_SeasonWasActive = false;
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
                 m_JoinRefused.Update(default);
@@ -1243,6 +1266,7 @@ namespace SkiResortMod.Systems
 
                 // Setting → binding (a bool read, the binding pushes only on a change).
                 m_ShowHubButton.Update(Mod.Settings == null || Mod.Settings.ShowHubButton);
+                m_HubMotion.Update(Mod.Settings == null || Mod.Settings.HubAnimations);
                 TrailSystem.EndJoinRefusal refused = Trails?.JoinRefusal ?? default;
                 m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
                 {
@@ -1464,6 +1488,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.UnmergeBuilding:
                 case RequestKind.SetRunPropSpacing:
                 case RequestKind.SetRunGroomed:
+                case RequestKind.OpenTrail:
+                case RequestKind.OpenLift:        // its second argument may be Null
                 case RequestKind.SelectRider:     // a rider gone since the push is refused here
                 case RequestKind.SetLiftClosed:
                 case RequestKind.FollowSkier:     // the picked lift's base station
@@ -1480,6 +1506,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.OperationsUnits:
                 case RequestKind.SnowOrderMove:
+                case RequestKind.AddAreaGuns:
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1657,6 +1684,7 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.OperationsUnits:
                 case RequestKind.SnowOrderMove:
+                case RequestKind.AddAreaGuns:
                 case RequestKind.OperationsNoticeClose:
                     ApplyOperations(r);
                     break;
@@ -1672,11 +1700,18 @@ namespace SkiResortMod.Systems
                 case RequestKind.SetAreaSeason:
                     ApplyAreaSeason(r);
                     break;
+                case RequestKind.HideHint:
+                    ApplyHideHint(r);
+                    break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
                 case RequestKind.FollowSkier:
                 case RequestKind.SetLiftClosed:
                     ApplyRiders(r);
+                    break;
+                case RequestKind.OpenTrail:
+                case RequestKind.OpenLift:
+                    ApplyOpenPlace(r);
                     break;
                 case RequestKind.SetTrailFeature:
                 case RequestKind.SetTrailSigns:
@@ -2717,6 +2752,10 @@ namespace SkiResortMod.Systems
                 case "operations": return m_OpsBinding;
                 case "trailMap": return m_TrailMapBinding;
                 case "skiDay": return m_SkiDayBinding;
+                case "seasonReport": return m_SeasonBinding;
+                case "hiddenHints": return m_HintsBinding;
+                case "mountain": return m_MountainBinding;
+                case "mountainMoves": return m_MountainMovesBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
                 default: return null;
             }
@@ -2792,9 +2831,11 @@ namespace SkiResortMod.Systems
             }
             if (!m_ItemSent[item])
             {
-                // Found but not offered = an item of a Shuttle lift type: that happens only while TramShuttleSystem is not registered.
+                // Found but not offered = an item of a Shuttle lift type while TramShuttleSystem is not registered, or of a developer type
+                bool devOnly = SkiCatalog.LiftById(Items[item].LiftTypeId)?.DevOnly ?? false;
                 Mod.Log.Info($"Hub [launch] {id} refused — not offered this load (lift type '{Items[item].LiftTypeId}' " +
-                             $"moves as a Shuttle and TramShuttleSystem is not registered) ({source})");
+                             (devOnly ? "is offered in developer builds only" : "moves as a Shuttle and TramShuttleSystem is not registered") +
+                             $") ({source})");
                 LastTriggerText = $"launch {id}: not offered";
                 return;
             }
@@ -2843,7 +2884,7 @@ namespace SkiResortMod.Systems
             ToolBaseSystem tool = m_ToolSystem.activeTool;
             // Game 1.7 gives the area tool a sticky Replace mode for every rendered SurfacePrefab (AreaToolSystem.cs:2741-2762, :2819,
             // decompile 1.7.0f1). Replace turns the hovered surface into a NEW area (GenerateAreasSystem.cs:179-201): bindings lost, a
-            // lot surface made a run. Run drawing opens in Edit only, as on 1.6.4 (AUDIT row 12). SkiRunToolAssistSystem holds it there.
+            // lot surface made a run. Run drawing opens in Edit only, as on 1.6.4 (AUDIT row 12). SkiRunBindTriggerSystem holds it there.
             if (ok && tool is AreaToolSystem area && area.mode != AreaToolSystem.Mode.Edit)
                 area.mode = AreaToolSystem.Mode.Edit;
             string line = $"Hub [launch] {id} -> {ToolId(tool)} mode {ModeText(tool)} locked=False ok={ok}{link} ({source})";
@@ -3438,11 +3479,13 @@ namespace SkiResortMod.Systems
             PushMergeCard();
             PushSnowCard();
             PushStaffCard();
+            PushSkierCard();
             PushAvalancheLegend();
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
                           liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
                           m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows
-                          MergeCardNeedsStats() ||                           // a merged building's card names its area
+                          MergeCardNeedsStats() ||                           // the merge card names the area
+                          SkierCardNeedsStats ||                             // the skier card names a trail or a lift
                           TrailMapNeedsStats;                                // the open trail map draws the stats rows
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
             if (demand)
@@ -3475,8 +3518,12 @@ namespace SkiResortMod.Systems
             PushLiftRiders();   // after the lifts push (it reads the same stats rows)
             PushTrailMap();     // while open and observed
             PushSkiDay();       // the day ledger and the resident scan, while observed
+            PushSeason();       // the season report, while observed
+            PushHints();        // the hidden hints, while observed
+            PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
+            PushToolFacts();    // the small card's numbers, while observed
             PushKeyHints();     // the player's keys for the dock's status line, while observed
             PushSignTool();     // the Signs dock, while observed
 
@@ -3669,6 +3716,9 @@ namespace SkiResortMod.Systems
                         }
                         break;
                     }
+                    case BuildItemKind.Shed:
+                        m_ItemCostPerKm[i] = SnowShedRules.CostPerKm(item.Prefab);   // the same number SnowShedSystem.ForgePrice gives the net
+                        break;
                     case BuildItemKind.Fence:
                     {
                         // A net prefab prices by length, as vanilla's asset panel shows a road: the cost per km is the net's
@@ -4338,6 +4388,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.ParkValue));
                 writer.PropertyName("parksCounted");
                 writer.Write(r.ParksCounted);
+                writer.PropertyName("parkLiftValue");
+                writer.Write(Fin(r.ParkLiftValue));
                 // The street that cuts the area off, as its label shows it ("" when not cut off). Every path writes it.
                 writer.PropertyName("cutOffRoad");
                 writer.Write(CutOffRoadName(r.CutOffRoad));
@@ -4670,6 +4722,12 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.SpeedMps));
                 writer.PropertyName("lastRideMin");   // minutes after midnight, -1 = none
                 writer.Write(r.LastRideMin);
+                writer.PropertyName("costRunning");   // a month while it runs / while the player has it closed, -1 = not complete
+                writer.Write(r.CostRunning);
+                writer.PropertyName("costClosed");
+                writer.Write(r.CostClosed);
+                writer.PropertyName("billedClosed");
+                writer.Write(r.BilledClosed);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -5173,8 +5231,10 @@ namespace SkiResortMod.Systems
                 bool expectedName = SkiCatalog.IsExpected(item.Prefab);
                 LiftTypeDef type = s_ItemTypeIndex[i] >= 0 ? SkiCatalog.LiftByIndex(s_ItemTypeIndex[i]) : null;
                 bool shuttle = type != null && type.Mover == MoverKind.Shuttle;
-                // The rule for every item: sent when (expected name or found), plus "a Shuttle item needs the tram mover registered".
-                m_ItemSent[i] = (expectedName || found) && (!shuttle || tramMoverRegistered) && !IsRetiredRunItem(item.Id);   // + two run tiles
+                // The rule for every item: sent when (expected name or found), plus "a Shuttle item needs the tram mover registered" and
+                // "a developer type needs a developer build".
+                m_ItemSent[i] = (expectedName || found) && (!shuttle || tramMoverRegistered) && !IsRetiredRunItem(item.Id) &&   // + two run tiles
+                                (DevBuild || type == null || !type.DevOnly);
                 if (m_ItemSent[i])
                     sent++;
                 if (expectedName)
@@ -5193,7 +5253,8 @@ namespace SkiResortMod.Systems
                         pendingFound.Append(", ");
                     // A found pending Shuttle item is offered once the mover is registered, so only the unregistered case is marked.
                     pendingFound.Append(item.Id).Append('=').Append(item.Prefab)
-                                .Append(shuttle && !tramMoverRegistered ? " (Shuttle: NOT offered, TramShuttleSystem not registered)" : "");
+                                .Append(shuttle && !tramMoverRegistered ? " (Shuttle: NOT offered, TramShuttleSystem not registered)" : "")
+                                .Append(!DevBuild && type != null && type.DevOnly ? " (NOT offered: developer builds only)" : "");
                 }
                 else
                 {
@@ -5329,7 +5390,7 @@ namespace SkiResortMod.Systems
             {
                 sb.Append(' ').Append(Items[i].Id).Append('[')
                   .Append(m_ItemPrefab[i] != null ? "ok" : "MISSING")
-                  .Append(m_ItemSent[i] ? "" : ", NOT SENT (" + (m_ItemPrefab[i] == null ? "pending" : "no tram mover") + ")")
+                  .Append(m_ItemSent[i] ? "" : ", NOT SENT (" + (m_ItemPrefab[i] == null ? "pending" : "not offered") + ")")
                   .Append(m_ItemLocked[i] ? ", locked " + ReasonKey(m_ItemReason[i]) : "")
                   .Append(Items[i].IsUpgrade && m_ItemForbidMultiple[i] ? ", one per sign" : "")
                   .Append(m_ItemLuxury[i] ? ", luxury" : "");
@@ -5457,6 +5518,7 @@ namespace SkiResortMod.Systems
                 sb.Append(" no station carries an ElectricityConsumer");
             sb.Append('\n');
             // The station LV icon state and the mountain jobs on the signs.
+            World.GetExistingSystemManaged<PowerBridgeSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvIconSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvMarkerSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LiftLineIconSystem>()?.AppendDump(sb);

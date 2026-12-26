@@ -219,7 +219,7 @@ namespace LiftBatch
                           ", 90 m from the start node, 34 m from the end node, 2.6 m off the node chord", W, "detail text: " + text);
             string clr = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftClearanceSystem.cs"));
             string fit = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftTowerFitSystem.cs"));
-            Check(clr.Contains("LiftTowerPlanner.LowSpan(clear, c.FloorM)") && clr.Contains("< c.StationClearM)") &&
+            Check(clr.Contains("LiftTowerPlanner.LowSpan(clear, c)") && clr.Contains("< c.StationClearM)") &&
                   clr.Contains("rope.y - c.CarrierDropM") && clr.Contains("[{DetailText(we)}]"), W,
                   "the check uses the planner's rule, approach and drop, and logs its worst sample's inputs");
             Check(fit.Contains("LogCheckDisagreement(head, path, cum, sampler, c, before, plan, fit.Mode);") && fit.Contains("ModelAtCheck(path, i, e, low, cum, sampler, c, before)") && fit.Contains("before.AppendLog(sb, head + \" (as it stands)\");"),

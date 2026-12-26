@@ -94,6 +94,13 @@ namespace ResortBatch
             s_Check(shipped.Count > 100, "DA-2b", $"shipped list parsed ({shipped.Count} prefabs)");
             // In the catalog, not frozen in the shipped list yet. A name leaves this set when tools/freeze-shipped.ps1 adds it (DA-2d fails then).
             var unshipped = new HashSet<string>(StringComparer.Ordinal) { "SkiGroomingShed", "SkiPumpHouse", "SkiRopeLine" };
+            // The prefabs of a type that only developer builds offer: tools/unreleased-prefabs.json (gate tools/check-unreleased.js).
+            Match list = Regex.Match(File.ReadAllText(Path.Combine("tools", "unreleased-prefabs.json")), "\"prefixes\"\\s*:\\s*\\[([^\\]]*)\\]");
+            s_Check(list.Success, "DA-2e", "the prefixes of unreleased-prefabs.json are read");
+            foreach (KeyValuePair<string, string> t in TargetTypes())
+                foreach (Match p in Regex.Matches(list.Groups[1].Value, "\"([^\"]+)\""))
+                    if (t.Key.StartsWith(p.Groups[1].Value, StringComparison.Ordinal))
+                        unshipped.Add(t.Key);
             foreach (KeyValuePair<string, string> t in TargetTypes())
             {
                 if (unshipped.Contains(t.Key))
@@ -178,6 +185,22 @@ namespace ResortBatch
             s_Check(DeleteAllRules.StubBecomesPlain(2, 2), "DA-4g", "a stub with only foreign edges becomes a plain node");
             s_Check(!DeleteAllRules.StubBecomesPlain(2, 1), "DA-4h", "one of our edges on it keeps it ours (a lift line's loose end)");
             s_Check(!DeleteAllRules.StubBecomesPlain(0, 0), "DA-4i", "no edges: nothing to become");
+            s_Check(DeleteAllRules.NodeIsLeftover(true, false, false, 0), "DA-4j", "a lift node without a station and without an edge is a leftover");
+            s_Check(!DeleteAllRules.NodeIsLeftover(true, false, false, 1) && !DeleteAllRules.NodeIsLeftover(true, true, false, 0) &&
+                    !DeleteAllRules.NodeIsLeftover(true, false, true, 0) && !DeleteAllRules.NodeIsLeftover(false, false, false, 0),
+                "DA-4k", "the loose end of a line, a station's own stub node, a map maker's lone tower and a node of another net stay");
+            int lines = 0, stubs = 0;
+            foreach (DeleteAllRules.Target t in DeleteAllRules.Targets())
+            {
+                bool swept = DeleteAllRules.SweepsNodesOf(t);
+                lines += swept && t.Kind == CatalogKind.Line ? 1 : 0;
+                stubs += swept && t.Kind == CatalogKind.Marker ? 1 : 0;
+                s_Check(swept == (t.Kind == CatalogKind.Line || t.Name == SkiCatalog.MarkerPrefab), "DA-4l", t.Name + (swept ? " is swept" : " is not swept"));
+            }
+            s_Check(lines == SkiCatalog.Lifts.Count && stubs == 1, "DA-4l", lines + " lines and " + stubs + " stubs are swept");
+            // The game's list of a node's edges: one that ends there, one that starts there, one that passes it.
+            s_Check(DeleteAllRules.EndsAt(7, 3, 7) && DeleteAllRules.EndsAt(3, 7, 7) && !DeleteAllRules.EndsAt(3, 4, 7), "DA-4m",
+                "an edge that only passes a node counts as its edge");
         }
 
         private static void ButtonGate()

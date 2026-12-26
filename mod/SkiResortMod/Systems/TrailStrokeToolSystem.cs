@@ -54,6 +54,10 @@ namespace SkiResortMod.Systems
             public bool CanPay, HasGate;
             public float NaturalShare = float.NaN, GunsShare = float.NaN;
             public string Refusal;
+            /// <summary>The middle of the spine: the ski area the trail will belong to is asked there.</summary>
+            public float2 Mid;
+            /// <summary>The pending trails that pay for snow guns, of how many Create builds (0 of 0: the stroke being drawn alone).</summary>
+            public int GunsPieces, Pieces;
             /// <summary>The kind and flags this readout was computed with (the fee, the skiers, the snow line). A dock change while
             /// drawing recomputes it (LiveStale).</summary>
             public byte Kind;
@@ -151,13 +155,10 @@ namespace SkiResortMod.Systems
         private bool m_DragLeft, m_DragHeld;
         private int m_DragSelf = -1;
 
-        /// <summary>The kind and flags the next stroke draws (groomed, no features; the hub and the dev trigger set others).</summary>
+        /// <summary>The kind and flags the next stroke draws (groomed, no features; the hub and the dev trigger set others). The snowmaking bit
+        /// of Flags counts for nothing: the guns have their own switch (TrailStrokeToolSystem.Guns.cs).</summary>
         internal byte Kind = TrailRules.TrailGroomed;
         internal int Flags;
-        /// <summary>New cat tracks get snowmaking (the dock's Snowmaking check in Cat track mode; the hub sets it).</summary>
-        internal bool CatGuns = true;
-        /// <summary>The flags Create builds with: BuildFlags, and a cat track's snowmaking.</summary>
-        internal int NewFlags => CatTrackMode && CatGuns ? BuildFlags | TrailRules.FlagSnowmaking : BuildFlags;
         /// <summary>The dock's Snapping check (on at start, kept across loads). Off: no lift station or built trail takes an end, and Create
         /// bends no built trail's loose end onto the new one. The pending strokes still join each other.</summary>
         internal bool Snapping { get; private set; } = true;
@@ -182,12 +183,11 @@ namespace SkiResortMod.Systems
         internal SnapPoint StartSnap { get; private set; }
         internal SnapPoint EndSnap { get; private set; }
 
-        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater), refund and name.</summary>
+        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater) and name.</summary>
         internal Entity Hover { get; private set; } = Entity.Null;
         internal TrailProfile HoverProfile { get; private set; }
         internal SlopeBand HoverBand { get; private set; }
         internal float HoverGrade { get; private set; }
-        internal int HoverRefund { get; private set; }
         internal SkiRunName HoverName { get; private set; }
         internal bool HoverHasName { get; private set; }
         internal string HoverCustomName { get; private set; }
@@ -240,6 +240,7 @@ namespace SkiResortMod.Systems
             Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
             CatTrackMode = SkiWay = false;   // Dig only resets on load
+            GunsReset();                     // so do the two Snowmaking checks (TrailStrokeToolSystem.Guns.cs)
             m_DigWheel.Reset(GradeParams.NarrowTopWidthM);
             m_WheelOption = float.NaN;       // the Cat track width starts from Options after a load
             ForgetLots();   // the lot warning's prefab table and lots belong to the city (TrailStrokeToolSystem.Lots.cs)
@@ -280,6 +281,7 @@ namespace SkiResortMod.Systems
             bool kept = TakeKeptForTiles() && park == Entity.Null && !pick;   // TrailStrokeToolSystem.Pending.cs
             Closed(kept);
             m_Trails?.ForgetLand();   // the city limits are read again
+            GunsOpened();             // TrailStrokeToolSystem.Guns.cs
             ParkPicking = pick && park == Entity.Null;
             if (park != Entity.Null && m_Trails != null && m_Trails.IsLiveTrail(park))
             {
@@ -365,6 +367,7 @@ namespace SkiResortMod.Systems
                 m_Frame++;
                 RefreshTargets();
                 UpdateInput();
+                UpdateGuns();             // the snow gun switch of the ski area the trail lies in (TrailStrokeToolSystem.Guns.cs)
                 UpdateGrade();            // Cat track mode: one width, the pieces' grade preview (TrailStrokeToolSystem.Grade.cs)
                 UpdatePendingReadout();   // TrailStrokeToolSystem.Pending.cs
                 Draw();
@@ -494,10 +497,13 @@ namespace SkiResortMod.Systems
                     }
                     if (alt && Hover != Entity.Null && HoverHandle != HandleKind.None && !HoverIsBowl)
                     {
-                        BeginInsert();
+                        if (HoverBuiltEnd)
+                            BeginDrag(Mode.DragNode, Hover, HoverNode, false);
+                        else
+                            BeginInsert();
                         break;
                     }
-                    if (HoverHandle == HandleKind.Node && Hover != Entity.Null)
+                    if (HoverHandle == HandleKind.Node && Hover != Entity.Null && !HoverBuiltEnd)   // a stroke goes on from an end, below
                     {
                         BeginDrag(Mode.DragNode, Hover, HoverNode, false);
                         break;
@@ -759,7 +765,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
-        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != NewFlags);
+        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != StrokeFlags);
 
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn). <paramref name="rate"/>: with the
         /// ring rater, else the profile's estimate.</summary>
@@ -768,15 +774,15 @@ namespace SkiResortMod.Systems
             m_RawAtLive = m_Raw.Count;
             m_LiveFrame = m_Frame;
             TrailShape shape = SmoothStroke(TrailEditRules.SnapRaw(m_Raw, StartPin, SnapPoint.None(float2.zero)));
-            Current = shape == null ? null : Readout(shape, rate);
+            Current = shape == null ? null : Readout(shape, StrokeFlags, rate);
         }
 
-        /// <summary>The readout of one shape with the dock's kind and flags: profile, fee, skiers, sign in range, winter snow shares (the
+        /// <summary>The readout of one shape with the dock's kind and the shape's flags (StrokeFlags, PieceFlags): profile, fee, skiers, sign in range, winter snow shares (the
         /// stroke being drawn, the pending trail). <paramref name="rate"/> false: the band and grade are the profile's, marked Estimate (the
         /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
-        private Live Readout(TrailShape shape, bool rate)
+        private Live Readout(TrailShape shape, int flags, bool rate)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = NewFlags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use
@@ -790,7 +796,7 @@ namespace SkiResortMod.Systems
             live.CanPay = TrailRules.CanPay(m_Trails.CityMoney, live.Fee);
             live.SkiersPerDay = TrailRules.Capacity(live.Band, live.Kind, live.Flags, live.Profile.AreaM2);
             float[] arc = TrailRules.Arc(shape.Pos);
-            float2 mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
+            float2 mid = live.Mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
             live.HasGate = m_Ownership.TryNearestGateEntity(mid, out _, out float d) && d <= SkiRunOwnershipSystem.TetherMeters;
             if (height != null && m_SnowLine.TryWinterLines(out float snow, out float guns))
             {
@@ -833,6 +839,18 @@ namespace SkiResortMod.Systems
         /// <summary>The dragged trail is a cat track: the mode's for a pending piece, its own kind for a built trail.</summary>
         private bool DragIsCatTrack => m_DragPiece >= 0 ? CatTrackMode
             : m_Trails.IsLiveTrail(m_DragTrail) && EntityManager.GetComponentData<SkiTrail>(m_DragTrail).m_Kind == TrailRules.TrailCatTrack;
+
+        /// <summary>The cursor is on an end node of a built trail: a plain press draws on from it, Alt + press drags it.</summary>
+        internal bool HoverBuiltEnd
+        {
+            get
+            {
+                if (Hover == Entity.Null || HoverHandle != HandleKind.Node || HoverIsBowl || !m_Trails.IsLiveTrail(Hover))
+                    return false;
+                TrailShape s = HoverShapeOf(Hover);
+                return s != null && TrailEditRules.EndDrawsOn(HoverNode, s.Count, false);
+            }
+        }
 
         /// <summary>Alt + press on a trail: a node at the cursor's place on the spine (the preview shape), dragged from there.</summary>
         private void BeginInsert()
@@ -1013,7 +1031,7 @@ namespace SkiResortMod.Systems
             SetHover(best, shape);
         }
 
-        /// <summary>The hovered trail's readout (profile, rating, refund, name), recomputed when the trail or Version changed.</summary>
+        /// <summary>The hovered trail's readout (profile, rating, name), recomputed when the trail or Version changed.</summary>
         private void SetHover(Entity best, TrailShape shape)
         {
             if (best == m_ProfiledHover && m_ProfiledVersion == m_Trails.Version)
@@ -1022,7 +1040,6 @@ namespace SkiResortMod.Systems
             m_ProfiledVersion = m_Trails.Version;
             Hover = best;
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(best);
-            HoverRefund = TrailRules.Refund(t.m_Paid);
             HoverProfile = m_Trails.ProfileOf(shape);
             // the hovered trail reads the ring rater's band (the hub's); a pinned band is what the catalog shows until an edit
             if (TrailEditRules.PinnedBand(t.m_Flags, t.m_Rating, out SlopeBand pinned))
@@ -1066,6 +1083,8 @@ namespace SkiResortMod.Systems
             }
             foreach (int k in CatTrackMode ? Array.Empty<int>() : nodes)   // one width in Cat track mode: no edge handles
             {
+                if (TrailEditRules.PastEnd(s, k, m_Cursor))
+                    continue;
                 for (int side = 0; side < 2; side++)
                 {
                     bool left = side == 0;
@@ -1133,7 +1152,7 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             m_LinesBuilt = m_LinesStroke = m_LinesShapes = 0;
             if (TrailOverlayRules.RedrawDue(m_DrawnVersion, m_Trails.Version, m_DrawnFrame, m_Frame, RedrawEveryFrames, m_DrawnEu,
-                                            SkiRunDrawFeedbackSystem.EuNow))
+                                            SlopeBandColors.EuNow))
                 BuildDrawn(ref hd);
             int hover = -1, skip = -1;
             for (int t = 0; t < m_Drawn.Count; t++)
@@ -1169,9 +1188,9 @@ namespace SkiResortMod.Systems
                 return;
             }
             if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge &&
-                ((HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge) || HoverPendingEnd))
+                ((HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge) || HoverPendingEnd || HoverBuiltEnd))
             {
-                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline); a pending end draws on from there.
+                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline); a trail's end draws on from there.
                 var ring = new UnityEngine.Color(1f, 1f, 1f, m_Mode == Mode.Drawing ? 0.9f : 0.6f);
                 buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(WidthM * 0.02f, 0.4f, 3f), projected,
                                   new float2(0f, 1f), m_Hit, WidthM);
@@ -1190,7 +1209,7 @@ namespace SkiResortMod.Systems
                 if (DragPreview != null)
                 {
                     if (m_DragPiece >= 0)
-                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview));   // a pending piece keeps its pending look while dragged
+                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview), PieceTint(m_DragPiece));   // a pending piece keeps its pending look while dragged
                     else
                         DrawShape(buffer, Lines(ref m_DragLines, ref hd, DragPreview), 0.95f, DragRefusal != null);
                     DrawHandles(buffer, ref hd, DragPreview);
@@ -1310,7 +1329,7 @@ namespace SkiResortMod.Systems
             m_DrawnVersion = m_Trails.Version;
             m_DrawnFrame = m_Frame;
             m_DrawnEpoch++;
-            bool eu = m_DrawnEu = SkiRunDrawFeedbackSystem.EuNow;   // the stretches in the shown grading scheme (SchemeColor)
+            bool eu = m_DrawnEu = SlopeBandColors.EuNow;   // the stretches in the shown grading scheme (SchemeColor)
             m_Drawn.Clear();
             BuildDrawnBowls(ref hd);
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
@@ -1334,7 +1353,7 @@ namespace SkiResortMod.Systems
                     {
                         float run = math.distance(spine[i - 1].xz, spine[i].xz);
                         float grade = run > 0.5f ? math.abs(spine[i - 1].y - spine[i].y) / run : 0f;
-                        UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                        UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                         c.a = 0.9f;
                         colors[i] = c;
                     }
@@ -1378,7 +1397,7 @@ namespace SkiResortMod.Systems
             cache.R0 = new float3[m];
             cache.R1 = new float3[m];
             cache.Seg = new UnityEngine.Color[m];
-            bool eu = m_DrawnEu;   // = SkiRunDrawFeedbackSystem.EuNow: BuildDrawn ran this frame if it changed
+            bool eu = m_DrawnEu;   // = SlopeBandColors.EuNow: BuildDrawn ran this frame if it changed
             for (int i = 0; i < n; i++)
                 cache.Spine[i] = RunAreaEmit.Ground(ref hd, s.Pos[i]);
             for (int i = 0; i < m; i++)
@@ -1386,7 +1405,7 @@ namespace SkiResortMod.Systems
                 float3 a = cache.Spine[i], b = cache.Spine[i + 1];
                 float run = math.distance(a.xz, b.xz);
                 float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
-                cache.Seg[i] = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                cache.Seg[i] = SlopeBandColors.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                 float2 tan = SpineMath.Tangent(s.Pos[i], s.Pos[i + 1]);
                 cache.L0[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f));
                 cache.L1[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i + 1], tan, -s.Width[i + 1] * 0.5f));
@@ -1429,7 +1448,7 @@ namespace SkiResortMod.Systems
                 return;
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)p.Band, p.MaxGrade, SkiRunDrawFeedbackSystem.EuNow);
+            UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)p.Band, p.MaxGrade, SlopeBandColors.EuNow);
             c.a = 1f;
             var rim = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
             float[] arc = TrailRules.Arc(s.Pos);

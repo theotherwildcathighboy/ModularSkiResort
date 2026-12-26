@@ -64,9 +64,9 @@ load.
   system, GameSystemBase.cs:27-29, :60-70). Consumers reach it with `GetOrCreateSystemManaged` in their `OnCreate`, so
   registration order is not load-bearing either.
 - It covers 30 names:
-  - 4 lift types with line + carrier each
+  - 5 lift types with line + carrier each
   - the marker
-  - 8 stations
+  - 10 stations
   - 5 lodge tiers
   - the school
   - 2 patrol huts
@@ -313,12 +313,6 @@ Hint / unbound / complete / counts while the glade tool is active ("the glade to
 (UITooltip, SystemOrder.cs:911, 1.6.2 :912) writes the vanilla cost line that our planted/felled Temps produce (it needs Temps,
 TempCostTooltipSystem.cs:57). So anchoring after it keeps our lines directly below that line. A plain `UpdateAt` would sort after
 every vanilla UITooltip system (UpdateSystem.cs:39-47). The UITooltip phase is already suppressed over UI (TooltipUISystem.cs:48-55).
-
-## Near SkiRunContourSystem
-
-`UndergroundViewSystem` (PreCulling, SystemOrder.cs:632, 1.6.2 :633) derives `contourLinesOn` from the public `globalContourLinesOn`
-each frame (UndergroundViewSystem.cs:67, 120). So our write must land BEFORE it to take effect the same frame. PreCulling runs every
-frame, paused included. The restore path needs this.
 
 ## Near SkiRunOutlineSystem
 

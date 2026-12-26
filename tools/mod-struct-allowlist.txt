@@ -11,8 +11,9 @@ LiftReconnectSystem.cs ApplyPoke 1 | one Updated poke per reconnect, after a lif
 LiftTowerFitSystem.cs Write 6 | tower fit writes after a lift edit: elevation add / remove and the Updated tags vanilla's net update reads this frame
 TowerLeanSystem.cs Pass 1 | one Updated tag per leaned tower, at a census build (load, edits)
 TowerNumberTileSystem.cs ReconcileTower 6 | number tiles made and deleted per tower at a census build; the tile entities are kept in lists at once
-PowerBridgeSystem.cs BridgeStation 2 | the electricity valve node of a new station: one batched create plus its link, once per station
-PowerBridgeSystem.cs BridgeStations 1 | one Updated tag per bridged station so the flow system rebuilds it this frame
+PowerBridgeSystem.cs MakeValve 2 | the electricity valve node of a stub that got a wire: one batched create plus its link
+PowerBridgeSystem.cs RemoveValve 3 | the valve node, its flow edges and its link of a stub that lost its wire
+PowerBridgeSystem.cs TagUpdated 1 | one Updated tag per station whose supply changed so the flow system rebuilds it this frame
 LvServiceBackfillSystem.cs Run 1 | one Updated tag per backfilled service at the load's first pass (once per load)
 LvStubMoveSystem.cs FlushTags 1 | the moved stubs' Updated tags, one per stub after a station move (edit only)
 TramLampBackfillSystem.cs OnUpdateBody 1 | one Updated tag per tram lamp at the load's backfill (once per load)
@@ -40,7 +41,6 @@ SkiRunPropSystem.Placer.cs LoadSweep 2 | a run's prop settings added and orphan 
 SkiRunPropSystem.Placer.cs DeleteMembersWhere 1 | run props deleted when the player clears or redoes a run's props (edit)
 SkiRunPropSystem.Placer.cs DeleteBatch 1 | one batched owner-cascade delete of the props a run edit removed (edit)
 SkiRunPropSystem.Placer.cs NoteFreshRuns 1 | a new run's prop settings (edit)
-SkiRunPropSystem.Placer.cs SeedSpacing 1 | a run's prop spacing seeded (edit, old saves)
 SkiRunPropSystem.cs OnUpdateBody 4 | the SubObject buffer of a run area that gets props (edit)
 SkiRunReemitSystem.cs Reemit 6 | a run area re-emitted after an edit: the area entity and its parts are used at once
 SkiSeasonDressSystem.cs AddRequirement 1 | object requirement buffer on a prefab, once per prefab per load
@@ -90,3 +90,8 @@ SkiGladeCleanupSystem.cs Cascade 1 | one batched owner-cascade delete of the orp
 SkiRunGateCascadeSystem.cs Cascade 1 | one batched owner-cascade delete of the runs of a deleted sign (edit)
 SkiSyncSystem.cs Apply 1 | a patrol building's sub-object rebuild event, one per sync step (old saves, rare)
 SubObjectRetrofitSystem.cs Pass 1 | a sub-object rebuild event per building that misses rows (load retrofit, once per building)
+
+# Dev builds only (SKI_DEV): the T-bar look test, idle in every session until the test bridge starts it
+TBarLookSystem.Debug.cs CreateCarrier 10 | at most two rider carriers per look test, at its start; the riders board them in the same frame
+TBarLookSystem.Debug.cs CreateSkis 1 | at most four pairs of skis per look test, at its start; posed in the same frame
+TBarLookSystem.Debug.cs TakeDown 2 | the carriers and skis deleted when the look test ends, after its riders left them this frame

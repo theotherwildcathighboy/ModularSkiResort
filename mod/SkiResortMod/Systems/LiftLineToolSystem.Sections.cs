@@ -112,16 +112,7 @@ namespace SkiResortMod.Systems
             m_RopePoints.Clear();
             m_Ropes.Clear();
             m_RopeSections.Clear();
-            string source = "census";
-            if (m_Census.CopyLineOwners(m_RopeOwners) < 0)
-            {
-                source = "edge query (census not built)";
-                m_RopeOwners.Clear();
-                using (var edges = m_LineEdgeQuery.ToEntityArray(Allocator.Temp))
-                    for (int i = 0; i < edges.Length; i++)
-                        if (m_Catalog.LiftLineTypes.ContainsKey(EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab))
-                            m_RopeOwners.Add(edges[i]);
-            }
+            string source = LineOwners(m_RopeOwners) ? "census" : "edge query (census not built)";
             int lanes = 0;
             for (int o = 0; o < m_RopeOwners.Count; o++)
             {
@@ -151,6 +142,20 @@ namespace SkiResortMod.Systems
                 m_RopeCacheLog = sig;
                 Mod.Log.Info($"LiftLine [section] rope cache from the {source}: {sig}, {ms:F2} ms (census build {builds})");
             }
+        }
+
+        /// <summary>The lift-line edges (and, from the census, their end nodes: the caller skips what is no edge) into
+        /// <paramref name="into"/>. False: the census has not built this load, so they come from the tool's own edge query.</summary>
+        private bool LineOwners(List<Entity> into)
+        {
+            if (m_Census.CopyLineOwners(into) >= 0)
+                return true;
+            into.Clear();
+            using (var edges = m_LineEdgeQuery.ToEntityArray(Allocator.Temp))
+                for (int i = 0; i < edges.Length; i++)
+                    if (m_Catalog.LiftLineTypes.ContainsKey(EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab))
+                        into.Add(edges[i]);
+            return false;
         }
 
         /// <summary>A rope: a live UtilityLane whose prefab carries HighVoltageLine (the haul / track rope) or LowVoltageLine (the tram's

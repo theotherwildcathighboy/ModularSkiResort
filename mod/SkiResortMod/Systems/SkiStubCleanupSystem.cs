@@ -1,13 +1,14 @@
-// A player's power line outlives the station it was wired to. Vanilla drops the station's stub node but keeps it for the line
-// (Game.Objects/SubElementDeleteSystem.cs:125-136, Owner removed), with OUR marker prefab still on it. A city saved that way depends on
-// this mod for one node of a vanilla line. So an unowned marker node with only foreign edges becomes a plain node of that line.
-// Its PrefabRef takes the edge's prefab. Its components take the difference between the two node archetypes. Updated lets vanilla
-// rebuild it. A node still on one of our lines stays. A lift line's loose end at a removed station is the section-by-section workflow.
-// Scheduling (load-bearing): UpdateBefore<SkiStubCleanupSystem, SubElementDeleteSystem>(PostTool). So the Updated tag reaches the
-// Modification phases this frame. PostTool runs every frame, paused included (Game.Tools/ToolSystem.cs:251-257).
+// 1. A player's power line outlives the station it was wired to. Vanilla keeps the station's stub node for the line without its Owner
+// (Game.Objects/SubElementDeleteSystem.cs:125-136), with OUR marker prefab still on it. So an unowned marker node with only foreign edges
+// becomes a plain node of that line (TrySwap). A node still on one of our lines stays: a lift line's loose end is part of the workflow.
+// 2. Once per load: a lift net node without an owner, on which no edge ends, goes with its tower. Older versions could leave one after a
+// station was moved, and its tower blocks a new line (EngineNotes/StationJoinSystem.md). What came with the map (Native) stays.
+// Scheduling (load-bearing): UpdateBefore<SkiStubCleanupSystem, SubElementDeleteSystem>(PostTool). So the tags reach the
+// Modification phases this frame, and PostTool also runs while paused.
 
 using System.Collections.Generic;
 using Colossal.Entities;
+using Colossal.Serialization.Entities;
 using Game;
 using Game.Common;
 using Game.Net;
@@ -25,8 +26,10 @@ namespace SkiResortMod.Systems
 
         private SkiPrefabCatalogSystem m_Catalog;
         private EntityQuery m_Stubs;
+        private EntityQuery m_FreeNodes;   // every net node without an owner that did not come with the map, read once per load
+        private bool m_SweepDue;
         private int m_Tick;
-        private readonly HashSet<Entity> m_OurNets = new HashSet<Entity>();
+        private readonly Dictionary<Entity, DeleteAllRules.Target> m_OurNets = new Dictionary<Entity, DeleteAllRules.Target>();
 
         protected override void OnCreate()
         {
@@ -37,8 +40,19 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<Marker>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
-            RequireForUpdate(m_Stubs);
+            m_FreeNodes = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<ConnectedEdge>() },
+                None = new[] { ComponentType.ReadOnly<Owner>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Updated>(),
+                    ComponentType.ReadOnly<Native>() },
+            });
             Mod.Log.Info($"{nameof(SkiStubCleanupSystem)} created");
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_SweepDue = mode == GameMode.Game;
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -52,10 +66,15 @@ namespace SkiResortMod.Systems
 
         private void OnUpdateBody()
         {
-            if (++m_Tick % EveryFrames != 0)
+            if (++m_Tick % EveryFrames != 0 || (!m_SweepDue && m_Stubs.IsEmptyIgnoreFilter))
                 return;
             if (m_OurNets.Count == 0)
                 ResolveOurNets();
+            if (m_SweepDue && m_Catalog.IsResolved)
+            {
+                m_SweepDue = false;
+                Sweep();
+            }
             using (NativeArray<Entity> stubs = m_Stubs.ToEntityArray(Allocator.Temp))
             {
                 for (int i = 0; i < stubs.Length; i++)
@@ -68,14 +87,46 @@ namespace SkiResortMod.Systems
             foreach (DeleteAllRules.Target t in DeleteAllRules.Targets())
             {
                 if (DeleteAllRules.IsNetKind(t.Kind) && m_Catalog.TryGetPrefab(t.TypeName, t.Name, out Entity prefab, out PrefabBase _) && prefab != Entity.Null)
-                    m_OurNets.Add(prefab);
+                    m_OurNets[prefab] = t;
             }
+        }
+
+        /// <summary>Deletes the leftover lift nodes (DeleteAllRules.NodeIsLeftover). The game deletes a tower with its node.</summary>
+        private void Sweep()
+        {
+            using (NativeArray<Entity> nodes = m_FreeNodes.ToEntityArray(Allocator.Temp))
+            using (NativeArray<PrefabRef> prefabs = m_FreeNodes.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            using (var leftovers = new NativeList<Entity>(Allocator.Temp))
+            {
+                for (int i = 0; i < nodes.Length; i++)
+                {
+                    // The query leaves out owned nodes and the map's own.
+                    if (m_OurNets.TryGetValue(prefabs[i].m_Prefab, out DeleteAllRules.Target net) &&
+                        DeleteAllRules.NodeIsLeftover(DeleteAllRules.SweepsNodesOf(net), false, false, EndsOn(nodes[i])))
+                        leftovers.Add(nodes[i]);
+                }
+                if (leftovers.Length == 0)
+                    return;
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, leftovers);
+                Mod.Log.Info($"Stub [leftover]: {leftovers.Length} lift tower(s) without a line and without a station deleted, first {SkiLog.Ent(leftovers[0])}");
+            }
+        }
+
+        /// <summary>How many edges end at the node.</summary>
+        private int EndsOn(Entity node)
+        {
+            DynamicBuffer<ConnectedEdge> edges = EntityManager.GetBuffer<ConnectedEdge>(node, true);
+            int ends = 0;
+            for (int i = 0; i < edges.Length; i++)
+                if (EntityManager.TryGetComponent(edges[i].m_Edge, out Edge edge) && DeleteAllRules.EndsAt(edge.m_Start, edge.m_End, node))
+                    ends++;
+            return ends;
         }
 
         private void TrySwap(Entity node)
         {
             PrefabRef was = EntityManager.GetComponentData<PrefabRef>(node);
-            if (!m_OurNets.Contains(was.m_Prefab) || !EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> connected))
+            if (!m_OurNets.ContainsKey(was.m_Prefab) || !EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> connected))
                 return;
             int edges = 0, foreign = 0;
             Entity plain = Entity.Null;
@@ -85,7 +136,7 @@ namespace SkiResortMod.Systems
                 if (EntityManager.HasComponent<Deleted>(edge) || !EntityManager.TryGetComponent(edge, out PrefabRef edgePrefab))
                     continue;
                 edges++;
-                if (!m_OurNets.Contains(edgePrefab.m_Prefab))
+                if (!m_OurNets.ContainsKey(edgePrefab.m_Prefab))
                 {
                     foreign++;
                     if (plain == Entity.Null)

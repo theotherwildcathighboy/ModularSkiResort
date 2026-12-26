@@ -5,7 +5,7 @@ This resolver replaces the per-system copy-pasted resolvers.
 
 ## Catalog contents and severity
 
-- 30 names (4 lift types, 8 stations, 5 lodges, the school, 2 patrol huts, the sign, 4 runs, the marker). Each name is Expected or
+- the names (5 lift types, 10 stations, 5 lodges, the school, 2 patrol huts, the sign, 4 runs, the marker). Each name is Expected or
   pending (`SkiCatalog` header). The distinction is severity only, never behavior:
   - A FOUND pending name works like an expected one.
   - A MISSING pending name is listed in the [arm] line's "pending (not imported yet)" list and never turns it WARN.

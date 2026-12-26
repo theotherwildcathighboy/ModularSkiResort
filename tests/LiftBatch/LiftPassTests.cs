@@ -429,23 +429,39 @@ namespace LiftBatch
                     foreach (bool drag in new[] { false, true })
                         foreach (bool off in new[] { false, true })
                             used.Add(LiftLineInput.PromptKey(step, type, drag, off && drag));
-            foreach (string t in new[] { "fixedGrip", "detachable", "gondola", "tram", "any" })
+            foreach (string t in new[] { "fixedGrip", "detachable", "gondola", "tram", "tbar", "any" })
                 used.Add("TYPE[" + t + "]");
             // PLAN_TRAIN / TOWER_TRAIN (a tower over its cap) and SUNK / SUNK_END (LiftLineInput.SunkKey): FIX-LIST 55.
             // PLAN_PITCH / TOWER_PITCH (a tower past the pitch cap): DECISIONS 600.
             // PLAN_SADDLE / TOWER_SADDLE (a tram saddle past its cap): 600 a.
             // PLAN_CLEARANCE / TOWER_CLEARANCE (a rope half past its carrier clearance): 600 c.
-            foreach (string k in new[] { "PLAN_CLEAR", "PLAN_LOW", "PLAN_STEEP", "PLAN_HIGH", "PLAN_TRAIN", "TOWER", "TOWER_PINNED", "TOWER_LOW",
+            foreach (string k in new[] { "PLAN_CLEAR", "PLAN_BAND", "PLAN_LOW", "PLAN_STEEP", "PLAN_HIGH", "PLAN_TRAIN", "TOWER", "TOWER_PINNED", "TOWER_LOW", "TOWER_BAND",
                                          "TOWER_TRAIN", "PLAN_PITCH", "TOWER_PITCH", "PLAN_SADDLE", "TOWER_SADDLE", "PLAN_CLEARANCE", "TOWER_CLEARANCE", "SUNK", "SUNK_END" })
                 used.Add(k);
             foreach (string path in codePaths)
                 foreach (Match m in new Regex("\\bT\\(\"([A-Z_]+(?:\\[[A-Za-z]+\\])?)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
-            foreach (string e in new[] { "SteepSlope", "OverlapExisting", "LongDistance", "ShortDistance", "InWater", "ExceedsCityLimits", "NotEnoughMoney", "Other" })
-                used.Add("REFUSED[" + e + "]");
+            foreach (string e in new[] { "SteepSlope", "OverlapExisting", "LongDistance", "ShortDistance", "InWater", "ExceedsCityLimits", "NotEnoughMoney",
+                                         "LowElevation", "NotEnoughClearance" })
+            {
+                Check(LiftLineInput.RefusedKey(e) == "REFUSED[" + e + "]", W, e + " has no text of its own: " + LiftLineInput.RefusedKey(e));
+                used.Add(LiftLineInput.RefusedKey(e));
+            }
+            foreach (string e in new[] { "InvalidShape", "TightCurve", "AlreadyExists", "untyped", "", null })
+            {
+                Check(LiftLineInput.RefusedKey(e) == "REFUSED[Other]", W, "an unlisted error does not give REFUSED[Other]: " + e);
+                used.Add(LiftLineInput.RefusedKey(e));
+            }
+            // No cause is known there, so the text may not name one.
+            Check(loc.TryGetValue("REFUSED[Other]", out string other) && other.IndexOf("block", StringComparison.OrdinalIgnoreCase) < 0, W,
+                  "REFUSED[Other] names a cause");
+            // Enter refuses each notice that the scripted build waits on.
+            string request = Regex.Match(File.ReadAllText(toolPath), "public void RequestBuild\\(\\).*?m_BuildRequested = true;", RegexOptions.Singleline).Value;
+            foreach (string flag in new[] { "m_AlongStanding", "m_CrossRefused", "m_TBarRefusal", "m_BackwardStanding" })
+                Check(request.Contains("if (" + flag), W, "RequestBuild does not look at " + flag);
             // DEG: the BEND notice's plan bend and TOWER_TRAIN's rope bend (LiftLineToolSystem.Deg). CAP: TOWER_TRAIN's cap. LIMIT: TOWER_CLEARANCE's
             // carrier-clearance limit (one decimal, LiftLineToolSystem.Deg).
-            var args = new HashSet<string> { "TYPE", "TOWERS", "LENGTH", "N", "COUNT", "HEIGHT", "CLEAR", "MIN", "M", "DEG", "CAP", "LIMIT" };
+            var args = new HashSet<string> { "TYPE", "TOWERS", "LENGTH", "N", "COUNT", "HEIGHT", "CLEAR", "MIN", "MAX", "M", "DEG", "CAP", "LIMIT" };
             int worst = 0;
             foreach (string key in used)
             {

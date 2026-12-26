@@ -28,8 +28,12 @@ namespace SkiResortMod.Systems
             public bool CatTrack;         // the tool is in Cat track mode
             public bool SkiWay;           // Cat track mode's Dig only check (off at each load)
             public bool EvenSlope;        // Cat track mode: one straight ramp (the option CatTrackGradeConstant, saved)
-            public bool TrackGuns;        // a new cat track gets snowmaking (on at start)
+            public bool TrackGuns;        // a new cat track gets snowmaking (on at each load)
             public bool Snap;             // the tool snaps to lift stations and built trails (on at start)
+            public int GunTrails, Drawn;  // the pending trails that get snow guns, of how many
+            public float GunsHa;          // with a pump house: the ski area's snow guns with the drawn trails, ha; else -1
+            public float FeedHa, FeedC;   // what its pumps feed at that air
+            public bool FeedOff;          // every pump house there is off
 
             public void Write(IJsonWriter writer)
             {
@@ -70,6 +74,18 @@ namespace SkiResortMod.Systems
                 writer.Write(TrackGuns);
                 writer.PropertyName("snap");
                 writer.Write(Snap);
+                writer.PropertyName("gunTrails");
+                writer.Write(GunTrails);
+                writer.PropertyName("drawn");
+                writer.Write(Drawn);
+                writer.PropertyName("gunsHa");
+                writer.Write(GunsHa);
+                writer.PropertyName("feedHa");
+                writer.Write(FeedHa);
+                writer.PropertyName("feedC");
+                writer.Write(FeedC);
+                writer.PropertyName("feedOff");
+                writer.Write(FeedOff);
                 writer.TypeEnd();
             }
 
@@ -77,7 +93,8 @@ namespace SkiResortMod.Systems
                 Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
                 ParkPick == o.ParkPick && Signs == o.Signs && ParkPicking == o.ParkPicking && ParkTrail == o.ParkTrail &&
                 ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock && CatTrack == o.CatTrack &&
-                SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && TrackGuns == o.TrackGuns && Snap == o.Snap;
+                SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && TrackGuns == o.TrackGuns && Snap == o.Snap &&
+                GunTrails == o.GunTrails && Drawn == o.Drawn && GunsHa == o.GunsHa && FeedHa == o.FeedHa && FeedC == o.FeedC && FeedOff == o.FeedOff;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -85,7 +102,7 @@ namespace SkiResortMod.Systems
         private const string RunItemId = "runGroomed", NaturalItemId = "runNatural";
 
         private ValueBinding<HubDrawRun> m_DrawRunBinding;
-        private bool m_DrawGroomed = true, m_DrawGuns, m_DrawLights, m_DrawBowl, m_DrawSigns = true, m_DrawCatTrack, m_DrawTrackGuns = true, m_DrawSnap = true;
+        private bool m_DrawGroomed = true, m_DrawLights, m_DrawBowl, m_DrawSigns = true, m_DrawCatTrack, m_DrawSnap = true;
         private Entity m_ParkNameOf = Entity.Null;   // the trail m_ParkName belongs to (RunName walks the run list: once per trail)
         private string m_ParkName = "";
         private TrailStrokeToolSystem m_TrailTool;
@@ -119,15 +136,14 @@ namespace SkiResortMod.Systems
                 return;
             tool.Kind = m_DrawGroomed ? TrailRules.TrailGroomed : TrailRules.TrailNatural;
             int flags = tool.Flags & ~TrailRules.FeatureMask;
-            if (m_DrawGroomed && m_DrawGuns)
-                flags |= TrailRules.FlagSnowmaking;
             if (m_DrawGroomed && m_DrawLights)
                 flags |= TrailRules.FlagLights;
             flags &= ~TrailRules.FlagSignsOff;
             if (!m_DrawSigns)
                 flags |= TrailRules.FlagSignsOff;
             tool.Flags = flags;
-            tool.CatGuns = m_DrawTrackGuns;
+            if (!TrailToolActive)
+                tool.GunsArea = m_SelectedResort;   // until the cursor is on the ground (TrailStrokeToolSystem.Guns.cs)
             tool.SetSnapping(m_DrawSnap, "hub row");
         }
 
@@ -164,12 +180,14 @@ namespace SkiResortMod.Systems
                 m_ParkNameOf = parkTrail;
                 m_ParkName = parkTrail == Entity.Null ? "" : RunName(parkTrail);
             }
+            bool feeds = active && m_TrailTool.GunsFeedKnown;
+            SkiOperationsSystem.PumpFeed feed = feeds ? m_TrailTool.GunsFeed : default;
             m_DrawRunBinding?.Update(new HubDrawRun
             {
                 Active = active,
                 Bowl = m_DrawBowl,
                 Groomed = m_DrawGroomed,
-                Guns = m_DrawGuns,
+                Guns = active && m_TrailTool.GunsOn,
                 Lights = m_DrawLights,
                 // the park mode while it waits for its trail pick is park mode too (the dock shows Park lit)
                 Park = active && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking),
@@ -183,8 +201,14 @@ namespace SkiResortMod.Systems
                 CatTrack = m_DrawCatTrack,
                 SkiWay = TrailTool?.SkiWay ?? false,
                 EvenSlope = Mod.Settings?.CatTrackGradeConstant ?? false,
-                TrackGuns = m_DrawTrackGuns,
+                TrackGuns = TrailTool?.CatGuns ?? true,
                 Snap = m_DrawSnap,
+                GunTrails = active ? m_TrailTool.GunsPieces : 0,
+                Drawn = active && m_TrailTool.HasPending ? m_TrailTool.Pending.Count : 0,
+                GunsHa = feeds ? OperationsRowRules.Tenth(feed.GunsHa) : -1f,
+                FeedHa = OperationsRowRules.Tenth(feed.CanHa),
+                FeedC = OperationsRowRules.Tenth(feed.AirC),
+                FeedOff = feed.Off,
             });
         }
 
@@ -201,13 +225,15 @@ namespace SkiResortMod.Systems
                     m_DrawGroomed = on;
                     break;
                 case "guns":
-                    m_DrawGuns = on;
+                    if (TrailTool != null)
+                        m_TrailTool.GunsChoice = on;
                     break;
                 case "lights":
                     m_DrawLights = on;
                     break;
                 case "trackGuns":
-                    m_DrawTrackGuns = on;
+                    if (TrailTool != null)
+                        m_TrailTool.CatGuns = on;
                     break;
                 case "snap":
                     m_DrawSnap = on;
@@ -295,18 +321,10 @@ namespace SkiResortMod.Systems
                     return;
             }
             ApplyDrawToTool();
-            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {m_DrawGuns}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
-                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {m_DrawTrackGuns}, snapping {m_DrawSnap} ({source})");
+            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {TrailTool?.GunsOn}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
+                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {TrailTool?.CatGuns}, snapping {m_DrawSnap} ({source})");
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
-        }
-
-        /// <summary>The sliders a run area drawn this frame starts with (SkiRunBindTriggerSystem, SkiRunTooltipSystem). The hub
-        /// never opens the area tool with a run prefab, so no hub row seeds an area run: always false.</summary>
-        internal bool TryGetDrawSeed(out int gunM, out int lightM)
-        {
-            gunM = lightM = RunPropPlacerRules.SpacingOff;
-            return false;
         }
     }
 }

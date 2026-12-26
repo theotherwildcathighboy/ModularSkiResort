@@ -386,8 +386,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>617: a first merge is refused "too far" when some ski area has a run outline or a lift station (<paramref name="geometry"/>)
-        /// and the building is not within SkiDayRules.SlopesideMaxM of any of them (<paramref name="near"/>: NearAnySlopeside, the overlay's and
-        /// the card's test). It would be billed and never count. The hub card's mergeGate says "far" for the same case. A merged building
+        /// and the building is not within SkiDayRules.SlopesideMaxM of one of the area it joins (<paramref name="near"/>: SlopesideIndex.WouldCount,
+        /// the test of the overlay, the card and the count). It would be billed and never count. The hub card's mergeGate says "far" for the same case. A merged building
         /// changes its tier freely, like the card ("open"). With no geometry at all the card refuses on its own ("noGeometry"); MergeCore leaves
         /// that case alone, so a merge right after a load (before the first recompute publishes the geometry) is not refused.</summary>
         public static bool FirstMergeTooFar(bool merged, bool geometry, bool near)

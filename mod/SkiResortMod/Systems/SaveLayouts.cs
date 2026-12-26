@@ -172,39 +172,28 @@ namespace SkiResortMod.Systems
             // 1.2 (operations): the pumps of a pump house, on the building, a NEW type. Absent = 1. Spare rule: SkiPumpHouse.WithPumps.
             new Layout("SkiPumpHouse", "PumpHouse", KindComponent,
                 new LayoutVersion(1, 6, "m_Pumps:u8 m_Spare:i32")),
-            // 1.2 (operations): the last open season in which a city needs neither building, on the CITY entity, a NEW type. Absent = an
-            // older save (SkiOperationsSystem stores the season of its first load). LeftoverRecords.Query leaves the city entity out.
-            new Layout("SkiOperationsGrace", "OperationsGrace", KindComponent,
-                new LayoutVersion(1, 5, "m_LastFreeKey:i32")),
             // 1.2 (avalanche sizes): the slide whose debris lies on a trail (its size, release point, length, width), on the trail beside
             // SkiTrailHazard, a NEW type. Absent or with another until frame = a slide of 1.0.0 to 1.1.3, read as size 3.
-            // Spare rule: SkiTrailSlide.Until and As. Row order: after SkiOperationsGrace.
+            // Spare rule: SkiTrailSlide.Until and As. Row order: after SkiPumpHouse.
             new Layout("SkiTrailSlide", "TrailSlide", KindComponent,
                 new LayoutVersion(1, 27, "m_Size:u8 m_Flags:u8 m_ReleaseXCm:i32 m_ReleaseZCm:i32 m_LengthCm:i32 m_HalfWidthCm:i32 m_UntilFrame:i32 m_Spare:i32")),
             // 1.2 (operations): a gun trail's place in the player's snowmaking order, on the trail entity, a NEW type. Absent = not ordered:
             // after every ordered trail. Spare rule: SkiSnowOrder.WithRank.
             new Layout("SkiSnowOrder", "SnowOrder", KindComponent,
                 new LayoutVersion(1, 9, "m_Rank:i32 m_Spare:i32")),
-            // 1.2 (hub notices): the notices the player closed for good, on the CITY entity, a NEW type. Absent = none. m_Flags bit 0 = the
-            // free season of the operations buildings; the other bits reserved. Spare rule: SkiNoticesClosed.With.
-            new Layout("SkiNoticesClosed", "NoticesClosed", KindComponent,
-                new LayoutVersion(1, 9, "m_Flags:i32 m_Spare:i32")),
             // 1.2 (avalanches across the whole map): the slides outside the ski areas that are due, run or lie, on the CITY entity, a NEW
             // buffer type. Absent = nothing going on. m_Flags bit 0 = a small slide that reaches nothing. Spare rule: the row is changed in place.
             new Layout("SkiMapSlide", "MapSlide", KindBuffer,
                 new LayoutVersion(1, 39, "m_State:u8 m_Size:u8 m_Flags:i32 m_ReleaseXCm:i32 m_ReleaseZCm:i32 m_LengthCm:i32 m_HalfWidthCm:i32 m_StartFrame:i32 m_UntilFrame:i32 m_FrontCm:i32 m_Spare:i32")),
-            // 1.2 (prices): a ski area's own lesson price, on the Welcome Sign beside SkiPassPlan, a NEW type. Absent = the Options default.
-            // m_Flags bit 0 = m_Price is the area's own; the other bits reserved. Spare rule: SkiLessonPrice.Own and Default.
-            new Layout("SkiLessonPrice", "LessonPrice", KindComponent,
-                new LayoutVersion(1, 13, "m_Flags:i32 m_Price:i32 m_Spare:i32")),
-            // 1.2 (trail map): the art style of a ski area's painted map, on the Welcome Sign, a NEW type. Absent = Classic.
-            // Spare rule: SkiMapStyle.WithStyle.
-            new Layout("SkiMapStyle", "MapStyle", KindComponent,
-                new LayoutVersion(1, 9, "m_Style:i32 m_Spare:i32")),
-            // 1.2 (season): a ski area's own season months, on the Welcome Sign, a NEW type. Absent = the automatic dates. m_Flags bit 0 = own;
-            // the other bits reserved. A month out of 0..11 reads as automatic. Spare rule: SkiSeasonDates.Own and Automatic.
-            new Layout("SkiSeasonDates", "SeasonDates", KindComponent,
-                new LayoutVersion(1, 17, "m_Flags:i32 m_OpenMonth:i32 m_CloseMonth:i32 m_Spare:i32")),
+            // 1.2 (season report): what kept a ski area or a lift from running, one row per month, on the Welcome Sign and on a lift's base
+            // station, a NEW buffer type. Absent = nothing watched yet. Spare rule: SkiSeasonMonth.Plus adds to the row there is.
+            new Layout("SkiSeasonMonth", "SeasonMonth", KindBuffer,
+                new LayoutVersion(1, 49, "m_MonthKey:i32 m_Flags:i32 m_DayFrames:i32 m_SnowFrames:i32 m_StormFrames:i32 m_OffFrames:i32 m_FullFrames:i32 " +
+                                   "m_DepotFrames:i32 m_DepotCents:i32 m_Rides:i32 m_Area:entity m_ClosedFrames:i32")),
+            // 1.2 (small settings): one row per value, on the Welcome Sign (map style, lesson price, season months) or the CITY entity (closed
+            // notices, the last free season), a NEW buffer type. No row = the default. A new setting is a new key in SkiSetting.cs, not a new type.
+            new Layout("SkiSetting", "Setting", KindBuffer,
+                new LayoutVersion(1, 9, "m_Key:i32 m_Value:i32")),
         };
         // FROZEN-END
 

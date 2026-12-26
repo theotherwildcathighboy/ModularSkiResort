@@ -560,7 +560,8 @@ namespace LiftBatch
             if (walk != null)
                 s_Check(walk.Contains("m_Riders.HandOff(creature, carrier, float3.zero, ActivityType.Standing)"), W, "the walker's seat offset changed");
             if (riders != null)
-                s_Check(Regex.Matches(riders, @"new Relative \{ m_Position = offset, m_Rotation = quaternion\.identity").Count >= 2, W,
+                s_Check(Regex.Matches(riders, @"new Relative \{ m_Position = offset, m_Rotation = turn").Count >= 2 &&
+                        riders.Contains("=> Hand(r, vehicle, offset, activity, quaternion.identity);") && riders.Contains("Hand(r, vehicle, offset, activity);"), W,
                         "Hand / Board no longer seat a rider with an identity Relative (the walker's body = the carrier's heading)");
             if (mesh != null)
                 s_Check(mesh.Contains("long axis on CS2 +Z"), W, "skier_gear.py no longer states the meshes' +z long axis");

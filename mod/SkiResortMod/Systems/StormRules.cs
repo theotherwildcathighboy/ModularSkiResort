@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         public const int FrequencyMinPct = 25, FrequencyMaxPct = 200;
 
         /// <summary>The storm class of a lift type (SkiCatalog LiftTypeDef.Id): 1 chair (fixedGrip, detachable), 2 gondola, 3 tram,
-        /// 0 unknown (never held).</summary>
+        /// 0 never held: the T-bar (its riders stand on the snow, nothing hangs in the wind) and an unknown type.</summary>
         public static int ClassOf(string liftTypeId)
         {
             switch (liftTypeId)
@@ -52,10 +52,14 @@ namespace SkiResortMod.Systems
                     return 2;
                 case "tram":
                     return 3;
+                case "tbar":
                 default:
                     return 0;
             }
         }
+
+        /// <summary>The type runs through every storm by design (not for want of a class).</summary>
+        public static bool RunsInStorms(string liftTypeId) => liftTypeId == "tbar";
 
         /// <summary>The hour's severity: precipitation + CloudWeight x cloudiness, 0 under MinPrecip (and for a NaN precipitation).</summary>
         public static float Severity(float precip, float cloud)

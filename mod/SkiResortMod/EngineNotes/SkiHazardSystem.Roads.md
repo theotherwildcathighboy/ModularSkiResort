@@ -6,15 +6,21 @@ half is `SkiHazardSystem.Tracks.cs` (FateOf). It uses the same samples, terrain 
 
 ## The test per edge (9 curve samples)
 
-1. **Miss.** No sample in the corridor (the runout polyline widened by its half width, plan only).
+0. **The hit samples.** `HazardWorldRules.HitSamples` asks the slide's own snow (`SlideSnow.Hits`, plan only). A narrow track can cross an
+   edge between two samples. Then a sample between the ends moves along the edge to the middle of that crossing. The two ends never move.
+   So every test below looks at the part of the road that is hit.
+1. **Miss.** No sample in the snow.
 2. **Tunnel.** Elevation below 0 at both ends and the composition's Tunnel flag (vanilla's test, NetPollutionSystem.cs:165).
-3. **Bridge sample.** A corridor sample higher over the terrain than the slide reaches (`HazardWorldRules.ClearanceM`, below). The
+3. **Bridge sample.** A hit sample higher over the terrain than the slide reaches (`HazardWorldRules.ClearanceM`, below). The
    slide runs under it. A bridge sample never counts as under a shed too. A lower deck counts like a road on the ground, and a shed
    on it protects it.
-4. **Shed sample (r24).** A corridor sample within a shed edge's half width of its spine in plan, and within `SnowShedRules.BandDyM`
+4. **Shed sample (r24).** A hit sample within a shed edge's half width of its spine in plan, and within `SnowShedRules.BandDyM`
    (3 m) of the spine's height there.
-5. **Fate.** Every corridor sample is a bridge or a shed sample: spared. It is a Shed when any sample needed the shed, else a Bridge.
+5. **Fate.** Every hit sample is a bridge or a shed sample: spared. It is a Shed when any sample needed the shed, else a Bridge.
    Any sample left on the ground: debris. So an abutment edge with one sample on the ground gets debris.
+
+A shed or a bridge over the hit part is enough. By the full half width it had to be much longer. TrailBatch AV-SS1 lays both over the hit
+part of 6,966 made edges on 14 real trails. All are spared. By the full width a shed would do on 403 and a bridge on 490.
 
 ## Why the terrain under the sample, not Game.Net.Elevation (r46)
 
@@ -49,7 +55,7 @@ cloud over it, which stands higher. The numbers are a design choice, not a measu
 elevated roads). So the front is 10 m and 20 m high, one and two steps of the road tool's elevation.
 
 The front has no height near the start of the slide and at its very end, where only a size 1 slide arrives. `DeckReach` asks
-`AvalancheAreaRules.Arrives` for that, the rule of the avalanche map. The map's own test for a raised edge is `HazardWorldRules.DeckTally`.
+`SlideSnow.Arrives` for that, the rule of the avalanche map on the slide's own snow. The map's own test for a raised edge is `HazardWorldRules.DeckTally`.
 ResortBatch AV-D18 compares the two on 20,000 made edges.
 
 A deck that is hit gets the same as a road on the ground: wear 10 on its lanes, half speed on tracks. Nothing destroys a bridge.

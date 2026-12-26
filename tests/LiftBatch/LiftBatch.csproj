@@ -52,6 +52,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopHold.cs" Link="LiftLoopHold.cs" />
     <!-- The station LV icon rule, LoopHoldTests LV-1..LV-4. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationLvRule.cs" Link="StationLvRule.cs" />
+    <Compile Include="StationSupplyTests.cs" />
     <Compile Include="PowerGateTests.cs" />
     <Compile Include="LoopHoldTests.cs" />
     <!-- The custody core's pure rules (1.1 L1): the state x event matrix, the removal policy, the power debounce (CR-1..CR-6). -->
@@ -201,6 +202,10 @@
     <!-- Per-tower number tiles, the pure core. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TowerNumberTiles.cs" Link="TowerNumberTiles.cs" />
     <Compile Include="TowerNumberTests.cs" />
+    <!-- The numbers on chairs and cabins, the pure rules. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberRules.cs" Link="ChairNumberRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberGlyphs.cs" Link="ChairNumberGlyphs.cs" />
+    <Compile Include="ChairNumberTests.cs" />
     <!-- The far-loop pace, bounds cadence and lane scope. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftMoverMath.cs" Link="LiftMoverMath.cs" />
     <Compile Include="LoopPaceTests.cs" />
@@ -213,6 +218,12 @@
     <!-- the carrier grip round: the two-object carrier pose (grip + body), the swing and the pairing math (CP-1..CP-14) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\CarrierPose.cs" Link="CarrierPose.cs" />
     <Compile Include="CarrierPoseTests.cs" />
+    <!-- the T-bar: pose, reach, eases, band, towers, refusals (TB-1..TB-18) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TBarTrackRules.cs" Link="TBarTrackRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\StormRules.cs" Link="StormRules.cs" />
+    <Compile Include="TBarTests.cs" />
+    <Compile Include="LiftIdsTests.cs" />
     <!-- plan bends at towers (census row, hub number, tool joint): the LiftBend warning -->
     <Compile Include="BendTests.cs" />
     <!-- r61: the planner, the fit and the problem check on one rope model: the station rope anchor, the lanes inside the sides (LF). -->
@@ -237,6 +248,8 @@
     <!-- r112 world pick (playtest 12-11 P8 / P9): ray vs cim capsule, the terrain march, the outline pick, the priority (WP-1..WP-10). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\WorldPickRules.cs" Link="WorldPickRules.cs" />
     <Compile Include="WorldPickTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkierCardRules.cs" Link="SkierCardRules.cs" />
+    <Compile Include="SkierCardTests.cs" />
     <!-- Breakover pairs and train kinds (phase B1): RopeAngles, the caps, the planner's pair repair, kinds with hysteresis (AL-12..14, BO, HD, CO). -->
     <Compile Include="BreakoverTests.cs" />
     <Compile Include="TramSaddleTests.cs" />
@@ -248,6 +261,7 @@
     <!-- A station's stub joins the end of a line on steep ground: the band per lift type (SJ). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationJoinRules.cs" Link="StationJoinRules.cs" />
     <Compile Include="StationJoinTests.cs" />
+    <Compile Include="StationJoinTable.cs" />
     <!-- The same line gives the same plan from either end (planner-direction): the planner works from the lower rope and mirrors (DR). -->
     <Compile Include="DirectionTests.cs" />
     <!-- No clear plan: the fewest towers with the least shortfall, not the legacy scatter; the twins never make a plan worse (FB). -->

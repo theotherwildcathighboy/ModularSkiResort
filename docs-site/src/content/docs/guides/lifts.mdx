@@ -8,7 +8,7 @@ import Shot from '../../../components/Shot.astro';
 import Icon from '../../../components/Icon.astro';
 
 A lift is a **base station**, a **top station** and the **lift line** between them. One lift tool draws the line for
-all four types and plans the towers. The rope, chairs and cabins come with the line.
+all five types and plans the towers. The rope and its chairs, cabins or bars come with the line.
 
 <Aside type="note" title="Lifts Make Trails Work">
 A trail no lift serves counts as backcountry (**40 %** by default). Which trails a lift serves: [Lift Service](/guides/runs-and-snow/#lift-service).
@@ -18,7 +18,8 @@ A trail no lift serves counts as backcountry (**40 %** by default). Which trails
 
 <Steps>
 
-1. **Lift type:** the hub's **Lifts** family, option **Type**: Fixed-grip, Detachable, Gondola or Tram. Line and both stations share one type.
+1. **Lift type:** the hub's **Lifts** family, option **Type**: T-bar, Fixed-grip, Detachable, Gondola or Tram. Line and both stations share one type.
+   <Icon name="lift-tbar" alt="T-bar icon" /> T-bar, new in 1.2 ([T-Bar](#t-bar)).
    <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> Fixed-grip triple chairlift.
    <Icon name="lift-detachable" alt="Detachable lift icon" /> Detachable quad chairlift.
    <Icon name="lift-gondola" alt="Gondola icon" /> Gondola.
@@ -27,7 +28,7 @@ A trail no lift serves counts as backcountry (**40 %** by default). Which trails
 3. **Top station:** top of the lift, facing the base station. Light blue chevrons show the direction of the line from the station being placed or moved. A guide line shows when the stations are straight to each other. It is green within **0.5 m** and **0.5°**, amber within **5 m** and **5°**. It turns red at a station that faces away from the other one. The tooltip names that station: *This base station faces away from the top station. Turn it around.*
 4. **Lift line:** open the lift tool (the **Lift line** tile or **Ctrl+Shift+L**). Click the base station, then the top station. The tool plans the towers and shows them before anything is built.
 5. **Adjust, then build:** press **Enter**. See Lift Tool below.
-6. **Power:** low-voltage line to the base station.
+6. **Power:** a road with power at the front of the base station, or a low-voltage line to it.
 
 </Steps>
 
@@ -47,7 +48,7 @@ The prompt beside the cursor names what the next click does. A line can start at
   - **Red:** below the minimum. The tower ring is red too (*short*).
   - **Violet:** higher above the ground than the type allows (no limit for the tram).
 
-  Red and violet clearance do not block the build. The tooltip gives span lengths and the lowest carrier height.
+  Red and violet clearance do not block the build, except for a [T-bar](#t-bar). The tooltip gives span lengths and the lowest carrier height.
 - **Planner:** fits tower heights to the terrain with few towers, preferring short towers next to stations. Advanced option *Plan lift towers*, default on.
 - **Too steep:** a span steeper than the type allows is drawn red, and the game refuses to build that line. Move or add a tower, or change the route.
 - **Red tower:** a tower the planner cannot fix. The line still builds and runs. Its tooltip names the reason:
@@ -58,24 +59,61 @@ The prompt beside the cursor names what the next click does. A line can start at
 - **Trees:** a built line fells the trees in its corridor, plus any tree whose crown reaches the carriers, also where the rope runs high. The preview shows the cut. The Resort Planner's tree filler keeps out of the corridors of built lifts, the aerial tram's included.
 - **Tower numbers:** counted up the line from the base station, 1 to 200, then back to 1.
 - **Station that already has a line:** refused. In the lift tool, click a section's rope to remove that section, then click its two loose ends.
+- **Station at a loose end:** a station you place snaps to a free end of a line of its own type and joins it. This works on slopes up to 65 %.
+- **Moving a station that has a line:** along the line it keeps the line for about **3 m**, to the side for **1 m**. Farther away it leaves the line. Move it back to the end, or redraw that section.
 
 ## Limits per Lift Type
 
-| | Fixed-grip | Detachable | Gondola | Aerial tram |
-|---|---|---|---|---|
-| Steepest slope | 38.7° | 42° | 50.2° | 68.2° |
-| Longest span between towers | 90 m | 245 m | 245 m | 3,000 m |
-| Steepest rope through one tower | 38° | 40° | 40° | 55° |
-| Tower starts to lean at a rope slope of | 12° | 20° | 20° | 30° |
-| Most a tower leans | 25° | 20° | 20° | 25° |
-| Lowest carrier above the ground | 3 m | 3 m | 3 m | 5 m |
-| Highest rope above the ground | 30 m | 30 m | 30 m | no limit |
-| Tree corridor width | 11.4 m | 13.6 m | 14.2 m | 20.8 m |
-| Dragged tower snaps to | 5 m | 5 m | 5 m | 10 m |
-| Closest pin to a station | 11.5 m | 11.5 m | 12.6 m | 16 m |
-| Closest pin to another pin | 10 m | 10 m | 10 m | 40 m |
+| | T-bar | Fixed-grip | Detachable | Gondola | Aerial tram |
+|---|---|---|---|---|---|
+| Steepest slope | 24.2° (45 %) | 38.7° | 42° | 50.2° | 68.2° |
+| Longest span between towers | 50 m | 90 m | 245 m | 245 m | 3,000 m |
+| Steepest rope through one tower | 25° | 38° | 40° | 40° | 55° |
+| Tower starts to lean at a rope slope of | never leans | 12° | 20° | 20° | 30° |
+| Most a tower leans | never leans | 25° | 20° | 20° | 25° |
+| Lowest carrier above the ground | 0.5 m, empty bar | 3 m | 3 m | 3 m | 5 m |
+| Highest rope above the ground | 4.8 m at a tower | 30 m | 30 m | 30 m | no limit |
+| Tree corridor width | 9.9 m | 11.4 m | 13.6 m | 14.2 m | 20.8 m |
+| Dragged tower snaps to | 2.5 m | 5 m | 5 m | 5 m | 10 m |
+| Closest pin to a station | 12 m | 11.5 m | 11.5 m | 12.6 m | 16 m |
+| Closest pin to another pin | 10 m | 10 m | 10 m | 10 m | 40 m |
 
 Prices, speeds and tower heights: [Lift Types](/reference/lifts/).
+
+## T-Bar
+
+{/* src: SkiCatalog.cs (tbar), TBarRules.cs, StormRules.ClassOf, SkiResortScore.ParkLiftBonus, LocaleEN TBAR_* */}
+
+<Icon name="lift-tbar" alt="T-bar icon" /> New in 1.2. The bar pulls two guests up the slope while their skis stay on the snow.
+
+- **Good for:** a cheap first lift on a small hill, a lift that storms never stop, and a [terrain park](/guides/terrain-parks/#attraction). A running T-bar that serves a park adds **4** to the score, once per ski area.
+- **Less good for:** a busy or steep mountain. It carries about **1,200** guests an hour, against 1,800 on a fixed-grip chairlift. Its score value is **3**, against 6.
+- **Track:** the guests ride up on a white track of packed snow under the rope. The track shows the snow of the trails the lift serves. A trail may cross it.
+- **No open trail:** the lift stands still and carries nobody. It has no summer guests. Like a chairlift, it carries nobody down.
+- **Other lifts:** a T-bar can pass under another lift that runs high enough. It cannot pass over one.
+- **Resort Planner:** it does not propose T-bars. Draw them yourself.
+
+The guests stay on the ground, so the ground decides whether the line can be built. For the other types most of these are only warnings. For a T-bar the tool refuses the line:
+
+| The ground or the line | Limit |
+|---|---|
+| Slope on the way up | at most **45 %** (about 24°), measured over 20 m |
+| Downhill on the way up | at most **5 %** |
+| Tilt to the side | at most **15 %** |
+| Length | **80 m** to **1,200 m** |
+| Water | none deeper than 0.1 m under the line |
+| Roads, tracks and paths | none on the line. A bridge at least **7 m** above the ground is allowed |
+| Rope height | low enough for the bars to reach the guests, and high enough for empty bars to clear the snow. The preview shows the wrong stretches in red. Move the line or its fixed towers |
+| Base station | flat ground, on an even hill a slope of at most about 20 %. The station cuts a level pad, and a steeper hill leaves a bank that the track cannot cross |
+| Top station | room to level the ground in front of it, where the guests let go of the bar |
+
+<Shot label="A T-bar pulling pairs of skiers and snowboarders up its white track beside a terrain park." />
+
+## Mid Station
+
+To build a mid station, place the base station of a second gondola right behind the first one's top station, with their fronts touching.
+Guests change gondolas there, trails can start there, and you can close each of the two gondolas alone.
+The upper base station needs its own power line, and summer visitors do not change to the upper gondola.
 
 ## Section Redo
 
@@ -95,10 +133,10 @@ Option **Lift building aids** (default on): the bulldozer warns what a click on 
 - **Longest span:** the planner adds towers to stay under it, and wherever the sagging rope would come too close to the ground.
 - **Steep lines:** towers lean downhill where the rope runs steeply through them ([Limits per Lift Type](#limits-per-lift-type)).
 - **Canyons and cliffs:** the planner puts towers where the ground rises toward the rope, and uses tall towers where they let a span reach farther. If no mix of heights clears a span, the preview shows red or violet.
-- **Stations:** the detachable quad and gondola stations and the fixed-grip base station cut a level pad into the slope and fill nothing, so the slope stays below them on the downhill side. A base station cuts its pad 12 m past its lot on the line side. The aerial tram's base terminal levels its pad (cut and fill). The fixed-grip top station and the tram's top terminal keep the slope as placed. Where the ground past the pad rises faster than the chairs climb, the chairs leave below the ground: the tool shows a notice and still builds. Pick flatter ground, terraform, or move the station with Move It. Every building's ground behavior: [Ground and Slopes](/reference/buildings/#ground-and-slopes).
-- **Crossing another lift:** passed over, or under where the other lift runs high, with the towers beside the crossing raised for the game's clearance. Not built, with a notice, when no tower arrangement reaches the clearance, the crossing is too close to a station or to the other lift's towers, or the angle is under **15°**. Two lifts of the same type cannot cross.
+- **Stations:** both T-bar stations cut a level pad. The detachable quad and gondola stations and the fixed-grip base station cut a level pad into the slope and fill nothing, so the slope stays below them on the downhill side. A base station cuts its pad 12 m past its lot on the line side. The aerial tram's base terminal levels its pad (cut and fill). The fixed-grip top station and the tram's top terminal keep the slope as placed. Where the ground past the pad rises faster than the chairs climb, the chairs leave below the ground: the tool shows a notice and still builds. Pick flatter ground, terraform, or move the station with Move It. Every building's ground behavior: [Ground and Slopes](/reference/buildings/#ground-and-slopes).
+- **Crossing another lift:** passed over, or under where the other lift runs high, with the towers beside the crossing raised for the game's clearance. Not built, with a notice, when no tower arrangement reaches the clearance, the crossing is too close to a station or to the other lift's towers, or the angle is under **15°**. Two lifts of the same type cannot cross. A T-bar can only pass under.
 - **Along another lift:** a line within **8 m** and **10°** of another lift over more than **15 m** is not built. The game would merge the two lines.
-- **Roads:** towers are kept off roads, rail, tram tracks and paths under the line, but not off roads and paths inside a building's lot. Where no plan avoids a road, the tower stands on it and the game reports an overlap: move the road or the tower.
+- **Roads:** towers are kept off roads, rail, tram tracks and paths under the line, but not off roads and paths inside a building's lot. A T-bar takes no road on its line at all, see [T-Bar](#t-bar). Where no plan avoids a road, the tower stands on it and the game reports an overlap: move the road or the tower.
 - **Cat tracks:** where a track needs fill under the lift, build it first. See [Cat Track Tool](/guides/runs-and-snow/#cat-track-tool).
 
 ## Closing Times
@@ -108,7 +146,7 @@ Option **Lift building aids** (default on): the bulldozer warns what a click on 
 - **Aerial tram:** does not close for dark trails. It runs as long as its ski area.
 - **Ski area without an open lit trail:** all its lifts close at sunset. A lift that leads to an open lit trail of another ski area runs until 22:00.
 - **Skiers on the lift at sunset:** they ride up and ski down. From the top of a gondola or tram, guests whose day is over ride down instead.
-- **No open trail at the top:** guests without a family line up at the top of a gondola or tram and ride down. Guests whose day is over also ride down when the open trails are dark or closed. They do the same when no time is left for the run. The lift runs until the last of them is at the base. Chairlifts carry nobody down.
+- **No open trail at the top:** guests without a family line up at the top of a gondola or tram and ride down. Guests whose day is over also ride down when the open trails are dark or closed. They do the same when no time is left for the run. The lift runs until the last of them is at the base. Chairlifts and T-bars carry nobody down.
 - **After sunset:** only lit trails count for the number of ski-day guests the hill takes.
 - **Last ride:** in the lift's row in the hub. A long lift stops boarding earlier.
 
@@ -118,9 +156,10 @@ Trail hours, sunrise and the day/night cycle setting: [Opening Hours](/guides/ru
 
 To the game, a lift line is a power-line network. The game therefore shows power-line details for lifts that the mod cannot change: a Transformer section in station info panels, capacities in the asset menu, power-line experience for drawing a line, and high-voltage lines in the electricity overlay (only the base station's own stub is low-voltage).
 
-- **Base station:** wire a low-voltage line into its stub. Only the base station needs power. The lift line ends at the top station, so a lift carries no city power and adds no grid capacity. The road never powers a lift station.
-- **Icons:** a station with no lift line, and a loose line end, show the yellow **Lift line needed** icon. The base station shows the game's low-voltage "not connected" icon until wired. A lift without power because the city is short shows only in the hub's lift status.
-- **Stub marker:** a ring on the base station's low-voltage stub, orange with no wire, green once wired. It shows while placing, with the power line tool or electricity overlay, and on a selected base station (option *Lift building aids*).
+- **Base station:** a road with power at its front feeds it, as it feeds a house. Away from a road, wire a low-voltage line into its stub. Only the base station needs power. The lift line ends at the top station, so a lift carries no city power and adds no grid capacity.
+- **Wire and road together:** a station with a wire takes its power from the wire only. When that wire brings nothing, remove it and the road takes over.
+- **Icons:** a station with no lift line, and a loose line end, show the yellow **Lift line needed** icon. The base station shows the game's low-voltage "not connected" icon while it has neither a wire nor a road that carries electricity. When a connected lift stands still because the city is short of power, its base station shows the game's own *no electricity* icon. When the wire or road to it carries too little, it shows the *bottleneck* icon. It goes when the lift runs again. A lift you closed, or one closed with its ski area, shows neither. After you connect a new wire or road, the icon waits a few seconds.
+- **Stub marker:** a ring on the base station's low-voltage stub, orange with no wire and no road that carries electricity, green with one of them. While you place the station it is yellow, and green at a road that will power it. It also shows with the power line tool or electricity overlay, and on a selected base station (option *Lift building aids*).
 - **City high-voltage lines:** cannot join a lift tower, stub or lift line. The game refuses them.
 
 ## Uninstall
@@ -135,10 +174,10 @@ If you skip this, the city still loads and runs. What stays:
 - **Buildings and stations:** checkered placeholder blocks at full size.
 - **Lift lines:** bare strips, with no chairs or towers.
 - **Trails and bowls:** gone. Without the mod, a trail is an empty entry in the save. After the first save without the mod it is gone, and its name with it. The snow guns, lights, signs and terrain park features of a trail go with it.
-- **Skiers on a lift:** a guest aboard a chair or cabin when you save stays seated in a placeholder block, and that citizen is lost.
+- **Guests on the mountain:** lost. That is every guest on a lift, on a trail, in a lift line, at lunch or on the walk to a lift. Each of them stays in a placeholder block. On a busy day that is hundreds of people.
 
 <Aside type="caution" title="Delete first, then remove">
-The game cannot run the mod's code once it is removed, so trails and skiers are lost. Run **Delete all** and save before you remove the mod.
+The game cannot run the mod's code once it is removed, so the trails and the guests on the mountain are lost. Run **Delete all** and save before you remove the mod.
 </Aside>
 
 Other limits (chair numbers): [front page](/#known-limitations).
@@ -156,7 +195,7 @@ Values per type: [Attraction Formula](/reference/attraction/). Speeds, seats and
 
 | Hub line | Condition |
 |---|---|
-| *Lift X: no power* | Base station without power. Connect a low-voltage line. |
+| *Lift X: no power* | Base station without power. Its tooltip names the cause. Put its front at a road with power, or connect a low-voltage line. |
 | *Lift X: section missing* | Section removed or being redrawn. |
 | *Lift X: unfinished* | Line does not join a base station and a top station. |
 | *Lift X: no lift line yet* | Both stations placed, no line between them. |
@@ -164,7 +203,7 @@ Values per type: [Attraction Formula](/reference/attraction/). Speeds, seats and
 | *Lift X mixes lift types* | Line and stations differ in type. Redraw the line as the station type. |
 | *Lift X: tower N's wheels cannot follow the rope* | A tower's rope bends or pitches past what its wheels follow, relative to the tower's lean. Warning only. |
 | *Lift X: rope turns N° at tower N* | The line bends at a tower by more than **5°**, more than real lines do. Warning only. |
-| *Lift X: chairs pass N m above the ground* (or *touch the ground*) | Carriers closer to the ground than planned lines allow (**3 m**, tram **5 m**). Warning only. Redraw the section to replan it. |
+| *Lift X: chairs pass N m above the ground* (or *touch the ground*) | Carriers closer to the ground than planned lines allow (**3 m**, tram **5 m**, T-bar **0.5 m**). Warning only. Redraw the section to replan it. |
 | *Lift X: chairs stopped* | Lift complete, still counts. Carriers stopped. Cause in the mod log: [Troubleshooting](/guides/troubleshooting/). |
 
 Warning only: the lift runs and counts.

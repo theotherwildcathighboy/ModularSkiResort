@@ -13,7 +13,7 @@ import { hubTriggers } from "../bindings";
 import type { Translate } from "../l10n";
 import { DEMAND_EXAMPLE_BELOW, demandHeat, demandWord, fewerPct, lessonFactor, lessonFactorPct, lessonPriceStops } from "./hubRules";
 import { HUB_FMT, HUB_LOC, demandWordEntry } from "./hubText";
-import { LocText, Tip, TipLines, numArg } from "./parts";
+import { LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
 
@@ -41,14 +41,16 @@ export function LessonPrice({ sign, own, price, normal, judged, children, t }: {
   ]} />;
   return (
     <div className={styles.priceBlock}>
+      <div className={styles.priceHead}>
       <Tip tip={tip}>
-        <div className={styles.priceRowText}>
+        <div className={cx(styles.priceRowText, styles.priceHeadText)}>
           {price === 0 ? t(HUB_LOC.moneyLessonLineOff) : <LocText entry={HUB_FMT.moneyLessonLine} args={{ PRICE: numArg(now, Unit.Money), WORD: word }} />}
         </div>
       </Tip>
+      {children}
+      </div>
       <Slider wide stops={stops} value={price} heat={(v) => demandHeat(lessonFactorPct(v, fair))} format={(v) => numArg(v, Unit.Money)} samples={[]}
         disabled={!(price > 0)} onShown={onShown} onCommit={(v) => hubTriggers.setAreaLesson(sign, v)} />
-      {children}
     </div>
   );
 }

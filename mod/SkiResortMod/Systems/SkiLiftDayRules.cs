@@ -148,6 +148,8 @@ namespace SkiResortMod.Systems
         public const float DetachableHalfXM = 7.97f, DetachableLaneXM = 2.60f;
         /// <summary>Gondola: SkiGondolaBaseStationG bounds_prefab x -8.25 .. 8.25, lanes +-3.00.</summary>
         public const float GondolaHalfXM = 8.25f, GondolaLaneXM = 3.00f;
+        /// <summary>T-bar: SkiTBarBaseA bounds_game x -5.70 .. 3.58 (the attendant's hut on the loading side), lanes +-1.50.</summary>
+        public const float TBarHalfXM = 5.70f, TBarLaneXM = 1.50f;
 
         /// <summary>The corral's offset across the line from the load point, m: the first slot stands LineClearM outside the building's
         /// widest side, whichever side the loading lane is on (the load point stands on the up lane; the corral is on its outer side).
@@ -160,6 +162,7 @@ namespace SkiResortMod.Systems
                 case "detachable": return LineSideM(DetachableHalfXM, DetachableLaneXM);
                 case "gondola": return LineSideM(GondolaHalfXM, GondolaLaneXM);
                 case "tram": return TramLineSideM;
+                case "tbar": return LineSideM(TBarHalfXM, TBarLaneXM);
                 default: return 3f;
             }
         }

@@ -49,10 +49,10 @@ namespace SkiResortMod.Systems
             m_DecksSeeded = false;
         }
 
-        private void FindDeck(Entity edge, int kind, float3[] samples, List<int> onGround, in TrailMemo m) =>
+        private void FindDeck(Entity edge, int kind, float3[] samples, bool[] inSnow, List<int> onGround) =>
             m_DeckFinds.Add(new DeckFind
             {
-                Edge = edge, Kind = kind, Samples = (float3[])samples.Clone(), Reached = DeckSnowRules.ReachedOf(samples, m.Runout, m.HalfWidthM, onGround),
+                Edge = edge, Kind = kind, Samples = (float3[])samples.Clone(), Reached = DeckSnowRules.ReachedOf(inSnow, onGround),
             });
 
         /// <summary>The snow of one slide on the decks its scan found. <paramref name="until"/>: the slide's debris; <paramref name="loaded"/>:
@@ -201,8 +201,9 @@ namespace SkiResortMod.Systems
                 if (path == null)
                     continue;
                 var m = new TrailMemo { Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = s.HalfWidthM + AvalancheSizeRules.MarginM(s.m_Size), Slide = s };
+                m.Snow = SnowOf(m);
                 HazardSlideRules.CorridorBounds(m.Runout, m.HalfWidthM + 5f, out float2 lo, out float2 hi);
-                var decks = new DeckReach(m, m_Terrain);
+                var decks = new DeckReach(m);
                 FindDecks(m_RoadQuery, SnowShedRules.HostRoad, m, lo, hi, decks);
                 FindDecks(m_TrackQuery, SnowShedRules.HostTrack, m, lo, hi, decks);
                 FindDecks(m_PathQuery, SnowShedRules.HostPath, m, lo, hi, decks);
@@ -217,6 +218,7 @@ namespace SkiResortMod.Systems
         {
             var samples = new float3[HazardWorldRules.EdgeSamples];
             var ground = new float[HazardWorldRules.EdgeSamples];
+            var inSnow = new bool[HazardWorldRules.EdgeSamples];
             var sheds = new List<ShedBand>();
             var onGround = new List<int>(HazardWorldRules.EdgeSamples);
             using (NativeArray<Entity> edges = query.ToEntityArray(Allocator.Temp))   // perf-sync-ok: once per load, only with a saved size 4 or 5 slide that still lies
@@ -224,13 +226,13 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < edges.Length; i++)
                 {
                     onGround.Clear();
-                    if (FateOf(edges[i], curves[i].m_Bezier, m, lo, hi, samples, ground, sheds, onGround, decks, out _, out bool deckHit) != RoadEdgeFate.Debris || !deckHit)
+                    if (FateOf(edges[i], curves[i].m_Bezier, m, lo, hi, samples, inSnow, ground, sheds, onGround, decks, out _, out bool deckHit) != RoadEdgeFate.Debris || !deckHit)
                         continue;
                     bool lies = kind == SnowShedRules.HostRoad ? !HazardWorldRules.Cleared(CarWear(edges[i]))
                         : kind == SnowShedRules.HostTrack ? m_TrackDebris.ContainsKey(edges[i])
                         : EntityManager.TryGetComponent(edges[i], out Composition comp) && EntityManager.HasComponent<PathwayComposition>(comp.m_Edge);   // perf-sync-ok: once per load, per path deck under a saved slide
                     if (lies)
-                        FindDeck(edges[i], kind, samples, onGround, m);
+                        FindDeck(edges[i], kind, samples, inSnow, onGround);
                 }
         }
     }

@@ -784,6 +784,96 @@ namespace ResortBatch
             Check(!HazardRules.DeferForTree(false, HazardRules.TreeDeferCap) && !HazardRules.DeferForTree(true, 0), "HZ-GATE",
                   "the tree skip is unbounded, or a ready tree skips");
             Check(HazardRules.TreeDeferCap >= 1 && HazardRules.TreeDeferCap <= 4, "HZ-GATE", "the tree skip cap is outside 1..4 updates of 256 frames");
+            Slices();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ HZ-SLICE
+
+        /// <summary>The first pass of a load in slices, with the update of SkiHazardSystem as a model: whatever each step costs and whenever a trail is
+        /// edited in between, the pass runs once, after the same steps in the same order as in one update.</summary>
+        private static void Slices()
+        {
+            var random = new System.Random(9);
+            int mostUpdates = 0;
+            for (int run = 0; run < 4000; run++)
+            {
+                bool slow = run % 4 != 0;
+                int edit = run % 3 == 0 ? random.Next(1, 8) : -1;   // the update before which a trail is edited
+                var log = new List<string>();
+                int factsAt = 0, seenFacts = -1, slices = 0, updates = 0;
+                int stormAt = 0, firstFacts = 0;   // the update of the first storm check and of the first facts
+                bool forest = false, scales = false, coverage = false, passed = false;
+                var owed = HazardRules.Owed.None;
+                while (!passed && updates < 20)
+                {
+                    updates++;
+                    if (updates == edit)
+                        factsAt++;
+                    double spent = slow ? 5.0 * random.NextDouble() : 0.0;
+                    bool Stop(bool on = true)
+                    {
+                        if (!HazardRules.SliceFirstPass(on, spent, slices))
+                            return false;
+                        slices++;
+                        return true;
+                    }
+                    bool Step(string name)
+                    {
+                        log.Add(name);
+                        spent += slow ? 6.0 * random.NextDouble() : 0.0;
+                        return Stop();
+                    }
+                    if (Stop(slices == 0))
+                        continue;
+                    bool facts = factsAt != seenFacts;
+                    if (facts)
+                    {
+                        seenFacts = factsAt;
+                        log.Clear();   // the steps before new facts count for nothing
+                        owed = HazardRules.Owed.All;
+                        firstFacts = firstFacts == 0 ? updates : firstFacts;
+                    }
+                    stormAt = stormAt == 0 ? updates : stormAt;
+                    if (facts && Step("facts"))
+                        continue;
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Forest) || !forest)
+                    {
+                        forest = true;
+                        if (Step("forest"))
+                            continue;
+                    }
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Scales) || !scales)
+                    {
+                        scales = true;
+                        if (Step("scales"))
+                            continue;
+                    }
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Coverage) || !coverage)
+                    {
+                        coverage = true;
+                        if (Step("coverage"))
+                            continue;
+                    }
+                    passed = true;
+                }
+                mostUpdates = Math.Max(mostUpdates, updates);
+                Check(passed && string.Join(" ", log) == "facts forest scales coverage", "HZ-SLICE", $"run {run}: the pass came after \"{string.Join(" ", log)}\" in {updates} update(s)");
+                Check(stormAt == firstFacts && stormAt <= 2, "HZ-SLICE", $"run {run}: the storm check came in update {stormAt}, the facts in {firstFacts}");
+                Check(slow || updates == 1, "HZ-SLICE", $"run {run}: a fast first pass took {updates} updates");
+            }
+            Check(mostUpdates > 1 && mostUpdates <= HazardRules.SliceCap + 1, "HZ-SLICE", $"the first pass took up to {mostUpdates} updates");
+            Check(!HazardRules.SliceFirstPass(false, 1000.0, 0), "HZ-SLICE", "a later pass stops halfway");
+            string src = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.cs"));
+            Check(Count(src, "if (StopsHere(firstPass, tStart, now))") == 5 && Count(src, "if (facts && StopsHere(firstPass, tStart, now))") == 1 &&
+                  Count(src, "m_Owed = HazardRules.Owed.All;") == 1, "HZ-SLICE", "a step of the first pass has no stop after it");
+            int last = -1;
+            foreach (string step in new[] { "RebuildFacts(catalog);", "StormTick(hourNow, frequency, precip);", "if (facts && StopsHere(", "RefreshAnchors();",
+                         "RefreshStormScales(precip,", "coverage = RebuildCoverage();", "Pass(now, precip,", "!LogReplay(precip,", "DeckTick(now);" })
+            {
+                int at = src.IndexOf(step, StringComparison.Ordinal);
+                Check(at > last && Count(src, step) == 1, "HZ-SLICE", "SkiHazardSystem runs \"" + step + "\" out of order");
+                last = at;
+            }
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ HZ-SEASON
@@ -819,7 +909,15 @@ namespace ResortBatch
                 {
                     // the danger word opens a patrol that the resort closed: never a closure, and nothing but the patrol reads it
                     Check(Count(code, "SkiHazardSystem.DangerWordOf(") == 1, "HZ-SEASON", "OffSeasonStaffSystem.cs reads the danger word at more or less than one site");
-                    code = code.Replace("SkiHazardSystem.DangerWordOf(", "DANGERWORD(");
+                    // ... and whether that word is known yet, for the patrol's close after a load
+                    Check(Count(code, "SkiHazardSystem.DangerKnown") == 1, "HZ-SEASON", "OffSeasonStaffSystem.cs asks whether the danger is known at more or less than one site");
+                    code = code.Replace("SkiHazardSystem.DangerWordOf(", "DANGERWORD(").Replace("SkiHazardSystem.DangerKnown", "DANGERKNOWN");
+                }
+                if (file == "SkiLiftChargeSystem.cs")
+                {
+                    // a storm hour is no open hour of a lift that the player closed: it moves that count only, it never closes or bills a lift
+                    Check(Count(code, "SkiHazardSystem.StormHeld(") == 1, "HZ-SEASON", "SkiLiftChargeSystem.cs reads the storm hold at more or less than one site");
+                    code = code.Replace("SkiHazardSystem.StormHeld(", "STORMHELD(");
                 }
                 foreach (string sym in s_HazardSymbols)
                     Check(Count(code, sym) == 0, "HZ-SEASON", file + " reads " + sym + ": a hazard closure must not reach the score, season, staff or billing");
@@ -924,7 +1022,11 @@ namespace ResortBatch
                 string name = Path.GetFileName(path);
                 if (Array.IndexOf(s_PlayerClosedAllowed, name) >= 0)
                     continue;
-                Check(Count(File.ReadAllText(path), "IsPlayerClosed(") == 0, "DB-SRC",
+                string code = File.ReadAllText(path);
+                // The hub's "no skier reaches this lift" row: a lift that the player closed is no such problem. A display read, never boarding.
+                if (name == "SkiResortStatsSystem.cs")
+                    code = code.Replace("(Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf", "CLOSEDBYPLAYER ? FeedOf");
+                Check(Count(code, "IsPlayerClosed(") == 0, "DB-SRC",
                       name + " reads IsPlayerClosed: a boarding reader must call IsLiftClosedForRiders (destroyed stations, blocked tops), the loop " +
                       "gate IsLiftClosedForLoop");
             }

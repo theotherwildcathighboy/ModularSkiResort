@@ -84,6 +84,7 @@ namespace SkiResortMod.Systems
             ForgetGroups();
             ForgetParties();
             ForgetBootWalk();
+            m_CardBook.Clear();
         }
 
         protected override void OnDestroy()
@@ -453,12 +454,17 @@ namespace SkiResortMod.Systems
 
         // ================================================================ Close lift
 
+        private readonly List<(Entity, bool)> m_CloseScratch = new List<(Entity, bool)>();   // taken off the list first: no request can fail twice
+
         private void ApplyCloseRequests()
         {
             if (m_CloseRequests.Count == 0)
                 return;
             EntityManager em = EntityManager;
-            foreach ((Entity station, bool close) in m_CloseRequests)
+            m_CloseScratch.Clear();
+            m_CloseScratch.AddRange(m_CloseRequests);
+            m_CloseRequests.Clear();
+            foreach ((Entity station, bool close) in m_CloseScratch)
             {
                 Entity baseStation = BaseOf(station);
                 if (!Live(baseStation))
@@ -479,7 +485,6 @@ namespace SkiResortMod.Systems
                 LogAfterFrame($"Riders [service]: {(close ? "Close" : "Open")} lift at station {baseStation.Index}:{baseStation.Version} — " +
                              $"{CarrierRiders(baseStation)} riders on its carriers{(close ? " (it runs until empty, then holds)" : "")}, at frame {m_Simulation.frameIndex}");
             }
-            m_CloseRequests.Clear();
         }
 
         /// <summary>The base station of the lift this station belongs to (the station itself when it is a known base, the loop's base when
@@ -562,6 +567,8 @@ namespace SkiResortMod.Systems
             }
         }
 
+        private readonly List<Entity> m_LayOutScratch = new List<Entity>();   // the lines of this pass: a layout may make a line dirty again
+
         private void LinePassBudgeted(uint now)
         {
             SkiWaitProbe.DayPasses++;
@@ -578,123 +585,144 @@ namespace SkiResortMod.Systems
             Dictionary<Entity, bool> closedMemo = m_ClosedMemo;
             foreach (Rider r in m_DayScratch)
             {
-                if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
-                    continue;
-                if (r.State == CustodyState.DeckSeat)
-                    continue;   // a party member went to lunch earlier in this pass (TryLunch); LunchPass ends it
-                if (r.State == CustodyState.Line)
-                    m_DirtyLines.Add(r.Host);
-                if (r.HomeWait)
+                try
                 {
-                    // a family member waiting to go home (PartyHomePass releases the party); alone (its party gone) it goes now
-                    if (PartyOfRider(r.Body) == null)
+                    FaultAt("line");
+                    if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
+                        continue;
+                    if (r.State == CustodyState.DeckSeat)
+                        continue;   // a party member went to lunch earlier in this pass (TryLunch); LunchPass ends it
+                    if (r.State == CustodyState.Line)
+                        m_DirtyLines.Add(r.Host);
+                    if (r.HomeWait)
                     {
-                        if (m_ReleaseBudget <= 0)
+                        // a family member waiting to go home (PartyHomePass releases the party); alone (its party gone) it goes now
+                        if (PartyOfRider(r.Body) == null)
+                        {
+                            if (m_ReleaseBudget <= 0)
+                            {
+                                m_LineBacklog = true;
+                                continue;
+                            }
+                            HomeFromBase(r, now, HomeExit.Party);   // takes one unit of the release budget (it walks home when it can)
+                        }
+                        continue;
+                    }
+                    if (r.Leaving)
+                    {
+                        if (r.WalkHome && TryPlannedHomeWalk(r, now))
+                            continue;   // walking home from the base (SkiRiderSystem.BootWalk.cs), or released at the base
+                        if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                        {
+                            if (!SkiLiftDayRules.Take(ref m_ReleaseBudget))
+                            {
+                                m_LineBacklog = true;   // still leaving, ReadyAt passed: released by a later pass
+                                continue;
+                            }
+                            LeaveNow(r, now);
+                        }
+                        continue;
+                    }
+                    if (r.Day && PartyLeaving(r.Body))
+                    {
+                        // its party went home from a line (one decision per party): it follows in this pass
+                        if (m_VisBudget <= 0)
                         {
                             m_LineBacklog = true;
                             continue;
                         }
-                        HomeFromBase(r, now, HomeExit.Party);   // takes one unit of the release budget (it walks home when it can)
+                        StartLeaving(r, now, r.Host);
+                        continue;
                     }
-                    continue;
-                }
-                if (r.Leaving)
-                {
-                    if (r.WalkHome && TryPlannedHomeWalk(r, now))
-                        continue;   // walking home from the base (SkiRiderSystem.BootWalk.cs), or released at the base
-                    if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    if (r.WalkRetry)
+                        TryWalkRetry(r, now);   // the route was still being built at the plan (SkiRiderSystem.BootWalk.cs)
+                    // still inside its lodge with a walk planned to a lift that closed: no walk out to it (BootWalkRules.TurnsBackInLodge);
+                    // the close below turns it to another lift or home now
+                    bool ready = SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
+                    bool turnsBack = false;
+                    if (r.WalkPlanned && !ready)
                     {
-                        if (!SkiLiftDayRules.Take(ref m_ReleaseBudget))
+                        if (!closedMemo.TryGetValue(r.Host, out bool shut))
+                            closedMemo[r.Host] = shut = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
+                        turnsBack = BootWalkRules.TurnsBackInLodge(r.WalkPlanned, ready, shut);
+                        if (turnsBack)
                         {
-                            m_LineBacklog = true;   // still leaving, ReadyAt passed: released by a later pass
+                            r.WalkPlanned = false;
+                            m_WalkTurnedBack++;
+                        }
+                    }
+                    if (!turnsBack && r.WalkPlanned && TryBootWalk(r, now))
+                        continue;   // out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
+                    if (!turnsBack && !ready)
+                        continue;   // still walking or skiing down
+                    // a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
+                    // arrival (ReadyAt). The hide takes one unit of the visibility budget: with none left, the next pass asks.
+                    if (!turnsBack && r.Day && r.State == CustodyState.Line && m_VisBudget > 0 && (!r.LunchAsked || r.LunchAskedAt != r.ReadyAt))
+                    {
+                        r.LunchAsked = true;
+                        r.LunchAskedAt = r.ReadyAt;
+                        if (TryLunch(r, r.Host, false, r.Host))
+                            continue;
+                    }
+                    if (!closedMemo.TryGetValue(r.Host, out bool closed))
+                        closedMemo[r.Host] = closed = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
+                    if (closed && !(IsDarkClosed(r.Host) && OnPatrolDuty(r) && !ClosedByDay(r.Host)))   // a patroller rides a lift that only the dark closed
+                    {
+                        CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CloseLift, true, false);
+                        if (o == CustodyOutcome.Reroute)
+                        {
+                            // a reroute hides (or releases): it starts whole or not at all in this pass
+                            if (m_VisBudget <= 0 || m_ReleaseBudget <= 0)
+                            {
+                                m_LineBacklog = true;
+                                continue;
+                            }
+                            m_ReleaseBudget--;
+                            Reroute(r, now);
+                        }
+                        continue;
+                    }
+                    if (!closed && m_TopBlocked.Contains(r.Host) && LeavesTheWait(r, now))
+                        continue;   // a long wait for avalanche control (SkiRiderSystem.WaitOut.cs)
+                    if (r.Day && r.State == CustodyState.Line &&
+                        SkiLiftDayRules.InLine(now, LiftDeadlineOf(r), r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
+                    {
+                        if (m_VisBudget <= 0)
+                        {
+                            m_LineBacklog = true;   // still in line: InLine says Leave again next pass
                             continue;
                         }
-                        LeaveNow(r, now);
-                    }
-                    continue;
-                }
-                if (r.Day && PartyLeaving(r.Body))
-                {
-                    // its party went home from a line (one decision per party): it follows in this pass
-                    if (m_VisBudget <= 0)
-                    {
-                        m_LineBacklog = true;
-                        continue;
-                    }
-                    StartLeaving(r, now, r.Host);
-                    continue;
-                }
-                if (r.WalkRetry)
-                    TryWalkRetry(r, now);   // the route was still being built at the plan (SkiRiderSystem.BootWalk.cs)
-                // still inside its lodge with a walk planned to a lift that closed: no walk out to it (BootWalkRules.TurnsBackInLodge);
-                // the close below turns it to another lift or home now
-                bool ready = SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
-                bool turnsBack = false;
-                if (r.WalkPlanned && !ready)
-                {
-                    if (!closedMemo.TryGetValue(r.Host, out bool shut))
-                        closedMemo[r.Host] = shut = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
-                    turnsBack = BootWalkRules.TurnsBackInLodge(r.WalkPlanned, ready, shut);
-                    if (turnsBack)
-                    {
-                        r.WalkPlanned = false;
-                        m_WalkTurnedBack++;
+                        if (!SkiLiftDayRules.RideEndsInTime(now, LiftDeadlineOf(r), RideFramesAt(r.Host)))
+                            m_LateRideRefused++;
+                        StartLeaving(r, now, r.Host);
+                        PartyFollowsHome(r, now);   // the whole party leaves (PT-7)
                     }
                 }
-                if (!turnsBack && r.WalkPlanned && TryBootWalk(r, now))
-                    continue;   // out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
-                if (!turnsBack && !ready)
-                    continue;   // still walking or skiing down
-                // a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
-                // arrival (ReadyAt). The hide takes one unit of the visibility budget: with none left, the next pass asks.
-                if (!turnsBack && r.Day && r.State == CustodyState.Line && m_VisBudget > 0 && (!r.LunchAsked || r.LunchAskedAt != r.ReadyAt))
+                catch (Exception e)
                 {
-                    r.LunchAsked = true;
-                    r.LunchAskedAt = r.ReadyAt;
-                    if (TryLunch(r, r.Host, false, r.Host))
-                        continue;
-                }
-                if (!closedMemo.TryGetValue(r.Host, out bool closed))
-                    closedMemo[r.Host] = closed = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
-                if (closed && !(IsDarkClosed(r.Host) && OnPatrolDuty(r) && !ClosedByDay(r.Host)))   // a patroller rides a lift that only the dark closed
-                {
-                    CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CloseLift, true, false);
-                    if (o == CustodyOutcome.Reroute)
-                    {
-                        // a reroute hides (or releases): it starts whole or not at all in this pass
-                        if (m_VisBudget <= 0 || m_ReleaseBudget <= 0)
-                        {
-                            m_LineBacklog = true;
-                            continue;
-                        }
-                        m_ReleaseBudget--;
-                        Reroute(r, now);
-                    }
-                    continue;
-                }
-                if (!closed && m_TopBlocked.Contains(r.Host) && LeavesTheWait(r, now))
-                    continue;   // a long wait for avalanche control (SkiRiderSystem.WaitOut.cs)
-                if (r.Day && r.State == CustodyState.Line &&
-                    SkiLiftDayRules.InLine(now, LiftDeadlineOf(r), r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
-                {
-                    if (m_VisBudget <= 0)
-                    {
-                        m_LineBacklog = true;   // still in line: InLine says Leave again next pass
-                        continue;
-                    }
-                    if (!SkiLiftDayRules.RideEndsInTime(now, LiftDeadlineOf(r), RideFramesAt(r.Host)))
-                        m_LateRideRefused++;
-                    StartLeaving(r, now, r.Host);
-                    PartyFollowsHome(r, now);   // the whole party leaves (PT-7)
+                    if (!PutOut(r.Body, "line", e))
+                        throw;
                 }
             }
             SkiWaitProbe.DayRidersMs += LapMs(ref lap);
             PartyHomePass(now);   // families going home leave the base together
             DueRelays(now);       // a line whose next stand ended moves up to its load gate (SkiRiderSystem.Gate.cs)
             SkiWaitProbe.DayPartyMs += LapMs(ref lap);
-            foreach (Entity b in m_DirtyLines)
-                LayOutLine(b, now);
+            m_LayOutScratch.Clear();
+            m_LayOutScratch.AddRange(m_DirtyLines);
             m_DirtyLines.Clear();
+            foreach (Entity b in m_LayOutScratch)
+            {
+                try
+                {
+                    LayOutLine(b, now);
+                }
+                catch (Exception e)
+                {
+                    if (!PutLiftOut(BaseOf(b), "line layout", e))
+                        throw;
+                }
+            }
             SkiWaitProbe.DayLayoutMs += LapMs(ref lap);
             // one summary line per game hour while the day runs (log discipline: silence must be impossible)
             if (m_Intercepted > 0 && (m_LastDayLog == 0 || now - m_LastDayLog >= SkiCustodyRules.HoldWindowFrames))
@@ -798,7 +826,6 @@ namespace SkiResortMod.Systems
                   .Append(m_LunchEnded).Append(" ended");
                 Nonzero(sb, m_LunchMissed.Count, "takers missed lunch today");
                 Nonzero(sb, m_LunchAfter.Count, "arrived after lunch");   // never asked inside the window (not missed)
-                Nonzero(sb, m_LunchStuck, "left to the heal");
                 if (m_LunchWalks.Asked > 0)
                     sb.Append("; ").Append(m_LunchWalks.Text());
             }
@@ -1042,7 +1069,7 @@ namespace SkiResortMod.Systems
             Hide(r);
             if (exit == TopExit.Lap)
             {
-                r.ReadyAt = now + run;
+                r.ReadyAt = r.RunDownTo = now + run;
                 m_Laps++;
             }
             else
@@ -1598,6 +1625,21 @@ namespace SkiResortMod.Systems
         /// on.</summary>
         private OutingSkip TakeSolo(Entity creature, Entity citizen, Entity lodge, float3 at, float toLodge, uint deadline, bool outing, uint now)
         {
+            try
+            {
+                FaultAt("intake");
+                return TakeSoloNow(creature, citizen, lodge, at, toLodge, deadline, outing, now);
+            }
+            catch (Exception e)
+            {
+                if (!PutOut(creature, "intake", e))
+                    throw;
+                return OutingSkip.Other;
+            }
+        }
+
+        private OutingSkip TakeSoloNow(Entity creature, Entity citizen, Entity lodge, float3 at, float toLodge, uint deadline, bool outing, uint now)
+        {
             EntityManager em = EntityManager;
             Entity nearest = EntryLiftOf(lodge, citizen);
             if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
@@ -1640,6 +1682,7 @@ namespace SkiResortMod.Systems
             PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // the visible part of the walk (SkiRiderSystem.BootWalk.cs)
             m_DirtyLines.Add(lift);
             m_Intercepted++;
+            BookGuest(citizen, lodge, lift);
             if (outing)
                 NoteOutingTaken(citizen, false);
             NoteEntry(lift, nearest);
@@ -1660,6 +1703,7 @@ namespace SkiResortMod.Systems
             {
                 r.Day = true;
                 r.Deadline = DayDeadline(l.m_LastPossibleFrame);
+                m_CardBook.Adopt(EntryDayNow(), r.Citizen, r.Lodge);
                 return;
             }
             // a sightseeing tourist whose outing still heads to its lodge, or that arrived there (nothing saved: the meeting or its
@@ -1670,6 +1714,7 @@ namespace SkiResortMod.Systems
             r.Outing = true;
             r.Deadline = OutingDeadline(r.Citizen, r.Lodge);
             NoteOutingAdopted(r.Citizen);   // and taken today (never taken again at the door that day)
+            m_CardBook.Adopt(EntryDayNow(), r.Citizen, r.Lodge);
         }
 
         /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and outing.</summary>

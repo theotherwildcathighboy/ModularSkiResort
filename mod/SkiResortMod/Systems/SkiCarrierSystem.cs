@@ -8,8 +8,8 @@
 // Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
 // handoffs, structural changes (rare). Per frame: one IJobParallelFor over the carriers on Dependency, terrain heights as a CPU reader.
 // LOG DISCIPLINE: "Skiers" lines: created, the stance and gear lines once per load, ARMED + adoption per load, one line per removal
-// event, a summary of handoffs every 4096 frames while skiers ski, the graph line when its counts change, an EXCEPTION line that disables
-// the system for the load.
+// event, a summary of handoffs every 4096 frames while skiers ski, the graph line when its counts change, an EXCEPTION line per
+// fault (.Faults.cs).
 // Engine notes: EngineNotes/SkiCarrierSystem.md
 
 using System;
@@ -97,6 +97,7 @@ namespace SkiResortMod.Systems
             public float RibbonLift;     // m over the terrain: the drawn trail ribbon under the skis (SkierRibbonRules, rate-limited); 0 off it
             public float EaseM, EaseSlope, EaseS;   // the rest of the line it had before its run's things changed (SkierClear.Shift), from arc EaseS on
             public byte Hidden;          // 1 = skied hidden (a glide or transfer that does not read, SkiCarrierRules.GlideVisible)
+            public WorldPickRules.PickTrail Trail;   // its last places, for a click (SkiCarrierSystem.Pick.cs)
         }
 
         /// <summary>The Burst twin of UniformSpine over the packed native arrays (same Locate, same interpolation).</summary>
@@ -149,6 +150,7 @@ namespace SkiResortMod.Systems
             [NativeDisableParallelForRestriction] public ComponentLookup<CullingInfo> Culling;
             public Bounds3 LocalBounds;
             public float DtS;
+            public float RealS;        // PickClock
             public float HiddenRate;   // a hidden glide or transfer moves on the game clock (SkiPaceRules.HiddenRate)
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
@@ -271,6 +273,7 @@ namespace SkiResortMod.Systems
                 c.Prev1 = c.LastPos.xz;
                 c.LastPos = pos;
                 c.LastUp = p.Up;
+                c.Trail.Push(pos, RealS);
                 States[index] = c;
             }
 
@@ -301,6 +304,7 @@ namespace SkiResortMod.Systems
                 c.Prev1 = c.LastPos.xz;
                 c.LastPos = pos;
                 c.LastUp = math.up();
+                c.Trail.Push(pos, RealS);
             }
 
             /// <summary>What the skier keeps clear of around s.</summary>
@@ -468,7 +472,6 @@ namespace SkiResortMod.Systems
         private Entity m_CarrierPrefab;
         private GearPrefab m_Skis, m_SkisCarry, m_Board, m_PolesPrefab;
         private bool m_Armed, m_Disabled, m_DrainOwed, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
-        private ErrorLatch m_Error;
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
         private double m_LastTimeS = -1.0;
@@ -595,12 +598,7 @@ namespace SkiResortMod.Systems
             m_Job.Complete();
             ForgetAll();
             m_Armed = mode == GameMode.Game;
-            m_Disabled = m_DrainOwed = false;
-            m_AdoptPending = m_Armed;
-            m_Riders.TopHandoff = m_Armed ? m_Handoff : null;
-            m_HomePractice = m_HomePractice ?? NotePractice;
-            m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // a family's way home keeps each member's practice day
-            ArmBootWalk(m_Armed);   // the boot walk hooks (SkiCarrierSystem.BootWalk.cs)
+            StartOver();
             if (m_Armed)
                 SkiLog.Armed("Skiers", "Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers along the run centerline spines; " +
                              $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
@@ -676,10 +674,15 @@ namespace SkiResortMod.Systems
             if (m_Armed && m_Disabled)
             {
                 DrainWhileDisabled();
+                RetryStep();
                 return;
             }
             if (!m_Armed)
                 return;
+            if (m_RiderRestarts != m_Riders.Restarts)
+            {
+                StartWithRiders();
+            }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Sections.Start();
             try
@@ -748,13 +751,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                m_DrainOwed = true;           // next frame: every skier on a carrier is released (DrainWhileDisabled)
-                m_Riders.TopHandoff = null;   // the rider system releases at the top again
-                ArmBootWalk(false);           // the hidden walk again
-                DropTraffic();                // T3's estimate again
-                m_Error.Fail(nameof(SkiCarrierSystem), " — skiers off until the next load; every skier on a ski carrier is released next " +
-                                                       "frame", e);
+                StopSkiers("", e);
             }
             m_Sections.Lap(SecLog);
             double ms = SkiFrameCost.Ms(t0);
@@ -792,6 +789,7 @@ namespace SkiResortMod.Systems
                 Culling = GetComponentLookup<CullingInfo>(false),
                 LocalBounds = new Bounds3(new float3(-1f, 0f, -1f), new float3(1f, 2f, 1f)),
                 DtS = dt,
+                RealS = PickClock,
                 HiddenRate = SkiPaceRules.HiddenRate,
                 NearEnd = NearEndM,
                 TiltRad = math.radians(SkiStance.TiltDeg),
@@ -1404,10 +1402,13 @@ namespace SkiResortMod.Systems
             return k;
         }
 
+        /// <summary>The rider system's hook. True: the rider left its table (on a carrier now, or put out alone after a fault). Never throws.</summary>
         private bool OnTopHandoff(Entity creature, Entity topStation)
         {
+            Entity carrier = Entity.Null, gear = Entity.Null, poles = Entity.Null;
             try
             {
+                m_Riders.FaultAt("top");
                 m_Job.Complete();
                 if (!Enabled || !m_Armed || m_Disabled || !SkiSkierCarrier.Ready(EntityManager, m_CarrierPrefab) || !Live(creature) || !Live(topStation))
                     return false;
@@ -1496,15 +1497,17 @@ namespace SkiResortMod.Systems
                 SkiLine line = SkiCarrierRules.FitToRun(baseLine, sp.UsableRef);
                 float2 dir = math.normalizesafe(entry - composed.m_Position.xz, tangent);
                 var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
-                Entity carrier = CreateCarrier(sp.Run, pose, skill);
+                carrier = CreateCarrier(sp.Run, pose, skill);
                 if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.ActivityFor(line.Board)))
                 {
                     em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
                     return false;
                 }
+                gear = CreateGear(pose, line);
+                poles = CreatePoles(pose, line);
                 var started = new CarrierState
                 {
-                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line),
+                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = gear, Poles = poles,
                     Slice = sp.Slice, SpineId = sp.Id, Skill = skill,
                     // the riders of one carrier leave one after another (SkiCarrierRules.UnloadStartS), not side by side into one point
                     S = SkiCarrierRules.UnloadStartS(path.Begin, UnloadSlot(topStation)), Path = path, Line = line,
@@ -1522,14 +1525,13 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                m_DrainOwed = true;
-                m_Riders.TopHandoff = null;
-                ArmBootWalk(false);
-                DropTraffic();
-                m_Error.Fail(nameof(SkiCarrierSystem), " in the top handoff — skiers off until the next load; every skier on a ski " +
-                                                       "carrier is released next frame", e);
-                return false;
+                if (carrier == Entity.Null)
+                    carrier = SkiCarrierUnder(creature);   // a transfer or a patrol start made it
+                if (carrier != Entity.Null && !HasState(creature))
+                    m_Retire.Add((carrier, creature, gear, poles));   // no state drives it: it goes once it is empty
+                if (!m_Riders.PutOut(creature, "top", e, FaultPart.Skiers))
+                    StopSkiers(" at the top", e);
+                return true;
             }
         }
 
@@ -1565,6 +1567,24 @@ namespace SkiResortMod.Systems
                 if (StartsAtTop(sp, top, ref heights, out float s))
                     list.Add(new Candidate { Spine = sp, SEntry = s });
             return list;
+        }
+
+        /// <summary>The trails and painted runs that start at this top station, open or not (TBarTrackSystem). Main thread.</summary>
+        internal IEnumerable<(Entity Run, bool Painted, bool Open)> TrailsAtTop(Entity topStation)
+        {
+            foreach (Candidate k in TopReachAt(topStation))
+                yield return (k.Spine.Owner.Run, k.Spine.Owner.Source == SourceArea, k.Spine.Owner.Open);
+        }
+
+        /// <summary>How many of them there are and how many are open, without an allocation (SkiSeasonReportSystem). Main thread.</summary>
+        internal void TrailCountAtTop(Entity topStation, out int trails, out int open)
+        {
+            List<Candidate> list = TopReachAt(topStation);
+            trails = list.Count;
+            open = 0;
+            foreach (Candidate k in list)
+                if (k.Spine.Owner.Open)
+                    open++;
         }
 
         /// <summary>The one reach test of CandidatesAt and CountAtTop (a drift between them would block or free a lift silently): the spine
@@ -1776,98 +1796,107 @@ namespace SkiResortMod.Systems
             int held = 0, released = 0, hostLine = 0, hostReleased = 0;
             for (int i = m_States.Length - 1; i >= 0; i--)
             {
-                CarrierState c = m_States[i];
-                if ((c.Flags & FlagGone) != 0 || (deletedNow && !Live(c.Carrier)))
+                Entity guarded = m_States[i].Body;
+                try
                 {
-                    if (OnCarrierGone(ref c, deleteAll))
+                    m_Riders.FaultAt("trail");
+                    CarrierState c = m_States[i];
+                    if ((c.Flags & FlagGone) != 0 || (deletedNow && !Live(c.Carrier)))
                     {
-                        m_States[i] = c;
-                        held++;
-                    }
-                    else
-                    {
-                        released++;
-                        Remove(i, c);
-                    }
-                    continue;
-                }
-                if ((c.Flags & FlagLost) != 0)
-                {
-                    m_Lost++;   // the game removed the citizen, or someone else took the rider: the carrier is empty
-                    Remove(i, c);
-                    continue;
-                }
-                if (c.Phase == PhaseWalk)
-                {
-                    // no run under a boot walk; its station or lodge is checked every frame (SkiCarrierSystem.BootWalk.cs)
-                    if (WalkEvents(ref c, deleteAll))
-                        m_States[i] = c;
-                    else
-                        Remove(i, c);
-                    continue;
-                }
-                if (c.Phase == PhaseTransfer)
-                {
-                    // no run under a transfer; its target base is checked every frame (one Live per transfer state)
-                    if (TransferEvents(ref c, deleteAll))
-                        m_States[i] = c;
-                    else
-                        Remove(i, c);
-                    continue;
-                }
-                bool runStands = m_Runs.TryGetValue(c.Run, out RunEntry run);   // SyncSpines dropped every dead run this frame
-                if (!runStands || !m_SpineById.TryGetValue(c.SpineId, out Spine sp))
-                {
-                    // the run left (deleted, converted, split) or its spine is being rebuilt. The skier holds still for up to
-                    // SuccessorWaitFrames while the successor's spine builds (a conversion's trails, a split's tail), then moves onto the
-                    // spine it stands on (Rehost); else, and at once with Delete all, the run-gone rule (the bottom line, else released).
-                    bool deleteNow = deleteAll && !runStands;
-                    if (!deleteNow)
-                    {
-                        c.Slice = -1;
-                        c.GoneFrames++;
-                        // a rehost scans every spine: only with no spine owed, and every RehostEveryFrames while it waits
-                        bool tryNow = !m_AnyOwed && (c.GoneFrames % RehostEveryFrames == 1 || c.GoneFrames >= SuccessorWaitFrames);
-                        if (tryNow && Rehost(ref c, c.Run))
+                        if (OnCarrierGone(ref c, deleteAll))
                         {
                             m_States[i] = c;
-                            continue;
+                            held++;
                         }
-                        if (m_AnyOwed || c.GoneFrames < SuccessorWaitFrames)
+                        else
                         {
-                            m_States[i] = c;
-                            continue;
+                            released++;
+                            Remove(i, c);
                         }
+                        continue;
                     }
-                    if (OnRunGone(c, deleteNow))
-                        hostLine++;
-                    else
-                        hostReleased++;
-                    Remove(i, c);
-                    continue;
-                }
-                if ((c.Flags & FlagFork) != 0)
-                {
-                    DecideFork(ref c, sp);   // the one choice at this fork: stay, or leave the run there for a branch
-                    m_States[i] = c;
-                }
-                if ((c.Flags & (FlagNearEnd | FlagAtEnd)) != 0 && c.Decided == 0)
-                {
-                    long d0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    Decide(ref c);
-                    m_States[i] = c;
-                    SkiWaitProbe.DecideMs += SkiFrameCost.Ms(d0);
-                    SkiWaitProbe.Decides++;
-                }
-                if ((c.Flags & FlagAtEnd) != 0 && c.Decided != 0)
-                {
-                    long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    if (Finish(ref c))
-                        m_States[i] = c;   // chained onto the next run: still skiing
-                    else
+                    if ((c.Flags & FlagLost) != 0)
+                    {
+                        m_Lost++;   // the game removed the citizen, or someone else took the rider: the carrier is empty
                         Remove(i, c);
-                    SkiWaitProbe.FinishMs += SkiFrameCost.Ms(f0);
-                    SkiWaitProbe.Finishes++;
+                        continue;
+                    }
+                    if (c.Phase == PhaseWalk)
+                    {
+                        // no run under a boot walk; its station or lodge is checked every frame (SkiCarrierSystem.BootWalk.cs)
+                        if (WalkEvents(ref c, deleteAll))
+                            m_States[i] = c;
+                        else
+                            Remove(i, c);
+                        continue;
+                    }
+                    if (c.Phase == PhaseTransfer)
+                    {
+                        // no run under a transfer; its target base is checked every frame (one Live per transfer state)
+                        if (TransferEvents(ref c, deleteAll))
+                            m_States[i] = c;
+                        else
+                            Remove(i, c);
+                        continue;
+                    }
+                    bool runStands = m_Runs.TryGetValue(c.Run, out RunEntry run);   // SyncSpines dropped every dead run this frame
+                    if (!runStands || !m_SpineById.TryGetValue(c.SpineId, out Spine sp))
+                    {
+                        // the run left (deleted, converted, split) or its spine is being rebuilt. The skier holds still for up to
+                        // SuccessorWaitFrames while the successor's spine builds (a conversion's trails, a split's tail), then moves onto the
+                        // spine it stands on (Rehost); else, and at once with Delete all, the run-gone rule (the bottom line, else released).
+                        bool deleteNow = deleteAll && !runStands;
+                        if (!deleteNow)
+                        {
+                            c.Slice = -1;
+                            c.GoneFrames++;
+                            // a rehost scans every spine: only with no spine owed, and every RehostEveryFrames while it waits
+                            bool tryNow = !m_AnyOwed && (c.GoneFrames % RehostEveryFrames == 1 || c.GoneFrames >= SuccessorWaitFrames);
+                            if (tryNow && Rehost(ref c, c.Run))
+                            {
+                                m_States[i] = c;
+                                continue;
+                            }
+                            if (m_AnyOwed || c.GoneFrames < SuccessorWaitFrames)
+                            {
+                                m_States[i] = c;
+                                continue;
+                            }
+                        }
+                        if (OnRunGone(c, deleteNow))
+                            hostLine++;
+                        else
+                            hostReleased++;
+                        Remove(i, c);
+                        continue;
+                    }
+                    if ((c.Flags & FlagFork) != 0)
+                    {
+                        DecideFork(ref c, sp);   // the one choice at this fork: stay, or leave the run there for a branch
+                        m_States[i] = c;
+                    }
+                    if ((c.Flags & (FlagNearEnd | FlagAtEnd)) != 0 && c.Decided == 0)
+                    {
+                        long d0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        Decide(ref c);
+                        m_States[i] = c;
+                        SkiWaitProbe.DecideMs += SkiFrameCost.Ms(d0);
+                        SkiWaitProbe.Decides++;
+                    }
+                    if ((c.Flags & FlagAtEnd) != 0 && c.Decided != 0)
+                    {
+                        long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        if (Finish(ref c))
+                            m_States[i] = c;   // chained onto the next run: still skiing
+                        else
+                            Remove(i, c);
+                        SkiWaitProbe.FinishMs += SkiFrameCost.Ms(f0);
+                        SkiWaitProbe.Finishes++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    PutSkierOut(i, guarded, "trail", e);
                 }
             }
             m_Held += held;
@@ -1987,7 +2016,7 @@ namespace SkiResortMod.Systems
             m_Riders.CopyLifts(m_Lifts);
         }
 
-        /// <summary>Skiers switched off for the load must not stay seated on their carriers (EngagedInActivity: no
+        /// <summary>Skiers switched off must not stay seated on their carriers (EngagedInActivity: no
         /// work, no trips until a reload). Once, on the frame after the exception (the state list is consistent again, the job completed):
         /// every skier goes through the rider system's ReleaseFromCarrier (the vanilla release, works while the rider system is off; a day skier's day ends as at a run's
         /// end), each in its own try so one bad skier cannot stop the rest; every carrier goes to the retire list. Then the heal stops keeping
@@ -1999,7 +2028,7 @@ namespace SkiResortMod.Systems
             {
                 m_DrainOwed = false;
                 int released = 0, gone = 0, failed = 0;
-                string firstFail = null;
+                var failures = new HashSet<string>();   // each different failure once with its stack
                 if (m_Allocated)
                 {
                     for (int i = 0; i < m_States.Length; i++)
@@ -2015,7 +2044,7 @@ namespace SkiResortMod.Systems
                         catch (Exception ex)
                         {
                             failed++;
-                            firstFail = firstFail ?? $"{ex.GetType().Name}: {ex.Message}";
+                            failures.Add(ex.ToString());
                         }
                         m_Retire.Add((c.Carrier, c.Body, c.Gear, c.Poles));
                     }
@@ -2027,10 +2056,12 @@ namespace SkiResortMod.Systems
                 }
                 catch (Exception ex)
                 {
-                    firstFail = firstFail ?? $"heal: {ex.GetType().Name}: {ex.Message}";
+                    failures.Add(ex.ToString());
                 }
+                foreach (string failure in failures)
+                    Mod.Log.Error($"!!! Skiers [disable] EXCEPTION in a release, left to the heal:\n{failure}");
                 Mod.Log.Error($"Skiers [disable]: released {released} skier(s) from their ski carriers through the release path, {gone} already off, " +
-                              $"{failed} failed (left to SkiCustodyHeal's pass{(firstFail != null ? $"; first: {firstFail}" : "")}); " +
+                              $"{failed} failed (left to SkiCustodyHeal's pass); " +
                               $"{m_Retire.Count} carrier(s) to retire, at frame {m_Simulation.frameIndex}");
             }
             if (m_Retire.Count == 0)
@@ -2039,9 +2070,11 @@ namespace SkiResortMod.Systems
             {
                 RetireCarriers();
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                m_Retire.Clear();   // a load clears the carriers (ClearSystem)
+                m_Retire.Clear();   // a load clears the carriers (ClearSystem), a new start deletes the empty ones (AdoptOne)
+                if (m_Riders.Faults.FirstTime(e))
+                    Mod.Log.Error($"!!! Skiers [disable] EXCEPTION in the end of the empty carriers:\n{e}");
             }
         }
 
@@ -2152,8 +2185,20 @@ namespace SkiResortMod.Systems
             int done = 0;
             while (m_AdoptNext < m_AdoptQueue.Count && SkiCarrierRules.AdoptStepGoesOn(SkiFrameCost.Ms(t0), done))
             {
-                AdoptOne(m_AdoptQueue[m_AdoptNext++]);
+                Entity v = m_AdoptQueue[m_AdoptNext++];
                 done++;
+                try
+                {
+                    AdoptOne(v);
+                }
+                catch (Exception e)
+                {
+                    if (!m_AdoptBodyOf.TryGetValue(v, out Entity body))
+                        throw;
+                    if (!HasState(body))
+                        m_Retire.Add((v, body, Entity.Null, Entity.Null));
+                    PutSkierOut(-1, body, "load", e);
+                }
             }
             double ms = SkiFrameCost.Ms(t0);
             m_AdoptSteps++;

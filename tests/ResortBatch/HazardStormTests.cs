@@ -62,7 +62,8 @@ namespace ResortBatch
         private static void Classes()
         {
             Check(StormRules.ClassOf("fixedGrip") == 1 && StormRules.ClassOf("detachable") == 1 && StormRules.ClassOf("gondola") == 2 &&
-                  StormRules.ClassOf("tram") == 3 && StormRules.ClassOf("") == 0 && StormRules.ClassOf(null) == 0, "AV-W2", "classes: chairs 1, gondola 2, tram 3, unknown 0");
+                  StormRules.ClassOf("tram") == 3 && StormRules.ClassOf("") == 0 && StormRules.ClassOf(null) == 0 &&
+                  StormRules.ClassOf("tbar") == 0 && !StormRules.Holds(StormRules.ClassOf("tbar"), 3), "AV-W2", "classes: chairs 1, gondola 2, tram 3, unknown 0");
             Check(StormRules.Holds(1, 1) && !StormRules.Holds(2, 1) && StormRules.Holds(2, 2) && !StormRules.Holds(3, 2) && StormRules.Holds(3, 3) &&
                   !StormRules.Holds(0, 3) && !StormRules.Holds(1, 0), "AV-W2", "a chair stops first, the tram last, an unknown type never");
         }

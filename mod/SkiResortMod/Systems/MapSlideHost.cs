@@ -21,8 +21,11 @@ namespace SkiResortMod.Systems
     {
         public Entity Key;             // the slide's key in memory (no real entity)
         public float2[] Walk;          // its line, and on past its end for the powder cloud
+        public float2[] Sides;         // how wide its snow lies along that line (SlideWidthRules.Sides)
+        public AvalancheZone Zone;     // the slide and the rows of that snow, as the avalanche map tests them
+        public List<SlideRow> Rows;
         public float2 Release;
-        public float LengthM, HalfM;   // the slide's part of the line, and its deposit's half width
+        public float LengthM, HalfM;   // the slide's part of the line, and the most its snow reaches to a side
         public byte Size;
         public uint StartFrame;
         public float Pace;             // the seconds of its look (IMapSlideHost.Pace)

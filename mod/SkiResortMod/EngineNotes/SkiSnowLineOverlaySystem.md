@@ -24,10 +24,9 @@ lapse's reference elevation temperatureBaseHeight (ClimateSystem.cs:226).
 
 ## When it shows
 
-The triggers are the same family as SkiRunContourSystem and the run tooltip, plus the sign. All of these must hold: Game mode, option
-ShowSnowLineWhilePlacing on, ownership prefab sets resolved, and the active tool is one of these:
+All of these must hold: Game mode, option ShowSnowLineWhilePlacing on, ownership prefab sets resolved, and the active tool is one of these:
 
-- the area tool holding one of our run prefabs (drawing or editing). The hub's run buttons start the same tool.
+- the trail tool.
 - the object tool placing the Ski Area Welcome Sign. ToolBaseSystem.GetPrefab is null in Upgrade/Move mode (ObjectToolSystem.cs:2836-2847),
   so a sign upgrade does not show it.
 

@@ -532,6 +532,7 @@ namespace SkiResortMod.Systems
                 TakeDayNote(r, d);
             else
                 AdoptDay(r);
+            m_CardBook.EndLap(r.Citizen);
             m_OnCarrier.Remove(creature);
             r.ReadyAt = now;
             r.HomeWait = true;
@@ -608,8 +609,18 @@ namespace SkiResortMod.Systems
                 m_MemberScratch.Clear();
                 m_MemberScratch.AddRange(p.Members);
                 foreach (Entity m in m_MemberScratch)
-                    if (m_Riders.TryGetValue(m, out Rider mr) && mr.HomeWait)
-                        HomeFromBase(mr, now, HomeExit.Party);   // the visible way home side by side, else released here
+                {
+                    try
+                    {
+                        if (m_Riders.TryGetValue(m, out Rider mr) && mr.HomeWait)
+                            HomeFromBase(mr, now, HomeExit.Party);   // the visible way home side by side, else released here
+                    }
+                    catch (Exception e)
+                    {
+                        if (!PutOut(m, "way home", e))
+                            throw;
+                    }
+                }
                 if (m_Parties.ContainsKey(p.Id) && elsewhere > 0)
                 {
                     p.HomeWait = false;   // the late members go home on their own (their run's end releases them as today)

@@ -16,11 +16,12 @@ namespace SkiResortMod.Systems
 
     public static class SkiPassDayRules
     {
-        /// <summary>The part of the holders who plan a ski day on an ordinary day with the trails open: about one day in five each. A winter has
-        /// five or six game days. It is the share that plans: about one in 15 to 18 holders skis on a normal day, the others are not free.</summary>
-        public const double DayShare = 0.20;
+        /// <summary>The part of the holders who plan a ski day on an ordinary day with the trails open: about three days in ten each. A winter has
+        /// five or six game days. It is the share that plans: about one holder in ten skis on such a day. The others are not free, live too far
+        /// away, find no room or do not arrive in time (PassDayTests PD-9).</summary>
+        public const double DayShare = 0.30;
 
-        /// <summary>A full powder day (SkiDayRules.PowderOf 1) brings this much more, x1.75.</summary>
+        /// <summary>A full powder day (SkiDayRules.PowderOf 1) brings this much more, x1.75, up to MaxShare.</summary>
         public const double PowderGain = 0.75;
 
         /// <summary>Rain at the top of the lifts, and snowfall as heavy as a storm hold needs.</summary>
@@ -33,12 +34,17 @@ namespace SkiResortMod.Systems
         /// <summary>No day has more than half of the holders.</summary>
         public const double MaxShare = 0.5;
 
-        /// <summary>The planned holders of one day are at most this part of the day's room. More than half stays for the guests who buy a ticket:
+        /// <summary>The holders who set out on a plan are at most this part of the day's room. More than half stays for the guests who buy a ticket:
         /// they pay for the lifts, and they decide all day while the holders leave in the morning.</summary>
         public const double RoomShare = 0.45;
 
-        /// <summary>The first and the last hour a plan sets out, and how long a person who is not free then is asked again.</summary>
-        public const double FirstHour = SkiDayRules.ClaimStartHour, LastHour = 10.0, TryHours = 1.0;
+        /// <summary>The plans of one day are at most this part of the room. Of ten plans four to six set out (measured), so this is above
+        /// RoomShare: with the same number a large town stays far below its part.</summary>
+        public const double PlanRoomShare = 0.75;
+
+        /// <summary>Plans set out from FirstHour to LastHour, and whoever sleeps longer goes on waking up. Early, because a trip can take five
+        /// hours, a stay needs two, and on a good day the hill fills in the morning. A person who is not free then is asked again until EndHour.</summary>
+        public const double FirstHour = SkiDayRules.ClaimStartHour, LastHour = 8.0, EndHour = 11.0;
 
         /// <summary>The holders are counted from here on, so the count is there when the first plan is due.</summary>
         public const double CountHour = 4.5;
@@ -76,16 +82,20 @@ namespace SkiResortMod.Systems
             return share < MaxShare ? share : MaxShare;
         }
 
-        /// <summary>The share with the room: <paramref name="people"/> holders plan at most RoomShare of <paramref name="room"/> ski days. It thins
+        /// <summary>The share with the room: <paramref name="people"/> holders plan at most PlanRoomShare of <paramref name="room"/> ski days. It thins
         /// the picks evenly, so it needs no counter of those sent and a load changes nothing. With a pass that is good at two areas its people count in
         /// full at both: one roll decides for both, so all of them may go to the better one. 0 while the holders are not counted yet.</summary>
         public static double Capped(double share, double people, int room)
         {
             if (!(people > 0.0) || room <= 0)
                 return 0.0;
-            double most = RoomShare * room / people;
+            double most = PlanRoomShare * room / people;
             return share < most ? share : most;
         }
+
+        /// <summary>One more holder may set out on a plan: fewer than RoomShare of the room did today. The count is not saved. After a load it
+        /// starts at 0, and PlanRoomShare still holds.</summary>
+        public static bool HolderRoom(int sentToday, int room) => sentToday < RoomShare * room;
 
         // ---- Who, and when ----
 
@@ -106,23 +116,23 @@ namespace SkiResortMod.Systems
         public static bool Plans(bool passValid, SkiDayRules.AreaState state, int liftPeople, double roll, double share)
             => passValid && (state == SkiDayRules.AreaState.Open || state == SkiDayRules.AreaState.Full) && liftPeople > 0 && roll < share;
 
-        /// <summary>The hour the person sets out: evenly between waking up (never before FirstHour) and LastHour. Someone who gets up at
-        /// LastHour or later keeps the plain spread and is simply not free then.</summary>
+        /// <summary>The hour the person sets out: evenly between waking up (never before FirstHour) and LastHour, or on waking up when that is
+        /// later. Someone who gets up at EndHour or later keeps the plain spread and is simply not free then.</summary>
         public static double DepartHour(double roll, double wakeHour)
         {
-            double from = wakeHour > FirstHour && wakeHour < LastHour ? wakeHour : FirstHour;
-            return from + (LastHour - from) * SkiDayRules.Unit01(roll);
+            double from = wakeHour > FirstHour && wakeHour < EndHour ? wakeHour : FirstHour;
+            return from < LastHour ? from + (LastHour - from) * SkiDayRules.Unit01(roll) : from;
         }
 
         /// <summary>Between the first departure and the last try.</summary>
-        public static bool PlanHours(double hour) => hour >= FirstHour && hour < LastHour + TryHours;
+        public static bool PlanHours(double hour) => hour >= FirstHour && hour < EndHour;
 
-        public static bool CountHours(double hour) => hour >= CountHour && hour < LastHour + TryHours;
+        public static bool CountHours(double hour) => hour >= CountHour && hour < EndHour;
 
-        public static bool Due(double hour, double depart) => hour >= depart && hour < depart + TryHours;
+        public static bool Due(double hour, double depart) => hour >= depart && hour < EndHour;
 
         /// <summary>The next look at this person comes too late: this one says what became of the plan.</summary>
-        public static bool LastLook(double hour, double depart, double stepHours) => hour + stepHours >= depart + TryHours;
+        public static bool LastLook(double hour, double stepHours) => hour + stepHours >= EndHour;
 
         // ---- The slices ----
 

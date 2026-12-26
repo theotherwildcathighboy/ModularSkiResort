@@ -1,4 +1,4 @@
-// The system draws the winter snow line on the ground while a run or the Welcome Sign is being placed. The line is where the climate's
+// The system draws the winter snow line on the ground while a trail is drawn or the Welcome Sign is placed. The line is where the climate's
 // mean winter temperature, lapsed with elevation, crosses 0 °C (a pale contour). A fainter, lower line shows where our snow guns start
 // (+SnowmakingMargin °C).
 // The tooltip (SkiSnowLineTooltipSystem, same file) names both elevations once and the ground height under the cursor. While the sign is
@@ -53,7 +53,6 @@ namespace SkiResortMod.Systems
         private static readonly UnityEngine.Color s_GunsColour = new UnityEngine.Color(190f / 255f, 235f / 255f, 1f, 0.40f);
 
         private ToolSystem m_ToolSystem;
-        private AreaToolSystem m_AreaTool;
         private ObjectToolSystem m_ObjectTool;
         private TrailStrokeToolSystem m_TrailTool;
         private PrefabSystem m_PrefabSystem;
@@ -67,9 +66,9 @@ namespace SkiResortMod.Systems
         private ToolRaycastSystem m_Raycast;
         private WaterSystem m_Water;
 
-        // tool prefab reference → "ours" caches (re-resolved only when the reference changes).
-        private PrefabBase m_AreaPrefabRef, m_ObjectPrefabRef;
-        private bool m_AreaPrefabIsRun, m_ObjectPrefabIsGate;
+        // tool prefab reference → "ours" cache (re-resolved only when the reference changes).
+        private PrefabBase m_ObjectPrefabRef;
+        private bool m_ObjectPrefabIsGate;
 
         // The winter numbers (valid once the climate prefab was read).
         private bool m_WinterValid, m_WinterTried;
@@ -153,7 +152,6 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
-            m_AreaTool = World.GetOrCreateSystemManaged<AreaToolSystem>();
             m_ObjectTool = World.GetOrCreateSystemManaged<ObjectToolSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
@@ -181,8 +179,8 @@ namespace SkiResortMod.Systems
             m_Staging = false;
             m_FirstBuildLogged = false;
             m_SnowCount = m_GunsCount = 0;
-            m_AreaPrefabRef = m_ObjectPrefabRef = null;
-            m_AreaPrefabIsRun = m_ObjectPrefabIsGate = false;
+            m_ObjectPrefabRef = null;
+            m_ObjectPrefabIsGate = false;
             m_WinterValid = false;
             m_WinterTried = false;
             m_SnowLineM = m_GunsLineM = float.NaN;
@@ -289,23 +287,12 @@ namespace SkiResortMod.Systems
                 return false;
             if (!m_Ownership.PrefabSetsReady)
                 return false;
-            // The trail tool shows the lines like the run tool. Looked up here, not in OnCreate: TrailStrokeToolSystem reads this
+            // The trail tool shows the lines. Looked up here, not in OnCreate: TrailStrokeToolSystem reads this
             // system in its own OnCreate (no creation cycle).
             m_TrailTool ??= World.GetExistingSystemManaged<TrailStrokeToolSystem>();
             if (m_TrailTool != null && m_TrailTool.Active)
                 return true;
             ToolBaseSystem tool = m_ToolSystem.activeTool;                    // ToolSystem.cs:84-99
-            if (tool == m_AreaTool)
-            {
-                PrefabBase prefab = m_AreaTool.prefab;                          // AreaToolSystem.cs:2637
-                if (!ReferenceEquals(prefab, m_AreaPrefabRef))
-                {
-                    m_AreaPrefabRef = prefab;
-                    m_AreaPrefabIsRun = !ReferenceEquals(prefab, null) &&
-                                        m_PrefabSystem.TryGetEntity(prefab, out Entity e) && m_Ownership.IsRunPrefab(e);
-                }
-                return m_AreaPrefabIsRun;
-            }
             if (tool == m_ObjectTool)
             {
                 PrefabBase prefab = m_ObjectTool.GetPrefab();                   // null in Upgrade / Move (ObjectToolSystem.cs:2836-2847)
@@ -383,7 +370,7 @@ namespace SkiResortMod.Systems
         private void LogArmed(string problem)
         {
             var ci = CultureInfo.InvariantCulture;
-            SkiLog.Armed("SnowLine", "SnowLine: ARMED — while the area tool holds one of our run prefabs or the object tool places the Ski Area " +
+            SkiLog.Armed("SnowLine", "SnowLine: ARMED — while the trail tool is active or the object tool places the Ski Area " +
                          "Welcome Sign (option ShowSnowLineWhilePlacing), draws the winter snow line and the snowmaking line on the " +
                          $"terrain (OverlayRenderSystem, Projected); climate '{m_ClimateName}': winter window {m_WinterStart.ToString("F4", ci)}-" +
                          $"{m_WinterEnd.ToString("F4", ci)} of the year ({m_WinterSource}, {m_WinterSamples} hourly samples of " +

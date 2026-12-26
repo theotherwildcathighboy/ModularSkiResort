@@ -56,8 +56,22 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The memo of <paramref name="trail"/> aimed for one slide of <paramref name="size"/>: Path, Runout, HalfWidthM, the
-        /// debris span, Crossed and Slide. Runout stays null when no slide can run there (no start zone, no height data, too short).</summary>
-        private TrailMemo Aimed(Entity trail, TrailMemo m, byte size) => AimedTo(trail, m, size, AvalancheSizeRules.PathM(size));
+        /// debris span, Crossed, Slide and Snow. Runout stays null when no slide can run there (no start zone, no height data, too short).</summary>
+        private TrailMemo Aimed(Entity trail, TrailMemo m, byte size)
+        {
+            m = AimedTo(trail, m, size, AvalancheSizeRules.PathM(size));
+            if (m.Runout != null)
+                m.Snow = SnowOf(m);
+            return m;
+        }
+
+        /// <summary>The snow of an aimed slide, from its record as the look takes it: what is hit is what is drawn. Needs Path, Runout,
+        /// HalfWidthM and Slide.</summary>
+        private SlideSnow SnowOf(in TrailMemo m)
+        {
+            Func<float2, float> h = m_Trails.HeightFunc(waitForPending: false);
+            return SlideSnow.OnTrail(h, SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM) ?? m.Path, m.Slide.Release, m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout, m.HalfWidthM);
+        }
 
         private TrailMemo AimedTo(Entity trail, TrailMemo m, byte size, float maxM)
         {
@@ -198,7 +212,7 @@ namespace SkiResortMod.Systems
             if (path == null)
                 return false;
             float len = SlidePathRules.Length(path);
-            look = LookOf(path, s, kind);
+            look = LookOf(path, s, kind, SlideWidthRules.Sides(h, path, s.HalfWidthM, SlideWidthRules.SeedOf(s.Release)));
             var over = new List<TrailShape>();
             foreach (TrailSystem.Entry e in m_Trails.Trails())
             {
@@ -226,14 +240,16 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The look of a slide on its path, without the trails it crosses.</summary>
-        private static SlideLook LookOf(float2[] path, in SkiTrailSlide s, byte kind)
+        /// <summary>The look of a slide on its path with its snow's sides (SlideWidthRules.Sides), without the trails it crosses.</summary>
+        private static SlideLook LookOf(float2[] path, in SkiTrailSlide s, byte kind, float2[] sides)
         {
             float len = SlidePathRules.Length(path);
             SlideLook look = SlideLook.Of(SlidePathRules.AboveM + SlidePathRules.ZoneOf(len), SlidePathRules.AboveM + len, kind);
             look.Shape = SlidePathRules.Frame(path, s.HalfWidthM);
             look.HalfCapM = s.HalfWidthM / AvalancheSlabRules.DepositFan;
-            look.Seed = HazardSlideRules.Fmix32(math.hash(new int2(s.m_ReleaseXCm, s.m_ReleaseZCm)));
+            look.Seed = SlideWidthRules.SeedOf(s.Release);
+            look.Sides = sides;
+            look.Toe = SlideWidthRules.Toe(sides, len, look.Seed);
             look.Crossed = s.Crossed;
             look.SizeClass = kind == AvalancheLookRules.SlideNatural ? s.m_Size : (byte)0;
             return look;

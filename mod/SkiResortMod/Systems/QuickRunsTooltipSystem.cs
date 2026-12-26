@@ -211,7 +211,6 @@ namespace SkiResortMod.Systems
                     return P + "PROMPT[Preview]";
                 case QuickRunsToolSystem.ToolPhase.Emitted:
                 case QuickRunsToolSystem.ToolPhase.Retry:
-                case QuickRunsToolSystem.ToolPhase.Applying:
                     return P + "PROMPT[Building]";
                 default:
                     if (m_Tool.CanUndoBatch && m_Tool.Corners >= 3)

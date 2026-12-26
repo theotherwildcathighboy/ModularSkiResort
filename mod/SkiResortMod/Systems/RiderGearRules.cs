@@ -15,12 +15,13 @@ namespace SkiResortMod.Systems
     {
         // ================================================================ modes
 
-        public const byte ModeNone = 0, ModeFixedGrip = 1, ModeDetachable = 2, ModeLine = 3, ModeCabin = 4;
+        public const byte ModeNone = 0, ModeFixedGrip = 1, ModeDetachable = 2, ModeLine = 3, ModeCabin = 4, ModeBar = 5;
 
         /// <summary>The gear mode of a rider in custody. <paramref name="kind"/>: SkiCustodyRules.Kind* of the carrier it sits on (or
         /// LineAnchor); <paramref name="liftId"/>: SkiCatalog's lift id of that loop (null = unknown). A gondola cabin: ModeCabin. No gear:
         /// hidden (Unspawned) riders, a lift closed for the season (summer sightseers), the tram (inside the painted glass), the hold
-        /// anchor, a lunch seat, a rider leaving for its lodge, an unknown lift type.</summary>
+        /// anchor, a lunch seat, a rider leaving for its lodge, an unknown lift type. A T-bar's riders stand on the
+        /// snow: ModeBar (the skis under their boots, along the ground).</summary>
         public static byte ModeFor(byte kind, string liftId, bool hidden, bool seasonClosed, bool leaving)
         {
             if (hidden || seasonClosed || leaving)
@@ -31,7 +32,7 @@ namespace SkiResortMod.Systems
                 return liftId == "gondola" ? ModeCabin : ModeNone;
             if (kind != SkiCustodyRules.KindChair)
                 return ModeNone;
-            return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : ModeNone;
+            return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : liftId == "tbar" ? ModeBar : ModeNone;
         }
 
         /// <summary>Whether a lift station is out of season for its riders' gear and outfits (summer sightseers wear street clothes and carry

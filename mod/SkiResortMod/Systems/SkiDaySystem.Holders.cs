@@ -157,7 +157,7 @@ namespace SkiResortMod.Systems
                     !EntityManager.Exists(c.Citizen) || !m_FreeMask.MatchesIgnoreFilter(c.Citizen) || !EntityManager.Exists(plan.Household) ||
                     EntityManager.HasComponent<Deleted>(plan.Household) || EntityManager.HasComponent<MovingAway>(plan.Household))
                 {
-                    m_HolderSent.Remove(c.Citizen);   // asked again while the hour lasts
+                    m_HolderSent.Remove(c.Citizen);   // asked again until the end of the plans
                     if (known)
                     {
                         co.HolderDropped++;
@@ -326,6 +326,10 @@ namespace SkiResortMod.Systems
                                              SkiPassDayRules.Capped(aj.HolderShare, aj.HolderPeople, Out[a].CapacityCarless));
             }
 
+            /// <summary>The holders have not taken their part of the area's room yet (SkiPassDayRules.HolderRoom). The plans of this pass count from
+            /// the next one on.</summary>
+            private bool HolderRoom(int a) => SkiPassDayRules.HolderRoom(Areas[a].HoldersSent, Out[a].CapacityCarless);
+
             /// <summary>The first area this person plans a day at, -1 = no plan today.</summary>
             private int FirstPlan(int areaCount, double roll, in HeldPass held)
             {
@@ -386,8 +390,8 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            /// <summary>One person of a pass household. Picked today, not sent yet, and in the hour of the plan: free, in time and with room gives a
-            /// plan. The last look of that hour books the reason why not.</summary>
+            /// <summary>One person of a pass household. Picked today, not sent yet, and past the hour of the plan: free, in time and with room gives a
+            /// plan. Whoever is not free yet is asked again. The last look before EndHour books the reason why not.</summary>
             private void Ask(int areaCount, double hour, NativeArray<int> active, NativeArray<SkiDayWays> ways, NativeParallelHashMap<Entity, int> promised,
                              Entity hh, Entity e, in HeldPass held)
             {
@@ -423,7 +427,7 @@ namespace SkiResortMod.Systems
                     uint bedtime = SkiPassDayRules.LeisureDeadline(Now, TimeOfDay, sleep.x, float.NaN);
                     answer = PlanTrip(areaCount, active, ways, promised, hh, e, citizen, home, roll, deadline, bedtime, held);
                 }
-                if (answer == HolderAnswer.Sent || !SkiPassDayRules.LastLook(hour, depart, SkiPassDayRules.StepHours(LeisureInterval)))
+                if (answer == HolderAnswer.Sent || !SkiPassDayRules.LastLook(hour, SkiPassDayRules.StepHours(LeisureInterval)))
                     return;   // HandPlans books a plan
                 ClaimOut co = Out[first];
                 co.HolderPicked++;
@@ -491,7 +495,7 @@ namespace SkiResortMod.Systems
                     if (!PlansAt(a, roll, held))
                         continue;
                     ClaimOut co = Out[a];
-                    if (co.State != (byte)SkiDayRules.AreaState.Open)
+                    if (co.State != (byte)SkiDayRules.AreaState.Open || !HolderRoom(a))
                     {
                         answer = HolderAnswer.NoRoom;   // PlansAt lets only Full through besides Open
                         continue;

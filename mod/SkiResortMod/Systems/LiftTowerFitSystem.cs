@@ -407,6 +407,7 @@ namespace SkiResortMod.Systems
             m_Planner.FootAlong = built ? inner : null;   // their feet hold any pedestal float already
             m_Planner.EndAnchorRunA = runA;
             m_Planner.EndAnchorRunB = runB;
+            m_Planner.BaseAtB = c.FollowsGround ? LiftLineInput.BaseIsB(m_Census?.RoleOfNode(path[0].Node), m_Census?.RoleOfNode(path[n - 1].Node), ropeA, ropeB) : (bool?)null;
             LiftTowerPlan before;
             LiftTowerFit fit;
             try
@@ -425,6 +426,7 @@ namespace SkiResortMod.Systems
                 m_Planner.PreviousHeads = null;
                 m_Planner.FootAlong = null;
                 m_Planner.EndAnchorRunA = m_Planner.EndAnchorRunB = 0f;
+                m_Planner.BaseAtB = null;
             }
             LiftTowerPlan plan = fit.Plan;
             m_Fitted++;
@@ -490,7 +492,7 @@ namespace SkiResortMod.Systems
             if (sunk > 0)
                 cutNote += $"; {sunk} built tower(s) stand up to {F(sunkMax, "F2")} m over the ground now under them (our own cut sank it): judged at their feet (FIX-LIST 57)";
             string clearText = plan.Clear ? "every span clear" + plan.OverCapNote   // Never "clear" alone with a tower over its cap
-                : fit.Mode == LiftFitMode.Kept ? $"within {LiftTowerPlanner.KeepTolM:F1} m of the floor, kept as it stands" + plan.OverCapNote
+                : fit.Mode == LiftFitMode.Kept ? $"within {LiftTowerPlanner.KeepTol(c):F1} m of the floor, kept as it stands" + plan.OverCapNote
                 : "VIOLATED";
             if (writes == 0)
             {
@@ -600,6 +602,12 @@ namespace SkiResortMod.Systems
             }
             if (flagged.Length == 0)
                 return;
+            if (!before.Clear && plan.Clear)
+            {
+                // Check and model agree: a line just built, whose towers still stand at the game's own heights.
+                Mod.Log.Info($"Towers [fit]: {head} — low before this fit, clear after it: {flagged}");
+                return;
+            }
             var sb = new StringBuilder(2048);
             sb.Append("Towers [fit]: ").Append(head).Append(" — the problem check flags this line's real rope (").Append(flagged)
               .Append("); the fit (").Append(mode).Append(") judges the line as it stands at min floor margin ").Append(Sg(before.MinFloorMarginM))
@@ -844,7 +852,7 @@ namespace SkiResortMod.Systems
             return !has || math.any(math.abs(el.m_Elevation - e) > 0.05f);
         }
 
-        private static string Short(string member) => member.Replace("SkiLiftTower", string.Empty).Replace("SkiTramTower", "T");
+        private static string Short(string member) => member.Replace("SkiLiftTower", string.Empty).Replace("SkiTramTower", "T").Replace("SkiTBarTower", "TB");
         private static string F(float v, string format) => v.ToString(format, CultureInfo.InvariantCulture);
         private static string Sg(float v) => (v >= 0f ? "+" : string.Empty) + v.ToString("F1", CultureInfo.InvariantCulture);
     }

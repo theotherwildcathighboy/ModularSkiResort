@@ -83,7 +83,7 @@ namespace LiftBatch
                     }
                 }
             }
-            Check(cases == SkiCatalog.Lifts.Count * 3 * 72 && SkiCatalog.Lifts.Count == 4, W, cases + " case(s) for " + SkiCatalog.Lifts.Count + " type(s)");
+            Check(cases == SkiCatalog.Lifts.Count * 3 * 72 && SkiCatalog.Lifts.Count == 5, W, cases + " case(s) for " + SkiCatalog.Lifts.Count + " type(s)");
         }
 
         /// <summary>SP-5: too close, exactly the two stubs plus the gap, NaN spots, a missing row.</summary>

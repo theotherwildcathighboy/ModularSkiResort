@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_WhatIfRoot = new List<int>(32), m_WhatIfVia = new List<int>(32);
         private readonly List<float> m_WhatIfDistance = new List<float>(32);
         private readonly List<bool> m_WhatIfServed = new List<bool>(16), m_WhatIfPowerLift = new List<bool>(8);
+        private readonly List<bool> m_WhatIfParkLift = new List<bool>(16), m_WhatIfClosed = new List<bool>(8);   // per run; parallel to m_WhatIfLifts
         private readonly List<SkiResortScore.RunInput> m_WhatIfRuns = new List<SkiResortScore.RunInput>(16);
         private readonly List<SkiResortScore.LiftInput> m_WhatIfSlotLifts = new List<SkiResortScore.LiftInput>(8);
         private readonly List<SkiResortScore.LodgeInput> m_WhatIfLodges = new List<SkiResortScore.LodgeInput>(4);
@@ -186,6 +187,22 @@ namespace SkiResortMod.Systems
                 if (rr.Slot == slotIndex && rr.Index >= 0 && rr.Index < m_WhatIfServed.Count && m_WhatIfRoot[i] >= 0)
                     m_WhatIfServed[rr.Index] = true;
             }
+            // The area's parks: a park lift that gets power serves its park, unless the player closed it.
+            m_WhatIfParkLift.Clear();
+            for (int i = 0; i < slot.Runs.Count; i++)
+                m_WhatIfParkLift.Add(slot.Runs[i].ParkLift);
+            m_WhatIfClosed.Clear();
+            for (int k = 0; k < m_ServeLifts.Count; k++)
+            {
+                if (NewlyPowered(k))
+                    m_WhatIfClosed.Add(k < m_ServeClosed.Count && m_ServeClosed[k]);
+            }
+            for (int i = 0; i < m_RunRefs.Count; i++)
+            {
+                RunRef rr = m_RunRefs[i];
+                if (rr.Slot == slotIndex && rr.Index >= 0 && rr.Index < m_WhatIfParkLift.Count && slot.Runs[rr.Index].ParkSize > 0)
+                    m_WhatIfParkLift[rr.Index] |= LiftServedRule.ParkLiftReaches(m_RunTops[i], m_WhatIfLifts, m_Chords, m_WhatIfClosed, out _);
+            }
             // The area's lifts: those the what-if powers.
             m_WhatIfPowerLift.Clear();
             for (int q = 0; q < slot.Lifts.Count; q++)
@@ -230,7 +247,7 @@ namespace SkiResortMod.Systems
                 SchoolActive = slot.SchoolActive,
             };
             return HubRules.AttractionIfLiftPowered(in input, slot.Runs, m_WhatIfServed, slot.Lifts, m_WhatIfPowerLift, m_WhatIfRuns,
-                                                    m_WhatIfSlotLifts);
+                                                    m_WhatIfSlotLifts, m_WhatIfParkLift);
         }
 
         /// <summary>Serve lift <paramref name="k"/> sits on a base station of m_WhatIfBases and power would make it run (false for a bad

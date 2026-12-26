@@ -1,10 +1,10 @@
-// Strips the vanilla electricity warning icons that lifts carry only because they are built as high-voltage lines and transformers
-// (LiftLineIconRule.Strips).
+// Strips the vanilla electricity icons that lifts carry only because they are built as high-voltage lines (LiftLineIconRule.Strips).
 // On every station it strips the transformer cues ElectricityStatusSystem writes (transformer bottleneck, not enough production,
 // bottleneck: BuildingNotificationJob, ElectricityStatusSystem.cs:131-134). It also strips the consumer cues DispatchElectricitySystem
 // writes (no electricity, building bottleneck: :141-142). On every lift line edge it strips the net bottleneck cue (NetEdgeNotificationJob,
 // :66).
-// Kept: the base station's low-voltage icon, the one vanilla electricity icon a lift shows (ConnectionWarningSystem, not touched here).
+// Kept: the base station's low-voltage icon (ConnectionWarningSystem, not touched here), and on a base with a supply whose lift stands for lack of
+// power the game's own no-electricity or bottleneck warning (LiftLineIconRule.NoPowerCue decides, once per dispatch).
 // Both vanilla systems run once every 128 simulation frames: DispatchElectricitySystem at offset 126 and ElectricityStatusSystem at 127
 // (DispatchElectricitySystem.cs:222-230, ElectricityStatusSystem.cs:195-203). They run in GameSimulation (SystemOrder.cs:444, :448). They
 // queue their icons in IconCommandBuffers played back at ModificationEnd.
@@ -46,7 +46,10 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ElectricityConfigQuery;
 
         private ElectricityParameterData m_Icons;
-        private bool m_Armed, m_Disabled, m_FullPass;
+        private bool m_Armed, m_Disabled, m_FullPass, m_AtLoad;
+        private SkiLiftChargeSystem m_Charge;         // the lift's season hold; resolved lazily, never created
+        private readonly Dictionary<Entity, LiftLineIconRule.PowerCueState> m_CueState = new Dictionary<Entity, LiftLineIconRule.PowerCueState>();
+        private int m_CueShown;
         private ErrorLatch m_Error;
         private int m_DispatchPasses, m_StatusPasses, m_StationRemoves, m_EdgeRemoves;
 
@@ -108,7 +111,9 @@ namespace SkiResortMod.Systems
             m_FirstEdgePass = true;
             m_MissSeen = m_AuditLogged = false;
             m_Armed = mode == GameMode.Game && !m_ElectricityConfigQuery.IsEmptyIgnoreFilter;
-            m_FullPass = m_Armed;
+            m_FullPass = m_AtLoad = m_Armed;
+            m_CueState.Clear();
+            m_CueShown = 0;
             if (!m_Armed)
             {
                 if (mode == GameMode.Game)
@@ -119,7 +124,7 @@ namespace SkiResortMod.Systems
             SkiLog.Armed("LiftPowerCue", "LiftPowerCue: ARMED — strips from base and top stations the transformer, not-enough-production, bottleneck, " +
                          "no-electricity and building-bottleneck warnings, from lift lines the bottleneck warning, on the frames " +
                          $"DispatchElectricitySystem ({DispatchOffset}) and ElectricityStatusSystem ({StatusOffset}) of {VanillaInterval} " +
-                         "write them; the base station keeps only its low-voltage icon");
+                         "write them; the base station keeps its low-voltage icon, and one with a supply its no-power warning while the lift stands for it");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -148,12 +153,17 @@ namespace SkiResortMod.Systems
                 // Created after the vanilla buffers of this frame: our commands sort after theirs (file header).
                 IconCommandBuffer icb = m_IconCommandSystem.CreateCommandBuffer();
                 if (dispatch)
+                {
                     m_DispatchPasses++;
+                    m_CueShown = 0;
+                }
                 if (status)
                     m_StatusPasses++;
                 Stations(icb, dispatch, status);
                 if (status)
                     Edges(icb);
+                if (dispatch && m_Census != null && m_Census.IsArmed && m_Census.Builds > 0)
+                    m_AtLoad = false;   // the first pass that could judge a lift
             }
             catch (Exception e)
             {
@@ -183,16 +193,64 @@ namespace SkiResortMod.Systems
                     {
                         Strip(icb, station, owner, VanillaPowerIcon.Transformer, m_Icons.m_TransformerNotificationPrefab);
                         Strip(icb, station, owner, VanillaPowerIcon.NotEnoughProduction, m_Icons.m_NotEnoughProductionNotificationPrefab);
-                        Strip(icb, station, owner, VanillaPowerIcon.Bottleneck, m_Icons.m_BottleneckNotificationPrefab);
+                        // The net and the building bottleneck icons may be one prefab: then a shown warning stays (NoPowerCue)
+                        if (m_Icons.m_BottleneckNotificationPrefab != m_Icons.m_BuildingBottleneckNotificationPrefab ||
+                            !m_CueState.TryGetValue(station, out LiftLineIconRule.PowerCueState cue) || cue.Last != VanillaPowerIcon.BuildingBottleneck)
+                            Strip(icb, station, owner, VanillaPowerIcon.Bottleneck, m_Icons.m_BottleneckNotificationPrefab);
                     }
                     if (dispatch)
                     {
-                        Strip(icb, station, owner, VanillaPowerIcon.NoElectricity, m_Icons.m_ElectricityNotificationPrefab);
-                        Strip(icb, station, owner, VanillaPowerIcon.BuildingBottleneck, m_Icons.m_BuildingBottleneckNotificationPrefab);
+                        VanillaPowerIcon shown = owner == LiftIconOwner.BaseStation ? NoPowerCueOf(station) : VanillaPowerIcon.Other;
+                        Strip(icb, station, owner, VanillaPowerIcon.NoElectricity, m_Icons.m_ElectricityNotificationPrefab, shown);
+                        Strip(icb, station, owner, VanillaPowerIcon.BuildingBottleneck, m_Icons.m_BuildingBottleneckNotificationPrefab, shown);
+                        // Added at every dispatch while it shows: the game removes its icon at the first good dispatch, but the lift stands until
+                        // the flicker guard ends. An Add of an icon that is there changes nothing (IconCommandSystem.cs, FindIcon). The priority is
+                        // the game's (SetWarning).
+                        Entity prefab = shown == VanillaPowerIcon.NoElectricity ? m_Icons.m_ElectricityNotificationPrefab
+                            : shown == VanillaPowerIcon.BuildingBottleneck ? m_Icons.m_BuildingBottleneckNotificationPrefab : Entity.Null;
+                        if (prefab != Entity.Null)
+                        {
+                            icb.Add(station, prefab, IconPriority.Problem);
+                            m_CueShown++;
+                        }
                     }
                 }
             }
         }
+
+        /// <summary>The no-power warning this base station shows now (LiftLineIconRule.NoPowerCue). The supply is read only for a lift that reads
+        /// NoPower.</summary>
+        private VanillaPowerIcon NoPowerCueOf(Entity station)
+        {
+            m_CueState.TryGetValue(station, out LiftLineIconRule.PowerCueState state);
+            var input = new LiftLineIconRule.PowerCueInput { Supply = StationSupply.Wire };
+            if (m_Census != null && m_Census.TryGetRowOfStation(station, out LiftCensus.Row row) && row.State == LiftCensus.State.Complete)
+            {
+                input.Complete = true;
+                input.Power = m_Census.ReadLiftPower(station);
+                if (input.Power == LiftPower.NoPower)
+                {
+                    Entity top = LiftCensusSystem.Ent(row.Top);
+                    input.Flags = m_Census.ReadLiftPowerFlags(station);
+                    input.Destroyed = EntityManager.HasComponent<Destroyed>(station) || (EntityManager.Exists(top) && EntityManager.HasComponent<Destroyed>(top));
+                    StationLvStubProbe.TrySupply(EntityManager, station, out input.Supply);
+                    m_Charge ??= World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+                    input.Held = m_Charge == null || !m_Charge.TryGetLift(LiftCensusSystem.Ent(row.Id), top, out SkiLiftChargeSystem.LiftCharge charge) ||
+                                 charge.Closed || !m_Charge.IsSeasonKnownStation(station) || PlayerClosed(station) || PlayerClosed(top);
+                }
+            }
+            else
+            {
+                input.Supply = StationSupply.None;   // no whole lift: nothing to remember
+            }
+            VanillaPowerIcon shown = LiftLineIconRule.NoPowerCue(input, ref state, m_AtLoad);
+            m_CueState[station] = state;
+            return shown;
+        }
+
+        /// <summary>The player's Close lift at this station (SkiRiderSystem.IsPlayerClosed's read).</summary>
+        private bool PlayerClosed(Entity station) =>
+            EntityManager.Exists(station) && EntityManager.HasComponent<SkiLiftService>(station) && EntityManager.GetComponentData<SkiLiftService>(station).CloseRequested;
 
         private void Edges(IconCommandBuffer icb)
         {
@@ -307,9 +365,10 @@ namespace SkiResortMod.Systems
         /// <summary>Gone or deleted this frame (an archetype test: no job wait).</summary>
         private bool IsGone(Entity e) => !EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e);
 
-        private bool Strip(IconCommandBuffer icb, Entity owner, LiftIconOwner kind, VanillaPowerIcon icon, Entity prefab)
+        private bool Strip(IconCommandBuffer icb, Entity owner, LiftIconOwner kind, VanillaPowerIcon icon, Entity prefab,
+                           VanillaPowerIcon shown = VanillaPowerIcon.Other)
         {
-            if (prefab == Entity.Null || !LiftLineIconRule.Strips(kind, icon))
+            if (prefab == Entity.Null || !LiftLineIconRule.Strips(kind, icon, shown))
                 return false;
             icb.Remove(owner, prefab);
             if (kind != LiftIconOwner.LiftEdge)
@@ -321,6 +380,7 @@ namespace SkiResortMod.Systems
         internal void AppendDump(StringBuilder sb)
         {
             sb.Append("  lift power cues: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
+              .Append("; no-power icons shown at the last dispatch ").Append(m_CueShown)
               .Append("; dispatch passes ").Append(m_DispatchPasses).Append(", status passes ").Append(m_StatusPasses)
               .Append(", station removes queued ").Append(m_StationRemoves).Append(", edge removes queued ").Append(m_EdgeRemoves)
               .Append("; edge passes from the census scope ").Append(m_ScopePasses).Append(", city walks ").Append(m_WalkPasses)

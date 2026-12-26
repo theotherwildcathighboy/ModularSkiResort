@@ -834,7 +834,7 @@ namespace LiftBatch
             int total = 0;
             foreach (LiftTowerTwin _ in LiftTowerPlanConstants.AllTwins())
                 total++;
-            Check(total == 21, W, total + " twins in the tables, want the 21 manifests (B2 16 + art-601 5)");
+            Check(total == 23, W, total + " twins in the tables, want the 23 manifests (T-bar 2)");
             s_Report.Add("HD-4 every (member, head) of FG / DQ / GD | MemberOf round trip, engine winner score 1 with the pivot on the ground, " +
                          "tops >= 0.1 m apart, off-table -> support member | " + pairs + " (member, head) pairs, " + total + " twins");
         }

@@ -132,6 +132,10 @@ namespace SkiResortMod.Systems
             m_PowerJobLive = true;
         }
 
+        /// <summary>The game's electricity flags of a base station (ElectricityConsumerFlags), from the same copy as ReadLiftPower. 0 = no consumer.</summary>
+        internal byte ReadLiftPowerFlags(Entity baseStation) =>
+            TryReadConsumer(baseStation, out ElectricityConsumer consumer) ? (byte)consumer.m_Flags : (byte)0;
+
         /// <summary>The station's consumer from the prefetch copy; a station the copy does not hold is read through EntityManager (a sync point,
         /// counted) and asks for the next job at once.</summary>
         private bool TryReadConsumer(Entity baseStation, out ElectricityConsumer consumer)

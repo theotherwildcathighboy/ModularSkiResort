@@ -313,6 +313,7 @@ namespace SkiResortMod.Systems
             m_PassWrites.Clear();
             m_PassLog.Reset();   // flushed in OnGamePreload. Nothing carries over
             m_LetInAtDoor.Clear();
+            m_GateToday.Clear();
             m_LessonToday.Clear();   // Memory only (a load may sell a resident a second lesson that day)
             m_LessonTodayKey = int.MinValue;
             m_LessonRepeatsSkipped = 0;
@@ -719,6 +720,7 @@ namespace SkiResortMod.Systems
             if (dayKey != m_LessonTodayKey)
             {
                 m_LessonToday.Clear();
+                m_GateToday.Clear();
                 m_LessonTodayKey = dayKey;
             }
             if (m_LessonToday.Count > 0)
@@ -858,6 +860,8 @@ namespace SkiResortMod.Systems
                     m_LessonTakers.Add(q.Citizen);
                     m_LessonToday.Add(q.Citizen);   // One lesson per resident per day
                 }
+                if (!quiet)
+                    NoteGate(q, r);   // the skier card (SkiLiftTicketSystem.Card.cs)
                 if (!quiet && r.Lessons > 0)   // The day ledger's lessons per area (and the resident taker's area of the day)
                     SkiResortDaySystem.Current?.NoteLessons(sign, r.Lessons, q.Tourist == 0 ? q.Citizen : Entity.Null);
                 passSold += r.PassSold;
@@ -1048,7 +1052,7 @@ namespace SkiResortMod.Systems
             {
                 m_DestFirstLogged = true;
                 Mod.Log.Info($"Passes [destination] first: ski area {SkiLog.Ent(firstSign)}: {paid} tourist(s) on a destination pass paid the fee {fee} instead of the " +
-                             $"lift ticket {destTicket} (a quarter of the area's early pass price, never above the ticket; {shareText} of the tourist parties " +
+                             $"lift ticket {destTicket} (a quarter of the area's early pass price, at most {SkiPassRules.DestFeeMaxPct} % of the ticket; {shareText} of the tourist parties " +
                              "are on a pass this season, a stateless roll per party); booked as pass income, a public transportation fee each");
             }
             // The stream only with diagnostics on: Guests [month] carries the totals.

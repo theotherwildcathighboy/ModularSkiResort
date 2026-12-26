@@ -12,6 +12,16 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 
 ## 1.2.0 (not released yet)
 
+**New lift: T-bar:**
+- The T-bar pulls two guests at a time up the slope on their skis. It is the cheapest lift. The base station costs 30,000 and the top station 15,000. The upkeep is 650 a month plus 250 per km.
+- It is a good first lift for a small hill. It carries fewer guests than a chairlift, about 1,200 an hour, and its score value is 3. A fixed-grip chairlift has 6.
+- Storms never stop a T-bar.
+- A T-bar that serves a terrain park adds 4 to the score of its ski area.
+- The guests ride up on a track of packed snow under the rope. When no trail is open, and all summer, the T-bar stands still.
+- A T-bar needs even ground and can be up to 1,200 m long. The lift tool tells you when a slope is too steep, dips down or tilts too much to the side.
+- No road, track, path or water may cross its line. A bridge at least 7 m above the ground is fine.
+- A T-bar can pass under another lift, but not over one.
+
 **New buildings: grooming shed and pump house:**
 - The grooming shed's snow groomers groom your trails at night. It holds up to 4 groomers, and each grooms about 6 hectares a night.
 - The pump house gives the snow guns their water. It holds up to 4 pumps, and each supplies about 6 hectares, more in very cold air.
@@ -20,6 +30,10 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - The groomers stand at the shed by day, drive to the trails after dark and come back. They go around park features, signs, trees and buildings.
 - While you place or select one of the two buildings, colors on the trails show which trails it covers.
 - The hub lists the trails with snow guns in the order they get snow. You can change that order.
+- New trails get snow guns automatically once their ski area has a pump house. The trail fee includes them, and the Snowmaking check turns them off.
+- In the Resort Planner, "Snowmaking near the base" starts checked when the ski area has a pump house.
+- When a pump house stands and open groomed trails have no snow guns, the Buildings view has a button that adds them. It shows the price, and a second click confirms.
+- Before you pay for snow guns, the tooltip shows the area they cover and the area that your pumps feed.
 - Trails are groomed once a night, after they close.
 - Guests notice missed grooming. A trail that is never groomed draws 25 % fewer guests, and one that is groomed in part lies in between. The hub shows how many guests this costs and on which trails. Natural trails do not count.
 
@@ -48,6 +62,7 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - Avalanches now run down the slope, not along the trail. They can reach other trails, and every trail they reach closes.
 - Avalanches come in five sizes. Most are small, and their snow is cleared within hours. A large one is rare. It runs farther, takes longer to clear and can destroy up to 5 buildings of your resort.
 - You can now see on the snow where an avalanche came down in a bowl.
+- Snow sheds now cost 1,000 per 8 m of length at 8 m wide, 1,500 at 16 m and 2,000 at 24 m. Until now they were free. They have no upkeep, and the sheds in your city cost nothing.
 - Large avalanches also cover low bridges with snow. Traffic slows there until the road is cleared. The bridge itself is never destroyed.
 - An avalanche from a trail no longer destroys houses or city buildings.
 - Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
@@ -72,13 +87,13 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. For a day or two after you load a city, half of the extra guests come. A small hill, and any ski area in a town, keeps its guests as before.
 - When the lots near the lodges are full, guests with a car now leave it at home and walk or take transit. Before, they stayed home.
 - A public transport stop within 300 m (985 ft) of a lodge now counts from the first ski day: more guests without a car set out for that lodge.
-- Residents with a season pass now plan their ski days. On a normal day about one in five plans a ski day. More do after fresh snow, and fewer do in rain, in heavy snowfall or with few open trails.
-- For a planned ski day they set out between 5:00 and 11:00, to the ski area of their pass. Planned ski days take less than half of its room. Pass holders can still come without a plan, like other residents.
+- Residents with a season pass now plan their ski days. On a normal day about three in ten plan a ski day. More do after fresh snow, and fewer do in rain, in heavy snowfall or with few open trails. Not everyone who plans can go, so about one in ten skis on a good day.
+- For a planned ski day they set out between 5:00 and 11:00, to the ski area of their pass. Most set out before 8:00. Whoever is not free then can go later in the morning. Planned ski days take less than half of the room there. Pass holders can still come without a plan, like other residents.
 
 **Ski Bus Depot:**
 - The Ski Bus Depot is now a real bus depot. It has 6 buses for the city's bus lines, and it opens bus stops and bus lines like the Bus Depot of the base game. Draw a bus line from town to a lodge, and guests ride it to the ski area.
 - Guests no longer start a ski day at the depot. The coach that carried nobody is gone, and so is its bill.
-- The depot now costs 7,000 a month, before it was 2,000 plus the coach bill. The price to build it stays 60,000.
+- The depot now costs 4,000 a month, before it was 2,000 plus the coach bill. The price to build it stays 60,000.
 - Depots in your saves get their buses when you load the city.
 - The depot stays open in summer, so your bus lines keep their buses.
 - The hub says so when a depot stands and no line serves a lodge, and when a depot has no road.
@@ -94,12 +109,16 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 380. So a ski area with a ticket above that sells somewhat fewer passes than before.
 - A ski area now sells only as many season passes as it has room for guests on one full day. While passes are on sale, the Finances view shows how many are sold, the limit and what sets it. When they are sold out, a line there says so, and guests pay day tickets.
 - Passes you already sold stay good until the end of their season, even if they are above the new limit.
+- Tourists on a destination pass now pay at most 80 % of the day ticket. Before, the highest day fee was the full ticket, also at the default prices.
 - Tourists on an outing now see the whole ski area when they choose where to go, not one small lodge of it. More of them visit a large resort. The city does not get more tourists from this.
 
 **Closed months cost less:**
 - Grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
 - Ski patrol buildings close in summer too, also where a tram runs. They open again when snow lies on a trail or when the avalanche danger rises.
 - A lift with no open trail in its ski area costs a tenth of its upkeep, not a quarter.
+- A lift you close yourself now costs a tenth of its upkeep too, as soon as its last rider is off. At night this starts after a full day closed.
+- A lift that stays closed for a full day no longer adds to the attraction, and its trails count as trails without a lift. It counts again after an hour open.
+- The tooltip of "Close lift" shows what the lift costs while it runs and while it is closed.
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 **Trails and lifts:**
@@ -108,17 +127,31 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
 - A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
+- A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
+- When you draw several trails at once, only the ones you cannot build turn red.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 - A line at the cursor now says what the Ski Bus Depot is for while you place it.
 
 **Hub:**
+- The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
+- The list "Worth a look" names each problem and what it costs you. You can hide a hint, but not a problem.
+- For a new ski area, the Overview shows what is missing for the first ski day and about what it costs.
+- The Attraction view now opens from the Attraction row of the Overview.
+- The list of ski areas now shows how each one is doing, with its guests and its net this month.
+- While you draw a trail or a lift, the hub shrinks to a small card, so you can see the mountain. For a trail, the card shows the difficulty, the price, the length and the slope from the side. The button "Full panel" brings the whole hub back.
+- Each ski season has a page now: the year as a chart, its totals against the season before, the best month, and how much of the lift hours the lifts were open.
+- The season page names up to three things to improve after the last season, for example months that cost more than they earned or a lift without snow.
+- The row "Ski season" in the Finances view and above the History charts opens the page. The block "This season so far" moved there.
+- Every closed section in the hub now shows its result beside its name, for example the ticket price, the season passes sold or this month's ski-day trips.
+- "Other figures" is gone from the Finances view. The season's pass sales are in "Season pass", last month's ticket income is in the tooltip of the lift tickets, and the tourist spending is in the Attraction view.
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
 - At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.
+- The cards for a Ski Bus and a merged building no longer cover the game's panel when a list of stops or residents stands beside it. At large text sizes, their labels are no longer cut.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
-- When snowmaking is off on every trail, the pump house and the snow note say so.
+- When snowmaking is off on every trail, the snow note says so.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
 - After closing time, the Trails view and the plan of the trail map now show every trail as closed.
 - After sunset, the Trails tile no longer counts trails without lights as open.
@@ -139,7 +172,16 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - An avalanche no longer runs in slow motion when a large city slows the game down.
 - A new cat track shows the game's own snow until its first grooming.
 - A lift station can now be placed at the end of a lift line on steep ground. Before, the game said "Overlapping items".
+- A lift station that snaps to the end of a lift line on gentle ground is no longer refused with "Invalid shape".
+- A lift station now snaps only to a free end of a lift line of its own type, with its line side right at the end. It no longer snaps to a tower inside a line.
+- A lift station with its line can be moved up to 3 m along the line again without "Overlapping items".
+- A station placed at the end of a lift line no longer removes the line's nearest tower.
+- A lift station moved away from its line now leaves it for good. Before, the station could keep a broken link to the line's old end.
+- A station placed too far from its line in an older version keeps the line when you move it closer. When you move it away or to the side, it leaves the line. Draw the line to it again.
+- A lift tower that was left without a line is gone after the city loads.
 - "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.
+- The tooltip of a lift station no longer tells you to turn the station around because a station of another lift stands right behind it. This helps when you build a mid station from two gondolas.
+- The rise in that tooltip now always counts from the base station up to the top station. Until now it was negative while you placed or moved the base station.
 - After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.
 - Renaming or editing a closed trail no longer opens it at night or out of season.
 - With two ski areas, a lift no longer stops while it leads to an open trail of the other area. If that trail is open at night, the lift runs until 22:00.
@@ -155,7 +197,15 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.
 - Ski areas without a name of their own keep their number when you place another Welcome Sign.
 - The hub now also switches to the ski area of a lodge, ski school, patrol building or bus depot you place, as it does for trails and lift stations.
+- You can now click skiers on the slopes to see who they are. Until now a click worked only on people in a lift line or on a lift.
+- A click close beside a moving skier counts too. The trail opens only when no skier is near the click.
+- A selected skier has a small card beside the game's panel. It shows the level, what the person does now, the lift rides of the day, the ticket and the favorite trail.
+- The card stays with the person from the way to the lodge until the way home. A click on a trail or lift name in it opens the hub there.
+- In photo mode, a click on a skier or a trail no longer selects anything. Until now it could close photo mode or open the hub.
 - Several texts in the mod's options were wrong or hard to understand. They are corrected and shorter.
+- The card that merges a building starts with the cheapest lodge type that fits, not with the most expensive one.
+- The season page lists the lifts that had no power for half of a month or more.
+- While this season's passes are on sale at a fixed price, the Finances view shows that price first and names the slider "Next season". Both pass counts are now the valid passes.
 
 **Saves:**
 - Saves from earlier versions load in 1.2.0. Do not open a city you saved in 1.2.0 with an older version of the mod.
@@ -324,7 +374,6 @@ before it are not listed, and beta saves are not supported by 1.0.0.
 - Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts, lifts without power, avalanches and the evening all clear, at most three posts a day. Locals post when they ski their first black trail.
 
 **Hub:**
-- The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The build strip has five fixed families: Lifts, Trails, Lodges, Services and Safety. A running tool shows its options as labeled rows, and More options holds the rest.
 - The status line shows the running tool's keys as set under Options, Keybindings.
 - Snow sheds are one tile in the Safety family, and its Width row picks 8, 16 or 24 m. The safety net fence is now in the Safety family only and left the Pathways menu of the game's toolbar. Fences already built stay.

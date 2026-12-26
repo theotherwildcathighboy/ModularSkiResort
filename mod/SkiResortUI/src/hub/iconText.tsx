@@ -14,14 +14,14 @@ import { useLocalization } from "cs2/l10n";
 import { displayUnits$, gradeScheme$ } from "../bindings";
 import type { LocReactNode, Localization, LocStringRenderer, PropsAreEqual } from "cs2/l10n";
 import { LocalizedString } from "../cs2shim";
-import type { LocEntry, Translate } from "../l10n";
+import type { LocEntry } from "../l10n";
 import { iconInlinePieces, iconLineItems, iconRows, iconTokens, iconWordForm, unitNbsp } from "./hubRules";
 import type { IconToken } from "./hubRules";
-import { HUB_ICON, HUB_ICON_GROUPS, iconMode } from "./hubIcons";
+import { iconMode } from "./hubIcons";
 import { IconImg, wordOf } from "./iconKey";
 import type { IconMode } from "./hubIcons";
-import { EU_TEXT, HUB_LOC } from "./hubText";
-import { TipLines, cx } from "./parts";
+import { EU_TEXT } from "./hubText";
+import { cx } from "./parts";
 import { schemeEntry } from "./units";
 import styles from "./hub.module.scss";
 
@@ -129,25 +129,5 @@ export function MissingLine({ head, parts }: { head: LocEntry; parts: ReadonlyAr
         </Fragment>
       ))}
     </div>
-  );
-}
-
-/** The header legend (tooltip of the Info button after the area name): the whole symbol table, icon | word, by group. */
-export function IconLegend({ t }: { t: Translate }): JSX.Element {
-  return (
-    <TipLines lines={[
-      t(HUB_LOC.iconLegend),
-      ...HUB_ICON_GROUPS.map((g) => (
-        <div key={g.title[0]} className={styles.iconLegendGroup}>
-          <div className={styles.iconLegendTitle}>{t(g.title)}</div>
-          {g.names.map((n) => (
-            <div key={n} className={styles.iconLine}>
-              <div className={styles.iconLegendCell}><IconImg name={n} word={t(HUB_ICON[n].word)} /></div>
-              <div className={styles.iconLineText}>{t(HUB_ICON[n].word)}</div>
-            </div>
-          ))}
-        </div>
-      )),
-    ]} />
   );
 }

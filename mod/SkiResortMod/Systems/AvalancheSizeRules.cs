@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
             public int Buildings;
         }
 
-        /// <summary>The table. Share: how often at Odds 1. MarginM: the corridor's reach past the deposit. DropM: the least height drop.
+        /// <summary>The table. Share: how often at Odds 1. MarginM: the reach past the deposit. DropM: the least height drop.
         /// Code, not a static array: the map scan's Burst job reads it too.</summary>
         private static Row Of(byte size)
         {
@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
         public static float HalfWidthM(byte size, float lengthM) =>
             math.min(0.5f * Of(size).WidthM, math.max(AvalancheSlabRules.HalfMinM, 0.5f * math.max(0f, lengthM) / AvalancheSlabRules.MinAspect));
 
-        /// <summary>The corridor for buildings, lifts and roads reaches this far past the deposit's side (m).</summary>
+        /// <summary>No trail slide hits anything farther than its half width and this from its runout (m). Within it the snow decides (SlideSnow).</summary>
         public static float MarginM(byte size) => Of(size).MarginM;
 
         /// <summary>The least height drop (m) of a slide this large.</summary>

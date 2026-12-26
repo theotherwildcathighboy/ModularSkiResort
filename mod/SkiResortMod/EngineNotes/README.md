@@ -28,7 +28,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`HazardWorldRules.md`](HazardWorldRules.md) -> HazardWorldRules: the rules of daytime slides, road and track debris, forest anchor and resort cut-off
 - [`HeightmapWriter.md`](HeightmapWriter.md) -> HeightmapWriter: why the base terrain heightmap is the layer to write, and the exact write sequence
 - [`HistoryChart.tsx.md`](HistoryChart.tsx.md) -> HistoryChart.tsx: how the History view draws its charts as inline SVG, and why
-- [`HistoryView.tsx.md`](HistoryView.tsx.md) -> HistoryView.tsx: pages, controls, "This season so far" and why snow is never one number
+- [`HistoryView.tsx.md`](HistoryView.tsx.md) -> HistoryView.tsx: pages, controls, the season row and why snow is never one number
 - [`hub.module.scss.md`](hub.module.scss.md) -> hub.module.scss: the Gameface CSS rules the hub stylesheet follows, and the scrollbar-over-the-tile fix
 - [`HubCameraRules.md`](HubCameraRules.md) -> HubCameraRules: how the camera's pivot and zoom are read for the "already on this sign" test
 - [`HubHeader.tsx.md`](HubHeader.tsx.md) -> HubHeader.tsx: how the hub's title bar sits in the cs2/ui Panel (drag handle, title styles, focus keys)
@@ -71,10 +71,13 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`MountainJobsSystem.md`](MountainJobsSystem.md) -> MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 - [`OffSeasonRules.md`](OffSeasonRules.md) -> OffSeasonRules: why off-season halves staff and not upkeep
 - [`OffSeasonStaffSystem.md`](OffSeasonStaffSystem.md) -> OffSeasonStaffSystem: how the half-staff write interacts with the game's workplace tick
-- [`OverviewView.tsx.md`](OverviewView.tsx.md) -> OverviewView.tsx: the score receipt's equation and layers, and the Mountain fact sheet
+- [`AttractionView.tsx.md`](AttractionView.tsx.md) -> AttractionView.tsx: the score receipt's equation and layers, and the Mountain fact sheet
+- [`OverviewPage.tsx.md`](OverviewPage.tsx.md) -> OverviewPage.tsx: what the first page ranks, compares and leaves out
 - [`PanoramaSystem.Export.md`](PanoramaSystem.Export.md) -> PanoramaSystem.Export: why the picture export runs on its own threads, its memory design, Burst warm-up and the process-memory guard
 - [`parts.tsx.md`](parts.tsx.md) -> parts.tsx: engine facts of the cs2/ui and cs2/l10n bundle that the shared hub building blocks rely on
 - [`PatrolSweepRules.md`](PatrolSweepRules.md) -> PatrolSweepRules: the rules of the ski patrol sweep at closing
+- [`SeasonView.tsx.md`](SeasonView.tsx.md) -> SeasonView.tsx: the season page, the way in and out, and what each block compares
+- [`SkiSeasonReportSystem.md`](SkiSeasonReportSystem.md) -> SkiSeasonReportSystem, SeasonReportRules: the stored lift hours, and when a finding is shown
 - [`TrailSystem.PipeEarth.md`](TrailSystem.PipeEarth.md) -> PipeBedWriter: the halfpipe bed's one door to the heightmap (see TrailSystem.PipeEarth)
 - [`PipeEarthworks.md`](PipeEarthworks.md) -> PipeEarthworks: the halfpipe's bed plane, skirt falloff, cut/fill raster and earth cost (pure)
 - [`PlacedSignRules.md`](PlacedSignRules.md) -> PlacedSignRules: the hand-placed sign kinds, prefab names as save data, the disc color pick and the cost
@@ -126,6 +129,8 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiGladeToolSystem.md`](SkiGladeToolSystem.md) -> SkiGladeToolSystem: how the Glade tool hovers, previews, applies and checks itself
 - [`SkiGladeTooltipSystem.md`](SkiGladeTooltipSystem.md) -> SkiGladeTooltipSystem: what the Glade tool's mouse tooltip shows and how it stays allocation-free
 - [`SkiGroomerSystem.md`](SkiGroomerSystem.md) -> SkiGroomerSystem: the groomer prop's entity shape, why it is respawned and not saved, the trip, the ground and the lifecycle
+- [`TBarTrackSystem.md`](TBarTrackSystem.md) -> TBarTrackSystem: the white track of a T-bar, when it shows and what it costs
+- [`TBarStationPadSystem.md`](TBarStationPadSystem.md) -> TBarStationPadSystem: why a T-bar's top station stands lower than vanilla puts it, and why its pad needs a redraw
 - [`SkiGroupCutSystem.md`](SkiGroupCutSystem.md) -> SkiGroupCutSystem: why a walking follower can crash the game when it boards, who leaves the group, and when
 - [`SkiGuestCounterSystem.md`](SkiGuestCounterSystem.md) -> SkiGuestCounterSystem: how ski-area guests are detected, counted once and booked into the ledger
 - [`SkiHazardSystem.Roads.md`](SkiHazardSystem.Roads.md) -> SkiHazardSystem.Roads: which road, track and path edges get avalanche debris, and why the terrain decides a bridge
@@ -169,10 +174,9 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiRunBindingRules.md`](SkiRunBindingRules.md) -> SkiRunBindingRules: the run bind decision table and the facts it reads
 - [`SkiRunBindTriggerSystem.md`](SkiRunBindTriggerSystem.md) -> SkiRunBindTriggerSystem: why runs bind at ModificationEnd, and how signs get auto-named
 - [`SkiRunCatalogSystem.md`](SkiRunCatalogSystem.md) -> SkiRunCatalogSystem: the run list, the always-on rating service, its cadences and the rating cache
-- [`SkiRunContourSystem.md`](SkiRunContourSystem.md) -> SkiRunContourSystem: how the vanilla contour lines are switched on for the area tool, and handed back
 - [`SkiRunDecalSystem.md`](SkiRunDecalSystem.md) -> SkiRunDecalSystem: how the live decal material of our ski-run surfaces is upgraded at runtime
 - [`SkiRunDrawFeedbackSystem.Debug.md`](SkiRunDrawFeedbackSystem.Debug.md) -> SkiRunDrawFeedbackSystem.Debug: how the "Ski Runs" developer-menu tab is registered and why its rows are cheap
-- [`SkiRunDrawFeedbackSystem.md`](SkiRunDrawFeedbackSystem.md) -> SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job
+- [`SkiRunDrawFeedbackSystem.md`](SkiRunDrawFeedbackSystem.md) -> SkiRunDrawFeedbackSystem: slope feedback while a 1.0 run area is reshaped, the terrain read, the overlay job
 - [`SkiRunGateCascadeSystem.md`](SkiRunGateCascadeSystem.md) -> SkiRunGateCascadeSystem: why a deleted Welcome Sign takes its runs with it, and why at Modification2
 - [`SkiRunLabelSystem.md`](SkiRunLabelSystem.md) -> SkiRunLabelSystem: how run names are drawn flat on the ground, reusing the district-label machinery (Game.dll 1.6.0f1 baseline)
 - [`SkiRunOutlineSystem.md`](SkiRunOutlineSystem.md) -> SkiRunOutlineSystem: how the thick run outline reuses the game's area border pass, and why it never touches m_SnapDistance
@@ -181,7 +185,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiRunPropSystem.md`](SkiRunPropSystem.md) -> SkiRunPropSystem: the bridge on our run surfaces, the corner stop, and the placer that walks a run's border
 - [`SkiRunRatingRules.md`](SkiRunRatingRules.md) -> SkiRunRatingRules: why the run rating cache is keyed on node x/z, how terraform re-snaps are told apart, and the queue and band rules
 - [`SkiRunSurfaceSystem.md`](SkiRunSurfaceSystem.md) -> SkiRunSurfaceSystem: why props on ski runs need Game.Objects.Surface, and why it runs right after WetnessSystem at interval 256
-- [`SkiRunTooltipSystem.md`](SkiRunTooltipSystem.md) -> SkiRunTooltipSystem: the mouse-tooltip lines shown while drawing a ski run, and the vanilla tooltip machinery they rely on
+- [`SkiRunTooltipSystem.md`](SkiRunTooltipSystem.md) -> SkiRunTooltipSystem: the mouse-tooltip lines shown while reshaping a 1.0 run area, and the vanilla tooltip machinery they rely on
 - [`SkiRunTreeMember.md`](SkiRunTreeMember.md) -> SkiRunTreeMember: why glade trees carry a tag instead of Owner(run), and the save layout of that tag
 - [`SkiRunUpkeepSystem.md`](SkiRunUpkeepSystem.md) -> SkiRunUpkeepSystem: how run operating costs are billed, booked and logged
 - [`SkiSeasonDressSystem.md`](SkiSeasonDressSystem.md) -> SkiSeasonDressSystem: how buildings dress for the season through the game's Snow flag (held roof snow, rack twins, all-year patio rows, rebuild, season wait)

@@ -79,7 +79,7 @@ jobs:
       - name: Never-saved props carry LivePath (an object made without Static; SAVED-OK names the exceptions; self-test plants two)
         run: node tools/check-never-saved.js --self-test && node tools/check-never-saved.js
       - name: Code-placed art ships (the rule release-check "art" applies; self-test only here, the list fills at the release freeze)
-        run: node tools/check-art-shipped.js --self-test
+        run: node tools/check-art-shipped.js --self-test && node tools/check-unreleased.js --self-test && node tools/check-unreleased.js
       - name: Digit tiles cull with their plates (LodProperties m_Bias on the T4 / T5 tile meshes, read from gamedata-mirror; r17)
         run: node tools/check-tile-cull.js --self-test && node tools/check-tile-cull.js --root gamedata-mirror/ImportedData
       - name: Live meshes carry the LOD chain their tri band asks for (tools/lod-policy.json, read from gamedata-mirror)

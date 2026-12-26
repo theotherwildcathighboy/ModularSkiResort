@@ -47,6 +47,31 @@ namespace SkiResortMod.Systems
         /// after a load that writer is the build of the whole tree: Complete() waited 38-78 ms on a 1M-population city.</summary>
         public static bool DeferForTree(bool treeReady, int deferred) => !treeReady && deferred < TreeDeferCap;
 
+        /// <summary>The steps of an update that new trail facts make due again. A step clears its own bit when it runs (SkiHazardSystem.m_Owed), so
+        /// a first pass in slices still runs each one after the facts.</summary>
+        [System.Flags]
+        public enum Owed : byte { None = 0, Forest = 1, Scales = 2, Replay = 4, Coverage = 8, All = 15 }
+
+        /// <summary>Takes <paramref name="step"/> from <paramref name="owed"/>: true when it was due.</summary>
+        public static bool Take(ref Owed owed, Owed step)
+        {
+            bool due = (owed & step) != 0;
+            owed &= ~step;
+            return due;
+        }
+
+        /// <summary>One update of the first pass of a load works about this long, ms, then the next update goes on.</summary>
+        public const double SliceMs = 3.0;
+
+        /// <summary>The first pass of a load ends at most this many updates later (256 frames each).</summary>
+        public const int SliceCap = 7;
+
+        /// <summary>The first pass of a load stops here and goes on at the next update. Mono compiles every step at its first call, so the whole pass
+        /// took 19 to 39 ms in one update in the first city of a session, and 2 to 9 ms in the next ones. Later passes never stop.</summary>
+        /// <param name="spentMs">What this update has used so far.</param>
+        /// <param name="slices">The updates that stopped before this one.</param>
+        public static bool SliceFirstPass(bool firstPass, double spentMs, int slices) => firstPass && spentMs >= SliceMs && slices < SliceCap;
+
         /// <summary>A trail takes new skiers. <paramref name="hazardsOn"/> = the "Mountain hazards" switch: off reads the player's Close
         /// only, bit for bit today's open state (HZ-OFF).</summary>
         public static bool TakesSkiers(int trailFlags, bool hazardsOn, HazardReason hazard) =>

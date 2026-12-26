@@ -307,6 +307,15 @@ namespace TrailBatch
             Check(math.all(math.abs(bed - AvalancheLookRules.ScourLinear) < 0.01f) && bedLum < snowLum * 0.95f && bedLum > snowLum * 0.8f
                   && bed.z / bed.x >= snow.z / snow.x && bed.y / bed.x >= snow.y / snow.x, "TB-AL6",
                 "the bed reads as hard snow: its mean is ScourLinear, 5-20 % darker than the snow, never warmer (blue / red and green / red at least the snow's)");
+            // the light multiplies the pile and the bed alike, so their ratio per channel is the tint in sun and in shade
+            foreach (bool dirt in new[] { false, true })
+            {
+                float3 pile = TrailRibbonRules.MeanLinear(dirt ? dirty : clean), r = pile / bed;
+                float lum = (0.2126f * pile.x + 0.7152f * pile.y + 0.0722f * pile.z) / bedLum, green = 2f * r.y / (r.x + r.z);
+                Console.WriteLine($"INFO  TB-AL6 the pile{(dirt ? " with dirt" : "")}: mean {pile}, against the bed {r}, luminance {lum:P1}, green against red and blue {green:F3}");
+                Check(lum > 0.86f && lum < 0.96f && math.cmax(r) - math.cmin(r) < 0.05f && green > 0.99f && green < 1.01f, "TB-AL6",
+                    $"the pile{(dirt ? " with dirt" : "")} is a little darker than the bed ({lum:P0}, want 86-96 %) and has no tint beside it (channels {math.cmax(r) - math.cmin(r):F3} apart, want under 0.05; green {green:F3}, want 0.99-1.01)");
+            }
         }
     }
 }

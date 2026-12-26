@@ -2,7 +2,7 @@
 // It holds one SeasonWindow per Welcome Sign, and Entity.Null = trails without an area. The windows are computed when somebody asks, and
 // again when the trails, the ground, the climate, the option or the player's months change, never per frame. Its own update only puts the
 // player's new months in force after a while and drops saved months that equal the map's.
-// Rules: SeasonWindowRules. Saved: SkiSeasonDates on the sign, written here only.
+// Rules: SeasonWindowRules. Saved: SkiSetting.SeasonOpenMonth and SeasonCloseMonth on the sign, written here only.
 // Engine notes: EngineNotes/SkiSeasonSystem.md
 
 using System;
@@ -213,6 +213,26 @@ namespace SkiResortMod.Systems
             return p;
         }
 
+        /// <summary>The dates open and close trails ("Trails need snow to open" is on). Off: the player's months do nothing.</summary>
+        internal bool DatesCount
+        {
+            get
+            {
+                Check();
+                return m_Gating;
+            }
+        }
+
+        /// <summary>PassSeason.Worth with other months (0..11) for the area. NaN while the height of its trails or the climate is not known.</summary>
+        internal double PassWorthWith(Entity sign, int openMonth, int closeMonth)
+        {
+            SeasonWindow map = AutomaticOf(sign), w = InForce(sign, openMonth, closeMonth);
+            SeasonClimate climate = SkiClimateCalendar.Seasons(m_Climate, m_Prefabs);
+            float height = HeightOf(sign);
+            return climate?.MonthC == null || !math.isfinite((height - m_BaseHeight) * m_LapsePerM) ? double.NaN
+                : SkiPassSeasonRules.Worth(w, map, climate, height, m_BaseHeight, m_LapsePerM);
+        }
+
         /// <summary>A closed trail of the area may open now.</summary>
         internal bool IsOpen(Entity sign)
         {
@@ -302,11 +322,11 @@ namespace SkiResortMod.Systems
         internal bool TryOwn(Entity sign, out int openMonth, out int closeMonth)
         {
             openMonth = closeMonth = -1;
-            if (sign == Entity.Null || !EntityManager.TryGetComponent(sign, out SkiSeasonDates v) || !v.IsOwn ||
-                !SeasonWindowRules.ValidMonths(v.m_OpenMonth, v.m_CloseMonth))
+            if (!EntityManager.TryGetSetting(sign, SkiSetting.SeasonOpenMonth, out int open) || !EntityManager.TryGetSetting(sign, SkiSetting.SeasonCloseMonth, out int close) ||
+                !SeasonWindowRules.ValidMonths(open, close))
                 return false;
-            openMonth = v.m_OpenMonth;
-            closeMonth = v.m_CloseMonth;
+            openMonth = open;
+            closeMonth = close;
             return true;
         }
 
@@ -319,13 +339,14 @@ namespace SkiResortMod.Systems
                 return;
             SeasonWindow map = AutomaticOf(sign);
             bool own = !SeasonWindowRules.SameMonths(map, openMonth, closeMonth);
-            bool has = EntityManager.TryGetComponent(sign, out SkiSeasonDates v);
+            bool has = EntityManager.TryGetSetting(sign, SkiSetting.SeasonOpenMonth, out _);
             if (!m_Edits.TryGetValue(sign, out PendingEdit e))
                 TryOwn(sign, out e.OpenMonth, out e.CloseMonth);
-            if (own && has)
-                EntityManager.SetComponentData(sign, v.Own(openMonth, closeMonth));
-            else if (own)
-                EntityManager.AddComponentData(sign, new SkiSeasonDates(openMonth, closeMonth));   // SPARE-OK: the sign has none yet
+            if (own)
+            {
+                EntityManager.SetSetting(sign, SkiSetting.SeasonOpenMonth, openMonth);
+                EntityManager.SetSetting(sign, SkiSetting.SeasonCloseMonth, closeMonth);
+            }
             else if (has)
                 Drop(sign);
             else
@@ -336,14 +357,11 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [dates] ski area {SkiLog.Ent(sign)}: {(own ? "own months" : "automatic, the map's months")} {openMonth + 1} to {closeMonth + 1} ({source})");
         }
 
-        /// <summary>Back to the automatic dates: the saved value goes, or only its flag when a later build has put more into it.</summary>
+        /// <summary>Back to the automatic dates.</summary>
         private void Drop(Entity sign)
         {
-            SkiSeasonDates v = EntityManager.GetComponentData<SkiSeasonDates>(sign).Automatic();
-            if (v.IsEmpty)
-                EntityManager.RemoveComponent<SkiSeasonDates>(sign);
-            else
-                EntityManager.SetComponentData(sign, v);
+            EntityManager.DropSetting(sign, SkiSetting.SeasonOpenMonth);
+            EntityManager.DropSetting(sign, SkiSetting.SeasonCloseMonth);
         }
 
         // ------------------------------------------------------------------------------------------------ the cache

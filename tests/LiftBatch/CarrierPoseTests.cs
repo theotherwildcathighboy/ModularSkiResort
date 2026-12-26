@@ -858,7 +858,7 @@ namespace LiftBatch
                             worstPlumb = math.max(worstPlumb, br.value.Equals(yaw.value)
                                 ? AngleDeg(math.rotate(br, new float3(0f, 1f, 0f)), new float3(0f, 1f, 0f))
                                 : 180f);
-                            if (math.abs(p) >= 0.5f)
+                            if (math.abs(p) >= 0.5f && d.Id != "tbar")   // its stick turns about the rope point itself: both bodies are one
                             {
                                 // The first version's body: rope - RigidDrop at the yaw. It must be caught (> 5 cm off the pin) on a 30 deg span.
                                 float3 rigid = rope;

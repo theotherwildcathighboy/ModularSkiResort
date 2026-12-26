@@ -37,6 +37,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="LodgeSupplyTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MergeRules.cs" Link="MergeRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlopesideIndex.cs" Link="SlopesideIndex.cs" />
     <Compile Include="MergeTests.cs" />
     <!-- 1.1 r23 lit night windows (option B), BL1-BL8. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\BuildingLightRules.cs" Link="BuildingLightRules.cs" />

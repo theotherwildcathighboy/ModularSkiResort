@@ -123,8 +123,76 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>The closes and opens of one apply: StaffBurst.CloseJob reads each building's own state once more, sends vanilla's policy event
+    /// when it still asks for the same, and the owner takes the answers at its next update.</summary>
+    internal sealed class StaffCloses : System.IDisposable
+    {
+        private NativeArray<StaffBurst.CloseAsk> m_Asks;
+        private NativeArray<StaffBurst.CloseAnswer> m_Answers;
+        private JobHandle m_Job;
+
+        /// <summary>The answers that wait to be taken.</summary>
+        public int Count { get; private set; }
+
+        /// <summary>Schedules the asks after <paramref name="dependency"/>. The caller gives the handle to Dependency and to the barrier that made
+        /// <paramref name="commands"/>.</summary>
+        public JobHandle Schedule(System.Collections.Generic.List<StaffBurst.CloseAsk> asks, Entity inactivePolicy, EntityArchetype policyEvent,
+            EntityCommandBuffer commands, ComponentLookup<Building> buildings, BufferLookup<Policy> policies, JobHandle dependency)
+        {
+            Drop();
+            Count = asks.Count;
+            m_Asks = new NativeArray<StaffBurst.CloseAsk>(Count, Allocator.Persistent);
+            m_Answers = new NativeArray<StaffBurst.CloseAnswer>(Count, Allocator.Persistent);
+            for (int i = 0; i < Count; i++)
+                m_Asks[i] = asks[i];
+            m_Job = new StaffBurst.CloseJob
+            {
+                Asks = m_Asks, InactivePolicy = inactivePolicy, PolicyEvent = policyEvent, Commands = commands, BuildingData = buildings,
+                Policies = policies, Answers = m_Answers,
+            }.Schedule(dependency);
+            return m_Job;
+        }
+
+        /// <summary>The job's answers into <paramref name="into"/>. The owner calls it at its next update, when the job has finished.</summary>
+        public void Take(System.Collections.Generic.List<StaffBurst.CloseAnswer> into)
+        {
+            into.Clear();
+            m_Job.Complete();   // perf-sync-ok: finished before this update (SystemBase completes the last Dependency first)
+            for (int i = 0; i < Count; i++)
+                into.Add(m_Answers[i]);
+            Drop();
+        }
+
+        /// <summary>A load or destroy: the job in flight finishes, its answers are dropped.</summary>
+        public void Drop()
+        {
+            m_Job.Complete();   // perf-sync-ok: a load, a destroy, or a job that has been taken
+            Count = 0;
+            if (!m_Asks.IsCreated)
+                return;
+            m_Asks.Dispose();
+            m_Answers.Dispose();
+        }
+
+        public void Dispose() => Drop();
+    }
+
     internal static class StaffBurst
     {
+        /// <summary>One building to close or open. Allowed: the states that ask for it (OffSeasonRules.StatesFor).</summary>
+        internal struct CloseAsk
+        {
+            public Entity Building;
+            public byte Allowed;
+            public byte Close;
+        }
+
+        internal struct CloseAnswer
+        {
+            public byte Sent;             // the policy event is on its way
+            public byte ClosedByResort;   // as the job read it
+        }
+
         /// <summary>One building's staff state, as the read job saw it.</summary>
         internal struct Row
         {
@@ -221,6 +289,59 @@ namespace SkiResortMod.Systems
                     }
                     Out[i] = row;
                 }
+            }
+        }
+
+        /// <summary>Reads each building's Inactive bit and policy entry, and sends the info panel's policy event when that state is allowed.</summary>
+        [BurstCompile]
+        internal struct CloseJob : IJob
+        {
+            [ReadOnly] public NativeArray<CloseAsk> Asks;
+            public Entity InactivePolicy;
+            public EntityArchetype PolicyEvent;
+            public EntityCommandBuffer Commands;
+            [ReadOnly] public ComponentLookup<Building> BuildingData;
+            [ReadOnly] public BufferLookup<Policy> Policies;
+            public NativeArray<CloseAnswer> Answers;
+
+            public void Execute()
+            {
+                for (int i = 0; i < Asks.Length; i++)
+                {
+                    CloseAsk ask = Asks[i];
+                    bool inactive = BuildingData.TryGetComponent(ask.Building, out Building building) &&
+                                    (building.m_OptionMask & (1u << (int)BuildingOption.Inactive)) != 0;
+                    byte ours = Policies.TryGetBuffer(ask.Building, out DynamicBuffer<Policy> policies) ? ClosedIn(policies, InactivePolicy) : (byte)0;
+                    bool sent = (ask.Allowed & OffSeasonRules.StateBit(inactive, ours != 0)) != 0;
+                    if (sent)
+                    {
+                        Entity e = Commands.CreateEntity(PolicyEvent);
+                        Commands.SetComponent(e, new Modify(ask.Building, InactivePolicy, ask.Close != 0, ask.Close != 0 ? OffSeasonRules.CloseMarker : 0f));
+                    }
+                    Answers[i] = new CloseAnswer { Sent = (byte)(sent ? 1 : 0), ClosedByResort = ours };
+                }
+            }
+        }
+
+        /// <summary>A building without workplaces: the three staffing factors read 1, as vanilla writes them for 0 workplaces.</summary>
+        internal static void ClearStaffFactors(DynamicBuffer<Efficiency> factors)
+        {
+            BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.NotEnoughEmployees, 1f);
+            BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.SickEmployees, 1f);
+            BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.EmployeeHappiness, 1f);
+        }
+
+        /// <summary>ClearStaffFactors on one building.</summary>
+        [BurstCompile]
+        internal struct FactorJob : IJob
+        {
+            public Entity Building;
+            public BufferLookup<Efficiency> Factors;
+
+            public void Execute()
+            {
+                if (Factors.TryGetBuffer(Building, out DynamicBuffer<Efficiency> factors))
+                    ClearStaffFactors(factors);
             }
         }
 

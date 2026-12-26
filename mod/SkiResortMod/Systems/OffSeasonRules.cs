@@ -147,6 +147,20 @@ namespace SkiResortMod.Systems
         /// a lodge the player opened again is not closed or opened by the resort a second time.</summary>
         public static bool SameActionNow(CloseAction fromRows, CloseAction now) => fromRows != CloseAction.None && fromRows == now;
 
+        /// <summary>The bit of a building's own state in StatesFor.</summary>
+        public static byte StateBit(bool inactive, bool closedByResort) => (byte)(1 << ((inactive ? 1 : 0) + (closedByResort ? 2 : 0)));
+
+        /// <summary>SameActionNow for each of a building's four states (inactive, closed by the resort), as bits: the job that reads the state
+        /// right before the write (StaffBurst.CloseJob) tests one bit.</summary>
+        public static byte StatesFor(CloseAction fromRows, System.Func<bool, bool, CloseAction> actionOf)
+        {
+            byte states = 0;
+            for (int s = 0; s < 4; s++)
+                if (SameActionNow(fromRows, actionOf((s & 1) != 0, (s & 2) != 0)))
+                    states |= StateBit((s & 1) != 0, (s & 2) != 0);
+            return states;
+        }
+
         /// <summary>What to do with one seasonal building on a poll.
         /// - Open: a building this mod closed (<paramref name="closedByResort"/>) while the setting is off, its area is in season, or it is
         ///   not linked to an area. Its area's first observation after a load must have been taken (<paramref name="areaKnown"/>), unless it is
@@ -220,6 +234,26 @@ namespace SkiResortMod.Systems
             due |= held;
             held = due && urgent;
             return due && !urgent;
+        }
+
+        /// <summary>The close of an open ski patrol waits as in PatrolCloseDue while the hazards are on and the first pass of this load has not
+        /// given a danger yet (<paramref name="dangerKnown"/>: SkiHazardSystem.DangerKnown): it may stand open for that danger. The wait opens
+        /// no closed patrol. It ends after <see cref="DangerWaitMaxPolls"/> polls (<paramref name="waitedPolls"/>) without a first pass.</summary>
+        public static bool AwaitsDanger(bool areaOff, bool closeWaits, bool dangerKnown, int waitedPolls) =>
+            areaOff && closeWaits && !dangerKnown && waitedPolls < DangerWaitMaxPolls;
+
+        /// <summary>The most polls a load holds a patrol's close for the danger: 32 polls of 256 sim frames, about 137 s at speed 1. The first
+        /// hazard pass comes at most 11 updates of 256 frames after its inputs are ready (HazardRules.SliceCap, TreeDeferCap).</summary>
+        public const int DangerWaitMaxPolls = 32;
+
+        /// <summary>The policy event of the player that must win over event <paramref name="close"/>, a close by the resort: the last event of the
+        /// frame for the same building and option that the resort did not write. -1 = none. PlayerSwitchSystem says why.</summary>
+        public static int PlayerSwitchOver(int close, int count, Func<int, bool> sameSwitch, Func<int, bool> byResort)
+        {
+            for (int i = count - 1; i >= 0; i--)
+                if (i != close && sameSwitch(i) && !byResort(i))
+                    return i;
+            return -1;
         }
 
         /// <summary>Whether one kind of building of an area rests (RestDue).</summary>

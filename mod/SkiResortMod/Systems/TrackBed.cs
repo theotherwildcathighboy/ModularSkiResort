@@ -28,8 +28,8 @@ namespace SkiResortMod.Systems
     {
         /// <summary>A lift tower's foot, center to the outer corner. A chairlift's single post stands on a 1.8 m pad (lift_tower.py pad_size).
         /// The gondola's lattice tower: base 5.2 m, 0.9 m pedestals (tram_tower.py). A tram tower: LiftAlignMath.TramBaseHalfM of its
-        /// tallest member and its piers.</summary>
-        public const float ChairFootM = 1.3f, GondolaFootM = 4.4f;
+        /// tallest member and its piers. A T-bar's round post stands on a 0.9 m footing.</summary>
+        public const float ChairFootM = 1.3f, GondolaFootM = 4.4f, TBarFootM = 0.7f;
         private const float TramTopM = 60f;
         private const float LotMarginM = 24f;     // lots this far outside the rect still shape the banks inside it (GradeLots)
         private const int MaxRopeSamples = LiftClearanceSystem.MaxSamples;
@@ -226,7 +226,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One lift edge as obstacles: each rope lane with the highest ground its carriers allow, and the towers at its ends.
         /// The clearance is the hub's low-span rule, measured the same way (LiftClearanceSystem.MeasureEdge): the carrier's lowest point
-        /// over the ground at least FloorM less LowSpanTolM. Near a station the floor ramps to 0 as the planner's does (ApproachFloor).
+        /// over the ground at least FloorM less LowSpanTol. Near a station the floor ramps to 0 as the planner's does (ApproachFloor).
         /// <paramref name="reachM"/> = a texel's diagonal: a changed texel moves the ground that far around it.</summary>
         private void LiftEdge(Entity edge, LiftTypeDef def, Bounds2 area, float reachM, GradeObstacles obs)
         {
@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
                 return;
             Bezier4x3 chord = m_Em.GetComponentData<Game.Net.Curve>(edge).m_Bezier;
             float foot = reachM + (def.Id == "tram" ? math.SQRT2 * (LiftAlignMath.TramBaseHalfM(TramTopM) + LiftAlignMath.TramPierHalfM)
-                                 : def.Id == "gondola" ? GondolaFootM : ChairFootM);
+                                 : def.Id == "gondola" ? GondolaFootM : def.Id == "tbar" ? TBarFootM : ChairFootM);
             float margin = math.max(foot, def.GaugeHalfM + def.CarrierHalfWidthM + reachM);
             float2 lo = math.min(chord.a.xz, chord.d.xz) - margin, hi = math.max(chord.a.xz, chord.d.xz) + margin;
             if (!MathUtils.Intersect(new Bounds2(lo, hi), area))
@@ -264,7 +264,7 @@ namespace SkiResortMod.Systems
                         floor = math.min(floor, c.ApproachFloor(math.distance(rope.xz, chord.a.xz)));
                     if (stationB)
                         floor = math.min(floor, c.ApproachFloor(math.distance(rope.xz, chord.d.xz)));
-                    caps[q] = new float3(rope.x, rope.y - c.CarrierDropM - math.max(0f, floor - LiftTowerPlanner.LowSpanTolM), rope.z);
+                    caps[q] = new float3(rope.x, rope.y - c.CarrierDropM - math.max(0f, floor - LiftTowerPlanner.LowSpanTol(c)), rope.z);
                     cmin = math.min(cmin, rope.xz);
                     cmax = math.max(cmax, rope.xz);
                 }

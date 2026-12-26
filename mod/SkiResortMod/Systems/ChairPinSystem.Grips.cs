@@ -336,8 +336,20 @@ namespace SkiResortMod.Systems
                 swing = CarrierPose.Swing(wind, yaw, CarrierPose.SwayArg(s, omega, (float)loop.m_SpeedMps, phase + swayShift), ramp, limits,
                                           CarrierPose.Gust(gustClock, rope), swayScale);
             }
-            CarrierPose.Pose(rope, travelTangent, yaw, pivots, animated, swing,
-                             out float3 gripPosition, out quaternion gripRotation, out float3 bodyPosition, out quaternion bodyRotation);
+            float3 gripPosition, bodyPosition;
+            quaternion gripRotation, bodyRotation;
+            if (loop.m_TBar >= 0 && loop.m_TBar < m_TBars.Length)
+            {
+                TBarLoop t = m_TBars[loop.m_TBar];
+                var reach = new ReachList { Array = m_TBarReach.AsArray() };
+                TBarRules.Pose pose = TBarPose(t, m_TBarBars[t.BarFirst + i], ref reach, s, loop.m_Length, rope, yaw, swing);
+                gripPosition = pose.HangerPos;
+                gripRotation = pose.HangerRot;
+                bodyPosition = pose.StickPos;
+                bodyRotation = pose.StickRot;
+            }
+            else
+                CarrierPose.Pose(rope, travelTangent, yaw, pivots, animated, swing, out gripPosition, out gripRotation, out bodyPosition, out bodyRotation);
             if (writeGrip && !WriteGrip(grip, gripPosition, gripRotation, tagUpdated: false, interpolated: false))
                 m_LoopCacheDirty = true;   // the grip died: heal at the next rebuild, as the job's grip Missing does
             if (math.distancesq(bodyPosition, transform.m_Position) < 1e-6f &&
@@ -385,7 +397,8 @@ namespace SkiResortMod.Systems
             Entity grip = StaticGripOf(chair, def);
             if (grip == Entity.Null)
                 return false;
-            CarrierPose.Pose(rope, tangent, yaw, def.Pivots, AnimatedOn, float2.zero,
+            // a T-bar's hanger does not pitch with the rope
+            CarrierPose.Pose(rope, tangent, yaw, def.Pivots, AnimatedOn && def.Id != "tbar", float2.zero,
                              out float3 gp, out quaternion gr, out bodyPosition, out bodyRotation);
             WriteGrip(grip, gp, gr, tagUpdated, interpolated: true);
             return true;

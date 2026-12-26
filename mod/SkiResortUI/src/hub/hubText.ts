@@ -99,6 +99,9 @@ export const HUB_LOC = {
   resortFly: ["SkiResort.Hub.RESORT_FLY", "Fly to the Welcome Sign"],
   /* the selector's caption, the open list's note, and an item's counts when both are 1 (the other forms: HUB_FMT) */
   resortCaption: ["SkiResort.Hub.RESORT_CAPTION", "Ski area"],
+  areaAll: ["SkiResort.Hub.AREA_LIST[All]", "All ski areas"],
+  areaNotOpen: ["SkiResort.Hub.AREA_LIST[NotOpen]", "Not open yet"],
+  areaShow: ["SkiResort.Hub.AREA_LIST[Show]", "Show"],
   resortNew: ["SkiResort.Hub.RESORT_NEW", "New ski area"],   // the area list's last row, it places a Welcome Sign
   resortCountsOne: ["SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge"],
   unlinkedEntry: ["SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area"],
@@ -113,7 +116,7 @@ export const HUB_LOC = {
 
   startTitle: ["SkiResort.Hub.START_TITLE", "Start a ski area"],
   startStep1: ["SkiResort.Hub.START_STEP[1]", "Welcome Sign"],
-  startStep2: ["SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and low-voltage power"],
+  startStep2: ["SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and power"],
   startStep3: ["SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift"],
   placeSign: ["SkiResort.Hub.PLACE_SIGN", "Place Welcome Sign"],
 
@@ -136,7 +139,7 @@ export const HUB_LOC = {
   problemLodgeNoRoad: ["SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school not connected"],
   problemSkiDaysCannotReach: ["SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Ski-day cars not arriving"],
   problemDepotNoRoad: ["SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required"],
-  problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "This depot has no road, so its buses cannot leave."],
+  problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "It has no road, so its buses cannot leave."],
   problemDepotNoLine: ["SkiResort.Hub.PROBLEM[DepotNoLine]", "Ski bus depot: no bus line serves a lodge"],
   problemTipDepotNoLine: ["SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "A line serves a lodge when it is complete, has buses, operates by day and stops near the lodge."],
   problemTipLodgeNoRoad: ["SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot."],
@@ -154,19 +157,28 @@ export const HUB_LOC = {
   // The lift stops, serves no run, and is still billed (no "full": the NoOpenRun quarter can still apply). Power is the base
   // station's only.
   problemTipLiftNoPower: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower]", "No power at the base station: the lift stops. Upkeep is still charged."],
+  problemTipLiftNoPowerRoad: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Road]", "Its road has no power."],
+  problemTipLiftNoPowerWire: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Wire]", "Its wire brings too little."],
+  problemTipLiftNoPowerNone: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.None]", "It needs a road or a wire."],
   problemTipLiftSectionMissing: ["SkiResort.Hub.PROBLEM_TIP[LiftSectionMissing]", "A section was removed or is being redrawn. Until the line is complete, the lift adds no points and pays a quarter of its upkeep."],
   problemTipLiftUnfinished: ["SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet."],
   problemTipStations: ["SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet."],
-  problemTipLiftChairsStopped: ["SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why."],
-  problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep."],
+  problemTipLiftChairsStopped: ["SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Still scoring, but its chairs stopped. The mod log says why."],
+  problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or a trail that ends there. Closed, it costs a tenth."],
   // the long-line row's tip: the fact (the same figure the rider rows show), then the one lever that the pace test confirms (PaceSimTests PD-6)
   problemTipLiftLongLine: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity."],
+  // C# HubProblemCode SkiingOff (detail = SKIING_OFF) and LiftOut
+  problemSkiingOffForNow: ["SkiResort.Hub.PROBLEM[SkiingOffForNow]", "Skiing is off. It starts again in a few hours"],
+  problemSkiingOff: ["SkiResort.Hub.PROBLEM[SkiingOff]", "Skiing is off until you load the city again"],
+  problemTrailsOffForNow: ["SkiResort.Hub.PROBLEM[TrailsOffForNow]", "Nobody skis down. This starts again in a few hours"],
+  problemTrailsOff: ["SkiResort.Hub.PROBLEM[TrailsOff]", "Nobody skis down until you load the city again"],
+  problemTipSkiingOff: ["SkiResort.Hub.PROBLEM_TIP[SkiingOff]", "The mod had an error, so all skiers went home."],
+  problemTipTrailsOff: ["SkiResort.Hub.PROBLEM_TIP[TrailsOff]", "The mod had an error, so guests go home from the top of the lifts."],
+  problemTipLiftOut: ["SkiResort.Hub.PROBLEM_TIP[LiftOut]", "The mod had an error at this lift. The other lifts still take guests."],
   problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it."],
-  problemTipTrailLooseEnd: ["SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd]", "Skiers change trails only where the trails meet."],
-  problemTipTrailLooseEndLever: ["SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd.Lever]", "To connect them, click Connect on the trail."],
-  problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each."],
+  problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. They add only a few points each."],
   problemTipRunsRating: ["SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating."],
-  problemTipFreeLodges: ["SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area."],
+  problemTipFreeLodges: ["SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "Out of range of every Welcome Sign, so they add nothing."],
   problemTipSchoolsNotLinked: ["SkiResort.Hub.PROBLEM_TIP[SchoolsNotLinked]", "Out of range of every Welcome Sign, so they teach nobody."],
   problemSkiDaysOutOfTime: ["SkiResort.Hub.PROBLEM[SkiDaysOutOfTime]", "Guests not arriving in time"],
   problemTipSkiDaysOutOfTime: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysOutOfTime]", "Many guests run out of time on the way, so fewer set out."],
@@ -175,7 +187,7 @@ export const HUB_LOC = {
   problemTipSkiDaysCannotReachStuck: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent."],
   problemTipSkiDaysCannotReachNeverLeft: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent."],
   problemTipSkiDaysCannotReachOutOfTime: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent."],
-  problemTipSkiDaysNoGuestsNear: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options."],
+  problemTipSkiDaysNoGuestsNear: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Guests come from homes and hotels within the longest ski-day trip in Options."],
   problemTipMixedLiftTypes: ["SkiResort.Hub.PROBLEM_TIP[MixedLiftTypes]", "A line and its stations must be one lift type. Until then, the lift adds no points."],
   /* C# HubProblemCode LiftTrainLimit (LiftAlignMath.PoseTrain, relative to the mast). Conditions: a half past its 30 deg pitch
      limit (headed DQ / GD: head 20 + half 20), the halves past the 40 deg break, or a rope half past the carrier world-half
@@ -183,6 +195,7 @@ export const HUB_LOC = {
   /* the LiftLowSpan row's {CARRIERS} (pct 1 = cabins: gondola, tram) and its tip's {WHERE} when both ends are stations */
   carriersChairs: ["SkiResort.Hub.CARRIERS[Chairs]", "chairs"],
   carriersCabins: ["SkiResort.Hub.CARRIERS[Cabins]", "cabins"],
+  carriersBars: ["SkiResort.Hub.CARRIERS[Bars]", "empty bars"],
   lowSpanStations: ["SkiResort.Hub.LOW_SPAN[Stations]", "Between the stations"],
   problemTipLiftTrainLimit: ["SkiResort.Hub.PROBLEM_TIP[LiftTrainLimit]", "Wheels tilt 30° beyond the tower's lean (detachables, gondolas 40°, tram saddles 60°) and fold 40° (trams 60°). Past that the rope leaves them."],
   /* C# HubProblemCode LiftBend (over LiftAlignMath.BendWarnDeg, 5 deg). Shown only. The lift is unchanged */
@@ -203,14 +216,15 @@ export const HUB_LOC = {
   pageGuestsTickets: ["SkiResort.Hub.PAGE_NAME[Guests.Tickets]", "Lift tickets"],
   pageGuestsParking: ["SkiResort.Hub.PAGE_NAME[Guests.Parking]", "Car spaces"],
   pageGuestsSeats: ["SkiResort.Hub.PAGE_NAME[Guests.Seats]", "Lodge seats"],
+  pageMoneyPrices: ["SkiResort.Hub.PAGE_NAME[Money.Prices]", "Prices"],
+  pageMoneyPass: ["SkiResort.Hub.PAGE_NAME[Money.Pass]", "Season pass"],
   pageMoneyIncome: ["SkiResort.Hub.PAGE_NAME[Money.Income]", "Income"],
   pageMoneyCosts: ["SkiResort.Hub.PAGE_NAME[Money.Costs]", "Running costs"],
   pageMoneyNet: ["SkiResort.Hub.PAGE_NAME[Money.Net]", "Net"],
-  pageMoneyAlso: ["SkiResort.Hub.PAGE_NAME[Money.Also]", "Other figures"],
   pageHistoryGuests: ["SkiResort.Hub.PAGE_NAME[History.Guests]", "Guests"],
   pageHistoryMoney: ["SkiResort.Hub.PAGE_NAME[History.Money]", "Income and costs"],
   pageHistoryAttraction: ["SkiResort.Hub.PAGE_NAME[History.Attraction]", "Attraction"],
-  pageHistorySeason: ["SkiResort.Hub.PAGE_NAME[History.Season]", "This season"],
+  pageSeasonYear: ["SkiResort.Hub.PAGE_NAME[Season.Year]", "Year"],
   liftTool: ["SkiResort.Hub.LIFT_TOOL", "Lift tool"],
 
   tileAttraction: ["SkiResort.Hub.TILE[Attraction]", "Attraction"],
@@ -250,6 +264,7 @@ export const HUB_LOC = {
   receiptTipRuns: ["SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift."],
   receiptTipLifts: ["SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30."],
   /* the Lifts row's line while only a sightseeing tram scores (hubRules.liftsSightseeing): the row's number next to a Lifts tile at 0 open */
+  receiptTipLiftsTBar: ["SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", "A T-bar adds 3."],   // drawn while C# offers the T-bar
   receiptTipLiftsSightseeing: ["SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Trams count in full for sightseeing, also outside their hours."],
   /* the school's line of the RECEIPT_PARTS tooltip (shown while ResortLive.schoolValue > 0) */
   receiptTipSchool: ["SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>."],
@@ -293,7 +308,7 @@ export const HUB_LOC = {
   receiptResult: ["SkiResort.Hub.RECEIPT[Result]", "Attraction"],
   receiptResultNoLodge: ["SkiResort.Hub.RECEIPT[ResultNoLodge]", "Attraction, no lodge"],
   receiptTipResult: ["SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 300. A lodge's own info panel shows 0: it does not show this score."],
-  /* icon scheme: each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) and the header legend */
+  /* icon scheme: each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) */
   iconGreen: ["SkiResort.Hub.ICON[green]", "green"],
   iconBlue: ["SkiResort.Hub.ICON[blue]", "blue"],
   iconBlack: ["SkiResort.Hub.ICON[black]", "black"],
@@ -306,11 +321,6 @@ export const HUB_LOC = {
   iconLift: ["SkiResort.Hub.ICON[lift]", "lift"],
   iconPower: ["SkiResort.Hub.ICON[power]", "power"],
   iconSnow: ["SkiResort.Hub.ICON[snow]", "snow"],
-  iconLegend: ["SkiResort.Hub.ICON_LEGEND", "Symbols"],
-  iconLegendRatings: ["SkiResort.Hub.ICON_LEGEND[Ratings]", "Trail ratings"],
-  iconLegendStates: ["SkiResort.Hub.ICON_LEGEND[States]", "Trail states"],
-  iconLegendArea: ["SkiResort.Hub.ICON_LEGEND[Area]", "Ski area"],
-  iconLegendCity: ["SkiResort.Hub.ICON_LEGEND[City]", "City services"],
   /* the receipt's missing lines: one line per row, at most 10 words with all its parts (gate T18.5) */
   receiptMissingVariety: ["SkiResort.Hub.RECEIPT_MISSING[Variety]", "Missing:"],
   varietyNeedGreen: ["SkiResort.Hub.RECEIPT_MISSING[Variety.Green]", "<icon:green> trail"],
@@ -332,6 +342,7 @@ export const HUB_LOC = {
   receiptMaxVariety: ["SkiResort.Hub.RECEIPT_TIP_MAX[Variety]", "Variety is at its maximum: +15%."],
   receiptMaxVertical: ["SkiResort.Hub.RECEIPT_TIP_MAX[Vertical]", "The vertical bonus is at its maximum."],
   receiptMaxSchool: ["SkiResort.Hub.RECEIPT_TIP_MAX[School]", "The ski school adds its full 12."],
+  receiptTipParkLift: ["SkiResort.Hub.RECEIPT_TIP[ParkLift]", "A T-bar serves a park here: +4."],
   receiptMaxParks: ["SkiResort.Hub.RECEIPT_TIP_MAX[Parks]", "Terrain parks add their full 24."],
   receiptMaxEfficiency: ["SkiResort.Hub.RECEIPT_TIP_MAX[Efficiency]", "Efficiency is at its maximum."],
   detailShare: ["SkiResort.Hub.DETAIL[Share]", "Share of city tourism"],
@@ -428,6 +439,7 @@ export const HUB_LOC = {
   /* the slider tooltips, one idea per line */
   runPropsSpacingTip: ["SkiResort.Hub.RUN_PROPS_TIP[Spacing]", "Spacing on the trail's edge."],
   runPropsSpacingTipCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[SpacingCatTrack]", "Spacing on the track's edge."],
+  dockGunsWhy: ["SkiResort.Hub.DOCK_GUNS[Why]", "On by itself where the ski area has a pump house."],
   runPropsGunsOff: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOff]", "Off: no made snow, no upkeep."],
   runPropsGunsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsCatTrack]", "Its snow counts but is not drawn."],
   runPropsGunsOffCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOffCatTrack]", "Off: no upkeep, and the snow melts."],
@@ -437,10 +449,10 @@ export const HUB_LOC = {
   runPropsFeeFirst: ["SkiResort.Hub.RUN_PROPS_TIP[FeeFirst]", "First time on: a one-time fee by trail area."],
   runPropsFeePaid: ["SkiResort.Hub.RUN_PROPS_TIP[FeePaid]", "Fee paid: on again costs nothing."],
   // the destination pass and pass sale tooltip lines
-  moneyDestTipFee: ["SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Day fee: a quarter of the season pass price, at most the lift ticket."],
+  moneyDestTipFee: ["SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Day fee: a quarter of the pass price, at most 80% of the lift ticket."],
   moneyDestTipShare: ["SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear."],
   moneyDestTipRaise: ["SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price."],
-  moneyDestTipFull: ["SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket."],
+  moneyDestTipFull: ["SkiResort.Hub.MONEY_DEST_TIP[Full]", "To raise destination fees, raise the lift ticket."],
   /* what sets the pass limit (ResortLive.passLimitBy), with the one thing that raises it */
   moneySaleTipTrails: ["SkiResort.Hub.MONEY_SALE_TIP[Trails]", "The trails set this limit. To raise it, add trails."],
   moneySaleTipLodges: ["SkiResort.Hub.MONEY_SALE_TIP[Lodges]", "The lodges set this limit. To raise it, add lodges."],
@@ -463,6 +475,8 @@ export const HUB_LOC = {
   buyersWordVeryLow: ["SkiResort.Hub.BUYERS_WORD[veryLow]", "most buyers put off"],
   moneyPriceLineOff: ["SkiResort.Hub.MONEY_PRICE_LINE[Off]", "Lift tickets off · no ticket income"],
   moneySaleNone: ["SkiResort.Hub.MONEY_SALE_LINE[None]", "No pass sales yet"],
+  // every lift was kept closed for a full day (hubRules.passesNoLift)
+  moneySaleNoLift: ["SkiResort.Hub.MONEY_SALE_LINE[NoLift]", "None for sale: every lift closed for a full day"],
   moneySaleTicketsOff: ["SkiResort.Hub.MONEY_SALE_LINE[TicketsOff]", "No pass sales while lift tickets are off"],
   moneyRiseNone: ["SkiResort.Hub.MONEY_RISE_LINE[None]", "No price rise"],
   // the month strip legend (MoneyView MonthStrip)
@@ -515,13 +529,16 @@ export const HUB_LOC = {
   liftsTotalCapacityTip: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now. None without power. Tram: time at station stops included."],
   liftRuns: ["SkiResort.Hub.LIFT_RUNS", "Trails it serves"],
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
-  // Power does not lower the bill, so a reduced row whose status is No power is billed reduced only for NoOpenRun.
-  // hubRules.liftCostReason picks this key for it, so the text names that reason.
-  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Lower upkeep: no power"],
-  liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "Upkeep at a quarter while unfinished"],
-  liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "Upkeep at a quarter while a section is missing"],
+  // hubRules.liftCostReason picks the key. A lift without power pays a quarter, or a tenth with no open trail: its line names no share.
+  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Reduced: no power"],
+  liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "A quarter while unfinished"],
+  liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "A quarter while a section is missing"],
   // a complete, powered lift in a ski area with no counted run
-  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth of its upkeep: no open trail"],
+  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth: no open trail"],
+  // the player's Close lift holds it (LiftRow.billedClosed)
+  liftCostReducedClosed: ["SkiResort.Hub.LIFT_COST_REDUCED[Closed]", "A tenth: closed by you"],
+  // closed by the player, outside the lift hours, not yet for a full day (hubRules.liftCostFullClosed)
+  liftCostFullClosed: ["SkiResort.Hub.LIFT_COST_FULL_CLOSED", "Full price until closed for a full day"],
   liftsTotalLength: ["SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length"],
   liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts"],
   liftsRatedCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts"],
@@ -532,12 +549,16 @@ export const HUB_LOC = {
   liftTowerRemoved: ["SkiResort.Hub.LIFT_TOWER_REMOVED", "A tower was removed by another tool."],
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftTramStorm: ["SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms."],
+  liftTBarStorm: ["SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms."],
   liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station."],
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
-  liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city."],
-  liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave."],
+  liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives."],
+  liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "Skiers in line go to another lift in reach, or leave."],
+  liftCloseTipDay: ["SkiResort.Hub.LIFT_CLOSE_TIP[Day]", "A lift closed for a full day also costs less at night, and adds no attraction."],
+  liftCostWhileRunning: ["SkiResort.Hub.LIFT_COST_WHILE[Running]", "Upkeep, running"],
+  liftCostWhileClosed: ["SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed and empty"],
   // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // The picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
@@ -659,6 +680,8 @@ export const HUB_LOC = {
   moneyTicketsTip: ["SkiResort.Hub.MONEY_TICKETS_TIP", "Each paying guest's ticket price, paid on arrival."],
   sectionCosts: ["SkiResort.Hub.SECTION[Costs]", "Running costs"],
   sectionIncome: ["SkiResort.Hub.SECTION[Income]", "Income"],
+  sectionPrices: ["SkiResort.Hub.SECTION[Prices]", "Prices"],
+  sectionPass: ["SkiResort.Hub.SECTION[Pass]", "Season pass"],
   moneyRowRuns: ["SkiResort.Hub.MONEY_ROW[Runs]", "Trails"],
   moneyRowBus: ["SkiResort.Hub.MONEY_ROW[Bus]", "Ski bus"],
   moneyTipBusBooked: ["SkiResort.Hub.MONEY_TIP[BusBooked]", "A coach bill from earlier this month. Ski Bus Depots no longer have one."],
@@ -669,7 +692,6 @@ export const HUB_LOC = {
   moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (advanced Options). Off-season lifts need none, except running trams."],
   moneyNet: ["SkiResort.Hub.MONEY_NET", "Net so far"],
   moneyTipNet: ["SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it."],
-  sectionAlso: ["SkiResort.Hub.SECTION[Also]", "Other figures"],
   moneyNotePanel: ["SkiResort.Hub.MONEY_NOTE[Panel]", "This month so far. Income, lifts and trails: as booked. Buildings and wages: today's rate × the share of the month gone."],
   moneyNoteRwh: ["SkiResort.Hub.MONEY_NOTE[Rwh]", "Detected: Realistic Workplaces. The real bill can differ."],
   moneyNoteDistrict: ["SkiResort.Hub.MONEY_NOTE[District]", "Guests who paid the entry fee of a park district skip the lift ticket."],
@@ -679,14 +701,13 @@ export const HUB_LOC = {
   moneyRowPassesMonth: ["SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes"],
   moneyTipLodgeSpend: ["SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What ski guests spend at the lodges. Per guest: advanced Options."],
   // rows drawn while passes are on or used (hubRules.passesShown)
-  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free. About one in five plans a ski day, more on fresh snow."],
+  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free. About three in ten plan a ski day, more on fresh snow."],
   moneyTipPassHolders: ["SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass its day fee."],
   guestsRowPassHolders: ["SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass"],
   guestsTipPassHolders: ["SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass."],
   // lessons, the pre-season sale, the city-income estimate (shown under Tourism Overhaul too)
   moneyTipLessons: ["SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share: advanced Options."],
   moneyTipPassesPre: ["SkiResort.Hub.MONEY_TIP[PassesPre]", "Passes bought at home, not on a ski day. Counts in the net of the sale month."],
-  moneyRowCityIncome: ["SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending drawn"],
   guestsRowLessons: ["SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons"],
   guestsRowPriceTurned: ["SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price"],
   guestsTipPriceTurned: ["SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups on an outing who left at the ticket price, paying nothing. To keep them, lower the ticket or build better lodges."],
@@ -704,6 +725,7 @@ export const HUB_LOC = {
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
+  buildShortTBar: ["SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Keeps running in storms. Adds to a terrain park it serves."],
   buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
@@ -726,6 +748,7 @@ export const HUB_LOC = {
   /* the Buildings view and its tile */
   tileBuildings: ["SkiResort.Hub.TILE[Buildings]", "Buildings"],
   tileTipBuildings: ["SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of all buildings in this ski area, merged ones too."],
+  tileTipOffSeason: ["SkiResort.Hub.TILE_TIP[OffSeason]", "The number in this ski area. The area is closed for the season."],
   buildingsEmpty: ["SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet."],
   buildingsRowSeats: ["SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats"],
   buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closes it in the off-season."],
@@ -739,6 +762,9 @@ export const HUB_LOC = {
   opsGuestLoss: ["SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming"],
   opsSnowNow: ["SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now"],
   opsNoGuns: ["SkiResort.Hub.OPERATIONS[NoGuns]", "Snowmaking is off on every trail."],
+  opsNoGunsOne: ["SkiResort.Hub.OPERATIONS[NoGunsOne]", "Snowmaking is off on 1 trail."],
+  opsAddGunsFree: ["SkiResort.Hub.OPERATIONS[AddGunsFree]", "Add snow guns"],
+  opsAddGunsAgain: ["SkiResort.Hub.OPERATIONS[AddGunsAgain]", "Click again to add them"],
   opsNeeded: ["SkiResort.Hub.OPERATIONS[Needed]", "Needed from"],
   opsAreaTip: ["SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together."],
   opsAreaPumpTip: ["SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together."],
@@ -790,16 +816,78 @@ export const HUB_LOC = {
   historyStaff: ["SkiResort.Hub.HISTORY[Staff]", "Buildings and wages"],
   historyNet: ["SkiResort.Hub.HISTORY[Net]", "Net"],
   /* the revenue chart's Net row tooltip, its first line (the income, costs and net rows follow it) */
-  historyNetTip: ["SkiResort.Hub.HISTORY[NetTip]", "Income minus costs this season so far. The percent is the net as a share of income."],
+  historyNetTip: ["SkiResort.Hub.HISTORY[NetTip]", "Income minus costs of the season. The percent is the net as a share of income."],
   historyIncome: ["SkiResort.Hub.HISTORY[Income]", "Income"],
   historyCosts: ["SkiResort.Hub.HISTORY[Costs]", "Costs"],
-  // the History view's "This season so far" block, lines without a placeholder
-  historySeasonHead: ["SkiResort.Hub.HISTORY_SEASON[Head]", "This season so far"],
+  // the season page's totals (SeasonView), lines without a placeholder
   historySeasonTip: ["SkiResort.Hub.HISTORY_SEASON[Tip]", "Season totals so far, this month included."],
   historySeasonNoCompare: ["SkiResort.Hub.HISTORY_SEASON[NoCompare]", "No change yet: last season has no data for the same months, or this season has no whole month."],
   historyBestMonth: ["SkiResort.Hub.HISTORY_SEASON[BestMonth]", "Best month"],
   historyAvgTicket: ["SkiResort.Hub.HISTORY_SEASON[AvgTicket]", "Average ticket"],
-  // the revenue chart under "This season so far"
+  // the season page and the row that opens it
+  seasonLinkTip: ["SkiResort.Hub.SEASON_PAGE[LinkTip]", "The season month by month, its totals, and what to improve."],
+  seasonTotals: ["SkiResort.Hub.SEASON_PAGE[Totals]", "Season totals"],
+  seasonSkiing: ["SkiResort.Hub.SEASON_PAGE[Skiing]", "Skiing"],
+  seasonTrips: ["SkiResort.Hub.SEASON_PAGE[Trips]", "Ski months"],
+  seasonTripsTip: ["SkiResort.Hub.SEASON_PAGE[TripsTip]", "The first and the last month with a ski-day trip."],
+  seasonLiftHours: ["SkiResort.Hub.SEASON_PAGE[LiftHours]", "Lifts open"],
+  seasonLiftHoursTip: ["SkiResort.Hub.SEASON_PAGE[LiftHoursTip]", "The share of the season's lift hours in which the lifts could operate. Lifts you closed do not count."],
+  seasonHoursNoTrail: ["SkiResort.Hub.SEASON_PAGE[HoursNoTrail]", "No open trail"],
+  seasonHoursStorm: ["SkiResort.Hub.SEASON_PAGE[HoursStorm]", "Storm hold"],
+  seasonHoursOff: ["SkiResort.Hub.SEASON_PAGE[HoursOff]", "No power or no finished lift"],
+  seasonFindings: ["SkiResort.Hub.SEASON_PAGE[Findings]", "What to improve"],
+  seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "What cost money or stood still."],
+  seasonFindGuns: ["SkiResort.Hub.SEASON_PAGE[FindGuns]", "To keep it open, add snow guns to one of its trails."],
+  seasonFindPower: ["SkiResort.Hub.SEASON_PAGE[FindPower]", "To open it, connect its power."],
+  seasonFindBus: ["SkiResort.Hub.SEASON_PAGE[FindBus]", "To bring guests, add a bus line."],
+  // The Overview (OverviewPage.tsx) and its list Worth a look (WorthALook.tsx). LOOK = what a row costs, in one short sentence
+  tileOverview: ["SkiResort.Hub.TILE[Overview]", "Overview"],
+  ovLook: ["SkiResort.Hub.OVERVIEW[Look]", "Worth a look"],
+  ovHide: ["SkiResort.Hub.OVERVIEW[Hide]", "Hide until the next ski season"],
+  ovBring: ["SkiResort.Hub.OVERVIEW[Bring]", "Bring back"],
+  ovToOpen: ["SkiResort.Hub.OVERVIEW[ToOpen]", "To open"],
+  ovPassSale: ["SkiResort.Hub.OVERVIEW[PassSale]", "Season pass sale"],
+  ovSkiMonths: ["SkiResort.Hub.OVERVIEW[SkiMonths]", "Ski months"],
+  ovOnSale: ["SkiResort.Hub.OVERVIEW[OnSale]", "Season pass on sale"],
+  ovFirstMonth: ["SkiResort.Hub.OVERVIEW[FirstMonth]", "First month"],
+  ovUnitScore: ["SkiResort.Hub.OVERVIEW_UNIT[Attraction]", "attraction"],
+  ovUnitMonth: ["SkiResort.Hub.OVERVIEW_UNIT[Month]", "a month"],
+  ovUnitSeason: ["SkiResort.Hub.OVERVIEW_UNIT[Season]", "last season"],
+  ovUnitGuests: ["SkiResort.Hub.OVERVIEW_UNIT[Guests]", "guests"],
+  ovHow: ["SkiResort.Hub.OVERVIEW[How]", "How it adds up"],
+  ovGuestPage: ["SkiResort.Hub.OVERVIEW[GuestPage]", "All about the guests"],
+  ovMoneyPage: ["SkiResort.Hub.OVERVIEW[MoneyPage]", "All income and costs"],
+  ovPrices: ["SkiResort.Hub.OVERVIEW[Prices]", "Prices"],
+  ovSummer: ["SkiResort.Hub.OVERVIEW[Summer]", "Closed lifts cost a tenth of their upkeep"],
+  ovWhyNoLodge: ["SkiResort.Hub.OVERVIEW_WHY[NoLodge]", "Without a lodge it is 0"],
+  ovWhyClosed: ["SkiResort.Hub.OVERVIEW_WHY[Closed]", "Closed trails do not count"],
+  ovWhyAll: ["SkiResort.Hub.OVERVIEW_WHY[All]", "All trails count"],
+  ovStepSign: ["SkiResort.Hub.OVERVIEW_STEP[Sign]", "Welcome Sign"],
+  ovStepLift: ["SkiResort.Hub.OVERVIEW_STEP[Lift]", "A lift with power"],
+  ovStepTrail: ["SkiResort.Hub.OVERVIEW_STEP[Trail]", "A trail from the top of the lift"],
+  lookPoints: ["SkiResort.Hub.LOOK[Points]", "Until then it carries nobody and adds no points."],
+  lookStops: ["SkiResort.Hub.LOOK[Stops]", "It stands still and still costs money."],
+  lookChairs: ["SkiResort.Hub.LOOK[Chairs]", "It still scores but carries nobody."],
+  lookRiders: ["SkiResort.Hub.LOOK[Riders]", "It costs its full upkeep and carries nobody."],
+  lookLine: ["SkiResort.Hub.LOOK[Line]", "The wait is longer than 15 minutes."],
+  lookSkiingOff: ["SkiResort.Hub.LOOK[SkiingOff]", "Guests visit only the lodges."],
+  lookTrailsOff: ["SkiResort.Hub.LOOK[TrailsOff]", "Guests only ride up and then go home."],
+  lookEfficiency: ["SkiResort.Hub.LOOK[Efficiency]", "It lowers the attraction of the whole ski area."],
+  lookNoLodge: ["SkiResort.Hub.LOOK[NoLodge]", "Without a lodge the attraction is 0."],
+  lookSummit: ["SkiResort.Hub.LOOK[Summit]", "They score less until a lift or a trail reaches them."],
+  lookFewPoints: ["SkiResort.Hub.LOOK[FewPoints]", "They add only a few points each."],
+  lookFlat: ["SkiResort.Hub.LOOK[Flat]", "They add no points."],
+  lookSchool: ["SkiResort.Hub.LOOK[School]", "The school adds nothing to the attraction."],
+  lookFar: ["SkiResort.Hub.LOOK[Far]", "They live too far away for a ski day."],
+  lookLate: ["SkiResort.Hub.LOOK[Late]", "Fewer guests set out."],
+  lookParking: ["SkiResort.Hub.LOOK[Parking]", "Tourists who drive cannot come."],
+  lookReach: ["SkiResort.Hub.LOOK[Reach]", "Ski-day guests do not go there."],
+  lookNoRoad: ["SkiResort.Hub.LOOK[NoRoad]", "Staff and guests need a way to it."],
+  lookSignRoad: ["SkiResort.Hub.LOOK[SignRoad]", "Staff who drive to work cannot come."],
+  lookDepotRoad: ["SkiResort.Hub.LOOK[DepotRoad]", "Its buses cannot leave."],
+  lookDepotLine: ["SkiResort.Hub.LOOK[DepotLine]", "It costs upkeep and brings no guests."],
+  lookDanger: ["SkiResort.Hub.LOOK[Danger]", "Trails without a ski patrol nearby close."],
+  // the revenue chart on the season page
   historyRevenueHead: ["SkiResort.Hub.HISTORY_SEASON[RevenueHead]", "Income and costs"],
   historyPassShareTip: ["SkiResort.Hub.HISTORY_SEASON[PassShareTip]", "Season pass money as a share of lift income: lift tickets plus season passes. Lodge spend and lessons are not lift income."],
   historyLastSeason: ["SkiResort.Hub.HISTORY[LastSeason]", "Last season"],
@@ -954,6 +1042,17 @@ export const HUB_LOC = {
   dockCreateHighway: ["SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway"],
   /* a drawn trail partly on a map tile the city does not own (C# CityLand REFUSE_LAND) */
   dockCreateLand: ["SkiResort.Hub.DOCK[CreateLand]", "Leaves the city limits"],
+  /* the small card while a tool runs (ToolCard.tsx) */
+  cardFull: ["SkiResort.Hub.TOOL_CARD[Full]", "Full panel"],
+  cardSmall: ["SkiResort.Hub.TOOL_CARD[Small]", "Small panel"],
+  whyLong: ["SkiResort.Hub.TOOL_WHY[Long]", "The trail is too long"],
+  whyShape: ["SkiResort.Hub.TOOL_WHY[Shape]", "This stroke gives no trail"],
+  whyNoSign: ["SkiResort.Hub.TOOL_WHY[NoSign]", "No Welcome Sign is near enough"],
+  whyLow: ["SkiResort.Hub.TOOL_WHY[Low]", "A part hangs too low"],
+  whySteep: ["SkiResort.Hub.TOOL_WHY[Steep]", "A part is too steep for this lift"],
+  whyHigh: ["SkiResort.Hub.TOOL_WHY[High]", "A part runs too high"],
+  whyBand: ["SkiResort.Hub.TOOL_WHY[Band]", "A part is too low or high for the bars"],
+  whyTower: ["SkiResort.Hub.TOOL_WHY[Tower]", "One tower is past its limits, the lift still runs"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */
   buildLead: ["SkiResort.Hub.BUILD_LEAD", "Build"],
@@ -974,6 +1073,7 @@ export const HUB_LOC = {
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailJoinEnd: ["SkiResort.Hub.TRAIL_JOIN_END", "Connect"],
+  trailJoinEndWhy: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[Why]", "Skiers change trails only where the trails meet."],
   trailJoinEndTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free."],
   trailJoinRefused: ["SkiResort.Hub.TRAIL_JOIN_REFUSED", "The trail was not connected."],
   trailJoinPartly: ["SkiResort.Hub.TRAIL_JOIN_REFUSED[Partly]", "One end of the trail was connected, the other was not."],
@@ -1025,7 +1125,6 @@ export const HUB_LOC = {
   parkFeatureBoxWide: ["SkiResort.Hub.PARK_FEATURE[BOX_WIDE]", "Wide box"],
   parkFeaturePipe: ["SkiResort.Hub.PARK_FEATURE[PIPE]", "Halfpipe"],
   mapOpen: ["SkiResort.Hub.TRAIL_MAP", "Trail map"],
-  mapOpenTip: ["SkiResort.Hub.TRAIL_MAP_TIP", "A name flies the camera there."],
   mapLegendLift: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Lift]", "Lift"],
   // the place pictograms' words (the legend), in Pictos id order
   mapPlaceTickets: ["SkiResort.Hub.TRAIL_MAP_PLACE[Tickets]", "Tickets"],
@@ -1225,6 +1324,14 @@ export const HUB_LOC = {
   staffCardOwn: ["SkiResort.Hub.STAFF_CARD[Own]", "Jobs for the lodge"],
   staffCardArea: ["SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area"],
   staffCardNote: ["SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge."],
+  /* the skier card beside a selected citizen on a ski day (SKIER_DOING_TEXT and SKIER_TICKET_TEXT hold its state and ticket words) */
+  skierCardTitle: ["SkiResort.Hub.SKIER_CARD[Title]", "Skier"],
+  skierCardRides: ["SkiResort.Hub.SKIER_CARD[Rides]", "Today"],
+  skierCardRidesLoad: ["SkiResort.Hub.SKIER_CARD[RidesLoad]", "Since loading"],
+  skierCardRidesOnlyOne: ["SkiResort.Hub.SKIER_CARD_FMT[RidesOnlyOne]", "1 ride"],
+  skierCardTicket: ["SkiResort.Hub.SKIER_CARD[Ticket]", "Ticket"],
+  skierCardLesson: ["SkiResort.Hub.SKIER_CARD[Lesson]", "Ski lesson"],
+  skierCardFavorite: ["SkiResort.Hub.SKIER_CARD[Favorite]", "Favorite trail"],
   /* the legend of the avalanche areas beside the game's Disaster Control panel (the option's words) */
   avaLegendTitle: ["SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger"],
   avaLegendAreas: ["SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track. It can destroy buildings of every kind, and people can die. Ski areas are not shown."],
@@ -1280,11 +1387,10 @@ export const HUB_FMT = {
   problemGroupLiftUnfinished: ["SkiResort.Hub.PROBLEM_GROUP[LiftUnfinished]", "Unfinished: {NAMES}"],
   problemGroupLiftNoPower: ["SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}"],
   problemGroupLiftSectionMissing: ["SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}"],
-  problemGroupTrailLooseEnd: ["SkiResort.Hub.PROBLEM_GROUP[TrailLooseEnd]", "{N} trail ends stop short of another trail"],
-  problemGroupTrailLooseEndMore: ["SkiResort.Hub.PROBLEM_GROUP[TrailLooseEndMore]", "{N} more trail ends"],
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
   // the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
   tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],
+  tileTipOpen: ["SkiResort.Hub.TILE_TIP_OPEN", "Open now: {N}"],
   /* the Trails tile while the area takes no skier (hubRules.areaShut): the trails with snow to open */
   tileTipReady: ["SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}"],
   /* The Lifts tile's count of complete lifts that carry nobody now (closed, no power, chairs stopped) */
@@ -1344,8 +1450,7 @@ export const HUB_FMT = {
   problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders"],
   /* C# HubProblemCode LiftLongLine: {N} = detail, the people in line */
   problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line"],
-  problemTrailLooseEndTop: ["SkiResort.Hub.PROBLEM[TrailLooseEndTop]", "{NAME}: top ends short of {HOST}"],
-  problemTrailLooseEndBottom: ["SkiResort.Hub.PROBLEM[TrailLooseEndBottom]", "{NAME}: bottom ends short of {HOST}"],
+  problemLiftOut: ["SkiResort.Hub.PROBLEM[LiftOut]", "{NAME}: no guests until you load the city again"],
   joinWhyTooSteep: ["SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback."],
   trailJoinEndTop: ["SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}."],
   trailJoinEndBottom: ["SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Bottom ends short of {NAME}."],
@@ -1354,7 +1459,7 @@ export const HUB_FMT = {
   problemLiftBend: ["SkiResort.Hub.PROBLEM[LiftBend]", "{NAME}: rope turns {DEG} at tower {N}"],
   /* {N} = the number of the tower whose rope goes furthest past what its sheave train follows (count) */
   problemLiftTrainLimit: ["SkiResort.Hub.PROBLEM[LiftTrainLimit]", "{NAME}: tower {N}'s wheels cannot follow the rope"],
-  /* {CARRIERS} = CARRIERS[Chairs] or [Cabins], {M} = their height above the ground in tenths shown with one decimal (detail / 10). The
+  /* {CARRIERS} = CARRIERS[Chairs], [Cabins] or [Bars], {M} = their height above the ground in tenths shown with one decimal (detail / 10). The
      tip names the span (a 1080 band row fits about 49 characters) */
   problemLiftLowSpan: ["SkiResort.Hub.PROBLEM[LiftLowSpan]", "{NAME}: {CARRIERS} pass {M} above the ground"],
   /* the same at or below the ground (detail 0) */
@@ -1362,6 +1467,8 @@ export const HUB_FMT = {
   /* C# HubProblemCode LiftLowSpan (LiftClearanceSystem: the planner's floor, LiftTowerPlanConstants FloorM). Shown only. The lift is
      unchanged. {WHERE} = LOW_SPAN[Towers], [Station] or [Stations] */
   problemTipLiftLowSpan: ["SkiResort.Hub.PROBLEM_TIP[LiftLowSpan]", "{WHERE}. To raise it, redraw that section: the lift tool keeps chairs and cabins {CHAIR} clear, tram cabins {TRAM}."],
+  /* the same on a T-bar */
+  problemTipLiftLowSpanTBar: ["SkiResort.Hub.PROBLEM_TIP[LiftLowSpanTBar]", "{WHERE}. To raise it, redraw that section: the lift tool keeps the empty bars off the snow."],
   /* {A}, {B} = the tower numbers at the span's ends (count, more) */
   lowSpanTowers: ["SkiResort.Hub.LOW_SPAN[Towers]", "Between towers {A} and {B}"],
   /* {N} = the span's one tower (count or more: the other end is a station) */
@@ -1434,6 +1541,7 @@ export const HUB_FMT = {
   runsMissingNoLift: ["SkiResort.Hub.RECEIPT_MISSING[Runs.NoLift]", "{N} no <icon:lift>"],
   liftsMissingNoPower: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.NoPower]", "{N} without <icon:power>"],
   liftsMissingUnfinished: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.Unfinished]", "{N} unfinished"],
+  liftsClosedForDay: ["SkiResort.Hub.RECEIPT_TIP[LiftsClosed]", "{N} you kept closed: no points."],
   liftsMissingSeason: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.Season]", "{N} off-season"],
   receiptMissingVertical: ["SkiResort.Hub.RECEIPT_MISSING[Vertical]", "To the full bonus: {M}"],
   receiptMissingLodges: ["SkiResort.Hub.RECEIPT_MISSING[LodgeBase]", "Other lodges: {E} of 24"],
@@ -1519,6 +1627,10 @@ export const HUB_FMT = {
   /* {NAME} = CityStats.tripPlanner, the known mod's name (hubRules.tripPlannerNote "known" / "knownOff") */
   tripPlannerNote: ["SkiResort.Hub.TRIP_PLANNER_NOTE[Known]", "Detected: {NAME}. It replaces the game's trip planner, so trip times can differ."],
   tripPlannerNoteOff: ["SkiResort.Hub.TRIP_PLANNER_NOTE[KnownOff]", "Ski days off: {NAME} replaced the game's leisure systems."],
+  /* the values in the headings of the Prices and Season pass folds */
+  foldTicket: ["SkiResort.Hub.FOLD_VALUE[Ticket]", "Ticket {PRICE}"],
+  foldPasses: ["SkiResort.Hub.FOLD_VALUE[Passes]", "{N} sold"],
+  foldPassesOf: ["SkiResort.Hub.FOLD_VALUE[PassesOf]", "{N} of {MAX} sold"],
   moneyTicketsLast: ["SkiResort.Hub.MONEY_TICKETS[Last]", "Lift tickets, {MONTH}: {N} paid"],
   moneyColMonth: ["SkiResort.Hub.MONEY_COL_MONTH", "{MONTH} so far"],
   moneyTipPassesMonth: ["SkiResort.Hub.MONEY_TIP[PassesMonth]", "Season passes sold this month and the day fees of destination passes."],
@@ -1544,11 +1656,15 @@ export const HUB_FMT = {
   moneyLessonTipExample: ["SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}."],
   /* the slider's line ({PRICE} = the early price, the slider's) and, while the sale months are not known, the same with the Demand word */
   moneyPassLine: ["SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}"],
-  /* the same while the price is automatic: {N} = PASS_AUTO_TICKETS, {TICKET} = the area's ticket. [AutoPart] when only a part of it counts (hubRules.autoTicket): the
-   tooltip then says why, {MAX} = PASS_AUTO_MAX */
-  moneyPassLineAuto: ["SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic: {N} day tickets of {TICKET}"],
-  moneyPassLineAutoPart: ["SkiResort.Hub.MONEY_PASS_LINE[AutoPart]", "Season pass {PRICE} · automatic: {N} day tickets"],
-  moneyPassTipAutoPart: ["SkiResort.Hub.MONEY_PASS_TIP[AutoPart]", "This price counts the ticket up to the best one here and the season's length. At most {MAX}."],
+  /* the same while the price is automatic: the tooltip says how: {N} = PASS_AUTO_TICKETS, {TICKET} = the area's ticket. [AutoPart] when only a part of it counts (hubRules.autoTicket): the
+   tooltip then says why, {MAX} = PASS_AUTO_MAX. The [Next] forms: this season's plan is locked and its sale is over, so the slider sets the next one. [Now]: it is locked
+   and on sale: {PRICE} = the price in force, and moneyPassNext names the slider */
+  moneyPassLineAuto: ["SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic"],
+  moneyPassLineNow: ["SkiResort.Hub.MONEY_PASS_LINE[Now]", "Season pass {PRICE} · this season"],
+  moneyPassLineNext: ["SkiResort.Hub.MONEY_PASS_LINE[Next]", "Next season's pass, early price {PRICE}"],
+  moneyPassLineAutoNext: ["SkiResort.Hub.MONEY_PASS_LINE[AutoNext]", "Next season's pass {PRICE} · automatic"],
+  moneyPassTipAutoWhole: ["SkiResort.Hub.MONEY_PASS_TIP[AutoWhole]", "The automatic price is {N} day tickets of {TICKET}."],
+  moneyPassTipAutoPart: ["SkiResort.Hub.MONEY_PASS_TIP[AutoPart]", "The automatic price is {N} day tickets. It counts the ticket up to the best one here and the season's length. At most {MAX}."],
   /* the Net's pass row with its count: {N} = ResortLive.passesSoldMonth (Integer). The plain row above while the count is unknown. */
   moneyRowPassesSold: ["SkiResort.Hub.MONEY_ROW[PassesSold]", "Passes sold · {N}"],
   /* {PCT} = SALE_STEP_PCT (Percentage), {MONTH} = the last month at the early price, {PRICE2} = the stepped price (Money) */
@@ -1559,12 +1675,11 @@ export const HUB_FMT = {
   /* {FEE} = hubRules.destFee (Money), {PCT} = hubRules.destSharePct (Percentage), {PRICE} / {PRICE2} = the opening /
    stepped pass price (Money), {MONTH} / {MONTH2} = month names (hubRules.saleWindow) */
   moneyDestLine: ["SkiResort.Hub.MONEY_DEST_LINE", "Destination pass {FEE} a day · {PCT} of tourists"],
-  /* the line under the pass slider: the price a household pays now and the word that judges it. {PRICE} = the early price,
-   {PRICE2} = the stepped price, {PCT} = hubRules.stepRisePct (Percentage), {WORD} = the demand word of the price paid now */
+  /* the line under the pass slider: the price a household pays now ({PRICE}), the last month it holds and the word that judges it. [Fixed]
+   once this season's plan is locked (a pass is sold): the slider then sets the next season's price */
   moneySaleOpening: ["SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}"],
-  moneySaleStepped: ["SkiResort.Hub.MONEY_SALE_LINE[Stepped]", "Current {PRICE2} (+{PCT}) through {MONTH2} · {WORD}"],
-  moneySaleSteppedFlat: ["SkiResort.Hub.MONEY_SALE_LINE[SteppedFlat]", "Current {PRICE2} through {MONTH2} · {WORD}"],
-  moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}"],
+  moneySaleFixed: ["SkiResort.Hub.MONEY_SALE_LINE[Fixed]", "Fixed this season: {PRICE} through {MONTH} · {WORD}"],
+  moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Next pass sale: {MONTH} to {MONTH2} · {WORD}"],
   /* {FULL} = hubRules.guestPriceFull or the pass price of the smallest budget (Money), {PRICE} = the slider price (Money),
    {PCT} = hubRules.fewerPct (Percentage, a multiple of 5), {N} = the times the ticket where the demand of the largest budget reaches 0 (Integer) */
   moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests on a tight budget stay away first."],
@@ -1580,10 +1695,10 @@ export const HUB_FMT = {
   moneyRiseLine: ["SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}"],
   moneyPassNext: ["SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}"],
   /* {N} = the passes in force, {MAX} = the most the area sells this season (ResortLive.passLimit). {N} can be above it: passes sold before stay good */
-  moneySaleOutTrails: ["SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} passes · trails and price allow {MAX}"],
-  moneySaleOutLodges: ["SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} passes · lodges and price allow {MAX}"],
-  moneySaleOutLifts: ["SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} passes · lifts and price allow {MAX}"],
-  moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. Sold so far: {N}. The sale stops at {MAX}."],
+  moneySaleOutTrails: ["SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} valid passes · trails and price allow {MAX}"],
+  moneySaleOutLodges: ["SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} valid passes · lodges and price allow {MAX}"],
+  moneySaleOutLifts: ["SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} valid passes · lifts and price allow {MAX}"],
+  moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household and ends when it leaves the city. Valid now: {N}. The sale stops at {MAX}."],
   moneyPassTipSeasonWorth: ["SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "A pass for this ski season is worth {PCT} of one for the map's own."],
   moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season, so fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
@@ -1594,14 +1709,13 @@ export const HUB_FMT = {
   moneyRowLights: ["SkiResort.Hub.MONEY_ROW[Lights]", "Lights · {HA} with snow"],
   moneyRowCatTracks: ["SkiResort.Hub.MONEY_ROW[CatTracks]", "Cat tracks · {HA} with guns on"],
   moneyRowLifts: ["SkiResort.Hub.MONEY_ROW[Lifts]", "Lifts · {N} · {LEN}"],
-  // an unpowered lift still pays in full. The two remaining reductions are unfinished and no open run
-  // (SkiMoneyRules.LiftUpkeepBillingOf)
-  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
+  // the reductions of SkiMoneyRules.LiftChargeBillingOf
+  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift. A quarter: unfinished, no power. A tenth: no open trail, closed by you. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   /*
    * MONEY_TIP[Lifts] when two or more lift types are offered (each has its own rates, and one MONEY_TIP_LIFT_RATE line per type
    * follows)
    */
-  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
+  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km. A quarter: unfinished, no power. A tenth: no open trail, closed by you. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   moneyTipLiftRate: ["SkiResort.Hub.MONEY_TIP_LIFT_RATE", "{TYPE}: {BASE} per month + {PERKM} per km"],
   moneyTipBuildings: ["SkiResort.Hub.MONEY_TIP[Buildings]", "Upkeep {UPKEEP} · wages {WAGES} for {FILLED} of {JOBS} staff, at the Parks & Recreation budget."],
   buildLineRun: ["SkiResort.Hub.BUILD_LINE_RUN", "{NAME} · {FEE} + {PERHA} / ha"],
@@ -1629,15 +1743,56 @@ export const HUB_FMT = {
   /* {SEASON} = last season, "2025/26" (or "2025" where the season starts in January) */
   historySeasonVs: ["SkiResort.Hub.HISTORY_SEASON[Vs]", "vs {SEASON}"],
   /* {FROM} / {TO} = month names */
-  historySeasonCompared: ["SkiResort.Hub.HISTORY_SEASON[Compared]", "The change compares the whole months so far, {FROM} to {TO}, with the same months of last season."],
+  historySeasonCompared: ["SkiResort.Hub.HISTORY_SEASON[Compared]", "The change compares {FROM} to {TO} with the same months of last season."],
+  /* {A} / {B} = month names, {N} Integer */
+  seasonMonthsTwo: ["SkiResort.Hub.SEASON_PAGE[MonthsTwo]", "{A} and {B}"],
+  seasonMonthsRun: ["SkiResort.Hub.SEASON_PAGE[MonthsRun]", "{A} to {B}"],
+  seasonMonthsCount: ["SkiResort.Hub.SEASON_PAGE[MonthsCount]", "{N} months"],
+  /* {MONTHS} = one of the three above or a month name, {COST} / {MONEY} Money, {LIFT} = the lift's name */
+  seasonFindNone: ["SkiResort.Hub.SEASON_PAGE[FindNone]", "{MONTHS}: no guests"],
+  seasonFindFew: ["SkiResort.Hub.SEASON_PAGE[FindFew]", "{MONTHS}: {N} guests"],
+  seasonFindEnd: ["SkiResort.Hub.SEASON_PAGE[FindEnd]", "To save about {MONEY}, end the season in {MONTH}."],
+  seasonFindOpen: ["SkiResort.Hub.SEASON_PAGE[FindOpen]", "To save about {MONEY}, open the season in {MONTH}."],
+  seasonFindLift: ["SkiResort.Hub.SEASON_PAGE[FindLift]", "{LIFT}: no open trail in {MONTHS}"],
+  seasonFindNoPower: ["SkiResort.Hub.SEASON_PAGE[FindNoPower]", "{LIFT}: no power in {MONTHS}"],
+  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Bus depot: no line to a lodge in {MONTHS}"],
+  /* the Overview. {NAME} = a cost row's label */
+  ovMore: ["SkiResort.Hub.OVERVIEW_FMT[More]", "More to look at: {N}"],
+  ovHidden: ["SkiResort.Hub.OVERVIEW_FMT[Hidden]", "{N} hidden"],
+  ovNoTrail: ["SkiResort.Hub.OVERVIEW_FMT[NoTrail]", "No open trail · {TEMP} at the top"],
+  ovTemp: ["SkiResort.Hub.OVERVIEW_FMT[Temp]", "{TEMP} at the top"],
+  ovTempRide: ["SkiResort.Hub.OVERVIEW_FMT[TempRide]", "{TEMP} at the top · last ride at {TIME}"],
+  ovRide: ["SkiResort.Hub.OVERVIEW_FMT[Ride]", "Last ride at {TIME}"],
+  ovPriceLeft: ["SkiResort.Hub.OVERVIEW_FMT[PriceLeft]", "{N} left because of the ticket price"],
+  ovGuestsLoss: ["SkiResort.Hub.OVERVIEW_FMT[GuestsLoss]", "{PCT} fewer because of missed grooming"],
+  ovGuestsSplit: ["SkiResort.Hub.OVERVIEW_FMT[GuestsSplit]", "{TOURISTS} tourists · {RESIDENTS} residents"],
+  ovLargest: ["SkiResort.Hub.OVERVIEW_FMT[Largest]", "Largest cost: {NAME}, {MONEY}"],
+  ovWhyEfficiency: ["SkiResort.Hub.OVERVIEW_FMT[Efficiency]", "Efficiency {PCT}. At 100%: {N}"],
+  ovWhyTrails: ["SkiResort.Hub.OVERVIEW_FMT[Trails]", "{OPEN} of {TOTAL} trails count"],
+  toolSteepest: ["SkiResort.Hub.TOOL_CARD[Steepest]", "Steepest {SLOPE}"],
+  /* {N} = the drawn trails that wait for Create (2 or more) */
+  toolCostTrails: ["SkiResort.Hub.TOOL_CARD[CostTrails]", "Cost, {N} trails"],
+  toolCostTracks: ["SkiResort.Hub.TOOL_CARD[CostTracks]", "Cost, {N} cat tracks"],
+  toolSteepestAbout: ["SkiResort.Hub.TOOL_CARD[SteepestAbout]", "Steepest about {SLOPE}"],
+  ovThrough: ["SkiResort.Hub.OVERVIEW_FMT[Through]", "through {MONTH}"],
+  ovPassNext: ["SkiResort.Hub.OVERVIEW_FMT[PassNext]", "{MONEY} after {MONTH}"],
+  ovFirstCost: ["SkiResort.Hub.OVERVIEW_FMT[FirstCost]", "About {MONEY} to a first ski day"],
+  ovStepsDone: ["SkiResort.Hub.OVERVIEW_FMT[StepsDone]", "{N} of {TOTAL} done"],
+  ovStepLiftWhat: ["SkiResort.Hub.OVERVIEW_FMT[StepLift]", "{TYPE}, {LEN}, two stations"],
+  ovStepTrailWhat: ["SkiResort.Hub.OVERVIEW_FMT[StepTrail]", "Groomed, {AREA}"],
+  ovStepLodge: ["SkiResort.Hub.OVERVIEW_FMT[StepLodge]", "A lodge within {DIST} of the trails"],
+  lookGrooming: ["SkiResort.Hub.LOOK_FMT[Grooming]", "Trails missed tonight: {N}"],
+  lookDangerWord: ["SkiResort.Hub.LOOK_FMT[Danger]", "Avalanche danger: {WORD}"],
+  lookOtherArea: ["SkiResort.Hub.LOOK_FMT[OtherArea]", "In {AREA}"],
+  lookUnserved: ["SkiResort.Hub.LOOK_FMT[Unserved]", "They score {PCT} until a lift reaches them."],
   /* {N} = the figure, Integer or Money */
   historySeasonBefore: ["SkiResort.Hub.HISTORY_SEASON[Before]", "Last season over the same months: {N}"],
   /* {MONTH} = month name, {N} = its guests (Integer) */
   historyBestValue: ["SkiResort.Hub.HISTORY_SEASON[BestValue]", "{MONTH} · {N}"],
   /* {N} Integer, {NET} signed Money */
-  historyBestTip: ["SkiResort.Hub.HISTORY_SEASON[BestTip]", "{MONTH} {YEAR} had the most guests of this season: {N}. Its net: {NET}."],
+  historyBestTip: ["SkiResort.Hub.HISTORY_SEASON[BestTip]", "{MONTH} {YEAR} had the most guests of the season: {N}. Its net: {NET}."],
   /* {N} = tickets sold (Integer) */
-  historyAvgTicketTip: ["SkiResort.Hub.HISTORY_SEASON[AvgTicketTip]", "Lift ticket money this season divided by the tickets sold: {N}. Pass holders buy no ticket."],
+  historyAvgTicketTip: ["SkiResort.Hub.HISTORY_SEASON[AvgTicketTip]", "Lift ticket money of the season divided by the tickets sold: {N}. Pass holders buy no ticket."],
   /* {NAME} = the largest part's label, {PCT} = its share (Percentage) */
   historyMixTop: ["SkiResort.Hub.HISTORY_SEASON[MixTop]", "{NAME} {PCT}"],
   /* {AMOUNT} = Money, {PCT} = Percentage */
@@ -1741,6 +1896,8 @@ export const HUB_FMT = {
   statusLineNight: ["SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}"],
   /* the summer status line; {MONTH} = the month the ski season opens (hubRules.seasonOpenMonth) */
   statusLineSummer: ["SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · opens in {MONTH}"],
+  /* the open season with no open trail; {TEMP} = the day average at the top of the highest trail (ResortLive.topTempC). Not known: statusLineSnow */
+  statusLineSnowTemp: ["SkiResort.Hub.STATUS_LINE_SNOW[Temp]", "Closed: waiting for snow · {TEMP} at the top"],
   /* one or two months before the open season (hubRules.todayAutumn): never the summer word in the fall */
   statusLineOffSeason: ["SkiResort.Hub.STATUS_LINE_OFF_SEASON", "Closed for the season · opens in {MONTH}"],
   /* skier levels and the Today card */
@@ -1748,6 +1905,11 @@ export const HUB_FMT = {
   skiersAdvancedPlus: ["SkiResort.Hub.SKIERS_FMT[AdvancedPlus]", "Advanced or expert: {N}"],
   riderSkis: ["SkiResort.Hub.RIDER_FMT[Skis]", "{LEVEL} skier"],
   riderBoard: ["SkiResort.Hub.RIDER_FMT[Board]", "{LEVEL} snowboarder"],
+  /* the skier card's rides with their vertical, and a ticket with a ski lesson */
+  skierCardRidesVertical: ["SkiResort.Hub.SKIER_CARD_FMT[RidesVertical]", "{N} rides · {VERTICAL} vertical"],
+  skierCardRidesVerticalOne: ["SkiResort.Hub.SKIER_CARD_FMT[RidesVerticalOne]", "1 ride · {VERTICAL} vertical"],
+  skierCardRidesOnly: ["SkiResort.Hub.SKIER_CARD_FMT[RidesOnly]", "{N} rides"],
+  skierCardTicketLesson: ["SkiResort.Hub.SKIER_CARD_FMT[TicketLesson]", "{TICKET}, ski lesson"],
   /* The Lifts row in every mix of running, closed and stopped lifts (hubRules.todayLifts) */
   todayNightStopped: ["SkiResort.Hub.TODAY_FMT[NightStopped]", "Closed for the night · {N} stopped"],
   todayAllClosedStopped: ["SkiResort.Hub.TODAY_FMT[AllClosedStopped]", "Closed · {N} stopped"],
@@ -1793,6 +1955,12 @@ export const HUB_FMT = {
   opsCount: ["SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}"],
   opsBuy: ["SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}"],
   opsSell: ["SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}"],
+  opsAddGuns: ["SkiResort.Hub.OPERATIONS_FMT[AddGuns]", "Add snow guns: {COST}"],
+  opsNoGunsSome: ["SkiResort.Hub.OPERATIONS_FMT[NoGunsSome]", "Snowmaking is off on {N} trails."],
+  opsGunsClosed: ["SkiResort.Hub.OPERATIONS_FMT[GunsClosed]", "Closed trails left out: {N}"],
+  opsFeed: ["SkiResort.Hub.OPERATIONS_FMT[Feed]", "With this, snow guns on {AREA}. The pumps feed {CAN} at {TEMP}."],
+  opsFeedOff: ["SkiResort.Hub.OPERATIONS_FMT[FeedOff]", "With this, snow guns on {AREA}. The pump house is deactivated."],
+  dockGunsSome: ["SkiResort.Hub.DOCK_GUNS[Some]", "On for {N} of {MAX} new trails."],
   opsGroomerTip: ["SkiResort.Hub.OPERATIONS_FMT[GroomerTip]", "A groomer does about {AREA} a night, less on trails far from the shed. Upkeep {COST}."],
   opsPumpTip: ["SkiResort.Hub.OPERATIONS_FMT[PumpTip]", "A pump feeds the guns of {AREA} at {TEMP}. Upkeep {COST}."],
   opsPumpEach: ["SkiResort.Hub.OPERATIONS_FMT[PumpEach]", "One pump at {TEMP}"],
@@ -1943,6 +2111,34 @@ export function liftStatusEntry(status: number): LocEntry {
   return status >= 0 && status < LIFT_STATUS_TEXT.length ? LIFT_STATUS_TEXT[status] : LIFT_STATUS_TEXT[4];
 }
 
+/* What the skier of the skier card does, index = C# SkierDoing. Each stands alone: the place name follows as the row's value, or is missing. */
+export const SKIER_DOING_TEXT: readonly (LocEntry | null)[] = [
+  null,
+  ["SkiResort.Hub.SKIER_DOING[ToLodge]", "On the way to the lodge"],
+  ["SkiResort.Hub.SKIER_DOING[AtLodge]", "In the lodge"],
+  ["SkiResort.Hub.SKIER_DOING[WalkToLift]", "Walking to the lift"],
+  ["SkiResort.Hub.SKIER_DOING[InLine]", "In line"],
+  ["SkiResort.Hub.SKIER_DOING[OnLift]", "On the lift"],
+  ["SkiResort.Hub.SKIER_DOING[Skiing]", "On the trail"],
+  ["SkiResort.Hub.SKIER_DOING[SkiToLift]", "Heading to the lift"],
+  ["SkiResort.Hub.SKIER_DOING[LineDown]", "In line to ride down"],
+  ["SkiResort.Hub.SKIER_DOING[RideDown]", "Riding down"],
+  ["SkiResort.Hub.SKIER_DOING[WalkToLunch]", "Walking to lunch"],
+  ["SkiResort.Hub.SKIER_DOING[Lunch]", "At lunch"],
+  ["SkiResort.Hub.SKIER_DOING[BackToLodge]", "Back to the lodge"],
+  ["SkiResort.Hub.SKIER_DOING[Home]", "On the way home"],
+  ["SkiResort.Hub.SKIER_DOING[WaitFamily]", "Waiting for the family"],
+];
+
+/* What the skier of the skier card came in with, index = C# SkierTicket. */
+export const SKIER_TICKET_TEXT: readonly (LocEntry | null)[] = [
+  null,
+  ["SkiResort.Hub.SKIER_TICKET[Ticket]", "Lift ticket"],
+  ["SkiResort.Hub.SKIER_TICKET[SeasonPass]", "Season pass"],
+  ["SkiResort.Hub.SKIER_TICKET[DestinationPass]", "Destination pass"],
+  ["SkiResort.Hub.SKIER_TICKET[ParkEntry]", "Park entry fee"],
+];
+
 /* A listed rider's state word, index = RIDER_STATE value (Line, Chair, Holding). The list holds only these three. */
 export const RIDER_STATE_TEXT: readonly LocEntry[] = [
   ["SkiResort.Hub.RIDER_STATE[Line]", "In line"],
@@ -2029,6 +2225,9 @@ export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   liftTram: ["Assets.NAME[SkiTramHV]", "Aerial Tram"],
   baseStationTram: ["Assets.NAME[SkiTramBaseStationBuilding]", "Aerial Tram: Base Terminal"],
   topStationTram: ["Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal"],
+  liftTbar: ["Assets.NAME[SkiTBarHV]", "T-Bar"],
+  baseStationTbar: ["Assets.NAME[SkiTBarBaseStationBuilding]", "T-Bar: Base Station"],
+  topStationTbar: ["Assets.NAME[SkiTBarTopStationBuilding]", "T-Bar: Top Station"],
 };
 
 /*
@@ -2040,6 +2239,7 @@ export const LIFT_TYPE: Readonly<Record<string, LocEntry>> = {
   detachable: ["SkiResort.Hub.LIFT_TYPE[detachable]", "Detachable"],
   gondola: ["SkiResort.Hub.LIFT_TYPE[gondola]", "Gondola"],
   tram: ["SkiResort.Hub.LIFT_TYPE[tram]", "Tram"],
+  tbar: ["SkiResort.Hub.LIFT_TYPE[tbar]", "T-bar"],
 };
 
 /* Our own lodge BUILDINGS by short name, by build item id: the Buildings tab's lodge chips and tiles, and the rows of the area's own

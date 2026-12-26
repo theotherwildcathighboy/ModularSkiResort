@@ -75,6 +75,8 @@ namespace SkiResortMod.Systems
             public readonly List<float> m_SwayPhases = new List<float>();
             public int m_GripCount;
             public CarrierWind m_Wind;
+            /// <summary>ChairPinSystem.TBar.cs: this loop's index in the T-bar arrays (-1 = another lift). Set with the flat arrays.</summary>
+            public int m_TBar = -1;
         }
 
         public readonly List<Loop> m_Loops = new List<Loop>();

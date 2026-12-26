@@ -66,6 +66,7 @@ function readConstants(src) {
     passPriceMax: num(src.money, 'PassPriceMax', SRC.money),
     passPriceDefault: num(src.money, 'PassPriceDefault', SRC.money),
     passShareDefault: num(src.money, 'PassShareDefault', SRC.money),
+    destFeeMaxPct: num(src.pass, 'DestFeeMaxPct', SRC.pass),
     lessonAt0: num(src.money, 'LessonCurveAt0', SRC.money),
     lessonSlope: num(src.money, 'LessonCurveSlope', SRC.money),
     lessonUnit: num(src.money, 'LessonCurveUnit', SRC.money),
@@ -100,7 +101,8 @@ const PINS = [
   ['money', 'PassFactor', 'long num = (long)(PassFullAt + PassSpan) * ticketPrice - passPrice; long den = (long)PassSpan * ticketPrice; return num >= den ? 1.0 : num <= 0 ? 0.0 : num / (double)den;'],
   ['money', 'LessonFactor', 'long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice; long den = (long)LessonCurveUnit * defaultPrice; return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);'],
   ['money', 'LodgeSpend', 'double v = (double)setting * multiplier * math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault); return (int)math.floor(v + 0.5);'],
-  ['pass', 'DestFee', 'int quarter = (pass + DestVisits / 2) / DestVisits; return math.min(ticketPrice, math.max(1, quarter));'],
+  ['pass', 'DestFee', 'int quarter = (pass + DestVisits / 2) / DestVisits; return math.min(DestFeeMax(ticketPrice), math.max(1, quarter));'],
+  ['pass', 'DestFeeMax', 'DestFeeMax(int ticketPrice) => ticketPrice <= 0 ? 0 : math.max(1, (ticketPrice * DestFeeMaxPct + 50) / 100);'],
   ['pass', 'DestVisits', 'DestVisits = SkiMoneyRules.PassFullAt'],
   ['pass', 'DestShare', 'double s = share / 100.0 * demand * math.min(1.0, feePriceFactor);'],
 ];
@@ -133,7 +135,7 @@ function curves(c) {
     destFee: (pass, ticket) => {
       if (ticket <= 0) return 0;
       const quarter = Math.floor((pass + Math.floor(c.passFullAt / 2)) / c.passFullAt);
-      return Math.min(ticket, Math.max(1, quarter));
+      return Math.min(Math.max(1, Math.floor((ticket * c.destFeeMaxPct + 50) / 100)), Math.max(1, quarter));
     },
     spend: (setting, mult, ticket) => (setting <= 0 || mult <= 0 || ticket <= 0 ? 0
       : Math.floor(setting * mult * Math.sqrt(Math.min(ticket, c.ticketMax) / c.ticketDefault) + 0.5)),
@@ -358,7 +360,7 @@ function buildBlocks(c, f) {
     return [String(p), String(fee), pctFmt(destShare(c, f, c.passShareDefault, p, c.ticketDefault, T[0])), pctFmt(destShare(c, f, c.passShareDefault, p, c.ticketDefault, tolHi))];
   });
   B['destination-pass'] = [
-    `**Equations:** the daily fee a pass holder pays is the pass price / ${c.passFullAt}, rounded, never above the lift ticket and never below 1. The share of tourist parties on a pass is *Season pass share* × the season pass demand above × the ski-day curve above. The curve is applied to the **fee**, not to the ticket. The share cannot pass 100 %.`,
+    `**Equations:** the daily fee a pass holder pays is the pass price / ${c.passFullAt}, rounded. It is at most ${c.destFeeMaxPct} % of the lift ticket and at least 1. The share of tourist parties on a pass is *Season pass share* × the season pass demand above × the ski-day curve above. The curve is applied to the **fee**, not to the ticket. The share cannot pass 100 %.`,
     '',
     `The table is for a lift ticket of **${c.ticketDefault}** and the default *Season pass share* of **${c.passShareDefault} %**.`,
     '',

@@ -17,14 +17,14 @@ The rules the pure file HazardWorldRules.cs implements (daytime slides that hurt
   Custody    the daytime slide never fires into a building with a rider of ours at it or a lift with riders on its carriers (the
              day occupancy, minus the skiers on the trail: they are the ones it catches). Otherwise the hour passes (no wait: the
              next hour has its own dice).
-  Caught     skiers whose ski carrier stands inside the corridor (the runout widened by its half width), nearest the center line
+  Caught     skiers whose ski carrier stands in the slide's snow (SlideSnow.Hits), nearest the center line
              first (ties by the skier key), at most CatchCap: 2 without an active patrol building in the ski area, 1 with one (the
              patrol digs the others out). Each goes to CatchHost: the patrol building when one is active (the patrol brings them in),
              else the bottom lift's base station; with neither the skier is not caught (never a release mid-slope).
   Injure     the custody core (SkiRiderSystem) releases the rider at that host's walk lanes, then a LATER frame adds vanilla's
              AddHealthProblem event (Injured | RequireTransport) once the creature sits in no vehicle and in no custody table
              (InjureStep). Vanilla's walker waits, the ambulance drives to its road edge, the hospital cures.
-  Roads      a road edge whose curve samples lie in the corridor gets debris: its car lanes' LaneCondition wear goes to DebrisWear (10:
+  Roads      a road edge whose curve samples lie in the snow (HitSamples) gets debris: its car lanes' LaneCondition wear goes to DebrisWear (10:
              vanilla's cap, cars -50 %, VehicleUtils.ModifyDriveSpeed 1.7.0f1 :644-648). Spared: a tunnel (Elevation < 0 on both ends
              AND the composition's Tunnel flag, NetPollutionSystem.cs:165), and an edge whose every hit sample lies under a snow shed
              (a shed net edge's band, SnowShedRules.UnderShed, within BandDyM of the shed's own height), or that is a bridge (i.e.
@@ -32,15 +32,15 @@ The rules the pure file HazardWorldRules.cs implements (daytime slides that hurt
              slowdown left; a vanilla plow or road crew did it, NetDeteriorationSystem files the request above wear 1.0). Fallback:
              RoadFallbackHours after the slide the resort's crew puts the wear back (the city has no road service that came). Memory
              only: after a load the wear is vanilla wear.
-  Tracks     a train or tram edge in the corridor (same samples, tunnel, shed and
+  Tracks     a train or tram edge in the snow (same samples, tunnel, shed and
              bridge tests), and the tram lanes of a road edge that gets debris: each edge track lane's TrackLane.m_SpeedLimit goes to
              TrackDebrisFactor (half) of the composition's speed (TrackComposition, or RoadComposition for a tram road). Trains never
              read lane wear (TrainLaneSpeedIterator.cs:14-44, VehicleUtils.cs:708-717), so the speed limit is the lever. No Updated, no
              PathfindUpdated: no reroute, no line warning, no train stuck. Vanilla has no track crew: the resort's crew puts the
              speed back after RoadFallbackHours (memory timer, TrackRestore). TrackLane is SAVED by vanilla (Game.Net/TrackLane.cs:
              6-36): a load sweep puts every edge track lane at exactly half its composition speed back to full (TrackSweep).
-  Paths      a pedestrian path edge in the corridor: no simulation effect (no vanilla lever slows walkers; OnWater would strand
-             them). Its debris is the slide's own deposit look on the corridor; the edge is only logged and counted.
+  Paths      a pedestrian path edge in the snow: no simulation effect (no vanilla lever slows walkers; OnWater would strand
+             them). Its debris is the slide's own deposit look; the edge is only logged and counted.
   Forest     dense trees in and around the start zone anchor the snow pack: the trail's danger H reads terrain T x AnchorFactor. Zone:
              the start zone segment (SteepFromM..SteepToM on the spine) widened by the trail's half width + AnchorEdgeM 10 m. Trees per
              hectare in it: up to 28 (open glade) no anchor, 100 (forest) and more the full AnchorMax 0.6 (T x 0.4), linear between. A

@@ -111,17 +111,22 @@ function Stop-Check([int]$code, [string]$message) {
     exit $code
 }
 
-function Invoke-Node([string[]]$arguments) {
+function Invoke-Node([string[]]$arguments, [int]$tries = 1) {
     # No 2>&1: in PowerShell 5.1 a native stderr line becomes an error record, which Stop turns into a throw.
     $raw = & node $CallJs @arguments
     $text = ($raw | ForEach-Object { "$_" }) -join "`n"
-    if ($LASTEXITCODE -eq 2) { Stop-Check 2 "bridge unreachable: $text" }
+    # A status poll may be sent again: the page socket can drop for a moment while the game runs on.
+    if ($LASTEXITCODE -eq 2) {
+        if ($tries -gt 1 -and (Get-Process Cities2 -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5; return Invoke-Node $arguments ($tries - 1) }
+        Stop-Check 2 "bridge unreachable: $text"
+    }
     try { return $text | ConvertFrom-Json } catch { throw "bridge-call output is not JSON: $text" }
 }
 
 function Invoke-Bridge($request) {
     $json = $request | ConvertTo-Json -Compress -Depth 10
-    $reply = Invoke-Node @('--op', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))
+    $tries = if ("$($request.op)" -eq 'status' -or "$($request.action)" -eq 'status') { 12 } else { 1 }
+    $reply = Invoke-Node @('--op', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))) $tries
     if (-not $reply.ok) { throw "bridge op $($request.op) $($request.action): $($reply.error)" }
     return $reply
 }

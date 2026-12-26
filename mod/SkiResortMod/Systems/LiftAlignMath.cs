@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hard pitch cap per lift type, degrees. These are the steepest real line maxima:
         /// FG 38 (Pic des Tentes 72 %, Tete de Balme 77 %), DQ 40 and GD 40 (Lai Alv 79 %, Grand Massif 81 %), tram 55 (Loen 54, Schilthorn
-        /// 57.9). Past it the planner repairs (shift, member, pair) and the lift tool warns "too steep". The value is +infinity for an
+        /// 57.9), T-bar 25 (its ground is at most 45 %, 24.2 deg: TBarRules.MaxGrade). Past it the planner repairs (shift, member, pair) and the lift tool warns "too steep". The value is +infinity for an
         /// unknown type.</summary>
         public static float PitchCapDeg(string typeId)
         {
@@ -114,12 +114,13 @@ namespace SkiResortMod.Systems
                 case "detachable": return 40f;
                 case "gondola": return 40f;
                 case "tram": return 55f;
+                case "tbar": return 25f;
                 default: return float.PositiveInfinity;
             }
         }
 
         /// <summary>The soft pitch cap per lift type, degrees (the value the planner prefers): FG 36, DQ 38, GD 39,
-        /// tram 45. The value is +infinity for an unknown type.</summary>
+        /// tram 45, T-bar 24. The value is +infinity for an unknown type.</summary>
         public static float PitchSoftDeg(string typeId)
         {
             switch (typeId)
@@ -128,6 +129,7 @@ namespace SkiResortMod.Systems
                 case "detachable": return 38f;
                 case "gondola": return 39f;
                 case "tram": return 45f;
+                case "tbar": return 24f;
                 default: return float.PositiveInfinity;
             }
         }
@@ -163,9 +165,10 @@ namespace SkiResortMod.Systems
         public const float FgLeanFreeDeg = 12f, FgMaxLeanDeg = 25f;
 
         /// <summary>The pitch the head alone follows before the mast leans, degrees: HeadRelMaxDeg for DQ / GD, FgLeanFreeDeg for the FG
-        /// (no head: the trains hang off the mast's crossarm), the tram saddle's TrainPitchLimitDeg (the letter C halves) for the tram.</summary>
+        /// (no head: the trains hang off the mast's crossarm), the tram saddle's TrainPitchLimitDeg (the letter C halves) for the tram.
+        /// The T-bar's low towers stand plumb at every grade it can have: its train halves alone follow the rope.</summary>
         public static float LeanFreeDeg(string typeId) =>
-            typeId == "tram" ? TrainPitchLimitDeg : typeId == "fixedGrip" ? FgLeanFreeDeg : HeadRelMaxDeg;
+            typeId == "tram" || typeId == "tbar" ? TrainPitchLimitDeg : typeId == "fixedGrip" ? FgLeanFreeDeg : HeadRelMaxDeg;
 
         /// <summary>The type's steepest lean: MaxLeanDeg (DQ / GD), FgMaxLeanDeg (FG), TramMaxLeanDeg (tram).</summary>
         public static float MaxLeanDegOf(string typeId) =>
@@ -465,16 +468,17 @@ namespace SkiResortMod.Systems
         /// <summary>THE carrier-clearance table, (family, kind, degrees). Each row is the steepest world pitch of a rope half at which the
         /// art's carrier clears its train (the "passes to" column). It mirrors ART_WORLD_HALF_MAX in
         /// assets/blender/tests/test_grip_clearance.py. LiftBatch PC-9 parses that file and fails when the two differ. Family is FG / DQ /
-        /// GD (WorldHalfFamily). Kind is "support" (the line member's head), "Break", "Hold" or "Combo". No row means no limit. Each call
+        /// GD / TB (WorldHalfFamily). Kind is "support" (the line member's head), "Break", "Hold" or "Combo". No row means no limit. Each call
         /// returns a new array. Callers cache it (LiftTowerPlanConstants, TrainPitchSystem per prefab).</summary>
         public static (string Family, string Kind, float Deg)[] WorldHalfTable() => new[]
         {
             ("FG", "support", 41.5f), ("FG", "Break", 41.5f), ("GD", "support", 55.0f), ("GD", "Hold", 45.0f), ("DQ", "Hold", 57.5f),
+            ("TB", "support", 26.3f), ("TB", "Hold", 31.0f),
         };
 
-        /// <summary>The table's family of a lift type id: FG / DQ / GD. Null for the tram and unknown types (no limit).</summary>
+        /// <summary>The table's family of a lift type id: FG / DQ / GD / TB. Null for the tram and unknown types (no limit).</summary>
         public static string WorldHalfFamily(string typeId) =>
-            typeId == "fixedGrip" ? "FG" : typeId == "detachable" ? "DQ" : typeId == "gondola" ? "GD" : null;
+            typeId == "fixedGrip" ? "FG" : typeId == "detachable" ? "DQ" : typeId == "gondola" ? "GD" : typeId == "tbar" ? "TB" : null;
 
         /// <summary>The carrier-clearance limit, degrees, of a <paramref name="typeId"/> tower whose head is <paramref name="kind"/>
         /// ("support", "Break", "Hold", "Combo"). +infinity without a row.</summary>

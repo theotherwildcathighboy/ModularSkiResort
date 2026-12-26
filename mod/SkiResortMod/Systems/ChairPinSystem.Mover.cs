@@ -63,6 +63,8 @@ namespace SkiResortMod.Systems
             // phase, so s stands still while the sway clock runs.
             public float SwayShift, SwayScale;
             public byte Split, PitchSwing, GripWrite;
+            /// <summary>ChairPinSystem.TBar.cs: the loop's index in the T-bar arrays + 1. 0 = another lift.</summary>
+            public int TBar;
         }
 
         private struct JobChair
@@ -96,6 +98,9 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<JobChair> Chairs;
             [ReadOnly] public NativeArray<JobLoop> Loops;
             [ReadOnly] public NativeArray<FlatSegment> Segments;
+            [ReadOnly] public NativeArray<TBarLoop> TBars;
+            [ReadOnly] public NativeArray<TBarBar> TBarBars;
+            [ReadOnly] public NativeArray<float> TBarReach;
             [ReadOnly] public ComponentLookup<Deleted> Deleted;
             [ReadOnly] public EntityStorageInfoLookup Storage;
             [NativeDisableParallelForRestriction] public ComponentLookup<Transform> Transforms;
@@ -162,8 +167,21 @@ namespace SkiResortMod.Systems
                         swing = CarrierPose.Swing(loop.Wind, yaw, CarrierPose.SwayArg(s, loop.Omega, loop.SpeedF, chair.Phase + loop.SwayShift), ramp,
                                                   loop.Limits, CarrierPose.Gust(loop.GustClock, position), loop.SwayScale);
                 }
-                CarrierPose.Pose(position, tangent, yaw, loop.Pivots, loop.PitchSwing != 0, swing,
-                                 out float3 gripPosition, out quaternion gripRotation, out float3 bodyPosition, out quaternion bodyRotation);
+                float3 gripPosition, bodyPosition;
+                quaternion gripRotation, bodyRotation;
+                if (loop.TBar != 0)
+                {
+                    TBarLoop t = TBars[loop.TBar - 1];
+                    var reach = new ReachList { Array = TBarReach };
+                    TBarRules.Pose pose = TBarPose(t, TBarBars[t.BarFirst + index - t.ChairFirst], ref reach, s, loop.Length, position, yaw, swing);
+                    gripPosition = pose.HangerPos;
+                    gripRotation = pose.HangerRot;
+                    bodyPosition = pose.StickPos;
+                    bodyRotation = pose.StickRot;
+                }
+                else
+                    CarrierPose.Pose(position, tangent, yaw, loop.Pivots, loop.PitchSwing != 0, swing,
+                                     out gripPosition, out gripRotation, out bodyPosition, out bodyRotation);
                 byte bodyResult = LiftLoopSampler.Write(bodyPosition, bodyRotation, ref transform);
                 if (bodyResult == LiftLoopSampler.Moved)
                     Transforms[e] = transform;
@@ -269,6 +287,7 @@ namespace SkiResortMod.Systems
             m_MoverAllocated = true;
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             GripsOnCreate();   // the wind map (ChairPinSystem.Grips.cs)
+            TBarOnCreate();
         }
 
         // The running loops written this pass without their own tag (2c), and the loops that rode along since the load (dev tab).
@@ -279,11 +298,15 @@ namespace SkiResortMod.Systems
         private void MoverCompleteJob()
         {
             if (!m_MoveScheduled)
+            {
+                TBarCompleteBake();
                 return;
+            }
             m_MoveScheduled = false;
             try
             {
                 m_MoveHandle.Complete();
+                TBarCompleteBake();
                 m_JobMoved = m_JobCounts[1];
                 m_JobInPlace = m_JobCounts[2];
                 m_JobMissing = m_JobCounts[3];
@@ -334,6 +357,7 @@ namespace SkiResortMod.Systems
             m_DiagBurst = "not probed yet";
             HarvestReset();
             GripsReset();      // wind states, pairing index, grip counts (ChairPinSystem.Grips.cs)
+            TBarReset();
         }
 
         private void MoverDispose()
@@ -352,6 +376,7 @@ namespace SkiResortMod.Systems
                     m_JobGripResults.Dispose();
                     m_JobCounts.Dispose();
                     m_ManagedProbe.Dispose();
+                    TBarDispose();
                 }
             }
             catch (Exception)
@@ -410,6 +435,7 @@ namespace SkiResortMod.Systems
             }
             m_JobResults.ResizeUninitialized(m_JobChairs.Length);
             m_JobGripResults.ResizeUninitialized(m_JobChairs.Length);
+            TBarArrays();
         }
 
         /// <summary>One moving pass (EngineNotes/ChairPinSystem.Mover.md, "What runs when"). Called by UpdateMovingChairs after the pause test, with this
@@ -418,6 +444,7 @@ namespace SkiResortMod.Systems
         {
             long moverStart = Stopwatch.GetTimestamp();
             EnsureMoverArrays();
+            TBarPass(timeS);
             bool useJob = s_MoverUseJob;
             int stress = math.max(1, s_StressFactor);
             LiftMoverMath.PaceSettings pace = s_Pace;
@@ -722,6 +749,9 @@ namespace SkiResortMod.Systems
                             Chairs = m_JobChairs.AsArray(),
                             Loops = m_JobLoops.AsArray(),
                             Segments = m_JobSegments.AsArray(),
+                            TBars = m_TBars.AsArray(),
+                            TBarBars = m_TBarBars.AsArray(),
+                            TBarReach = m_TBarReach.AsArray(),
                             Deleted = m_DeletedLookup,
                             Storage = m_StorageLookup,
                             Transforms = m_TransformLookup,

@@ -31,6 +31,7 @@ namespace ResortBatch
             RideTimeSpeed();
             LocaleTexts();
             OffSeasonTexts();
+            BuildingNumbers();
             LunchSeats();
         }
 
@@ -54,6 +55,32 @@ namespace ResortBatch
         /// <summary>The texts of the off-season staffing. The Staff wages tooltip line names the off-season half staff and its Options setting.
         /// The setting's description names a deactivated lodge's cost (a tenth of upkeep, no wages). The note carried that cost until DECISIONS 566.
         /// The reduced lift texts no longer say "at a quarter" flat (the tram bills half).</summary>
+        private static void BuildingNumbers()
+        {
+            // the uninstall texts name every place where a guest is in our hands at the save
+            foreach (string file in new[] { "mod/SkiResortMod/Settings/LocaleEN.cs", "docs-site/src/content/docs/guides/lifts.mdx", "docs-site/src/content/docs/index.mdx" })
+            {
+                string all = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\" \\+\\s+\"", "");
+                Check(all.Contains("on a lift, on a trail, in a lift line, at lunch or on the walk to a lift"), "uninstall", file + ": the uninstall text does not name every guest");
+            }
+            const string W = "catalog-guard-building-numbers";
+            string locale = RepoFile("mod/SkiResortMod/LocaleEN.cs");
+            string guide = RepoFile("docs-site/src/content/docs/guides/lodges-school-patrol.mdx");
+            if (!Check(locale != null && guide != null, W, "LocaleEN.cs or the guide lodges-school-patrol.mdx not found"))
+                return;
+            Dictionary<string, string> loc = SingleLineEntries(File.ReadAllLines(locale));
+            foreach (bool hq in new[] { false, true })
+            {
+                double ha = PatrolCoverageRules.CapacityM2(hq) / PatrolCoverageRules.M2PerHa;
+                string want = string.Format(CultureInfo.InvariantCulture, "{0:0} ha ({1:0} acres)", ha, ha * 2.4710538);
+                string key = "Assets.DESCRIPTION[" + (hq ? SkiCatalog.Names.PatrolHQ : SkiCatalog.Names.PatrolHut) + "]";
+                Check(loc.TryGetValue(key, out string text) && text.Contains(want), W, key + " = \"" + text + "\" must name the cover \"" + want + "\"");
+            }
+            DepotDef depot = SkiCatalog.Depots[0];
+            string cost = string.Format(CultureInfo.InvariantCulture, "**{0:N0}** to build and **{1:N0}** a month", depot.BuildCost, depot.Upkeep);
+            Check(File.ReadAllText(guide).Contains(cost), W, "the guide's Ski Bus Depot cost must be \"" + cost + "\" (SkiCatalog.Depots)");
+        }
+
         private static void OffSeasonTexts()
         {
             const string W = "catalog-guard-t137";
@@ -105,7 +132,7 @@ namespace ResortBatch
         private static void AliasesEqualRows()
         {
             const string W = "catalog-guard-aliases";
-            Check(SkiCatalog.Lifts.Count == 4, W, "Lifts.Count = " + SkiCatalog.Lifts.Count + ", want 4 (round-2-contract §1.3)");
+            Check(SkiCatalog.Lifts.Count == 5, W, "Lifts.Count = " + SkiCatalog.Lifts.Count + ", want 5");
             Check(SkiCatalog.Lifts.Count > 0 && SkiCatalog.Lifts[0].Id == "fixedGrip", W,
                   "Lifts[0] is not fixedGrip (APPEND ONLY: the aliases below are row 0's)");
             Check(SkiCatalog.Lodges.Count == 5 && SkiCatalog.Lodges[0].Prefab == SkiCatalog.Names.LodgeAFrame, W,
@@ -277,6 +304,12 @@ namespace ResortBatch
                     LiftTypeDef d = SkiCatalog.Lifts[i];
                     if (d.Mover != MoverKind.Loop)
                         continue;
+                    if (d.DevOnly)   // its value stands in a line of its own, which only a developer build shows
+                    {
+                        Contains(loc, "SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", W + "-t4", "adds " + d.ScoreValue.ToString("0", CultureInfo.InvariantCulture) + ".");
+                        Check(receipt.IndexOf("T-bar", StringComparison.OrdinalIgnoreCase) < 0, W + "-t4", receiptKey + " names a type that players cannot build");
+                        continue;
+                    }
                     string want = TypeWord(d.Id) + " " + d.ScoreValue.ToString("0", CultureInfo.InvariantCulture);
                     int at = receipt.IndexOf(want, StringComparison.Ordinal);
                     Check(at >= 0, W + "-t4", receiptKey + " = \"" + receipt + "\" lacks \"" + want + "\"");
@@ -346,7 +379,7 @@ namespace ResortBatch
         }
 
         /// <summary>CG-T8: an unpowered lift of every type stops, has no capacity and serves no run. It pays a quarter, or a tenth
-        /// while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf). Its power is its base station's. The four tooltips keep the 25-word rule. The two money tips may not grow.</summary>
+        /// while its ski area has no open trail or the player closed it (SkiMoneyRules.LiftChargeBillingOf). Its power is its base station's. The four tooltips keep the 25-word rule. The two money tips may not grow.</summary>
         private static void UnpoweredTexts(Dictionary<string, string> loc, string w, string capKey, string totalKey)
         {
             const string tileKey = "SkiResort.Hub.TILE_TIP[Lifts]";
@@ -377,6 +410,13 @@ namespace ResortBatch
                 Check(!Has(problem, "full"), w,
                       problemKey + " = \"" + problem + "\" says \"full\": false while its ski area counts no run (NoOpenRun 25 %)");
             }
+            // Its second line, one per cause (LiftPowerCause): the road, the wire, or both as the way out
+            foreach (string[] cause in new[] { new[] { "Road", "road" }, new[] { "Wire", "wire" }, new[] { "None", "road or a wire" } })
+            {
+                string causeKey = "SkiResort.Hub.PROBLEM_TIP[LiftNoPower." + cause[0] + "]";
+                if (Check(loc.TryGetValue(causeKey, out string line), w, causeKey + " not found as a single-line entry"))
+                    Check(Has(line, cause[1]), w, causeKey + " = \"" + line + "\" does not name its cause (" + cause[1] + ")");
+            }
             // (d) the 25-word rule for the four reworded tooltips.
             foreach (string key in new[] { tileKey, capKey, totalKey, problemKey })
             {
@@ -385,19 +425,13 @@ namespace ResortBatch
                 int words = Words(text);
                 Check(words <= 25, w, key + " has " + words + " words (25 or fewer: skeptic MUST-3, LocaleEN.cs:26-31)");
             }
-            // (e) the money tips: a quarter unfinished or without power, a tenth with no open trail.
+            // (e) the money tips: a quarter unfinished or without power, a tenth with no open trail or closed by the player.
             foreach (string key in moneyKeys)
             {
                 if (!Check(loc.TryGetValue(key, out string money), w, key + " not found as a single-line entry"))
                     continue;
-                int q = money.IndexOf("a quarter", StringComparison.OrdinalIgnoreCase);
-                if (Check(q >= 0, w, key + " = \"" + money + "\" lost its \"a quarter\" clause"))
-                {
-                    int end = money.IndexOf('.', q);
-                    string clause = end < 0 ? money.Substring(q) : money.Substring(q, end - q);
-                    Check(Has(clause, "without power") && Has(clause, "a tenth while no trail is open"), w,
-                          key + ": the reduced clause \"" + clause + "\" is not what LiftChargeBillingOf bills");
-                }
+                Check(Has(money, "A quarter: unfinished, no power.") && Has(money, "A tenth: no open trail, closed by you."), w,
+                      key + " = \"" + money + "\" does not name the reductions LiftChargeBillingOf bills");
                 Check(!Has(money, "even without power"), w, key + " = \"" + money + "\" says a lift without power pays in full");
             }
             // (f) the NoPower reason line: its cause, and no share (it can be either one)

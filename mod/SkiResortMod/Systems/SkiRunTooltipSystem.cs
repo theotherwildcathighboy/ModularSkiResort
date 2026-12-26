@@ -1,5 +1,5 @@
-// The mouse tooltip shown while the vanilla area tool draws or edits one of our ski runs. It holds: band name, hardest unavoidable pitch,
-// length, vertical drop, live slope, avoidable steepest patch, "no Welcome Sign" warning and the one-time run fee.
+// The mouse tooltip shown while the vanilla area tool hovers or reshapes a 1.0 run area (any surface in hand). It holds: band name,
+// hardest unavoidable pitch, length, vertical drop, live slope and the avoidable steepest patch.
 // Order: UpdateAfter<SkiRunTooltipSystem, AreaToolTooltipSystem>(UITooltip) in Mod.cs. A plain UpdateAt would sort after the input hints.
 // Widgets are built once in OnCreate and never subclassed (the JS renderer knows only the Game.UI.Tooltip.* type names).
 // Zero allocation per frame: LocalizedString values compare by boxing, so the band value is assigned only when the band changes.
@@ -10,7 +10,6 @@
 using System;
 using Colossal.Serialization.Entities;
 using Game;
-using Game.Simulation;
 using Game.Tools;
 using Game.UI.Localization;
 using Game.UI.Tooltip;
@@ -32,9 +31,6 @@ namespace SkiResortMod.Systems
         public const string KeySlopeWide = "SkiResort.Tooltip.SLOPE_AVG_MAX_WIDE"; // + "· wide {W} at the crux"
         public const string KeySlopeShare = "SkiResort.Tooltip.SLOPE_AVG_MAX_SHARE"; // + "· only {SS} of the run is steeper than {ST}"
         public const string KeySlopeGentle = "SkiResort.Tooltip.SLOPE_AVG_MAX_GENTLE"; // + "· gentle run, short steep pitch"
-        public const string KeyNoGate ="SkiResort.Tooltip.NO_GATE_IN_RANGE";
-        public const string KeyFee = "SkiResort.Tooltip.RUN_FEE"; // "Run fee (one-time)"
-        public const string KeySoFar = "SkiResort.Tooltip.RATING_SO_FAR"; // "{BAND} (so far)": a new outline still open
 
         /// <summary>Built once, North American by (int)SlopeBand (Flat 0 .. DoubleBlack 4).</summary>
         private static readonly LocalizedString[] BandText =
@@ -62,8 +58,6 @@ namespace SkiResortMod.Systems
         private ToolSystem m_ToolSystem;
         private AreaToolSystem m_AreaTool;
         private SkiRunDrawFeedbackSystem m_Feedback;
-        private CitySystem m_CitySystem; // moneyAmount for the fee row's color (CitySystem.cs:31)
-        private SkiResortHubUISystem m_Hub; // the Run tile's draw row: the sliders a new run starts with (TryGetDrawSeed)
 
         private StringTooltip m_Grade;
         private FloatTooltip m_Pitch; // crux (RatingGrade) in degrees, path kept as "skiRunPitch"
@@ -76,9 +70,6 @@ namespace SkiResortMod.Systems
         private int m_SlopeKind = -1, m_SlopeW = -1, m_SlopeSs = -1; // suffix kind (SkiRunRater.SlopeNoteLine) and its numbers
         private int m_SlopeUnits = -1;   // DisplayState.Packed the line was built in (slope format, lengths)
         private FloatTooltip m_Steepest; // steepest avoidable patch (line 5), degrees
-        private IntTooltip m_Fee; // one-time run fee (new runs only), money unit
-        private StringTooltip m_NoGate;
-        private float m_NoGateKm = float.NaN;
         private int m_ShownBand = -1; // band currently written into m_Grade.value
 
         // Per-load state, reset at OnGameLoadingComplete.
@@ -93,8 +84,6 @@ namespace SkiResortMod.Systems
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_AreaTool = World.GetOrCreateSystemManaged<AreaToolSystem>();
             m_Feedback = World.GetOrCreateSystemManaged<SkiRunDrawFeedbackSystem>();
-            m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
-            m_Hub = World.GetOrCreateSystemManaged<SkiResortHubUISystem>();
 
             m_Grade = new StringTooltip
             {
@@ -139,19 +128,6 @@ namespace SkiResortMod.Systems
                 label = LocalizedString.Id(KeySteepest),
                 unit = "angle",
             };
-            m_NoGate = new StringTooltip
-            {
-                path = "skiRunNoGate",
-                color = TooltipColor.Warning,
-            };
-            // The vanilla cost row's widget shape (TempCostTooltipSystem.cs:44-56) with our label.
-            m_Fee = new IntTooltip
-            {
-                path = "skiRunFee",
-                icon = "Media/Game/Icons/Money.svg",
-                label = LocalizedString.Id(KeyFee),
-                unit = "money",
-            };
 
             Mod.Log.Info($"{nameof(SkiRunTooltipSystem)} created");
         }
@@ -168,7 +144,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             SkiLog.Armed("RunTooltip", "RunTooltip: ARMED — while the area tool holds an eligible run; " +
-                         "paths skiRunGrade/skiRunPitch/skiRunPitchApprox/skiRunLength/skiRunDrop/skiRunSlope/skiRunSteepest/skiRunNoGate/skiRunFee");
+                         "paths skiRunGrade/skiRunPitch/skiRunPitchApprox/skiRunLength/skiRunDrop/skiRunSlope/skiRunSteepest");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -189,32 +165,25 @@ namespace SkiResortMod.Systems
 
                 if (m_ToolSystem.activeTool != m_AreaTool) // ToolSystem.cs:84-99
                     return;
-                // The fee row shows for a new run even when the rating failed (too large, no terrain). An edited run never shows a fee (no
-                // re-charge on a reshape).
-                bool rated = m_Feedback.TryGetReadout(out SkiRunDrawFeedbackSystem.Readout r) && r.Valid;
-                bool fee = m_Feedback.TryGetFeeInputs(out int kind, out float areaM2, out bool isNew) && isNew;
-                if (!rated && !fee)
+                if (!m_Feedback.TryGetReadout(out SkiRunDrawFeedbackSystem.Readout r) || !r.Valid)
                     return;
 
-                // Lines 1-5, the rating lines. Defensive: an out-of-contract band shows none of them rather than garbage (the fee still
-                // shows). Line 1 takes the rated band from the classifier result. The readout's own Band is the crux band and stays the input
+                // Lines 1-5, the rating lines. Defensive: an out-of-contract band shows none of them rather than garbage.
+                // Line 1 takes the rated band from the classifier result. The readout's own Band is the crux band and stays the input
                 // of line 5.
                 bool haveDiff = m_Feedback.TryGetDifficulty(out SkiRunDrawFeedbackSystem.Difficulty dif);
                 int band = haveDiff ? (int)dif.Band : (int)r.Band;
-                if (rated && band >= 0 && band < BandText.Length)
+                if (band >= 0 && band < BandText.Length)
                 {
                     // Band. Assign the struct only on change (object.Equals boxes, see engine notes). European grading names the class of the
                     // band and the crux (DisplayUnits.EuClassShown, the readout's DisplayHysteresis at the 15 % boundary).
                     bool eu = DisplayState.Scheme == GradeScheme.European;
                     if (eu)
                         m_ShownEu = DisplayUnits.EuClassShown(band, r.RatingGrade * 100f, m_ShownEu, 100f * SkiSlopeClassifier.DisplayHysteresis);
-                    // While a new outline is still open, the next click changes the shape, so the band reads "so far". At the closing click
-                    // (and for an edited run) the readout is the rating the built run gets, so the plain band shows.
-                    int shown = (eu ? 8 + (int)m_ShownEu : band) + (r.Open ? 100 : 0);   // a scheme change re-sets the text too
+                    int shown = eu ? 8 + (int)m_ShownEu : band;   // a scheme change re-sets the text too
                     if (shown != m_ShownBand)
                     {
-                        LocalizedString text = eu ? EuClassText[(int)m_ShownEu] : BandText[band];
-                        m_Grade.value = r.Open ? LocalizedString.Id(KeySoFar, ("BAND", text)) : text;
+                        m_Grade.value = eu ? EuClassText[(int)m_ShownEu] : BandText[band];
                         m_ShownBand = shown;
                     }
                     m_Grade.color = band == (int)SlopeBand.Flat ? TooltipColor.Warning : TooltipColor.Info;
@@ -298,60 +267,12 @@ namespace SkiResortMod.Systems
                         AddMouseTooltip(m_Steepest);
                     }
                 }
-
-                // Run fee: SkiRunFees.Fee, the function the bind charges, of the kind and the plan area. On a groomed piste it uses the draw row's sliders
-                // (SkiRunBindTriggerSystem.SeedDrawnRuns seeds them before the bind). Error color when the city has less money
-                // (TempCostTooltipSystem.cs:79-82). value / color assignments allocate nothing.
-                if (fee)
-                {
-                    int value = FeeOf(kind, areaM2);
-                    if (value >= 0)
-                    {
-                        m_Fee.value = value;
-                        m_Fee.color = m_CitySystem.moneyAmount < value ? TooltipColor.Error : TooltipColor.Info;
-                        AddMouseTooltip(m_Fee);
-                    }
-                }
-
-                // New run with no gate in tether range: it will not bind until one is placed. An edited run is bound or not already. The
-                // warning is for the draw decision. Shown with the fee row too, rated or not: both failure paths of the feedback recompute set
-                // GateInRange (UpdateGateInRange), and TryGetReadout always fills r.
-                if ((rated || fee) && r.IsNewRun && !r.GateInRange)
-                {
-                    // {RADIUS} = the ski area radius option in km. The LocalizedString is rebuilt only when it changes.
-                    float km = SkiRunOwnershipSystem.TetherMeters / 1000f;
-                    if (km != m_NoGateKm)
-                    {
-                        m_NoGateKm = km;
-                        m_NoGate.value = LocalizedString.Id(KeyNoGate, ("RADIUS", DisplayText.Length(km * 1000f)));   // km / mi
-                    }
-                    AddMouseTooltip(m_NoGate);
-                }
             }
             catch (Exception e)
             {
                 m_Disabled = true;
                 m_Error.Fail(nameof(SkiRunTooltipSystem), " — run-grade tooltip disabled until the next game load", e);
             }
-        }
-
-        /// <summary>The one-time fee of the new run being drawn, as the fee row shows it. False when there is no live new-run readout.
-        /// SkiRunToolAssistSystem reads it for the money icon.</summary>
-        public bool TryGetNewRunFee(out int fee)
-        {
-            fee = -1;
-            if (!m_Feedback.TryGetFeeInputs(out int kind, out float areaM2, out bool isNew) || !isNew)
-                return false;
-            fee = FeeOf(kind, areaM2);
-            return fee >= 0;
-        }
-
-        private int FeeOf(int kind, float areaM2)
-        {
-            RunFeatures drawn = RunFeatures.FromKind(kind);
-            if (drawn.IsPiste && drawn.Groomed && m_Hub.TryGetDrawSeed(out int gunM, out int lightM))
-                drawn = RunFeatures.FromSpacings(kind, gunM, lightM);
-            return SkiRunFees.Fee(drawn, areaM2);
         }
     }
 }

@@ -49,8 +49,8 @@ export function Line1({ id, item, t }: { id: BuildItemId; item: BuildItem; t: Tr
 }
 
 /*
- * A tile's hint (its tooltip), by kind. Stations and lift lines have none: a hint only says what a player cannot
- * find by trying.
+ * A tile's hint (its tooltip), by kind. Stations and lift lines have none but the T-bar's: a hint only says what a player
+ * cannot find by trying.
  */
 function hintEntry(id: BuildItemId): LocEntry | null {
   const kind = BUILD_RUN_KIND[id];
@@ -63,6 +63,7 @@ function hintEntry(id: BuildItemId): LocEntry | null {
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
     case "operations": return id === "pumpHouse" ? HUB_LOC.buildShortPumpHouse : HUB_LOC.buildShortGroomingShed;
+    case "station": case "line": return buildMeta(id)?.liftType === "tbar" ? HUB_LOC.buildShortTBar : null;
     default: return null;
   }
 }
@@ -139,16 +140,22 @@ function netFacts(item: BuildItem, t: Translate): BuildFact[] {
 /* The cost facts of an item: one-time, then upkeep (a billed building) or per month. */
 export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
   const k = kindOf(e.id);
-  if (k === "fence") return netFacts(e.item, t);
+  if (k === "fence" || k === "shed") return netFacts(e.item, t);   // nets: a price per km, the total at the cursor is the game's
   const draw = BUILDING_DRAW[e.id];
   const billed = !!draw && draw.upkeep > 0 && k !== "station";
-  // A snow shed is a net: C# sends no cost (-1) and vanilla's net tool shows the price per length while drawing, so no cost rows
-  if (k === "shed" && !((e.item.cost ?? -1) >= 0)) return [];
   return [
     { label: t(HUB_LOC.buildTipOnce), value: onceValue(e.id, e.item) },
     billed && draw ? { label: t(DRAW_LABEL.upkeep), value: numArg(draw.upkeep, Unit.MoneyPerMonth) }
       : { label: t(HUB_LOC.buildTipMonth), value: monthValue(e.id, e.item, t) },
   ];
+}
+
+/** What a trail's feature costs, for its check in the dock: once and per month. null when C# sends no price. */
+export function stepCost(item: BuildItem | undefined, what: "guns" | "lights"): TipLine | null {
+  const [fee, perHa, rate] = what === "guns" ? [item?.gunsPrice, item?.gunsPerHa, item?.gunsMonthlyPerHa] : [item?.lightsPrice, item?.lightsPerHa, item?.lightsMonthlyPerHa];
+  if (!((fee ?? -1) >= 0)) return null;
+  const n = (v: number | undefined) => numArg(v ?? -1, Unit.Money);
+  return <LocText key="cost" entry={HUB_FMT.buildStepAdd} args={{ FEE: n(fee), PERHA: n(perHa), RATE: n(rate) }} />;
 }
 
 /* The Run tile's options: Groomed off, then the snowmaking and lights steps, each paid once per run. */

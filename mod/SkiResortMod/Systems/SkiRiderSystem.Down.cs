@@ -6,6 +6,7 @@
 // Every lift that stops sends its top line on the hidden trip home (EndRideDown): checked each frame for the stations, each line pass for
 // the rest. Main thread. One "Riders [down]" line per fallback.
 
+using System;
 using System.Collections.Generic;
 using Game.Prefabs;
 using Unity.Entities;
@@ -38,7 +39,7 @@ namespace SkiResortMod.Systems
             m_DownAboard = m_DownBoarded = m_RodeDown = m_DownEnded = 0;
         }
 
-        /// <summary>Custody is off for the load and nothing counts again: no lift is kept running for riders that are gone.</summary>
+        /// <summary>Custody is off and nothing counts until it starts again: no lift is kept running for riders that are gone.</summary>
         private void ForgetOccupied()
         {
             m_CarrierCount.Clear();
@@ -207,21 +208,29 @@ namespace SkiResortMod.Systems
             ulong taken = SeatsTaken(loop, v, seats);
             foreach (Rider r in m_Scratch)
             {
-                if (used >= seats)
-                    break;
-                if (!RiderLive(r))
-                    continue;
-                int seat = SkiCustodyRules.FreeSeat(taken, seats);
-                if (seat < 0)
-                    break;
-                taken = SkiCustodyRules.Take(taken, seat);
-                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
-                Show(r);
-                r.State = CustodyState.Chair;
-                r.BoardedAt = now;
-                used++;
-                m_DownBoarded++;
-                m_DownBoardedAt[loop.Base] = now;
+                try
+                {
+                    if (used >= seats)
+                        break;
+                    if (!RiderLive(r))
+                        continue;
+                    int seat = SkiCustodyRules.FreeSeat(taken, seats);
+                    if (seat < 0)
+                        break;
+                    taken = SkiCustodyRules.Take(taken, seat);
+                    Hand(r, v, SeatAt(loop, seat), ActivityOf(loop), SeatTurn(loop));
+                    Show(r);
+                    r.State = CustodyState.Chair;
+                    r.BoardedAt = now;
+                    used++;
+                    m_DownBoarded++;
+                    m_DownBoardedAt[loop.Base] = now;
+                }
+                catch (Exception e)
+                {
+                    if (!PutOut(r.Body, "ride down", e))
+                        throw;
+                }
             }
             m_DirtyLines.Add(loop.Top);
         }
@@ -270,35 +279,43 @@ namespace SkiResortMod.Systems
             DownStop why = DownStop.None;
             foreach (Rider r in m_DownScratch)
             {
-                if (!RiderLive(r) || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a))
-                    continue;
-                if (!m_DownStops.TryGetValue(a.Host, out DownStop stop))
+                try
                 {
-                    if (all)
+                    if (!RiderLive(r) || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a))
+                        continue;
+                    if (!m_DownStops.TryGetValue(a.Host, out DownStop stop))
                     {
-                        stop = DownStopOf(r.Host, a.Host);
-                        m_DirtyLines.Add(a.Host);
+                        if (all)
+                        {
+                            stop = DownStopOf(r.Host, a.Host);
+                            m_DirtyLines.Add(a.Host);
+                        }
+                        else
+                            stop = LodgeStands(r.Host) && LodgeStands(a.Host) ? DownStop.None : DownStop.StationGone;
+                        m_DownStops[a.Host] = stop;
                     }
-                    else
-                        stop = LodgeStands(r.Host) && LodgeStands(a.Host) ? DownStop.None : DownStop.StationGone;
-                    m_DownStops[a.Host] = stop;
+                    if (stop == DownStop.None && all &&
+                        RideDownRules.TimedOut(r.HeldSince, m_DownBoardedAt.TryGetValue(r.Host, out uint last) ? last : 0u,
+                                               RideDownRules.WaitFrames(m_Loops[m_TopLoop[a.Host]].Shuttle, RideFramesAt(r.Host)), now))
+                        stop = DownStop.TimedOut;
+                    if (stop == DownStop.None)
+                        continue;
+                    if (m_VisBudget <= 0 || m_ReleaseBudget <= 0)
+                    {
+                        m_LineBacklog = true;   // hidden and moved (or released) whole or not at all in this pass
+                        break;
+                    }
+                    if (m_ReleaseBudget != int.MaxValue)
+                        m_ReleaseBudget--;
+                    why = stop;
+                    EndRideDown(r, a.Host);
+                    ended++;
                 }
-                if (stop == DownStop.None && all &&
-                    RideDownRules.TimedOut(r.HeldSince, m_DownBoardedAt.TryGetValue(r.Host, out uint last) ? last : 0u,
-                                           RideDownRules.WaitFrames(m_Loops[m_TopLoop[a.Host]].Shuttle, RideFramesAt(r.Host)), now))
-                    stop = DownStop.TimedOut;
-                if (stop == DownStop.None)
-                    continue;
-                if (m_VisBudget <= 0 || m_ReleaseBudget <= 0)
+                catch (Exception e)
                 {
-                    m_LineBacklog = true;   // hidden and moved (or released) whole or not at all in this pass
-                    break;
+                    if (!PutOut(r.Body, "line at the top", e))
+                        throw;
                 }
-                if (m_ReleaseBudget != int.MaxValue)
-                    m_ReleaseBudget--;
-                why = stop;
-                EndRideDown(r, a.Host);
-                ended++;
             }
             if (ended > 0)
                 LogAfterFrame($"Riders [down]: {ended} rider(s) waiting at a top went home the hidden way ({why}), at frame {now}");

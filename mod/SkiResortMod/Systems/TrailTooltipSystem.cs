@@ -2,7 +2,7 @@
 // TempCostTooltipSystem at UITooltip (load-bearing: TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
 // Lines are LocaleEN keys SkiResort.Trail.* in display units (DisplayText); the bowl brush uses TrailTooltipSystem.Bowls.cs instead, and
 // the Cat track mode adds its grade lines (TrailTooltipSystem.Grade.cs).
-// A warning or refusal leads (TooltipFlipRules.WarningsFirst). Cat track mode: five lines at most (Cap), one steepest value, no skiers line.
+// A warning or refusal leads (TooltipFlipRules.WarningsFirst), five lines at most (Cap). Cat track mode: one steepest value, no skiers line.
 // Near the screen's bottom the lines go to an own group that grows upward from above the cursor (TooltipFlipRules.Above).
 // A "!!!" ERROR disables the system until the next load.
 // Engine notes: EngineNotes/TrailTooltipSystem.md
@@ -26,8 +26,28 @@ namespace SkiResortMod.Systems
 
         private TrailStrokeToolSystem m_Tool;
         private TrailSystem m_Trails;
-        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_HoverRefund, m_SnapStart, m_SnapEnd;
+        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_SnapStart, m_SnapEnd;
         private IntTooltip m_Fee, m_EditFee;
+        /// <summary>The fee's label says which of the trails pay for snow guns.</summary>
+        private LocalizedString FeeLabel(TrailStrokeToolSystem.Live live)
+        {
+            if (live.Pieces == 0)
+                return TrailRules.FeeHasGuns(live.Kind, live.Flags) ? m_FeeGunsLabel : m_FeeLabel;
+            if (live.GunsPieces == 0 || live.GunsPieces == live.Pieces)
+                return live.GunsPieces > 0 ? m_FeeGunsLabel : m_FeeLabel;
+            if (m_FeeSomeN != live.GunsPieces || m_FeeSomeOf != live.Pieces)
+            {
+                m_FeeSomeN = live.GunsPieces;
+                m_FeeSomeOf = live.Pieces;
+                m_FeeSomeLabel = LocalizedString.Id(Prefix + "FEE_GUNS_SOME", ("N", new LocalizedNumber<int>(m_FeeSomeN, "integer")),
+                    ("MAX", new LocalizedNumber<int>(m_FeeSomeOf, "integer")));
+            }
+            return m_FeeSomeLabel;
+        }
+
+        private LocalizedString m_FeeSomeLabel;   // "3 of 4 with snow guns", built when a number changed
+        private int m_FeeSomeOf = -1, m_FeeSomeN = -1;
+        private readonly LocalizedString m_FeeLabel = LocalizedString.Id(Prefix + "FEE"), m_FeeGunsLabel = LocalizedString.Id(Prefix + "FEE_GUNS");
         private ErrorLatch m_Error;   // tripped = off until the next load
         // this frame's lines, and the group above the cursor near the screen's bottom
         private readonly List<IWidget> m_Lines = new List<IWidget>();
@@ -65,7 +85,6 @@ namespace SkiResortMod.Systems
             m_Lot = new StringTooltip { path = "skiTrailLot", color = TooltipColor.Warning };
             m_Notice = new StringTooltip { path = "skiTrailNotice", color = TooltipColor.Info };
             m_HoverName = new StringTooltip { path = "skiTrailHoverName", color = TooltipColor.Info };
-            m_HoverRefund = new StringTooltip { path = "skiTrailHoverRefund", color = TooltipColor.Info };
             m_SnapStart = new StringTooltip { path = "skiTrailSnapStart", color = TooltipColor.Success };
             m_SnapEnd = new StringTooltip { path = "skiTrailSnapEnd", color = TooltipColor.Success };
             m_EditFee = new IntTooltip
@@ -80,7 +99,7 @@ namespace SkiResortMod.Systems
             {
                 path = "skiTrailFee",
                 icon = "Media/Game/Icons/Money.svg",
-                label = LocalizedString.Id(Prefix + "FEE"),
+                label = m_FeeLabel,
                 unit = "money",
             };
             Mod.Log.Info($"{nameof(TrailTooltipSystem)} created");
@@ -121,8 +140,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             TooltipFlipRules.WarningsFirst(m_Lines, w => w is StringTooltip s && (s.color == TooltipColor.Warning || s.color == TooltipColor.Error));
-            if (m_Tool.CatTrackMode)
-                TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines);   // the grade lines stand right after the rating
+            // the last lines go first, never the price (the only IntTooltips); the grade lines stand right after the rating
+            TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines, w => w is IntTooltip);
             InputManager input = InputManager.instance;
             bool above = false;
             float2 at = default;
@@ -243,6 +262,7 @@ namespace SkiResortMod.Systems
                 // a stroke too short to be a trail: no fee and no skiers line, the too-short line says it (TrailRules.ReadoutPrices)
                 bool prices = TrailRules.ReadoutPrices(live.Refusal);
                 m_Fee.value = live.Fee;
+                m_Fee.label = FeeLabel(live);
                 m_Fee.color = live.CanPay ? TooltipColor.Info : TooltipColor.Error;
                 if (prices)
                     AddMouseTooltip(m_Fee);
@@ -319,15 +339,13 @@ namespace SkiResortMod.Systems
             NoticeLine();
         }
 
-        /// <summary>A hovered trail or bowl: its name, rating and the refund its delete gives (the hub's trash).</summary>
+        /// <summary>A hovered trail or bowl: its name and rating. No refund: the tool cannot delete a whole trail, the hub's row does.</summary>
         private void HoverLines()
         {
             m_HoverName.value = m_Tool.HoverPinned
                 ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)))
                 : LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
             AddMouseTooltip(m_HoverName);
-            m_HoverRefund.value = LocalizedString.Id(Prefix + "HOVER_REFUND", ("MONEY", new LocalizedNumber<int>(m_Tool.HoverRefund, "money")));
-            AddMouseTooltip(m_HoverRefund);
         }
 
         /// <summary>TrailSystem.NoticeKey while it shows (NoticeFrames), else null.</summary>
@@ -386,8 +404,7 @@ namespace SkiResortMod.Systems
             switch (m_Tool.HoverHandle)
             {
                 case TrailStrokeToolSystem.HandleKind.Node:
-                    return m_Tool.HoverNode == 0 || (m_Trails.IsLiveTrail(hover) && m_Tool.HoverNode >= m_Trails.ShapeOf(hover).Count - 1)
-                        ? (m_Tool.HoverEndJoins() ? "PROMPT_END" : null) : "PROMPT_NODE";
+                    return m_Tool.HoverBuiltEnd ? (m_Tool.HoverEndJoins() ? "PROMPT_END" : "PROMPT_END_MOVE") : "PROMPT_NODE";
                 case TrailStrokeToolSystem.HandleKind.Edge:
                     return null;
                 default:

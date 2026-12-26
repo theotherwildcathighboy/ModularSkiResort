@@ -16,19 +16,28 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { useT } from "../l10n";
 import { hubTriggers } from "../bindings";
-import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
+import { foldLast$, folds$, isFoldOpen, toggleFold, viewRoom$ } from "./hubState";
 import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, nextAnchorRow, nextPageTitleRow, rootFontPx } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, MarkSlot, Tip, cx, numArg } from "./parts";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 export const GLYPH_FOLD_CLOSED = "Media/Glyphs/ThickStrokeArrowRight.svg";
 export const GLYPH_FOLD_OPEN = "Media/Glyphs/ThickStrokeArrowDown.svg";
 
+/** The room for a page's rows, in whole rem, for a view that sizes a chart from it (hubState viewRoom$). Written only on a change. */
+function publishRoom(roomPx: number): void {
+  const one = lengthPx("1rem");
+  const rem = one > 0 ? Math.floor(roomPx / one) : 0;
+  if (Math.abs(rem - viewRoom$.value) > 1) viewRoom$.update(rem);
+}
+
 /** The panel body (HubPanel's `.body`): what the pager measures against */
 export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
-/** A fold: a header row (label, optional value) with a chevron. Its children render only while it is open. Folds are independent. */
+/** A fold: a header row (label and value) with a chevron. Every fold gives its result in `value`, open and closed
+ *  (test-hub-rules "every fold heading carries its result"). Its children render only while it is open. Folds are independent. */
 export function Fold({ view, id, label, value, mark, tip, header, op, children }: {
   view: string;
   id: string;
@@ -49,7 +58,7 @@ export function Fold({ view, id, label, value, mark, tip, header, op, children }
     <>
       <Tip tip={tip}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, open && styles.foldRowOpen, last && styles.foldRowLast) }}
-          onSelect={() => toggleFold(view, id)}>
+          selectSound={CLICK_SOUND.fold} onSelect={() => toggleFold(view, id)}>
           <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
           {op !== undefined && <div className={styles.infoOp}>{op}</div>}
           <div className={styles.infoLabel}>{label}</div>
@@ -98,9 +107,14 @@ function freeHeight(body: HTMLElement, box: HTMLElement): number {
     return Math.max(0, limit - box.getBoundingClientRect().bottom);
   } catch { return 0; }
 }
+/** The height the body can take before the Scrollable shows its bar, in px. */
+export function bodyRoom(body: HTMLElement): number {
+  const box = body.parentElement;
+  return box ? innerHeight(box) + freeHeight(body, box) : 0;
+}
 /** A computed length in px. Gameface's getComputedStyle returns the authored unit ("4rem") and a root font size in vw, Chrome returns
  *  px (a margin of "4rem" would read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
-function lengthPx(v: string): number {
+export function lengthPx(v: string): number {
   const w = window.innerWidth, h = window.innerHeight;
   let rem = 16;
   try { rem = rootFontPx(getComputedStyle(document.documentElement).fontSize, w, h); } catch { /* the CSS initial 16 px */ }
@@ -423,6 +437,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
           }
         }
         roomRef.current = room;
+        if (room !== null) publishRoom(room);
       }
       if (room === null) {
         // No room measured yet (or the footer changed): show every row. The fresh pass after it is drawn measures
@@ -436,18 +451,21 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       // A row with keepTailClass starts a block that runs to the next such row (or the last row). A block stays on one page while it
       // fits a page alone (History: "This season so far" must not start page 2 at Net without its header, and the revenue chart under it
       // keeps its own block). Too tall for a page: it splits like any rows.
+      // The markers at a block's end (divider, PagePart) open the next part, so they are not in the block.
+      const has = (r: HTMLElement, c: string): boolean => !!c && r.className.indexOf(c) >= 0;
+      const isMarker = rows.map((r) => has(r, skipClass) || has(r, partClass));
       const keepStarts: number[] = [];
       if (keepTailClass) rows.forEach((r, i) => { if (r.className.indexOf(keepTailClass) >= 0) keepStarts.push(i); });
       const keepBlockOf: number[] = rows.map(() => -1);   // row i -> the first row of its block when that block fits a page alone
       for (let k = 0; k < keepStarts.length; k++) {
-        const from = keepStarts[k], to = k + 1 < keepStarts.length ? keepStarts[k + 1] : rows.length;
+        const from = keepStarts[k];
+        let to = k + 1 < keepStarts.length ? keepStarts[k + 1] : rows.length;
+        while (to - 1 > from && isMarker[to - 1]) to--;
         let tail = 0;
         for (let i = from; i < to; i++) tail += heights[i];
         if (tail <= room) for (let i = from; i < to; i++) keepBlockOf[i] = from;
       }
-      const has = (r: HTMLElement, c: string): boolean => !!c && r.className.indexOf(c) >= 0;
       const isHeading = rows.map((r) => has(r, headingClass) && !has(r, foldRowClass));
-      const isMarker = rows.map((r) => has(r, skipClass) || has(r, partClass));
       const pageOf: number[] = [];
       let p = 0, acc = 0, start = 0;
       for (let i = 0; i < rows.length; i++) {
@@ -458,7 +476,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
           let from = i;
           if (forced) from = i;
           else if (keepBlockOf[i] >= 0 && i > keepBlockOf[i] && keepBlockOf[i] > start) from = keepBlockOf[i];
-          else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = i - 1;
+          else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = breakBeforeHeading(i - 1, start, isHeading, isMarker, heights);   // with its section's heading
           else {
             from = breakBeforeHeading(i, start, isHeading, isMarker, heights);
             if (keepBlockOf[from] >= 0 && keepBlockOf[from] < from) from = i;   // the last rows of a kept block stay with their block

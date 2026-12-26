@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
         {
             public Entity Key;
             public AvalancheZone Slide;
-            public float2[] Path, Walk;
+            public float2[] Path, Walk, Sides;  // Sides: how wide its snow lies (SlideWidthRules), for the look and for what it hits
+            public readonly List<SlideRow> Snow = new List<SlideRow>();
             public List<MapSlideHit> Hits;      // Running: its buildings by the front's arrival; null until asked
             public readonly List<Entity> Edges = new List<Entity>();
             public HashSet<Entity> Inside;
@@ -56,6 +57,7 @@ namespace SkiResortMod.Systems
         private readonly List<AvalancheZone> m_Slides = new List<AvalancheZone>();
         private readonly List<MapSlideHit> m_Hits = new List<MapSlideHit>();
         private readonly List<float3> m_Points = new List<float3>();
+        private readonly List<SlideRow> m_Rows = new List<SlideRow>();   // the asked slides' snow
         private readonly HashSet<Entity> m_Inside = new HashSet<Entity>();
         private Ask m_Ask;
         private Live m_Asked;                 // Ask.Start: the slide that asked
@@ -170,13 +172,17 @@ namespace SkiResortMod.Systems
             live.Slide = ZoneOf(r);
             m_Points.Clear();
             live.Path = MapSlideRules.Lay(h, ref live.Slide, m_Points);
-            live.Walk = live.Path == null ? null : SlidePathRules.Walk(h, r.Release, math.max(r.LengthM, AvalancheCloudRules.CloudPathM));
-            return live.Path != null;
+            if (live.Path == null)
+                return false;
+            live.Snow.Clear();
+            live.Sides = MapSlideRules.Cover(h, ref live.Slide, live.Path, live.Snow);
+            live.Walk = SlidePathRules.Walk(h, r.Release, math.max(r.LengthM, AvalancheCloudRules.CloudPathM));
+            return true;
         }
 
         private MapSlideView ViewOf(in SkiMapSlide r, Live live) => new MapSlideView
         {
-            Key = live.Key, Walk = live.Walk, Release = r.Release, LengthM = r.LengthM, HalfM = r.HalfWidthM, Size = r.m_Size,
+            Key = live.Key, Walk = live.Walk, Sides = live.Sides, Zone = live.Slide, Rows = live.Snow, Release = r.Release, LengthM = r.LengthM, HalfM = r.HalfWidthM, Size = r.m_Size,
             StartFrame = (uint)r.m_StartFrame, Pace = live.Pace, UntilFrame = r.m_UntilFrame,
         };
 
@@ -239,11 +245,14 @@ namespace SkiResortMod.Systems
                 return;
             m_Slides.Clear();
             m_Points.Clear();
+            m_Rows.Clear();
             AvalancheZone s = live.Slide;
             if (MapSlideRules.Lay(map.Ground(), ref s, m_Points) == null)
                 return;
+            s.RowFrom = 0;
+            m_Rows.AddRange(live.Snow);   // the very snow that is drawn
             m_Slides.Add(s);
-            if (!map.AskReach(m_Slides, m_Points))
+            if (!map.AskReach(m_Slides, m_Points, m_Rows))
                 return;
             m_Ask = Ask.Start;
             m_Asked = live;

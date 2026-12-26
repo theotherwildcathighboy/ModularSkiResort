@@ -164,6 +164,86 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Reads the buildings and trails now: a pump house or trail placed while the game is paused counts at once.</summary>
+        internal void RereadUnits() => Ready();
+
+        /// <summary>A pump house stands in this ski area by the last poll: also one that is switched off or rests off-season, never a destroyed one.</summary>
+        internal bool HasPumpHouse(Entity gate)
+        {
+            if (gate == Entity.Null || !m_Game || m_Disabled)
+                return false;
+            for (int i = 0; i < m_Units.Count; i++)
+                if (!m_Units[i].Shed && m_Units[i].Gate == gate)
+                    return true;
+            return false;
+        }
+
+        /// <summary>What the pump houses of a ski area can feed. The player's question before he pays for snow guns.</summary>
+        internal struct PumpFeed
+        {
+            public float GunsHa;         // the trails and cat tracks that have snow guns
+            public float CanHa, AirC;    // what the pumps feed at once in this air: the air now, out of the gun season the reference
+            public bool Off;             // every pump house is switched off or without power (not the ones the resort closed)
+        }
+
+        /// <summary>False without a pump house. The numbers are those of the pump house's own lines in the hub (SnowCapacityRules), from the last
+        /// read of the city: the trail tool asks often.</summary>
+        internal bool TryPumpFeed(Entity gate, out PumpFeed feed)
+        {
+            feed = new PumpFeed { AirC = SnowCapacityRules.ReferenceAirC };
+            if (!HasPumpHouse(gate))
+                return false;
+            int pumps = 0;
+            foreach (Unit u in m_Units)
+                if (!u.Shed && u.Gate == gate && (u.On || u.Resting))
+                    pumps += u.Count;
+            feed.Off = pumps == 0;
+            foreach (TrailFacts t in m_Facts.Values)
+                if (t.Guns && t.Area.Gate == gate)
+                    feed.GunsHa += t.AreaM2 / 10000f;
+            if (InForceFor(gate) && m_Seasons.GunsMayRun(gate) && m_Areas.TryGetValue(gate, out Area a) && a.GunTrails.Count > 0 && math.isfinite(a.AirC))
+                feed.AirC = a.AirC;
+            feed.CanHa = SnowCapacityRules.CapacityM2(pumps, feed.AirC) / 10000f;
+            return true;
+        }
+
+        /// <summary>The offer of snow guns for a ski area's trails.</summary>
+        internal struct GunlessAnswer
+        {
+            public int Cost;             // for every trail of the list
+            public float AreaM2;         // their area
+            public int Closed;           // trails without guns that the player has closed: not in the list
+            public bool SomeHave;        // a trail of the area has snow guns
+        }
+
+        /// <summary>The groomed trails without snow guns in a ski area with a pump house. The ones that the player has closed stay out. Cat tracks do
+        /// not count: nobody waits for one to open. False with an empty list.</summary>
+        internal bool TryGunless(Entity gate, List<Entity> into, out GunlessAnswer answer)
+        {
+            into.Clear();
+            answer = default;
+            if (!HasPumpHouse(gate) || !Ready())
+                return false;
+            foreach (KeyValuePair<Entity, TrailFacts> kv in m_Facts)
+            {
+                TrailFacts t = kv.Value;
+                if (t.CatTrack || t.Area.Gate != gate)
+                    continue;
+                answer.SomeHave |= t.Guns;
+                if (t.Guns || !m_Trails.TrySnowGunsPrice(kv.Key, out int one))
+                    continue;
+                if (TrailRules.PlayerClosed(EntityManager.GetComponentData<SkiTrail>(kv.Key).m_Flags))
+                {
+                    answer.Closed++;
+                    continue;
+                }
+                into.Add(kv.Key);
+                answer.Cost += one;
+                answer.AreaM2 += t.AreaM2;
+            }
+            return into.Count > 0;
+        }
+
         /// <summary>There is work for an area's buildings of one kind, from the last snow pass: snow guns that want water, or a trail that
         /// asks for a groomer with snow enough for one. The caller adds the calendar (OffSeasonRules.WorkSeason). During the free season
         /// of an older city the guns need no pump house, so nothing is measured and the calendar alone decides.</summary>

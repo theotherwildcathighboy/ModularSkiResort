@@ -1041,8 +1041,9 @@ namespace SkiResortMod.Systems
             // a sync point only for a station the prefetch has not read yet. A transition re-bases or freezes the loop's offsets.
             bool holdChanged = PollHolds(timeS, rebuilt);
 
-            // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway).
-            if (timeS == m_LastMoveTimeS && !rebuilt && !holdChanged)
+            // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway). Nor is new snow under a
+            // T-bar's riders.
+            if (timeS == m_LastMoveTimeS && !rebuilt && !holdChanged && !TBarSnowMoved())
             {
                 // paused. The derived positions are identical. Write nothing.
                 m_DiagPausedSkips++;
@@ -2203,8 +2204,7 @@ namespace SkiResortMod.Systems
                 return false;
             if (m_HoldCharge == null)
                 m_HoldCharge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
-            if (m_HoldRiders == null)
-                m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>();
+            HoldRiders();
             bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
             bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // The player's Close only
             bool occupied = m_HoldRiders != null && m_HoldRiders.OccupiedLift(hold.Base);   // on a carrier, or at the top for the ride down
@@ -2216,6 +2216,8 @@ namespace SkiResortMod.Systems
         }
 
         private SkiRiderSystem m_HoldRiders;   // resolved lazily (GetExistingSystemManaged, never created here)
+
+        private SkiRiderSystem HoldRiders() => m_HoldRiders ?? (m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>());
 
         private SkiLiftChargeSystem m_HoldCharge;   // resolved lazily (GetExistingSystemManaged, never created here)
 

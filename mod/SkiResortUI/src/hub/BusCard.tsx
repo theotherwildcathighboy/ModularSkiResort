@@ -13,6 +13,7 @@ import type { LocEntry } from "../l10n";
 import styles from "./hub.module.scss";
 import { HUB_LOC } from "./hubText";
 import { InfoLine, Num, numArg } from "./parts";
+import { SideCard } from "./SideCard";
 
 const NOT_RUNNING: Readonly<Partial<Record<BusCardStateName, LocEntry>>> = {
   noRoad: HUB_LOC.busCardNoRoad,
@@ -26,13 +27,13 @@ export function BusCard(): JSX.Element | null {
   if (!card.shown) return null;
   const notRunning = NOT_RUNNING[card.state];
   return (
-    <div className={styles.busCard}>
+    <SideCard minRem={[300, 120]}>
       <div className={styles.busCardTitle}>{t(HUB_LOC.busCardTitle)}</div>
       {card.area !== "" && <InfoLine label={t(HUB_LOC.resortCaption)} value={card.area} />}
       {notRunning && <InfoLine label={t(HUB_LOC.busCardStatus)} value={t(notRunning)} />}
       <InfoLine label={t(HUB_LOC.busCardGuests)} value={numArg(card.guestsMonth, Unit.Integer)} />
       <InfoLine label={t(HUB_LOC.busCardBill)} value={<Num value={card.billMonth} unit={Unit.MoneyPerMonth} />} />
       {card.distanceM > 0 && <InfoLine label={t(HUB_LOC.busCardDistance)} value={<Num value={card.distanceM} unit={Unit.Length} />} />}
-    </div>
+    </SideCard>
   );
 }

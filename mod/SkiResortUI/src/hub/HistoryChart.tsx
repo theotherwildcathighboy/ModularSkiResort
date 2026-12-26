@@ -26,6 +26,10 @@ export const HISTORY_COLOR = {
   net: "#f0fbff",
   attraction: "#9085e9",
   lastSeason: "#646c7e",
+  lastSeasonBar: "rgba(150, 160, 182, 0.38)",   // fainter than this season's bars: a month that has only a gray bar reads as last season's
+  skiMonths: "rgba(120, 180, 230, 0.16)",   // the shade behind the ski months of the Overview's chart, and its swatch in the legend
+  skiMonthsKey: "rgba(120, 180, 230, 0.55)",
+  passSale: "#4bc3f1",   // the months a season pass is on sale, and the frame of the month now: the game's accent
 } as const;
 
 /** The income and costs colors as "r, g, b": the revenue chart shades them per part (HISTORY_COLOR above has one fixed alpha). */
@@ -141,10 +145,10 @@ function Gutter({ sizers, height, labels }: {
 }
 
 /** The scale labels of a plot with its zero line at zeroY: top value, "0", bottom value. The "0" stands on its line, above it when the bottom
- *  value needs the room below. A value that would still lie on the "0" is left out (digits have a quarter line of air, so they may share that). */
+ *  value needs the room below. A value that would still lie on the "0" is left out (digits have air above and below, so two values may share a tenth of a line). */
 function scaleLabels(scale: ChartScale, height: number, zeroY: number, topLabel: ReactNode, bottomLabel: ReactNode) {
-  const h = labelH(), under = height - zeroY, need = 0.75 * h;
-  const zeroAlign: "top" | "middle" | "bottom" = zeroY <= h / 2 ? "top" : under <= h / 2 || (scale.bottom > 0 && under - h / 2 < need && under >= need) ? "bottom" : "middle";
+  const h = labelH(), under = height - zeroY, need = 0.9 * h;
+  const zeroAlign: "top" | "middle" | "bottom" = zeroY <= h / 2 ? "top" : under <= h / 2 || (scale.bottom > 0 && under - h / 2 < h && under >= need) ? "bottom" : "middle";
   const zeroTop = zeroAlign === "top" ? zeroY : zeroAlign === "middle" ? zeroY - h / 2 : zeroY - h;
   const out: Array<{ key: string; y: number; align: "top" | "middle" | "bottom"; node: ReactNode }> = [];
   if (scale.top > 0 && zeroTop >= need) out.push({ key: "t", y: 0, align: "top", node: topLabel });
@@ -153,7 +157,7 @@ function scaleLabels(scale: ChartScale, height: number, zeroY: number, topLabel:
   return out;
 }
 
-export function BarChart({ slots, up, down, line, behind, scale, height, hover, onHover, topLabel, bottomLabel, sizers, axis, tip }: {
+export function BarChart({ slots, up, down, line, behind, scale, height, hover, onHover, topLabel, bottomLabel, sizers, axis, tip, shade, focus = -1, foot }: {
   slots: readonly ChartSlot[];
   up: readonly ChartSeries[];
   down: readonly ChartSeries[];
@@ -175,6 +179,12 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
   axis: ReadonlyArray<string>;
   /** The tooltip (the hovered bucket's numbers): on the plot's own div (parts.tsx Tip rule). */
   tip: ReactNode;
+  /** The slots with a shade behind them (the ski months). */
+  shade?: readonly boolean[] | null;
+  /** The slot with a frame (the month now), -1 none. */
+  focus?: number;
+  /** A strip under the axis, one cell per slot. */
+  foot?: ReactNode;
 }): JSX.Element {
   const n = slots.length;
   const span = Math.max(1e-9, scale.top + scale.bottom);
@@ -188,8 +198,8 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
     for (let i = 0; i < n; i++) {
       const x = i * slotW + (slotW - backW) / 2;
       const u = behind.up[i], d = behind.down[i];
-      if (finite(u) && u > 0) marks.push(<rect key={`bu${i}`} x={x} y={zeroY - u * unit} width={backW} height={Math.max(0.5, u * unit)} fill={HISTORY_COLOR.lastSeason} />);
-      if (finite(d) && d > 0) marks.push(<rect key={`bd${i}`} x={x} y={zeroY} width={backW} height={Math.max(0.5, d * unit)} fill={HISTORY_COLOR.lastSeason} />);
+      if (finite(u) && u > 0) marks.push(<rect key={`bu${i}`} x={x} y={zeroY - u * unit} width={backW} height={Math.max(0.5, u * unit)} fill={HISTORY_COLOR.lastSeasonBar} />);
+      if (finite(d) && d > 0) marks.push(<rect key={`bd${i}`} x={x} y={zeroY} width={backW} height={Math.max(0.5, d * unit)} fill={HISTORY_COLOR.lastSeasonBar} />);
     }
   }
   for (let i = 0; i < n; i++) {
@@ -228,6 +238,7 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
         <Tip tip={tip}>
           <div className={styles.histPlot} onMouseMove={(e) => onHover(pointerBucket(e, n))} onMouseLeave={() => onHover(-1)}>
             <svg className={styles.histSvg} viewBox={`0 0 ${VIEW_W} ${height}`} preserveAspectRatio="none" style={{ height: `${height}rem` }}>
+              {shade && shade.map((on, i) => on && <rect key={`s${i}`} x={i * slotW} y={0} width={slotW} height={height} fill={HISTORY_COLOR.skiMonths} />)}
               {hoverX >= 0 && <rect x={hoverX} y={0} width={slotW} height={height} fill="#ffffff" fillOpacity={0.08} />}
               {gapMarks(slots, slotW, height)}
               <line x1={0} y1={0} x2={VIEW_W} y2={0} stroke="#ffffff" strokeOpacity={0.12} strokeWidth={1} />
@@ -236,10 +247,12 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
               <line x1={0} y1={zeroY} x2={VIEW_W} y2={zeroY} stroke="#ffffff" strokeOpacity={0.45} strokeWidth={1} />
               {backPath !== "" && <path d={backPath} fill="none" stroke={HISTORY_COLOR.lastSeason} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
               {path !== "" && line && <path d={path} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+              {focus >= 0 && <rect x={focus * slotW + 1} y={1} width={slotW - 2} height={height - 2} fill="none" stroke={HISTORY_COLOR.passSale} strokeWidth={1.5} />}
             </svg>
           </div>
         </Tip>
         <AxisRow labels={axis} />
+        {foot}
       </div>
     </div>
   );

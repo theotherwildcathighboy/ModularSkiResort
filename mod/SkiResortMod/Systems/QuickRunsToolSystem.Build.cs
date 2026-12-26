@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         /// <summary>Runs built so far / runs in this build (the hub's and the tooltip's "Building runs N / M").</summary>
         internal int BuildDone => m_BuildDone;
         internal int BuildTotal => m_BuildTotal;
-        internal bool Building => m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry || m_Phase == ToolPhase.Applying;
+        internal bool Building => m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry;
 
         /// <summary>Enter / the hub's Build: refuse, or emit every enabled candidate.</summary>
         private void BuildFromTool(string why)
