@@ -4942,10 +4942,10 @@ function run(srcDir) {
 
     const mtCss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\r\n/g, "\n"), tsx = fs.readFileSync(path.join(srcDir, "hub", "Mountain.tsx"), "utf8");
     const mtRule = (n) => (new RegExp("\\n\\." + n + " \\{\\n([^}]*)\\}").exec(mtCss) || ["", ""])[1], edgeTool = fs.readFileSync(path.join(__dirname, "make-mountain-images.js"), "utf8");
-    eq("T-mountain.14 the words lie over the picture on a dark box of their own, which grows with them; the soft edge stands above it and ends in its color; no height in %",
-      [/position: relative;/.test(mtRule("mtOver")), /background-color: var\(--hubMtWords\);/.test(mtRule("mtOver")), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver"),
-        /height: \d+rem;/.test(mtRule("mtEdge")), /position: absolute/.test(mtRule("mtEdge")), [...mtCss.matchAll(/\n\.mt\w+ \{\n([^}]*)\}/g)].filter((m) => /\n  (min-|max-)?height: [\d.]+%/.test("\n" + m[1])).length,
-        /--hubMtWords: rgba\(16, 23, 38, 0\.8\);/.test(mtCss), edgeTool.includes("[16, 23, 38, 0.8 * smooth(t)]")], [true, true, true, true, false, 0, true, true]);
+    const rem = (r, k) => Number((new RegExp("\\n?  " + k + ": (\\d+)rem;").exec(r) || [0, NaN])[1]);
+    eq("T-mountain.14 the words lie over the picture and a dark edge that is longer than the picture is tall, soft only above the first line; no height in %",
+      [/position: relative;/.test(mtRule("mtOver")), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver"), rem(mtRule("mtEdge"), "height") >= MT.MOUNTAIN_H, /overflow: hidden;/.test(mtRule("mountain")),
+        edgeTool.includes(`t * ${rem(mtRule("mtEdge"), "height")} / ${rem(mtRule("mtWords"), "padding-top")})`), [...mtCss.matchAll(/\n\.mt\w+ \{\n([^}]*)\}/g)].filter((m) => /\n  (min-|max-)?height: [\d.]+%/.test("\n" + m[1])).length], [true, true, true, true, true, 0]);
     // The chairs in motion
     {
       const line = MT.ropeOf([0, 10000, 1, 10000, 10000, 1]), els = [0, 1].map(() => ({ style: {} })), xOf = (e) => Number(/translate3d\(([-\d.]+)rem/.exec(e.style.transform)[1]), clocks = new Map();

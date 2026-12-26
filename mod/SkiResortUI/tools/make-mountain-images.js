@@ -9,7 +9,7 @@ const path = require("path");
 const zlib = require("zlib");
 
 const OUT = path.resolve(__dirname, "..", "src", "hub", "images");
-const W = 8, H = 128;
+const W = 8, H = 128, EDGE_H = 480;
 
 function crc(buf) {
   let c = ~0;
@@ -23,7 +23,7 @@ function chunk(type, data) {
   return Buffer.concat([head, body, tail]);
 }
 /** A picture W x H whose color depends on the row only: `at(t)` = [r, g, b, alpha 0..1] for t from 0 (top) to 1 (foot). */
-function write(name, at) {
+function write(name, at, H) {
   const rows = [];
   for (let y = 0; y < H; y++) {
     const [r, g, b, a] = at(y / (H - 1)), px = Buffer.from([r, g, b, a * 255].map((v) => Math.round(v)));
@@ -40,7 +40,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a + (b - a) * t;
 
 fs.mkdirSync(OUT, { recursive: true });
-// see-through at the top, at its foot the color of the box under the words (hub.module.scss --hubMtWords)
-write("mountainEdge.png", (t) => [16, 23, 38, 0.8 * smooth(t)]);
+// see-through at the top, from .mtWords' padding-top on (34 of the 240 rem of .mtEdge) one even dark for white words
+write("mountainEdge.png", (t) => [16, 23, 38, 0.82 * smooth(Math.min(1, t * 240 / 34))], EDGE_H);
 // the sky glows, the snow catches less of it
-write("mountainSun.png", (t) => [255, mix(138, 160, t), mix(46, 84, t), mix(0.56, 0.24, smooth(t))]);
+write("mountainSun.png", (t) => [255, mix(138, 160, t), mix(46, 84, t), mix(0.56, 0.24, smooth(t))], H);
