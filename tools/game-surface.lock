@@ -903,6 +903,7 @@ type Game.Tools.ObjectToolBaseSystem class 19f399fa2d
 type Game.Tools.ObjectToolSystem class 223ebc9674
 type Game.Tools.OwnerDefinition struct e89ddbb05b m_Prefab:Entity m_Position:float3 m_Rotation:quaternion
 type Game.Tools.PlacementOverrides struct b25476e645 m_OverrideParentMesh:bool m_ParentMesh:int m_OverrideGroupIndex:bool m_GroupIndex:int m_OverrideProbability:bool m_Probability:int m_ColorVariationNumber:byte
+type Game.Tools.Recent struct 3dc73ba53d m_ModificationFrame:uint m_ModificationCost:int
 type Game.Tools.RouteToolSystem class 3ecf8ae05b
 type Game.Tools.SelectionToolSystem class 5e5d8a8443
 type Game.Tools.SelectionType enum 23cccb9372 None=0 ServiceDistrict=1 MapTiles=2
@@ -1029,6 +1030,7 @@ anchor BoneRetrofitSystem after Game.Serialization.RequiredComponentSystem Deser
 anchor BullwheelBoneSystem after Game.Rendering.InitializeBonesSystem Rendering
 anchor LeftoverClearSystem before Game.Serialization.ClearSystem Deserialize
 anchor LeftoverRepairSystem after Game.Serialization.RequiredComponentSystem Deserialize
+anchor LiftActUndoSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor LiftLineIconSystem after Game.Net.ConnectionWarningSystem ModificationEnd
 anchor LiftLineTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor LiftPowerCueSystem after Game.Simulation.ElectricityStatusSystem GameSimulation interval{return 128;} offset{return 127;}

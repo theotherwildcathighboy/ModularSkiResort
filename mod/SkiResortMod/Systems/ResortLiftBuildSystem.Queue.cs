@@ -1,5 +1,5 @@
-// The lift build queue of the Resort Planner: builds one lift or all kept lifts of the plan sheet,
-// lowest bottom spot first. Per lift:
+// The lift build queue: builds one lift or all kept lifts of the plan sheet, lowest bottom spot first, and the lift the player drew in one
+// act (ResortLiftBuildSystem.Act.cs: all or nothing, its stations go again when a step fails). Per lift of the sheet:
 // 1. Money: the city must pay the lift's estimate less the stations it already has, else Refused MONEY and nothing is placed.
 // 2. Pose: LiftOrder.Pose, else Refused POSE.
 // 3. Stations: the missing ones go to the station placer (StationPlaceToolSystem.Enqueue), the base first
@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         /// <summary>A scripted line the lift tool never picked within this many frames: the queue stops (the tool did not open).</summary>
         private const int LinePickMaxFrames = 600;
 
-        private enum JobStep : byte { Placing, Settling, Line }
+        private enum JobStep : byte { Placing, Settling, Line, Undoing }
 
         /// <summary>Who asked for a lift: it gets the stations, the state and the over-limit tower of its job, and nothing once it is gone
         /// (Live false).</summary>
@@ -111,6 +111,8 @@ namespace SkiResortMod.Systems
             public LiftOrder Order;
             public ILiftCaller Caller;
             public string Name => Order.Name;
+            public LiftLineToolSystem.LiftAct Act => (Caller as HandCaller)?.Act;
+            public ActFailure Failure;
             public JobStep Step;
             public int StepFrame;
             public string BaseTag, TopTag;
@@ -153,7 +155,7 @@ namespace SkiResortMod.Systems
         private TerrainSystem m_TerrainSystem;
 
         /// <summary>The queue has a lift in flight or keys waiting.</summary>
-        internal bool QueueBusy => m_Job != null || m_Pending.Count > 0;
+        internal bool QueueBusy => m_Job != null || m_NextAct != null || m_Pending.Count > 0;
 
         /// <summary>The queue is on: a lift in flight, or keys waiting for their turn (a lift may have just finished).</summary>
         internal bool QueueRunning => m_Running;
@@ -180,12 +182,14 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Undo = World.GetOrCreateSystemManaged<LiftActUndoSystem>();
         }
 
         private void ResetQueue()
         {
             m_Pending.Clear();
             m_Watches.Clear();
+            m_NextAct = null;
             m_Job = null;
             m_Running = false;
             m_StopAsked = false;
@@ -321,6 +325,11 @@ namespace SkiResortMod.Systems
                 StepJob(m_Job);
                 return;
             }
+            if (m_NextAct != null)
+            {
+                BeginAct();
+                return;
+            }
             if (!m_Running || m_Frame < m_StartFrame)
                 return;
             while (m_Job == null && m_Pending.Count > 0)
@@ -451,7 +460,9 @@ namespace SkiResortMod.Systems
                 Refuse(order, caller, "PREFAB", "the lift type has no catalog row");
                 return;
             }
-            long need = order.StillToPay(baseSt != Entity.Null, topSt != Entity.Null);
+            LiftLineToolSystem.LiftAct act = (caller as HandCaller)?.Act;
+            bool baseHad = act != null ? !act.Base.Open : baseSt != Entity.Null, topHad = act != null ? !act.Top.Open : topSt != Entity.Null;   // a loose line end takes no station
+            long need = order.StillToPay(baseHad, topHad);
             long money = CityMoney();
             if (money < need)
             {
@@ -468,7 +479,7 @@ namespace SkiResortMod.Systems
             {
                 Key = key, Order = order, Caller = caller, Step = JobStep.Placing, StepFrame = m_Frame,
                 BaseTag = order.Name + " base", TopTag = order.Name + " top", Base = baseSt, Top = topSt,
-                BaseHad = baseSt != Entity.Null, TopHad = topSt != Entity.Null,
+                BaseHad = baseHad, TopHad = topHad,
                 TopPosition = pose.TopPosition, TopRotation = pose.TopRotation,
             };
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
@@ -477,7 +488,7 @@ namespace SkiResortMod.Systems
                 SkiLog.Ent(baseSt), SkiLog.Ent(topSt), StationHeight));
             // The base first. The top is asked only after the base stands (StepPlacing, ResortPlanSheet.NextStationStep): a refused base
             // places nothing and charges nothing.
-            if (baseSt == Entity.Null && !QueueStation(job, order.BaseDef, pose.BasePosition, pose.BaseRotation, job.BaseTag, out job.BaseSerial))
+            if (!baseHad && !QueueStation(job, order.BaseDef, pose.BasePosition, pose.BaseRotation, job.BaseTag, out job.BaseSerial))
             {
                 Refuse(order, caller, "PREFAB", $"the base station {order.BaseDef.Prefab} could not be queued (see the line above)");
                 return;
@@ -533,6 +544,9 @@ namespace SkiResortMod.Systems
                 case JobStep.Line:
                     StepLine(job);
                     break;
+                case JobStep.Undoing:
+                    StepUndoing(job);
+                    break;
             }
         }
 
@@ -557,6 +571,11 @@ namespace SkiResortMod.Systems
                     job.TopAsked = true;
                     if (!QueueStation(job, job.Order.TopDef, job.TopPosition, job.TopRotation, job.TopTag, out job.TopSerial))
                     {
+                        if (job.Act != null)
+                        {
+                            FailAct(job, new ActFailure { Key = "PREFAB" }, "the top station could not be queued");
+                            return;
+                        }
                         EndJob(job, SheetLiftState.Refused, "PREFAB",
                                $"the top station {job.Order.TopDef.Prefab} could not be queued (see the line above); the base {SkiLog.Ent(job.Base)} stays");
                         return;
@@ -568,15 +587,25 @@ namespace SkiResortMod.Systems
                     BeginSettle(job);
                     return;
                 case ResortPlanSheet.StationStep.PlayerStop:
+                    if (job.Act != null)
+                    {
+                        FailAct(job, new ActFailure { Key = "STOPPED", ByPlayer = true }, "the station placer was closed before both stations stood");
+                        return;
+                    }
                     // A placer cancel the queue did not ask for (the player took another tool) stops the queue.
                     EndJob(job, job.Caller.Live && (job.Base != Entity.Null || job.Top != Entity.Null) ? SheetLiftState.Refused : SheetLiftState.Proposed,
                            "STOPPED", "the station placer was closed before both stations stood");
                     StopAfterJob("the station placer was closed");
                     return;
                 default:
-                    bool baseRefused = job.Base == Entity.Null;
+                    bool baseRefused = job.Base == Entity.Null && !job.BaseHad;
                     StationPlaceToolSystem.PlaceOutcome o = baseRefused ? bo : to;
                     string error = o?.FirstError ?? (o == null ? "LOST" : "GAME");
+                    if (job.Act != null)
+                    {
+                        FailAct(job, new ActFailure { Key = (baseRefused ? "BASE[" : "TOP[") + error + "]" }, o?.Summary ?? "no outcome");
+                        return;
+                    }
                     EndJob(job, SheetLiftState.Refused, (baseRefused ? "BASE[" : "TOP[") + error + "]",
                            $"the game refused the {(baseRefused ? "base" : "top")} station: {o?.Summary ?? "no outcome"}" +
                            (baseRefused ? (job.Top != Entity.Null ? $"; the top {SkiLog.Ent(job.Top)} stays" : "; nothing placed, nothing charged")
@@ -601,9 +630,16 @@ namespace SkiResortMod.Systems
             if (m_Frame < job.NextSample)
                 return;
             job.NextSample = m_Frame + SettleEveryFrames;
-            if (!TipGround(job.Base, out float by) || !TipGround(job.Top, out float ty))
+            float by = 0f, ty = 0f;
+            bool looseBase = job.Act != null && job.Act.Base.Loose != Entity.Null, looseTop = job.Act != null && job.Act.Top.Loose != Entity.Null;
+            if ((!looseBase && !TipGround(job.Base, out by)) || (!looseTop && !TipGround(job.Top, out ty)))
             {
-                bool baseGone = Alive(job.Base) == Entity.Null;
+                bool baseGone = !looseBase && Alive(job.Base) == Entity.Null;
+                if (job.Act != null)
+                {
+                    FailAct(job, new ActFailure { Key = baseGone ? "BASE[GONE]" : "TOP[GONE]" }, "a station is gone or the terrain is not ready");
+                    return;
+                }
                 EndJob(job, SheetLiftState.Refused, baseGone ? "BASE[GONE]" : "TOP[GONE]",
                        $"the {(baseGone ? "base" : "top")} station is gone (bulldozed?) or the terrain is not ready");
                 return;
@@ -632,13 +668,19 @@ namespace SkiResortMod.Systems
         {
             job.Step = JobStep.Line;
             job.StepFrame = m_Frame;
-            job.Ticket = m_LiftTool.TryActivateFor("plan " + job.Name, job.Order.Type, job.Base, job.Top, autoBuild: true);
+            job.Ticket = job.Act != null ? m_LiftTool.TryActivateForAct(job.Act, job.Base, job.Top)
+                : m_LiftTool.TryActivateFor("plan " + job.Name, job.Order.Type, job.Base, job.Top, autoBuild: true);
             Mod.Log.Info($"ResortLifts [queue]: {job.Name} LINE — scripted line #{job.Ticket.Serial} {job.Ticket.Outcome}");
         }
 
         private void StepLine(LiftJob job)
         {
             ScriptTicket t = job.Ticket;
+            if (job.Act != null)
+            {
+                StepActLine(job, t);
+                return;
+            }
             switch (t.Outcome)
             {
                 case ScriptOutcome.Built:
@@ -742,6 +784,8 @@ namespace SkiResortMod.Systems
             m_QueueRev++;
             caller.State(SheetLiftState.Refused, reasonKey);
             Mod.Log.Warn($"ResortLifts [queue]: {order.Name} Refused ({reasonKey}) — {text}; queue {KeysText()}");
+            if (caller is HandCaller hand)
+                m_LiftTool.ActFailed(hand.Act, reasonKey, null);
         }
 
         private void StopAfterJob(string why)

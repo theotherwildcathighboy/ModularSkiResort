@@ -68,6 +68,19 @@ node tools\testbridge\br.mjs liftpreview action=apply + wait 5 + liftpreview act
 - The towers have one height at equal distances. So a line that is too steep or too low is the probe's fault, not the game's. Pick an even slope.
 - Never save after `apply`.
 
+## A whole lift in one act
+
+The lift tool builds base, top and line from two spots, through the same check as Enter. Measurement diagnostics must be on (Options > Diagnostics).
+
+```powershell
+node tools\testbridge\cdp-eval.mjs --page gameui "engine.trigger('skiResortDev.planLifts', 'line fixedGrip 100 200 400 500')"
+node tools\testbridge\cdp-eval.mjs --page gameui "engine.trigger('skiResortDev.planLifts', 'failact')"
+```
+
+- Types: fixedGrip, detachable, gondola, tram, tbar. A last word `manual` stops before the build, so Enter is yours.
+- `failact`: the next lift fails at its line. Both stations must go, the money must be back, and the same plan must open again.
+- Read `LiftLine [act]`, `ResortLifts [act]`, `StationPlace` and `LiftAct [undo]` in the mod log.
+
 ## What Ski/ adds to general ops
 
 - `why citizen=`: `ski` = the open ski `day`, `ended` ones among the last 40 of the city, season `pass`, `budget`, points `learned`; null without the

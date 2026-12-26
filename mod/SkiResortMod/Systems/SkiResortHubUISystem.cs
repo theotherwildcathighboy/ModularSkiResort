@@ -2992,11 +2992,12 @@ namespace SkiResortMod.Systems
         private int ActiveItemIndex()
         {
             ToolBaseSystem tool = m_ToolSystem.activeTool;
-            if (tool == null || tool == m_DefaultTool)
+            LiftTypeDef building = LiftBuildSys()?.ActType;   // a lift the player confirmed: other tools place its stations
+            if (building == null && (tool == null || tool == m_DefaultTool))
                 return -1;
-            if (m_LiftLineTool != null && tool == m_LiftLineTool)   // The lift tool lights its type's line tile
+            if (building != null || (m_LiftLineTool != null && tool == m_LiftLineTool))   // The lift tool lights its type's line tile
             {
-                LiftTypeDef t = m_LiftLineTool.PresetType;
+                LiftTypeDef t = building ?? m_LiftLineTool.PresetType;
                 for (int i = 0; t != null && i < ItemCount; i++)
                     if (IsLineItem(i) && Items[i].LiftTypeId == t.Id)
                         return i;

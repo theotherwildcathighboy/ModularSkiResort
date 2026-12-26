@@ -23,6 +23,7 @@ namespace SkiResortMod.Systems
             if (!TryLiveEnd(out LineEnd end))
             {
                 DropLive();
+                m_LandStanding = false;
                 return;
             }
             float now = UnityEngine.Time.unscaledTime;
@@ -38,7 +39,9 @@ namespace SkiResortMod.Systems
             {
                 DropLive();
                 m_LivePlannedAt = now;
-                if (SecondEndRefusal(end, out _) != null)
+                string refusal = SecondEndRefusal(end, out _);
+                m_LandStanding = refusal == "OUTSIDE_LAND";
+                if (refusal != null)
                     return;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 m_LivePlan = true;
@@ -49,6 +52,7 @@ namespace SkiResortMod.Systems
             }
             else if (m_LivePlan && !m_Ghost && LiftLivePace.PreviewNow(moved, now - m_LiveStillAt))
                 EmitCourses(true);
+            PriceGhost();
         }
 
         /// <summary>The end a click here would pick, without a word and without touching the station. False = nothing to pick.</summary>
@@ -100,11 +104,7 @@ namespace SkiResortMod.Systems
                 return false;
             riseM = math.abs(plan.Nodes[plan.Nodes.Length - 1].GroundM - plan.Nodes[0].GroundM);
             ridersPerHour = LiftPitchRules.RatedPerHour(m_Type, -1f, m_Edit.LengthM);
-            bool openA = m_Base.Kind == LiftLineEndKind.Ground, openB = m_Top.Kind == LiftLineEndKind.Ground;
-            StationRole role = LiftActRules.RoleOfGroundEnd(RoleOf(openA ? m_Top : m_Base), openA ? m_Edit.A.y : m_Edit.B.y, openA ? m_Edit.B.y : m_Edit.A.y, openA);
-            bool withBase = openA && openB || (openA || openB) && role == StationRole.Base;
-            bool withTop = openA && openB || (openA || openB) && role == StationRole.Top;
-            cost = LiftActRules.Cost(m_Type, m_Edit.LengthM, withBase, withTop);
+            cost = LiftActRules.Cost(m_Type, m_Edit.LengthM, Comes(StationRole.Base), Comes(StationRole.Top));
             return true;
         }
 

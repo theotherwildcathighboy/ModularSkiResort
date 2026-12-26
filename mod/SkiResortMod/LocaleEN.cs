@@ -3122,12 +3122,12 @@ namespace SkiResortMod
                 // text: plain sentences, at most 25 words, no em dash (LiftBatch LP-31). {TYPE} = a lift type name; numbers are
                 // LocalizedNumber<int> "integer" (meters written out in the text).
                 { "SkiResort.LiftTool.PICK_FIRST_ANY", "Click a station or loose end to start. Click a rope to remove its section." },
-                { "SkiResort.LiftTool.PICK_FIRST", "{TYPE} line: click a station, loose end or open ground. Click a rope to remove its section." },
-                { "SkiResort.LiftTool.PICK_SECOND", "{TYPE} line: click the other end." },
+                { "SkiResort.LiftTool.PICK_FIRST", "{TYPE}: click open ground, a station or a loose end. Click a rope to remove its section." },
+                { "SkiResort.LiftTool.PICK_SECOND", "{TYPE}: click the other end." },
                 { "SkiResort.LiftTool.EDIT", "Click the line to add a tower. Enter builds." },
                 { "SkiResort.LiftTool.DRAG", "Release away from the line to remove the tower." },
                 { "SkiResort.LiftTool.DRAG_OFF", "Release to remove this tower." },
-                { "SkiResort.LiftTool.BUILDING", "Building the {TYPE} line." },
+                { "SkiResort.LiftTool.BUILDING", "Building the {TYPE}." },
                 { "SkiResort.LiftTool.TYPE[fixedGrip]", "Fixed-grip chairlift" },
                 { "SkiResort.LiftTool.TYPE[detachable]", "Detachable chairlift" },
                 { "SkiResort.LiftTool.TYPE[gondola]", "Gondola" },
@@ -3174,8 +3174,8 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.CLICK_ON_LINE", "Click on the line itself to add a tower there." },
                 { "SkiResort.LiftTool.END_GONE", "One end of the line is gone. Click both ends again." },
                 { "SkiResort.LiftTool.SUNK", "The chairs clip the slope between the station and the first tower." },
-                // A ground end whose coming station would stand on the lower ground in front of it (past a crest).
-                { "SkiResort.LiftTool.SUNK_END", "A station on this open end would stand on the lower ground ahead, so its chairs would leave below the ground." },
+                // An open end whose coming station would stand on the lower ground in front of it (past a crest).
+                { "SkiResort.LiftTool.SUNK_END", "A station here would stand on the lower ground ahead, and its chairs would leave below the ground." },
                 { "SkiResort.LiftTool.BACKWARD", "Cannot build: a station faces away from the line. Turn that station around." },
                 // CROSSES: a lift of the same type (the game joins the two). Another type passes over or under with the box clearance the
                 // game validates, or is refused with the reason (LiftLineInput.CrossKey).
@@ -3202,12 +3202,17 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TBAR_LONG", "Cannot build: a T-bar can be at most {MAX} long." },
                 // A loose-end joint that turns the line by more than LiftAlignMath.BendWarnDeg: a standing warning, never a refusal.
                 { "SkiResort.LiftTool.BEND", "The rope turns {DEG} where this line joins the built one. Real lift lines turn 5° or less at a tower." },
-                { "SkiResort.LiftTool.OPEN_END", "This end is open ground: place a station here to finish the lift." },
+                { "SkiResort.LiftTool.OUTSIDE_LAND", "This spot is outside the city's land." },
                 { "SkiResort.LiftTool.ADD_TOO_CLOSE_END", "A tower cannot stand that close to the end of the line. Keep {M} clear of it." },
                 { "SkiResort.LiftTool.ADD_TOO_CLOSE_TOWER", "A tower cannot stand that close to a tower you placed. Keep {M} between them." },
                 { "SkiResort.LiftTool.NO_TOWER", "There is no tower there to remove." },
                 { "SkiResort.LiftTool.SECTION", "{TYPE} section, {LENGTH}: click to remove it. The rest of the line stays." },
                 { "SkiResort.LiftTool.SECTION_REFUSED", "The game cannot remove this section right now." },
+                // The whole lift in one act: a station the game does not take, a second lift too early, an act taken back.
+                { "SkiResort.LiftTool.REFUSED_BASE", "Not built: the bottom station does not fit there. Move that end." },
+                { "SkiResort.LiftTool.REFUSED_TOP", "Not built: the top station does not fit there. Move that end." },
+                { "SkiResort.LiftTool.QUEUE_BUSY", "Another lift is being built. Wait a moment." },
+                { "SkiResort.LiftTool.ACT_BACK", "Not built. The city has its money back." },
                 // The game refused the Build: the most common problem it flagged, in words.
                 { "SkiResort.LiftTool.REFUSED[SteepSlope]", "Not built: part of it is too steep. Move the tower next to the red part." },
                 { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear." },

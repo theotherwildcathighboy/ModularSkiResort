@@ -1,7 +1,7 @@
 // One lift as somebody asks for it: a lift type, the two spots its stations take, the stations that stand already. The lift build queue
 // builds an order for the Resort Planner, the lift tool plans and prices the same thing under the cursor. Pure: no World.
 // LiftOrder: the order. LiftActRules: its price, the station poses of a drawn line, what a failed build leaves. LiftLivePace: when the
-// line under the cursor is planned again. LiftBatch LA-1..LA-6.
+// line under the cursor is planned again. LiftBatch LA-1..LA-9.
 
 using System;
 using Unity.Mathematics;
@@ -36,7 +36,19 @@ namespace SkiResortMod.Systems
             Type == null ? 0L : Math.Max(0L, Cost - (hasBase ? Type.StationCostBase : 0) - (hasTop ? Type.StationCostTop : 0));
 
         public StationAlign.LiftPose Pose() => StationAlign.PoseLift(Bottom, Top, BaseDef, TopDef);
+
+        /// <summary>The order of a line drawn from stub to stub: its stations stand as LiftActRules.PoseFromTips says.</summary>
+        public static LiftOrder FromTips(string name, LiftTypeDef type, float2 baseTip, float2 topTip, long cost)
+        {
+            if (type == null || !LiftActRules.SpotsOf(baseTip, topTip, SkiCatalog.StationOf(type.Index, StationRole.Base),
+                                                      SkiCatalog.StationOf(type.Index, StationRole.Top), out float2 bottom, out float2 top))
+                return new LiftOrder(name, type, baseTip, topTip, cost);
+            return new LiftOrder(name, type, bottom, top, cost);
+        }
     }
+
+    /// <summary>What a lift that was not built fails on, for the player's sentence.</summary>
+    public enum ActReason : byte { Other, Money, Base, Top }
 
     public static class LiftActRules
     {
@@ -62,12 +74,43 @@ namespace SkiResortMod.Systems
         /// the line that was planned is the line that is built.</summary>
         public static StationAlign.LiftPose PoseFromTips(float2 baseTip, float2 topTip, StationDef baseDef, StationDef topDef)
         {
+            return SpotsOf(baseTip, topTip, baseDef, topDef, out float2 bottom, out float2 top) ? StationAlign.PoseLift(bottom, top, baseDef, topDef)
+                : new StationAlign.LiftPose { SpotDistanceM = math.distance(baseTip, topTip) };
+        }
+
+        /// <summary>The lot centers of those two stations. False when the ends are too close together or a row is missing.</summary>
+        public static bool SpotsOf(float2 baseTip, float2 topTip, StationDef baseDef, StationDef topDef, out float2 bottom, out float2 top)
+        {
+            bottom = baseTip;
+            top = topTip;
             float2 d = topTip - baseTip;
             float len = math.length(d);
             if (baseDef == null || topDef == null || !SkiMath.IsFinite(len) || len < StationAlign.MinTipGapM)
-                return new StationAlign.LiftPose { SpotDistanceM = len };
+                return false;
             d /= len;
-            return StationAlign.PoseLift(baseTip - d * math.abs(baseDef.StubTipLocalZ), topTip + d * math.abs(topDef.StubTipLocalZ), baseDef, topDef);
+            bottom = baseTip - d * math.abs(baseDef.StubTipLocalZ);
+            top = topTip + d * math.abs(topDef.StubTipLocalZ);
+            return true;
+        }
+
+        /// <summary>The ghost leaves out the span beside a station that is not built: the game would put a tower on its open end, in the lot.</summary>
+        public static bool GhostLeavesOut(int span, int spans, bool stationAComes, bool stationBComes) =>
+            (stationAComes && span == 0) || (stationBComes && span == spans - 1);
+
+        /// <summary>The queue's reason key in parts: "BASE[OverlapExisting]" is the base station and the game's error. A station that is gone
+        /// (GONE) or an unknown key is Other.</summary>
+        public static ActReason ReasonOf(string reasonKey, out string error)
+        {
+            error = null;
+            int open = reasonKey?.IndexOf('[') ?? -1;
+            string head = open > 0 ? reasonKey.Substring(0, open) : reasonKey;
+            if (open > 0 && reasonKey.EndsWith("]", StringComparison.Ordinal))
+                error = reasonKey.Substring(open + 1, reasonKey.Length - open - 2);
+            if (head == "MONEY")
+                return ActReason.Money;
+            if (error == "GONE")
+                return ActReason.Other;
+            return head == "BASE" ? ActReason.Base : head == "TOP" ? ActReason.Top : ActReason.Other;
         }
 
         /// <summary>What a build that ended without its line takes away again. All or nothing: every station it placed itself, never one
