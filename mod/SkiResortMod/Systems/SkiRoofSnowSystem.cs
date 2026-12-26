@@ -36,8 +36,8 @@ namespace SkiResortMod.Systems
 
         private struct Found
         {
-            public Entity Building;
-            public float2 Xz;
+            public Entity Building, Prefab;
+            public float2 Xz, Right;   // the center and the local x axis in plan
         }
 
         private struct Write
@@ -45,14 +45,7 @@ namespace SkiResortMod.Systems
             public Entity Building;
             public byte Roof;
             public RoofDress Dress;
-            public bool Active, First;
-        }
-
-        /// <summary>One building of ours. Known: its first pass with a measured ground is done.</summary>
-        private struct Roof
-        {
-            public int Snow;
-            public bool Known, FromLoad;
+            public RoofWrite Kind;
         }
 
         private SkiPrefabCatalogSystem m_Catalog;
@@ -64,10 +57,11 @@ namespace SkiResortMod.Systems
         private NativeList<Found> m_Found;
         private NativeList<Entity> m_Others;
         private NativeList<Write> m_Writes;
-        private NativeArray<int> m_City;   // the game's own two values, from the last write job
+        private NativeArray<int> m_City;   // the game's own two values, from the last write job that saw another building. -1: not known yet
         private JobHandle m_Jobs;
 
-        private Dictionary<Entity, Roof> m_Roofs = new Dictionary<Entity, Roof>(), m_RoofsNext = new Dictionary<Entity, Roof>();
+        private Dictionary<Entity, RoofState> m_Roofs = new Dictionary<Entity, RoofState>(), m_RoofsNext = new Dictionary<Entity, RoofState>();
+        private readonly Dictionary<Entity, float2> m_LotHalf = new Dictionary<Entity, float2>();   // per prefab, meters
         private bool m_Armed, m_Scanned;
         private ErrorLatch m_Error;
         private int m_CostCount, m_LastMean = -1, m_LastSnowy = -1, m_LastCount = -1;
@@ -128,7 +122,8 @@ namespace SkiResortMod.Systems
             m_Others.Clear();
             m_Writes.Clear();
             m_Roofs.Clear();
-            m_City[0] = m_City[1] = 0;
+            m_LotHalf.Clear();
+            m_City[0] = m_City[1] = -1;
             m_Scanned = false;
             m_CostCount = 0;
             m_CostSum = m_CostMax = 0.0;
@@ -139,7 +134,8 @@ namespace SkiResortMod.Systems
             if (m_Armed)
                 SkiLog.Armed(Tag, $"{Tag}: ARMED (our buildings carry the ground's snow: bare under {RoofSnowRules.FromM:F2} m, white from " +
                                   $"{RoofSnowRules.FullM:F2} m, {RoofSnowRules.StepPerPass}/255 per pass; every {WetnessInterval} simulation steps, " +
-                                  "right after the game's own write; a higher value of the game stays)");
+                                  "right after the game's own write; a higher value of the game stays; " +
+                                  $"without measured snow for {RoofSnowRules.HoldPasses} passes the cover goes down again)");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -219,38 +215,43 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Each building one step toward its ground, and the write list. A roof that stood at the load takes its value at once, a new
-        /// one starts bare. Without a measured ground a roof keeps what it has.</summary>
+        /// one starts bare (RoofState.Step).</summary>
         private void Plan(bool load)
         {
             m_Writes.Clear();
             m_RoofsNext.Clear();
+            bool cityKnown = m_City[0] >= 0 || m_Others.Length > 0;
             int snowy = 0, sum = 0;
             for (int i = 0; i < m_Found.Length; i++)
             {
                 Found f = m_Found[i];
-                if (!m_Roofs.TryGetValue(f.Building, out Roof roof))
-                    roof.FromLoad = load;
-                int target = RoofSnowRules.Cover(m_Ground.TrySampleDepthM(f.Xz, out float depth) ? depth : float.NaN);
-                int before = roof.Snow;
-                bool first = !roof.Known && target >= 0;
-                roof.Snow = first && roof.FromLoad ? target : RoofSnowRules.Next(roof.Snow, target);
-                roof.Known |= first;
+                if (!m_Roofs.TryGetValue(f.Building, out RoofState roof))
+                    roof.Old = load;
+                bool measured = m_Ground.TrySampleLotDepthM(f.Xz, f.Right, LotHalf(f.Prefab), out float depth);
+                RoofWrite kind = roof.Step(RoofSnowRules.Cover(measured ? depth : float.NaN), cityKnown);
                 m_RoofsNext[f.Building] = roof;
                 if (roof.Snow > 0)
                     snowy++;
                 sum += roof.Snow;
-                bool active = roof.Snow > 0 || before > 0;
-                if (active || (first && roof.FromLoad))
-                    m_Writes.Add(new Write
-                    {
-                        Building = f.Building, Roof = (byte)roof.Snow, Dress = m_Dress.DressOf(f.Building), Active = active,
-                        First = first && roof.FromLoad,
-                    });
+                if (kind != RoofWrite.None)
+                    m_Writes.Add(new Write { Building = f.Building, Roof = (byte)roof.Snow, Dress = m_Dress.DressOf(f.Building), Kind = kind });
             }
             (m_Roofs, m_RoofsNext) = (m_RoofsNext, m_Roofs);
             BuildingsNow = m_Found.Length;
             SnowyNow = snowy;
             Log(snowy, m_Found.Length > 0 ? sum / m_Found.Length : 0);
+        }
+
+        /// <summary>Half a building prefab's lot in meters (cells of 8 m). Zero without a lot: the one texel under the center counts.</summary>
+        private float2 LotHalf(Entity prefab)
+        {
+            if (!m_LotHalf.TryGetValue(prefab, out float2 half))
+            {
+                if (EntityManager.HasComponent<BuildingData>(prefab))
+                    half = (float2)EntityManager.GetComponentData<BuildingData>(prefab).m_LotSize * 4f;
+                m_LotHalf[prefab] = half;
+            }
+            return half;
         }
 
         private void Log(int snowy, int mean)
@@ -264,7 +265,7 @@ namespace SkiResortMod.Systems
             m_LastSnowy = snowy;
             m_LastCount = BuildingsNow;
             m_Log.Offer($"{snowy} of {BuildingsNow} building(s) with snow from the ground, mean cover {mean}/255 " +
-                        $"(the game's own value {m_City[0]}/255, accumulated {m_City[1]}/255)", false, mean);
+                        $"(the game's own value {m_City[0]}/255, accumulated {m_City[1]}/255; -1: not known yet)", false, mean);
         }
 
         private void Cost(double ms)
@@ -311,7 +312,11 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < prefabs.Length; i++)
                 {
                     if (Ours.Contains(prefabs[i].m_Prefab))
-                        Found.Add(new Found { Building = entities[i], Xz = transforms[i].m_Position.xz });
+                        Found.Add(new Found
+                        {
+                            Building = entities[i], Prefab = prefabs[i].m_Prefab, Xz = transforms[i].m_Position.xz,
+                            Right = math.normalizesafe(math.mul(transforms[i].m_Rotation, new float3(1f, 0f, 0f)).xz, new float2(1f, 0f)),
+                        });
                     else if (!sampled)
                     {
                         Others.Add(entities[i]);
@@ -321,7 +326,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The game's own two values (the median of the sample), then our roofs. A building without its own Surface is left out.</summary>
+        /// <summary>The game's own two values (the median of the sample; an empty sample keeps the last ones), then our roofs. A building
+        /// without its own Surface is left out.</summary>
         [BurstCompile]
         private struct WriteJob : IJob
         {
@@ -342,16 +348,21 @@ namespace SkiResortMod.Systems
                     }
                 snow.Sort();
                 accumulated.Sort();
-                City[0] = snow.Length > 0 ? snow[snow.Length / 2] : 0;
-                City[1] = accumulated.Length > 0 ? accumulated[accumulated.Length / 2] : 0;
+                if (snow.Length > 0)
+                {
+                    City[0] = snow[snow.Length / 2];
+                    City[1] = accumulated[accumulated.Length / 2];
+                }
                 for (int i = 0; i < Writes.Length; i++)
                 {
                     Write w = Writes[i];
                     if (!Surfaces.TryGetComponent(w.Building, out Surface s) ||
-                        !RoofSnowRules.Touch(w.Active, w.First, s.m_SnowAmount, City[0]))
+                        !RoofSnowRules.Touch(w.Kind, s.m_SnowAmount, City[0]))
                         continue;
-                    s.m_SnowAmount = (byte)RoofSnowRules.Snow(s.m_SnowAmount, City[0], w.Roof);
-                    s.m_AccumulatedSnow = (byte)RoofSnowRules.Accumulated(s.m_AccumulatedSnow, City[1], w.Roof, w.Dress);
+                    bool slow = w.Kind == RoofWrite.Slow;
+                    s.m_SnowAmount = (byte)RoofSnowRules.Snow(s.m_SnowAmount, RoofSnowRules.CityFor(s.m_SnowAmount, City[0], slow), w.Roof);
+                    s.m_AccumulatedSnow = (byte)RoofSnowRules.Accumulated(s.m_AccumulatedSnow,
+                                                                         RoofSnowRules.CityFor(s.m_AccumulatedSnow, City[1], slow), w.Roof, w.Dress);
                     Surfaces[w.Building] = s;
                 }
             }
