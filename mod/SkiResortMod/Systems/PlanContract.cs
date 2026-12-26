@@ -137,6 +137,9 @@ namespace SkiResortMod.Systems
         public List<PinnedLift> Pinned;
         /// <summary>Road edge samples (every 25 m) and Welcome Sign spots within the region bbox + 450 m, sorted. null = none. Resort only.</summary>
         public float2[] Access;
+        /// <summary>Road points where a lodge can stand (no highway), within a lodge's walk of the region's bounds: PlanChoiceRules reads which
+        /// lift bases they feed. null or empty = none known.</summary>
+        public float2[] LodgeRoads;
         /// <summary>The tool's tree line estimate when known (SkiGladeTreeLine), NaN = unknown. Resort only.</summary>
         public float TreeLineY = float.NaN;
         /// <summary>Polled once per unit. null = never canceled.</summary>

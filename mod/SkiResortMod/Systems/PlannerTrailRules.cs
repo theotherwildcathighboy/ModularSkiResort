@@ -13,8 +13,8 @@
 //     SnapLiftM, a trail's end point within SnapEndM, a spine within half its width + SnapTrailMarginM), in result order, against the plan's
 //     other trails and the live ones. So the realizer's junctions (a piste end extended into another run's outline, the pieces of a split
 //     source) become trail junctions within TrailEditRules.HoldM (FindJunctions), which the run graph and the signs read. A snapped
-//     end replaces the points behind its projection on the spine (no fold back), and the line is resampled. A snap that would leave a
-//     shape the trail rules refuse (too short) is not applied.
+//     end replaces the points behind its projection on the spine. A snap that would leave a shape the trail rules refuse is not applied.
+//   * An end that skiers still cannot pass then (SkiLinkRules) joins the trail its corridor touches, as the hub's Connect does (JoinEnds).
 // No terrain write and no grading anywhere: the realizer's graded elements are painted (the grade tool grades).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-PL*) and tests/AutoGenBatch (realizer runs).
 
@@ -167,7 +167,83 @@ namespace SkiResortMod.Systems
             return moved;
         }
 
-        private static bool Goes(TrailShape c, Func<TrailShape, bool> refused) => c != null && TrailRules.Refusal(c) == null && !refused(c);
+        /// <summary>Passes over the plan at most: a join can move the trail another end was judged against.</summary>
+        private const int JoinPasses = 3;
+        /// <summary>Trails an end tries at most, nearest first.</summary>
+        private const int JoinTries = 3;
+
+        /// <summary>Joins every planned end that skiers cannot pass (SkiLinkRules.Passes) onto a trail its corridor touches, the hub's Connect
+        /// (TrailEditRules.JoinLooseEnd), run after SnapEnds. The nearest trail that lets them pass takes it; an end that no join helps keeps its
+        /// place. <paramref name="to"/>: Trails, Kinds and Boxes are ignored, the plan's and the live trails take their place.
+        /// <paramref name="refused"/>: as in SnapEnds. <paramref name="blocked"/> (null: none): a point no trail may lead over; it is asked for the
+        /// points a join moved. Returns the ends joined, <paramref name="left"/> = the ends still loose with a trail in reach.</summary>
+        public static int JoinEnds(IList<TrailShape> planned, IReadOnlyList<byte> kinds, IReadOnlyList<TrailShape> live, IReadOnlyList<byte> liveKinds,
+                                   SkiLinkInputs to, Func<TrailShape, bool> refused, Func<float2, bool> blocked, out int left)
+        {
+            left = 0;
+            int np = planned?.Count ?? 0, nl = live?.Count ?? 0, joined = 0;
+            var all = new List<TrailShape>(np + nl);
+            var allKinds = new List<byte>(np + nl);
+            for (int i = 0; i < np + nl; i++)
+            {
+                all.Add(i < np ? planned[i] : live[i - np]);
+                allKinds.Add(i < np ? kinds[i] : liveKinds[i - np]);
+            }
+            List<TrailBox> boxes = TrailBox.Of(all);
+            to.Trails = all;
+            to.Kinds = allKinds;
+            to.Boxes = boxes;
+            var hosts = new List<TrailShape>(all.Count);
+            for (int pass = 0; pass < JoinPasses; pass++)
+            {
+                left = 0;
+                int before = joined;
+                for (int i = 0; i < np; i++)
+                    for (int e = 0; e < 2; e++)
+                    {
+                        TrailShape s = all[i];
+                        if (s == null || s.Count < 2 || SkiLinkRules.Passes(s, i, e == 0, to))
+                            continue;
+                        hosts.Clear();
+                        for (int k = 0; k < all.Count; k++)
+                            hosts.Add(allKinds[k] == TrailRules.TrailBowl ? null : all[k]);
+                        bool near = false, done = false;
+                        for (int t = 0; t < JoinTries && !done; t++)
+                        {
+                            TrailShape c = TrailEditRules.JoinLooseEnd(s, e == 0, hosts, i, out SnapPoint snap, boxes);
+                            if (c == null || !snap.Snapped || snap.DistanceM <= TrailEditRules.HoldM)
+                                break;
+                            near = true;
+                            hosts[snap.Target] = null;
+                            if (!Goes(c, refused) || Crosses(s, c, blocked) || !SkiLinkRules.Passes(c, i, e == 0, to))
+                                continue;
+                            all[i] = planned[i] = c;
+                            boxes[i] = TrailBox.Of(c);
+                            joined++;
+                            done = true;
+                        }
+                        if (near && !done)
+                            left++;
+                    }
+                if (joined == before)
+                    break;
+            }
+            return joined;
+        }
+
+        /// <summary>Does the shape lead over a blocked point where <paramref name="old"/> did not have it?</summary>
+        private static bool Crosses(TrailShape old, TrailShape s, Func<float2, bool> blocked)
+        {
+            if (blocked == null)
+                return false;
+            var had = new HashSet<float2>(old.Pos);
+            foreach (float2 p in s.Pos)
+                if (!had.Contains(p) && blocked(p))
+                    return true;
+            return false;
+        }
+
+        private static bool Goes(TrailShape c, Func<TrailShape, bool> refused) => c != null && TrailRules.Refusal(c) == null && (refused == null || !refused(c));
 
         /// <summary>The shape with its ends on the snaps, without a fold: a snapped end replaces the points behind its projection onto the
         /// spine (a start pulled 20 m down a trail drops the points it passed instead of doubling back over them), then the line is

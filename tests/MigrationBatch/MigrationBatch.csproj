@@ -60,6 +60,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailJoinRules.cs" Link="TrailJoinRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEndRules.cs" Link="TrailEndRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />

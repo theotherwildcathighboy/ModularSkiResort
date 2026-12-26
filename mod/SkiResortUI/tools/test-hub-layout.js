@@ -1725,6 +1725,7 @@ const R214 = [];
     const t = `fs${String(fs).replace(".", "")}`;
     R214.push(
       [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
+      [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends stop short", fs }],
       [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
       [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],

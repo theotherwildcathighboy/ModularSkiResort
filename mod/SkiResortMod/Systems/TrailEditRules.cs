@@ -74,41 +74,6 @@ namespace SkiResortMod.Systems
         SharedEnd = 5,
     }
 
-    /// <summary>One trail's plan box (minX, minZ, maxX, maxZ of its points) and its widest point: the skip test of SnapToTrail. The spine
-    /// and both end points lie inside the box, so a box out of every reach from a point holds no snap for it. Unknown (a null or short
-    /// shape): MaxWidthM NaN, never skipped.</summary>
-    public struct TrailBox
-    {
-        public float4 Box;
-        public float MaxWidthM;
-
-        public static TrailBox Of(TrailShape s)
-        {
-            if (s == null || s.Count < 2)
-                return new TrailBox { MaxWidthM = float.NaN };
-            float4 b = new float4(s.Pos[0], s.Pos[0]);
-            float w = 0f;
-            for (int i = 0; i < s.Count; i++)
-            {
-                b.xy = math.min(b.xy, s.Pos[i]);
-                b.zw = math.max(b.zw, s.Pos[i]);
-                w = math.max(w, s.Width[i]);
-            }
-            return new TrailBox { Box = b, MaxWidthM = w };
-        }
-
-        /// <summary>The boxes of <paramref name="shapes"/>, one per entry, into <paramref name="into"/> (cleared first).</summary>
-        public static List<TrailBox> Of(IReadOnlyList<TrailShape> shapes, List<TrailBox> into = null)
-        {
-            into = into ?? new List<TrailBox>();
-            into.Clear();
-            int n = shapes == null ? 0 : shapes.Count;
-            for (int i = 0; i < n; i++)
-                into.Add(Of(shapes[i]));
-            return into;
-        }
-    }
-
     /// <summary>One junction between two trails (indices into the caller's shape list). Never saved.</summary>
     public struct TrailJunction
     {

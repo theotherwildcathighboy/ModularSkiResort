@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             m_NextTag = "region";
             RunsFirstOptions options = RunsFirstOptions.ForDensity(m_Knobs.Density);
             RunsFirstInputs inputs = QuickRunsScanJob.InputsFrom(input, bare);
-            ulong key = QuickRunsScanJob.PlanKey(m_SnapPrint, m_ObstaclePrint.All, region, input.Pinned, input.Access, options, bare);
+            ulong key = QuickRunsScanJob.PlanKey(m_SnapPrint, m_ObstaclePrint.All, region, input.Pinned, input.Access, input.LodgeRoads, options, bare);
             QuickRunsScanJob.Planned cached = CachedPlan(key);
             var job = new QuickRunsScanJob(input, options, inputs, cached, tag);
             m_Refused.Clear();

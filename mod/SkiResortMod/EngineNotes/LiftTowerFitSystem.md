@@ -43,6 +43,10 @@ Pacing and load: the queue is fitted ONE line per update.
 A load queues every line at once. Before, all were planned in one frame. On the load (baseline) build, a line that stands as a fit built it is kept as saved.
 `Built` means every inner node exactly at a member / head elevation, one raised. It gets no planner run, so a save made by an older planner keeps its towers.
 An engine-drawn or never-fitted line still takes the fit at load. One "Towers [fit]: load" line counts kept and fitted lines.
+Ground that rose: a trail, a lot or the player's terrain tool can raise the ground under a finished line. No edge or node changes then, so the key
+stays. `LiftClearanceSystem` finds the low span and calls `GroundRose`. The census build it asks for queues that line again, also one the load
+kept as saved. The fit judges the towers at the ground where it is higher than their feet, and never writes a worse line. A span that the
+fit cannot clear is handed over once, and again only when it sank by another `LiftTowerPlanner.RefitDropM` (0.25 m).
 The station ends are in the key. A station attached line-first (its stub course reuses the line's unowned end node,
 LiftReconnectSystem.md) changes no edge and no node position. Without them the line was fitted in session as ground-ended. The line was
 re-fitted only after the next load, against the station's lower rope anchor.

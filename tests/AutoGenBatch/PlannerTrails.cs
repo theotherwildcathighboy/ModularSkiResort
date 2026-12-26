@@ -6,8 +6,7 @@
 // - the plan area of the trail is close to the element's area (within 25 % in all, the outline and a corridor differ at the ends)
 // - after the snap there are junctions (a realized resort is one connected network, not loose lines), and every planner junction the
 //   realizer made (a run that ends on another: AutoRun.Merge) is a trail junction (FindJunctions) or a snap the rules declined
-// - deterministic: the same result gives the same shapes
-// REPORT lines carry the numbers.
+// - no end stops short of another trail where skiers do not get through, for a first plan and one beside it (LooseGate). Numbers: REPORT lines
 
 using System;
 using System.Collections.Generic;
@@ -102,6 +101,62 @@ namespace AutoGenBatch
             Check(same, w, "the same result gives the same trails");
             Console.WriteLine($"REPORT {w}: {made}/{known} trails ({refused} refused short), plan area {areaTrail / 1e4:F1} ha vs {area / 1e4:F1} ha, spine inside " +
                               $"{100.0 * inside / Math.Max(1, points):F1} %, {moved} end(s) snapped, {js.Count} junction(s) at {pts} point(s), merges {merged}/{merges}");
+        }
+
+        /// <summary>The trails of a build as QuickRunsToolSystem.EnsurePlanTrails lays them beside <paramref name="live"/> (null: an empty hill): no
+        /// end is loose for the hub (TrailJoinRules.LooseEnds with the skiers' rule) that the planner could join. Returns the trails.</summary>
+        private static List<TrailShape> LooseGate(string where, AutoPlanResult res, AutoPlanInput input, List<TrailShape> live, List<byte> liveKinds, SkiLinkInputs link, out List<byte> kinds)
+        {
+            string w = where + " -> loose ends";
+            List<TrailShape> shapes = PlannerShapes(res, out kinds, out _);
+            live = live ?? new List<TrailShape>();
+            liveKinds = liveKinds ?? new List<byte>();
+            List<float2> tops = link.LiftTops.Select(p => p.xz).ToList(), bases = link.LiftBases.Select(p => p.xz).ToList();
+            int snapped = PlannerTrailRules.SnapEnds(shapes, live, tops, bases);
+            List<byte> allKinds = kinds.Concat(liveKinds).ToList();
+            int Loose(bool skiers)
+            {
+                List<TrailShape> all = shapes.Concat(live).ToList();
+                SkiLinkInputs t = link;
+                t.Trails = all;
+                t.Kinds = allKinds;
+                t.Boxes = TrailBox.Of(all);
+                Func<TrailShape, int, bool, bool> passes = null;
+                if (skiers)
+                    passes = (x, i, atStart) => SkiLinkRules.Passes(x, i, atStart, t);
+                return TrailJoinRules.LooseEnds(all, allKinds, null, tops, bases, true, new List<float2[]>(), passes).Count;
+            }
+            int near = Loose(false), before = Loose(true);
+            int joined = PlannerTrailRules.JoinEnds(shapes, kinds, live, liveKinds, link, null, p => QuickRunsScanJob.Blocked(input, p), out int left);
+            int after = Loose(true);
+            Console.WriteLine($"REPORT {w}: {shapes.Count(s => s != null)} trails beside {live.Count}, {snapped} end(s) snapped; {near} stop short of another trail, skiers do not pass at {before}; {joined} joined, {after} loose");
+            Check(after == 0 && left == 0, w, $"{after} loose end(s) after a build, {left} the planner could not join");
+            return shapes;
+        }
+
+        /// <summary>The first build on an empty hill, then a second scan and build beside it.</summary>
+        private static void PlannerLooseEnds(string where, AutoPlanResult res, AutoPlanInput input, V2Case c)
+        {
+            HeightSnapshot snap = input.Snapshot;
+            SkiLinkInputs Link(params AutoPlanResult[] of) => new SkiLinkInputs
+            {
+                GroundY = p => snap.Sample(new float3(p.x, 0f, p.y)),
+                LiftTops = of.SelectMany(r => r.Resort.Lifts).Select(l => l.Top).ToList(), LiftBases = of.SelectMany(r => r.Resort.Lifts).Select(l => l.Bottom).ToList(),
+            };
+            List<TrailShape> first = LooseGate(where, res, input, null, null, Link(res), out List<byte> kinds);
+            AutoPlanInput beside = JobInput(c.Snap(), c.Region);
+            beside.Obstacles = beside.Obstacles ?? new List<AutoObstacle>();
+            beside.Obstacles.AddRange(res.Runs.Where(r => r.Ring != null && r.Ring.Length >= 3).Select(r => new AutoObstacle { Kind = AutoObstacleKind.ExistingRun, Ring = r.Ring }));
+            beside.Pinned = res.Resort.Lifts.Select(l => new PinnedLift { Key = l.Key, TypeIndex = l.TypeIndex, Bottom = l.Bottom, Top = l.Top, Chords = new[] { l.Bottom.xz, l.Top.xz }, Complete = true }).ToList();
+            var job = new QuickRunsScanJob(beside, new RunsFirstOptions { ScanThreads = 4 }, QuickRunsScanJob.InputsFrom(beside, false), null, "beside");
+            job.Run();
+            if (job.Result?.Resort == null || job.Result.Runs.Count == 0)
+            {
+                Console.WriteLine($"REPORT {where}: no room for a second plan beside the first ({job.Result?.Status})");
+                return;
+            }
+            var live = Enumerable.Range(0, first.Count).Where(i => first[i] != null).ToList();
+            LooseGate(where + " beside", job.Result, beside, live.Select(i => first[i]).ToList(), live.Select(i => kinds[i]).ToList(), Link(res, job.Result), out _);
         }
 
         /// <summary>REPORT: the plan's trails under 100 m (cat tracks left out) and what each end lies on.</summary>

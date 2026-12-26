@@ -87,7 +87,7 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
+  | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut"
   | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
 
@@ -139,9 +139,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
     case PROBLEM.LiftOut: return "liftOut";
     case PROBLEM.SkiingOff: return SKIING_OFF_VARIANT[p.detail] ?? "skiingOff";
-    // no band row: a loose end stood there all year and pushed the real problems into "more". The trail's own row marks it (RunRow.joinTop /
-    // joinBottom: the warning glyph, its tooltip and Connect)
-    case PROBLEM.TrailLooseEnd: return null;
+    case PROBLEM.TrailLooseEnd: return "trailLooseEnd";
     default: return null;
   }
 }
@@ -182,7 +180,7 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   return { kind: "glyph", src: GLYPH_INFO, tone: "info" };
 }
 
-export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
+export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "looseTrail" | null;
 
 /** What a click on a band row does. "sign" = fly to `subject`. The subject is a building: the sign, or for
  *  LodgeNoRoad the lodge. By code:
@@ -195,6 +193,7 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
  *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
+ *  TrailLooseEnd (37) goes to the next trail with a loose end (nextLooseTrail), one per click.
  *  SkiingOff (40) has no click: it is an error of the mod, and no place in the city can end it. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
@@ -214,6 +213,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
     case PROBLEM.RunsFlat: case PROBLEM.HazardClosed: case PROBLEM.HazardDebris:
       return "runsView";
+    case PROBLEM.TrailLooseEnd: return "looseTrail";
     default: return null;
   }
 }
@@ -229,9 +229,16 @@ export function bandSlots<T>(rows: readonly T[]): { slots: Array<T | null>; more
 }
 
 
-/** Codes whose rows fold into one band line, which lists the lift names. TrailLooseEnd is here for the C# mirror (HubRules.FoldedCodes, the cut to
- *  MaxBandRows); it has no band row (problemVariant). */
-export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing, PROBLEM.TrailLooseEnd];
+/** Codes whose rows fold into one band line, which lists the lift names (C# mirror: HubRules.FoldedCodes, the cut to MaxBandRows). */
+export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing];
+
+/** The trail the loose-end row's click goes to: the first of `rows` (the Trails list's order) with a loose end after the one the last click went
+ *  to (`last`, its entityId), round again at the end. null = none has one. */
+export function nextLooseTrail<T extends Pick<RunRow, "entity" | "joinTop" | "joinBottom">>(rows: readonly T[], last: string): T | null {
+  const loose = (r: T): boolean => !isNullEntity(r.joinTop) || !isNullEntity(r.joinBottom);
+  const at = rows.findIndex((r) => entityId(r.entity) === last);
+  return rows.find((r, i) => i > at && loose(r)) ?? rows.find(loose) ?? null;
+}
 
 /** One band row as drawn. `row` is the first row of its code, so the rank is C#'s. `group` holds every row it stands for, in C#'s
  *  order (length 1 for a plain row). */
