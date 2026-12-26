@@ -303,7 +303,7 @@ namespace SkiResortMod.Systems
             pivots = def != null ? def.Pivots : default;
             limits = def != null ? CarrierPose.Limits(pivots, def.Mover == MoverKind.Shuttle) : default;
             omega = CarrierPose.Omega(pivots.BodyPin.y);
-            rampM = CarrierPose.RampM((float)loop.m_SpeedMps);
+            rampM = CarrierPose.RampM((float)loop.m_NominalMps);
             wind = loop.m_Wind != null ? loop.m_Wind.At(timeS) : float2.zero;
             gustClock = CarrierPose.GustClock(timeS);
             swayShift = loop.m_Wind != null ? CarrierPose.SwayShift(omega, loop.m_Wind.SwayTimeS(timeS)) : 0f;
@@ -333,7 +333,7 @@ namespace SkiResortMod.Systems
             {
                 float2 ramp = CarrierPose.Ramp(distance, rampM);
                 float phase = i < loop.m_SwayPhases.Count ? loop.m_SwayPhases[i] : 0f;
-                swing = CarrierPose.Swing(wind, yaw, CarrierPose.SwayArg(s, omega, (float)loop.m_SpeedMps, phase + swayShift), ramp, limits,
+                swing = CarrierPose.Swing(wind, yaw, CarrierPose.SwayArg(s, omega, (float)loop.m_NominalMps, phase + swayShift), ramp, limits,
                                           CarrierPose.Gust(gustClock, rope), swayScale);
             }
             float3 gripPosition, bodyPosition;

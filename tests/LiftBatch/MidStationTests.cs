@@ -5,7 +5,7 @@
 // MS-4 the snap: in reach only, the other role only, the nearest free front
 // MS-5 carrying a station's parts to the snapped place keeps them where they are in the station
 // MS-6 the ground behind an upper base: level and normal hills fit, a wall does not, and a steeper hill never fits better
-// MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open; MS-10 its wiring
+// MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open; MS-10 its wiring; MS-8, MS-11, MS-12 cabins that run through
 
 using System;
 using System.Collections.Generic;
@@ -38,6 +38,8 @@ namespace LiftBatch
             Ms8Seam();
             Ms9Summer();
             Ms10Source();
+            Ms11States();
+            Ms12Rides();
         }
 
         private static void Check(bool ok, string where, string msg) => s_Check(ok, "mid/" + where, msg);
@@ -162,6 +164,12 @@ namespace LiftBatch
                 return dir == null ? "" : File.ReadAllText(Path.Combine(dir, "mod", "SkiResortMod", "Systems", file)).Replace("\r\n", "\n");
             }
             void Has(string file, string text, string msg) => Check(Of(file).Contains(text), "source", file + ": " + msg);
+            void Before(string file, string one, string two, string msg)
+            {
+                string text = Of(file);
+                int i = text.IndexOf("            " + one, StringComparison.Ordinal), k = text.IndexOf("            " + two, StringComparison.Ordinal);
+                Check(i >= 0 && k > i, "source", file + ": " + msg);
+            }
             Has("StationLvStubProbe.cs", "mid += MidStationSystem.IsFed(em, station) ? 1 : 0;", "a fed base is not counted as supplied");
             Has("SkiResortStatsSystem.cs", "MidStationSystem.IsFed(EntityManager, lift.Entity)", "the hub's reason does not know the feed");
             Has("MidStationSystem.cs", "m_Census.Builds == 0", "a pass runs before the census has its stations");
@@ -170,7 +178,13 @@ namespace LiftBatch
             Has("SkiCarrierSystem.Graph.cs", "SyncSights();", "a change of the season does not reach the graph");
             Has("SkiLiftChargeSystem.cs", "lc.Sights && (lc.SeasonClosed || !areaKnown)", "a load in summer blocks the top until the season is known");
             Has("SkiLiftChargeSystem.cs", "!m_Riders.IsLiftClosedForRiders(b, top)", "a fare is taken while nobody can board");
-            Has("ChairPinSystem.cs", "s_MidSeam = false;", "the seam test stays on after a load");
+            Has("ChairPinSystem.cs", "ResetSeams();", "the seam of the last city stays after a load");
+            Has("ChairPinSystem.cs", "gate = SeamGate(loop, gate);", "a lift stops with a cabin between the stations");
+            Before("ChairPinSystem.cs", "SeamStep(", "RunMovePass(", "a cabin crosses a frame before or after its guests");
+            Before("MidStationSystem.cs", "SetRideThrough();", "SetSummer(", "every pair of an old save looks like a new one");
+            Has("SkiRiderSystem.cs", "&& !ComesOverSeam(r))", "a long stop behind the seam puts the guests off at the base");
+            Before("SkiRiderSystem.cs", "DropMissedSeams();", "bool synced = false;", "a guest whose seam is gone rides around for ever");
+            Has("SkiSetting.cs", "RideThrough = 21", "the key of the saved choice changed");
         }
 
         /// <summary>Two loops in step: whenever a cabin of one passes the seam, a cabin of the other does, at any clock.</summary>
@@ -181,28 +195,101 @@ namespace LiftBatch
                      { (3120.4, 85, 1561.0, 12.3, 2210.7, 60, 2195.2, 0.0), (2400.0, 66, 1203.7, 35.9, 5031.9, 137, 5017.0, 20.0) })
             {
                 double p1 = l1 / n1, p2 = l2 / n2;
-                Check(MidSeamRules.Meet(5.5, p1, s1, f1, p2, s2, f2, out MidSeamRules.Beat b), "seam", $"pitches {p1:F1} and {p2:F1} m do not meet");
-                Check(Math.Abs(b.UpperFirstM - f2) <= 0.5 * p2 + 1e-9, "seam", $"the upper cabins move {Math.Abs(b.UpperFirstM - f2):F1} m, more than half a pitch");
-                Check(Math.Abs(p1 / b.LowerMps - p2 / b.UpperMps) < 1e-12, "seam", "not the same seconds between cabins");
+                Check(MidSeamRules.Speeds(5.5, p1, p2, out double v1, out double v2), "seam", $"pitches {p1:F1} and {p2:F1} m do not fit");
+                Check(Math.Abs(p1 / v1 - p2 / v2) < 1e-12, "seam", "not the same seconds between cabins");
+                Check(Math.Abs(v1 + v2 - 11.0) < 1e-9, "seam", "the mean of the two speeds is not the type's");
+                double gain = MidSeamRules.Behind(f1, s1, p1, f2, s2, p2);
+                Check(gain >= -0.5 && gain < 0.5, "seam", $"the upper cabins gain {gain:F2} pitches, more than half of one");
+                double start = f2 + gain * p2;
+                Check(Math.Abs(MidSeamRules.Behind(f1, s1, p1, start, s2, p2)) < 1e-9, "seam", "still out of step after the gain");
                 foreach (double clock in new[] { 0.0, 7.3, 86400.0, 4.0e6 })
                 {
                     // seconds until the next cabin of each loop reaches the seam
-                    double Next(double pitch, double seam, double first, double v)
+                    double Until(double pitch, double seam, double first, double v)
                     {
                         double left = (seam - first - v * clock) / pitch;
                         return (left - Math.Floor(left)) * pitch / v;
                     }
-                    double t1 = Next(p1, s1, f1, b.LowerMps), t2 = Next(p2, s2, b.UpperFirstM, b.UpperMps), beat = p1 / b.LowerMps;
-                    double off = Math.Abs(t1 - t2);
+                    double off = Math.Abs(Until(p1, s1, f1, v1) - Until(p2, s2, start, v2)), beat = p1 / v1;
                     worst = Math.Max(worst, Math.Min(off, beat - off));
                 }
-                Check(MidSeamRules.Meet(5.5, p1, s1, f1, p2, s2, b.UpperFirstM, out MidSeamRules.Beat again) && Math.Abs(again.UpperFirstM - b.UpperFirstM) < 1e-9, "seam",
-                      "a second rebuild moves the cabins again");
             }
             Check(worst < 1e-5, "seam", $"the loops miss each other by {worst:E1} s");
-            Check(!MidSeamRules.Meet(5.5, 30.0, 0.0, 0.0, 45.0, 0.0, 0.0, out _), "seam", "pitches of 30 and 45 m run in step");
-            Check(!MidSeamRules.Meet(5.5, 0.0, 0.0, 0.0, 45.0, 0.0, 0.0, out _) && !MidSeamRules.Meet(0.0, 30.0, 0.0, 0.0, 30.0, 0.0, 0.0, out _), "seam", "no pitch or no speed runs in step");
+            Check(!MidSeamRules.Speeds(5.5, 30.0, 45.0, out double same, out _) && same == 5.5, "seam", "pitches of 30 and 45 m run in step");
+            Check(MidSeamRules.Speeds(5.5, 43.0, 57.0, out _, out _) && !MidSeamRules.Speeds(5.5, 42.0, 58.0, out _, out _), "seam", "the limit is not 15 %");
+            Check(!MidSeamRules.Speeds(5.5, 0.0, 45.0, out _, out _) && !MidSeamRules.Speeds(0.0, 30.0, 30.0, out _, out _) && !MidSeamRules.Speeds(5.5, double.NaN, 45.0, out _, out _) &&
+                  !MidSeamRules.Speeds(5.5, 45.0, double.PositiveInfinity, out _, out _), "seam", "no pitch or no speed runs in step");
             Report.Add($"seam: two loops meet within {worst:E1} s");
+
+            // three gondolas in a row: the lowest pair first, whatever the order in which a load finds them
+            Check(MidSeamRules.Order(500f, 9f, 9f, 700f, 0f, 0f) < 0 && MidSeamRules.Order(700f, 0f, 0f, 500f, 9f, 9f) > 0 && MidSeamRules.Order(500f, 1f, 9f, 500f, 2f, 0f) < 0 &&
+                  MidSeamRules.Order(500f, 1f, 3f, 500f, 1f, 2f) > 0 && MidSeamRules.Order(5f, 1f, 2f, 5f, 1f, 2f) == 0, "seam", "the order of two mid stations");
+            // Clear against a count of the cabins, and LastPast against a search
+            var rng = new System.Random(8);
+            for (int k = 0; k < 4000; k++)
+            {
+                int n = 2 + rng.Next(60);
+                double pitch = 30.0 + 30.0 * rng.NextDouble(), length = n * pitch, first = length * rng.NextDouble(), from = length * rng.NextDouble(), part = 2.0 + 25.0 * rng.NextDouble();
+                bool any = false;
+                int last = 0;
+                double least = double.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    double past = MidSeamRules.Wrap(first + i * pitch - from, length);
+                    any |= past > 1e-6 && past < part - 1e-6;
+                    if (past < least)
+                        (least, last) = (past, i);
+                }
+                double at = first + rng.Next(n) * pitch;
+                if (any)
+                    Check(!MidSeamRules.Clear(at, pitch, from, part), "seam", $"a cabin is in the turn and it counts as clear ({k})");
+                Check(MidSeamRules.LastPast(first, pitch, from, n, 0.0) == last || least < 1e-6, "seam", $"cabin {MidSeamRules.LastPast(first, pitch, from, n, 0.0)} passed last, not {last} ({k})");
+            }
+            Check(MidSeamRules.Clear(0.0, 40.0, 5.0, 20.0) && !MidSeamRules.Clear(0.0, 40.0, 30.0, 20.0), "seam", "clear or not");
+            Check(MidSeamRules.Passed(3, 3, 10) == 0 && MidSeamRules.Passed(3, 2, 10) == 1 && MidSeamRules.Passed(0, 9, 10) == 1 && MidSeamRules.Passed(2, 3, 10) == 0 && MidSeamRules.Passed(1, 1, 0) == 0,
+                  "seam", "cabins passed");
+            Check(MidSeamRules.LastPast(0.0, 10.0, 25.0, 0, 0.0) == 0, "seam", "a loop without cabins");
+            Check(MidSeamRules.Map(9.0, 10.0, 20.0, 30.0) == 9.0 && MidSeamRules.Map(20.0, 10.0, 20.0, 30.0) == 25.0 && MidSeamRules.Map(40.0, 10.0, 20.0, 30.0) == 50.0, "seam", "a place on the longer turn");
+        }
+
+        /// <summary>The states: the form changes in a clear moment only, one lift that stands makes both turn, two that stand keep the seam.</summary>
+        private static void Ms11States()
+        {
+            SeamState N(SeamState s, bool low = false, bool up = false, bool part = false, double behind = 0.0, bool clear = true) =>
+                MidSeamRules.Next(s, low, up, part, behind, 0.1, 1.0, clear);
+            SeamState turning = SeamState.Turning, syncing = SeamState.Syncing, inStep = SeamState.InStep, open = SeamState.Open;
+            Check(N(turning) == syncing && N(syncing, behind: 5.0) == syncing && N(syncing, behind: 0.05) == inStep && N(inStep) == open && N(open) == open, "states", "the way to an open seam");
+            Check(N(inStep, clear: false) == inStep, "states", "opens with a cabin behind a wheel");
+            Check(N(inStep, behind: 3.0) == syncing, "states", "waits forever out of step");
+            Check(N(open, part: true, clear: false) == open && N(open, part: true) == inStep, "states", "closes with a cabin behind a wheel");
+            Check(N(open, behind: 3.0, clear: false) == open && N(open, behind: 3.0) == inStep, "states", "a seam out of step");
+            Check(N(inStep, part: true) == inStep, "states", "opens again before the lift stands");
+            Check(N(open, low: true, up: true, behind: 3.0, part: true) == open, "states", "two lifts that stand together lose the seam");
+            foreach (SeamState s in new[] { turning, syncing, inStep, open })
+                foreach (bool lower in new[] { false, true })
+                    foreach (bool part in new[] { false, true })
+                        foreach (bool clear in new[] { false, true })
+                            Check(N(s, lower, !lower, part, 0.0, clear) == turning, "states", $"{s} with one lift that stands");
+        }
+
+        /// <summary>Who runs through after a load, and one ride for one boarding.</summary>
+        private static void Ms12Rides()
+        {
+            Check(!MidStationRules.KeepsTurning(false, firstPass: false, known: false, chosen: false), "ride", "a new pair turns");
+            Check(MidStationRules.KeepsTurning(false, firstPass: true, known: false, chosen: false), "ride", "stacked gondolas of an old save run through");
+            Check(MidStationRules.KeepsTurning(true, firstPass: true, known: false, chosen: true), "ride", "an old pair runs through after its second load");
+            Check(!MidStationRules.KeepsTurning(false, firstPass: true, known: false, chosen: true), "ride", "a mid station turns after a load");
+            Check(MidStationRules.KeepsTurning(true, firstPass: false, known: true, chosen: true), "ride", "an old pair runs through while it stands");
+            Check(!MidStationRules.KeepsTurning(true, firstPass: false, known: false, chosen: true), "ride", "an old pair built again turns");
+
+            LiftTypeDef gondola = SkiCatalog.LiftById("gondola");
+            foreach (float v in new[] { 5.0f, 5.41f, 5.59f, 6.2f })
+            {
+                float perHour = 3600f * v / LiftPitchRules.RidePitchM(60, 2400.0, gondola), counted = 3600f * gondola.SpeedMps / LiftPitchRules.RidePitchM(60, 2400.0, gondola, v);
+                Check(Math.Abs(perHour - counted) < 0.01f, "ride", $"at {v} m/s {perHour:F1} cabins pass per hour, the hub counts {counted:F1}");
+            }
+            Check(LiftPitchRules.RidePitchM(60, 2400.0, gondola, 0f) == LiftPitchRules.RidePitchM(60, 2400.0, gondola) && LiftPitchRules.RidePitchM(60, 2400.0, null, 5f) == LiftPitchRules.RidePitchM(60, 2400.0, null),
+                  "ride", "no speed of its own: the type's");
         }
 
         private static void Ms6Ground()

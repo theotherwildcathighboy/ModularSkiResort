@@ -348,6 +348,9 @@ namespace ResortBatch
             a.NoteRides(l1, 0, 99999, 550);
             C(a.Rides == 8 && a.LastBoardMinute == 545, W, "8 rides, the last boarding at 545; a 0-count call is nothing");
             C(a.Busiest(out long busy, out int busyRides) && busy == l2 && busyRides == 4, W, "a tie on rides goes to the lower key");
+            a.NoteRodeOn(l1, 3);
+            a.NoteRodeOn(R.Key(300, 1), 0);
+            C(a.Busiest(out busy, out busyRides) && busy == l1 && busyRides == 7 && a.Rides == 8 && a.Lifts.Count == 2, W, "3 riders from the lift below: busiest, and no ride more");
             C(a.LongestLine(out long wl, out int wf, out int wm) && wl == l1 && wf == 120 && wm == 540, W, "the longest line (people) and its minute");
             a.NoteRides(l2, 1, 120, 600);
             C(a.LongestLine(out wl, out wf, out wm) && wl == l2 && wf == 120 && wm == 600, W, "a tie on the line goes to the lower key");

@@ -30,7 +30,7 @@ namespace LiftBatch
         {
             public int BaseIndex, BaseVersion = 1, TopIndex, TopVersion = 1, Type;
             public bool Shuttle, LoadKnown = true;
-            public double LengthM;
+            public double LengthM, SpeedMps = 5.5;
             public double3 Load, Dir;
             public List<(int index, int version)> Carriers = new List<(int, int)>();
 
@@ -55,6 +55,7 @@ namespace LiftBatch
                     keys[v] = RideRevisionRules.CarrierKey(r.Carriers[v].index, r.Carriers[v].version);
                 sigs[l] = RideRevisionRules.LoopSignature(r.BaseIndex, r.BaseVersion, r.TopIndex, r.TopVersion, r.Type, r.Shuttle, r.LengthM,
                                                           r.LoadKnown, r.Load.x, r.Load.y, r.Load.z, r.Dir.x, r.Dir.y, r.Dir.z, keys, keys.Length);
+                sigs[l] = RideRevisionRules.MixSpeed(sigs[l], r.SpeedMps);
             }
             return RideRevisionRules.Combine(sigs, loops.Count);
         }
@@ -213,6 +214,7 @@ namespace LiftBatch
                 ("a new base station version", c => c[0].BaseVersion = 2),
                 ("another top station", c => c[1].TopIndex = 777),
                 ("a loop 5 cm longer", c => c[2].LengthM += 0.05),
+                ("a mid station that slows a loop from 5.5 to 5.41 m/s", c => c[2].SpeedMps = 5.41),
                 ("the load point 2 cm away", c => c[3].Load.x += 0.02),
                 ("another lift type", c => c[1].Type = 1),
                 ("the load point lost", c => c[0].LoadKnown = false),
@@ -290,7 +292,8 @@ namespace LiftBatch
             string body = at >= 0 ? Body(r, "internal struct RideLoop") : null;
             s_Check(body != null && body.Contains("public Entity Base, Top;") && body.Contains("public int TypeIndex;") && body.Contains("public bool Shuttle;") &&
                     body.Contains("public Entity[] Vehicles;") && body.Contains("public float3 LoadPoint, LoadDir;") && body.Contains("public bool LoadKnown;") &&
-                    body.Contains("public float LengthM;") && System.Text.RegularExpressions.Regex.Matches(body, "public ").Count == 9 &&
+                    body.Contains("public float LengthM;") && System.Text.RegularExpressions.Regex.Matches(body, "public ").Count == 10 &&
+                    body.Contains("public float SpeedMps;") && sig.Contains("RideRevisionRules.MixSpeed(sigs[l], r.SpeedMps)") &&
                     body.Contains("public float3 TopLoadPoint, TopLoadDir;") && body.Contains("public bool TopLoadKnown;") &&
                     sig.Contains("RideRevisionRules.MixTopLoad(sigs[l], r.TopLoadPoint.x, r.TopLoadPoint.y, r.TopLoadPoint.z, r.TopLoadDir.x, r.TopLoadDir.y, r.TopLoadDir.z)") &&
                     RideRevisionRules.MixTopLoad(7UL, 1, 2, 3, 0, 0, -1) != RideRevisionRules.MixTopLoad(7UL, 1, 2.1, 3, 0, 0, -1) &&

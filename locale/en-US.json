@@ -3139,7 +3139,7 @@
   "SkiResort.LiftTooltip.BULLDOZE_LENGTH": "Length removed",
   "SkiResort.PowerJoin.REFUSED": "A power line cannot connect to a ski lift.",
   "SkiResort.StationFacing.REFUSED": "This station faces away from the lift line, so the line would run back through the building. Turn the station around.",
-  "SkiResort.MidStation.SNAPPED": "Mid station: guests change gondolas here",
+  "SkiResort.MidStation.SNAPPED": "Mid station: joins the two gondolas",
   "SkiResort.MidStation.REFUSED": "Cannot build a mid station here: the hill behind it is too steep. End the lower gondola on flatter ground.",
   "SkiResort.LiftTool.PICK_FIRST_ANY": "Click a station or loose end to start. Click a rope to remove its section.",
   "SkiResort.LiftTool.PICK_FIRST": "{TYPE}: click open ground, a station or a loose end. Click a rope to remove its section.",

@@ -264,12 +264,16 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 numbered++;
-                m_Keys.Clear();
-                foreach (Entity e in m_LoopCarriers)
-                    m_Keys.Add(e.Index);
-                m_Memory.Read(m_LoopCarriers, m_Previous);
-                ChairNumberRules.Assign(m_LoopOffsets, m_Keys, m_Previous, m_LoopNumbers);
-                m_Memory.Keep(m_LoopCarriers, m_LoopNumbers);
+                if (m_ChairPin.NumberPartner(l, out _) >= 0)
+                {
+                    m_LoopNumbers.Clear();
+                    for (int i = 0; i < m_LoopCarriers.Count; i++)
+                        m_LoopNumbers.Add(0);   // NumberTogether
+                }
+                else
+                {
+                    Number(m_LoopCarriers, m_LoopOffsets, false);
+                }
                 for (int i = 0; i < m_LoopCarriers.Count; i++)
                 {
                     m_Carriers.Add(new Carrier { Body = m_LoopCarriers[i], Loop = l });
@@ -277,6 +281,9 @@ namespace SkiResortMod.Systems
                 }
                 m_LoopRange.Add(new int2(first, m_LoopCarriers.Count));
             }
+            for (int l = 0; l < loops; l++)
+                if (m_LoopRange[l].y > 0 && m_ChairPin.NumberPartner(l, out bool lower) is int upper && upper >= 0 && lower && m_LoopRange[upper].y > 0)
+                    NumberTogether(l, m_LoopRange[l], m_LoopRange[upper]);
             m_Memory.Prune(m_Exists);   // never cleared here: the carriers of an open rope are in no loop, and it closes again
             if (numbered > 0)
                 PlateMaterial();   // the digits' picture is made with the first numbered lift (at the load), not when the camera arrives
@@ -291,6 +298,74 @@ namespace SkiResortMod.Systems
                 m_LoggedLoops = numbered;
                 Mod.Log.Info($"{nameof(ChairNumberSystem)} [chair numbers]: {m_Carriers.Length} carrier(s) on {numbered} lift(s) have a number");
             }
+        }
+
+        private void Number(List<Entity> carriers, List<double> places, bool keep)
+        {
+            m_Keys.Clear();
+            foreach (Entity e in carriers)
+                m_Keys.Add(e.Index);
+            m_Memory.Read(carriers, m_Previous);
+            if (keep && ChairNumberRules.Complete(m_Previous))
+            {
+                m_LoopNumbers.Clear();
+                m_LoopNumbers.AddRange(m_Previous);
+                return;
+            }
+            ChairNumberRules.Assign(places, m_Keys, m_Previous, m_LoopNumbers);
+            m_Memory.Keep(carriers, m_LoopNumbers);
+        }
+
+        /// <summary>The cabins of two gondolas at a mid station, where cabins run through: one row of numbers. Once every cabin has its own, it stays,
+        /// whether the cabins run through or turn.</summary>
+        private void NumberTogether(int lowerLoop, int2 lower, int2 upper)
+        {
+            m_LoopCarriers.Clear();
+            for (int i = 0; i < lower.y + upper.y; i++)
+                m_LoopCarriers.Add(m_Carriers[NumberAt(i, lower, upper)].Body);
+            m_ChairPin.JoinedPlaces(lowerLoop, m_LoopOffsets);
+            if (m_LoopOffsets.Count != m_LoopCarriers.Count)
+                return;
+            Number(m_LoopCarriers, m_LoopOffsets, true);
+            for (int i = 0; i < m_LoopNumbers.Count; i++)
+                m_Numbers[NumberAt(i, lower, upper)] = m_LoopNumbers[i];
+        }
+
+        private static int NumberAt(int i, int2 lower, int2 upper) => i < lower.y ? lower.x + i : upper.x + i - lower.y;
+
+        /// <summary>One cabin takes another one's place at a mid station (ChairPinSystem.Seam.cs): the two change their numbers and their plates,
+        /// so the number stays with the cabin that the eye follows. <paramref name="a"/>, <paramref name="b"/> = their places in the loops' lists.</summary>
+        internal void Swap(int loopA, int a, Entity bodyA, int loopB, int b, Entity bodyB)
+        {
+            if (!m_Game)
+                return;
+            m_Memory.Swap(bodyA, bodyB);
+            if (Owns(loopA, a, bodyA, out int i) && Owns(loopB, b, bodyB, out int k))
+                (m_Numbers[i], m_Numbers[k]) = (m_Numbers[k], m_Numbers[i]);
+            m_SlotOf.TryGetValue(bodyA, out Slot sa);
+            m_SlotOf.TryGetValue(bodyB, out Slot sb);
+            Move(bodyA, sb);
+            Move(bodyB, sa);
+        }
+
+        private bool Owns(int loop, int index, Entity body, out int at)
+        {
+            at = -1;
+            if (loop < 0 || loop >= m_LoopRange.Count || index >= m_LoopRange[loop].y || m_Carriers[m_LoopRange[loop].x + index].Body != body)
+                return false;
+            at = m_LoopRange[loop].x + index;
+            return true;
+        }
+
+        private void Move(Entity body, Slot slot)
+        {
+            if (slot == null)
+            {
+                m_SlotOf.Remove(body);
+                return;
+            }
+            slot.Body = body;
+            m_SlotOf[body] = slot;
         }
 
         // ================================================================ the pick

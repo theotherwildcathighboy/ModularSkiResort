@@ -2657,6 +2657,7 @@ namespace SkiResortMod.Systems
 
                 int riding = 0;
                 double loopM = 0.0;
+                float speedMps = typeDef != null ? typeDef.SpeedMps : 0f;   // a loop at a mid station runs a little beside it
                 bool loop = false;
                 byte state;
                 bool complete = c.State == LiftCensus.State.Complete;
@@ -2671,7 +2672,9 @@ namespace SkiResortMod.Systems
                         state = (byte)(shuttlePath && riding > 0 ? 0 : 1);
                         break;
                     case LiftCensus.State.Complete:
-                        loop = m_ChairPin.TryGetLoop(baseStation, topStation, out riding, out loopM);
+                        loop = m_ChairPin.TryGetLoop(baseStation, topStation, out riding, out loopM, out float loopMps);
+                        if (loop && loopMps > 0f)
+                            speedMps = loopMps;
                         state = (byte)(loop && riding > 0 ? 0 : 1);
                         if (!loop)
                             riding = 0;
@@ -2691,12 +2694,12 @@ namespace SkiResortMod.Systems
                 // Display only (the hub and the area sum, no rule reads it): riding x the row type's seats x speed x 3600 / loop for a Loop
                 // type. -1 for a Shuttle type (below) or an untyped row.
                 float capacity = riding > 0 && loopM > 0.0 && typeDef != null && typeDef.Mover == MoverKind.Loop
-                    ? (float)(riding * typeDef.SeatsPerCarrier * (double)typeDef.SpeedMps * 3600.0 / loopM)
+                    ? (float)(riding * typeDef.SeatsPerCarrier * (double)speedMps * 3600.0 / loopM)
                     : -1f;
                 // The tram's numbers come from the mover's own profile (ShuttleProfile via HubRules). Capacity only for state 0 (cabins on a
                 // path) and only while the mover is Running. Ride time whenever a path exists. PathM is the mover's mean dock-to-dock length
                 // (ShuttleView).
-                float rideTimeS = complete && loop && typeDef != null ? HubRules.RideTimeS((float)loopM, typeDef.SpeedMps) : -1f;
+                float rideTimeS = complete && loop && typeDef != null ? HubRules.RideTimeS((float)loopM, speedMps) : -1f;
                 int chairs = c.Chairs;
                 if (shuttleRow)
                 {
@@ -2849,7 +2852,7 @@ namespace SkiResortMod.Systems
                     TypeIndex = c.Type,
                     Mixed = c.Mixed,
                     Seats = typeDef != null ? typeDef.SeatsPerCarrier : 0,
-                    SpeedMps = typeDef != null ? typeDef.SpeedMps : 0f,
+                    SpeedMps = speedMps,
                     // The sharpest tower bend (census-decided, 0 = none over the warning angle).
                     BendTenths = LiftCensus.BendWarnTenths(c.BendDeg),
                     BendTower = c.BendTower,
