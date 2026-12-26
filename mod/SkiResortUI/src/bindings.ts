@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 158;
+export const HUB_CONTRACT = 159;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2718,6 +2718,7 @@ export const TRIGGER = {
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
   hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
   showHint: "showHint",  // show a hidden hint again (sign, id)
+  newsSeen: "newsSeen",  // the News page shows: its entries stop being new when the hub closes
   avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
@@ -3064,6 +3065,7 @@ export const hubTriggers = {
    *  `count`: the trails or buildings it counts, -1 = none (hintCount). */
   hideHint: (sign: Entity, id: string, count: number): void => fire(TRIGGER.hideHint, wire(sign), id, count),
   showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
+  newsSeen: (): void => fire(TRIGGER.newsSeen),
   /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
   avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
   /** Close the free season's notice. The save keeps it closed. */

@@ -101,10 +101,11 @@ namespace SkiResortMod.Systems
             return speed > 0f;
         }
 
-        /// <summary>Slide: the train / tram edges and the path edges in the snow (the road scan's sample, tunnel and shed tests).</summary>
-        private void TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, bool[] inSnow, float[] ground,
+        /// <summary>Slide: the train / tram edges and the path edges in the snow (the road scan's sample, tunnel and shed tests). True = trains are slowed.</summary>
+        private bool TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, bool[] inSnow, float[] ground,
                                     List<ShedBand> sheds, List<int> onGround, DeckReach decks, BridgeTally bridges)
         {
+            bool slowed = false;
             using (NativeArray<Entity> edges = EdgesIn(m_TrackQuery, out NativeArray<Curve> curves))
             using (curves)
             {
@@ -137,7 +138,7 @@ namespace SkiResortMod.Systems
                         bridges.NoteHit(edge, SnowShedRules.HostTrack);
                         FindDeck(edge, SnowShedRules.HostTrack, samples, inSnow, onGround);
                     }
-                    SlowTrackLanes(edge, trail, fallback, "track");
+                    slowed |= SlowTrackLanes(edge, trail, fallback, "track");
                 }
             }
             int pathEdges = 0;   // one "Hazard [path]" line per slide, not one per path edge
@@ -178,6 +179,7 @@ namespace SkiResortMod.Systems
             if (pathEdges > 0)
                 Mod.Log.Info($"Hazard [path] the avalanche on \"{NameOf(trail)}\" left debris on {pathEdges} path edge(s), the first " +
                              $"{firstPath.Index}:{firstPath.Version} (a look only: walkers keep their speed)");
+            return slowed;
         }
 
         /// <summary>The road rule's edge test: the control-point box against the slide's box, the samples in the snow, the bridge

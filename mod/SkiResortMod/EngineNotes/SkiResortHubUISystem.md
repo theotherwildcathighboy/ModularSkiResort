@@ -593,10 +593,12 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
-- 158 (avalanche cannons): `buildings` rows have `idle` (`CannonIdle`): why a cannon fires for no trail. `units` of a cannon is the number of trails it
+- 159 (avalanche cannons): `buildings` rows have `idle` (`CannonIdle`): why a cannon fires for no trail. `units` of a cannon is the number of trails it
   fires for. The building card has two more facts (39, 40).
+- 158 (news seen): trigger `newsSeen`, the News page shows. `SetOpen(false)` ends `fresh` only after it, so a closed hub without a look at the page
+  keeps the entries new.
 - 157 (news): binding `news`, the entries of `SkiNewsSystem` (saved, `SkiNews` on the city), the newest first. `kind` = `SkiNewsKind`, `fresh` =
-  written since the hub was closed last (`SetOpen(false)` ends it), `month` and `key` as saved. Guests and money of a season are not in it: the hub
+  new for the player, `month` and `key` as saved. Guests and money of a season are not in it: the hub
   reads them from `history`, so they equal the season page.
 - 156 (hints for today): `hiddenHints` rows have `until` (month key, -1 = the next day) and `counts` (-1 = none), one number per id. `hideHint` is
   (sign, id, count). The hub shows a hint again when it counts more than at the click. The ids `p33` and `p34` are put aside for the ski day only.
