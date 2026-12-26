@@ -168,7 +168,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const buildingRows = useValue(buildings$);
   const allLifts = useValue(lifts$);
   const riders = useValue(liftRiders$);
-  const unread = freshNews(useValue(news$));
+  const unread = freshNews(useValue(news$), resorts);
   const waiting = convertWaiting(useValue(convert$));
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;

@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 157;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 270;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -932,6 +932,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string, int>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
+            AddBinding(new TriggerBinding(Group, "newsSeen", OnNewsSeen));
             AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
             AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
@@ -1112,6 +1113,7 @@ namespace SkiResortMod.Systems
                 m_Catalog.Demand = false;
                 m_Stats.Demand = false;
                 m_HubOpen.Update(false);   // a new city starts with the hub closed
+                m_NewsRead = false;
             }
             catch (Exception e)
             {
@@ -1929,8 +1931,8 @@ namespace SkiResortMod.Systems
                 CloseSyncCardWithHub();
                 CloseConvertCardWithHub();
                 CloseTrailMapWithHub();
-                SkiNewsSystem.Current?.MarkRead();
             }
+            NewsHub(open);
             Mod.Log.Info($"Hub [{(open ? "open" : "close")}] {why}");
             LastTriggerText = why + (open ? ": opened" : ": closed");
         }

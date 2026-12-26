@@ -23,11 +23,12 @@ namespace SkiResortMod.Systems
         Goals = 3,
         /// <summary>The city's first skier rode the lift m_Subject.</summary>
         FirstRide = 4,
-        /// <summary>An avalanche on the trail m_Subject injured m_Count skiers on the ski day m_Key. One a day: the worst.</summary>
+        /// <summary>An avalanche on the trail m_Subject injured m_Count skiers on the ski day m_Key, or did damage (0). One a day: the worst.</summary>
         Avalanche = 5,
         /// <summary>Avalanche danger closed trails on m_Count days of the season m_Key, m_Total of them on the worst one. m_Day = the last such day.</summary>
         Danger = 6,
-        /// <summary>The lift m_Subject had no power for m_Count hours of the month m_Key, the most in its area.</summary>
+        /// <summary>Lifts of the area had no power in m_Total months of the season m_Key. The worst: the lift m_Subject for m_Count hours of a month.
+        /// m_Day = the last such month.</summary>
         NoPower = 7,
         /// <summary>The player closed the notice that a grooming shed and a pump house are needed from the month m_Key on.</summary>
         BuildingsNeeded = 8,
@@ -51,14 +52,14 @@ namespace SkiResortMod.Systems
         public byte m_Flags;
         /// <summary>SkiMoneyRules.MonthKey of the (last) event.</summary>
         public int m_Month;
-        /// <summary>The Welcome Sign, Null = the city.</summary>
+        /// <summary>The Welcome Sign, Null = the city. After the sign is bulldozed: one of its lifts, until a new sign takes that lift.</summary>
         public Entity m_Area;
         /// <summary>The lift's base station or the trail. Null after a load = it was gone at save time.</summary>
         public Entity m_Subject;
         public int m_Count, m_Total;
         /// <summary>What the entry is about, by kind: the season, the star, the ski day or the month. A later event of the same joins it.</summary>
         public int m_Key;
-        /// <summary>Danger: the last ski day counted (SkiDayRules.LearnDayKey).</summary>
+        /// <summary>Danger: the last ski day counted (SkiDayRules.LearnDayKey). NoPower: the last month counted.</summary>
         public int m_Day;
         public int m_Spare;
 

@@ -522,7 +522,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 157, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 270, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -1793,14 +1793,15 @@
       const entry = (kind, back, key, o) => Object.assign({ kind, fresh: false, month: newsNow - back, sign: SIGN, subject: NULL, count: 0, total: 0, key }, o);
       const liftAt = (i) => one.lifts.filter((x) => x.sign.index === SIGN.index)[i].entity;
       const newsRows = [
-        entry(7, 1, newsNow - 1, { fresh: true, subject: liftAt(0), count: 5 }), entry(6, 1, thisSeason, { fresh: true, count: 2, total: 5 }), entry(3, 1, thisSeason, { fresh: true, count: 1, total: 3 }),
+        entry(7, 1, thisSeason, { fresh: true, subject: liftAt(0), count: 5, total: 3 }), entry(6, 1, thisSeason, { fresh: true, count: 2, total: 5 }), entry(3, 1, thisSeason, { fresh: true, count: 1, total: 3 }),
         entry(5, 2, 9001, { subject: one.runs[0].entity, count: 2 }), entry(8, 4, newsNow + 10), entry(1, 9, thisSeason - 1), entry(2, 10, 3), entry(3, 11, thisSeason - 1, { count: 2, total: 3 }),
         entry(5, 12, 8001, { subject: NULL, count: 1 }), entry(6, 12, thisSeason - 1, { count: 1, total: 3 }), entry(9, 13, 0, { sign: NULL, count: 4 }), entry(1, 21, thisSeason - 2), entry(2, 23, 2),
-        entry(7, 23, newsNow - 23, { subject: NULL, count: 1 }), entry(4, 25, 0, { sign: NULL, subject: liftAt(1) }), entry(77, 25, 0, { fresh: true })];
+        entry(7, 23, thisSeason - 2, { fresh: true, subject: NULL, count: 1, total: 1 }), entry(2, 23, 4, { fresh: true, sign: { index: 99999, version: 1 } }), entry(4, 25, 0, { sign: NULL, subject: liftAt(1) }), entry(77, 25, 0, { fresh: true })];
       const withStars = Object.assign(starred(3, [need(5, 122, 150), need(6, 410, 500), need(3, 17, 20)]), goalsRow(thisSeason, [goal(1, 5, 5, got), goal(9, 310, 800), goal(12, -42000, 0)], []));
       S["Overview, news"] = day(Object.assign({}, withStars, { news: newsRows, hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] }));
       S["Overview, news, all read"] = day(Object.assign({}, withStars, { news: newsRows.map((n) => Object.assign({}, n, { fresh: false })) }));
       S["Overview, first news"] = day({ news: [entry(4, 0, 0, { fresh: true, sign: NULL, subject: liftAt(0) })] });
+      S["Overview, news without a list"] = Object.assign({}, S["Guide, the sign stands"], { news: [entry(2, 14, 1, { sign: S["Guide, the sign stands"].resorts[0].sign }), entry(4, 25, 0, { fresh: true, sign: NULL })] });
       S["Overview, news of three areas"] = Object.assign({}, S["Overview, long name with stars"], { news: newsRows.map((n, i) => (n.sign === SIGN && i % 2 ? Object.assign({}, n, { sign: SIGN2 }) : n)) });
       const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
       S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));

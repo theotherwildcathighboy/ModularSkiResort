@@ -1936,6 +1936,7 @@ export const HUB_FMT = {
   newsDangerMost: ["SkiResort.Hub.NEWS_FMT[DangerMost]", "Trails closed on the worst day: {N}"],
   newsPower: ["SkiResort.Hub.NEWS_FMT[Power]", "{NAME} had no power for {N} hours"],
   newsPowerOne: ["SkiResort.Hub.NEWS_FMT[PowerOne]", "{NAME} had no power for an hour"],
+  newsPowerMonths: ["SkiResort.Hub.NEWS_FMT[PowerMonths]", "Months with power cuts: {N}"],
   newsBuildings: ["SkiResort.Hub.NEWS_FMT[Buildings]", "From {MONTH} {YEAR}, grooming needs a grooming shed and snowmaking a pump house"],
   newsLost: ["SkiResort.Hub.NEWS_FMT[Lost]", "Trails lost when a save was loaded: {N}"],
   // {MONTH} is the game's short month name

@@ -1304,7 +1304,8 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
   R393.push([`r393-1-danger-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs }], [`r393-2-aside-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs, hideHint: 2 }],
     [`r393-3-winter-${tag}`, h, { scenario: "Overview, winter day", view: 0, fs, hideHint: 3 }], [`r393-4-list-${tag}`, h, { scenario: "Overview, hidden hints", view: 9, fs }],
     [`r393-5-news-link-${tag}`, h, { scenario: "Overview, news", view: 0, fs }], [`r393-6-news-${tag}`, h, { scenario: "Overview, news", view: 9, fs }], [`r393-7-older-${tag}`, h, { scenario: "Overview, news, all read", view: 9, fold: 1, fs }],
-    [`r393-8-badge-${tag}`, h, { scenario: "Overview, news", view: 1, fs }], [`r393-9-areas-${tag}`, h, { scenario: "Overview, news of three areas", view: 9, fs }], [`r393-a-first-${tag}`, h, { scenario: "Overview, first news", view: 9, fs }]);
+    [`r393-8-badge-${tag}`, h, { scenario: "Overview, news", view: 1, fs }], [`r393-9-areas-${tag}`, h, { scenario: "Overview, news of three areas", view: 9, fs }], [`r393-a-first-${tag}`, h, { scenario: "Overview, first news", view: 9, fs }],
+    [`r393-b-no-list-${tag}`, h, { scenario: "Overview, news without a list", view: 0, fs }]);
 }
 
 // What the next star needs: the nearest three, the fold, the good months with their tip, old runs that wait, the goals of a coming season. `--list=r392`.

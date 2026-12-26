@@ -58,7 +58,7 @@ function EventText({ e, lifts, runs, t, translate }: {
   const plain = PLAIN_EVENT[e.kind];
   if (plain) return <>{t(plain)}</>;
   const lift = (): string => liftName(lifts, e.subject) ?? t(HUB_LOC.todaySomeLift);
-  const trail = (): string => trailName(runs, e.subject) ?? t(HUB_LOC.todaySomeTrail);
+  const trail = (gone: LocEntry = HUB_LOC.todaySomeTrail): string => trailName(runs, e.subject) ?? t(gone);   // newsSomeTrail within a sentence
   const road = (): string => (!isNullEntity(e.subject) && entityNameText(e.name, translate)) || t(HUB_LOC.todaySomeRoad);
   switch (e.kind) {
     case SKI_DAY_EVENT.NoPower: return <LocText entry={HUB_FMT.todayEventNoPower} args={{ NAME: lift() }} />;
@@ -74,9 +74,9 @@ function EventText({ e, lifts, runs, t, translate }: {
       : <LocText entry={HUB_FMT.todayEventBlast} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.HazardClosed: return <LocText entry={HUB_FMT.todayEventHazardClosed} args={{ NAME: trail() }} />;
     // count = the skiers a daytime slide injured (0: a morning slide, the plain line)
-    case SKI_DAY_EVENT.Avalanche: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail() }} />
-      : e.count === 1 ? <LocText entry={HUB_FMT.todayEventAvalancheHurtOne} args={{ NAME: trail() }} />
-      : <LocText entry={HUB_FMT.todayEventAvalancheHurt} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
+    case SKI_DAY_EVENT.Avalanche: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail(HUB_LOC.newsSomeTrail) }} />
+      : e.count === 1 ? <LocText entry={HUB_FMT.todayEventAvalancheHurtOne} args={{ NAME: trail(HUB_LOC.newsSomeTrail) }} />
+      : <LocText entry={HUB_FMT.todayEventAvalancheHurt} args={{ NAME: trail(HUB_LOC.newsSomeTrail), N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.LiftDebris: return <LocText entry={HUB_FMT.todayEventLiftDebris} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.StormStop: return <LocText entry={HUB_FMT.todayEventStormStop} args={{ NAME: lift() }} />;
     // count = the storm level left: above 0 the storm still holds the weaker lifts ("storm easing"), 0 = over
@@ -89,8 +89,8 @@ function EventText({ e, lifts, runs, t, translate }: {
     case SKI_DAY_EVENT.PatrolSweepStart: return e.count === 1 ? <>{t(HUB_LOC.todayEventSweepStartOne)}</>
       : <LocText entry={HUB_FMT.todayEventSweepStart} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
-      ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
-      : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
+      ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail(HUB_LOC.newsSomeTrail) }} />
+      : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(HUB_LOC.newsSomeTrail), N: numArg(e.count, Unit.Integer) }} />;
     // An avalanche outside the ski areas (count destroyed, total damaged). The name is the district or the street, in the vanilla's text
     case SKI_DAY_EVENT.MapSlide: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventMapSlideDamage} args={{ NAME: road() }} />
       : e.count === 1 ? <LocText entry={HUB_FMT.todayEventMapSlideOne} args={{ NAME: road() }} />

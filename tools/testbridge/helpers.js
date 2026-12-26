@@ -43,6 +43,7 @@ window.__TRIG_TABLE = {
   "skiResort.makeLodge": ["Entity"],
   "skiResort.openLift": ["Entity","Entity"],
   "skiResort.openTrail": ["Entity"],
+  "skiResort.newsSeen": [],
   "skiResort.operationsNoticeClose": [],
   "skiResort.operationsUnits": ["Entity","bool"],
   "skiResort.parkAutoLine": ["Entity"],
