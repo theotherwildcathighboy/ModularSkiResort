@@ -8,7 +8,7 @@ rules (right-click stepping, Build, Esc).
 - Two station ends A (base click) and B (top click): the stub-tip nodes' world positions. The line is the straight xz segment A to B
   ("along" = meters from A in xz). The station ropes RopeA / RopeB are given (`LiftLineToolSystem`). A rope is the station's bullwheel height, else
   stub node y + the rope above the head the node carries (`LiftTowerEdit.RopeAboveNodeM`: the shortest member's for a Line head). A ground
-  end plans with the anchor of the station that will finish it (`LiftLineInput.GroundEndRope`, see "Ground ends").
+  end plans with the anchor of the station that comes there (see "Ground ends").
 - Pins are positions the user fixed (click on the line = add, drag a tower = move, which pins a free tower).
   - The code snaps pins to the sample grid of the planner (StepM: 5 m, tram 10 m). It counts from the end the planner works from
     (`FromB` = `LiftTowerPlanner.PlansFromB`: the end with the lower rope, LiftTowerPlanner.md "Direction"). So a pin is a planner
@@ -66,6 +66,9 @@ owner of the node, the station (order 2). The fit takes the lowest rope-lane end
 node. The lower order wins when it has any within reach. None gives the fallback (stub node + the rope of the shortest member).
 
 ## Ground ends
+The lift tool places the coming station itself and reads its real height (LiftLineToolSystem.md, One act). `GroundEndRope`, `LevelEndRope` and
+`GroundEndStationY` are the older model without a station. Only LiftBatch still uses them, as test lines.
+
 A ground end is where a station goes. The Eishain pass drew every line ground to ground and attached the stations line-first (their stub
 course reuses the end node). It plans as a station end (StationA / B true, approach floor) with `LiftLineInput.GroundEndRope` =
 `LiftTowerPlanConstants.StationEndRope`. That value is the lowest of three values:

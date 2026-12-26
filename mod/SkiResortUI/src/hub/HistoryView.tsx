@@ -186,11 +186,15 @@ export function HistoryView(): JSX.Element {
   if (!area || buckets.length === 0) {
     const note = scope === "area" && cur.isUnlinked ? HUB_LOC.historyUnlinked : HUB_LOC.historyEmpty;
     return (
-      <div className={styles.histView}>
-        {scopeRow}
-        {rangeRow}
-        <div className={styles.histNote}>{t(note)}</div>
-      </div>
+      <>
+        <TodayCard />{/* a new area has its first day before its first recorded month */}
+        {todayBreak && <div className={styles.pageBreak} />}
+        <div className={styles.histView}>
+          {scopeRow}
+          {rangeRow}
+          <div className={styles.histNote}>{t(note)}</div>
+        </div>
+      </>
     );
   }
 

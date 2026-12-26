@@ -1,11 +1,11 @@
-// Our own lift-line tool. The user clicks the base and top station, then drags, adds or removes towers in an overlay preview (the planner
+// Our own lift tool. The user clicks the two ends (open ground takes its station by itself, LiftLineToolSystem.Act.cs), then drags, adds or removes towers in an overlay preview (the planner
 // re-plans around the user's pins). Then Build sends one CreationDefinition + NetCourse per planned span through the game's own apply path.
 // While editing, the same definitions stand as the game's own Temp preview (ghost towers and cables, error icons included). The tool
 // re-emits them only when the plan changes (the vanilla net tool's pattern), and hides them while a tower is dragged.
 // The vanilla net tool stays the fallback (LiftTowerFitSystem fits whatever it builds). The hub's lift-line tiles open THIS tool with their
 // lift type (TryActivate(why, type)). The line prefabs have UIObject m_Group null, so the hub is the only way in.
-// The Resort Planner's lift build queue opens it through the scripted entry (TryActivateFor two stations, TryActivateForGround two
-// points): the same PickEnd as two clicks, then RequestBuild when the plan is sound. Its ScriptTicket reads Built, Refused, Waiting (the
+// The lift build queue opens it through the scripted entry (TryActivateFor two stations, TryActivateForAct a lift in one act): the same
+// PickEnd as two clicks, then RequestBuild when the plan is sound. Its ScriptTicket reads Built, Refused, Waiting (the
 // tool stays open in Edit for the player) or Abandoned. A built scripted line hands the tool back to the default tool.
 // While open, the tool raises the line prefabs' span limits and sets PlacementFlags.ShoreLine (restored on close). Right click is the
 // Cancel action only. Secondary Apply stays off. LiftLineEdit holds the model, LiftLineInput the input rules. Logs: silence is impossible.
@@ -34,7 +34,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    public sealed partial class LiftLineToolSystem : ToolBaseSystem
+    public sealed partial class LiftLineToolSystem : ObjectToolBaseSystem   // CreateDefinitions, for the ghost stations
     {
         public enum ToolState : byte
         {
@@ -43,6 +43,7 @@ namespace SkiResortMod.Systems
             Edit,
             Emitted,    // definitions emitted. Waiting for the Temps
             Applying,   // Apply set this frame. Reset next frame
+            Checking,   // the game judges the ghost of a lift with coming stations, then the build queue takes it
         }
 
         private const float StationPickM = 40f;        // a click within this (xz) of a station's stub tip picks the station
@@ -88,17 +89,18 @@ namespace SkiResortMod.Systems
         /// along another lift, a crossing that cannot be built (CROSS_*), ground a T-bar cannot use (TBAR_*), a station faces away, the line crosses another lift (CROSSES_OVER
         /// / CROSSES_UNDER / CROSSES, LiftLineInput.CrossKey), SUNK / SUNK_END (a station end, or a ground end's coming station, sinks the
         /// carriers), and BEND. BEND means the line turns the rope by more than LiftAlignMath.BendWarnDeg where it joins a built line at a
-        /// loose end. It is a warning, never a refusal. Then comes the open-ground end hint (the second end is open ground).</summary>
+        /// loose end. It is a warning, never a refusal. OUTSIDE_LAND stands over all of them.</summary>
         internal LocalizedString? Notice =>
             m_Notice.HasValue && UnityEngine.Time.unscaledTime - m_NoticeTime < NoticeSeconds ? m_Notice
+            : m_LandStanding ? T("OUTSIDE_LAND")
             : m_AlongStanding ? T("ALONG")
             : m_CrossRefused ? CrossNotice()
             : m_TBarRefusal != TBarRefusal.None ? TBarNotice()
             : m_BackwardStanding ? T("BACKWARD")
             : m_CrossKey != null ? CrossNotice()
             : m_SunkStanding != null ? T(m_SunkStanding)
+            : SpanStandsBlocked ? T("SPAN_BLOCKED")
             : m_BendStandingDeg > 0f ? T("BEND", ("DEG", Deg(m_BendStandingDeg)))
-            : m_Edit != null && m_Top.Kind == LiftLineEndKind.Ground ? T("OPEN_END")
             : (LocalizedString?)null;
 
         internal LiftLineStep Step
@@ -116,7 +118,6 @@ namespace SkiResortMod.Systems
         }
 
         private ToolOutputBarrier m_Barrier;
-        private TerrainSystem m_TerrainSystem;
         private OverlayRenderSystem m_Overlay;
         private LiftCensusSystem m_Census;
         private SkiPrefabCatalogSystem m_Catalog;
@@ -126,7 +127,7 @@ namespace SkiResortMod.Systems
         private JobHandle m_Deps;
 
         /// <summary>One end of the line being drawn. Station / LooseEnd: Node is the existing net node the course snaps to
-        /// (CoursePos.m_Entity). Ground: Pos is the clicked ground point and the course makes a fresh node.</summary>
+        /// (CoursePos.m_Entity). Ground: Pos is the clicked ground point, where the coming station's stub will stand.</summary>
         private struct LineEnd
         {
             public LiftLineEndKind Kind;
@@ -168,8 +169,6 @@ namespace SkiResortMod.Systems
         private int m_EmitFrame, m_Frame, m_Seed = 1;
         private List<LiftLineNode> m_Emitted;
         private string m_SunkStanding;   // SUNK / SUNK_END: the current plan has a sunk station end, else null (WarnSunk sets it per plan, Reset clears it)
-        private StationDef m_PadStationA, m_PadStationB;   // a GROUND end's coming station (LiftLineInput.PadSampler), else null
-        private float m_PadYA = float.NaN, m_PadYB = float.NaN;   // and the plane it will stand at (GroundEndStationY)
         private bool m_BackwardStanding;   // a station end faces away from the line (WarnBackward sets it per plan, Reset clears it)
         // Crossings: CollectCrossings fills them before each plan. WarnCrossing reads the plan's verdict. Reset clears
         // them.
@@ -202,7 +201,6 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();   // ToolBaseSystem.cs:292-316: registers the tool and its proxies
             m_Barrier = World.GetOrCreateSystemManaged<ToolOutputBarrier>();
-            m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
@@ -220,6 +218,7 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Game.Net.Edge>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>() },
             });
+            CreateAct();        // the lift in one act (LiftLineToolSystem.Act.cs)
             CreateSections();   // the section delete by the rope (LiftLineToolSystem.Sections.cs)
             Mod.Log.Info($"{nameof(LiftLineToolSystem)} created");
         }
@@ -486,13 +485,14 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_State != ToolState.PickBase)
+                if (m_State != ToolState.PickBase && !m_Handed)
                     Mod.Log.Info($"LiftLine [tool]: stopped with a {m_State} line — dropped (nothing built)");
                 if (m_Script != null && !m_Script.Picked && !m_Script.Final)
                     EndScript(ScriptOutcome.Abandoned, "the tool was closed before the scripted picks ran");
                 bool temps = m_Ghost || m_State == ToolState.Emitted || m_DelEdge != Entity.Null || m_DelPending != Entity.Null;
                 Reset("stopped");
                 ResetSections(false);
+                m_Stash = null;
                 m_Ghost = false;
                 m_GhostEdit = null;
                 m_GhostRevision = -1;
@@ -617,7 +617,7 @@ namespace SkiResortMod.Systems
 
         public void RequestBuild()
         {
-            if (!IsActive)
+            if (!IsActive || m_State == ToolState.Checking)
                 return;
             if (m_State != ToolState.Edit || m_Edit?.Plan == null)
             {
@@ -658,7 +658,7 @@ namespace SkiResortMod.Systems
         /// or an end is gone. Abandoned: the tool was closed, the ends were dropped, or another scripted line replaced it.</summary>
         internal enum ScriptOutcome : byte { Pending, Waiting, Built, Refused, Abandoned }
 
-        /// <summary>One scripted line (TryActivateFor / TryActivateForGround). The caller keeps the reference and reads Outcome every frame.
+        /// <summary>One scripted line (TryActivateFor / TryActivateForAct). The caller keeps the reference and reads Outcome every frame.
         /// The tool updates it until it is final (Built, Refused, Abandoned), also when the player finishes a Waiting line by hand.</summary>
         internal sealed class ScriptTicket
         {
@@ -667,6 +667,12 @@ namespace SkiResortMod.Systems
             public LiftTypeDef Type;
             public bool AutoBuild;
             public bool Ground;
+            /// <summary>The line of a lift in one act: its ends and towers. Reopens = the plan of a failed act, shown again with Notice.</summary>
+            public LiftAct Act;
+            public bool Reopens;
+            public LocalizedString? Notice;
+            /// <summary>The type the player had chosen when this line took an open lift tool.</summary>
+            public LiftTypeDef PresetBefore;
             public Entity StationA, StationB;   // base, top (station ends)
             public float3 PointA, PointB;       // ground ends (y NaN = the terrain)
             public ScriptOutcome Outcome;
@@ -710,8 +716,8 @@ namespace SkiResortMod.Systems
             return StartScript(t, $"station {SkiLog.Ent(baseStation)} -> station {SkiLog.Ent(topStation)}");
         }
 
-        /// <summary>The ground-end variant: both ends are open ground at two world points (y NaN = the terrain there), the line-first path
-        /// of a click on open ground with a type chosen. The stations come later and snap onto the line ends (the vanilla snap).</summary>
+        /// <summary>The ground-end variant: two clicks on open ground at two world points (y NaN = the terrain there), a whole lift in one
+        /// act. The act opens a script of its own for the line, so this ticket ends as Abandoned.</summary>
         internal ScriptTicket TryActivateForGround(string why, LiftTypeDef type, float3 a, float3 b, bool autoBuild)
         {
             var t = new ScriptTicket
@@ -735,6 +741,7 @@ namespace SkiResortMod.Systems
             if (m_Script != null && !m_Script.Final)
                 EndScript(ScriptOutcome.Abandoned, $"replaced by scripted line #{t.Serial}");
             m_Script = t;
+            t.PresetBefore = IsActive ? m_Preset : t.Type;
             Mod.Log.Info($"LiftLine [script]: #{t.Serial} ({t.Why}) — {t.Type.Id} {ends}, auto build {(t.AutoBuild ? "on" : "off")}; the picks " +
                          "run in the tool's next update (the click path)");
             if (IsActive)
@@ -757,7 +764,15 @@ namespace SkiResortMod.Systems
             t.Picked = true;
             LineEnd a, b;
             LiftTypeDef da = t.Type, db = t.Type;
-            if (t.Ground)
+            if (t.Act != null)
+            {
+                if (!TryActEnd(t.Act.First, t.StationA, out a, ref da) || !TryActEnd(t.Act.Second, t.StationB, out b, ref db))
+                {
+                    ScriptRefused(LastMessage);
+                    return;
+                }
+            }
+            else if (t.Ground)
             {
                 a = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = GroundPoint(t.PointA) };
                 b = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = GroundPoint(t.PointB) };
@@ -785,10 +800,19 @@ namespace SkiResortMod.Systems
                 ScriptRefused(LastMessage);
                 return;
             }
+            if (t.Act != null && m_Edit.TakeEdits(t.Act.Edits))
+                Replan("the player's towers on it");
+            if (t.Reopens)
+            {
+                m_Script = null;   // the player's line from here on
+                m_Notice = t.Notice;
+                m_NoticeTime = UnityEngine.Time.unscaledTime;
+                return;
+            }
             t.LengthM = m_Edit.LengthM;
             t.Towers = m_Edit.Plan != null ? m_Edit.Plan.Nodes.Length - 2 : 0;
             NoteOverLimit(t, m_Edit.Plan);
-            string blocker = AutoBuildBlocker();
+            string blocker = t.Act != null ? null : AutoBuildBlocker();   // the player asked for this very line: what Enter builds
             if (t.AutoBuild && blocker == null)
             {
                 RequestBuild();
@@ -873,15 +897,20 @@ namespace SkiResortMod.Systems
 
         private void ScriptRefused(string why)
         {
+            bool act = m_Script?.Act != null;
+            LocalizedString? notice = m_Script != null && m_Script.Reopens ? m_Script.Notice : null;
             EndScript(ScriptOutcome.Refused, why);
             Reset("scripted line refused");
-            Deactivate();
+            if (!act)
+                Deactivate();
+            else if (notice.HasValue)
+                m_Notice = notice;
         }
 
         private void ScriptWaiting(string why)
         {
             ScriptTicket t = m_Script;
-            if (t == null || t.Final)
+            if (t == null || t.Final || !t.Picked)   // not picked: the refusal is about the player's own line
                 return;
             t.Outcome = ScriptOutcome.Waiting;
             t.Reason = why;
@@ -917,7 +946,9 @@ namespace SkiResortMod.Systems
                     return false;   // the player's build in flight finishes first
                 if (m_State != ToolState.PickBase || m_Ghost)
                 {
-                    if (m_State != ToolState.PickBase)
+                    if (t.Act != null && !m_Handed)
+                        StashLine(t.PresetBefore);
+                    else if (m_State != ToolState.PickBase)
                         Mod.Log.Info($"LiftLine [tool]: the {m_State} line is dropped for scripted line #{t.Serial}");
                     ClearGhost(null);
                     Reset("scripted line");
@@ -946,15 +977,24 @@ namespace SkiResortMod.Systems
                     UpdateEmitted();
                     DrawPlan();
                     return;
+                case ToolState.Checking:
+                    if (m_Handed && m_Script != null && !m_Script.Picked && !m_Script.Final)
+                        break;   // the queue answers with a scripted line
+                    SetActions(false, false, false);
+                    UpdateCheck();
+                    PriceGhost();
+                    DrawPlan();
+                    return;
                 case ToolState.Applying:
                     SetActions(false, false, false);
                     applyMode = ApplyMode.None;
                     ReportFelled();
                     ScriptTicket scripted = m_Script != null && m_Script.Picked && !m_Script.Final ? m_Script : null;
                     Reset("built");
-                    if (scripted != null && scripted.Outcome == ScriptOutcome.Built)
+                    if (scripted != null && scripted.Act == null && scripted.Outcome == ScriptOutcome.Built)
                     {
-                        // A scripted line that is built hands the tool back (a Waiting line keeps it: the player fits it)
+                        // A scripted line that is built hands the tool back (a Waiting line keeps it: the player fits it, and after a
+                        // lift of his own he may draw the next one)
                         Mod.Log.Info($"LiftLine [script]: #{scripted.Serial} built — the tool goes back to the default tool");
                         Deactivate();
                     }
@@ -964,7 +1004,7 @@ namespace SkiResortMod.Systems
             applyMode = ApplyMode.None;
             // Right click is the tool's Cancel action only (step back). Secondary Apply stays off
             SetActions(live, false, live);
-            if (UpdateScript())
+            if (UpdateScript() || RestoreLine())
                 return;   // a scripted line ran its picks this frame (the click path, no player input on top)
 
             if (cancelAction.WasPressedThisFrame())
@@ -985,22 +1025,32 @@ namespace SkiResortMod.Systems
 
             if (m_State == ToolState.PickBase || m_State == ToolState.PickTop)
             {
-                ClearGhost("no line");
+                if (!m_LivePlan)
+                    ClearGhost("no line");
                 UpdatePick(live);
+                UpdateLive();
                 DrawPick();
+                if (m_LivePlan)
+                    DrawPlan();
                 return;
             }
 
             if (m_BuildRequested)
             {
                 m_BuildRequested = false;
-                ClearGhost(null);
-                EmitCourses(false);
+                if (Coming)
+                    BeginCheck();
+                else
+                {
+                    ClearGhost(null);
+                    EmitCourses(false);
+                }
                 DrawPlan();
                 return;
             }
             UpdateEdit();
             UpdateGhost();
+            PriceGhost();
             DrawPlan();
         }
 
@@ -1059,6 +1109,7 @@ namespace SkiResortMod.Systems
                     Replan($"undo (right click; {m_Edit.UndoDepth} edit(s) left to undo)");
                     return;
                 case LiftLineBack.DropTop:
+                    ClearStanding();
                     m_Edit = null;
                     m_Draw = null;
                     m_Top = default;
@@ -1067,6 +1118,7 @@ namespace SkiResortMod.Systems
                     Say("LiftLine [back]: second end dropped (right click) — click the other end again");
                     return;
                 case LiftLineBack.DropBase:
+                    DropLive();
                     m_Base = default;
                     m_Type = null;
                     m_C = null;
@@ -1135,6 +1187,7 @@ namespace SkiResortMod.Systems
             HoverEnd(want);
             if (m_State == ToolState.PickBase)
             {
+                m_LandStanding = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && OutsideCity(m_Hit.xz);
                 // First step: a rope under the cursor names a built section. A click removes it (LiftLineToolSystem.Sections.cs).
                 UpdateSection(want, live);
                 if (SectionHovered && applyAction.WasPressedThisFrame())
@@ -1199,6 +1252,11 @@ namespace SkiResortMod.Systems
                         T("TYPE_UNUSABLE"));
                     return false;
                 }
+                if (end.Kind == LiftLineEndKind.Ground && OutsideCity(end.Pos.xz))
+                {
+                    Say($"LiftLine [pick]: refused — {Describe(end)} is outside the city's land", T("OUTSIDE_LAND"));
+                    return false;
+                }
                 // The engine's edge slope rule is the line prefab's own (NetInitializeSystem copies m_MaxSlopeSteepness as is):
                 // plan with the live value, the For() default only when the prefab has none.
                 if (EntityManager.TryGetComponent<NetGeometryData>(line, out var lineGeo) && lineGeo.m_MaxSlopeSteepness > 0f)
@@ -1212,52 +1270,79 @@ namespace SkiResortMod.Systems
                 return true;
             }
 
-            if (end.Kind != LiftLineEndKind.Ground && end.Node == m_Base.Node)
+            DropLive();   // the line to the cursor gives way to the picked one
+            switch (SecondEndRefusal(end, out float min))
             {
-                Say("LiftLine [pick]: that is the first end — click the other one", T("SAME_END"));
-                return false;
+                case "SAME_END":
+                    Say("LiftLine [pick]: that is the first end — click the other one", T("SAME_END"));
+                    return false;
+                case "SAME_STATION":
+                    Say("LiftLine [pick]: same station as the first end", T("SAME_STATION"));
+                    return false;
+                case "TOO_SHORT":
+                    Say($"LiftLine [pick]: the ends are {math.distance(EndPos(m_Base).xz, EndPos(end).xz):F0} m apart — under {min:F0} m, too short for a line",
+                        T("TOO_SHORT", ("MIN", M(min))));
+                    return false;
+                case "TYPE_UNUSABLE":
+                    Say($"LiftLine [pick]: no station of {m_Type.Id} can stand on an open end (its prefab is missing)", T("TYPE_UNUSABLE"));
+                    return false;
+                case "OUTSIDE_LAND":
+                    Say("LiftLine [pick]: refused — an end or the lot of its station is outside the city's land", T("OUTSIDE_LAND"));
+                    return false;
             }
-            if (end.Kind == LiftLineEndKind.Station && m_Base.Kind == LiftLineEndKind.Station && end.Station == m_Base.Station)
-            {
-                Say("LiftLine [pick]: same station as the first end", T("SAME_STATION"));
-                return false;
-            }
-            float3 a = EndPos(m_Base), b = EndPos(end);
-            bool bothStations = m_Base.Kind == LiftLineEndKind.Station && end.Kind == LiftLineEndKind.Station;
+            m_State = ToolState.Edit;
+            LogLive();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            OpenLine(end);
+            Mod.Log.Info($"LiftLine [cost]: {m_Type.Id} line of {m_Edit.LengthM:F0} m planned in {sw.Elapsed.TotalMilliseconds:F1} ms");
+            return true;
+        }
+
+        /// <summary>Why this cannot be the second end (a notice key), else null, and the coming stations stand (PlaceComing).
+        /// <paramref name="min"/>: the shortest line between these two.</summary>
+        private string SecondEndRefusal(LineEnd end, out float min)
+        {
+            m_ComingA = m_ComingB = default;
+            m_LandStanding = false;
             bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || end.Kind == LiftLineEndKind.LooseEnd;
-            float min = LiftLineInput.MinLengthM(m_C, bothStations, looseEnd);
-            if (math.distance(a.xz, b.xz) < min)
-            {
-                Say($"LiftLine [pick]: the ends are {math.distance(a.xz, b.xz):F0} m apart — under {min:F0} m, too short for a line",
-                    T("TOO_SHORT", ("MIN", M(min))));
-                return false;
-            }
+            min = LiftLineInput.MinLengthM(m_C, !looseEnd, looseEnd);
+            if (end.Kind != LiftLineEndKind.Ground && end.Node == m_Base.Node)
+                return "SAME_END";
+            if (end.Kind == LiftLineEndKind.Station && m_Base.Kind == LiftLineEndKind.Station && end.Station == m_Base.Station)
+                return "SAME_STATION";
+            if (math.distance(EndPos(m_Base).xz, EndPos(end).xz) < min)
+                return "TOO_SHORT";
+            if (!PlaceComing(end))
+                return "TYPE_UNUSABLE";
+            return (end.Kind == LiftLineEndKind.Ground && OutsideCity(end.Pos.xz)) || OutsideCity(m_ComingA) || OutsideCity(m_ComingB) ? "OUTSIDE_LAND" : null;
+        }
+
+        /// <summary>The line from the first end to <paramref name="end"/>: the end ropes, the edit model and the first plan. A click
+        /// (PickEnd) and the line to the cursor (UpdateLive) both come here.</summary>
+        private void OpenLine(LineEnd end)
+        {
+            float3 a = m_ComingA.On ? m_ComingA.Tip : EndPos(m_Base), b = m_ComingB.On ? m_ComingB.Tip : EndPos(end);
             m_Top = end;
-            if (end.Kind == LiftLineEndKind.Ground)
-                Say($"LiftLine [pick]: the second end is open ground ({Describe(m_Base)} -> ground): allowed, the tooltip hints that a " +
-                    "station should finish it");
             // End ropes. A station end: the height the built line's rope lane will have there, read as the fit reads it
             // (LiftLineInput.StationRope: the lowest HV sub-lane anchor of the stub node's sub-objects / its station within 30 m). A loose
             // end is a tower node at ground + E(member, head). Its rope is ground + TopM[member] - RopeBelowTopM = node y +
-            // LiftTowerEdit.RopeAboveNodeM (RopeAboveBase(0) for a Line head, the twin gap lower for Hold / Combo / Break). A ground end is
-            // where a station goes (line-first). It plans as a station end with that station's own, lower anchor
-            // (LiftLineInput.GroundEndRope): planned with the node's rope, the line would read several meters
-            // off once its stations stood.
+            // LiftTowerEdit.RopeAboveNodeM (RopeAboveBase(0) for a Line head, the twin gap lower for Hold / Combo / Break). An open end
+            // plans with the anchor of the station that comes there (ComingRope).
             // A station end's span hangs from the station's rope anchor past the stub node (runA / runB, LiftLineEdit.AnchorRunA / B).
-            float ropeA = EndRope(m_Base, a, b, out string srcA, out m_PadStationA, out m_PadYA, out float runA),
-                  ropeB = EndRope(end, b, a, out string srcB, out m_PadStationB, out m_PadYB, out float runB);
+            string srcA, srcB;
+            float runA, runB;
+            float ropeA = m_ComingA.On ? ComingRope(m_ComingA, out srcA, out runA) : EndRope(m_Base, a, b, out srcA, out runA),
+                  ropeB = m_ComingB.On ? ComingRope(m_ComingB, out srcB, out runB) : EndRope(end, b, a, out srcB, out runB);
             m_Edit = new LiftLineEdit(m_C, a, b, ropeA, ropeB, m_Base.Kind != LiftLineEndKind.LooseEnd, end.Kind != LiftLineEndKind.LooseEnd);
             m_Edit.AnchorRunA = runA;
             m_Edit.AnchorRunB = runB;
             if (m_C.FollowsGround)
-                m_Edit.BaseIsB = LiftLineInput.BaseIsB(RoleOf(m_Base), RoleOf(end), ropeA, ropeB);
+                m_Edit.BaseIsB = LiftLineInput.BaseIsB(RoleAt(true), RoleAt(false), ropeA, ropeB);
             // A loose end is a tower of the built line: its rope deflection is judged with the built neighbor's rope point beyond it.
             string outerA = OuterPoint(m_Base, a, out m_Edit.OuterDistA, out m_Edit.OuterRopeA);
             string outerB = OuterPoint(end, b, out m_Edit.OuterDistB, out m_Edit.OuterRopeB);
-            m_State = ToolState.Edit;
-            Replan($"line {m_Type.Id} {Describe(m_Base)} -> {Describe(m_Top)}, {m_Edit.LengthM:F0} m, end ropes {ropeA:F2} ({srcA}) / " +
+            Replan(m_LivePlan ? null : $"line {m_Type.Id} {Describe(m_Base)} -> {Describe(m_Top)}, {m_Edit.LengthM:F0} m, end ropes {ropeA:F2} ({srcA}) / " +
                    $"{ropeB:F2} ({srcB}){outerA}{outerB}");
-            return true;
         }
 
         /// <summary>The built neighbor's rope point beyond a loose end (the far node of its one built lift-line edge): xz distance from the
@@ -1495,52 +1580,13 @@ namespace SkiResortMod.Systems
 
         private float3 NodePos(Entity node) => EntityManager.GetComponentData<Game.Net.Node>(node).m_Position;
 
-        private float EndRope(LineEnd e, float3 pos, float3 other, out string source) => EndRope(e, pos, other, out source, out _, out _, out _);
+        private float EndRope(LineEnd e, float3 pos, float3 other, out string source) => EndRope(e, pos, other, out source, out _);
 
-        /// <summary>The end's rope. A GROUND end also gives the station that will stand there and its plane (<paramref name="padStation"/>,
-        /// <paramref name="padY"/>: the ground-end pad model, LiftLineInput.PadSampler); any other end gives null / NaN.
-        /// <paramref name="anchorRun"/>: how far past the node the end's rope lane is anchored (a built station's sub-lane anchor,
-        /// LiftLineInput.AnchorRunM; a ground end's coming station, StationDef.RopeAnchorRunM; 0 for a loose end, a tower).</summary>
-        private float EndRope(LineEnd e, float3 pos, float3 other, out string source, out StationDef padStation, out float padY,
-                              out float anchorRun)
+        /// <summary>The rope of a station that stands or of a loose end. <paramref name="anchorRun"/>: how far past the node the end's rope
+        /// lane is anchored (the station's sub-lane anchor, LiftLineInput.AnchorRunM; 0 for a loose end, a tower).</summary>
+        private float EndRope(LineEnd e, float3 pos, float3 other, out string source, out float anchorRun)
         {
-            padStation = null;
-            padY = float.NaN;
             anchorRun = 0f;
-            if (e.Kind == LiftLineEndKind.Ground)
-            {
-                // The station that will finish this end: the lower end takes the base station. Its lot front lies FrontDistM beyond the
-                // end, on the line's axis (the station is aligned to the line, StationAlign).
-                StationDef st = m_Type != null ? SkiCatalog.StationOf(m_Type.Index, pos.y <= other.y ? StationRole.Base : StationRole.Top) : null;
-                float frontY = float.NaN;
-                float dist = LiftTowerPlanConstants.FrontDistM(st);
-                float2 outward = pos.xz - other.xz;
-                TerrainHeightData hd = m_TerrainSystem.GetHeightData();
-                if (math.isfinite(dist) && math.lengthsq(outward) > 1e-6f && hd.isCreated)
-                {
-                    float2 f = pos.xz + math.normalize(outward) * dist;
-                    frontY = TerrainUtils.SampleHeight(ref hd, new float3(f.x, 0f, f.y));
-                }
-                padStation = st;
-                padY = LiftLineInput.GroundEndStationY(pos.y, frontY);
-                anchorRun = LiftLineInput.ComingStationAnchorRunM(st);
-                float groundRope;
-                if (math.isfinite(frontY) && st.LevelsApproach)
-                {
-                    float2 o = math.normalize(outward), right = new float2(o.y, -o.x);
-                    padY = StationAlign.LevelPlane(st, (z, x) =>
-                    {
-                        float2 q = pos.xz + o * (z - st.StubTipLocalZ) + right * x;
-                        return TerrainUtils.SampleHeight(ref hd, new float3(q.x, 0f, q.y));
-                    });
-                    groundRope = LiftLineInput.LevelEndRope(st, pos.y, padY, out source);
-                }
-                else
-                    groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
-                if (anchorRun != 0f)
-                    source += $", anchored {anchorRun:F1} m past the node";
-                return groundRope;
-            }
             // The rope above the node the end carries (a twin head sits lower than the member's RopeAboveBase(0)).
             float above = LiftTowerDiagSystem.RopeAboveNode(EntityManager, e.Node, m_C);
             float fallback = pos.y + above;
@@ -1730,17 +1776,19 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             if (!hd.isCreated)
             {
-                Say("LiftLine [plan]: the terrain is not ready — try again");
+                PlanLog("LiftLine [plan]: the terrain is not ready — try again");
                 return;
             }
             LiftLineEdit edit = m_Edit;
             LiftTerrainSampler sampler = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointAt(s, l));
-            // A ground end plans with the pad its coming station will cut. A built station's cut is in the terrain.
-            sampler = LiftLineInput.PadSampler(sampler, edit.LengthM, false, m_PadStationA, m_PadYA, m_PadStationB, m_PadYB);
+            // An open end plans with the pad its coming station will cut, as LiftLineInput.PlanQueueLine reads it. A built station's cut is
+            // in the terrain.
+            float reach = m_C.FollowsGround ? float.NaN : LiftLineInput.PlacedPadReachM;
+            sampler = LiftLineInput.PadSampler(sampler, edit.LengthM, false, m_ComingA.Def, m_ComingA.Position.y, m_ComingB.Def, m_ComingB.Position.y, reach);
             // The planner works from the end with the lower rope (LiftLineEdit.FromB). From B it reads this sampler, the exact ground
             // points a line drawn from that end first reads. So the plan does not depend on which end was clicked first.
             LiftTerrainSampler fromB = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointFromB(s, l));
-            fromB = LiftLineInput.PadSampler(fromB, edit.LengthM, true, m_PadStationA, m_PadYA, m_PadStationB, m_PadYB);
+            fromB = LiftLineInput.PadSampler(fromB, edit.LengthM, true, m_ComingA.Def, m_ComingA.Position.y, m_ComingB.Def, m_ComingB.Position.y, reach);
             CollectNear(edit);        // the built nets close to the line, for the three checks below
             CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type
             CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line
@@ -1749,9 +1797,22 @@ namespace SkiResortMod.Systems
             sw.Stop();
             m_Draw = LiftPlanDraw.Build(plan, s => edit.PointAt(s), _ => edit.Right);
             MarkSteepSpans(plan, edit);
+            if (!m_LivePlan)
+                LogPlan(plan, edit, why, sw.Elapsed.TotalMilliseconds);
+            WarnSunk(plan);
+            WarnAlong(edit);
+            WarnCrossing(plan);
+            WarnKeepouts(plan, edit);
+            WarnTBar(plan, edit, sampler);
+            WarnBackward();
+            WarnBend();
+        }
+
+        private void LogPlan(LiftTowerPlan plan, LiftLineEdit edit, string why, double ms)
+        {
             var sb = new StringBuilder();
             sb.Append("LiftLine [plan] #").Append(edit.Revision).Append(": ").Append(why).Append(" — ").Append(edit.Describe())
-              .Append("; ").Append(sw.Elapsed.TotalMilliseconds.ToString("F1")).Append(" ms (angles ").Append(plan.AnglesMs.ToString("F2"))
+              .Append("; ").Append(ms.ToString("F1")).Append(" ms (angles ").Append(plan.AnglesMs.ToString("F2"))
               .Append(" ms, work ").Append(plan.AngleWork).Append("; ").Append(plan.AngleSummary()).Append(')');
             for (int i = 1; i < plan.Nodes.Length - 1; i++)
             {
@@ -1774,13 +1835,6 @@ namespace SkiResortMod.Systems
                     sb.Append("; span ").Append(i).Append(" (").Append(plan.Nodes[i].AlongM.ToString("F0")).Append("..")
                       .Append(plan.Nodes[i + 1].AlongM.ToString("F0")).Append(" m) TOO STEEP ").Append(plan.Spans[i].EdgeSlope.ToString("F2"));
             Say(sb.ToString());
-            WarnSunk(plan);
-            WarnAlong(edit);
-            WarnCrossing(plan);
-            WarnKeepouts(plan, edit);
-            WarnTBar(plan, edit, sampler);
-            WarnBackward();
-            WarnBend();
         }
 
         /// <summary>The line is straight, so the only plan bend the tool makes is where it joins a built line at a loose end. The bend runs
@@ -1793,7 +1847,7 @@ namespace SkiResortMod.Systems
             float a = JoinBend(m_Base, m_Top), b = JoinBend(m_Top, m_Base);
             m_BendStandingDeg = math.max(a, b);
             if (m_BendStandingDeg > 0f)
-                Mod.Log.Warn($"LiftLine [plan]: BEND — the rope turns {m_BendStandingDeg:F1}° at {Describe(a >= b ? m_Base : m_Top)} " +
+                PlanLog($"LiftLine [plan]: BEND — the rope turns {m_BendStandingDeg:F1}° at {Describe(a >= b ? m_Base : m_Top)} " +
                              $"(warning above {LiftAlignMath.BendWarnDeg:F0}°; building stays allowed)");
         }
 
@@ -1811,7 +1865,7 @@ namespace SkiResortMod.Systems
             bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || m_Top.Kind == LiftLineEndKind.LooseEnd;
             m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth, BuiltLengthM());
             if (m_TBarRefusal != TBarRefusal.None)
-                Mod.Log.Warn($"LiftLine [plan]: {TBarRules.KeyOf(m_TBarRefusal)} — not a line for a T-bar ({m_TBarRefusal}; base at end " +
+                PlanLog($"LiftLine [plan]: {TBarRules.KeyOf(m_TBarRefusal)} — not a line for a T-bar ({m_TBarRefusal}; base at end " +
                              $"{(baseIsB ? "B" : "A")}), so Build is refused");
         }
 
@@ -1835,10 +1889,6 @@ namespace SkiResortMod.Systems
             }
             return sum;
         }
-
-        private StationRole? RoleOf(LineEnd end) =>
-            end.Kind == LiftLineEndKind.Station && EntityManager.TryGetComponent(end.Station, out PrefabRef pr) &&
-            m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd) ? sd.Role : (StationRole?)null;
 
         /// <summary>The sentence of m_TBarRefusal (literal keys, so LiftBatch LP-31 sees each one).</summary>
         private LocalizedString TBarNotice()
@@ -1882,7 +1932,7 @@ namespace SkiResortMod.Systems
             bool a = EndFacesAway(m_Base, m_Top), b = EndFacesAway(m_Top, m_Base);
             m_BackwardStanding = a || b;
             if (m_BackwardStanding)
-                Mod.Log.Warn($"LiftLine [plan]: BACKWARD — {Describe(a ? m_Base : m_Top)} faces away from the other end; the line runs back through the building");
+                PlanLog($"LiftLine [plan]: BACKWARD — {Describe(a ? m_Base : m_Top)} faces away from the other end; the line runs back through the building");
         }
 
         private bool EndFacesAway(LineEnd end, LineEnd other)
@@ -1909,7 +1959,7 @@ namespace SkiResortMod.Systems
                 if (m <= LiftLineInput.AlongMinOverlapM)
                     continue;
                 m_AlongStanding = true;
-                Mod.Log.Warn($"LiftLine [plan]: ALONG — the line runs along {def.Id} edge {edge.Index}:{edge.Version} for " +
+                PlanLog($"LiftLine [plan]: ALONG — the line runs along {def.Id} edge {edge.Index}:{edge.Version} for " +
                              $"{m:F0} m (within {LiftLineInput.AlongMaxOffsetM:F0} m, {LiftLineInput.AlongMaxAngleDeg:F0} deg); building " +
                              "would merge them, so Build is refused");
                 return;
@@ -2040,7 +2090,7 @@ namespace SkiResortMod.Systems
         /// flagged.</summary>
         private void WarnKeepouts(LiftTowerPlan plan, LiftLineEdit edit)
         {
-            if (m_Keepouts.Count == 0)
+            if (m_Keepouts.Count == 0 || m_LivePlan)
                 return;
             var sb = new StringBuilder("LiftLine [roads]: tower-free stretch(es) ");
             for (int i = 0; i < m_Keepouts.Count; i++)
@@ -2119,7 +2169,7 @@ namespace SkiResortMod.Systems
         {
             m_CrossKey = LiftLineInput.CrossKey(plan, m_SameTypeCrossing, out m_CrossRefused, out m_CrossNeedM);
             LiftPlanCrossing[] xs = plan.Crossings;
-            for (int i = 0; i < xs.Length; i++)
+            for (int i = 0; i < xs.Length && !m_LivePlan; i++)
             {
                 LiftPlanCrossing x = xs[i];
                 string line = $"LiftLine [plan]: CROSS {x.CrossedType} at {x.AlongM:F0} m, {x.AngleDeg:F0} deg: " +
@@ -2186,8 +2236,7 @@ namespace SkiResortMod.Systems
         /// plan. The tooltip keeps the notice standing while the plan has it (m_SunkStanding).</summary>
         private void WarnSunk(LiftTowerPlan plan)
         {
-            // A ground end counts too. It plans with the station that will stand there (GroundEndRope). Past a crest vanilla
-            // stands it on the lower lot front, so its carriers start below the ground ahead (SUNK_END).
+            // An open end counts too: past a crest its coming station stands on the lower lot front, so its carriers start below the ground ahead (SUNK_END).
             string sunk = null;
             if (LiftLineInput.SunkEnd(plan.StationA, m_Base.Kind, plan.EndCarrierA))
                 sunk = $"{Describe(m_Base)} {-plan.EndCarrierA:F1} m";
@@ -2196,14 +2245,14 @@ namespace SkiResortMod.Systems
             m_SunkStanding = LiftLineInput.SunkKey(plan, m_Base.Kind, m_Top.Kind);
             if (sunk == null)
                 return;
-            Mod.Log.Warn($"LiftLine [plan]: SUNK STATION — the carriers leave below the ground at {sunk} (carrier height at the stub tip vs " +
+            PlanLog($"LiftLine [plan]: SUNK STATION — the carriers leave below the ground at {sunk} (carrier height at the stub tip vs " +
                          "the highest ground across the line). The planner ramps the floor up from there instead of forcing a tall tower " +
                          "beside the station; the chairs clip the slope until the first tower");
         }
 
 
         /// <summary>One CreationDefinition + NetCourse per planned span. <paramref name="ghost"/> true is the edit preview (the state stays
-        /// Edit and nothing is applied). False is the Build emission (state Emitted, UpdateEmitted applies or refuses).</summary>
+        /// Edit and nothing is applied), with the coming stations and without the span beside each. False is the Build emission (state Emitted, UpdateEmitted applies or refuses).</summary>
         private void EmitCourses(bool ghost)
         {
             List<LiftLineNode> nodes = m_Edit.Emit();
@@ -2214,21 +2263,22 @@ namespace SkiResortMod.Systems
                 Reset("end gone");
                 return;
             }
-            // Station and loose ends are the live nodes (CoursePos.m_Entity snaps the course to them). A ground end is a fresh node
-            // at the clicked ground point. A loose end keeps its tower's Elevation.
+            // Station and loose ends are the live nodes (CoursePos.m_Entity snaps the course to them). A loose end keeps its tower's
+            // Elevation. An open end has a node only once its station stands.
             Entity baseNode = m_Base.Kind == LiftLineEndKind.Ground ? Entity.Null : m_Base.Node;
             Entity topNode = m_Top.Kind == LiftLineEndKind.Ground ? Entity.Null : m_Top.Node;
             LiftLineNode first = nodes[0], last = nodes[nodes.Count - 1];
-            first.Position = EndPos(m_Base);
+            first.Position = m_ComingA.On ? m_ComingA.Tip : EndPos(m_Base);
             first.ElevationM = EndElevation(m_Base);
-            last.Position = EndPos(m_Top);
+            last.Position = m_ComingB.On ? m_ComingB.Tip : EndPos(m_Top);
             last.ElevationM = EndElevation(m_Top);
             nodes[0] = first;
             nodes[nodes.Count - 1] = last;
 
             EntityCommandBuffer ecb = m_Barrier.CreateCommandBuffer();
             var random = new Unity.Mathematics.Random((uint)(m_Seed++ * 7919 + m_Frame) | 1u);
-            for (int i = 0; i < nodes.Count - 1; i++)
+            int from = m_ComingA.On ? 1 : 0, to = nodes.Count - (m_ComingB.On ? 2 : 1);
+            for (int i = from; i < to; i++)
             {
                 LiftLineNode a = nodes[i], b = nodes[i + 1];
                 var course = new NetCourse
@@ -2237,9 +2287,9 @@ namespace SkiResortMod.Systems
                     m_FixedIndex = -1,
                 };
                 course.m_StartPosition = Pos(course.m_Curve, a, 0f, i == 0 ? baseNode : Entity.Null,
-                                             i == 0 ? CoursePosFlags.IsFirst : 0);
+                                             i == from ? CoursePosFlags.IsFirst : 0);
                 course.m_EndPosition = Pos(course.m_Curve, b, 1f, i + 1 == nodes.Count - 1 ? topNode : Entity.Null,
-                                           i + 1 == nodes.Count - 1 ? CoursePosFlags.IsLast : 0);
+                                           i + 1 == to ? CoursePosFlags.IsLast : 0);
                 course.m_Length = MathUtils.Length(course.m_Curve);
                 var definition = new CreationDefinition
                 {
@@ -2256,12 +2306,15 @@ namespace SkiResortMod.Systems
             int fells = EmitCorridorFells(ecb, nodes);
             if (ghost)
             {
+                if (Coming)
+                    EmitStations();
+                KeepLeftSpans(nodes, from, to);
                 m_Ghost = true;
                 m_GhostEdit = m_Edit;
                 m_GhostRevision = m_Edit.Revision;
-                if (++m_GhostEmits <= 3 || m_GhostEmits % 25 == 0)
-                    Mod.Log.Info($"LiftLine [ghost]: preview #{m_GhostEmits} of plan #{m_Edit.Revision}: {nodes.Count - 1} course(s), " +
-                                 $"{nodes.Count - 2} tower(s) as Temp (the game's translucent preview, error icons included); " +
+                if (++m_GhostEmits <= 3 && !m_LivePlan || m_GhostEmits % 25 == 0)
+                    Mod.Log.Info($"LiftLine [ghost]: preview #{m_GhostEmits} of plan #{m_Edit.Revision}: {math.max(0, to - from)} course(s)" +
+                                 $"{(Coming ? " and the coming station(s)" : string.Empty)}, {nodes.Count - 2} tower(s) as Temp (the game's translucent preview, error icons included); " +
                                  $"{fells} tree(s) of the {CorridorWidthM:F1} m corridor shown felled" +
                                  (m_FellCapped > 0 ? $" ({m_FellCapped} over the cap stay)" : string.Empty));
                 return;
@@ -2557,15 +2610,18 @@ namespace SkiResortMod.Systems
                 UnityEngine.Color c = i == m_HoverLoose ? HoverColor : LooseColor;
                 buffer.DrawCircle(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, le.Pos, i == m_HoverLoose ? 8f : 5f);
             }
+            if (m_LandStanding && !m_LivePlan)
+                DrawComing(buffer);
             DrawSection(buffer);   // the section a click removes (first step only)
             bool onGround = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && !SectionHovered;
             if (onGround)   // open ground takes a fresh end here
                 buffer.DrawCircle(HoverColor, HoverColor, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, m_Hit, 4f);
-            if (m_State == ToolState.PickTop && m_HasHit)
+            if (m_State == ToolState.PickTop && (m_HasHit || m_LivePlan))
             {
                 float3 a = EndPos(m_Base);
                 buffer.DrawCircle(HoverColor, HoverColor, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, a, 6f);
-                buffer.DrawLine(StationColor, StationColor, 0f, OverlayRenderSystem.StyleFlags.Projected,
+                if (!m_LivePlan)   // too short for a line, or a station that has one
+                    buffer.DrawLine(StationColor, StationColor, 0f, OverlayRenderSystem.StyleFlags.Projected,
                     new Line3.Segment(a, m_Hit), 1.5f, new float2(1f, 1f));
             }
         }
@@ -2579,6 +2635,9 @@ namespace SkiResortMod.Systems
             var absolute = (OverlayRenderSystem.StyleFlags)0;
             var round = new float2(1f, 1f);
             LiftPlanDraw d = m_Draw;
+            if (!m_Ghost)
+                DrawComing(buffer);
+            DrawBlockedSpans(buffer);
             for (int i = 0; i < d.SegA.Length; i++)
             {
                 UnityEngine.Color c = SegColors[d.SegClass[i]];
@@ -2633,6 +2692,7 @@ namespace SkiResortMod.Systems
             if (m_Script != null && m_Script.Picked && !m_Script.Final)
                 EndScript(applied ? ScriptOutcome.Built : why == "end gone" ? ScriptOutcome.Refused : ScriptOutcome.Abandoned,
                           applied ? $"the line is permanent ({m_Script.Towers} tower(s), {m_Script.LengthM:F0} m)" : "the line was dropped: " + why);
+            LogLive();
             m_State = ToolState.PickBase;
             m_Edit = null;
             m_Draw = null;
@@ -2645,7 +2705,25 @@ namespace SkiResortMod.Systems
             m_DragFrom = m_DragTo = float.NaN;
             m_DragOff = false;
             m_BuildRequested = false;
+            m_Handed = false;
             m_Emitted = null;
+            m_LivePlan = false;
+            ClearStanding();
+            m_LooseFrame = int.MinValue / 2;
+            // A standing ghost is cleared on the next update (UpdateCore's pick branch). A built line consumed its Temps.
+            if (why == "built")
+            {
+                m_Ghost = false;
+                m_GhostEdit = null;
+                m_GhostRevision = -1;
+            }
+        }
+
+        /// <summary>The standing notices belong to the plan in hand: without one they go.</summary>
+        private void ClearStanding()
+        {
+            m_ComingA = m_ComingB = default;
+            m_LandStanding = false;
             m_SunkStanding = null;
             m_BackwardStanding = false;
             m_SameTypeCrossing = false;
@@ -2657,14 +2735,6 @@ namespace SkiResortMod.Systems
             m_Crossings.Clear();
             m_AlongStanding = false;
             m_BendStandingDeg = 0f;
-            m_LooseFrame = int.MinValue / 2;
-            // A standing ghost is cleared on the next update (UpdateCore's pick branch). A built line consumed its Temps.
-            if (why == "built")
-            {
-                m_Ghost = false;
-                m_GhostEdit = null;
-                m_GhostRevision = -1;
-            }
         }
 
         /// <summary>Log a line. <paramref name="notice"/> is the short player text the tooltip shows for a few seconds

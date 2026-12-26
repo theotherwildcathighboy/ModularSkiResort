@@ -2,8 +2,8 @@
 // Bindings: `mountain` (bindings.ts MountainState: the picture's address, its lifts' ropes, its lodges), sent when a picture is done or another area is
 // shown; `mountainMoves` (does each of these lifts move now), sent when one changes. The UI observes both only while the picture can be seen, and
 // nothing is collected or painted without an observer.
-// The trails and lifts are collected in slices of at most MountainSliceMs a frame. They go straight into the painter's own request, so an open trail
-// map keeps its rows.
+// What lies on the ground (MountainGround) is sampled with the trails and lifts, and again every MountainGroundFrames. Collecting runs in slices of
+// at most MountainSliceMs a frame, straight into the painter's own request, so an open trail map keeps its rows.
 
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -16,19 +16,31 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiResortHubUISystem
     {
-        private enum MountainPart : byte { Idle, Trails, Lifts, Lodges, Commit }
+        private enum MountainPart : byte { Idle, Trails, Lifts, Lodges, Ground, Commit }
 
         /// <summary>The time one frame may spend on collecting before the rest waits for the next one (ms); PanoramaSystem.MountainFrameMs is the limit.</summary>
         private const double MountainSliceMs = 0.4;
         /// <summary>Frames between two looks at the lifts, and between a change of the rows and the next collecting.</summary>
         private const int MountainMoveFrames = 6, MountainRebuildFrames = 60;
+        /// <summary>Frames between two looks at the snow: a picture for a new snow line comes at most this often.</summary>
+        private const int MountainGroundFrames = 1200;
+        /// <summary>The same while the snow map was not read yet (a city loaded paused): the date's guess stands in.</summary>
+        private const int MountainGuessFrames = 120;
 
         private RawValueBinding m_MountainBinding, m_MountainMovesBinding;
         private bool m_MountainActive, m_MountainOpened;
         private MountainPart m_MountainPart;
         private int m_MountainAt, m_MountainFrame, m_MountainRevision = int.MinValue, m_MountainPicked;
         private long m_MountainSig = long.MinValue;
-        private Entity m_MountainArea;
+        private Entity m_MountainArea, m_GroundArea;
+        private MountainGround m_Ground = new MountainGround { Step = -1 };
+        private bool m_GroundOnly;
+        private int m_GroundFrame;
+        private long m_GroundTrails;
+        private float2 m_GroundMin;
+        private float m_GroundSize;
+        private readonly List<float2> m_GroundSamples = new List<float2>(MountainGroundRules.Grid * MountainGroundRules.Grid);
+        private readonly HashSet<Entity> m_TrailsSnowy = new HashSet<Entity>();
         private PanoramaSystem.MountainCollect m_MountainCost;
         private readonly List<float2> m_MountainPts = new List<float2>();
         private readonly MapTrail m_MountainInk = new MapTrail();
@@ -63,10 +75,17 @@ namespace SkiResortMod.Systems
                 m_MountainFrame = frame;
                 m_MountainArea = m_SelectedResort;
                 m_MountainPart = MountainPart.Trails;
+                m_GroundOnly = false;
                 m_MountainAt = m_MountainPicked = 0;
                 m_MountainPts.Clear();
                 m_MountainCost = new PanoramaSystem.MountainCollect { LongestAt = "" };
                 pano.BeginMountain(m_MountainArea);
+            }
+            else if (m_MountainPart == MountainPart.Idle && frame - m_GroundFrame >= (m_GroundSamples.Count > 0 ? MountainGroundFrames : MountainGuessFrames) && m_GroundSize > 0f)
+            {
+                m_MountainPart = MountainPart.Ground;
+                m_GroundOnly = true;
+                m_MountainAt = 0;
             }
             if (m_MountainPart != MountainPart.Idle)
             {
@@ -120,7 +139,8 @@ namespace SkiResortMod.Systems
         private void CollectMountain(PanoramaSystem pano)
         {
             long t0 = Stopwatch.GetTimestamp();
-            pano.ContinueMountain();
+            if (!m_GroundOnly)
+                pano.ContinueMountain();
             MountainPart at = m_MountainPart;
             do
                 CollectMountainRow(pano);
@@ -133,7 +153,7 @@ namespace SkiResortMod.Systems
                 m_MountainCost.LongestMs = ms;
                 m_MountainCost.LongestAt = at.ToString().ToLowerInvariant();
             }
-            if (m_MountainPart == MountainPart.Idle)
+            if (m_MountainPart == MountainPart.Idle && !m_GroundOnly)
                 pano.NoteMountainCollect(m_MountainCost);
         }
 
@@ -148,7 +168,8 @@ namespace SkiResortMod.Systems
                         m_MountainAt = m_MountainPicked = 0;
                         return;
                     }
-                    CollectMountainTrail(pano, m_Stats.GetRun(m_MountainAt++));
+                    CollectMountainTrail(pano, m_Stats.GetRun(m_MountainAt), m_MountainAt);
+                    m_MountainAt++;
                     return;
                 case MountainPart.Lifts:
                     if (m_MountainAt >= m_Stats.LiftCount || m_MountainPicked >= TrailMapRules.MaxLifts)
@@ -166,23 +187,83 @@ namespace SkiResortMod.Systems
                             if (!li.Merged && PlaceOf(li.Lodge, out float2 c, out float h))
                                 pano.AddPlace(PanoramaPlaces.KindResort, c, PanoramaPlaces.FactsOfRole(PanoramaPlaces.RoleLodge, SkiLodgeParkingSystem.IsRoadLodge(li)), 0, h);
                     }
-                    m_MountainPart = MountainPart.Commit;   // on a frame of its own: the box and the hash read every point
-                    return;
-                case MountainPart.Commit:
-                    m_MountainPart = MountainPart.Idle;
-                    if (!TrailMapRules.Box(m_MountainPts, out float2 min, out float size))
+                    if (!TrailMapRules.Box(m_MountainPts, out m_GroundMin, out m_GroundSize))
                     {
+                        m_MountainPart = MountainPart.Idle;
+                        m_GroundSize = 0f;
                         pano.NoMountain(m_MountainArea);
                         return;
                     }
-                    pano.CommitMountain(min, size, MountainStyle(), m_MountainOpened);
+                    m_MountainPart = MountainPart.Ground;
+                    m_MountainAt = 0;
+                    return;
+                case MountainPart.Ground:
+                    if (m_MountainAt == 0)
+                        m_GroundSamples.Clear();
+                    if (m_MountainAt < MountainGroundRules.Grid && pano.ProbeMountain(m_GroundMin, m_GroundSize, m_MountainAt, m_GroundSamples))
+                    {
+                        m_MountainAt++;
+                        return;
+                    }
+                    bool changed = ReadGround();
+                    m_MountainPart = m_GroundOnly ? MountainPart.Idle : MountainPart.Commit;   // Commit on a frame of its own: the hash reads every point
+                    if (m_GroundOnly && changed)
+                        m_MountainSig = long.MinValue;   // the next frame collects again
+                    return;
+                case MountainPart.Commit:
+                    m_MountainPart = MountainPart.Idle;
+                    pano.CommitMountain(m_GroundMin, m_GroundSize, MountainStyle(), m_Ground, m_MountainOpened);
                     m_MountainOpened = false;
                     return;
             }
         }
 
+        /// <summary>The snow line, the leaves and the trails with snow, from the samples. True when a picture of it would differ.</summary>
+        private bool ReadGround()
+        {
+            m_GroundFrame = UnityEngine.Time.frameCount;
+            if (m_GroundArea != m_MountainArea)
+            {
+                m_GroundArea = m_MountainArea;
+                m_Ground = new MountainGround { Step = -1 };
+            }
+            MountainGround was = m_Ground;
+            float start = SnowLineRules.CalendarWinterStart, end = SnowLineRules.CalendarWinterEnd, date = 0f;
+            if (m_ClimateSystem != null && m_PrefabSystem != null)
+            {
+                SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out start, out end);
+                date = (float)m_ClimateSystem.currentDate;
+            }
+            m_Ground.Leaf = MountainGroundRules.LeafOf(date, start, end);
+            int step = MountainGroundRules.StepOf(m_GroundSamples, was.Step, out float lo, out float hi);
+            if (step < 0)
+                step = m_Ground.Leaf == MountainGroundRules.LeafNone ? 0 : MountainGroundRules.Steps;   // no snow map yet: by the calendar
+            if (step != was.Step)
+            {
+                m_Ground.Step = step;
+                m_Ground.LineM = MountainGroundRules.LineM(step, lo, hi);
+            }
+            long trails = 0L;
+            for (int i = 0; i < m_Stats.RunCount && i < m_Stats.RunLiveCount; i++)
+            {
+                RunStats r = m_Stats.GetRun(i);
+                if (r.Sign != m_MountainArea)
+                    continue;
+                if (MountainGroundRules.TrailSnowy(m_Stats.GetRunLive(i).SnowDepthCm, m_TrailsSnowy.Contains(r.Entity)))
+                {
+                    m_TrailsSnowy.Add(r.Entity);
+                    trails = unchecked(trails * 31L + r.Entity.Index);
+                }
+                else
+                    m_TrailsSnowy.Remove(r.Entity);
+            }
+            bool changed = m_Ground.Step != was.Step || m_Ground.Step > 0 && (m_Ground.Leaf != was.Leaf || trails != m_GroundTrails);
+            m_GroundTrails = trails;
+            return changed;
+        }
+
         /// <summary>One trail of the area, as BuildMap reads it. No name and no number: a new name paints nothing.</summary>
-        private void CollectMountainTrail(PanoramaSystem pano, in RunStats r)
+        private void CollectMountainTrail(PanoramaSystem pano, in RunStats r, int row)
         {
             if (r.Sign != m_MountainArea)
                 return;
@@ -207,6 +288,8 @@ namespace SkiResortMod.Systems
             m_MountainInk.GradePct = r.GradePct;
             TrailMarkAndInk(m_MountainInk, DisplayState.Scheme == GradeScheme.European, out int shapeOf, out float3 color, out int ink);
             pano.AddTrail(geom, loop, r.TrailKind, r.Band, width, "", r.Entity, ink, shapeOf, color, 0);
+            if (row < m_Stats.RunLiveCount && MountainGroundRules.TrailSnowy(m_Stats.GetRunLive(row).SnowDepthCm, m_TrailsSnowy.Contains(r.Entity)))
+                pano.MountainTrailSnow();
             m_MountainPts.AddRange(geom);
             m_MountainPicked++;
             m_MountainCost.Trails++;

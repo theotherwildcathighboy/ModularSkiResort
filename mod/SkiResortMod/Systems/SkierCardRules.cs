@@ -27,6 +27,8 @@ namespace SkiResortMod.Systems
         BackToLodge = 12,  // the day on the snow is over, and it is not inside yet
         Home = 13,
         WaitFamily = 14,   // its day is over, it stands at a lift until its family is there
+        Break = 15,        // it stands at the side of a trail for a moment
+        Fell = 16,         // it fell there and gets up again
     }
 
     /// <summary>What a guest came in on (bindings.ts SKIER_TICKET). None: not known, and the card has no such row.</summary>
@@ -51,6 +53,8 @@ namespace SkiResortMod.Systems
         // SkiCarrierSystem.m_States: on a ski carrier
         public bool OnSlope;
         public bool HasRun;      // a trail, else a glide to a lift
+        public bool Break;       // it stands at the side of that trail
+        public bool Fell;        // because it fell
         public bool Walks;       // a boot walk, to WalkGoal
         public BootWalkGoal WalkGoal;
         // the day book: released, and the citizen's own components from there
@@ -127,7 +131,7 @@ namespace SkiResortMod.Systems
         private static SkierDoing OfSlope(in SkierFacts f)
         {
             if (!f.Walks)
-                return f.HasRun ? SkierDoing.Skiing : SkierDoing.SkiToLift;
+                return !f.HasRun ? SkierDoing.SkiToLift : f.Fell ? SkierDoing.Fell : f.Break ? SkierDoing.Break : SkierDoing.Skiing;
             return f.WalkGoal == BootWalkGoal.Home ? SkierDoing.BackToLodge
                  : f.WalkGoal == BootWalkGoal.Lunch ? SkierDoing.WalkToLunch : SkierDoing.WalkToLift;
         }
@@ -165,6 +169,8 @@ namespace SkiResortMod.Systems
             switch (doing)
             {
                 case SkierDoing.Skiing:
+                case SkierDoing.Break:
+                case SkierDoing.Fell:
                     return SkierPlace.Trail;
                 case SkierDoing.WalkToLift:
                 case SkierDoing.InLine:

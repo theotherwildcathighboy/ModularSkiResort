@@ -13,8 +13,8 @@
 // can tell a real draw-time lag (> 0) from a measuring artifact (0).
 //
 // The stance: a second job over the drawn skiers. A skier whose RidePassengerAnimation activity is the skier activity (Squats) and whose
-// Body0 is its Idle clip gets the clip time pinned (m_MovementSpeed.x = 1, m_Time.x = t x length: the passenger path then adds 0 to the
-// time) and the Body0I blend. A boarder (the relabeled glide activity) gets the pin only. The write shapes the next frame:
+// Body0 is its Idle clip gets the clip time of its body (SkiPoseRules; m_MovementSpeed.x = 1: the passenger path then adds 0 to the time)
+// and the Body0I blend. A boarder (the relabeled glide activity) plays its blend clip. The write shapes the next frame:
 // RelativeObjectSystem queued this frame already (RelativeObjectSystem.cs:373, decompile 1.7.0f1).
 
 using System;
@@ -38,6 +38,7 @@ namespace SkiResortMod.Systems
         private SkiCarrierSystem m_CarrierSystem;   // the skiers on ski carriers, same pass
         private NativeList<Entity> m_Bodies;
         private NativeList<Entity> m_Vehicles;
+        private NativeList<SkierLook> m_Looks;  // the skiers' bodies, parallel to m_Bodies from the first skier on
         private NativeArray<float> m_Diag;      // [0] largest correction (m) of the last job, [1] riders corrected, [2] riders drawn
         private JobHandle m_Last;
         private float m_MaxSeen;                // since the last DevDiag
@@ -62,7 +63,9 @@ namespace SkiResortMod.Systems
         private struct PoseJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
+            [ReadOnly] public NativeArray<SkierLook> Looks;   // parallel to Bodies from Start on; the riders past its end hold the still frame
             public int Start;
+            public bool Working;       // the bodies work (SkiStance.Working): the time comes from Looks
             public byte Activity, BoardActivity;
             public float PinT, MixW, BoardPinT, BoardMixW;
             [ReadOnly] public NativeParallelHashMap<Entity, SkiStance.StyleClips> Styles;
@@ -91,6 +94,7 @@ namespace SkiResortMod.Systems
                         !Characters.TryGetBuffer(pr.m_Prefab, out DynamicBuffer<CharacterElement> chars))
                         continue;
                     seen++;
+                    SkierLook look = Working && i - Start < Looks.Length ? Looks[i - Start] : default;
                     MeshGroups.TryGetBuffer(b, out DynamicBuffer<MeshGroup> groups);
                     for (int k = 0; k < anims.Length; k++)
                     {
@@ -108,7 +112,7 @@ namespace SkiResortMod.Systems
                             if (BoardPinT >= 0f)
                             {
                                 a.m_MovementSpeed.x = 1f;
-                                a.m_Time.x = BoardPinT * sc.BoardLength;
+                                a.m_Time.x = look.T > 0f ? look.T : BoardPinT * sc.BoardLength;
                             }
                             if (BoardMixW > 0f && sc.BoardMix >= 0)
                             {
@@ -119,7 +123,15 @@ namespace SkiResortMod.Systems
                             pinned++;
                             continue;
                         }
-                        if (PinT >= 0f)
+                        if (look.T > 0f)
+                        {
+                            a.m_MovementSpeed.x = 1f;
+                            a.m_Time.x = look.T;
+                            short other = look.Clip == SkiPoseRules.ClipIdle ? sc.Idle : look.Clip == SkiPoseRules.ClipSit ? sc.Sit : look.Clip == SkiPoseRules.ClipCheer ? sc.Cheer : (short)-1;
+                            a.m_ClipIndexBody0I = look.W > 0f ? other : (short)-1;
+                            a.m_Interpolation = look.W > 0f && other >= 0 ? look.W : 0f;
+                        }
+                        else if (PinT >= 0f)
                         {
                             // the stance variant of this body (RiderGearRules.StanceVariant): a frame either way, the poles follow its hands
                             float pin = math.saturate(PinT + RiderGearRules.StancePinOffset(RiderGearRules.StanceVariant(b.Index, b.Version)));
@@ -258,6 +270,7 @@ namespace SkiResortMod.Systems
             m_CarrierSystem = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
             m_Bodies = new NativeList<Entity>(512, Allocator.Persistent);
             m_Vehicles = new NativeList<Entity>(512, Allocator.Persistent);
+            m_Looks = new NativeList<SkierLook>(512, Allocator.Persistent);
             m_Diag = new NativeArray<float>(3, Allocator.Persistent);
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Humans = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<HumanData>(), ComponentType.ReadOnly<CharacterElement>());
@@ -274,6 +287,7 @@ namespace SkiResortMod.Systems
             m_Last.Complete();
             m_Bodies.Dispose();
             m_Vehicles.Dispose();
+            m_Looks.Dispose();
             m_Diag.Dispose();
             m_StyleMap.Dispose();
             m_PoseDiag.Dispose();
@@ -305,9 +319,10 @@ namespace SkiResortMod.Systems
             }
             m_Bodies.Clear();
             m_Vehicles.Clear();
+            m_Looks.Clear();
             m_RiderSystem.CopySeated(m_Bodies, m_Vehicles);
             int skierStart = m_Bodies.Length;
-            m_CarrierSystem.CopySeated(m_Bodies, m_Vehicles);
+            m_CarrierSystem.CopySeated(m_Bodies, m_Vehicles, m_Looks);
 #if SKI_DEV
             TBarLookSystem.Current?.CopySeated(m_Bodies, m_Vehicles);   // the T-bar look test's riders (dev builds only)
 #endif
@@ -334,7 +349,9 @@ namespace SkiResortMod.Systems
                 var pose = new PoseJob
                 {
                     Bodies = m_Bodies.AsArray(),
+                    Looks = m_Looks.AsArray(),
                     Start = skierStart,
+                    Working = SkiStance.Working,
                     Activity = SkiStance.Activity,
                     BoardActivity = SkiStance.BoardActivity,
                     PinT = SkiStance.PinT,

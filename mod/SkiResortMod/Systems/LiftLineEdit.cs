@@ -340,6 +340,27 @@ namespace SkiResortMod.Systems
             return r;
         }
 
+        /// <summary>The player's towers and removed spots, to draw the same line again (TakeEdits).</summary>
+        public float[][] Edits => Snapshot();
+
+        /// <summary>Puts the edits of another drawing of this line on it, as one step to undo. False without any (the caller re-plans).</summary>
+        public bool TakeEdits(float[][] edits)
+        {
+            if (edits == null || edits.Length != 2 || edits[0].Length + edits[1].Length == 0)
+                return false;
+            m_Undo.Add(Snapshot());
+            Restore(edits);
+            return true;
+        }
+
+        private void Restore(float[][] s)
+        {
+            m_Pins.Clear();
+            m_Pins.AddRange(s[0]);
+            m_Removed.Clear();
+            m_Removed.AddRange(s[1]);
+        }
+
         /// <summary>Step back one edit: the pins and removed spots before it. False when there is nothing to undo.</summary>
         public bool Undo()
         {
@@ -347,10 +368,7 @@ namespace SkiResortMod.Systems
                 return false;
             float[][] s = m_Undo[m_Undo.Count - 1];
             m_Undo.RemoveAt(m_Undo.Count - 1);
-            m_Pins.Clear();
-            m_Pins.AddRange(s[0]);
-            m_Removed.Clear();
-            m_Removed.AddRange(s[1]);
+            Restore(s);
             return true;
         }
 
@@ -577,7 +595,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>How far past a line end the rope lane will hang when the end's station is not built yet: the coming station's
-        /// catalog anchor (StationDef.RopeAnchorRunM; 0 without a row). The lift tool's ground end (LiftLineToolSystem.EndRope) and the
+        /// catalog anchor (StationDef.RopeAnchorRunM; 0 without a row). The lift tool's open end (LiftLineToolSystem.ComingRope) and the
         /// queue line (PlanQueueLine) read it here; a built station's run comes from its sub-lane anchor (AnchorRunM).</summary>
         public static float ComingStationAnchorRunM(StationDef station) => station != null ? station.RopeAnchorRunM : 0f;
 
@@ -887,8 +905,7 @@ namespace SkiResortMod.Systems
             return math.dot(anchor - node, outward / len);
         }
 
-        /// <summary>The rope a GROUND end plans with. The open end is where a station goes (line-first, its stub course
-        /// reuses this node), so it plans with that station's own anchor (LiftTowerPlanConstants.StationEndRope). <paramref name="source"/>
+        /// <summary>The rope of an end without a station (a line drawn first, its station's stub course reuses this node): it plans with that station's own anchor (LiftTowerPlanConstants.StationEndRope). <paramref name="source"/>
         /// says which height won.</summary>
         public static float GroundEndRope(LiftTowerPlanConstants c, StationDef station, float nodeY, float frontGroundY, out string source)
         {

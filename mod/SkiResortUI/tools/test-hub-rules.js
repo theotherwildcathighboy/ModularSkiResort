@@ -507,6 +507,8 @@ function run(srcDir) {
     [R.familyOfKind("station", "fixedGrip"), R.familyOfKind("line", "detachable"), R.familyOfKind("station", "gondola"), R.familyOfKind("line", "tram"),
       R.familyOfKind("line", "funicular"), R.familyOfKind("station", "")], ["lifts", "lifts", "lifts", "lifts", null, null]);
   const famHas = (ids, extra) => sorted(R.familiesWithTiles(R.visibleIds(sent(...ids), META), META, extra));
+  eq("T12.23b liftTiles: the lift first, the stations behind Parts", [R.liftTiles(DQ, false), R.liftTiles(DQ, true), R.liftTiles(["liftDetachable"], true), R.liftTiles([], true)],
+    [["liftDetachable", "liftParts"], ["liftDetachable", "liftParts", "baseStationDetachable", "topStationDetachable"], ["liftDetachable"], []]);
   eq("T12.24 familiesWithTiles: drawn items, plus the tool tiles' Trails (the sign adds no family)", [famHas(["sign", "baseStation", "topStation", "lift"], []),
     famHas(["sign", "lodge", "baseStation", "topStation", "lift"], ["trails"]), famHas(["sign"], []), famHas([], [])], [["lifts"], ["lifts", "lodges", "trails"], [], []]);
   const HAS = new Set(["lifts", "trails", "lodges"]);
@@ -725,7 +727,7 @@ function run(srcDir) {
     ["fence", "safety", false, "safety", [2], true]);
   eq("T17.4 familyOfItem of an unknown id / null", [R.familyOfItem("nope", META), R.familyOfItem(null, META)], [null, null]);
   eq("T17.5 the Trails order (r28, r247): Trail, Trees, Planner; no Bowl or Cat track tile (Mode chips of the trail tool); the tool tiles Trees, Planner, Merge, Signs (r114, Safety)",
-    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "trees", "planner"], ["trees", "planner", "merge", "signs"]]);
+    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "trees", "planner"], ["trees", "planner", "merge", "signs", "liftParts"]]);
   eq("T17.6 every family has an icon: a card or a glyph card; Lifts the chairlift line card, Safety the Patrol HQ card (no placeholder glyph)",
     [R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), ITEMS.FAMILY_ICON.lifts === ITEMS.BUILD_ITEM_ICON.lift,
       ITEMS.FAMILY_ICON.safety === ITEMS.BUILD_ITEM_ICON.patrolHQ, Object.keys(ITEMS.FAMILY_GLYPH)], [R.BUILD_FAMILIES.map(() => true), true, true, []]);
@@ -1470,12 +1472,17 @@ function run(srcDir) {
     // page 2690: the first page (OverviewPage, OverviewReason, WorthALook, SeasonNet). It reads as sentences: each fault and hint says what it costs, and
     // of the 30 such sentences at most three stand on the page at once.
     // build 3645 -> 3960: the small card while a tool runs: its switch and what is wrong with the drawn trail or lift line (one line shows).
+    // build 3960 -> 4025: the lift's card says its price and skiers per hour, and the Parts tile what is behind it.
+    // tools 14555 -> 14650: rise, skiers per hour and price of the lift under the cursor, before the second click.
+    // tools 14650 -> 14800: a lift in one act: which station does not fit, the city's land, another lift in the works, the money back (one shows).
+    // tools 14800 -> 14960: a lift that ended because the player took another tool, and a road or building under a span at a station (one shows).
     // page 2690 -> 2780, overview 19790 -> 20200: skiing that an error stopped, for everybody or on the trails, for some hours or until the next load, and a
     // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
-    // build 3960 -> 4000: the price of several drawn trails or cat tracks says of how many it is.
-    const HUB_TEXT_BUDGET = { page: 2780, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4000, tools: 14555 };
+    // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
+    // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
+    const HUB_TEXT_BUDGET = { page: 3060, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4065, tools: 14960 };
     const VIEW_FILES = {
-      page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
+      page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
@@ -1583,7 +1590,7 @@ function run(srcDir) {
     const L = (c) => `numArg(${c}, Unit.Length)`;
     // [file, entry, the args text at the render site, the placeholders it fills]
     const sites = [
-      ["StartCard", "startStep4", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
+      ["FirstSteps", "ovStepLodge", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
       ["buildTiles", "buildHintLodge", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
       ["StatusBlock", "problemTipNoLodge", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
       ["StatusBlock", "problemTipLodgeNotSlopeside", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
@@ -1852,7 +1859,7 @@ function run(srcDir) {
     const TEXT = "calc(26rem * var(--fontScale))";
     const CONTROL_HEIGHT = {
       // text buttons: one height
-      actionButton: TEXT, segButton: TEXT, startButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
+      actionButton: TEXT, segButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
       // icon buttons, tabs, chips, check rows
       headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
@@ -1929,7 +1936,7 @@ function run(srcDir) {
     }
     const stale = [...Object.keys(CONTROL_HEIGHT), ...NO_OWN_HEIGHT].filter((c) => !used.has(c));
     eq("T46.1 every hub Button class has a height from the control scale (text buttons 26 rem x fontScale)", [bad, stale, used.size > 30], [[], [], true]);
-    eq("T46.2 the text-button classes all share one height", [...["actionButton", "segButton", "startButton", "treeToolButton"].map(heightOf)], Array(4).fill(TEXT));
+    eq("T46.2 the text-button classes all share one height", [...["actionButton", "segButton", "treeToolButton"].map(heightOf)], Array(3).fill(TEXT));
     // r3/sliders: the slider row is a control of the scale too (the chip / check row height), so a slider row and a chip row line up.
     eq("T46.3 the slider row is 22 rem x fontScale", heightOf("slider"), "calc(22rem * var(--fontScale))");
     // T300 -> r25 hubbuild: the tab row and its chevron are gone; the family grid's buttons and their labels share the $tabH size token.
@@ -2261,7 +2268,7 @@ function run(srcDir) {
           if (m[1] !== "none" && m[1] !== "rgb(240,251,255)") gBad.push(`${g}: color ${m[1]} (a mask glyph is one color, rgb(240,251,255))`);
         }
       }
-      const R25_GLYPHS = ["bowl.svg", "caution.svg", "groomed.svg", "lifttool.svg", "lights.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
+      const R25_GLYPHS = ["bowl.svg", "caution.svg", "groomed.svg", "liftparts.svg", "lifttool.svg", "lights.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
         "parkRail.svg", "parkRailKink.svg", "planner.svg", "rope.svg", "shed.svg", "signMerge.svg", "signs.svg", "skiway.svg", "slow.svg", "snowmaking.svg", "tree.svg"];   // r111: the trail row toggles; r114: the Signs tile and the hazard signs
       const gImported = [...iconSrc.matchAll(/from "\.\/toolGlyphs\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
       const strip = ["BuildStrip.tsx", "BuildDock.tsx", "QuickRunsControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
@@ -3907,9 +3914,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 145, true]);
+      [true, 147, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4816,6 +4823,9 @@ function run(srcDir) {
         look({ band: [band(prob(P.NoLodge, 3, { ifFixed: 55 }))], live: Object.assign({}, live, { attractionHeld: true }) }).faults[0].worth],
       [{ kind: "attraction", value: 15 }, { kind: "month", value: -900 }, null, null, null]);
     eq("T-ov.3 the first steps name the missing lift, trail and lodge: the list does not repeat them", ids(look({ band: [noLodge, idle], firstSteps: true }).faults).length, 1);
+    eq("T-ov.3b an open lift step names the lift that is not ready: its rows leave the list, also of two lifts in one row; a lift of two types stays",
+      [ids(look({ band: [band(prob(P.LiftNoPower, 2, { subject: L1 })), { row: prob(P.LiftUnfinished, 2), group: [prob(P.LiftUnfinished, 2), prob(P.LiftUnfinished, 2)] }, band(prob(P.MixedLiftTypes, 2, { subject: L1 }))], firstSteps: true, liftStep: true }).faults),
+        look({ band: [band(prob(P.LiftNoPower, 2, { subject: L1 }))], firstSteps: true }).faults.length], [["p" + P.MixedLiftTypes], 1]);
     const row = (id, fault) => ({ id, fault, kind: "problem", worth: null });
     const lay = (f, h, hid) => { const r = OV.lookLayout({ faults: f.map((x) => row(x, true)), hints: h.map((x) => row(x, false)) }, hid || []); return [ids(r.top), ids(r.more), ids(r.hidden)]; };
     eq("T-ov.4 at most three rows; faults push the hints under More; a hidden hint leaves the list, a fault never does",
@@ -4848,6 +4858,24 @@ function run(srcDir) {
         [[lone, half, dark, still, runs1, [], [...lone, ...runs1]].map(OV.liftDone), [lone, dark, runs1].map((x) => OV.stepsMissing(area(A), x)), [lone, dark, runs1].map((x) => OV.firstCost(area(A), x, shop)),
           OV.areaFault(area(A), [prob(P.NoLift, 3)], lone, null, null), OV.areaFault(area(A), [prob(P.LiftNoPower, 2, { name: "L" })], dark, null, null)?.row.code],
         [[false, false, false, true, true, false, true], [true, true, false], [250, 0, 0], null, P.LiftNoPower]);
+      // The opening guide: one next step with its price, the sum of what misses, and the last step only for a city without a skier
+      const G = (row, lifts, skier) => { const s = OV.firstSteps(row, lifts, signShop, skier); return [OV.nextStep(s), s.find((x) => x.key === OV.nextStep(s))?.price ?? null, OV.firstCost(row, lifts, signShop), s.length]; };
+      const signShop = [item("sign", { cost: 40 }), ...shop], bare = { runs: 0, lodges: 0 };
+      eq("T-ov.7d the guide's next step, its price and the total: no sign, sign, lift, trail, all built, and without the guide", [G(null, [], true), G(area(A, bare), [], true), G(area(A, bare), runs1, true), G(area(A, { lodges: 0 }), runs1, true), G(area(A), runs1, true), G(area(A), runs1, false)],
+        [["sign", 40, 610, 5], ["lift", 250, 570, 5], ["trail", 20, 320, 5], ["lodge", 300, 300, 5], ["skier", 0, 0, 5], [null, null, 0, 4]]);
+      const bs = liftOf({ state: BIND.LIFT_STATE.StationsOnly, type: "fixedGrip", hasBase: true, hasTop: false, lengthM: 0 }), ts = Object.assign({}, bs, { hasBase: false, hasTop: true }), part = liftOf({ state: BIND.LIFT_STATE.Unfinished, type: "fixedGrip", hasBase: true, hasTop: false, lengthM: 400 });
+      eq("T-ov.7e a lift that was begun costs what misses of it: the other station and the line, the line alone, the rest of the line; nothing when it stands without power; a type without a price is not known",
+        [[bs], [bs, ts], [part], dark, [Object.assign({}, bs, { type: "gondola" })]].map((x) => OV.firstSteps(area(A), x, shop, true)[1].price), [150, 100, 70, 0, -1]);
+      const at = (o, m, miss) => OV.skierWait(Object.assign({ summer: true, seasonHint: BIND.SEASON_HINT.None, openSeason: false, lodgeSeason: BIND.LODGE_SEASON.Summer, seasonOwn: false, seasonOver: false, seasonOpen: 11 }, o), m, miss);
+      eq("T-ov.7f what the first skier waits for: the months to the season, over the new year too; the pump house in an open season without snow; nothing while trails are open or the opening is not known",
+        [at({}, 7, "pump"), at({ seasonOpen: 0 }, 11, null), at({ openSeason: true }, 11, "pump"), at({ openSeason: true }, 11, null), at({ summer: false }, 11, "pump"), at({ seasonOpen: -1 }, 7, null), OV.skierWait(null, 7, null)],
+        [{ kind: "season", n: 4 }, { kind: "season", n: 1 }, { kind: "pump", n: 0 }, null, null, null, null]);
+      const past = [{ sign: A, tourists: [0, 3], residents: [0, 0] }], steps = (g, r, l, h) => OV.stepsShown({ steps: g, lift: NUL }, r, l, h);
+      eq("T-ov.7g the guide stays when all is built; without it an area that misses something and never ran shows the steps, one that ran does not; the unlinked row never",
+        [steps(true, area(A), runs1, []), steps(false, area(A), runs1, []), steps(false, area(A, { lodges: 0 }), runs1, []), steps(false, area(A, { lodges: 0 }), runs1, past), steps(true, area(A, { kind: 1 }), [], []), steps(true, null, [], [])],
+        [true, false, true, false, false, false]);
+      eq("T-ov.7h the reason of an open lift step: no power before the others, none once a lift carries people",
+        [OV.stepProblem([prob(P.StationsOnly, 1), prob(P.LiftNoPower, 2), prob(P.LiftNoPower, 2, { sign: B })], A, dark)?.code, OV.stepProblem([prob(P.NoLodge, 3), prob(P.StationsOnly, 1)], A, lone)?.code, OV.stepProblem([prob(P.LiftNoPower, 2)], A, runs1)], [P.LiftNoPower, P.StationsOnly, null]);
       const users = fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && /\.liftRows\s*(>|<=)\s*0/.test(read(path.join("hub", f))));
       eq("T-ov.7c no other file reads a station as a lift (OverviewPage: only whether the area can have a cost)",
         [users, (read(path.join("hub", "OverviewPage.tsx")).match(/\.liftRows/g) || []).length], [["OverviewPage.tsx"], 1]);
@@ -4917,7 +4945,7 @@ function run(srcDir) {
     eq("T-mountain.1 a rope keeps its ends and its bends, not each tower; one point is no rope", [r.x.length < 6, r.x[0], r.y[0], r.x[r.x.length - 1], MT.ropeOf([1, 2, 1])], [true, 44, 192, 396, null]);
     const up = MT.chairAt(r, 0.02), down = MT.chairAt(r, 1.98), hid = MT.chairAt(r, 0.45);
     eq("T-mountain.2 a chair goes up on one side and down on the other, a way repeats after two turns, behind a ridge it is not seen",
-      [Math.round(Math.hypot(up.x - down.x, up.y - down.y) * 10) / 10, JSON.stringify(MT.chairAt(r, 2.3)) === JSON.stringify(MT.chairAt(r, 0.3)), up.seen, hid.seen], [3.4, true, true, false]);
+      [Math.round(Math.hypot(up.x - down.x, up.y - down.y) * 10) / 10, JSON.stringify(MT.chairAt(r, 2.3)) === JSON.stringify(MT.chairAt(r, 0.3)), up.seen, hid.seen], [4, true, true, false]);
     const sum = (c) => c.reduce((a, b) => a + b, 0), many = MT.chairCounts(Array.from({ length: 30 }, (_, i) => 50 + i * 10), Array(30).fill(false));
     const few = MT.chairCounts([200, 40, 300], [false, false, true]), ten = MT.chairCounts(Array(10).fill(260), Array(10).fill(false));
     eq("T-mountain.3 at most 40 chairs; two on a tram, more on a longer lift, an even number; with too many lifts the shortest ones have none",
@@ -4927,6 +4955,8 @@ function run(srcDir) {
     const box = [1, 1.24, 1.25, 1.5].map((s) => [s, MT.mountainBox(s)]);
     eq("T-mountain.5 the picture covers its box at every text size, as wide as the panel; from 1.25 on it is the low strip",
       box.map(([s, b]) => [b.up >= 0 && MT.MOUNTAIN_H * b.zoom - b.up >= b.h, Math.abs(MT.MOUNTAIN_W * b.zoom - MT.mountainWidth(s)) < 1e-6, b.h === MT.STRIP_H]), [[true, true, false], [true, true, false], [true, true, true], [true, true, true]]);
+    const tops = [0, 20, 48, 80].flatMap((y) => [1, 1.25, 1.5].map((s) => { const b = MT.mountainBox(s, y), at = y * b.zoom - b.up; return at >= Math.min(16, y * b.zoom) - 1e-6 && at < b.h / 2 && MT.MOUNTAIN_H * b.zoom - b.up >= b.h - 1e-6; }));
+    eq("T-mountain.18 the top of the ski area stays in the upper half of the box at every text size, with sky over it", [tops.every((x) => x), MT.skiTop({ lifts: [{ pts: [1, 9000, 1, 2, 2500, 1] }, { pts: [1, 5000, 1] }] }), MT.skiTop({ lifts: [] })], [true, 60, 48]);
     const L = [0, 1, 2, 3, 4, 5].map((s) => MT.mountainLight(s));
     eq("T-mountain.6 the day is clear, the low sun is warm, only the night and the hours beside it are dark and have lamps; an unknown hour is a day",
       [L.map((l) => l.warm > 0), L.map((l) => l.night > 0), L.map((l) => l.lamps), L[5].night > L[4].night, MT.mountainLight(9)],
@@ -4935,13 +4965,26 @@ function run(srcDir) {
     eq("T-mountain.7 the red lamp: no power, a gap, chairs that stop, debris; not a storm and not a lift without a trail",
       [f(st.NoPower), f(st.SectionMissing), f(st.ChairsStopped), f(st.Running, { closed: true, closedWhy: why.Debris }), f(st.Running, { closed: true, closedWhy: why.Storm }), f(st.Running), MT.liftFaulty(null)],
       [true, true, true, true, false, false, false]);
-    eq("T-mountain.8 the picture shows only with snow at the top and something built", [MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 1, 0), MT.mountainOn({ snowReport: { summitDepthCm: 0 } }, 1, 1), MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 0, 0), MT.mountainOn(null, 1, 1)], [true, false, false, false]);
+    eq("T-mountain.8 the picture shows with something built, in summer too", [MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 1, 0), MT.mountainOn({ snowReport: { summitDepthCm: 0 } }, 1, 1), MT.mountainOn({ snowReport: null }, 0, 1), MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 0, 0), MT.mountainOn(null, 1, 1)], [true, true, true, false, false]);
+    const red = MT.ropeLines(MT.ropeOf([1000, 5000, 1, 3000, 5000, 1, 3000, 1000, 1, 3000, 500, 0]));
+    eq("T-mountain.15 the red rope of a fault: a line for each part that is seen, its length and its turn", red.map((l) => [l.x, l.y, Math.round(l.w), Math.round(l.deg)]), [[44, 120, 88, 0], [132, 120, 96, -90]]);
+    const printCs = fs.readFileSync(path.join(__dirname, "../../SkiResortMod/Systems/PrintRules.cs"), "utf8"), num = (re) => Number(re.exec(printCs)[1]);
+    const px = Math.max(num(/MinPx = ([\d.]+)f/), 480 * num(/HubShare = ([\d.]+)f/)) * num(/LiftPx = px \* ([\d.]+)f/), bent = MT.ropeOf([1000, 9000, 1, 4000, 6300, 1, 5000, 5500, 0, 6000, 4400, 0, 9000, 1000, 1]);
+    eq("T-mountain.17 the chairs ride on the painted rope: straight past the same bends as in C# PrintWork.Straighten, hidden stretches kept",
+      [Math.abs(MT.ROPE_TOL - num(/LiftStraightEm = ([\d.]+)f/) * px / 2) < 0.01, bent.seen, bent.x.every((x, i) => Math.abs((x - bent.x[0]) * (bent.y[bent.y.length - 1] - bent.y[0]) - (bent.y[i] - bent.y[0]) * (bent.x[bent.x.length - 1] - bent.x[0])) < 0.01)], [true, [true, true, false, false, true], true]);
+    const SN = BIND.SNOW_NOW, fl = MT.flakesOf(SN.Heavy);
+    eq("T-mountain.16 snow falls only while it snows, 20 to 30 flakes, each from above the picture to below it, the same ones each time",
+      [[SN.None, SN.Light, SN.Steady, SN.Heavy].map((n) => MT.flakesOf(n).length), fl.every((f) => MT.flakeAt(f, 0).y < 0 && MT.flakeAt(f, 0.999).y > MT.MOUNTAIN_H && f.x >= 0 && f.x <= 1 && f.s > 5), JSON.stringify(fl) === JSON.stringify(MT.flakesOf(SN.Heavy))], [[0, 20, 24, 30], true, true]);
     eq("T-mountain.9 a lamp at each station that is seen and at each lodge", MT.lampsOf({ lifts: [{ pts: [5000, 5000, 1, 6000, 4000, 1, 7000, 3000, 0] }], lodges: [1000, 5000] }), [{ x: 220, y: 120 }, { x: 44, y: 120 }]);
     const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "PanoramaSystem.Mountain.cs"), "utf8"), size = /MountainW = (\d+), MountainH = (\d+)/.exec(cs) || [0, 0, 0];
     eq("T-mountain.10 C# paints the picture at twice the size of the box", [Number(size[1]), Number(size[2])], [2 * MT.MOUNTAIN_W, 2 * MT.MOUNTAIN_H]);
 
     const mtCss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\r\n/g, "\n"), tsx = fs.readFileSync(path.join(srcDir, "hub", "Mountain.tsx"), "utf8");
-    eq("T-mountain.14 the words lie over the picture and its dark edge", [/\n\.mtOver \{\n  position: relative;/.test(mtCss), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver")], [true, true]);
+    const mtRule = (n) => (new RegExp("\\n\\." + n + " \\{\\n([^}]*)\\}").exec(mtCss) || ["", ""])[1], edgeTool = fs.readFileSync(path.join(__dirname, "make-mountain-images.js"), "utf8");
+    const rem = (r, k) => Number((new RegExp("\\n?  " + k + ": (\\d+)rem;").exec(r) || [0, NaN])[1]);
+    eq("T-mountain.14 the words lie over the picture and a dark edge that is longer than the picture is tall, soft only above the first line; no height in %",
+      [/position: relative;/.test(mtRule("mtOver")), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver"), rem(mtRule("mtEdge"), "height") >= MT.MOUNTAIN_H, /overflow: hidden;/.test(mtRule("mountain")),
+        edgeTool.includes(`t * ${rem(mtRule("mtEdge"), "height")} / ${rem(mtRule("mtWords"), "padding-top")})`), [...mtCss.matchAll(/\n\.mt\w+ \{\n([^}]*)\}/g)].filter((m) => /\n  (min-|max-)?height: [\d.]+%/.test("\n" + m[1])).length], [true, true, true, true, true, 0]);
     // The chairs in motion
     {
       const line = MT.ropeOf([0, 10000, 1, 10000, 10000, 1]), els = [0, 1].map(() => ({ style: {} })), xOf = (e) => Number(/translate3d\(([-\d.]+)rem/.exec(e.style.transform)[1]), clocks = new Map();

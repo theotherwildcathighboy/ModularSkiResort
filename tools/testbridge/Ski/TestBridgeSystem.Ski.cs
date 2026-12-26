@@ -52,6 +52,7 @@ namespace SkiTestBridge
                 case "rider": return RiderCommand(args);
                 case "safesave": return SafeSaveCommand(args);   // guests written as getting off: read, switch, fault, census, pick, where (TestBridgeSystem.SafeSave.cs)
                 case "chirp": return ChirpCommand(args);   // TestBridgeSystem.Chirp.cs
+                case "sound": return SoundCommand(args);   // the lift sounds: what plays, tune, mute (TestBridgeSystem.Sound.cs)
                 case "patrol": return PatrolCommand(args);   // TestBridgeSystem.Patrol.cs
                 case "skier": return SkierCommand(args);
                 case "liftpreview": return LiftPreviewCommand(args);   // a whole lift as one preview, one Apply (TestBridgeSystem.LiftPreview.cs)

@@ -140,9 +140,11 @@ function DrawnFacts({ lift }: { lift: boolean }): JSX.Element {
   const f = useValue(toolFacts$);
   return (
     <div className={styles.toolCard}>
-      {!lift && <InfoLine label={<CostLabel pieces={f.pieces} tracks />} value={num(f.cost, Unit.Money)} total />}
+      {lift ? <InfoLine label={t(DRAW_LABEL.cost)} value={f.cost >= 0 ? <LocText entry={HUB_FMT.toolAbout} args={{ COST: num(f.cost, Unit.Money) }} /> : "–"} total />
+        : <InfoLine label={<CostLabel pieces={f.pieces} tracks />} value={num(f.cost, Unit.Money)} total />}
       <InfoLine label={t(HUB_LOC.colLength)} value={num(f.lengthM, Unit.Length)} />
       <InfoLine label={t(lift ? HUB_LOC.liftRise : HUB_LOC.colDrop)} value={num(f.heightM, Unit.Height)} />
+      {lift && <InfoLine label={t(HUB_LOC.liftCapacity)} value={f.perHour >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: num(f.perHour, Unit.Integer) }} /> : "–"} />}
       {lift && <InfoLine label={t(HUB_LOC.liftTowers)} value={num(f.towers, Unit.Integer)} />}
       <Why why={f.why} />
     </div>
