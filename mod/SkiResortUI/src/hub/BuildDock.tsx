@@ -312,7 +312,7 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
     .filter((c): c is DockCell => c !== null);
 }
 
-/** A graded road: the same options as a trail, without Groomed (its snow guns groom it) and with Even slope. */
+/** A graded road: the same options as a trail, without Groomed (its snow guns groom it) and with Smooth rolls and Even slope. */
 function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...headCells(draw, t, buildKey),
@@ -321,6 +321,8 @@ function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
     signsCell(draw, t),
     lightsCell(draw, t, featureTip(t, "lights", true)),
     snapCell(draw, t),
+    { key: "smoothRolls", label: t(HUB_LOC.catTrackSmoothRolls),
+      control: <Check on={draw.smoothRolls} tip={t(HUB_LOC.catTrackSmoothRollsTip)} onSet={(on) => hubTriggers.setDrawRun("smoothRolls", on ? 1 : 0)} /> },
     { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope),
       control: <Check on={draw.evenSlope} tip={t(HUB_LOC.catTrackEvenSlopeTip)} onSet={(on) => hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)} /> },
     directCell(draw, t),

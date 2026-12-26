@@ -244,7 +244,7 @@ namespace SkiResortMod.Systems
             e.Path = path;
             e.Prof = haveRect && !tooLarge ? GradeSolver.QuickProfile(path, ground, p, obs.Runs, lots) : GradeProfile.Solve(path, ground, p);
             GradeQuickSolves++;
-            SetClimb(e, lots?.Pins(path, ground, p));
+            SetClimb(e, ground, obs.Runs, lots);
             BuildGradeLines(e);
             if (!haveRect || tooLarge)
             {
@@ -357,7 +357,7 @@ namespace SkiResortMod.Systems
             e.Ring = res.Ring;
             e.Checking = false;
             GradeFullSolves++;
-            SetClimb(e, GradeLots.Of(c.Map, c.Obstacles.Lots)?.Pins(e.Path, c.Ground, e.Params));
+            SetClimb(e, c.Ground, c.Obstacles.Runs, GradeLots.Of(c.Map, c.Obstacles.Lots));
             BuildGradeLines(e);
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "{0} [grade] {1}: {2}; {3}; guard {4}{5}; outline {6}; {7}; [cost] main {8:F1} ms (quick {9:F1}, snapshot {10:F1}), solve {11:F1} ms " +
@@ -407,10 +407,11 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------------------ climbs on foot
 
         /// <summary>The climb on foot of a solved piece (TrackClimbRules, on the graded heights) and its warning.</summary>
-        private static void SetClimb(TrackPieceGrade e, GradePins lots)
+        private void SetClimb(TrackPieceGrade e, float[] ground, List<float2[]> runs, GradeLots lots)
         {
-            e.Climb = TrackClimbRules.Of(e.Path, e.Prof);
-            e.ClimbMsg = TrackClimbRules.Msg(e.Path, e.Prof, e.PlanParams ?? e.Params, e.Climb, lots);
+            ClimbHelp help = m_Trails.ClimbHelpNow();
+            e.Climb = TrackClimbRules.WithoutLifts(TrackClimbRules.Of(e.Path, e.Prof), e.Path, e.Prof.Y, help.Lifts);
+            e.ClimbMsg = TrackClimbRules.Msg(e.Path, e.Prof, e.PlanParams ?? e.Params, e.Climb, help, p => GradeSolver.QuickProfile(e.Path, ground, p, runs, lots));
         }
 
         /// <summary>The same for the readout, at its cadence: a trail on the ground as it is, a cat track on the profile alone (no lot or
@@ -422,15 +423,16 @@ namespace SkiResortMod.Systems
             if (path == null)
                 return;
             live.ClimbPathM = path.LengthM;
+            ClimbHelp help = m_Trails.ClimbHelpNow();
             if (!CatTrackMode)
             {
-                live.Climb = TrackClimbRules.OnGround(path, height, TrackClimbRules.SpeedCap(false));
-                live.ClimbMsg = TrackClimbRules.Msg(live.Climb);
+                live.Climb = TrackClimbRules.OnGround(path, height, TrackClimbRules.SpeedCap(false), help.Lifts, out float[] y);
+                live.ClimbMsg = TrackClimbRules.Msg(live.Climb, path, y, help);
                 return;
             }
             GradeProfile prof = GradeProfile.Solve(path, GradeInput.SolveGround(path, p, height), p);
-            live.Climb = TrackClimbRules.Of(path, prof);
-            live.ClimbMsg = TrackClimbRules.Msg(path, prof, p, live.Climb);
+            live.Climb = TrackClimbRules.WithoutLifts(TrackClimbRules.Of(path, prof), path, prof.Y, help.Lifts);
+            live.ClimbMsg = TrackClimbRules.Msg(path, prof, p, live.Climb, help);
         }
 
         private static string ClimbText(GradePath path, TrackClimb c)

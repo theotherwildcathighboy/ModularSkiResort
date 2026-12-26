@@ -34,22 +34,37 @@ height have no downhill way: the walk runs both ways and the smaller climb count
 
 ## The text
 
-`Msg` gives `UPHILL` or `UPHILL_EVEN`. The second one also names the Even slope check, on cat tracks only. `EvenSlopeHelps` solves the ramp to find out. It
-says no in these cases:
+`Msg` gives `UPHILL_HELP` with one remedy (`GradeMsg.Remedy`), the first that fits. A trail has only the T-bar and the way around.
 
-- The check is already on.
-- Dig only: it fills no valley.
-- The ends differ by less than 2 m or 1 %.
-- The ramp is not feasible, or it needs more than 20 m of cut or fill.
+1. `REMEDY_SMOOTH`: the check is off, and the track solved with it has no hike-out left.
+2. `REMEDY_EVEN`: the same test for Even slope. Three cases never name it:
+   - Dig only.
+   - Ends that differ by less than 2 m or 1 %.
+   - A ramp with more than 20 m of cut or fill.
+3. `REMEDY_FILL`: Dig only, and Smooth rolls with a fill removes the climb.
+4. `REMEDY_TBAR`: a straight T-bar fits along the longest climb and no hike-out is left without that climb.
+   `TBarRules.LineRefusal` has the limits (length, grade up and down, tilt), read from the terrain as it is. Roads and water are not looked at. The player must be able
+   to build it now: `SkiResortHubUISystem.OffersLift` reads the Lifts tab's own switch and the locks.
+5. `REMEDY_DEEP`: Smooth rolls is on and its 20 m bind.
+6. `REMEDY_AROUND`.
+
+The preview tests the checks with the crossed trails and the lots, the readout of a stroke without them. After the build, `Built` drops 5 and 6:
+`UPHILL` alone.
+
+## Lifts that are there
+
+`WithoutLifts` drops a climb when a finished lift goes up it. The top is within 60 m of the upper end of the climb. The base is within 60 m of
+the way from the lowest ground before the climb to its foot. The bar on the ground, the text and the hub row all use what is left.
 
 ## Where it shows
 
 - The trail tool: while a cat track or a trail is drawn, for a pending piece, and as a notice after the build (EngineNotes/TrailStrokeToolSystem.Grade.md).
-- A built trail or track: `TrailSystem.ClimbMetersOf` reads the ground once per shape and terrain epoch. The hub row has it as `climbM`
+- A built trail or track: `TrailSystem.ClimbMetersOf` reads the ground once per shape, terrain epoch and change of a lift. The hub row has it as `climbM`
   (contract 163). It is a line in the tooltip of the trail's row, not a problem.
 
 ## Limits
 
+- A lift counts also when it is closed or has no power.
 - Each piece is judged alone. A valley drawn as two pieces that both start at the top does not warn.
 - The walk starts at skating speed. It does not know that skiers come in fast from a steep trail.
 - Ungroomed snow has the friction of groomed snow here. Deep snow brakes more.
