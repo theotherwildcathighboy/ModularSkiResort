@@ -145,7 +145,8 @@ test('the general bridge knows no mod: no name of ours outside Ski/, no use of a
     for (const { f, text } of general) assert.doesNotMatch(text.replaceAll('SkiTestBridge', ''), /SkiResort|\bSki[A-Z]\w+|ski mod/, f);
     // A member declared only in Ski/ and used outside would compile here and break the bridge of another mod
     const code = (t) => t.replace(/\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
-    const members = (list) => new Set(list.flatMap(({ text }) => [...code(text).matchAll(/^ {8}(?:(?:private|internal|public|static|readonly|const|sealed|unsafe) )+[^\n=;({]*?(\w+)(?:<[^(\n]*>)?\s*(?:\(|=|;|\{|$)/gm)].map((m) => m[1])));
+    // (an override is no own name: the base class of the game declares it)
+    const members = (list) => new Set(list.flatMap(({ text }) => [...code(text).matchAll(/^ {8}(?!.*\boverride\b)(?:(?:private|internal|public|static|readonly|const|sealed|unsafe) )+[^\n=;({]*?(\w+)(?:<[^(\n]*>)?\s*(?:\(|=|;|\{|$)/gm)].map((m) => m[1])));
     const ours = members(general), theirs = [...members(ski)].filter((n) => !ours.has(n) && n.length > 5 && n !== 'readonly');
     assert.ok(theirs.length > 300, `${theirs.length} members of Ski/ found`);
     for (const { f, text } of general) { const words = new Set(code(text).match(/\w+/g)); assert.deepEqual(theirs.filter((n) => words.has(n)), [], f); }

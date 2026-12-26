@@ -1,5 +1,5 @@
-// Replaces the vanilla "high voltage not connected" icon on our lifts with our own "needs a lift line" icon (LiftLineIconRule). It acts on
-// a station whose lift stub has no line, and on a loose lift end (a cut section, a removed station).
+// Replaces the vanilla "high voltage not connected" icon on our lifts with our own "needs a lift line" icon (LiftLineIconRule). It acts on a
+// station without a line and on a loose lift end. It also removes the low-voltage icon of a base station with a supply (StationLvRule.Supply).
 // The vanilla icon comes from ConnectionWarningSystem (UpdateConnectionWarning, ConnectionWarningSystem.cs:2376-2401: owner = the station
 // with target = its stub node, or owner = the loose lift node with no target). That system queues its commands in an IconCommandBuffer.
 // IconCommandSystem runs the playback of every buffer at ModificationEnd (SystemOrder.cs:261, :271). The playback sorts by owner, then
@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ElectricityConfigQuery;
 
         private Entity m_IconPrefab;               // SkiLiftLineNeeded, Entity.Null when not registered
-        private Entity m_HvIcon;                   // ElectricityParameterData.m_HighVoltageNotConnectedPrefab
+        private Entity m_HvIcon, m_LvIcon;         // ElectricityParameterData.m_HighVoltageNotConnectedPrefab, m_LowVoltageNotConnectedPrefab
         private string m_RegisterReport = "not tried";
         private bool m_RegisterFailed;
 
@@ -156,6 +156,9 @@ namespace SkiResortMod.Systems
             m_HvIcon = m_ElectricityConfigQuery.IsEmptyIgnoreFilter
                 ? Entity.Null
                 : m_ElectricityConfigQuery.GetSingleton<ElectricityParameterData>().m_HighVoltageNotConnectedPrefab;
+            m_LvIcon = m_ElectricityConfigQuery.IsEmptyIgnoreFilter
+                ? Entity.Null
+                : m_ElectricityConfigQuery.GetSingleton<ElectricityParameterData>().m_LowVoltageNotConnectedPrefab;
             m_Armed = mode == GameMode.Game && m_IconPrefab != Entity.Null && m_HvIcon != Entity.Null;
             m_FullPass = m_Armed;
             if (mode != GameMode.Game)
@@ -266,6 +269,15 @@ namespace SkiResortMod.Systems
                         m_HvRemovesQueued += m_Nodes.Count + 1;
                         if (!cover)
                             m_HvFoundByPoll += hv;
+                    }
+                    // Vanilla counts only an edge at the stub node as connected, and leaves the road out. StationLvIconSystem's poll waits for sim
+                    // frames, so a paused city would keep the icon.
+                    if (cover && def.HasLvStub && m_LvIcon != Entity.Null &&
+                        StationLvStubProbe.TrySupply(EntityManager, station, out StationSupply supply) && StationLvRule.ClearsVanillaIcon(true, supply))
+                    {
+                        for (int k = 0; k < m_Nodes.Count; k++)
+                            icb.Remove(station, m_LvIcon, m_Nodes[k]);
+                        icb.Remove(station, m_LvIcon);
                     }
                     Apply(icb, station, need, ours, def.Role == StationRole.Base ? "base station" : "top station",
                           $"{stubNodes} stub node(s), {liftEdges} lift edge(s) at them");
