@@ -1,18 +1,9 @@
 // The sound of the lifts: a motor hum at the drive station, wheels that roll in the stations, a short clack when a carrier passes a tower,
-// and for the aerial tram its own hum and the wheels of its two cabins. A lift that stands (closed, night, storm, no power) is silent.
-//   Where     LiftSoundRules.Table is the one table: volume, pitch, reach and voices of each kind. The nearest sources get the voices,
-//             so 20 lifts in view sound like the few that are near. Nothing is heard from farther than about 100 m.
-//   Loops     a fixed pool of voice entities, each { PrefabRef -> our effect prefab, EffectInstance }: the way WeatherAudioSystem and
-//             AudioGroupingSystem play their sounds (Game.Audio, 1.7.0f1). A Burst job writes the place and tells AudioManager's queue
-//             Play or Stop. AudioManager owns the Unity sources and the fades.
-//   Passes    the same job asks each tower near the camera whether a carrier's place crossed it in this frame, and queues a one shot.
-//   Volume    the World group of the game's mixer: the game's own sliders and its fade on pause hold for us.
-// Never saved: the serializer skips every entity with an EffectInstance (Game.Serialization/SerializerSystem.cs:203-211) and a load
-// destroys them (ClearSystem). Without the mod nothing of ours is in the save.
-// Structural changes: the voices, once per load. Per frame none.
-// Never: Editor.
+// and the hum and wheels of the aerial tram. A lift that stands is silent. LiftSoundRules.Table is the one table of volume, pitch and reach.
+// Never saved: the serializer skips every entity with an EffectInstance (Game.Serialization/SerializerSystem.cs:203-211).
+// Structural changes: the voices, once per load. Per frame none. Never: Editor.
 // Mod.cs: UpdateAfter<LiftSoundSystem, ChairPinSystem>(Modification4B), once: a second anchor would run the system twice a frame.
-// Engine notes: EngineNotes/LiftSoundSystem.md
+// Engine notes: EngineNotes/LiftSoundSystem.md (Overview: loops, passes, volume)
 
 using System;
 using System.Collections.Generic;

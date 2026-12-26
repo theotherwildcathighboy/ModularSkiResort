@@ -4980,7 +4980,7 @@ function run(srcDir) {
     eq("T-mountain.1 a rope keeps its ends and its bends, not each tower; one point is no rope", [r.x.length < 6, r.x[0], r.y[0], r.x[r.x.length - 1], MT.ropeOf([1, 2, 1])], [true, 44, 192, 396, null]);
     const up = MT.chairAt(r, 0.02), down = MT.chairAt(r, 1.98), hid = MT.chairAt(r, 0.45);
     eq("T-mountain.2 a chair goes up on one side and down on the other, a way repeats after two turns, behind a ridge it is not seen",
-      [Math.round(Math.hypot(up.x - down.x, up.y - down.y) * 10) / 10, JSON.stringify(MT.chairAt(r, 2.3)) === JSON.stringify(MT.chairAt(r, 0.3)), up.seen, hid.seen], [3.4, true, true, false]);
+      [Math.round(Math.hypot(up.x - down.x, up.y - down.y) * 10) / 10, JSON.stringify(MT.chairAt(r, 2.3)) === JSON.stringify(MT.chairAt(r, 0.3)), up.seen, hid.seen], [4, true, true, false]);
     const sum = (c) => c.reduce((a, b) => a + b, 0), many = MT.chairCounts(Array.from({ length: 30 }, (_, i) => 50 + i * 10), Array(30).fill(false));
     const few = MT.chairCounts([200, 40, 300], [false, false, true]), ten = MT.chairCounts(Array(10).fill(260), Array(10).fill(false));
     eq("T-mountain.3 at most 40 chairs; two on a tram, more on a longer lift, an even number; with too many lifts the shortest ones have none",
@@ -4990,6 +4990,8 @@ function run(srcDir) {
     const box = [1, 1.24, 1.25, 1.5].map((s) => [s, MT.mountainBox(s)]);
     eq("T-mountain.5 the picture covers its box at every text size, as wide as the panel; from 1.25 on it is the low strip",
       box.map(([s, b]) => [b.up >= 0 && MT.MOUNTAIN_H * b.zoom - b.up >= b.h, Math.abs(MT.MOUNTAIN_W * b.zoom - MT.mountainWidth(s)) < 1e-6, b.h === MT.STRIP_H]), [[true, true, false], [true, true, false], [true, true, true], [true, true, true]]);
+    const tops = [0, 20, 48, 80].flatMap((y) => [1, 1.25, 1.5].map((s) => { const b = MT.mountainBox(s, y), at = y * b.zoom - b.up; return at >= Math.min(16, y * b.zoom) - 1e-6 && at < b.h / 2 && MT.MOUNTAIN_H * b.zoom - b.up >= b.h - 1e-6; }));
+    eq("T-mountain.18 the top of the ski area stays in the upper half of the box at every text size, with sky over it", [tops.every((x) => x), MT.skiTop({ lifts: [{ pts: [1, 9000, 1, 2, 2500, 1] }, { pts: [1, 5000, 1] }] }), MT.skiTop({ lifts: [] })], [true, 60, 48]);
     const L = [0, 1, 2, 3, 4, 5].map((s) => MT.mountainLight(s));
     eq("T-mountain.6 the day is clear, the low sun is warm, only the night and the hours beside it are dark and have lamps; an unknown hour is a day",
       [L.map((l) => l.warm > 0), L.map((l) => l.night > 0), L.map((l) => l.lamps), L[5].night > L[4].night, MT.mountainLight(9)],
@@ -4998,13 +5000,26 @@ function run(srcDir) {
     eq("T-mountain.7 the red lamp: no power, a gap, chairs that stop, debris; not a storm and not a lift without a trail",
       [f(st.NoPower), f(st.SectionMissing), f(st.ChairsStopped), f(st.Running, { closed: true, closedWhy: why.Debris }), f(st.Running, { closed: true, closedWhy: why.Storm }), f(st.Running), MT.liftFaulty(null)],
       [true, true, true, true, false, false, false]);
-    eq("T-mountain.8 the picture shows only with snow at the top and something built", [MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 1, 0), MT.mountainOn({ snowReport: { summitDepthCm: 0 } }, 1, 1), MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 0, 0), MT.mountainOn(null, 1, 1)], [true, false, false, false]);
+    eq("T-mountain.8 the picture shows with something built, in summer too", [MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 1, 0), MT.mountainOn({ snowReport: { summitDepthCm: 0 } }, 1, 1), MT.mountainOn({ snowReport: null }, 0, 1), MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 0, 0), MT.mountainOn(null, 1, 1)], [true, true, true, false, false]);
+    const red = MT.ropeLines(MT.ropeOf([1000, 5000, 1, 3000, 5000, 1, 3000, 1000, 1, 3000, 500, 0]));
+    eq("T-mountain.15 the red rope of a fault: a line for each part that is seen, its length and its turn", red.map((l) => [l.x, l.y, Math.round(l.w), Math.round(l.deg)]), [[44, 120, 88, 0], [132, 120, 96, -90]]);
+    const printCs = fs.readFileSync(path.join(__dirname, "../../SkiResortMod/Systems/PrintRules.cs"), "utf8"), num = (re) => Number(re.exec(printCs)[1]);
+    const px = Math.max(num(/MinPx = ([\d.]+)f/), 480 * num(/HubShare = ([\d.]+)f/)) * num(/LiftPx = px \* ([\d.]+)f/), bent = MT.ropeOf([1000, 9000, 1, 4000, 6300, 1, 5000, 5500, 0, 6000, 4400, 0, 9000, 1000, 1]);
+    eq("T-mountain.17 the chairs ride on the painted rope: straight past the same bends as in C# PrintWork.Straighten, hidden stretches kept",
+      [Math.abs(MT.ROPE_TOL - num(/LiftStraightEm = ([\d.]+)f/) * px / 2) < 0.01, bent.seen, bent.x.every((x, i) => Math.abs((x - bent.x[0]) * (bent.y[bent.y.length - 1] - bent.y[0]) - (bent.y[i] - bent.y[0]) * (bent.x[bent.x.length - 1] - bent.x[0])) < 0.01)], [true, [true, true, false, false, true], true]);
+    const SN = BIND.SNOW_NOW, fl = MT.flakesOf(SN.Heavy);
+    eq("T-mountain.16 snow falls only while it snows, 20 to 30 flakes, each from above the picture to below it, the same ones each time",
+      [[SN.None, SN.Light, SN.Steady, SN.Heavy].map((n) => MT.flakesOf(n).length), fl.every((f) => MT.flakeAt(f, 0).y < 0 && MT.flakeAt(f, 0.999).y > MT.MOUNTAIN_H && f.x >= 0 && f.x <= 1 && f.s > 5), JSON.stringify(fl) === JSON.stringify(MT.flakesOf(SN.Heavy))], [[0, 20, 24, 30], true, true]);
     eq("T-mountain.9 a lamp at each station that is seen and at each lodge", MT.lampsOf({ lifts: [{ pts: [5000, 5000, 1, 6000, 4000, 1, 7000, 3000, 0] }], lodges: [1000, 5000] }), [{ x: 220, y: 120 }, { x: 44, y: 120 }]);
     const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "PanoramaSystem.Mountain.cs"), "utf8"), size = /MountainW = (\d+), MountainH = (\d+)/.exec(cs) || [0, 0, 0];
     eq("T-mountain.10 C# paints the picture at twice the size of the box", [Number(size[1]), Number(size[2])], [2 * MT.MOUNTAIN_W, 2 * MT.MOUNTAIN_H]);
 
     const mtCss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\r\n/g, "\n"), tsx = fs.readFileSync(path.join(srcDir, "hub", "Mountain.tsx"), "utf8");
-    eq("T-mountain.14 the words lie over the picture and its dark edge", [/\n\.mtOver \{\n  position: relative;/.test(mtCss), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver")], [true, true]);
+    const mtRule = (n) => (new RegExp("\\n\\." + n + " \\{\\n([^}]*)\\}").exec(mtCss) || ["", ""])[1], edgeTool = fs.readFileSync(path.join(__dirname, "make-mountain-images.js"), "utf8");
+    const rem = (r, k) => Number((new RegExp("\\n?  " + k + ": (\\d+)rem;").exec(r) || [0, NaN])[1]);
+    eq("T-mountain.14 the words lie over the picture and a dark edge that is longer than the picture is tall, soft only above the first line; no height in %",
+      [/position: relative;/.test(mtRule("mtOver")), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver"), rem(mtRule("mtEdge"), "height") >= MT.MOUNTAIN_H, /overflow: hidden;/.test(mtRule("mountain")),
+        edgeTool.includes(`t * ${rem(mtRule("mtEdge"), "height")} / ${rem(mtRule("mtWords"), "padding-top")})`), [...mtCss.matchAll(/\n\.mt\w+ \{\n([^}]*)\}/g)].filter((m) => /\n  (min-|max-)?height: [\d.]+%/.test("\n" + m[1])).length], [true, true, true, true, true, 0]);
     // The chairs in motion
     {
       const line = MT.ropeOf([0, 10000, 1, 10000, 10000, 1]), els = [0, 1].map(() => ({ style: {} })), xOf = (e) => Number(/translate3d\(([-\d.]+)rem/.exec(e.style.transform)[1]), clocks = new Map();

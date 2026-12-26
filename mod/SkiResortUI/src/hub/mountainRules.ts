@@ -14,8 +14,8 @@ export const BOX_H = 220;
 const BOX_AT = 0.8;
 /** From this text scale on the box is a strip that shows the middle of the picture, or the page below it would have no room. */
 export const STRIP_SCALE = 1.25, STRIP_H = 150;
-/** The part of the hidden height that is above the strip: it shows the summits, the words lie on its lower half. */
-const STRIP_AT = 0.2;
+/** Free sky over the ski area in every box, and where its top is without a lift (PrintRules.MountainSky). */
+const TOP_AIR = 16, TOP_Y = 0.2 * 240;
 const UNITS = 10000;
 
 /** The panel's width at a text scale (hub.module.scss .panel), in rem. */
@@ -23,16 +23,24 @@ export function mountainWidth(scale: number): number {
   return MOUNTAIN_W * (1 / 3 + scale / 1.5) + 300 * (scale - 1);
 }
 
-/** The box: its height, the zoom of the picture in it and how far the picture is moved up. */
-export function mountainBox(scale: number): { h: number; zoom: number; up: number } {
-  const zoom = mountainWidth(scale) / MOUNTAIN_W, full = MOUNTAIN_H * zoom;
-  const h = scale < STRIP_SCALE ? BOX_H * zoom : STRIP_H;
-  return { h, zoom, up: (full - h) * (scale < STRIP_SCALE ? BOX_AT : STRIP_AT) };
+/** The top of the ski area in the picture: its highest rope point. */
+export function skiTop(m: MountainState): number {
+  let y = MOUNTAIN_H;
+  for (const l of m.lifts) for (let i = 1; i < l.pts.length; i += 3) y = Math.min(y, l.pts[i] / UNITS * MOUNTAIN_H);
+  return y < MOUNTAIN_H ? Math.max(0, y) : TOP_Y;
 }
 
-/** The Overview shows the mountain while there is snow at its top and something on it. The painter knows only a white mountain. */
+/** The box: its height, the zoom of the picture in it and how far the picture is moved up. The top of the ski area stays in the box with some
+ *  sky over it; a low strip loses the rest of the sky and the foreground. */
+export function mountainBox(scale: number, top = TOP_Y): { h: number; zoom: number; up: number } {
+  const zoom = mountainWidth(scale) / MOUNTAIN_W, full = MOUNTAIN_H * zoom;
+  const h = scale < STRIP_SCALE ? BOX_H * zoom : STRIP_H;
+  return { h, zoom, up: Math.max(0, Math.min((full - h) * (scale < STRIP_SCALE ? BOX_AT : 1), top * zoom - TOP_AIR)) };
+}
+
+/** The Overview shows the mountain while something stands on it, in winter and in summer. */
 export function mountainOn(l: ResortLive | null, runs: number, lifts: number): boolean {
-  return !!l && !!l.snowReport && l.snowReport.summitDepthCm > 0 && (runs > 0 || lifts > 0);
+  return !!l && (runs > 0 || lifts > 0);
 }
 
 // ---- the rope -------------------------------------------------------------------------------------------------------------------------
@@ -48,7 +56,11 @@ export interface Rope {
   sideY: number;
 }
 
-/** The points the rope needs so that it is nowhere further than `tol` from the painted one: a tower more or less does not cost a point. */
+/** The painter draws a rope straight past bends of less than this (rem): C# PrintRules.LiftStraightEm times the lift's type size, at half size.
+ *  The rope here is the painted one, or the chairs would ride beside it. */
+export const ROPE_TOL = 2.2 * 13 * 1.08 / 2;
+
+/** Marks the points a line through `from` and `to` needs so that no point is further than `tol` from it. */
 function thin(x: readonly number[], y: readonly number[], from: number, to: number, tol: number, keep: boolean[]): void {
   let worst = -1, far = tol;
   const dx = x[to] - x[from], dy = y[to] - y[from], len = Math.hypot(dx, dy);
@@ -72,9 +84,21 @@ export function ropeOf(pts: readonly number[]): Rope | null {
     y.push(pts[3 * i + 1] / UNITS * MOUNTAIN_H);
     seen.push(pts[3 * i + 2] === 1);
   }
-  const keep = x.map((_, i) => i === 0 || i === n - 1 || seen[i] !== seen[i - 1] || seen[i] !== seen[i + 1]);
-  let last = 0;
-  for (let i = 1; i < n; i++) if (keep[i]) { thin(x, y, last, i, 0.5, keep); last = i; }
+  const keep = x.map((_, i) => i === 0 || i === n - 1);
+  thin(x, y, 0, n - 1, ROPE_TOL, keep);
+  // where the rope goes behind a ridge stays a point of it, moved onto the straight line
+  for (let a = 0, b = 1; b < n; b++) {
+    if (!keep[b]) continue;
+    const dx = x[b] - x[a], dy = y[b] - y[a], len2 = Math.max(dx * dx + dy * dy, 1e-4);
+    for (let i = a + 1, u = 0; i < b; i++) {
+      if (seen[i] === seen[i - 1] && seen[i] === seen[i + 1]) continue;
+      u = Math.min(1, Math.max(u, ((x[i] - x[a]) * dx + (y[i] - y[a]) * dy) / len2));
+      x[i] = x[a] + dx * u;
+      y[i] = y[a] + dy * u;
+      keep[i] = true;
+    }
+    a = b;
+  }
   const rope: Rope = { x: [], y: [], seen: [], at: [], sideX: 0, sideY: 0 };
   for (let i = 0; i < n; i++) {
     if (!keep[i]) continue;
@@ -95,7 +119,7 @@ export function ropeLength(r: Rope): number {
 }
 
 /** How far a chair stands beside the rope. */
-const SIDE = 1.7;
+const SIDE = 2;
 
 /** Where a chair is: `turn` counts whole ways, 0..1 up on one side, 1..2 down on the other. A tram cabin (`side` given) keeps its side. */
 export function chairAt(r: Rope, turn: number, side = 0): { x: number; y: number; seen: boolean } {
@@ -171,6 +195,38 @@ export function liftFaulty(l: LiftRow | null, why: LiftWhy): boolean {
 export function mountainStorm(l: ResortLive | null, whys: readonly LiftWhy[]): boolean {
   return (!!l && !!l.snowReport && l.snowReport.summitSnowNow === SNOW_NOW.Heavy) || whys.some((w) => !!w && w.closedWhy === LIFT_CLOSED_WHY.Storm);
 }
+
+/** The painted parts of a rope as lines to lay over it: start, length (rem) and turn (degrees) of each part that is seen. */
+export function ropeLines(r: Rope): { x: number; y: number; w: number; deg: number }[] {
+  const out: { x: number; y: number; w: number; deg: number }[] = [];
+  for (let i = 0; i + 1 < r.x.length; i++) {
+    if (!r.seen[i] || !r.seen[i + 1]) continue;
+    out.push({ x: r.x[i], y: r.y[i], w: r.at[i + 1] - r.at[i], deg: Math.atan2(r.y[i + 1] - r.y[i], r.x[i + 1] - r.x[i]) * 180 / Math.PI });
+  }
+  return out;
+}
+
+// ---- falling snow ---------------------------------------------------------------------------------------------------------------------
+
+/** One flake: where it starts across the picture (0 to 1), how far it is on its way down now, its way's seconds, its drift and size (rem). */
+export interface Flake { x: number; at: number; s: number; drift: number; size: number }
+
+/** The flakes over the picture while it snows at the top: more and faster in heavy snow, none without. The same ones each time. */
+export function flakesOf(snowNow: number): Flake[] {
+  const n = snowNow === SNOW_NOW.Heavy ? 30 : snowNow === SNOW_NOW.Steady ? 24 : snowNow === SNOW_NOW.Light ? 20 : 0;
+  const part = (i: number, k: number): number => (Math.sin((i + 1) * k) * 43758.5453 % 1 + 1) % 1;
+  return Array.from({ length: n }, (_, i) => ({
+    x: (i + part(i, 12.9898)) / n, at: part(i, 78.233), s: (n === 30 ? 9 : 13) * (0.8 + 0.5 * part(i, 37.719)), drift: 6 + 16 * part(i, 93.989), size: 1.3 + 1.1 * part(i, 54.123),
+  }));
+}
+
+/** Where a flake is after `turn` whole ways (its own `at` included). It fades in above the picture's top and is gone below its foot. */
+export function flakeAt(f: Flake, turn: number): { x: number; y: number } {
+  const u = ((turn % 1) + 1) % 1;
+  return { x: f.x * (MOUNTAIN_W + 20) - 10 - f.drift * u, y: -6 + (MOUNTAIN_H + 12) * u };
+}
+
+// ---- the light ------------------------------------------------------------------------------------------------------------------------
 
 /** The light over the picture by the game's hour of the day (cs2/bindings LightingState: Dawn, Sunrise, Day, Sunset, Dusk, Night), 0 to 1. */
 export function mountainLight(state: number): { warm: number; night: number; lamps: boolean } {

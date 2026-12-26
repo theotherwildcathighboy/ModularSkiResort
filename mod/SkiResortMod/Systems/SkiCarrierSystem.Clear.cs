@@ -129,6 +129,7 @@ namespace SkiResortMod.Systems
             foreach (SkierClearSystem.SpineClear c in changed)
                 if (m_SpineById.TryGetValue(c.Id, out Spine sp))
                     sp.Clear = c.Table;
+            RestsMoved(ids);
             PackClear();
             for (int i = 0; i < m_States.Length; i++)
             {

@@ -1,8 +1,8 @@
 // PanoramaSystem.Mountain - the painted mountain at the top of the hub's Overview: the whole ski area in a wide picture without names.
 // It uses the painter of the trail map (PanoramaSystem.Paint) in a lane of its own: two textures (the two ski areas looked at last), the lowest
 // share of the picture free for the hub's words, one painter at a time (a poster and the trail map go first).
-// Painted when the trails, the lifts or the art style changed, or when the hub opens and the picture is old. Never for the hour, the weather or a
-// lift that stops: the hub draws those over the picture. A failure turns only this picture off, and the trail map goes on.
+// Painted when the trails, the lifts, the art style or the snow line's step (MountainGround) changed, or when the hub opens and the picture is old.
+// Never for the hour, the weather or a lift that stops: the hub draws those over the picture. A failure turns only this picture off, and the trail map goes on.
 // Engine notes: EngineNotes/PanoramaSystem.Mountain.md
 
 using System;
@@ -73,6 +73,8 @@ namespace SkiResortMod.Systems
         private bool m_MHas, m_MOpen, m_MOff, m_MAtOnce;
         private long m_MHash, m_MWorkHash, m_MEmpty;
         private int m_MStyle, m_MFrame, m_MRow;
+        private MountainGround m_MGround;
+        private SkiSnowInjectionSystem m_MSnow;
         private double m_MUploadMs;
 
         // ---- the hub's side ------------------------------------------------------------------------------------------------------------
@@ -104,7 +106,7 @@ namespace SkiResortMod.Systems
         internal void ContinueMountain() => m_To = m_MNext;
 
         /// <summary>Ends a request. <paramref name="opened"/>: the hub opened, so an old picture is painted again.</summary>
-        internal void CommitMountain(float2 boxMin, float boxSize, int style, bool opened)
+        internal void CommitMountain(float2 boxMin, float boxSize, int style, in MountainGround ground, bool opened)
         {
             m_To = m_Next;
             m_MOpen = true;
@@ -113,7 +115,10 @@ namespace SkiResortMod.Systems
             m_MNext.BoxMin = boxMin;
             m_MNext.BoxSize = boxSize;
             m_MNext.Hash = HashOf(m_MNext);
-            long hash = unchecked(m_MNext.Hash * 31L + style) | 1L;   // never 0, which means none
+            long lies = ground.Step == 0 ? 0L : unchecked((ground.Step * 31L + ground.Leaf) * 31L + (ground.Step < MountainGroundRules.Steps ? (long)math.round(ground.LineM) : 0L));
+            for (int i = 0; ground.Step > 0 && i < m_MNext.Trails.Count; i++)
+                lies = unchecked(lies * 31L + m_MNext.Trails[i].Snow);
+            long hash = unchecked((m_MNext.Hash * 31L + style) * 31L + lies) | 1L;   // never 0, which means none
             bool other = !m_MHas || m_MNow.Area != m_MNext.Area;
             MountainPicture had = PictureOf(m_MNext.Area);
             if (opened && had != null && UnityEngine.Time.realtimeSinceStartup - had.PaintedAtS > MountainOldS)
@@ -126,10 +131,37 @@ namespace SkiResortMod.Systems
             m_MNow.CopyFrom(m_MNext);
             m_MHash = hash;
             m_MStyle = style;
+            m_MGround = ground;
             m_MHas = true;
             m_MAtOnce |= other || opened;
             m_MFrame = UnityEngine.Time.frameCount + DebounceFrames;
             MountainRevision++;
+        }
+
+        /// <summary>The last trail of the request holds snow, also where the ground beside it is bare.</summary>
+        internal void MountainTrailSnow()
+        {
+            int last = m_MNext.Trails.Count - 1;
+            PanoTrail t = m_MNext.Trails[last];
+            t.Snow = 1;
+            m_MNext.Trails[last] = t;
+        }
+
+        /// <summary>One row of the ground's samples over the area's box: the height (m) and 1 where snow lies. False = the game has no snow map or no
+        /// heightmap to read now.</summary>
+        internal bool ProbeMountain(float2 boxMin, float boxSize, int row, List<float2> into)
+        {
+            Game.Simulation.TerrainHeightData hd = m_Terrain.GetHeightData();
+            m_MSnow = m_MSnow ?? World.GetExistingSystemManaged<SkiSnowInjectionSystem>();
+            if (!hd.isCreated || m_MSnow == null)
+                return false;
+            for (int i = 0; i < MountainGroundRules.Grid; i++)
+            {
+                float2 p = boxMin + boxSize * (new float2(i, row) + 0.5f) / MountainGroundRules.Grid;
+                if (m_MSnow.TrySampleDepthM(p, out float depth))
+                    into.Add(new float2(Game.Simulation.TerrainUtils.SampleHeight(ref hd, new float3(p.x, 0f, p.y)), depth >= MountainGroundRules.SnowyM ? 1f : 0f));
+            }
+            return into.Count > 0;
         }
 
         /// <summary>The area has nothing to paint (a lift without its top, trails without a shape): the plain header, until a request has more.</summary>
@@ -280,6 +312,8 @@ namespace SkiResortMod.Systems
             x.Labels = false;
             x.Views = m_MViews;
             x.Bottom = PrintRules.MountainBottom;
+            x.Sky = PrintRules.MountainSky;
+            x.Lies = m_MGround;
             x.Own = PrintRules.MountainStyle(MountainH);
             x.Flip = true;
             m_MWork = x;

@@ -298,6 +298,9 @@ namespace SkiResortMod.Systems
             public float Share = PrintRules.PosterShare;
             /// <summary>The share of the height the content ends at (PanoramaState.Bottom), 0 = the usual one.</summary>
             public float Bottom;
+            /// <summary>The sky above the content (PanoramaState.Sky) and what lies on the ground (the Overview's mountain only).</summary>
+            public float Sky;
+            public MountainGround Lies;
             /// <summary>Own line widths, null: PrintRules.StyleOf the Share.</summary>
             public PrintStyle? Own;
             public int TypeH;
@@ -515,6 +518,10 @@ namespace SkiResortMod.Systems
                     {
                         PanoramaState st = x.State[0];
                         st.Bottom = x.Bottom;
+                        st.Sky = x.Sky;
+                        st.Bare = x.Lies.Step >= MountainGroundRules.Steps ? 1f : 0f;
+                        st.SnowLineM = x.Lies.Step > 0 && x.Lies.Step < MountainGroundRules.Steps ? x.Lies.LineM : 0f;
+                        st.Fall = x.Lies.Leaf;
                         x.State[0] = st;
                     }
                     x.FrontAt = 1;
@@ -863,6 +870,7 @@ namespace SkiResortMod.Systems
                 {
                     Name = i.TrailNames[t], Number = i.Numbers[t] >= 1 ? i.Numbers[t].ToString(System.Globalization.CultureInfo.InvariantCulture) : "",
                     Shape = (int)i.Marks[t].x, Color = i.Marks[t].yzw, Ink = i.Trails[t].Ink, Loop = i.Trails[t].Loop != 0, Pale = x.L.Trails.L[t].Pale != 0,
+                    Dry = x.State[0].Bare > 0f && x.L.Trails.L[t].Snow == 0,
                 });
             for (int l = 0; l < i.Lifts.Count; l++)
                 p.Lifts.Add(new PrintScene.Lift { Name = i.LiftNames[l], Base = i.Lifts[l].Base, Top = i.Lifts[l].Top, Shows = x.L.Lifts.L[l].Shows });

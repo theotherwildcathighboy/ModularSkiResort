@@ -176,7 +176,7 @@ namespace PanoramaBatch
                 w.InTrees.Add(new PanoTree { X = t.X, Z = t.Z, Y = t.Y, CrownW = t.CrownW, HeightM = t.HeightM, State = t.State, Broadleaf = t.Broadleaf ? 1 : 0 });
             foreach (TrailIn tr in s.Trails)
             {
-                w.Trails.Add(new PanoTrail { First = w.Pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM, Ink = tr.Ink, Pale = tr.Pale ? 1 : 0 });
+                w.Trails.Add(new PanoTrail { First = w.Pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM, Ink = tr.Ink, Pale = tr.Pale ? 1 : 0, Snow = SnowTrails && w.Trails.Count % 2 == 0 ? 1 : 0 });
                 foreach (float2 q in tr.Pts)
                     w.Pts.Add(q);
             }
@@ -233,6 +233,10 @@ namespace PanoramaBatch
 
         /// <summary>The next Run keeps the foot of the picture free (PanoramaState.Bottom).</summary>
         public static float Bottom;
+        /// <summary>Every other trail of the next Work holds snow where the ground is bare.</summary>
+        public static bool SnowTrails;
+        /// <summary>The next Run's sky share and its ground without snow (PanoramaState.Sky, Bare, Fall).</summary>
+        public static float Sky, Bare, Fall;
 
         /// <summary>Runs the port's job chain in order (one thread) for <paramref name="az"/> at w x h; LastMs gets the stage times.</summary>
         public static PanoramaState Run(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
@@ -247,7 +251,7 @@ namespace PanoramaBatch
                 ms.Add(now - last);
                 last = now;
             }
-            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, Part = Part ? 1 : 0, Print = Print ? 1 : 0, Bottom = Bottom, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
+            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, Part = Part ? 1 : 0, Print = Print ? 1 : 0, Bottom = Bottom, Sky = Sky, Bare = Bare, Fall = Fall, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
             if (float.IsNaN(az))
             {
                 st.AzDeg = 0f;   // T352f step 1: NaN = the game's pick (PanoramaWork.ScanAzimuth in the frame step)

@@ -162,13 +162,18 @@ export function areaFault(area: ResortRow, problems: readonly ProblemRow[], lift
     && !(FIRST_STEP_CODES.indexOf(b.row.code) >= 0 && stepsMissing(area, lifts))) ?? null;
 }
 
+/** The month's guests and money are known: they come from the save, also before a city loaded paused has run (open trails and snow do not). */
+export function monthKnown(l: ResortLive | null | undefined): l is ResortLive {
+  return !!l && (l.runsOpen >= 0 || l.guestsThisMonth >= 0);
+}
+
 /** The guests and the net of the month over all ski areas. A sum with a term that is not known yet is not known (-1, null). */
 export function areasTotal(signs: readonly ResortRow[], live: readonly ResortLive[]): { guests: number; net: number | null } {
   let guests = 0, net: number | null = 0;
   for (const r of signs) {
     const l = liveOf(live, r.sign);
     guests = guests < 0 || !l || !(l.guestsThisMonth >= 0) ? -1 : guests + l.guestsThisMonth;
-    net = net === null || !l || !(l.runsOpen >= 0) ? null : net + l.netMonth;
+    net = net === null || !monthKnown(l) ? null : net + l.netMonth;
   }
   return { guests, net };
 }

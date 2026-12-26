@@ -17,6 +17,7 @@ namespace SkiResortMod.Systems
             public int Shape, Ink;        // PosterRules.MarkShape, PanoramaPasses.TrailInkOf
             public float3 Color;
             public bool Loop, Pale;       // Pale = a trail of another area
+            public bool Dry;              // no snow on it: a thin pale line
         }
 
         public struct Lift
@@ -102,6 +103,7 @@ namespace SkiResortMod.Systems
                 Marks.Add(t.Color.z);
                 Marks.Add(t.Ink);
                 Marks.Add(t.Loop ? 1f : 0f);
+                Marks.Add(t.Dry ? 1f : 0f);
             }
             LiftSlot = Strings.Count;
             foreach (Lift l in Lifts)
