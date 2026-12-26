@@ -51,8 +51,6 @@ namespace SkiResortMod.Systems
             public const int MapBackstopTicks = 256;
             /// <summary>Ticks with scans timed for the `Guests [cost]` line (after the load, then after each midday re-arm).</summary>
             public const int CostTicks = 256;
-            /// <summary>Lodge-note threshold: the lodge break-even in paying locals a month.</summary>
-            public const int LocalTicketsNotePerMonth = 300;
             /// <summary>Undrained arrivals kept at most (the ticket system drains every 16 frames. More means it
             /// is not running). Above it the pending list is dropped with one WARN per load.</summary>
             public const int PendingCap = 4096;
@@ -144,7 +142,6 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_FirstTourist = new HashSet<Entity>();
         private readonly HashSet<Entity> m_FirstLocal = new HashSet<Entity>();
         private readonly HashSet<Entity> m_FirstTouristLeisure = new HashSet<Entity>();   // first tourist-on-leisure line per sign
-        private readonly HashSet<Entity> m_O1Noted = new HashSet<Entity>();
         private readonly HashSet<Entity> m_ListedScratch = new HashSet<Entity>();
         private readonly List<Entity> m_TopScratch = new List<Entity>(8), m_TopSignScratch = new List<Entity>(8);
         private HashSet<Entity> m_Targets = new HashSet<Entity>();       // the map's keys (this rebuild / the previous one)
@@ -612,7 +609,6 @@ namespace SkiResortMod.Systems
             m_FirstTourist.Clear();
             m_FirstLocal.Clear();
             m_FirstTouristLeisure.Clear();
-            m_O1Noted.Clear();
             m_Ledger.Reset();
 
             // Labels only: every mod assembly is loaded by now.
@@ -908,15 +904,6 @@ namespace SkiResortMod.Systems
             if (!last)
                 return;
             m_VanillaOnSitePeak = m_VanillaOnSiteLast;   // the peak restarts with the new month
-            // Lodge note signal: at most once per ski area per load. No behavior change.
-            foreach (var pair in m_LocalsPaidThis)
-            {
-                if (pair.Value <= Tuning.LocalTicketsNotePerMonth || m_O1Noted.Contains(pair.Key))
-                    continue;
-                m_O1Noted.Add(pair.Key);
-                Mod.Log.Info($"Guests [month] ski area {SkiLog.Ent(pair.Key)}: {pair.Value} local guest(s) paid tickets this month — " +
-                             $"above LocalTicketsNotePerMonth={Tuning.LocalTicketsNotePerMonth} (the lodge break-even); see econ-round O1");
-            }
         }
 
         private static string MonthBody(SkiResortLedger.Month m)

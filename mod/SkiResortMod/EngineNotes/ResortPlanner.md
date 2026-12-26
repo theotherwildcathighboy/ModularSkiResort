@@ -43,7 +43,6 @@ The knobs:
   The options have no stronger lever for Dense. The line spacing is a planner constant.
 - Memory: the live set of one scan at 9 km2 is 28 MB (Normal) to 72 MB (Dense), under the bound of 80 MB (`RF_SCAN_LIVE=1`).
 - Kinds is read by the realizer only. A change uses the cached plan and runs the realizer again.
-- Lifts, Mix, Shuffle and Way home have no effect. The tool logs one line and keeps the plan. The hub hides the four knobs since round R2-b.
 - The lift toggles work as before. `QuickRunsPlanRules.MaxLifts` is 15.
 
 Build order: cat tracks, then pistes, then lifts. Every run is built as a spine trail through TrailSystem (QuickRunsToolSystem.Trails.cs).
@@ -112,7 +111,6 @@ Details: `QuickRunsToolSystem.md` (Resort Planner hub side), `QuickRunsControls.
 Files: `SkiResortHubUISystem.QuickRuns.cs`, `QuickRunsToolSystem.Draw.cs`, `ResortPlanLabelSystem.cs`, `QuickRunsTooltipSystem.cs`,
 `QuickRunsHotkeySystem.cs` (a comment), `LocaleEN.cs`, `bindings.ts`, `QuickRunsControls.tsx`, `hubText.ts`, the harness scenarios.
 Details: `QuickRunsControls.tsx.md`, `SkiResortHubUISystem.md` (contract 42), `QuickRunsToolSystem.md` (Overlay, Tooltip).
-- Hidden knobs: Lifts, Mix, Shuffle, Way home. The planner has no key for any knob, so no hotkey went.
 - The counts are pistes only and the cat tracks have their own. `QuickTotals` counts a cat track as green, so the hub and the tooltip count again (`QuickRunsShown`).
 - Labels: "Trails from P2: Intermediate" for a lift group and "Other trails" for the last group. Since r41 a lift label says "reaches 1 trail" or "reaches 3 trails" and draws over the plan lines. "Cat track" marks the longest tracks. They are at least 150 m long. There are at most 24.
   A plan holds at most 15 lifts, 16 groups and 24 track labels. The cap of 64 labels is not reached. If it is, one WARN line says so.

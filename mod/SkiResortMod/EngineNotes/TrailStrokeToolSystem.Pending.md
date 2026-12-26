@@ -21,7 +21,8 @@ A new stroke never drops the pending trail. When a stroke end meets an end of a 
 - **Join.** The overlap is cut away. A cubic curve along both directions bridges the gap. The width eases from one stroke to the next over
   half the wider width on each side (10 to 40 m). The points outside that stretch stay as they were. The joint gets a control node.
 - **Press on an end.** A plain press on an end node of a pending piece starts a stroke there (it joins the piece), not a node drag.
-  Shift+click still joins two pieces there. The wall handles still set the width. After Create the end node drags as on any trail.
+  Shift+click still joins two pieces there. The wall handles still set the width. An end of a built trail
+  works the same way: a plain press draws on from it, and Alt + drag moves it (`TrailEditRules.EndDrawsOn`).
 - **Snaps.** A stroke end also snaps onto a built trail or a pending piece's spine where the corridors touch (a branch). The snap holds
   only ahead of or beside the end (`TrailEditRules.Ahead`): a stroke that crossed a trail is not pulled back over it. The stroke's last
   stretch bends onto the snap (`TrailEditRules.SnapRaw`, three times the gap).

@@ -108,9 +108,8 @@ namespace AutoGenBatch
             float2[] a = { new float2(0, 0), new float2(100, 0), new float2(100, 50), new float2(0, 60) };
             float2[] rot = { a[2], a[3], a[0], a[1] };
             float2[] rev = { a[3], a[2], a[1], a[0] };
-            uint s = PlanGeometry.SeedOf(a, 0);
-            Check(s == PlanGeometry.SeedOf(rot, 0) && s == PlanGeometry.SeedOf(rev, 0), "seed", "start vertex or direction changes the seed");
-            Check(s != PlanGeometry.SeedOf(a, 1), "seed", "shuffle does not change the seed");
+            uint s = PlanGeometry.SeedOf(a);
+            Check(s == PlanGeometry.SeedOf(rot) && s == PlanGeometry.SeedOf(rev), "seed", "start vertex or direction changes the seed");
             Check((s & 1u) == 1u, "seed", "seed is even (Random needs nonzero)");
         }
 

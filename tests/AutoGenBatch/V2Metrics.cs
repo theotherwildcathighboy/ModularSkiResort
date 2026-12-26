@@ -738,7 +738,7 @@ namespace AutoGenBatch
 
         /// <summary>H-2 (DECISIONS 451 b): the verdict is the host's easiest band. Home Green .. DoubleBlack only when the host's easiest
         /// downhill path of runs to a way out (re-rated, served-rule starts, links within 25 m) has exactly that hardest band.
-        /// Download only when the host finds no downhill path at all. Wanted (the knob) never changes the verdict.</summary>
+        /// Download only when the host finds no downhill path at all.</summary>
         public static Gate H2Honesty(AutoPlanResult r, ResortPlan p, Func<AutoRun, SlopeBand> rate)
         {
             if (p.Lifts.Length == 0)
@@ -754,7 +754,7 @@ namespace AutoGenBatch
                 int host = HostHomeBand(r, p, i, band);
                 bool ok = l.Home == HomeVerdict.Download ? host == 99 : host == (int)l.Home;   // HomeVerdict Green..DoubleBlack = 1..4 = SlopeBand
                 if (!ok && bad++ == 0)
-                    first = $" (first: lift {l.Id} says {l.Home}, host easiest path band {(host == 99 ? "none" : ((SlopeBand)host).ToString())}, wanted {l.Wanted})";
+                    first = $" (first: lift {l.Id} says {l.Home}, host easiest path band {(host == 99 ? "none" : ((SlopeBand)host).ToString())})";
             }
             return G("H-2", bad == 0, bad, $"{bad} of {p.Lifts.Length} verdicts the host cannot reproduce{first}");
         }
@@ -1422,25 +1422,24 @@ namespace AutoGenBatch
             var r = new AutoPlanResult();
             r.Runs.Add(HRun(new float2(690, 0), new float2(20, 0), SlopeBand.Green, 1300f, 1000f));
             var basePad = HPad(5000f, 0.05f, 30f, float2.zero, true);
-            ResortPlan Make(HomeVerdict home, HomeLevel wanted) => new ResortPlan
+            ResortPlan Make(HomeVerdict home) => new ResortPlan
             {
                 Pads = new[] { basePad }, Lifts = new[] { HLift(1, float2.zero, new float2(700, 0), 300f, 0.5f, 0, 0, -1, home) }, RunLift = new[] { 0 }, RunPod = new[] { 0 },
             };
-            ResortPlan green = Make(HomeVerdict.Green, HomeLevel.Auto);
-            green.Lifts[0].Wanted = HomeLevel.Auto;
+            ResortPlan green = Make(HomeVerdict.Green);
             Gate_(V2Metrics.H2Honesty(r, green, null), true, "H-2 Green with a green path");
             Gate_(V2Metrics.H2Honesty(r, green, run => SlopeBand.Blue), false, "H-2 Green but the re-rate says blue");
-            ResortPlan blue = Make(HomeVerdict.Blue, HomeLevel.Auto);
+            ResortPlan blue = Make(HomeVerdict.Blue);
             Gate_(V2Metrics.H2Honesty(r, blue, run => SlopeBand.Blue), true, "H-2 Blue with a blue path");
-            ResortPlan dl = Make(HomeVerdict.Download, HomeLevel.Auto);
+            ResortPlan dl = Make(HomeVerdict.Download);
             Gate_(V2Metrics.H2Honesty(r, dl, null), false, "H-2 Download although a green path exists");
             Gate_(V2Metrics.H2Honesty(r, dl, run => SlopeBand.Black), false, "H-2 Download although a black path exists (DECISIONS 451 b)");
-            Gate_(V2Metrics.H2Honesty(r, Make(HomeVerdict.Black, HomeLevel.Auto), run => SlopeBand.Black), true, "H-2 Black with only a black path");
-            Gate_(V2Metrics.H2Honesty(r, Make(HomeVerdict.Black, HomeLevel.Auto), null), false, "H-2 Black although a green path exists");
-            Gate_(V2Metrics.H2Honesty(r, Make(HomeVerdict.DoubleBlack, HomeLevel.Auto), run => SlopeBand.DoubleBlack), true, "H-2 Double Black with only a double black path");
+            Gate_(V2Metrics.H2Honesty(r, Make(HomeVerdict.Black), run => SlopeBand.Black), true, "H-2 Black with only a black path");
+            Gate_(V2Metrics.H2Honesty(r, Make(HomeVerdict.Black), null), false, "H-2 Black although a green path exists");
+            Gate_(V2Metrics.H2Honesty(r, Make(HomeVerdict.DoubleBlack), run => SlopeBand.DoubleBlack), true, "H-2 Double Black with only a double black path");
             var high = new AutoPlanResult();
             high.Runs.Add(HRun(new float2(690, 0), new float2(20, 0), SlopeBand.Green, 1330f, 1000f));   // top 30 m over the lift top: not served
-            Gate_(V2Metrics.H2Honesty(high, Make(HomeVerdict.Download, HomeLevel.Auto), null), true, "H-2 a run top over the top margin is no start (served rule)");
+            Gate_(V2Metrics.H2Honesty(high, Make(HomeVerdict.Download), null), true, "H-2 a run top over the top margin is no start (served rule)");
             var side = new AutoPlanResult();
             side.Runs.Add(HRun(new float2(560, 140), new float2(20, 10), SlopeBand.Green, 1290f, 1000f));   // top 190 m from the lift top, 140 m off the chord
             Gate_(V2Metrics.H2Honesty(side, green, null), true, "H-2 a run inside the served corridor starts the way home (AR-3b)");
@@ -1457,18 +1456,17 @@ namespace AutoGenBatch
             bench.Pads[0].AccessM = 50f;
             bench.Lifts[0].Home = HomeVerdict.Green;
             Gate_(V2Metrics.H2Honesty(toBench, bench, null), true, "H-2 a base pad with a road at it is a way out (Green)");
-            dl.Lifts[0].Wanted = HomeLevel.Blue;
-            Gate_(V2Metrics.H2Honesty(r, dl, run => SlopeBand.Blue), false, "H-2 Download although a blue path exists at wanted blue");
+            Gate_(V2Metrics.H2Honesty(r, dl, run => SlopeBand.Blue), false, "H-2 Download although a blue path exists");
             var far = new AutoPlanResult();
             far.Runs.Add(HRun(new float2(690, 0), new float2(300, 0), SlopeBand.Green, 1300f, 1000f));   // ends 300 m from the bottom: no path home
             Gate_(V2Metrics.H2Honesty(far, green, null), false, "H-2 Green without a path to the base pad");
-            Gate_(V2Metrics.H2Honesty(far, Make(HomeVerdict.Download, HomeLevel.Auto), null), true, "H-2 Download with no path");
+            Gate_(V2Metrics.H2Honesty(far, Make(HomeVerdict.Download), null), true, "H-2 Download with no path");
             // a chain: run A ends inside run B's outline, run B reaches the pad
             var chain = new AutoPlanResult();
             chain.Runs.Add(HRun(new float2(690, 0), new float2(400, 0), SlopeBand.Green, 1300f, 1150f));
             chain.Runs.Add(HRun(new float2(420, 0), new float2(20, 0), SlopeBand.Blue, 1160f, 1000f));
-            Gate_(V2Metrics.H2Honesty(chain, Make(HomeVerdict.Blue, HomeLevel.Auto), null), true, "H-2 chained runs, easiest path is blue");
-            Gate_(V2Metrics.H2Honesty(chain, Make(HomeVerdict.Green, HomeLevel.Auto), null), false, "H-2 chained runs are not green all the way");
+            Gate_(V2Metrics.H2Honesty(chain, Make(HomeVerdict.Blue), null), true, "H-2 chained runs, easiest path is blue");
+            Gate_(V2Metrics.H2Honesty(chain, Make(HomeVerdict.Green), null), false, "H-2 chained runs are not green all the way");
 
             // H-3
             var fake = new ResortPlan { Pods = new[] { new PlanPod { MeanFanGrade = 0.60f } }, Lifts = new[] { HLift(1, float2.zero, new float2(700, 0), 300f, 0.5f) } };

@@ -4,12 +4,12 @@
 
 - Automatic: one month before the climate's winter to three months after it (`SnowGunPlumeRules.InOpenSeason`). The climate's
   "SeasonSummer" cuts it. Then it grows month by month at both ends, while the neighboring month is cold on the area's mountain.
-- Own: `SkiSeasonDates` on the Welcome Sign, the opening month to the end of the last month. It replaces the automatic dates.
+- Own: `SkiSetting.SeasonOpenMonth` and `SeasonCloseMonth` on the Welcome Sign, the opening month to the end of the last month. It replaces the automatic dates.
 
-A missing or switched-off `SkiSeasonDates`, a month outside 0 to 11, and a trail without an area all read automatic.
+A missing month, a month outside 0 to 11, and a trail without an area all read automatic.
 
 There is no switch between the two. `Edit` gets two months. Months that differ from the automatic ones are saved, both of them. Months equal to the
-automatic ones (`SameMonths`) remove the component, or only clear its flag when a later build has put more into it. `AutomaticOf` gives the hub
+automatic ones (`SameMonths`) remove both rows. `AutomaticOf` gives the hub
 the map's months at any time.
 
 The two can also become equal without an edit: the player builds trails higher up. `SeasonWindowRules.InForce` then answers with the automatic
@@ -65,7 +65,7 @@ SW-9 in tests/ResortBatch prints it for the recorded curves.
 `SeasonWindowRules.Key` numbers the season of an area. It steps on the day the area's season opens. Its anchor is the start of the
 climate's own window. For the automatic dates it is `SnowGunPlumeRules.OpenSeasonKey` inside that window, the number older saves hold. An own
 opening after the climate's winter counts for the coming winter: March to October on a December winter. An automatic one counts for it from
-June on. `SkiSeasonOpened` holds the key, and so does `SkiOperationsGrace`.
+June on. `SkiSeasonOpened` holds the key, and so does `SkiSetting.OperationsLastFreeKey`.
 
 A change to months that open in spring or summer can raise the key when the new months join:
 

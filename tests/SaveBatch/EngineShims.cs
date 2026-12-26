@@ -8,6 +8,7 @@
 // Here the codec writes Entity.Index as is, the identity table), :305-354 (int32 / int64 / double / byte little-endian, raw).
 
 using System;
+using System.Collections.Generic;
 
 namespace Unity.Entities
 {
@@ -20,6 +21,17 @@ namespace Unity.Entities
     {
         public readonly int Capacity;
         public InternalBufferCapacityAttribute(int capacity) { Capacity = capacity; }
+    }
+
+    /// <summary>The buffer calls that the persisted files use, on a list. A copy points at the same rows, as in the engine.</summary>
+    public struct DynamicBuffer<T> where T : struct
+    {
+        private readonly List<T> m_Rows;
+        public DynamicBuffer(List<T> rows) { m_Rows = rows; }
+        public int Length => m_Rows.Count;
+        public T this[int index] { get => m_Rows[index]; set => m_Rows[index] = value; }
+        public int Add(T row) { m_Rows.Add(row); return m_Rows.Count - 1; }
+        public void RemoveAt(int index) => m_Rows.RemoveAt(index);
     }
 
     public struct Entity : IEquatable<Entity>

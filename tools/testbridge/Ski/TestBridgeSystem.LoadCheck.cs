@@ -53,7 +53,9 @@ namespace SkiTestBridge
         private static readonly (string name, Regex pattern, bool session, Regex ours)[] s_LcPatterns =
         {
             ("Unknown prefab ID", new Regex("Unknown prefab ID", RegexOptions.IgnoreCase), false, new Regex(@"\bSki")),
-            ("Not serializable type", new Regex("Not serializable type", RegexOptions.IgnoreCase), false, new Regex("SkiResortMod")),
+            // The five names: single types of unreleased 1.2 test cities, now keys of SkiSetting. The game drops them with this warning.
+            ("Not serializable type", new Regex("Not serializable type", RegexOptions.IgnoreCase), false,
+                new Regex(@"SkiResortMod\.(?!Systems\.Ski(MapStyle|LessonPrice|SeasonDates|NoticesClosed|OperationsGrace)\b)")),
             ("Data size mismatch", new Regex("Data size mismatch", RegexOptions.IgnoreCase), false, null),
             ("Serializer type mismatch", new Regex("Serializer type mismatch", RegexOptions.IgnoreCase), false, null),
             ("ComponentSerializerException", new Regex("ComponentSerializerException"), false, null),

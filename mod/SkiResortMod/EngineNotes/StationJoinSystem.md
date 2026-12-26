@@ -1,6 +1,7 @@
 # StationJoinSystem: a station on steep ground joins the end of a line
 
 Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-7.
+`tests/LiftBatch/StationJoinTable.cs` states the result for every station, angle, slope, side and drawn direction. A change of a rule changes a cell there.
 
 ## What went wrong
 

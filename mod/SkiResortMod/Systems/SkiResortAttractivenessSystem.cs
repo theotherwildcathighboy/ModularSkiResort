@@ -875,7 +875,7 @@ namespace SkiResortMod.Systems
                     bool open = i < slot.ActiveInfo.Count;
                     LodgeInfo info = open ? slot.ActiveInfo[i] : slot.InactiveInfo[i - slot.ActiveInfo.Count];
                     if (m_TopXz.TryGetValue(info.Lodge, out float2 xz) && EntityManager.Exists(info.Lodge) &&
-                        SkiLiftSpreadRules.TakesArrivals(info.HasRoad, info.Merged, EntityManager.HasComponent<Destroyed>(info.Lodge), Slopeside(info.Lodge, s, slot), open,
+                        SkiLiftSpreadRules.TakesArrivals(info.HasRoad, info.Merged, EntityManager.HasComponent<Destroyed>(info.Lodge), Slopeside(info.Lodge, slot), open,
                                                          !open && offSeason != null && offSeason.IsClosedByResort(info.Lodge)))
                         into.Add(xz);
                 }
@@ -2927,7 +2927,7 @@ namespace SkiResortMod.Systems
                 };
                 slot.Result = SkiResortScore.Compute(input, slot.Runs, slot.Lifts, slot.Parts);
                 slot.PresaleResult = ComputePresale(slot, settings);
-                slot.PresaleTolerance = PresaleToleranceOf(slot, s);
+                slot.PresaleTolerance = PresaleToleranceOf(slot);
 
                 // The first write of this load waits for ratings and snow, at most 1,024 ticks.
                 bool firstWrite = false, expired = false;
@@ -2947,7 +2947,7 @@ namespace SkiResortMod.Systems
 
                 // One active lodge carries the area's attraction, the others 0 (SkiWorthRules.CarriesBefore) — or, while held, each keeps the
                 // value saved in the city.
-                slot.DrawLodge = DrawLodgeOf(slot, s);
+                slot.DrawLodge = DrawLodgeOf(slot);
                 for (int i = 0; i < slot.Active.Count; i++)
                 {
                     Entity lodge = slot.Active[i];
@@ -2999,7 +2999,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The active lodge that carries the area's attraction (SkiWorthRules.CarriesBefore). Entity.Null without an active lodge.</summary>
-        private Entity DrawLodgeOf(AreaSlot slot, int slotIndex)
+        private Entity DrawLodgeOf(AreaSlot slot)
         {
             Entity best = Entity.Null;
             SkiWorthRules.Carrier bestAs = default;
@@ -3012,7 +3012,7 @@ namespace SkiResortMod.Systems
                     // The ski days' test of a target (CheckLodge): a lodge that takes arrivals by road, near the runs. A merged building takes
                     // visitors of the game by its own road, whatever its tier's road rule says.
                     Reachable = info.HasRoad && (info.Merged || def == null || !LodgeSupplyRule.NoRoadNeeded(def.RoadRule, info.HasRoad, info.Supplied)) &&
-                                Slopeside(info.Lodge, slotIndex, slot),
+                                Slopeside(info.Lodge, slot),
                     Merged = info.Merged,
                     Capacity = def != null ? def.Capacity : 0,
                     Index = info.Lodge.Index,
@@ -3074,14 +3074,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The best price tolerance of the area's lodges near its runs, open or closed: the ski days' tolerance with every lodge open.
         /// The pass is judged with it (SkiWorthRules.PassTicket), so a lodge closed for the summer moves no pass demand.</summary>
-        private int PresaleToleranceOf(AreaSlot slot, int slotIndex)
+        private int PresaleToleranceOf(AreaSlot slot)
         {
             int best = 0;
             for (int k = 0; k < slot.ActiveInfo.Count + slot.InactiveInfo.Count; k++)
             {
                 LodgeInfo info = k < slot.ActiveInfo.Count ? slot.ActiveInfo[k] : slot.InactiveInfo[k - slot.ActiveInfo.Count];
                 LodgeDef def = info.LodgeIndex >= 0 && info.LodgeIndex < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[info.LodgeIndex] : null;
-                if (def != null && def.PriceTolerance > best && Slopeside(info.Lodge, slotIndex, slot))
+                if (def != null && def.PriceTolerance > best && Slopeside(info.Lodge, slot))
                     best = def.PriceTolerance;
             }
             return best;

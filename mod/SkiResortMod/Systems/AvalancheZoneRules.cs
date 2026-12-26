@@ -22,9 +22,13 @@ namespace SkiResortMod.Systems
         public byte Arrives;                        // the largest size that reaches a building, a road or a track (AvalancheAreaRules)
         public byte Own;                            // 1: it touches a ski area, whose slopes have their own avalanches: no slide, not drawn
         public float Terrain;                       // the terrain factor of its start (AvalancheRules.Terrain)
+        public int RowFrom, RowCount;               // a slide's snow, row by row (SlideWidthRules.Rows). 0: a path of the map, the most its snow can cover
 
-        /// <summary>The corridor's half width (m): what a slide of this size reaches.</summary>
-        public float ReachM => HalfM + AvalancheSizeRules.MarginM(Size);
+        /// <summary>No snow of this path lies farther from its line (m).</summary>
+        public float ReachM => HalfM;
+
+        /// <summary>A ski area's own ground keeps this far from the line (m): its slides and the map's never touch.</summary>
+        public float ApartM => HalfM + AvalancheSizeRules.MarginM(Size);
     }
 
     /// <summary>The scan's grid as the rules see it (arrays in the test host, native memory in the job).</summary>

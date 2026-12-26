@@ -183,12 +183,11 @@ namespace SkiResortMod.Systems
         internal SnapPoint StartSnap { get; private set; }
         internal SnapPoint EndSnap { get; private set; }
 
-        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater), refund and name.</summary>
+        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater) and name.</summary>
         internal Entity Hover { get; private set; } = Entity.Null;
         internal TrailProfile HoverProfile { get; private set; }
         internal SlopeBand HoverBand { get; private set; }
         internal float HoverGrade { get; private set; }
-        internal int HoverRefund { get; private set; }
         internal SkiRunName HoverName { get; private set; }
         internal bool HoverHasName { get; private set; }
         internal string HoverCustomName { get; private set; }
@@ -498,10 +497,13 @@ namespace SkiResortMod.Systems
                     }
                     if (alt && Hover != Entity.Null && HoverHandle != HandleKind.None && !HoverIsBowl)
                     {
-                        BeginInsert();
+                        if (HoverBuiltEnd)
+                            BeginDrag(Mode.DragNode, Hover, HoverNode, false);
+                        else
+                            BeginInsert();
                         break;
                     }
-                    if (HoverHandle == HandleKind.Node && Hover != Entity.Null)
+                    if (HoverHandle == HandleKind.Node && Hover != Entity.Null && !HoverBuiltEnd)   // a stroke goes on from an end, below
                     {
                         BeginDrag(Mode.DragNode, Hover, HoverNode, false);
                         break;
@@ -838,6 +840,18 @@ namespace SkiResortMod.Systems
         private bool DragIsCatTrack => m_DragPiece >= 0 ? CatTrackMode
             : m_Trails.IsLiveTrail(m_DragTrail) && EntityManager.GetComponentData<SkiTrail>(m_DragTrail).m_Kind == TrailRules.TrailCatTrack;
 
+        /// <summary>The cursor is on an end node of a built trail: a plain press draws on from it, Alt + press drags it.</summary>
+        internal bool HoverBuiltEnd
+        {
+            get
+            {
+                if (Hover == Entity.Null || HoverHandle != HandleKind.Node || HoverIsBowl || !m_Trails.IsLiveTrail(Hover))
+                    return false;
+                TrailShape s = HoverShapeOf(Hover);
+                return s != null && TrailEditRules.EndDrawsOn(HoverNode, s.Count, false);
+            }
+        }
+
         /// <summary>Alt + press on a trail: a node at the cursor's place on the spine (the preview shape), dragged from there.</summary>
         private void BeginInsert()
         {
@@ -1017,7 +1031,7 @@ namespace SkiResortMod.Systems
             SetHover(best, shape);
         }
 
-        /// <summary>The hovered trail's readout (profile, rating, refund, name), recomputed when the trail or Version changed.</summary>
+        /// <summary>The hovered trail's readout (profile, rating, name), recomputed when the trail or Version changed.</summary>
         private void SetHover(Entity best, TrailShape shape)
         {
             if (best == m_ProfiledHover && m_ProfiledVersion == m_Trails.Version)
@@ -1026,7 +1040,6 @@ namespace SkiResortMod.Systems
             m_ProfiledVersion = m_Trails.Version;
             Hover = best;
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(best);
-            HoverRefund = TrailRules.Refund(t.m_Paid);
             HoverProfile = m_Trails.ProfileOf(shape);
             // the hovered trail reads the ring rater's band (the hub's); a pinned band is what the catalog shows until an edit
             if (TrailEditRules.PinnedBand(t.m_Flags, t.m_Rating, out SlopeBand pinned))
@@ -1070,6 +1083,8 @@ namespace SkiResortMod.Systems
             }
             foreach (int k in CatTrackMode ? Array.Empty<int>() : nodes)   // one width in Cat track mode: no edge handles
             {
+                if (TrailEditRules.PastEnd(s, k, m_Cursor))
+                    continue;
                 for (int side = 0; side < 2; side++)
                 {
                     bool left = side == 0;
@@ -1173,9 +1188,9 @@ namespace SkiResortMod.Systems
                 return;
             }
             if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge &&
-                ((HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge) || HoverPendingEnd))
+                ((HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge) || HoverPendingEnd || HoverBuiltEnd))
             {
-                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline); a pending end draws on from there.
+                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline); a trail's end draws on from there.
                 var ring = new UnityEngine.Color(1f, 1f, 1f, m_Mode == Mode.Drawing ? 0.9f : 0.6f);
                 buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(WidthM * 0.02f, 0.4f, 3f), projected,
                                   new float2(0f, 1f), m_Hit, WidthM);

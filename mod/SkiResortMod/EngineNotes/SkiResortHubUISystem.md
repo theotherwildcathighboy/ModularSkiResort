@@ -589,16 +589,17 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
-- 142 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
+- 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.
-- 141 (motion): new binding `hubMotion` (bool), the option `HubAnimations`. The panel adds one class while it is true, and every transition and keyframe
+- 142 (motion): new binding `hubMotion` (bool), the option `HubAnimations`. The panel adds one class while it is true, and every transition and keyframe
   of the hub stands under that class. The game has no such option (Game.Settings, index.css and index.js of 1.7.0f1).
-- 140 (small card): the binding `toolFacts` is one object `{ lengthM, heightM, towers, cost, why }` for what the trail tool or the lift tool has
+- 141 (small card): the binding `toolFacts` is one object `{ lengthM, heightM, towers, cost, why }` for what the trail tool or the lift tool has
   drawn (-1 = not known). `why` is a `TrailRules` refusal key, `NO_SIGN` or a `LiftLineInput` plan key. It has the numbers of the two
   cursor readouts, which hide while the mouse is over the panel.
-- 139 (hidden hints): the binding `hiddenHints` has one row `{ sign, ids }` per ski area with a hint the player hid on the Overview. New triggers:
+- 140 (hidden hints): the binding `hiddenHints` has one row `{ sign, ids }` per ski area with a hint the player hid on the Overview. New triggers:
   `hideHint` (sign, id) and `showHint` (sign, id). The entries are in the hidden setting `HiddenHubHints` (`HiddenHintRules`).
+- 139 (lifts without power): `SeasonReportArea` has `noPower` after `findings`, rows of `SeasonFinding` with the kind LiftNoPower (5).
 - 138 (skier card): new binding `skierCard`, always observed like `busCard`, for a selected citizen on a ski day (`SkierCardRules`). `worldPick` ends with `top` and has
   the kind Lift (2). New triggers: `openTrail` (trail) and `openLift` (base station, top station). Both take the world pick's way: the ski area, the hub, the row.
 - 137 (pumps before the purchase): each area of `operations` ends with `gunless`, `gunlessClosed`, `gunsSome`, `gunsHa`, `feedHa`, `feedC` and
@@ -629,7 +630,7 @@ Appended fields and bindings by contract:
   how many households hold one of its passes this season, -1 before the first sale run. `passLimitBy` says what sets the limit
   (`SkiDayLimit`: 1 trails, 2 lodges, 4 lifts, 0 unknown). `passTicket` is `AreaPrice.PassTicket`, -1 unknown. Every path writes all five.
 - 125 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
-  Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiMapStyle` on the Welcome Sign). The map's pen now also
+  Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiSetting.MapStyle` on the Welcome Sign). The map's pen now also
   shows for a ski area painted as one mountain, because the style row is there.
 - 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
   against it. 0 = no lessons, -1 unknown. Every path writes it.
@@ -792,8 +793,8 @@ Appended fields and bindings by contract:
   `geometry` is true when some ski area has a run outline or a lift station (`TryGetSlopesideBounds`). `reachM` is `SlopesideMaxM` in
   meters, for the warning text. With no geometry nothing is Near. The card shows the warning and turns Merge off. The Buildings tab
   chip shows the warning instead of 0 / 0.
-- 37: merge discoverability (SkiMergeSystem.md, Hub section): `MergeCardState` appends `near` (bool: within SlopesideMaxM of any
-  area's run outline or lift station, `NearAnySlopeside`). So the card says before a merge whether the building would count. The
+- 37: merge discoverability (SkiMergeSystem.md, Hub section): `MergeCardState` appends `near` (bool: within SlopesideMaxM of a
+  run outline or lift station of the area it joins, `WouldCountSlopeside`). So the card says before a merge whether the building would count. The
   Buildings tab's Mergeable buildings toggle (BuildStrip, under the building tiles) fires the same `armMergeOverlay` and reads
   `mergeOverlay` through OkFooter.
 - 36: merge overlay (SkiMergeSystem.md, Overlay section): the `mergeOverlay` value binding (`MergeOverlayState` {armed, allowed,

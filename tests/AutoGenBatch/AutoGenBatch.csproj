@@ -49,6 +49,7 @@
     <Compile Include="RunsFirstGolden.cs" />
     <Compile Include="RunsFirstPlannerTests.cs" />
     <Compile Include="RunsFirstScoreTests.cs" />
+    <Compile Include="SnapshotRectProbe.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.Graded.cs" Link="RunsFirstPlanner.Graded.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.WayHome.cs" Link="RunsFirstPlanner.WayHome.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.Rater.cs" Link="RunsFirstPlanner.Rater.cs" />

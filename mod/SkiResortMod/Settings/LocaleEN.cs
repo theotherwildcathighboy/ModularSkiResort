@@ -612,7 +612,8 @@ namespace SkiResortMod.Settings
                     "Deletes everything Modular Ski Resort placed in this city. That is lifts, stations, lodges, ski schools, " +
                     "patrol huts, grooming sheds, pump houses, ski bus depots and Welcome Signs. Trails, cat tracks, snow guns, " +
                     "lights, safety fences and season passes go too. It also deletes trees planted by the tree tool or the " +
-                    "Resort Planner. Use it before you unsubscribe. Your own roads, power lines and buildings stay. Changed " +
+                    "Resort Planner. Use it before you unsubscribe, then save the city. Otherwise every guest on a lift, on a trail, " +
+                    "in a lift line, at lunch or on the walk to a lift is lost. Your own roads, power lines and buildings stay. Changed " +
                     "terrain and felled trees stay as they are. If one of your power lines ends at a base station, bulldoze that " +
                     "last span first. This cannot be undone: save your city first."
                 },

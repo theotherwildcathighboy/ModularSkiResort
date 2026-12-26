@@ -36,7 +36,6 @@ namespace SkiResortMod.Systems
         private ulong m_SnapPrint, m_ObstaclePrint;
         private bool m_SnapTooLarge;   // the last TakeSnapshot failed on the scan cap (PlanGeometry.SnapshotTooLarge)
         private AutoPlanKnobs m_Knobs = AutoPlanKnobs.Default(0);
-        private uint m_Shuffle;
         private string m_ScanWhy;
         private long m_ScanT0;
         private int m_ScanFrames;
@@ -85,7 +84,7 @@ namespace SkiResortMod.Systems
             }
             CollectObstacles(region);
             DefaultSnowmaking();   // QuickRunsToolSystem.cs
-            m_Knobs.Seed = PlanGeometry.SeedOf(region, m_Shuffle);
+            m_Knobs.Seed = PlanGeometry.SeedOf(region);
             // A fresh input per scan (the job holds it until the next launch): Resort mode, the realizer's input contract
             var input = new AutoPlanInput
             {

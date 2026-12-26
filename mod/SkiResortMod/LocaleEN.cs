@@ -49,9 +49,9 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiSchool]", "Ski School" },
                 { "Assets.DESCRIPTION[SkiSchool]", "Teaches on green trails and cat tracks. Adds 12 to the score, and locals ski 20% more often." },
                 { "Assets.NAME[SkiPatrolHut]", "Ski Patrol Hut" },
-                { "Assets.DESCRIPTION[SkiPatrolHut]", "Patrols the steep trails nearby. No road needed." },
+                { "Assets.DESCRIPTION[SkiPatrolHut]", "Covers up to 12 ha (30 acres) of trails nearby, the steepest first. No road needed." },
                 { "Assets.NAME[SkiPatrolHQ]", "Ski Patrol HQ" },
-                { "Assets.DESCRIPTION[SkiPatrolHQ]", "Patrol headquarters: patrols the steep trails nearby. No road needed." },
+                { "Assets.DESCRIPTION[SkiPatrolHQ]", "Patrol headquarters. Covers up to 24 ha (59 acres) of trails nearby, the steepest first. No road needed." },
                 { "Assets.NAME[SkiGroomingShed]", "Ski Grooming Shed" },
                 { "Assets.DESCRIPTION[SkiGroomingShed]", "The snow groomers' garage and workshop. No road needed." },
                 { "Assets.NAME[SkiPumpHouse]", "Ski Pump House" },
@@ -464,6 +464,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.PROMPT_HOVER", "Shift+right-click deletes this section. Alt+drag adds a point" },
                 { "SkiResort.Trail.PROMPT_NODE", "Shift+click splits the trail here" },
                 { "SkiResort.Trail.PROMPT_END", "Shift+click joins the trail it meets" },
+                { "SkiResort.Trail.PROMPT_END_MOVE", "Alt+drag moves this end" },
                 { "SkiResort.Trail.PROMPT_PENDING", "New trail, not built yet" },
                 { "SkiResort.Trail.EDIT_FEE", "Edit fee (one-time)" },
                 { "SkiResort.Trail.SNAP_START_LiftTop", "Starts at a lift top station" },
@@ -505,7 +506,6 @@ namespace SkiResortMod
                 { "SkiResort.Trail.LOT_SIGN", "Crosses the lot of the Welcome Sign" },
                 { "SkiResort.Trail.LOT_SIGN_MORE", "Crosses the lot of the Welcome Sign and {N} more" },
                 { "SkiResort.Trail.HOVER", "{NAME}: {BAND}, steepest {SD}" },
-                { "SkiResort.Trail.HOVER_REFUND", "Deleting it refunds {MONEY}" },
                 { "SkiResort.Trail.UNNAMED", "Trail" },
                 { "SkiResort.Trail.NOTICE_BUILT", "{BAND} trail built for {MONEY}" },
                 { "SkiResort.Trail.NOTICE_DELETED", "Trail deleted, {MONEY} refunded" },
@@ -3163,7 +3163,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.SUNK", "The chairs clip the slope between the station and the first tower." },
                 // A ground end whose coming station would stand on the lower ground in front of it (past a crest).
                 { "SkiResort.LiftTool.SUNK_END", "A station on this open end would stand on the lower ground ahead, so its chairs would leave below the ground." },
-                { "SkiResort.LiftTool.BACKWARD", "A station on this line faces away from it, so the line runs back through the building. Turn that station around." },
+                { "SkiResort.LiftTool.BACKWARD", "Cannot build: a station faces away from the line. Turn that station around." },
                 // CROSSES: a lift of the same type (the game joins the two). Another type passes over or under with the box clearance the
                 // game validates, or is refused with the reason (LiftLineInput.CrossKey).
                 { "SkiResort.LiftTool.CROSSES", "This line crosses a lift of the same type. Building it joins the two at the crossing, and the other lift gets a tower there." },
@@ -3197,13 +3197,15 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.SECTION_REFUSED", "The game cannot remove this section right now." },
                 // The game refused the Build: the most common problem it flagged, in words.
                 { "SkiResort.LiftTool.REFUSED[SteepSlope]", "Not built: part of it is too steep. Move the tower next to the red part." },
-                { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear and build again." },
-                { "SkiResort.LiftTool.REFUSED[LongDistance]", "Not built: a span is too long. Add a tower and build again." },
-                { "SkiResort.LiftTool.REFUSED[ShortDistance]", "Not built: two towers stand too close together. Move one and build again." },
-                { "SkiResort.LiftTool.REFUSED[InWater]", "Not built: a tower stands in water. Move it to dry ground." },
+                { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear." },
+                { "SkiResort.LiftTool.REFUSED[LongDistance]", "Not built: a span is too long. Add a tower." },
+                { "SkiResort.LiftTool.REFUSED[ShortDistance]", "Not built: two towers stand too close together. Move one." },
+                { "SkiResort.LiftTool.REFUSED[InWater]", "Not built: a tower stands in water. Move it to dry land." },
                 { "SkiResort.LiftTool.REFUSED[ExceedsCityLimits]", "Not built: part of it is outside the city's land." },
-                { "SkiResort.LiftTool.REFUSED[NotEnoughMoney]", "Not built: the city does not have the money for it. Wait for more money or draw a shorter line." },
-                { "SkiResort.LiftTool.REFUSED[Other]", "Not built. Move the towers away from whatever blocks them and build again." },
+                { "SkiResort.LiftTool.REFUSED[NotEnoughMoney]", "Not built: the city cannot pay for it. Wait or draw a shorter line." },
+                { "SkiResort.LiftTool.REFUSED[LowElevation]", "Not built: the line is too close to the ground. Add a tower." },
+                { "SkiResort.LiftTool.REFUSED[NotEnoughClearance]", "Not built: it passes too close above or below something. Move a tower." },
+                { "SkiResort.LiftTool.REFUSED[Other]", "Not built: the game refuses this line. The error icons show where." },
                 // --- Cat track grade text (the trail tool's Cat track mode) ------------------------------------
                 // TrailTooltipSystem.Grade.cs through LocalizedString.Id(key, args) (GradeMsg); the log keeps the full
                 // detail. Every text: plain sentences, at most 25 words, no em dash (GradeBatch GR-23). Numbers are whole numbers:

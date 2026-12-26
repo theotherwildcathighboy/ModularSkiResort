@@ -88,13 +88,13 @@ namespace SkiResortMod.Systems
                 w.Write(input.MinVerticalM);
                 w.Write((byte)input.Mode);
                 AutoPlanKnobs k = input.Knobs;
-                w.Write((byte)k.Mix);
+                w.Write((byte)0);   // unused, here and below: the places stay, so an older dump still reads
                 w.Write((byte)k.Density);
                 w.Write((byte)k.Kinds);
-                w.Write(k.RunCap);
+                w.Write(0);
                 w.Write(k.Seed);
-                w.Write(k.Lifts);
-                w.Write((byte)k.Home);
+                w.Write(0);
+                w.Write((byte)0);
                 FieldInfo[] fields = OptionFields();
                 w.Write(fields.Length);
                 foreach (FieldInfo f in fields)
@@ -171,11 +171,14 @@ namespace SkiResortMod.Systems
                 input.MinAreaM2 = r.ReadSingle();
                 input.MinVerticalM = r.ReadSingle();
                 input.Mode = (AutoPlanMode)r.ReadByte();
-                var k = new AutoPlanKnobs
-                {
-                    Mix = (AutoMix)r.ReadByte(), Density = (AutoDensity)r.ReadByte(), Kinds = (AutoKinds)r.ReadByte(), RunCap = r.ReadInt32(),
-                    Seed = r.ReadUInt32(), Lifts = r.ReadInt32(), Home = (HomeLevel)r.ReadByte(),
-                };
+                var k = new AutoPlanKnobs();
+                r.ReadByte();    // unused
+                k.Density = (AutoDensity)r.ReadByte();
+                k.Kinds = (AutoKinds)r.ReadByte();
+                r.ReadInt32();   // unused
+                k.Seed = r.ReadUInt32();
+                r.ReadInt32();   // unused
+                r.ReadByte();    // unused
                 input.Knobs = k;
                 options = new RunsFirstOptions();
                 var byName = new Dictionary<string, FieldInfo>();

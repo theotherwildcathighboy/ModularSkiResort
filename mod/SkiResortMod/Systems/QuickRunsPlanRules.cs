@@ -83,12 +83,6 @@ namespace SkiResortMod.Systems
             black = Math.Max(0, rated - green - blue);
         }
 
-        /// <summary>The Lifts knob: 0 = Auto, 1..MaxLifts a cap (the hub sends ints, anything else clamps). Runs-first ignores the knob.</summary>
-        public static int ClampLifts(int v) => v < 0 ? 0 : v > MaxLifts ? MaxLifts : v;
-
-        /// <summary>The Home knob: 0 Auto, 1 Green, 2 Blue (anything else is Auto).</summary>
-        public static HomeLevel ClampHome(int v) => v >= 0 && v <= (int)HomeLevel.Blue ? (HomeLevel)v : HomeLevel.Auto;
-
         /// <summary>"A", "B", ... by pod id (MaxPods is 12, and it wraps after Z). The one pod letter for the hub, tooltip and world
         /// labels.</summary>
         public static string Letter(int podId) => ((char)('A' + (podId < 0 ? 0 : podId % 26))).ToString();

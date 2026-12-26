@@ -372,8 +372,6 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- knobs (the hub sends ints)
 
-        public static AutoMix ClampMix(int v) => v >= 0 && v <= (int)AutoMix.Terrain ? (AutoMix)v : AutoMix.Balanced;
-
         public static AutoDensity ClampDensity(int v) => v >= 0 && v <= (int)AutoDensity.Dense ? (AutoDensity)v : AutoDensity.Normal;
 
         /// <summary>Kinds bit set. Groomed is always on. The hub's three feature chips are the other

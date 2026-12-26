@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         {
             float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
             SkiTrailSlide s = RecordOf(v);
-            SlideLook look = LookOf(path, s, AvalancheLookRules.SlideNatural);
+            SlideLook look = LookOf(path, s, AvalancheLookRules.SlideNatural, v.Sides);
             look.Over = Array.Empty<TrailShape>();
             m_MapLooks[v.Key] = look;
             m_Ribbons.LayMapSlide(v.Key, look, v.StartFrame, v.Pace, v.UntilFrame);
@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
             float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
             var m = new TrailMemo
             {
-                Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = v.HalfM + AvalancheSizeRules.MarginM(v.Size), Slide = RecordOf(v), Anchor = 1f,
+                Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = v.HalfM, Slide = RecordOf(v), Anchor = 1f,
                 Gate = AreaNear(path[path.Length - 1], out float away),
             };
             m_FarSlide = away >= MapSlideRules.NewsReachM;

@@ -362,7 +362,7 @@ namespace SkiResortMod.Systems
         {
             float2[] ring = m_DevRing;
             m_DevRing = null;
-            if (Building || m_Planting || m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry || m_Phase == ToolPhase.Applying)
+            if (Building || m_Planting || m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry)
             {
                 Mod.Log.Warn("QuickRuns [dev]: scan REFUSED — a build or a planting runs");
                 return;

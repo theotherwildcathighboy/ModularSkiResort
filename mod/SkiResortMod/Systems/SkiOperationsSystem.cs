@@ -1,6 +1,6 @@
 // The grooming sheds and pump houses at work: finds the buildings, runs GroomCapacityRules and SnowCapacityRules per ski area, and limits
 // the snow model (TrailSnowSystem calls Feed before each pass). Main thread, no job. During the grace of an older city
-// (SkiOperationsGrace) nothing is limited, and the rules run only when somebody asks (the coverage colors).
+// (SkiSetting.OperationsLastFreeKey) nothing is limited, and the rules run only when somebody asks (the coverage colors).
 // Every PollFrames sim frames: the buildings, the trails' facts and the night; a plan is made again only when one of them moved.
 // Off-season the resort closes these buildings (OffSeasonStaffSystem). HasWork tells it when one is needed again.
 // Logs: ARMED, [grace] once per load and when it ends, [night] per ski area and night, [trails] per new snow network, a one-shot "!!!".
@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
         private bool m_OpenRead;
 
         private bool m_Game, m_Disabled;
-        private bool m_HasGrace;         // the city entity holds SkiOperationsGrace
+        private bool m_HasGrace;         // the city entity holds SkiSetting.OperationsLastFreeKey
         private int m_LastFreeKey;
         private bool m_InForce, m_SeasonRead;   // in force: in some ski area (InForceFor: in one)
         private int m_ForceSig;                 // the areas in force
@@ -184,10 +184,10 @@ namespace SkiResortMod.Systems
             {
                 Entity city = m_City.City;
                 bool newCity = purpose == Purpose.NewGame;
-                if (city != Entity.Null && EntityManager.TryGetComponent(city, out SkiOperationsGrace grace) && !newCity)
+                if (!newCity && EntityManager.TryGetSetting(city, SkiSetting.OperationsLastFreeKey, out int lastFree))
                 {
                     m_HasGrace = true;
-                    m_LastFreeKey = grace.m_LastFreeKey;
+                    m_LastFreeKey = lastFree;
                 }
                 else if (newCity)
                     StoreGrace(city, OperationsRules.FirstValue(true, 0));
@@ -208,11 +208,7 @@ namespace SkiResortMod.Systems
         {
             if (city == Entity.Null)
                 return;
-            var v = new SkiOperationsGrace(lastFreeKey);
-            if (EntityManager.HasComponent<SkiOperationsGrace>(city))
-                EntityManager.SetComponentData(city, v);   // perf-sync-ok: once per city
-            else
-                EntityManager.AddComponentData(city, v);   // perf-sync-ok: once per city
+            EntityManager.SetSetting(city, SkiSetting.OperationsLastFreeKey, lastFreeKey);   // perf-sync-ok: once per city
             m_HasGrace = true;
             m_LastFreeKey = lastFreeKey;
         }

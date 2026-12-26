@@ -24,8 +24,8 @@ new one is ready.
 
 ## What stands in a path
 
-- Buildings: the static object tree, only branches with `BoundsMask.HasLot`. The footprint must touch the corridor (the slide's half width
-  and the size's margin). Ruins that belong to the map count too, because the game gives them the same component.
+- Buildings: the static object tree, only branches with `BoundsMask.HasLot`. The footprint must touch the corridor (the half width of the
+  largest slide there, the most its snow can cover). Ruins that belong to the map count too, because the game gives them the same component.
 - Roads, train and tram tracks: the net tree, 9 points on each edge. An edge with the composition flag Tunnel does not count.
   A raised edge (pillars or walls) counts where the slide reaches it, by the rule of a trail's slide (`HazardWorldRules.ClearanceM`). The
   ground under it comes from the scan's 14 m grid. The slide reads the exact terrain, so a deck near the limit can differ.
@@ -33,14 +33,15 @@ new one is ready.
 
 ## Ski areas are left out
 
-A path whose corridor touches a trail, a lift line or a building of a ski area belongs to that area (`AvalancheZone.Own`). The view does not
+A path that touches a trail, a lift line or a building of a ski area belongs to that area (`AvalancheZone.Own`). Trails and lift lines
+count from farther away: the size's margin is added to the corridor (`ApartM`). The view does not
 show it and no map slide runs there. The slides of the resort own that ground, so no slope has two systems. The resort's ground comes
 through `IMapSlideHost.OwnGround`.
 
 ## Questions from the slides
 
-`AskReach` runs the same job for a few given slides and lists what stands in their way (`SkiAvalancheMapSystem.Reach.cs`). So a slide hits
-what the view shows. A second job lists which of those buildings have people inside.
+`AskReach` runs the same job for a few given slides and lists what stands in their way (`SkiAvalancheMapSystem.Reach.cs`). Such a slide
+brings the rows of its own snow (`SlideWidthRules.Rows`). So it hits only what its snow covers, and that lies inside what the view shows. A second job lists which of those buildings have people inside.
 
 ## The view
 

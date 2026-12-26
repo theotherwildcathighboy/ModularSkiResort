@@ -32,10 +32,10 @@ After a load the first plan waits until every trail has its rating, one game hou
 
 ## The grace
 
-`SkiOperationsGrace.m_LastFreeKey` on the city entity is the last open season without the buildings.
+`SkiSetting.OperationsLastFreeKey` on the city entity is the last open season without the buildings.
 
 - New city: `OperationsRules.NeverFree`, written when the load ends.
-- Save of 1.0.0 to 1.1.2: no component. The first simulation poll stores the season's key of that moment. The buildings are needed when
+- Save of a release before 1.2: no value. The first simulation poll stores the season's key of that moment. The buildings are needed when
   the key is higher.
 - The stored value is one number for the city: the latest key of all ski areas and of the climate (`SeasonWindowRules.Key`), by the map's
   own dates (`AutomaticKeyOf`). A player can change the months while the loaded city is still paused, before the first poll. With the player's
@@ -86,7 +86,7 @@ Missed grooming costs guests once the buildings are needed (`GroomDemandRules`).
 
 ## The notice of the free season
 
-`GraceNotice` is on from the load until the player closes it (`SkiNoticesClosed` on the city, saved) or the buildings are needed. The
+`GraceNotice` is on from the load until the player closes it (`SkiSetting.NoticesClosed` on the city, saved) or the buildings are needed. The
 month it names is the opening month of the ski area the hub shows (`SeasonWindowRules.FreeUntilMonth`).
 
 ## Readers

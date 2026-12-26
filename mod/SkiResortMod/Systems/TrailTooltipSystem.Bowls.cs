@@ -3,7 +3,7 @@
 //   * always: the prompt (painting, erasing, a hovered bowl, or idle) and the brush size;
 //   * while painting (TrailStrokeToolSystem.AreaCurrent): the rating on the outline, the area, the fee (a new bowl) or the edit's charge, skiers
 //     a day, and one warning: too small, too large, in pieces, no money, no sign in range;
-//   * on a hovered bowl: its name, rating and the refund its delete gives (the trail lines);
+//   * on a hovered bowl: its name and rating (the trail lines);
 //   * the notice line (TrailTooltipSystem.NoticeLine).
 
 using Game.UI.Localization;

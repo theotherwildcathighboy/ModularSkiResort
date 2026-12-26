@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 142;
+export const HUB_CONTRACT = 143;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -727,7 +727,7 @@ export interface MergeCardState {
   building: Entity;
   /** The building's name as the game shows it. */
   name: string;
-  /** The ski area it counts for, "" when none. */
+  /** The ski area it counts for, or would join. "" when none. */
   area: string;
   /** SkiCatalog.Lodges index of its tier. -1 = not merged. */
   tier: number;
@@ -743,7 +743,7 @@ export interface MergeCardState {
   charge: readonly number[];
   /** Per tier: its monthly fee. */
   monthly: readonly number[];
-  /** Within reach of any ski area's runs or lift stations now (C# NearAnySlopeside). A merged building's state says it. */
+  /** Within reach of a run or lift station of `area` now (C# WouldCountSlopeside). A merged building's state says it. */
   near: boolean;
   /** Some ski area has a run outline or a lift station (C# TryGetSlopesideBounds). False in a fresh ski area with only a sign:
    *  nothing is near, and the card warns and turns Merge off. */
@@ -997,7 +997,7 @@ export interface QuickRunsState {
   active: boolean;
   /** A locale key explaining `available == false` (SkiResort.Hub.QUICK_REASON[*]), or "". */
   reason: string;
-  /** QuickRunsToolSystem.ToolPhase name: Region, Scanning, Preview, Emitted, Retry, Applying. */
+  /** QuickRunsToolSystem.ToolPhase name: Region, Scanning, Preview, Emitted, Retry. */
   phase: string;
   /** Region corners placed. */
   corners: number;
@@ -2257,7 +2257,7 @@ export interface HistoryArea {
 }
 
 /** SeasonFinding.kind (C# SeasonFindingKind). */
-export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4 } as const;
+export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4, LiftNoPower: 5 } as const;
 
 /** What cost money without need in the last season that is over. Money in whole credits. */
 export interface SeasonFinding {
@@ -2272,7 +2272,7 @@ export interface SeasonFinding {
   cost: number;
   /** EndEarlier, OpenLater: what the change saves in a year, less the pass income it costs. 0 for the others: their change costs money too. */
   worth: number;
-  /** LiftNoTrail: the lift's base station (LiftRow.entity), else Entity.Null. */
+  /** LiftNoTrail, LiftNoPower: the lift's base station (LiftRow.entity), else Entity.Null. */
   lift: Entity;
 }
 
@@ -2298,6 +2298,8 @@ export interface SeasonReportArea {
   net: number;
   /** At most three: the largest worth first, then by cost. */
   findings: SeasonFinding[];
+  /** The lifts without power in half of a month's lift hours or more (LiftNoPower), the longest first, at most three. No cost, no worth. */
+  noPower: SeasonFinding[];
   /** The watched months, oldest first. Empty in a city that never ran with 1.2. */
   watch: SeasonWatchMonth[];
 }

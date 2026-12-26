@@ -1,5 +1,4 @@
 // Plan geometry: the pure static helpers and constants of the ski run planner that the tool layer, the tests and any planner share.
-// Every reader calls PlanGeometry directly; the one forwarder is SkiRunAutoPlanner.SnapshotRect (for the frozen scorecard probes).
 // The result and input types are in PlanContract.cs.
 // Pure on purpose: no state, no logging, no throwing. Usings are System, System.Collections.Generic and Unity.Mathematics ONLY
 // (plus the project's own pure grade helpers), so the file also links into the net8 test host.
@@ -46,12 +45,12 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- seed, snapshot window, station lots, score band
 
         /// <summary>Default seed: FNV-1a over the region's node bits, starting at the lexicographically smallest node and walking
-        /// counterclockwise, so the start vertex and the drawing direction never change the layout. Shuffle adds a counter.</summary>
-        public static uint SeedOf(float2[] region, uint shuffle)
+        /// counterclockwise, so the start vertex and the drawing direction never change the layout.</summary>
+        public static uint SeedOf(float2[] region)
         {
             uint h = 2166136261u;
             if (region == null || region.Length == 0)
-                return (h ^ shuffle) | 1u;
+                return h | 1u;
             int n = region.Length, start = 0;
             for (int i = 1; i < n; i++)
                 if (region[i].x < region[start].x || (region[i].x == region[start].x && region[i].y < region[start].y))
@@ -66,7 +65,7 @@ namespace SkiResortMod.Systems
                 h = Fnv(h, FloatBits(p.x));
                 h = Fnv(h, FloatBits(p.y));
             }
-            h = Fnv(h, shuffle);
+            h = Fnv(h, 0u);
             return h | 1u;
         }
 

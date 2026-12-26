@@ -118,7 +118,11 @@
     <Compile Include="AvalancheMap.cs" />
     <!-- MapSlide.cs (AV-W1..W7): the slides outside the ski areas -->
     <Compile Include="MapSlide.cs" />
+    <!-- SlideWidth.cs (AV-SW1..SW6): the outline and the ground a slide hits are one shape -->
+    <Compile Include="SlideWidth.cs" />
+    <Compile Include="SlideWidthPreview.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MapSlideRules.cs" Link="MapSlideRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlideWidthRules.cs" Link="SlideWidthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
