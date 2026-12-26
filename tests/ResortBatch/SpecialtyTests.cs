@@ -2,8 +2,12 @@
 //   SP-1 what each specialty needs, one below and at it; at most two, the strongest
 //   SP-2 the factor: 15 % for its own guests, once, nobody less
 //   SP-3 with 9 % of the season goals the whole stays below 20 % more guests
+//   SP-4 every kind of closure: what stands in the area, its stars and what it is known for stay the same   SP-5 a new answer has to hold for a day
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using Unity.Mathematics;
 using SkiResortMod.Systems;
 using R = SkiResortMod.Systems.SpecialtyRules;
 using S = SkiResortMod.Systems.Specialty;
@@ -53,6 +57,104 @@ namespace ResortBatch
                     sum += R.Factor(mask, i % 3 == 0, i / 3 % 4 == 0, i / 12 % 5 == 0, i / 60 % 5 == 0 ? 18.0 : 10.0) / 900.0;
                 C(sum > 1.02 && sum * (1.0 + SeasonGoalRules.PerGoalPct * SeasonGoalRules.Slots / 100.0) < 1.20, "SP-3", $"mask {mask}: {sum:F3} on its own, below 1.20 with three goals");
             }
+            Closures(C);
+            Held(C);
+        }
+
+        private enum Shut { Nothing, Danger, Control, Debris, TrailByPlayer, NoSnow, Night, Storm, Season, NoPower, PowerPending, LiftForDay, LiftNow, Lodges }
+
+        /// <summary>Two lifts, each with two trails of its own, one of them lit, and one trail below both: 2 of 5 trails are lit. The closure takes the second lift
+        /// or its trails (the whole area for snow, night, storm and season), as the score's inputs show it.</summary>
+        private static GoalFacts Stands(Shut shut, out StarFacts star, out int live)
+        {
+            bool all = shut == Shut.NoSnow || shut == Shut.Night || shut == Shut.Storm || shut == Shut.Season;
+            bool trails = all || shut == Shut.Danger || shut == Shut.Control || shut == Shut.Debris || shut == Shut.TrailByPlayer;
+            var serve = new List<LiftServedRule.Lift>();
+            var chords = new List<LiftServedRule.Chord>();
+            var lifts = new List<SkiResortScore.LiftInput>();
+            for (int i = 0; i < 2; i++)
+            {
+                LiftPower power = i == 0 ? LiftPower.Powered : shut == Shut.NoPower ? LiftPower.NoPower : shut == Shut.PowerPending ? LiftPower.Pending : LiftPower.Powered;
+                bool day = i == 1 && shut == Shut.LiftForDay;
+                chords.Add(new LiftServedRule.Chord { A = new float2(3000f * i, 0f), B = new float2(3000f * i, 1000f) });
+                serve.Add(new LiftServedRule.Lift { Id = new EntityRef { Index = 7 + i, Version = 1 }, Complete = true, Power = power, TopY = 1050f, FirstChord = i, ChordCount = 1, TopXZ = chords[i].B, ClosedForDay = day });
+                lifts.Add(new SkiResortScore.LiftInput
+                {
+                    Complete = true, Powered = LiftServedRule.IsPowered(power), ClosedForDay = day, PlayerClosed = day || (i == 1 && shut == Shut.LiftNow), SeasonHeld = shut == Shut.Season,
+                });
+            }
+            List<LiftServedRule.Lift> powered = new List<LiftServedRule.Lift>(), built = new List<LiftServedRule.Lift>();
+            LiftServedRule.AllPowered(serve, powered);
+            bool Served(int lift, List<LiftServedRule.Lift> by) => LiftServedRule.ServingLift(new float3(3000f * lift + 20f, 1030f, 990f), by, chords, out _) >= 0;
+            bool asBuilt = LiftServedRule.AsBuilt(serve, built);
+            var f = new GoalFacts();
+            var now = new List<SkiResortScore.RunInput>();
+            var open = new List<SkiResortScore.RunInput>();
+            byte[] bands = { SkiResortScore.BandGreen, SkiResortScore.BandBlue, SkiResortScore.BandGreen, SkiResortScore.BandBlack, SkiResortScore.BandBlue };
+            for (int i = 0; i < 5; i++)
+            {
+                int lift = i / 2 % 2;
+                var run = new SkiResortScore.RunInput
+                {
+                    Kind = SkiResortScore.KindGroomed, Band = bands[i], AreaM2 = 40000, OpenFactor = trails && (all || lift == 1) ? 0.0 : 1.0, Served = Served(lift, serve), TopM = 1030, BottomM = 600,
+                };
+                now.Add(run);
+                bool served = Served(lift, powered) || (asBuilt && Served(lift, built));
+                open.Add(SkiResortScore.AsIfOpen(run, served, false));
+                if (served)
+                    ResortStarRules.AddTrail(ref f, bands[i], 1200f, true, false, i == 0 || i == 2, false);
+            }
+            var lodges = new List<SkiResortScore.LodgeInput> { new SkiResortScore.LodgeInput(), new SkiResortScore.LodgeInput() };
+            SkiResortScore.AreaInput Area(bool gating, int n) => new SkiResortScore.AreaInput
+            {
+                ActiveLodges = n, Efficiency = 1.0, SchoolActive = true, Lodges = lodges.Take(n).ToList(), Settings = new SkiResortScore.ScoreSettings { K = 4, SnowGating = gating },
+            };
+            live = SkiResortScore.Compute(Area(true, shut == Shut.Lodges ? 1 : 2), now, lifts, null).Attraction;
+            SkiResortScore.Result r = SkiResortScore.Compute(Area(false, 2), open, lifts.Select(SkiResortScore.AsBuilt).ToList(), null);
+            f.School = r.SchoolActive;
+            f.Lodges = r.ActiveLodges;
+            f.Lifts = lifts.Count(l => l.Complete);
+            f.VerticalM = r.VerticalM;
+            f.Attraction = r.Attraction;
+            star = new StarFacts { Lifts = f.Lifts, Lodges = f.Lodges, Trails = f.Trails, Attraction = f.Attraction, Specialties = R.Of(f), Lit = f.Lit, BestMonth = 9999, School = true, Patrol = true, Bands = 7 };
+            return f;
+        }
+
+        private static void Closures(Action<bool, string, string> c)
+        {
+            GoalFacts all = Stands(Shut.Nothing, out StarFacts allStar, out int allLive);
+            c(all.Trails == 5 && all.Lit == 2 && all.Attraction > 0 && R.Of(all) == Bits(S.Families), "SP-4", "five trails, two of them lit: a family hill, no night skiing");
+            foreach (Shut shut in Enum.GetValues(typeof(Shut)))
+            {
+                if (shut == Shut.Nothing)
+                    continue;
+                GoalFacts f = Stands(shut, out StarFacts star, out int live);
+                c(f.Equals(all) && star.Equals(allStar) && R.Of(f) == R.Of(all), "SP-4", $"{shut}: {f.Trails} trails, {f.Lit} lit, {f.Lifts} lifts, {f.Lodges} lodges, attraction {f.Attraction}, known for {R.Of(f)}");
+                c(ResortStarRules.Earned(star, new List<StarNeed>()) == ResortStarRules.Earned(allStar, new List<StarNeed>()) &&
+                  SeasonGoalRules.BuildGoal(f, SeasonGoalKind.None).Equals(SeasonGoalRules.BuildGoal(all, SeasonGoalKind.None)), "SP-4", shut + ": the same stars and the same goal to build");
+                c(shut == Shut.LiftNow || live < allLive, "SP-4", $"{shut}: the closure is in the inputs, the live attraction {live} is below {allLive}");
+            }
+            // The rule before: with the second lift's trails left out, 1 lit trail of 3 or 2 of 4 turned into a name overnight
+            c(R.Of(new GoalFacts { Blue = 4, Lit = 2 }) == Bits(S.Night) && R.Of(new GoalFacts { Blue = 5, Lit = 2 }) == 0, "SP-4", "one closed trail left out is enough to flip night skiing");
+            string system = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "ResortStarSystem.cs"));
+            int from = system.IndexOf("internal bool Stock(", StringComparison.Ordinal), to = system.IndexOf("private bool Facts(", StringComparison.Ordinal);
+            string stock = from >= 0 && to > from ? system.Substring(from, to - from) : "";
+            c(stock.Contains("view.ServedBuilt") && stock.Contains("v.BuiltResult.Attraction") &&
+              !new[] { ".Open", "Input.Served", "PresaleResult", "v.Result", ".Counted", ".Powered", "FlagClosed", "FlagOpen" }.Any(stock.Contains), "SP-4", "the stock reads no open state, no power and no score of today");
+        }
+
+        private static void Held(Action<bool, string, string> c)
+        {
+            var k = new R.Known();
+            int night = Bits(S.Night);
+            c(R.Hold(ref k, 0, 5000) && k.Mask == 0 && !R.Hold(ref k, 0, 9000), "SP-5", "the first answer after a load counts at once, also: nothing yet");
+            c(!R.Hold(ref k, night, 10000) && !R.Hold(ref k, night, 10000 + R.HoldFrames - 1) && k.Mask == 0 && !R.Hold(ref k, 0, 10000 + R.HoldFrames) && k.Mask == 0, "SP-5", "night skiing for less than a day: nothing changes");
+            c(!R.Hold(ref k, night, 400000) && R.Hold(ref k, night, 400000 + R.HoldFrames) && k.Mask == night, "SP-5", "a whole day without a break: the new name");
+            c(!R.Hold(ref k, 0, 900000) && !R.Hold(ref k, Bits(S.Families), 900000 + 200000) && !R.Hold(ref k, Bits(S.Families), 900000 + R.HoldFrames) &&
+              R.Hold(ref k, Bits(S.Families), 900000 + 200000 + R.HoldFrames), "SP-5", "another answer on the way starts the day again");
+            var wrap = new R.Known();
+            R.Hold(ref wrap, 0, uint.MaxValue - 1000);
+            c(!R.Hold(ref wrap, night, uint.MaxValue - 500) && !R.Hold(ref wrap, night, 1000) && R.Hold(ref wrap, night, R.HoldFrames), "SP-5", "over the end of the frame counter");
         }
     }
 }

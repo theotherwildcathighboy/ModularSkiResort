@@ -4,7 +4,7 @@
  * tools/test-hub-rules.js holds the oracles.
  */
 import { STAR_NEED, sameEntity } from "../bindings";
-import type { HistoryArea, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarNeed } from "../bindings";
+import type { HistoryArea, ResortStarsArea, SeasonReportArea, SeasonWatchMonth, StarMonth, StarNeed } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { monthBuckets, seasonFirstKey, seasonTotals, seasonsOf, sumRange } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
@@ -12,6 +12,10 @@ import type { HistoryBucket } from "./historyRules";
 export const MAX_STARS = 5;
 /** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM. */
 export const SPECIALTY_PCT = 15, EXPERT_VERTICAL_M = 400, BIG_VERTICAL_M = 600;
+/** C# ResortStarRules: CountFromM, GoodMonthGuests of the fourth and of the fifth star, LiftOpenPct, FullMaxPct. HotelWalkRules: WalkM. */
+export const COUNT_FROM_M = 300, GOOD_GUESTS: readonly number[] = [300, 750], LIFT_OPEN_PCT = 80, FULL_MAX_PCT = 25, HOTEL_WALK_M = 900;
+/** The hub shows so many of the open conditions, the others behind a click. */
+export const NEEDS_SHOWN = 3;
 /** The hint of the Overview that opens the season card (C# HiddenHintRules.IsId: small letters and digits). */
 export const CARD_HINT = "seasoncard";
 
@@ -27,9 +31,32 @@ export function starMarks(stars: number): boolean[] {
 
 const KINDS: readonly number[] = Object.values(STAR_NEED);
 
-/** What is still missing for the next star. A kind this build does not know draws nothing. */
+const known = (area: ResortStarsArea | null): StarNeed[] => (area ? area.needs.filter((n) => KINDS.indexOf(n.kind) >= 0) : []);
+
+/** A thing that is there or not: its row says "None yet" instead of a number and a bar. */
+export function isOneThing(n: StarNeed): boolean {
+  return n.goal === 1 && n.monthsNeeded === 0;
+}
+
+/** How near a missing condition is, 0 to 1. One thing to build is near, whatever stands today. */
+const nearness = (n: StarNeed): number => (isOneThing(n) && n.kind !== STAR_NEED.FirstGuest ? 0.8 : needShare(n));
+
+/** What is still missing for the next star, the nearest first. A kind this build does not know draws nothing. */
 export function missingNeeds(area: ResortStarsArea | null): StarNeed[] {
-  return area ? area.needs.filter((n) => !n.done && KINDS.indexOf(n.kind) >= 0) : [];
+  return known(area).filter((n) => !n.done).map((n, i) => ({ n, i })).sort((a, b) => nearness(b.n) - nearness(a.n) || a.i - b.i).map((x) => x.n);
+}
+
+/** What the next star asks for and the area has. */
+export function doneNeeds(area: ResortStarsArea | null): StarNeed[] {
+  return known(area).filter((n) => n.done);
+}
+
+/** What made a month fall short of a good one, by weight. */
+export type MonthWhy = "good" | "guests" | "lifts" | "full";
+export function monthWhy(m: StarMonth, star: number): MonthWhy {
+  if (m.good) return "good";
+  if (m.guests < GOOD_GUESTS[star >= MAX_STARS ? 1 : 0]) return "guests";
+  return m.open >= 0 && m.open < LIFT_OPEN_PCT ? "lifts" : "full";
 }
 
 /** The filled part of a need's bar, 0 to 1. A profit has twelve months to fill, then the money decides: 0 until it is above zero. */

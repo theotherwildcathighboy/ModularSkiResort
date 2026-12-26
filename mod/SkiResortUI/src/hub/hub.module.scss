@@ -6490,6 +6490,34 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
 }
 
+// The good months: a small mark each, filled when it is there
+.starMonths {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  margin-top: 4rem;
+}
+
+.starMonth {
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+  height: calc(8rem * var(--fontScale));
+  margin-right: 4rem;
+  background-color: var(--hubStarOff);
+}
+
+.starMonthOn {
+  background-color: var(--hubGold);
+}
+
+.starWaits {
+  flex-shrink: 0;
+  padding: 0rem 10rem 6rem 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
 .starFill {
   background-color: var(--hubGold);
 }

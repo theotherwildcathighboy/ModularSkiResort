@@ -1093,6 +1093,9 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The load pass looked for old runs: from then on TrailSystem.IsFrozenArea names the ones that wait. True once disabled.</summary>
+        internal bool Looked => m_LoadPassDone || m_Disabled;
+
         internal int RunCount => m_Phase == Phase.Review ? ReviewRuns : m_Pending.Count;
 
         /// <summary>Up to <paramref name="max"/> rows that need the player's eye: lost runs, bowls, bands that the new shape reads otherwise.</summary>
