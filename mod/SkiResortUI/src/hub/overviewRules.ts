@@ -5,8 +5,8 @@
  * missed grooming. Every worth is a number C# sent.
  * tools/test-hub-rules.js holds the oracles.
  */
-import { AVALANCHE_MORNING, LIFT_STATE, PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
-import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HiddenHintsArea, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
+import { AVALANCHE_MORNING, LIFT_STATE, PROBLEM, SEASON_FINDING, SNOW_LOAD, sameEntity } from "../bindings";
+import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HiddenHintsArea, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding, SnowLoad } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
 import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer, trailsBySnow, trailsOf } from "./hubRules";
@@ -232,6 +232,18 @@ export function morningsOf(rows: readonly AvalancheMorning[], resorts: readonly 
     const area = morningAsks(m) ? resorts.find((r) => r.kind === 0 && sameEntity(r.sign, m.sign)) : undefined;
     if (area) away.push({ m, area });
   }
+  return { own, away };
+}
+
+/** A large avalanche waits for the player's choice. The launcher's mark. */
+export const loadAsks = (l: SnowLoad): boolean => l.state === SNOW_LOAD.Asks;
+
+/** The trails with a high snow load that the Overview of `sign` shows: its own while they ask or wait for the ordered blast, and the first of each other
+ *  area that asks. */
+export function loadsOf(rows: readonly SnowLoad[], resorts: readonly ResortRow[], sign: Entity): { own: SnowLoad[]; away: Array<{ l: SnowLoad; area: ResortRow }> } {
+  const own = rows.filter((l) => sameEntity(l.sign, sign) && (loadAsks(l) || l.state === SNOW_LOAD.Ordered));
+  const away = resorts.filter((r) => r.kind === 0 && !sameEntity(r.sign, sign))
+    .flatMap((area) => rows.filter((l) => loadAsks(l) && sameEntity(l.sign, area.sign)).slice(0, 1).map((l) => ({ l, area })));
   return { own, away };
 }
 

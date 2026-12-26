@@ -137,6 +137,7 @@ namespace SkiTestBridge
                     return new JObject { ["pass"] = "at the next update (256 frames at most)", ["frame"] = m_Simulation.frameIndex };
                 case "slide": return HazardSlide(args);
                 case "cannons": return HazardCannons();
+                case "load": return HazardLoad(args);            // TestBridgeSystem.HazardLook.cs
                 case "close": return HazardClose(args);
                 case "climate": return HazardClimate();
                 case "destroy": return HazardDestroy(args);
@@ -155,7 +156,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world, look, map, mapslide, cannons)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world, look, map, mapslide, cannons, load)");
             }
         }
 

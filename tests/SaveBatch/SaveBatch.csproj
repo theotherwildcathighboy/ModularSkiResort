@@ -55,6 +55,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAvalancheCannon.cs" Link="SkiAvalancheCannon.cs" />
     <Compile Include="TrailSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSlide.cs" Link="SkiTrailSlide.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailLoad.cs" Link="SkiTrailLoad.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGroomingShed.cs" Link="SkiGroomingShed.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPumpHouse.cs" Link="SkiPumpHouse.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSnowOrder.cs" Link="SkiSnowOrder.cs" />

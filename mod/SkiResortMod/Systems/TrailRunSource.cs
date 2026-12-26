@@ -190,7 +190,8 @@ namespace SkiResortMod.Systems
         /// (HazardRules.ClosedOnlyTimed): it opens by itself at the control's end. False for a non-trail run. Main thread (the graph build).</summary>
         internal static bool ClosedOnlyTimed(EntityManager em, Entity run) =>
             run != Entity.Null && em.TryGetComponent(run, out SkiTrail t) &&
-            HazardRules.ClosedOnlyTimed(t.m_Flags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(run));
+            HazardRules.ClosedOnlyTimed(t.m_Flags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(run)) &&
+            !(SkiHazardSystem.Current?.IsHeld(run) ?? false);   // a trail that waits for its large blast has no end
 
         /// <summary>The frame the control on the trail ends, 0 = none. Main thread (the graph build).</summary>
         internal static uint ControlEndsAt(EntityManager em, Entity run) =>

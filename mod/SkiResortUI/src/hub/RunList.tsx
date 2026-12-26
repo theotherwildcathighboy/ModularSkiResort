@@ -22,6 +22,7 @@ import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
 import { BandMarker, ColumnLength, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, meterArg, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
+import { LoadLine } from "./LoadRow";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
@@ -221,6 +222,7 @@ export function TrailStats({ row, live, liftName, gating, night, closedSeason = 
           {notes.map((l, i) => <div key={i} className={styles.note1}>{l}</div>)}
         </div>
       )}
+      <LoadLine trail={row.entity} t={t} />
       {s.depth && <InfoLine label={t(HUB_LOC.mountainRunSnowDepth)} value={s.depth} />}
       {row.served && liftName && <InfoLine label={t(HUB_LOC.colLift)} value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName} />}
       {(row.served && !liftName) || (!row.served && row.member) ? (

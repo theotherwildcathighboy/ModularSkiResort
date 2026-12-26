@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 166;
+export const HUB_CONTRACT = 168;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2565,6 +2565,29 @@ export interface AvalancheMorning {
   trail: Entity;
 }
 
+/** SnowLoad.state and the snowLoad trigger's argument (Ordered or Kept). C# LoadHold. Bare = nobody clears the snow. Auto = closed, and blasted before
+ *  the lifts open. Asks = closed, and the player decides. Kept = the player keeps it closed. Ordered = blasted when nobody is in the way. */
+export const SNOW_LOAD = { Bare: 0, Auto: 1, Asks: 2, Kept: 3, Ordered: 4 } as const;
+
+/** `snowLoads`: one row per trail whose snow load is high: its next slide or blast can be a large avalanche. */
+export interface SnowLoad {
+  trail: Entity;
+  sign: Entity;
+  name: string;
+  /** SNOW_LOAD. */
+  state: number;
+  /** The size of the avalanche, 3 to 5. */
+  size: number;
+  /** What it reaches: buildings that it destroys, roads and tracks that it buries, lifts that it closes. 0 for Bare. */
+  buildings: number;
+  roads: number;
+  lifts: number;
+  /** What the blast costs, by a cannon or by the patrol, and whether the city has that. */
+  cost: number;
+  cannon: boolean;
+  canPay: boolean;
+}
+
 /** MountainState.state: being painted and none to show yet, shown, none for this area (nothing on the mountain, or the painting failed). */
 export const MOUNTAIN_STATE = { wait: 0, shown: 1, none: 2 } as const;
 
@@ -2648,6 +2671,7 @@ export const BINDING = {
   news: "news",  // what happened, saved with the city
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
+  snowLoads: "snowLoads",  // the trails with a high snow load, always observed (the launcher's mark)
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
   mountainMoves: "mountainMoves",  // per lift of `mountain`: it moves now
   guide: "guide",  // the opening guide
@@ -2746,6 +2770,7 @@ export const TRIGGER = {
   showHint: "showHint",  // show a hidden hint again (sign, id)
   newsSeen: "newsSeen",  // the News page shows: its entries stop being new when the hub closes
   avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
+  snowLoad: "snowLoad",  // the player's choice for a trail with a high snow load (trail, SNOW_LOAD)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
@@ -2848,6 +2873,7 @@ export const FALLBACK = {
   news: [] as readonly NewsRow[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   avalancheMornings: [] as readonly AvalancheMorning[],
+  snowLoads: [] as readonly SnowLoad[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
   mountainMoves: [] as readonly boolean[],
   guide: { steps: false, lift: NULL_ENTITY } as OpeningGuide,
@@ -2961,6 +2987,8 @@ export const news$: ValueBinding<readonly NewsRow[]> = bindValue<readonly NewsRo
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The avalanche mornings. Always observed: the launcher shows a mark while one waits for a choice. */
 export const avalancheMornings$: ValueBinding<readonly AvalancheMorning[]> = bindValue<readonly AvalancheMorning[]>(GROUP, BINDING.avalancheMornings, FALLBACK.avalancheMornings);
+/** The trails with a high snow load. Always observed: the launcher shows a mark while one waits for a choice. */
+export const snowLoads$: ValueBinding<readonly SnowLoad[]> = bindValue<readonly SnowLoad[]>(GROUP, BINDING.snowLoads, FALLBACK.snowLoads);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 /** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */
@@ -3095,6 +3123,8 @@ export const hubTriggers = {
   newsSeen: (): void => fire(TRIGGER.newsSeen),
   /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
   avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
+  /** Blast a trail with a high snow load (Ordered) or keep it closed (Kept). C# checks the money and what lies in the way. */
+  snowLoad: (trail: Entity, choice: number): void => fire(TRIGGER.snowLoad, wire(trail), choice),
   /** Close the free season's notice. The save keeps it closed. */
   operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */

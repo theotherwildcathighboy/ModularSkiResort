@@ -152,7 +152,7 @@ namespace SkiResortMod.Systems
             int hours = (int)(SkiDayRules.NightCloseHour - hourOfDay) + 1;
             var area = new Dictionary<Entity, double[]>();
             var own = new List<KeyValuePair<Entity, double[]>>();
-            foreach (KeyValuePair<Entity, double2> pt in m_PassTrails)
+            foreach (KeyValuePair<Entity, double> pt in m_PassTrails)
             {
                 if (!m_Memo.TryGetValue(pt.Key, out TrailMemo m) || m.Gate == Entity.Null || !(m.Terrain > 0f) || !EntityManager.TryGetComponent(pt.Key, out SkiTrailHazard hz))
                     continue;
@@ -249,7 +249,7 @@ namespace SkiResortMod.Systems
         /// closed too now.</summary>
         private bool AddMorningTrail(Entity trail, in TrailMemo m, double hour, int dayKey, uint now)
         {
-            if (m.Gate == Entity.Null || !EntityManager.Exists(trail))
+            if (m.Gate == Entity.Null || !EntityManager.Exists(trail) || IsHeld(trail))
                 return false;
             bool any = ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t), byPlayer = PlayerClosedTrail(trail);
             if (m.Cannon != Entity.Null && t.HeldFrom == 0)
@@ -370,7 +370,7 @@ namespace SkiResortMod.Systems
             uint from = (uint)AvalancheRules.FrameIn(now, AvalancheMorningRules.FirstBlastHours);
             foreach (KeyValuePair<Entity, TrailMemo> kv in m_Memo)
             {
-                if (kv.Value.Gate != sign || !ReadMorning(kv.Key, kv.Value, hour, dayKey, now, out MorningTrail t) ||
+                if (kv.Value.Gate != sign || IsHeld(kv.Key) || !ReadMorning(kv.Key, kv.Value, hour, dayKey, now, out MorningTrail t) ||
                     (kv.Value.Cannon != Entity.Null && t.HeldFrom == 0))
                     continue;
                 if (next == MorningChoice.Blast && (t.Gains || t.Quiet) && !PlayerClosedTrail(kv.Key))
@@ -431,6 +431,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The player chose "stay closed" for this waiting trail.</summary>
+        private bool KeptByChoice(Entity trail, in TrailMemo m, double hour, int dayKey, uint now) => ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t) && t.HeldFrom != 0;
+
         private bool IsBlastDue(Entity trail) => m_BlastDue.Exists(d => d.Trail == trail);
 
         /// <summary>One release per update, never with people on the trail or on a trail it runs over, and while a cloud is free for it: the
@@ -454,7 +457,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 if (!m_Memo.TryGetValue(due.Trail, out TrailMemo m) || !EntityManager.Exists(due.Trail) || PlayerClosedTrail(due.Trail) ||
-                    !EntityManager.TryGetComponent(due.Trail, out SkiTrailHazard hz) || AvalancheRules.ReasonOf(hz.State, now) != HazardReason.Control)
+                    !EntityManager.TryGetComponent(due.Trail, out SkiTrailHazard hz) || IsHeld(due.Trail) || AvalancheRules.ReasonOf(hz.State, now) != HazardReason.Control)
                 {
                     if (due.Cannon != Entity.Null)
                         NotFired(due.Trail);

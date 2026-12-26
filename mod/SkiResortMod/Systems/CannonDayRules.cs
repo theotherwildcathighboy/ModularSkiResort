@@ -16,16 +16,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>One hourly pass over a trail that only a cannon protects (AvalancheRules.Step is the one of all the others).
         /// <paramref name="fires"/>: the cannon can fire now. Its first such pass of a day decides: it fires for a trail that is closed for danger, or from
-        /// ControlAt on. Then nothing closes the trail until the next day. FlagRiseToday remembers whether a bare trail would be closed now. Without a shot
-        /// the trail is a bare one.</summary>
-        public static HazardState Step(HazardState s, double h, bool fires, uint now, double hourOfDay, int dayKey)
+        /// ControlAt on, or for the snow that lies there (<paramref name="due"/>, SlopeLoadRules.RoutineM). Then nothing closes the trail until the next
+        /// day. FlagRiseToday remembers whether a bare trail would be closed now. Without a shot the trail is a bare one.</summary>
+        public static HazardState Step(HazardState s, double h, bool fires, uint now, double hourOfDay, int dayKey, bool due = false)
         {
             bool had = (s.Flags & AvalancheRules.FlagControlToday) != 0, controlled = ControlledOn(s, dayKey);
             bool bareCloses = (s.Flags & (had ? AvalancheRules.FlagRiseToday : AvalancheRules.FlagRiskClosed)) != 0 ? h >= AvalancheRules.ReopenAt : h >= AvalancheRules.CloseAt;
             if (fires && s.DayKey != dayKey)
             {
                 s.DayKey = dayKey;
-                controlled = bareCloses || h >= AvalancheRules.ControlAt;
+                controlled = bareCloses || h >= AvalancheRules.ControlAt || due;
                 if (controlled)
                     s.UntilFrame = AvalancheRules.Later(s.UntilFrame, AvalancheRules.FrameIn(now, math.max(0.0, AvalancheRules.ControlOpenHour(h) - hourOfDay)), now);
             }

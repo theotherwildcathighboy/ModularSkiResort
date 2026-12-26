@@ -593,6 +593,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 168 (snow load): the binding `snowLoads`: one row per trail with a high snow load (`SkiHazardSystem.Loads`), with what its slide reaches. The
+  trigger `snowLoad` (trail, `LoadHold`) orders the blast or keeps the trail closed. A held trail sends `hazardUntilMin` -1.
 - 166 (mid station at an angle): `liftLine` has `midStation`: "left", "straight" or "right", or "" for no offer. The offer needs a gondola
   station on the game's tool and a station in the city that could be its other half. It is "" too while a loose line end is in reach. The trigger `liftMidStation` sets it (`MidStationSnapSystem.Bend`).
 - 165 (Smooth rolls): `DrawRun.smoothRolls` after `evenSlope`, and the `setDrawRun` key "smoothRolls". It is the option `CatTrackSmoothRolls`. Each of the

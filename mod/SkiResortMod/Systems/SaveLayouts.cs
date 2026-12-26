@@ -201,6 +201,10 @@ namespace SkiResortMod.Systems
             // 1.2 (avalanche cannon): its shots in one season, on the building, a NEW type. Absent = none. Spare rule: SkiAvalancheCannon.WithShots.
             new Layout("SkiAvalancheCannon", "AvalancheCannon", KindComponent,
                 new LayoutVersion(1, 13, "m_SeasonKey:i32 m_Shots:i32 m_Spare:i32")),
+            // 1.2 (snow load): the snow in the start zone of a trail since its last slide or blast, on the trail, a NEW type. Absent = none.
+            // Spare rule: SkiTrailLoad.With.
+            new Layout("SkiTrailLoad", "TrailLoad", KindComponent,
+                new LayoutVersion(1, 17, "m_LoadMm:i32 m_Hour:i32 m_Flags:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

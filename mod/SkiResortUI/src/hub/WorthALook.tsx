@@ -4,7 +4,7 @@
  * next ski season, trails closed for avalanches for today only, and it shows again when it counts more (overviewRules.putAside). The row keeps
  * its place with Undo until the page closes. The News page (NewsView.tsx) brings it back later: its link stands in the heading, with the number of
  * new entries. The fold "more" belongs to the view "overview".
- * An avalanche morning stands above the list (MorningRow.tsx).
+ * An avalanche morning and the large blasts stand above the list (MorningRow.tsx, LoadRow.tsx).
  * Panel file (gate R11): subscribes hiddenHints$, news$, resorts$, folds$. The rows come from OverviewPage.tsx.
  */
 import { useRef, useState } from "react";
@@ -13,7 +13,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { SEASON_FINDING, hiddenHints$, hubTriggers, news$, resorts$, sameEntity } from "../bindings";
-import type { AvalancheMorning, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
+import type { AvalancheMorning, LiftRow, ProblemRow, ResortLive, ResortRow, SnowLoad } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
@@ -22,6 +22,7 @@ import { folds$, historyBack$, isFoldOpen, seasonCard$, seasonPick$, toggleFold,
 import { monthOfKey, yearOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
 import { freshNews, knownNews } from "./newsRules";
+import { LoadRow } from "./LoadRow";
 import { MorningAway, MorningRow } from "./MorningRow";
 import { forToday, hintCount, lookLayout, putAside } from "./overviewRules";
 import type { LookRow, LookWorth, PutAside } from "./overviewRules";
@@ -195,7 +196,7 @@ export function HintRow({ r, c, area }: { r: LookRow; c: LookContext; area: Para
 }
 
 /** `hut`: a patrol hut can be placed now. */
-export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArray<{ m: AvalancheMorning; area: ResortRow }>; hut: boolean }
+export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArray<{ m: AvalancheMorning; area: ResortRow }>; hut: boolean; loads: { own: readonly SnowLoad[]; away: ReadonlyArray<{ l: SnowLoad; area: ResortRow }> } }
 
 /** The heading with the link to the News page. `hidden`: hints that are put aside, null = there is no list, so without news no heading. */
 export function LookHead({ hidden, t }: { hidden: number | null; t: Translate }): JSX.Element | null {
@@ -229,7 +230,9 @@ export function WorthALook({ rows, morning, c }: { rows: { faults: readonly Look
       <LookHead hidden={hidden.length} t={t} />
       {morning.own && <MorningRow m={morning.own} hut={morning.hut} t={t} />}
       {morning.away.map((x) => <MorningAway key={`${x.area.sign.index}`} m={x.m} area={x.area} t={t} />)}
-      {top.length === 0 && !morning.own && morning.away.length === 0 && (
+      {morning.loads.own.map((l) => <LoadRow key={`l${l.trail.index}`} l={l} t={t} />)}
+      {morning.loads.away.map((x) => <MorningAway key={`l${x.area.sign.index}`} m={null} head={<LocText entry={HUB_FMT.loadTitle} args={{ TRAIL: x.l.name }} />} area={x.area} t={t} />)}
+      {top.length === 0 && !morning.own && morning.away.length + morning.loads.own.length + morning.loads.away.length === 0 && (
         <div className={styles.lookNone}>
           <Glyph src="Media/Glyphs/Checkmark.svg" className={styles.lookNoneGlyph} />
           <div>{t(HUB_LOC.problemNone)}</div>

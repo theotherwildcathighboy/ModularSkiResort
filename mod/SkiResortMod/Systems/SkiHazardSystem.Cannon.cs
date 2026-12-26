@@ -90,7 +90,7 @@ namespace SkiResortMod.Systems
             foreach (Entity trail in new List<Entity>(m_Memo.Keys))
             {
                 TrailMemo m = m_Memo[trail];
-                if (m.Cannon == Entity.Null || !m_MorningOpen.Contains(m.Gate) || !EntityManager.Exists(trail) || PlayerClosedTrail(trail))
+                if (m.Cannon == Entity.Null || IsHeld(trail) || !m_MorningOpen.Contains(m.Gate) || !EntityManager.Exists(trail) || PlayerClosedTrail(trail))
                     continue;
                 bool decided = m.CannonOnly && m_ControlledNow.Contains(trail);
                 if (!ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t) || t.HeldFrom != 0 || !(t.Gains || t.Quiet || (decided && t.Waits)))

@@ -251,6 +251,7 @@ const ENUM_PAIRS = [
   ["SKI_DAY_EVENT", "Systems/SkiResortDayRules.cs", "SkiDayEventKind"],  // contract 76 (1.1 T342)
   ["LIFT_CLOSED_WHY", "Systems/HubRules.cs", "LiftClosedWhy"],  // contract 88 (T354c)
   ["AVALANCHE_MORNING", "Systems/AvalancheMorningRules.cs", "MorningChoice"],
+  ["SNOW_LOAD", "Systems/SlopeLoadRules.cs", "LoadHold"],
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
   ["BUILDING_KIND", "Systems/BuildingRowRules.cs", "BuildingKind"],  // contract 95 (r30 buildings)
   ["BUILDING_STATE", "Systems/BuildingRowRules.cs", "BuildingState"],  // contract 95

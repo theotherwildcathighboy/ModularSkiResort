@@ -170,6 +170,7 @@
     // The choice of an avalanche morning. Closed keeps the time the trails would open
     avalancheMorning: (sign, choice) => set("avalancheMornings", (get("avalancheMornings") || []).map((m) => (m.sign.index === sign.index
       ? Object.assign({}, m, { choice }, choice === 1 ? { openMin: m.blastMin, blastMin: -1 } : {}) : m))),
+    snowLoad: (trail, state) => set("snowLoads", (get("snowLoads") || []).map((l) => (l.trail.index === trail.index ? Object.assign({}, l, { state }) : l))),
     showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? withoutHint(x, id) : x)).filter((x) => x.ids.length > 0)),
     addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },

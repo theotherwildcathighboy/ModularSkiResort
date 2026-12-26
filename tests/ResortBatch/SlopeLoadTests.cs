@@ -1,0 +1,214 @@
+// SlopeLoadTests - the snow load of a trail's start zone (SlopeLoadRules.cs).
+//   AV-B1  the hour: snow adds, settles and thaws, never below zero; the step over many hours is the hours one by one, over the year's end too
+//   AV-B2  the size of a blast by the load, what a slide leaves, the size roll and the factor on a natural slide's chance
+//   AV-B3  a zone that is cleared every day can never reach a large blast, on any weather
+//   AV-B4  source gates: no blast without the read of who is in the way, no question left out, the load never touches the danger
+//   AV-B5  years on every climate: slides, blasts and buildings for "always cleared", "one morning in three" and "never", with and without the factor
+
+using System;
+using System.Globalization;
+using System.IO;
+using SkiResortMod.Systems;
+
+namespace ResortBatch
+{
+    public static class SlopeLoadTests
+    {
+        private const string SystemsDir = "mod/SkiResortMod/Systems", ClimateDir = "tests/ResortBatch/fixtures/climate";
+        private const int Years = 2000;
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            Hours(check);
+            Sizes(check);
+            Cleared(check);
+            Gates(check);
+            Batch(check);
+        }
+
+        private static bool Near(double a, double b, double e = 1e-4) => Math.Abs(a - b) <= e;
+
+        private static void Hours(Func<bool, string, string, bool> check)
+        {
+            const float add = RunSnowRules.MapAddPerPrecipHourM;
+            check(Near(SlopeLoadRules.Hour(0f, true, -5f), add) && Near(SlopeLoadRules.Hour(0f, false, -5f), 0f) && SlopeLoadRules.Hour(0.1f, false, 2f) == 0f, "AV-B1", "snow, a dry hour or a warm one on a bare slope is wrong");
+            float day = 10f;
+            for (int h = 0; h < 24; h++)
+                day = SlopeLoadRules.Hour(day, false, -5f);
+            check(Near(day, 10.0 * Math.Exp(-0.25), 0.01), "AV-B1", "a cold day does not take 22 % of the load: " + day);
+            check(SlopeLoadRules.Hour(10f, false, 1f) < SlopeLoadRules.Hour(10f, false, 0f) && SlopeLoadRules.Hour(10f, false, -9f) == SlopeLoadRules.Hour(10f, false, 0f) && SlopeLoadRules.Hour(float.NaN, true, 0f) == 0f &&
+                  SlopeLoadRules.Hour(100f, true, -5f) == SlopeLoadRules.MostM, "AV-B1", "thaw, NaN or the upper end is wrong");
+            var rain = new float[48];
+            var air = new float[48];
+            for (int h = 0; h < 48; h++)
+            {
+                rain[h] = h % 5 < 3 ? 1f : 0f;
+                air[h] = h > 30 && h < 34 ? 4f : -3f;
+            }
+            foreach (int from in new[] { 0, 29, 40, 47 })
+            {
+                float one = 2f, all = SlopeLoadRules.Until(2f, from, (from + 20) % 48, rain, air, 100f, 0f, 0.01f, 0f);
+                for (int k = 1; k <= 20; k++)
+                    one = SlopeLoadRules.Until(one, (from + k - 1) % 48, (from + k) % 48, rain, air, 100f, 0f, 0.01f, 0f);
+                check(Near(one, all), "AV-B1", $"20 hours from {from} on are not the hours one by one: {all} and {one}");
+            }
+            check(SlopeLoadRules.Until(3f, 7, 7, rain, air, 100f, 0f, 0.01f, 0f) == 3f && SlopeLoadRules.Until(3f, 7, 9, null, air, 100f, 0f, 0.01f, 0f) == 3f, "AV-B1", "the same hour or no table changes the load");
+        }
+
+        private static void Sizes(Func<bool, string, string, bool> check)
+        {
+            foreach ((float load, int size) in new[] { (0f, 1), (8.99f, 1), (9f, 3), (10.49f, 3), (10.5f, 4), (11.99f, 4), (12f, 5), (16f, 5) })
+                check(SlopeLoadRules.BlastSize(load) == size, "AV-B2", $"{load} m gives a blast of size {SlopeLoadRules.BlastSize(load)}, not {size}");
+            check(SlopeLoadRules.Left(8f, 1) == 4f && SlopeLoadRules.Left(8f, 2) == 2f && SlopeLoadRules.Left(8f, 3) == 0f && SlopeLoadRules.Left(8f, 5) == 0f, "AV-B2", "what a slide leaves is wrong");
+            check(SlopeLoadRules.ChanceFactor(0f) == 1.0 && SlopeLoadRules.ChanceFactor(4.5f) == 1.0 && Near(SlopeLoadRules.ChanceFactor(8.25f), 2.0) && SlopeLoadRules.ChanceFactor(12f) == 3.0 && SlopeLoadRules.ChanceFactor(16f) == 3.0,
+                  "AV-B2", "the factor is not 1 up to 4.5 m and 3 from 12 m on");
+            check(HazardSlideRules.Chance(0.39) * SlopeLoadRules.ChanceFactor(16f) == 0.0, "AV-B2", "the load alone starts a slide");
+            check(Near(AvalancheSizeRules.Odds(1.0, SlopeLoadRules.SizeLoad(9f)), 1.8) && Near(AvalancheSizeRules.Odds(0.4, SlopeLoadRules.SizeLoad(0f)), 0.6) &&
+                  Near(AvalancheSizeRules.Odds(1.0, SlopeLoadRules.SizeLoad(16f)), 2.1), "AV-B2", "the size odds of a load are wrong");
+            HazardState s = SlopeLoadRules.Held(new HazardState { Flags = AvalancheRules.FlagRiskClosed | 1 << 20 }, 5000, 77);
+            check(AvalancheRules.ReasonOf(s, 5000) == HazardReason.Control && AvalancheRules.ReasonOf(s, AvalancheRules.FrameAfter(s.UntilFrame, 5000) ? (uint)s.UntilFrame + 1 : 5000) == HazardReason.None && s.DayKey == 77 &&
+                  (s.Flags & 1 << 20) != 0 && AvalancheRules.FrameAfter(s.UntilFrame, 5000 + (uint)AvalancheRules.FramesPerHour), "AV-B2", "a held trail is not closed until past the next pass, or lost a flag bit");
+            check(SlopeLoadRules.StateOf(false, false, true) == LoadHold.Auto && SlopeLoadRules.StateOf(false, false, false) == LoadHold.Asks && SlopeLoadRules.StateOf(false, true, true) == LoadHold.Kept &&
+                  SlopeLoadRules.StateOf(true, false, false) == LoadHold.Ordered, "AV-B2", "a blast that reaches something does not ask");
+            HazardState calm = CannonDayRules.Step(default, 0.1, true, 5000, 5.2, 9), due = CannonDayRules.Step(default, 0.1, true, 5000, 5.2, 9, true), idle = CannonDayRules.Step(default, 0.1, false, 5000, 5.2, 9, true);
+            check(!CannonDayRules.ControlledOn(calm, 9) && CannonDayRules.ControlledOn(due, 9) && !CannonDayRules.ControlledOn(idle, 9), "AV-B2", "a cannon does not clear a calm day's snow, or fires when it cannot");
+        }
+
+        private static void Cleared(Func<bool, string, string, bool> check)
+        {
+            float worst = SlopeLoadRules.RoutineM, after = 0f;   // just under the bar yesterday, or cleared
+            for (int h = 0; h < 24; h++)
+            {
+                worst = SlopeLoadRules.Hour(worst, true, -5f);
+                after = SlopeLoadRules.Hour(after, true, -5f);
+            }
+            check(worst < SlopeLoadRules.HighM && after < SlopeLoadRules.HighM, "AV-B3", $"a day of snow brings {worst:F2} m: a large blast on a trail that is cleared every day");
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  load/AV-B3 24 hours of snow on {0} m that nobody cleared: {1:F2} m, a large blast needs {2}", SlopeLoadRules.RoutineM, worst, SlopeLoadRules.HighM));
+        }
+
+        private static void Gates(Func<bool, string, string, bool> check)
+        {
+            string load = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Load.cs")), rules = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheRules.cs"));
+            int at = load.IndexOf("private bool BlastLarge(", StringComparison.Ordinal), end = load.IndexOf("// ----", at + 1, StringComparison.Ordinal);
+            string blast = at < 0 ? "" : load.Substring(at, end - at);
+            int seen = blast.IndexOf("CountReach(", StringComparison.Ordinal), people = blast.IndexOf("Occupancy(trail, aimed", StringComparison.Ordinal), pay = blast.IndexOf("PayBlast(", StringComparison.Ordinal),
+                slide = blast.IndexOf("Slide(trail, aimed", StringComparison.Ordinal);
+            check(seen > 0 && people > seen && pay > people && slide > pay, "AV-B4", "a large blast does not read what it reaches, then the people, then the money, before the slide");
+            check(load.Split(new[] { "Slide(trail, aimed" }, StringSplitOptions.None).Length == 2 && blast.Contains("l.Buildings > seen.Buildings"), "AV-B4", "a second place starts a large blast, or it reaches more than the player saw");
+            check(load.Contains("l.State == LoadHold.Ordered || (l.State == LoadHold.Auto && AvalancheMorningRules.QuietWindow(hour))"), "AV-B4", "a blast without an order can come while the lifts run, or with a question open");
+            check(load.Contains("SkiResortSettings.AvalanchesOn && NaturalDisastersOn"), "AV-B4", "a large blast ignores the avalanche or the natural disaster switch");
+            check(!rules.Contains("SlopeLoadRules"), "AV-B4", "the danger reads the snow load: the closures and the avalanche mornings would move");
+        }
+
+        // ------------------------------------------------------------------------------------------------ the years
+
+        private struct Sum
+        {
+            public double Small, Large, Buildings, BlastBuildings, MaxM;
+            public double[] Blasts;
+
+            public void Add(in Sum o)
+            {
+                Small += o.Small;
+                Large += o.Large;
+                Buildings += o.Buildings;
+                BlastBuildings += o.BlastBuildings;
+                MaxM = Math.Max(MaxM, o.MaxM);
+                Blasts ??= new double[6];
+                for (int i = 0; i < 6; i++)
+                    Blasts[i] += o.Blasts[i];
+            }
+        }
+
+        /// <summary>A trail with something to destroy all along its path. <paramref name="works"/>: the share of the mornings on which someone clears it.</summary>
+        private static Sum Trail(float[] air, float[] rain, float y, float terrain, double works, bool factor, int seed)
+        {
+            int n = air.Length;
+            double scale = AvalancheRules.StormScaleAt(rain, air, y, 0f, 0.01f, 0f, out _, out _);
+            var h = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                AvalancheRules.Weather(rain, air, i, AvalancheRules.RingHours, y, 0f, 0.01f, 0f, out double cm, out int warm);
+                h[i] = AvalancheRules.DangerOf(terrain, cm, warm, scale, 100);
+            }
+            var rng = new Random(seed);
+            var r = new Sum { Blasts = new double[6] };
+            float load = 0f;
+            int debris = 0;
+            for (int t = 0; t < n * (Years + 1); t++)
+            {
+                int hour = t % n;
+                load = SlopeLoadRules.Until(load, (hour + n - 1) % n, hour, rain, air, y, 0f, 0.01f, 0f);
+                debris--;
+                if (t < n)
+                    continue;   // the first year fills the slope
+                r.MaxM = Math.Max(r.MaxM, load);
+                if (hour % 24 != 5 || debris > 0)
+                    continue;
+                if (rng.NextDouble() < works)
+                {
+                    if (load < SlopeLoadRules.RoutineM)
+                        continue;
+                    byte size = SlopeLoadRules.BlastSize(load);
+                    r.Blasts[size]++;
+                    r.BlastBuildings += size >= SlopeLoadRules.LargeSize ? AvalancheSizeRules.Buildings(size) : 0;
+                    load = 0f;
+                }
+                else if (rng.NextDouble() < Math.Min(1.0, HazardSlideRules.Chance(h[hour]) * (factor ? SlopeLoadRules.ChanceFactor(load) : 1.0)))
+                {
+                    byte size = AvalancheSizeRules.Roll(h[hour], SlopeLoadRules.SizeLoad(load), rng.NextDouble());
+                    if (size >= SlopeLoadRules.LargeSize)
+                        r.Large++;
+                    else
+                        r.Small++;
+                    r.Buildings += AvalancheSizeRules.Buildings(size);
+                    load = SlopeLoadRules.Left(load, size);
+                    debris = (int)AvalancheSizeRules.ClearHours(size, false);
+                }
+            }
+            return r;
+        }
+
+        private static void Batch(Func<bool, string, string, bool> check)
+        {
+            var regimes = new (string Name, double Works, bool Factor)[] { ("always", 1.0, true), ("one in 3", 1.0 / 3.0, true), ("never", 0.0, true), ("never, no factor", 0.0, false) };
+            foreach (float terrain in new[] { 1f, 0.85f, 0.7f })
+            {
+                var all = new Sum[regimes.Length];
+                int places = 0;
+                foreach ((string name, float[] heights) in HazardTests.Climates)
+                {
+                    HazardTests.ReadClimate(Path.Combine(ClimateDir, name + ".csv"), out float[] air, out float[] rain);
+                    foreach (float y in heights)
+                    {
+                        places++;
+                        for (int i = 0; i < regimes.Length; i++)
+                        {
+                            Sum s = Trail(air, rain, y, terrain, regimes[i].Works, regimes[i].Factor, 4711 + places);
+                            all[i].Add(s);
+                            string at = $"{name} +{y} m, slope {terrain}, {regimes[i].Name}";
+                            if (i == 0)
+                                check(s.Small + s.Large + s.Blasts[3] + s.Blasts[4] + s.Blasts[5] == 0, "AV-B5", at + ": a slide or a large blast on a trail that is cleared every morning");
+                            if (terrain == 1f && i > 1)
+                                Print($"{name} +{y} m", regimes[i].Name, s, 1);
+                        }
+                    }
+                }
+                for (int i = 0; i < regimes.Length; i++)
+                    Print($"ALL {places} places, slope {terrain.ToString(CultureInfo.InvariantCulture)}", regimes[i].Name, all[i], places);
+                double never = all[2].Buildings / places / Years, before = all[3].Buildings / places / Years;
+                check(never <= 0.1 && never >= before * 0.99, "AV-B5", $"slope {terrain}: a trail that nobody clears loses {never:F3} buildings a year where its path is full of them, without the factor {before:F3}");
+                check(terrain < 1f || never > before * 1.5, "AV-B5", "the factor does not show");
+                check(all[1].Blasts[1] > 0 && all[1].Blasts[3] + all[1].Blasts[4] + all[1].Blasts[5] < 0.15 * all[1].Blasts[1], "AV-B5", "one cleared morning in three brings many large blasts");
+            }
+        }
+
+        private static void Print(string where, string who, in Sum s, int places)
+        {
+            double y = 1.0 / places / Years;
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "INFO  load/AV-B5 {0,-42} {1,-17} a trail and year: natural size 1-2 {2:F3}, 3-5 {3:F3}, buildings {4:F3} | blasts small {5:F2}, size 3 {6:F3}, 4 {7:F3}, 5 {8:F3}, buildings if all fired {9:F3} | most snow {10:F1} m",
+                where, who, s.Small * y, s.Large * y, s.Buildings * y, s.Blasts[1] * y, s.Blasts[3] * y, s.Blasts[4] * y, s.Blasts[5] * y, s.BlastBuildings * y, s.MaxM));
+        }
+    }
+}

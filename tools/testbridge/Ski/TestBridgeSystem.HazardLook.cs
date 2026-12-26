@@ -16,6 +16,18 @@ namespace SkiTestBridge
 {
     public partial class TestBridgeSystem
     {
+        /// <summary>load {trail, m (optional)}: the snow load of the trail's start zone (SkiHazardSystem.DebugLoad). With m it is set to that many
+        /// meters first, and the next update runs a pass.</summary>
+        private JObject HazardLoad(JObject args)
+        {
+            HazardSystem();
+            Entity trail = HazardFindTrail((string)args["trail"] ?? throw new ArgumentException("hazard load needs a trail"));
+            var reply = JObject.Parse((string)HzCall("DebugLoad", trail, (float?)args["m"] ?? -1f));
+            reply["trail"] = EntityId(trail);
+            reply["name"] = HazardTrailName(trail);
+            return reply;
+        }
+
         private JObject HazardLook(JObject args)
         {
             HazardSystem();

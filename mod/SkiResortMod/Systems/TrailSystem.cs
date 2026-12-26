@@ -72,6 +72,8 @@ namespace SkiResortMod.Systems
             public bool HasBinding, HasName, HasStamp, HasNumber;
             public SkiTrailNumber Number;   // the piste number, so an undone delete brings it back
             public bool HasSnowOrder;
+            public bool HasLoad;
+            public SkiTrailLoad Load;       // the snow in its start zone: an undone delete and a piece keep it
             public SkiSnowOrder SnowOrder;  // its place in the player's snowmaking order: an undone delete and a piece keep it
             public SkiRunBinding Binding;
             public SkiRunName Name;
@@ -582,10 +584,12 @@ namespace SkiResortMod.Systems
                 HasNumber = EntityManager.TryGetComponent(trail, out SkiTrailNumber num),
                 HasHazard = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz),
                 HasSnowOrder = EntityManager.TryGetComponent(trail, out SkiSnowOrder order),
+                HasLoad = EntityManager.TryGetComponent(trail, out SkiTrailLoad load),
             };
             s.Snow = snow;
             s.Number = num;
             s.SnowOrder = order;
+            s.Load = load;
             s.Hazard = hz;
             s.Frame = World.GetOrCreateSystemManaged<SimulationSystem>().frameIndex;
             s.Binding = b;
@@ -764,6 +768,8 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(e, s.Number);   // the number as it was (TrailNumberSystem renumbers it if it is taken)
             if (s.HasSnowOrder)
                 EntityManager.AddComponentData(e, s.SnowOrder);
+            if (s.HasLoad)
+                EntityManager.AddComponentData(e, s.Load);
             if (s.HasHazard)
             {
                 EntityManager.AddComponentData(e, s.Hazard);   // as read; an undo never re-arms a trail at danger 0

@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 166;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 168;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -553,6 +553,7 @@ namespace SkiResortMod.Systems
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Int = its count, Bool = hide)
             AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
+            SnowLoad,                        // SkiResortHubUISystem.Load.cs (Entity = trail, Int = LoadHold)
         }
 
         private struct Request
@@ -944,6 +945,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding(Group, "newsSeen", OnNewsSeen));
             AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
             AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
+            AddBinding(m_LoadsBinding = new RawValueBinding(Group, "snowLoads", GuardWriter("snowLoads", WriteLoads)));   // always observed, no Demand (.Load.cs)
+            AddBinding(new TriggerBinding<Entity, int>(Group, "snowLoad", OnSnowLoad));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -1677,6 +1680,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.AvalancheMorning:
                     ApplyAvalancheMorning(r);
+                    break;
+                case RequestKind.SnowLoad:
+                    ApplySnowLoad(r);
                     break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
@@ -2750,6 +2756,7 @@ namespace SkiResortMod.Systems
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
                 case "avalancheMornings": return m_MorningsBinding;
+                case "snowLoads": return m_LoadsBinding;
                 case "resortStars": return m_StarsBinding;
                 case "mountain": return m_MountainBinding;
                 case "mountainMoves": return m_MountainMovesBinding;
@@ -3476,6 +3483,7 @@ namespace SkiResortMod.Systems
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
             PushMornings();     // the avalanche mornings
+            PushLoads();        // the snow loads
             PushStars();        // the resort stars, while observed
             PushGoals();        // the season goals, while observed
             PushNews();         // the news, while observed

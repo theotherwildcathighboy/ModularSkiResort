@@ -55,7 +55,8 @@ namespace SkiResortMod.Systems
             int above = m_Carriers.SkiersAbove(trail, m.ZoneBottomY);
             if (above > 0)
                 m_DayTriggered++;
-            double chance = HazardWorldRules.DayChance(m.H, above), dice = HazardWorldRules.DayDice(m.TopXCm, m.TopZCm, dayKey, hour);
+            double share = Uncontrolled(trail, m) ? SlopeLoadRules.ChanceFactor(m.LoadM) : 1.0;
+            double chance = math.min(1.0, HazardWorldRules.DayChance(m.H, above) * share), dice = HazardWorldRules.DayDice(m.TopXCm, m.TopZCm, dayKey, hour);
             if (!(dice < chance))
                 return false;   // the normal case: no line (one dice an hour per open trail)
             byte size = RolledSize(trail, m, dayKey, hour);
