@@ -1,0 +1,145 @@
+// The skiers' bodies on a run (SkiPoseRules). Where-tags `pose/SP-n`.
+// - SP-1  whole runs of 400 skiers through the real line and pose: the knees go down in every turn and up between two, more with the level,
+//         lower when fast, inside the part of the clip with both feet planted, and never faster than a person bends them.
+// - SP-2  the lean always points to the middle of the turn, at every level and speed.
+// - SP-3  the poles: at every frame the grips are in the hands and the tips keep their margin over the snow, on slopes and rolls.
+// - SP-4  the hands' table has no step; the boarders' clip time runs and stays inside the loop.
+
+using System;
+using System.Collections.Generic;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace LiftBatch
+{
+    internal static class SkiPoseTests
+    {
+        public static readonly List<string> Report = new List<string>();
+        private static Func<bool, string, string, bool> s_Check;
+
+        private static bool Check(bool ok, string where, string msg) => s_Check(ok, "pose/" + where, msg);
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Runs();
+            Poles();
+            Tables();
+        }
+
+        internal static UniformSpine Trail(float lengthM, float widthM, uint seed)
+        {
+            int n = (int)(lengthM / 20f) + 1;
+            var pos = new float2[n];
+            var width = new float[n];
+            float2 at = float2.zero;
+            for (int i = 0; i < n; i++)
+            {
+                pos[i] = at;
+                width[i] = widthM;
+                float yaw = 0.5f * math.sin(i * 0.15f + seed);
+                at += 20f * new float2(math.sin(yaw), math.cos(yaw));
+            }
+            var source = new PolylineSpine(pos, width);
+            return UniformSpine.Of(ref source);
+        }
+
+        private static void Runs()
+        {
+            var most = new float[4];
+            var least = new float[4];
+            float fastest = 0f, outside = 0f, steady = 0f;
+            int turns = 0;
+            for (int k = 0; k < 4; k++)
+                least[k] = float.MaxValue;
+            for (uint seed = 1; seed <= 400; seed++)
+            {
+                byte tier = (byte)(seed % 4);
+                UniformSpine trail = Trail(700f, 30f + seed % 30, seed);
+                SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(tier, math.hash(new uint2(seed, 5u))), SkiCarrierRules.UsableRef(trail.Half));
+                var path = new SkiPath { SStart = 0f, SEnd = trail.LengthM };
+                float own = SkiPoseRules.Own((int)seed * 31, 1);
+                Check(own >= -1f && own <= 1f, "SP-1", $"own {own}");
+                float was = -1f, s = 60f;
+                while (s < path.SEnd - 60f)
+                {
+                    SkiPose p = SkiCarrierRules.Pose(ref trail, line, path, s);
+                    float f = SkiPoseRules.Frame(p.SpeedMps, SkiPoseRules.Turn(line, path, s), tier, own);
+                    if (was >= 0f)
+                        fastest = math.max(fastest, math.abs(f - was) * 60f);
+                    was = f;
+                    most[tier] = math.max(most[tier], f);
+                    least[tier] = math.min(least[tier], f);
+                    // SP-2: a step toward the lean is a step toward the turn's middle
+                    float2 a = SkiCarrierRules.Point(ref trail, line, path, s - 3f), b = SkiCarrierRules.Point(ref trail, line, path, s + 3f);
+                    float2 middle = 0.5f * (a + b) - p.Position, right = new float2(p.Heading.y, -p.Heading.x);
+                    if (math.abs(p.LeanRad) > math.radians(3f))
+                    {
+                        turns++;
+                        if (math.dot(middle, right) * p.LeanRad <= 0f)
+                            outside++;
+                    }
+                    if (SkiPoseRules.Turn(line, path, s) < 0.02f)
+                        steady = math.max(steady, f - own * 0.6f);
+                    s = SkiCarrierRules.Advance(s, 1f / 60f, p);
+                }
+            }
+            for (int t = 0; t < 4; t++)
+                Check(least[t] >= SkiPoseRules.FrameMin && most[t] <= SkiPoseRules.FrameMax && most[t] - least[t] > 3f, "SP-1",
+                      $"tier {t}: frames {least[t]:F1} to {most[t]:F1}");
+            Check(most[3] > most[0] + 1.5f, "SP-1", $"an expert goes {most[3]:F1} down, a beginner {most[0]:F1}");
+            Check(steady < 41.5f, "SP-1", $"between two turns the knees stay at frame {steady:F1}");
+            Check(fastest < 45f, "SP-1", $"the clip runs at {fastest:F0} frames a second");   // 1.5 x a gym squat at most
+            Check(turns > 50000 && outside == 0f, "SP-2", $"{outside} of {turns} frames lean out of the turn");
+            Report.Add($"knees: frames {least[0]:F1}-{most[0]:F1} (green) to {least[3]:F1}-{most[3]:F1} (double black) of the squat, at most {fastest:F0} frames a second");
+        }
+
+        private static void Poles()
+        {
+            // the still stance of before had its lower tip up to 0.11 m under the plane at the steepest roll on flat ground
+            float worstGrip = 0f, worstTip = float.MaxValue, low = 0f;
+            for (float frame = SkiPoseRules.FrameMin; frame <= SkiPoseRules.FrameMax; frame += 0.5f)
+                for (float slope = 0f; slope <= 35f; slope += 5f)
+                    for (float roll = -32f; roll <= 32f; roll += 8f)
+                        for (float speed = 0f; speed <= 14f; speed += 7f)
+                        {
+                            float sl = math.radians(slope), tilt = SkiPoseRules.TiltRad(speed, math.radians(SkiCarrierRules.ForwardTiltDeg));
+                            float3 hand = SkiPoseRules.Hand(frame), normal = new float3(0f, math.cos(sl), math.sin(sl));
+                            float pitch = SkiCarrierRules.BodySlopeShare * sl + tilt;
+                            quaternion body = math.mul(quaternion.RotateZ(math.radians(roll)), quaternion.RotateX(pitch));
+                            if (math.abs(roll) > 12f && (frame < 42f || speed < 5f))
+                                continue;   // a skier that leans that far is fast and down in its turn
+                            float counter = RiderGearRules.PoleCounterRad(body, normal, pitch, RiderGearRules.TipMarginM, hand);
+                            RiderGearRules.CounterPose(float3.zero, body, counter, hand, out float3 at, out quaternion rot);
+                            worstGrip = math.max(worstGrip, math.distance(at + math.mul(rot, RiderGearRules.PoleHand), math.mul(body, hand)));
+                            float tip = RiderGearRules.TipClearance(body, normal, counter, hand);
+                            if (counter > 0f)
+                                worstTip = math.min(worstTip, tip);
+                            else
+                                low = math.min(low, tip);
+                        }
+            Check(worstGrip < 0.002f, "SP-3", $"a grip {worstGrip:F3} m out of the hand");
+            Check(worstTip >= RiderGearRules.TipMarginM - 1e-3f, "SP-3", $"a tip {worstTip:F3} m over the snow");
+            Check(low > -0.11f, "SP-3", $"a tip {low:F3} m under the snow");
+            Report.Add($"poles: grips within {worstGrip * 1000f:F1} mm of the hands, the lowest tip {math.min(worstTip, low):F3} m over the snow");
+        }
+
+        private static void Tables()
+        {
+            float3 was = SkiPoseRules.Hand(30f);
+            for (float f = 30f; f < 52f; f += 0.05f)
+            {
+                float3 h = SkiPoseRules.Hand(f);
+                Check(math.distance(h, was) < 0.004f && h.y > 0.9f && h.y < 1.05f, "SP-4", $"the hands at frame {f:F2}: {h}");
+                was = h;
+            }
+            for (int v = 0; v < 3; v++)   // the still frames of before lie on the same table
+                Check(math.distance(SkiPoseRules.Hand(41f + v), RiderGearRules.StanceHand(v)) < 0.003f, "SP-4", $"variant {v}");
+            for (int k = 0; k < 2000; k++)
+            {
+                float t = SkiPoseRules.BoardTime(k * 0.7f, SkiPoseRules.Own(k, 3));
+                Check(t >= 0f && t < SkiPoseRules.BoardLoopS, "SP-4", $"the boarders' time {t}");
+            }
+        }
+    }
+}

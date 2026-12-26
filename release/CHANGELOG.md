@@ -100,6 +100,7 @@ Notes...
 - Guests without a family ride the gondola or the tram back down when no trail is open at the top. They also ride down when their day is over and the open trails are dark or too long. Chairlifts carry nobody down.
 - Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
 - Skiers go around park features, halfpipe walls, signs and trees.
+- Skiers bend their knees in every turn and stand up between two turns. They stand lower when they ski fast.
 
 **Guests on the way:**
 - Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.

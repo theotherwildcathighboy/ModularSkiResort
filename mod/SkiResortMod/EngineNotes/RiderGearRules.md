@@ -17,7 +17,7 @@ calls use no managed arrays.
   stands upright in the aisle between the two rows, at its column. Boards ride inside. There are no poles in a cabin.
 - **Line.** A rider standing in a lift line has skis or the board flat on the terrain under the feet. The poles stand upright beside the
   boots, with their tips on the snow.
-- **Runs.** A skier's poles sit in the hands of its stance variant (`StanceHand`: the squat frame's hands at the hips). They then
+- **Runs.** A skier's poles sit in the hands of the frame its body shows (`SkiPoseRules.Hand`, or `StanceHand` for the still frame). They then
   counter-rotate about the grip by the body's pitch. So the shafts point down and back, and they do not read as a bar at chest height. The
   counter-rotation stops where a tip would come closer than `TipMarginM` to the snow.
 - **Board on a chair.** The board hangs from the front foot. That is the left foot of a regular rider and the right foot of a goofy one.

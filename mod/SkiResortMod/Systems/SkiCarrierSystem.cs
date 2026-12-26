@@ -98,6 +98,7 @@ namespace SkiResortMod.Systems
             public float EaseM, EaseSlope, EaseS;   // the rest of the line it had before its run's things changed (SkierClear.Shift), from arc EaseS on
             public byte Hidden;          // 1 = skied hidden (a glide or transfer that does not read, SkiCarrierRules.GlideVisible)
             public WorldPickRules.PickTrail Trail;   // its last places, for a click (SkiCarrierSystem.Pick.cs)
+            public SkierLook Look;       // what its body shows (SkiPoseRules), for SkiRiderComposeSystem
         }
 
         /// <summary>The Burst twin of UniformSpine over the packed native arrays (same Locate, same interpolation).</summary>
@@ -155,6 +156,8 @@ namespace SkiResortMod.Systems
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
             public bool BoardFlip;
+            public bool Posture;       // the body works (SkiPoseRules); false = one held frame
+            public float ClockS;       // movement seconds this load
             // the boot walk's carry (body frame): skis, a regular board, a goofy board
             public float3 SkisCarry, BoardCarry;
             public quaternion SkisCarryRot, RegularCarryRot, GoofyCarryRot;
@@ -248,6 +251,18 @@ namespace SkiResortMod.Systems
                 pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // skis or board off the snow along its normal; the rider moves with them
                 float slopeDown = SkiCarrierRules.SlopeDown(behind, ahead);
                 float tilt = board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg);
+                // the hands' middle: the poles' grips stay in the hands of the frame the body shows (SkiPoseRules.Hand)
+                float3 hand;
+                if (Posture)
+                {
+                    float own = SkiPoseRules.Own(c.Body.Index, c.Body.Version);
+                    float frame = SkiPoseRules.Frame(p.SpeedMps, SkiPoseRules.Turn(c.Line, c.Path, c.S), c.Line.Tier, own);
+                    c.Look = new SkierLook { T = board == SkiCarrierRules.BoardNone ? frame / SkiPoseRules.Fps : SkiPoseRules.BoardTime(ClockS, own) };
+                    tilt = SkiPoseRules.TiltRad(p.SpeedMps, tilt);
+                    hand = SkiPoseRules.Hand(frame);
+                }
+                else
+                    hand = RiderGearRules.StanceHand(RiderGearRules.StanceVariant(c.Body.Index, c.Body.Version));
                 quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), slopeDown, SlopeShare, tilt,
                     SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
                 Write(c.Carrier, pos, rot);
@@ -261,10 +276,8 @@ namespace SkiResortMod.Systems
                 }
                 if (c.Poles != Entity.Null && Exists.Exists(c.Poles) && !Deleteds.HasComponent(c.Poles))
                 {
-                    // The poles: the grips in the hands of the body's stance variant (RiderGearRules.StanceHand, the compose job's pin of the
-                    // same body), counter-rotated about the grips by the body's pitch (more where the snow allows), so the shafts point down
-                    // and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
-                    float3 hand = RiderGearRules.StanceHand(RiderGearRules.StanceVariant(c.Body.Index, c.Body.Version));
+                    // The poles: the grips in the hands, counter-rotated about the grips by the body's pitch (more where the snow allows), so
+                    // the shafts point down and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
                     float counter = RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM, hand);
                     RiderGearRules.CounterPose(pos, rot, counter, hand, out float3 polePos, out quaternion poleRot);
                     Write(c.Poles, polePos, poleRot);   // the grips stay in the hands
@@ -474,7 +487,7 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled, m_DrainOwed, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
-        private double m_LastTimeS = -1.0;
+        private double m_LastTimeS = -1.0, m_ClockS;   // m_ClockS: movement seconds since the load
         private readonly SkiCostRing m_CostRing = new SkiCostRing(CostSamples);
         // the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
         private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6, SecRoutes = 7;
@@ -641,6 +654,7 @@ namespace SkiResortMod.Systems
             m_LiftsRev = int.MinValue;
             m_Frame = m_AdoptFrames = 0;
             m_LastTimeS = -1.0;
+            m_ClockS = 0.0;
             m_CostRing.Reset();
             m_Sections.Reset();
             m_Sections.Detail = m_SpineSplit.Text;
@@ -691,6 +705,7 @@ namespace SkiResortMod.Systems
                 double timeS = ((double)m_Rendering.frameIndex + m_Rendering.frameTime) / 60.0;
                 float dt = m_LastTimeS >= 0.0 ? (float)math.clamp(timeS - m_LastTimeS, 0.0, 0.5) : 0f;
                 m_LastTimeS = timeS;
+                m_ClockS += dt;
                 if (!m_StanceDone)
                     SetUpPrefab();
                 m_Sections.Lap(SecPrefab);
@@ -796,6 +811,8 @@ namespace SkiResortMod.Systems
                 SlopeShare = SkiStance.SlopeShare,
                 BoardYawDeg = SkiStance.BoardYawDeg,
                 BoardFlip = SkiStance.BoardFlip,
+                Posture = SkiStance.Working,
+                ClockS = (float)m_ClockS,
                 SkisCarry = BootWalkRules.CarryOffset(false),
                 BoardCarry = BootWalkRules.CarryOffset(true),
                 SkisCarryRot = BootWalkRules.CarryRotation(false, 0f),
@@ -2399,14 +2416,17 @@ namespace SkiResortMod.Systems
             return total;
         }
 
-        /// <summary>Every skier with its carrier, for SkiRiderComposeSystem's drawn-pose pass.</summary>
-        internal void CopySeated(NativeList<Entity> bodies, NativeList<Entity> vehicles)
+        /// <summary>Every skier with its carrier and what its body shows, for SkiRiderComposeSystem's drawn-pose pass. By reference: a
+        /// state is large, and the list's indexer copies it.</summary>
+        internal void CopySeated(NativeList<Entity> bodies, NativeList<Entity> vehicles, NativeList<SkierLook> looks)
         {
             m_Job.Complete();
             for (int i = 0; i < m_States.Length; i++)
             {
-                bodies.Add(m_States[i].Body);
-                vehicles.Add(m_States[i].Carrier);
+                ref CarrierState c = ref m_States.ElementAt(i);
+                bodies.Add(c.Body);
+                vehicles.Add(c.Carrier);
+                looks.Add(c.Look);
             }
         }
 

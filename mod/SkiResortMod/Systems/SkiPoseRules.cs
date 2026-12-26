@@ -1,0 +1,108 @@
+// SkiPoseRules: how a skier's body works on a run. The game has no ski animation and a mod cannot move single bones, so the body shows one
+// moment of a clip the game has: the way down of the first squat in Gympark_Squats. Its time is the bend of the knees. MoveJob picks it from
+// the speed and the lean, SkiRiderComposeSystem writes it, and the poles take the hands of the same moment.
+// Pure and Burst-safe. Host tests: tests/LiftBatch SkiPoseTests (SP-*).
+// Engine notes: EngineNotes/SkiPoseRules.md
+
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>What the body of one skier shows this frame, from MoveJob to SkiRiderComposeSystem.PoseJob.</summary>
+    internal struct SkierLook
+    {
+        public float T;      // the time in the clips, s
+        public float W;      // 0 = the skier's own clip, 1 = Clip
+        public byte Clip;    // SkiPoseRules.Clip*
+    }
+
+    internal static class SkiPoseRules
+    {
+        /// <summary>Off switch: false = every skier holds the one still frame of before (RiderGearRules.SquatPinT).</summary>
+        public static readonly bool Posture = true;
+
+        /// <summary>The clips a skier can show in place of its squat (SkierLook.Clip).</summary>
+        public const byte ClipNone = 0;
+
+        /// <summary>The clips' frames a second.</summary>
+        public const float Fps = 30f;
+
+        /// <summary>The first squat goes down from 16 deg of knee at frame 34 to 104 deg at frame 60, both feet planted. A skier uses this part
+        /// of it: 34 to 82 deg.</summary>
+        public const float FrameMin = 38f, FrameMax = 47f;
+
+        /// <summary>The frame between two turns: standing slow, and at BentMps and faster.</summary>
+        private const float SlowFrame = 38.8f, FastFrame = 41.2f, BentMps = 12f;
+
+        /// <summary>How far a skier sinks into the middle of a turn, frames, by level. A frame is about 5 deg of knee.</summary>
+        private const float SinkFrames = 2.6f, SinkPerTier = 0.8f;
+
+        /// <summary>No two skiers stand alike: this much either way, frames.</summary>
+        private const float OwnFrames = 0.6f;
+
+        /// <summary>The body leans ahead by this share of SkiCarrierRules.ForwardTiltDeg when it is slow, and all of it from BentMps on.</summary>
+        private const float SlowTiltShare = 0.5f;
+
+        /// <summary>Where in a turn the skier is at arc <paramref name="s"/>: 0 between two turns, 1 in the middle of one. From the line, not from
+        /// the lean: the lean holds its cap through most of a turn and changes sides in a fifth of a second, too fast for knees.</summary>
+        public static float Turn(in SkiLine line, in SkiPath path, float s)
+        {
+            float wave = math.max(1f, line.WaveM);
+            float w = math.sin(2f * math.PI * (s - path.SStart) / wave + line.Phase) * math.saturate(math.min(s - path.SStart, path.SEnd - s) / (0.5f * wave));
+            return w * w;
+        }
+
+        /// <summary>The frame of the squat a skier shows: up between two turns, down in the turn (<paramref name="turn"/>, see Turn), lower when
+        /// fast. <paramref name="own"/>: -1..1, the skier's own habit.</summary>
+        public static float Frame(float speedMps, float turn, int tier, float own)
+        {
+            float frame = math.lerp(SlowFrame, FastFrame, math.saturate(speedMps / BentMps));
+            frame += math.saturate(turn) * (SinkFrames + SinkPerTier * math.clamp(tier, 0, 3)) + math.clamp(own, -1f, 1f) * OwnFrames;
+            return math.clamp(frame, FrameMin, FrameMax);
+        }
+
+        /// <summary>The skier's own habit, -1..1, from its body entity.</summary>
+        public static float Own(int index, int version) => (math.hash(new int2(index, version)) >> 8) * (2f / 16777216f) - 1f;
+
+        public static float TiltRad(float speedMps, float fullRad) => fullRad * math.lerp(SlowTiltShare, 1f, math.saturate(speedMps / BentMps));
+
+        /// <summary>The middle of the hands at a frame of the squat, body frame (y up from the soles, z ahead), m. Read offline from
+        /// Male_ and Female_Gympark_Squats, frames 34 to 48 (the same to the millimeter; tools/anim-clips.cjs).</summary>
+        public static float3 Hand(float frame)
+        {
+            float f = math.clamp(frame, 34f, 48f) - 34f;
+            int i = math.min((int)f, 13);
+            float2 a = HandAt(i), b = HandAt(i + 1);
+            float2 h = math.lerp(a, b, f - i);
+            return new float3(0f, h.x, h.y);
+        }
+
+        private static float2 HandAt(int i)
+        {
+            switch (i)
+            {
+                case 0: return new float2(0.930f, 0.017f);
+                case 1: return new float2(0.928f, 0.017f);
+                case 2: return new float2(0.923f, 0.024f);
+                case 3: return new float2(0.916f, 0.043f);
+                case 4: return new float2(0.910f, 0.071f);
+                case 5: return new float2(0.907f, 0.108f);
+                case 6: return new float2(0.909f, 0.151f);
+                case 7: return new float2(0.917f, 0.195f);
+                case 8: return new float2(0.932f, 0.238f);
+                case 9: return new float2(0.953f, 0.277f);
+                case 10: return new float2(0.976f, 0.309f);
+                case 11: return new float2(0.999f, 0.334f);
+                case 12: return new float2(1.019f, 0.352f);
+                case 13: return new float2(1.033f, 0.364f);
+                default: return new float2(1.040f, 0.372f);
+            }
+        }
+
+        /// <summary>The boarders' clip (Vehicle_Scooter01Stopped) is a loop of 122 frames in which hands and feet stand still and the hips and
+        /// the head move a little: it plays. The only clip with the feet as wide as the bindings has no deeper knee.</summary>
+        public const float BoardLoopS = 121f / Fps;
+
+        public static float BoardTime(float clockS, float own) => math.fmod(math.max(0f, clockS) + (own + 1f) * 0.5f * BoardLoopS, BoardLoopS);
+    }
+}

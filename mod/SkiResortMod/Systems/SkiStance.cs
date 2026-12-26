@@ -1,5 +1,5 @@
 // SkiStance: the ski stance from vanilla clips.
-// Skiers ride with RidePassengerAnimation { Squats }, pinned at SquatT0 or one frame either side (RiderGearRules.StanceVariant), no blend.
+// Skiers ride with RidePassengerAnimation { Squats }. Its clip time is the bend of the knees (SkiPoseRules); without it, SquatT0 is held.
 // Snowboarders show their relabeled Skateboarding_Gliding, pinned at BoardT0 and blended at BoardMixW0 = 1 toward Vehicle_Scooter01Stopped.
 // The relabel and its restore write label fields only, never m_InfoIndex (ClipLabelRules): a stale index draws boarders in a T-pose.
 // Nothing here is saved: every load redoes the relabel and puts the production values back (the bridge op `skier pose` is dev only).
@@ -94,6 +94,11 @@ namespace SkiResortMod.Systems
                 return (ActivityType)BoardActivity;
             return (ActivityType)Activity;
         }
+
+        /// <summary>The bodies work (SkiPoseRules): every value is the production one. A bridge override of the held frame or the blend, or the
+        /// off switch, brings the still frame back.</summary>
+        internal static bool Working => SkiPoseRules.Posture && On && PinT == SquatT0 && MixW == SquatMixW && BoardPinT == BoardT0 && BoardMixW == BoardMixW0 &&
+                                        Activity == (byte)ActivityType.Squats;
 
         internal static bool Pinning => On && (PinT >= 0f || MixW > 0f || BoardPinT >= 0f || BoardMixW > 0f);
 

@@ -165,6 +165,9 @@
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="RiderGearTests.cs" />
+    <!-- the skiers' bodies on a run (SP-*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPoseRules.cs" Link="SkiPoseRules.cs" />
+    <Compile Include="SkiPoseTests.cs" />
     <Compile Include="GondolaHolderTests.cs" />
     <!-- r142: the FG LV service off the loading deck, the old-save stub move (LS142-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LvStubMoveRules.cs" Link="LvStubMoveRules.cs" />
