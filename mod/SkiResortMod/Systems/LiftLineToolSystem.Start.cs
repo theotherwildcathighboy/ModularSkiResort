@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             bool first = m_State == ToolState.PickBase;
-            if (applyMode == ApplyMode.Apply || SectionHovered || m_DelEdge != Entity.Null || (!first && !m_HasHit))
+            if (applyMode == ApplyMode.Apply || SectionTakesClick || m_DelEdge != Entity.Null || (!first && !m_HasHit))
                 return;   // a section's own preview, or the mouse is over the hub: the station waits
             LiftTypeDef type = WantType;
             if (first ? !m_HasHit || type == null || m_HoverStation >= 0 || m_HoverLoose >= 0 : m_Base.Kind != LiftLineEndKind.Ground)

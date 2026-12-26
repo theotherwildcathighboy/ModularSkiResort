@@ -297,14 +297,19 @@ docs/research/planner-direction-2026-11-04.md.
     - Closer to a crossed tower than eC + its head half width + 3 m = Tower.
   - A line with one of them is refused, whatever its towers. It gets one plan, without its crossings.
   - `CrossPossible` then asks for each side: is there a span between two tower places that clears the crossing? It heeds only the span
-    limit, the ladder and the crossing's tower-free zone. So its "no" is certain. A crossing with two such answers is refused, as above.
+    limit, the ladder and the crossing's tower-free zone. So its "no" is certain, but for a centimeter. A crossing with two such answers
+    gets one plan without the crossings. It is refused unless that plan meets it as built (PW-5).
   - All others go OVER, or UNDER at once where OVER is impossible. Then each, one at a time, goes UNDER where `UnderRoom` >= 0. It stays
     UNDER when `CrossBetter` (fewer refused, Clear, fewer towers, fewer ladder steps).
   - When no side has clear towers, all crossings that have both sides go UNDER together. Several lines pass only that way.
-  - When that fails too, the last resort (`m_LastResort`) runs what comes after the exact searches: `Anchors`, the soft search, `Split`. It
+  - When that fails too, the line without its crossings (`m_XJudgeOnly`) is judged over each crossing, and under it where it passes there
+    (`PassUnder`). When it is clear and meets them all, it is the plan (PW-5).
+  - After that, the last resort (`m_LastResort`) runs what comes after the exact searches: `Anchors`, the soft search, `Split`. It
     has towers for about one crossed line in 400, all fixed-grip. `MostWork` ends it.
-  - A line without towers after all that is refused (Clearance) and shown without its crossings (`Refused`). So the preview is the line as it
-    would stand (not the soft search's row of tallest towers).
+  - A line without towers after all that is refused and shown without its crossings. So the preview is the line as it would stand (not the soft
+    search's row of tallest towers).
+  - The reason is `OwnTower` where a tower that the player fixed stands under the crossed rope. No plan can help then, so the search ends
+    there. Any other tower there reads `Clearance`. `CrossKey` names a fixed tower before a short clearance.
   - A T-bar that is out of its band without the crossings is refused at once. It cannot be built with them either.
   - `BuildCrossings` judges the built nodes (heads, floats). A pin in the band = OwnTower.
 - Reach (LiftBatch CX-1): the over side has a window between the crossed curve + ~15 m and the 30 m rope cap. So an over-crossing

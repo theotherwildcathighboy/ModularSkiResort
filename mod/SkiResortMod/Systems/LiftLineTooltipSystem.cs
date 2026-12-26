@@ -72,8 +72,8 @@ namespace SkiResortMod.Systems
                         ("LENGTH", LiftLineToolSystem.M(m_Tool.HoverSectionLengthM))));
                 if (e?.Plan != null)
                 {
-                    Show(m_Plan, ref m_LastPlan, PlanText(e.Plan, out bool clear));
-                    m_Plan.color = clear ? TooltipColor.Success : TooltipColor.Warning;
+                    Show(m_Plan, ref m_LastPlan, PlanText(e.Plan, m_Tool.Drafting, out bool clear));
+                    m_Plan.color = !clear ? TooltipColor.Warning : m_Tool.Drafting ? TooltipColor.Info : TooltipColor.Success;
                     if (m_Tool.TryFacts(out float rise, out float skiers, out long cost))
                         Show(m_Facts, ref m_LastFacts, FactsText(rise, skiers, m_Tool.GamePreview ? -1L : cost));   // the game shows its own price then
                     LocalizedString? hover = HoverText(e);
@@ -95,10 +95,11 @@ namespace SkiResortMod.Systems
         /// floor (red), an edge too steep for the engine (red), a span above the max rope height (purple), a tower whose rope bends past
         /// its sheave train's cap (red tower, PLAN_TRAIN), a tower the rope runs through steeper than the type's pitch cap (red tower,
         /// PLAN_PITCH), a tram tower whose rope bends past the saddle cap (red tower, PLAN_SADDLE), a tower whose rope half is past its
-        /// carrier clearance (red tower, PLAN_CLEARANCE). Green (Success) only for PLAN_CLEAR, a Sound plan.</summary>
-        internal static LocalizedString PlanText(LiftTowerPlan plan, out bool clear)
+        /// carrier clearance (red tower, PLAN_CLEARANCE). Green (Success) only for PLAN_CLEAR, a Sound plan. A
+        /// draft is never green and names nothing that stops the build (ShownPlanKey).</summary>
+        internal static LocalizedString PlanText(LiftTowerPlan plan, bool draft, out bool clear)
         {
-            string key = LiftLineInput.PlanKey(plan, out float length);
+            string key = LiftLineInput.ShownPlanKey(LiftLineInput.PlanKey(plan, out float length), draft);
             clear = key == "PLAN_CLEAR";
             return LiftLineToolSystem.T(key, ("TOWERS", LiftLineToolSystem.N(plan.LineTowers)), ("LENGTH", LiftLineToolSystem.M(length)),
                 ("TYPE", TypeText(plan.Constants.TypeId)), ("CAP", LiftLineToolSystem.A(plan.Constants.PitchCapDeg)));

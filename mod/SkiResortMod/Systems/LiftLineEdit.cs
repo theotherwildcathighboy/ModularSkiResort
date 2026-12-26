@@ -660,9 +660,10 @@ namespace SkiResortMod.Systems
         /// a <paramref name="road"/> on it, water, then the planned rope (a span out of the band). <paramref name="ground"/> and
         /// <paramref name="waterM"/> (null = dry) read a point by meters along from A and to the right of A -> B. The track lies on the
         /// right looking from the base to the top. A section that joins a built line (<paramref name="looseEnd"/>) may be short, and
-        /// <paramref name="builtM"/> of that line counts toward the longest one.</summary>
+        /// <paramref name="builtM"/> of that line counts toward the longest one. The rope of a <paramref name="draft"/> plan refuses nothing: the
+        /// exact plan can hang it better.</summary>
         internal static TBarRefusal TBarLine(LiftTowerPlan plan, bool baseIsB, bool looseEnd, LiftTerrainSampler ground, bool road, LiftTerrainSampler waterM,
-                                             float builtM = 0f)
+                                             float builtM = 0f, bool draft = false)
         {
             if (plan == null || !plan.Constants.FollowsGround)
                 return TBarRefusal.None;
@@ -689,6 +690,8 @@ namespace SkiResortMod.Systems
                              TBarRules.MaxGradeUp(mid, step, TBarRules.PadApronM, n - cut) > TBarRules.MaxRampGrade;
             if (line != TBarRefusal.None)
                 return line;
+            if (draft)
+                return steepRamp ? TBarRefusal.TopEdge : TBarRefusal.None;
             int topSpan = baseIsB ? 0 : plan.Spans.Length - 1, other = 0;
             bool atTop = false, atBase = false;
             for (int i = 0; i < plan.Spans.Length; i++)
@@ -834,17 +837,19 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The crossing notice key, or null. A crossing with another lift type that the plan cannot build gives
-        /// CROSS_SHALLOW / CROSS_STATION / CROSS_TOWER / CROSS_OWN_TOWER / CROSS_CLEARANCE. This is the first refused crossing: Build is
-        /// refused, <paramref name="refused"/> is true, and <paramref name="needM"/> = the separation it needs, for CROSS_CLEARANCE.
+        /// CROSS_SHALLOW / CROSS_STATION / CROSS_TOWER / CROSS_OWN_TOWER / CROSS_CLEARANCE. This is the first refused crossing (clearance
+        /// last: a tower the player fixed is a reason he can move). Build is refused, <paramref name="refused"/> is true, and
+        /// <paramref name="needM"/> = the separation it needs, for CROSS_CLEARANCE. A <paramref name="draft"/> plan refuses no clearance: the
+        /// exact plan can find towers for it. No notice stands for such a crossing.
         /// Otherwise the key is CROSSES_UNDER / CROSSES_OVER when the line passes another type (under first: the rarer side). Otherwise it
         /// is CROSSES when the line crosses a lift of its own type (<paramref name="sameType"/>: the game joins the two there,
         /// unchanged).</summary>
-        public static string CrossKey(LiftTowerPlan plan, bool sameType, out bool refused, out float needM)
+        public static string CrossKey(LiftTowerPlan plan, bool sameType, out bool refused, out float needM, bool draft = false)
         {
             refused = false;
             needM = 0f;
             LiftPlanCrossing[] xs = plan?.Crossings;
-            bool over = false, under = false;
+            bool over = false, under = false, clearance = false;
             if (xs != null)
             {
                 for (int i = 0; i < xs.Length; i++)
@@ -855,6 +860,13 @@ namespace SkiResortMod.Systems
                         under |= xs[i].Side == LiftCrossSide.Under;
                         continue;
                     }
+                    if (xs[i].Refusal == LiftCrossRefusal.Clearance)
+                    {
+                        if (!clearance)
+                            needM = xs[i].RequiredM;
+                        clearance = true;
+                        continue;
+                    }
                     refused = true;
                     needM = xs[i].RequiredM;
                     switch (xs[i].Refusal)
@@ -863,10 +875,14 @@ namespace SkiResortMod.Systems
                         case LiftCrossRefusal.Station: return "CROSS_STATION";
                         case LiftCrossRefusal.Tower: return "CROSS_TOWER";
                         case LiftCrossRefusal.OwnTower: return "CROSS_OWN_TOWER";
-                        case LiftCrossRefusal.SameType: return "CROSS_SAME_TYPE";
-                        default: return "CROSS_CLEARANCE";
+                        default: return "CROSS_SAME_TYPE";
                     }
                 }
+            }
+            if (clearance)
+            {
+                refused = !draft;
+                return draft ? null : "CROSS_CLEARANCE";
             }
             return under ? "CROSSES_UNDER" : over ? "CROSSES_OVER" : sameType ? "CROSSES" : null;
         }
@@ -1066,6 +1082,10 @@ namespace SkiResortMod.Systems
             return low ? "PLAN_LOW" : steep ? "PLAN_STEEP" : high ? "PLAN_HIGH" : plan.OverCapTowers > 0 ? (plan.Constants.HasTrains ? "PLAN_TRAIN" : "PLAN_SADDLE")
                 : plan.TooSteepTowers > 0 ? "PLAN_PITCH" : plan.ClearanceTowers > 0 ? "PLAN_CLEARANCE" : "PLAN_CLEAR";
         }
+
+        /// <summary>The key to show for a plan that the player sees while the mouse travels. What stops the build is said at rest: a draft can be
+        /// wrong about it.</summary>
+        public static string ShownPlanKey(string planKey, bool draft) => draft && (planKey == "PLAN_BAND" || planKey == "PLAN_STEEP") ? "PLAN_CLEAR" : planKey;
 
         /// <summary>The hovered tower's key, its height (the ladder member's tower top above its base, as the model stands) and how high a
         /// chair or cabin passes over the ground at the tower (rope above the base - the carrier's drop). The keys are:

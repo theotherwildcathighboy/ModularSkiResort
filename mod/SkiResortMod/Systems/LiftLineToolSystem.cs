@@ -1194,16 +1194,15 @@ namespace SkiResortMod.Systems
             if (m_State == ToolState.PickBase)
             {
                 m_LandStanding = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && OutsideCity(m_Hit.xz);
-                // First step: a rope under the cursor names a built section. A click removes it (LiftLineToolSystem.Sections.cs).
+                // First step: a rope under the cursor names a built section. Once it is red, a click removes it (LiftLineToolSystem.Sections.cs).
                 UpdateSection(want, live);
-                TrackLitSection();
-                if (SectionHovered && applyAction.WasPressedThisFrame())
+                if (SectionTakesClick && applyAction.WasPressedThisFrame())
                     ClickSection();
-                if (SectionHovered || m_DelPending != Entity.Null)
+                if (SectionTakesClick || m_DelPending != Entity.Null)
                     DropStart();
                 if (!UpdatePendingDelete())
                     SyncSectionPreview();
-                if (SectionHovered || m_DelPending != Entity.Null)
+                if (SectionTakesClick || m_DelPending != Entity.Null)
                     return;
             }
             else
@@ -1878,7 +1877,7 @@ namespace SkiResortMod.Systems
             LiftTerrainSampler depth = water.depths.IsCreated ? (s, l) => WaterUtils.SampleDepth(ref water, edit.PointAt(s, l)) : (LiftTerrainSampler)null;
             bool baseIsB = edit.BaseIsB ?? edit.RopeB < edit.RopeA;
             bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || m_Top.Kind == LiftLineEndKind.LooseEnd;
-            m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth, BuiltLengthM());
+            m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth, BuiltLengthM(), edit.Draft);
             if (m_TBarRefusal != TBarRefusal.None)
                 PlanLog($"LiftLine [plan]: {TBarRules.KeyOf(m_TBarRefusal)} — not a line for a T-bar ({m_TBarRefusal}; base at end " +
                              $"{(baseIsB ? "B" : "A")}), so Build is refused");
@@ -2192,7 +2191,7 @@ namespace SkiResortMod.Systems
         /// curves at the crossing, the reason when refused).</summary>
         private void WarnCrossing(LiftTowerPlan plan)
         {
-            m_CrossKey = LiftLineInput.CrossKey(plan, m_SameTypeCrossing, out m_CrossRefused, out m_CrossNeedM);
+            m_CrossKey = LiftLineInput.CrossKey(plan, m_SameTypeCrossing, out m_CrossRefused, out m_CrossNeedM, m_Edit.Draft);
             LiftPlanCrossing[] xs = plan.Crossings;
             for (int i = 0; i < xs.Length && !m_LivePlan; i++)
             {
@@ -2202,8 +2201,10 @@ namespace SkiResortMod.Systems
                               $"{x.RequiredM:F1} m, planned {x.PlannedM:F1} m (crossed curve y {x.CrossedY:F1}, slope {x.CrossedSlope:F2}, box " +
                               $"{x.CrossedMinM:F2}..{x.CrossedMaxM:F2} x {x.CrossedWidthM:F1} m; nearest crossed tower {Dist(x.TowerDistM)}, " +
                               $"station {Dist(x.StationDistM)})";
-                if (x.Refusal == LiftCrossRefusal.None)
-                    Mod.Log.Info(line + " - OK, Build allowed");
+                if (x.Refusal == LiftCrossRefusal.None && x.Side == LiftCrossSide.None)
+                    Mod.Log.Info(line + " - not judged: another crossing refuses the line before it is planned");
+                else if (x.Refusal == LiftCrossRefusal.None)
+                    Mod.Log.Info(line + (m_CrossRefused ? " - OK here, but another crossing refuses the line" : " - OK"));
                 else
                     Mod.Log.Warn(line + " - REFUSED: " + CrossReason(x.Refusal));
             }
@@ -2638,7 +2639,7 @@ namespace SkiResortMod.Systems
             if (!m_LivePlan)
                 DrawComing(buffer);
             DrawSection(buffer);   // the section a click removes (first step only)
-            bool onGround = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && !SectionHovered;
+            bool onGround = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && !SectionTakesClick;
             if (onGround)   // open ground takes a fresh end here
                 buffer.DrawCircle(HoverColor, HoverColor, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, m_GroundEnd, 4f);
             if (m_State == ToolState.PickTop && (m_HasHit || m_LivePlan))
@@ -2660,15 +2661,16 @@ namespace SkiResortMod.Systems
             var absolute = (OverlayRenderSystem.StyleFlags)0;
             var round = new float2(1f, 1f);
             LiftPlanDraw d = m_Draw;
+            LiftTowerPlan plan = m_Edit.Plan;
+            bool held = Drafting && plan.Constants.FollowsGround;   // red on a T-bar stops the build, and a draft does not say that
             if (!m_Ghost)
                 DrawComing(buffer);
             DrawBlockedSpans(buffer);
             for (int i = 0; i < d.SegA.Length; i++)
             {
-                UnityEngine.Color c = SegColors[d.SegClass[i]];
+                UnityEngine.Color c = SegColors[held ? 0 : d.SegClass[i]];
                 buffer.DrawLine(c, c, 0f, absolute, new Line3.Segment(d.SegA[i], d.SegB[i]), 0.6f, round);
             }
-            LiftTowerPlan plan = m_Edit.Plan;
             for (int i = 0; i < d.Base.Length; i++)
             {
                 if (d.IsStation[i])
@@ -2688,6 +2690,7 @@ namespace SkiResortMod.Systems
                 }
                 if (plan.IsOverCap(i) || plan.IsTooSteep(i) || plan.IsOverClearance(i))   // red: past its sheave train's cap, its pitch cap or its carrier clearance
                     status = 1;
+                status = held ? 0 : status;
                 bool hover = i == m_HoverTower && !Dragging;
                 UnityEngine.Color tc = hover ? HoverColor : TowerColors[status];
                 float ring = 4f + 2f * d.Member[i] / math.max(1, d.LadderLength - 1);

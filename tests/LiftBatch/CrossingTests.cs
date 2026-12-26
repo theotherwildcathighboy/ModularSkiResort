@@ -433,6 +433,12 @@ namespace LiftBatch
             Check(LiftLineInput.CrossKey(Plan(clear), false, out r0, out float need) == "CROSS_CLEARANCE" && r0 && need == 15.2f, W,
                   "unreachable: key or needed separation");
             Check(LiftLineInput.CrossKey(null, false, out r0, out _) == null, W, "a null plan");
+            LiftPlanCrossing own = tower;
+            own.Refusal = LiftCrossRefusal.OwnTower;
+            Check(LiftLineInput.CrossKey(Plan(clear, own), false, out r0, out _) == "CROSS_OWN_TOWER" && r0, W, "a fixed tower in the way before a short clearance");
+            Check(LiftLineInput.CrossKey(Plan(over, clear), false, out r0, out _, draft: true) == null && !r0, W, "a draft refuses no clearance, and says nothing of the crossing");
+            Check(LiftLineInput.CrossKey(Plan(clear, tower), false, out r0, out _, draft: true) == "CROSS_TOWER" && r0, W, "a draft keeps what no plan can change");
+            Check(LiftLineInput.CrossKey(Plan(over), false, out r0, out _, draft: true) == "CROSSES_OVER" && !r0, W, "a draft that passes over");
 
             // geometry: perpendicular strips reach half the other's width. The corridor is both half widths + CrossBandClearM
             LiftTowerPlanner.CrossReach(90f, 6f, 8.2f, out float eN, out float eC);

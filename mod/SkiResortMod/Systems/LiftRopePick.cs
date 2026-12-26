@@ -6,6 +6,7 @@
 // the camera ray and the delete live in LiftLineToolSystem.Sections.cs.
 // Engine notes: EngineNotes/LiftLineToolSystem.md, "Section delete by the rope".
 
+using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
 
@@ -24,12 +25,43 @@ namespace SkiResortMod.Systems
         /// <summary>Nor does it pass this, however far the camera is: a click farther from every rope is meant for the ground.</summary>
         public const float MaxTolM = 12f;
 
-        /// <summary>A click removes a section only when it was highlighted this long before the button went down (s).</summary>
+        /// <summary>A section turns red when the cursor was on it this long (s). From then on a click removes it.</summary>
         public const float HoldS = 0.25f;
 
-        /// <summary>The section highlighted at the button press goes. <paramref name="highlightedS"/>: how long that same section was highlighted
-        /// without a break.</summary>
-        public static bool Removes(float highlightedS) => highlightedS >= HoldS;
+        /// <summary>What the cursor on a rope means. Ground: nothing yet, the tool acts as if no rope were there. Wait: the cursor came from
+        /// another section, nothing is red and a click does nothing. Red: the section is red, its text stands and a click removes it.</summary>
+        public enum Hover : byte { Ground, Wait, Red }
+
+        /// <summary>The section under the cursor over time. T = the caller's section id, its default = none.</summary>
+        public struct HoverTime<T> where T : struct, IEquatable<T>
+        {
+            private T m_On;
+            private float m_Since;
+            public Hover State { get; private set; }
+
+            /// <summary>Once per frame, with the time in seconds.</summary>
+            public Hover Step(T on, float now)
+            {
+                if (on.Equals(default(T)))
+                {
+                    State = Hover.Ground;
+                }
+                else if (!on.Equals(m_On))
+                {
+                    m_Since = now;
+                    State = State == Hover.Ground ? Hover.Ground : Hover.Wait;
+                }
+                else if (now - m_Since >= HoldS)
+                {
+                    State = Hover.Red;
+                }
+                m_On = on;
+                return State;
+            }
+        }
+
+        /// <summary>The width (m) of a red rope <paramref name="camM"/> from the camera: about 3 px of the screen.</summary>
+        public static float RedWidthM(float camM, float fovTan) => math.clamp(camM * fovTan * ScreenFrac * 0.25f, 0.4f, 8f);
 
         /// <summary>Two ropes whose misses (in tolerances) lie within this of the best one: the one nearer the camera wins, as it is drawn
         /// in front.</summary>
