@@ -1,6 +1,6 @@
 // ResortCardTests: ResortCardRules, the building card (`buildingCard`).
 //   * Shape: every kind of card, the hidden one too, writes the same properties in the same order (the one-shape rule), and so does every line.
-//   * Lines: a hotel, an offer, a used building and every refusal against literal tables.
+//   * Lines: a hotel, an offer, a used building, our own buildings and every refusal against literal tables.
 
 using System;
 using System.Collections.Generic;
@@ -61,6 +61,31 @@ namespace BindingBatch
             check(Facts(far) == "Does:LodgeSize(1,200) Does:GuestsElsewhere(0,0) Now:LodgeState(2,0) Now:SizeLowered(0,0) Costs:NoFeeNow(0,0)", W,
                   "too far, lowered, a lot too small to start again: " + Facts(far));
 
+            // our own buildings
+            ResortCard lodge = Card(CardKind.Own), full2 = Card(CardKind.Own), hut = Card(CardKind.Own), fresh = Card(CardKind.Own);
+            lodge.Item = "lodge";
+            ResortCardRules.AddLodge(lodge, 0, 200, 14, 60, true, 0, 9);
+            check(Facts(lodge) == "Does:LodgeSize(0,200) Now:Seats(14,60) Now:CarSpaces(0,0) Now:AreaJobs(9,0) Helps:NeedsParking(0,0)", W, "a road lodge without parking: " + Facts(lodge));
+            ResortCardRules.AddLodge(full2, 4, 1080, 420, 420, true, 1240, 0);
+            check(Facts(full2) == "Does:LodgeSize(4,1080) Now:Seats(420,420) Now:CarSpaces(1240,0) Helps:NeedsSeats(0,0)", W, "a full lodge: " + Facts(full2));
+            ResortCardRules.AddLodge(hut, 1, 200, 3, 40, false, 0, 0);
+            check(Facts(hut) == "Does:LodgeSize(1,200) Now:Seats(3,40)", W, "a lodge without a road names no parking: " + Facts(hut));
+            ResortCardRules.AddLodge(fresh, 1, 200, -1, -1, true, -1, 0);
+            check(Facts(fresh) == "Does:LodgeSize(1,200)", W, "nothing counted yet: no line guesses: " + Facts(fresh));
+            ResortCard patrol = Card(CardKind.Own), pump = Card(CardKind.Own), shed = Card(CardKind.Own);
+            ResortCardRules.AddCapacity(patrol, 11.96, 12, 3, true, CardFact.NeedsPatrol);
+            check(Facts(patrol) == "Now:HaInUse(120,120) Now:TrailsMissed(3,0) Helps:NeedsPatrol(0,0)", W, "a patrol at its limit: " + Facts(patrol));
+            ResortCardRules.AddCapacity(pump, 30, 41.2, 0, true, CardFact.NeedsPump);
+            check(Facts(pump) == "Now:HaInUse(300,412) Helps:NeedsPump(0,0)", W, "pumps that give less than the guns want: " + Facts(pump));
+            ResortCardRules.AddCapacity(shed, 24.3, 24, 0, false, CardFact.NeedsGroomer);
+            check(Facts(shed) == "Now:HaInUse(243,243)", W, "never more in use than there is: " + Facts(shed));
+            ResortCard depot = Card(CardKind.Own), linked = Card(CardKind.Own), early = Card(CardKind.Own);
+            ResortCardRules.AddDepot(depot, 3, 0);
+            ResortCardRules.AddDepot(linked, 3, 2);
+            ResortCardRules.AddDepot(early, -1, 0);
+            check(Facts(depot) == "Now:BusLodges(0,3) Helps:NeedsBusLine(0,0)" && Facts(linked) == "Now:BusLodges(2,3)" && Facts(early) == "", W,
+                  "a depot without a line, with one, before the first count: " + Facts(depot) + " | " + Facts(linked) + " | " + Facts(early));
+
             // why not
             var whys = new Dictionary<MergeRules.Refusal, CardWhy?>
             {
@@ -84,7 +109,7 @@ namespace BindingBatch
                   !ResortCardRules.OfferUnasked(MergeRules.Kind.Decor, false, 600), W, "with the hub closed only signature buildings and landmarks get the offer");
 
             // one shape
-            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, offer, poor, used, far };
+            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, offer, poor, used, far, lodge, full2, hut, patrol, pump, depot };
             var shapes = new Dictionary<string, ulong>();
             var slot = new HubWriterSlot();
             foreach (ResortCard card in cards)
@@ -92,6 +117,9 @@ namespace BindingBatch
                 check(slot.Write(new WireWriter(), w => ResortCardRules.Write(w, card, WriteEntity), shapes, out string problem, out Exception error), W,
                       card.Kind + " passes the shape guard (" + problem + error?.Message + ")");
             }
+            ResortCard renamed = Card(CardKind.Own);
+            ResortCardRules.AddLodge(renamed, 0, 200, 14, 60, true, 0, 9);
+            check(!renamed.SameAs(lodge), W, "another build item is another card");
             check(shapes.Count == 3, W, "three shapes on the wire: the card, its line, the entity (" + string.Join(", ", shapes.Keys) + ")");
             check(offer.SameAs(offer) && !offer.SameAs(poor) && !hotel.SameAs(full) && !hotel.SameAs(null) && ResortCard.Hidden.Kind == CardKind.None, W, "SameAs per card");
         }

@@ -5,7 +5,6 @@
 // search; only another key walks the net again. The main thread hands over a handful of lodges and copies the finished rows: no wait.
 // The job runs only while somebody looks (Watch: the hub, a card, the tile "Use as lodge", a bridge question), at most every PollFrames frames,
 // paused too. Nobody else reads it: no income, attraction or guest depends on these rows.
-// Phase UIUpdate, before the hub.
 
 using System;
 using System.Collections.Generic;

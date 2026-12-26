@@ -9,7 +9,6 @@
 import type { ModRegistrar } from "cs2/modding";
 import "./base.module.scss"; // LOAD-BEARING: keeps SkiResortMod.css in existence (EngineNotes/index.tsx.md)
 import { AvalancheLegend } from "./hub/AvalancheLegend";
-import { StaffCard } from "./hub/StaffCard";
 import { SkierCard } from "./hub/SkierCard";
 import { BuildingCard } from "./hub/BuildingCard";
 import { SnowCard } from "./hub/SnowReport";
@@ -63,15 +62,6 @@ function SkiBuildingCardRoot(): JSX.Element {
   return (
     <ErrorBoundary where="buildingCard">
       <BuildingCard />
-    </ErrorBoundary>
-  );
-}
-
-/** "Game": the staff card, beside the game's panel for a selected lodge that carries jobs of its ski area. */
-function SkiStaffCardRoot(): JSX.Element {
-  return (
-    <ErrorBoundary where="staffCard">
-      <StaffCard />
     </ErrorBoundary>
   );
 }
@@ -130,11 +120,6 @@ const register: ModRegistrar = (moduleRegistry) => {
       moduleRegistry.append("Game", SkiSnowCardRoot);
     } catch (e) {
       queueRegistrarError("append Game snowCard", e);
-    }
-    try {
-      moduleRegistry.append("Game", SkiStaffCardRoot);
-    } catch (e) {
-      queueRegistrarError("append Game staffCard", e);
     }
   } catch (e) {
     try { console.error("SkiResortMod UI: registrar failed", e); } catch { /* never throw */ }

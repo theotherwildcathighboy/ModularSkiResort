@@ -52,7 +52,7 @@ export function Line1({ id, item, t }: { id: BuildItemId; item: BuildItem; t: Tr
  * A tile's hint (its tooltip), by kind. Stations and lift lines have none but the T-bar's: a hint only says what a player
  * cannot find by trying.
  */
-function hintEntry(id: BuildItemId): LocEntry | null {
+export function hintEntry(id: BuildItemId): LocEntry | null {
   const kind = BUILD_RUN_KIND[id];
   if (kind !== undefined) return BUILD_SHORT_RUN[kind];
   switch (kindOf(id)) {

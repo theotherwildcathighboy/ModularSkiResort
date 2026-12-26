@@ -198,7 +198,7 @@ const PANEL_BINDINGS = new Set([
  * component's subscriptions with the panel closed.
  */
 const ALWAYS_MOUNTED_FILES = new Set([
-  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BuildingCard.tsx", "hub/StaffCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
+  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BuildingCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
 ]);
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([

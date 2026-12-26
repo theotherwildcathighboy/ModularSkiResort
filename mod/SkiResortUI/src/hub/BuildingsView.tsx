@@ -26,9 +26,8 @@ import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
-import { staffOf } from "./StaffCard";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
-import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
+import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, ofTotal } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
@@ -44,6 +43,11 @@ const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   groomingShed: BUILD_LABEL.groomingShed,
   pumpHouse: BUILD_LABEL.pumpHouse,
 };
+
+/** The people employed of the jobs ("–" while the staff are not known). */
+function staffOf(r: { staff: number; jobs: number }): JSX.Element {
+  return ofTotal(numArg(r.staff, Unit.Integer), numArg(r.jobs, Unit.Integer));
+}
 
 /** An own building's word, numbered while its area has two or more of it ("Chalet 2", "Patrol hut 2"). */
 export function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {

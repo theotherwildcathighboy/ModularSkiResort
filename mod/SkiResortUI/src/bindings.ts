@@ -708,7 +708,7 @@ export interface TrailMapState {
 }
 
 /** BuildingCardState.kind. C# CardKind (ResortCardRules.cs). */
-export const CARD_KIND = { None: 0, Hotel: 1, CanBeLodge: 2, UsedAsLodge: 3, CannotBeLodge: 4 } as const;
+export const CARD_KIND = { None: 0, Hotel: 1, CanBeLodge: 2, UsedAsLodge: 3, CannotBeLodge: 4, Own: 5 } as const;
 /** BuildingCardLine.slot. C# CardSlot. */
 export const CARD_SLOT = { Does: 0, Now: 1, Costs: 2, Helps: 3 } as const;
 /** BuildingCardState.action. C# CardAction. */
@@ -717,6 +717,8 @@ export const CARD_ACTION = { None: 0, Use: 1, Stop: 2 } as const;
 export const CARD_FACT = {
   HotelWalk: 0, HotelNoWalk: 1, HotelRooms: 2, HotelSkiing: 3, HotelFree: 4, HotelFull: 5, HotelRoomsFree: 6, LodgeSize: 7, GuestsElsewhere: 8,
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
+  Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
+  NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33,
 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
@@ -735,6 +737,8 @@ export interface BuildingCardState {
   building: Entity;
   /** Its ski area's name. "" when none. */
   area: string;
+  /** The build item of a building of the mod. "" for a city building. */
+  item: BuildItemId | "";
   action: number;
   /** The city can pay the button's price now. */
   payable: boolean;
@@ -2093,15 +2097,6 @@ export interface OperationsState {
   areas: readonly OperationsArea[];
 }
 
-/** The staff card beside the game's selected-info panel. Shown for a selected lodge that carries jobs of its ski area. */
-export interface StaffCardState {
-  shown: boolean;
-  /** As BuildingRow. */
-  jobs: number;
-  staff: number;
-  carried: number;
-}
-
 /** SkierCardState.placeKind (C# SkierPlace). */
 export const SKIER_PLACE = { None: 0, Trail: 1, Lift: 2, Lodge: 3 } as const;
 
@@ -2372,7 +2367,6 @@ export const BINDING = {
   displayUnits: "displayUnits",  // the resolved unit and slope choices (UNITS bits), always observed
   sync: "sync",  // Sync Resort (the Overview's button and card)
   snowCard: "snowCard",  // the snow report card, always observed
-  staffCard: "staffCard",  // a selected lodge's jobs, always observed
   skierCard: "skierCard",  // a selected citizen's ski day, always observed
   avalancheLegend: "avalancheLegend",  // the legend of the avalanche areas, always observed
   liftRiders: "liftRiders",  // the Lifts view's riders, Close lift and wait
@@ -2553,13 +2547,12 @@ export const FALLBACK = {
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
-  buildingCard: { kind: 0, building: NULL_ENTITY, area: "", action: 0, payable: true, lines: [] } as BuildingCardState,
+  buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,
   buildings: EMPTY_BUILDINGS,
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, hotels: 0, geometry: true, reachM: 0 } as MergeOverlayState,
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
-  staffCard: { shown: false, jobs: 0, staff: 0, carried: 0 } as StaffCardState,
   skierCard: { shown: false, level: 0, flags: 0, doing: 0, placeKind: 0, place: NULL_ENTITY, placeTop: NULL_ENTITY, placeName: "", rides: 0, verticalM: 0, whole: false, ticket: 0, lesson: false, favorite: NULL_ENTITY, favoriteName: "" } as SkierCardState,
   avalancheLegend: { shown: false, computing: false, small: "", large: "", veryLarge: "" } as AvalancheLegendState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
@@ -2601,7 +2594,6 @@ export const slopeOverlay$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BI
 export const buildingCard$: ValueBinding<BuildingCardState> = bindValue<BuildingCardState>(GROUP, BINDING.buildingCard, FALLBACK.buildingCard);
 /** The snow report card. Always mounted: C# sends it only while a Welcome Sign is selected. */
 export const snowCard$: ValueBinding<SnowCardState> = bindValue<SnowCardState>(GROUP, BINDING.snowCard, FALLBACK.snowCard);
-export const staffCard$: ValueBinding<StaffCardState> = bindValue<StaffCardState>(GROUP, BINDING.staffCard, FALLBACK.staffCard);
 /** The skier card. Always mounted: C# sends it only while a citizen on a ski day is selected. */
 export const skierCard$: ValueBinding<SkierCardState> = bindValue<SkierCardState>(GROUP, BINDING.skierCard, FALLBACK.skierCard);
 /** The legend of the avalanche areas. Always mounted: C# sends it only while the game's Disaster Control view is open with the option on. */

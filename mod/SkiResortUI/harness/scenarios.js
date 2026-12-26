@@ -438,7 +438,7 @@
   ];
   // The building card (ResortCardRules): a line is [slot, fact, a, b]. The offer: a landmark near the trails, before the click.
   const cardLines = (rows) => rows.map(([slot, fact, a, b, c]) => ({ slot, fact, a: a || 0, b: b || 0, c: c || 0 }));
-  const cardOf = (kind, lines, o) => Object.assign({ kind, building: E(435), area: "Ash Flat", action: 0, payable: true, lines: cardLines(lines) }, o);
+  const cardOf = (kind, lines, o) => Object.assign({ kind, building: E(435), area: "Ash Flat", item: "", action: 0, payable: true, lines: cardLines(lines) }, o);
   const cardHidden = cardOf(0, [], { building: NULL, area: "" });
   const cardOffer = cardOf(2, [[0, 7, 2, 720], [0, 8], [0, 9, 61, 68], [2, 12, 410000], [2, 13, 4200]], { action: 1 });
   // The hotels within the walk of a lodge: three of Ash Flat (one is full, one is used as a lodge), one of the big resort with a long name.
@@ -450,7 +450,6 @@
   ];
   // Contract 118: the legend of the avalanche areas. The colors are a copy of C#'s AvalancheZoneColors (the game sends them); test-hub-rules T-legend.2 compares them.
   const avalancheLegend = (shown, computing) => ({ shown, computing: !!computing, small: "#ffdb40", large: "#e64521", veryLarge: "#540a5c" });
-  const staffCardHidden = { shown: false, jobs: 0, staff: 0, carried: 0 };
   // The skier card: doing = C# SkierDoing, placeKind = SKIER_PLACE, ticket = C# SkierTicket.
   const skierCardHidden = { shown: false, level: 0, flags: 0, doing: 0, placeKind: 0, place: NULL, placeTop: NULL, placeName: "", rides: 0, verticalM: 0, whole: false, ticket: 0, lesson: false, favorite: NULL, favoriteName: "" };
   const skierCard = (o) => Object.assign({}, skierCardHidden, { shown: true, level: 2, doing: 6, placeKind: 1, place: E(301), placeName: "Black Birch", rides: 7, verticalM: 2310, whole: true, ticket: 1,
@@ -520,7 +519,7 @@
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false }, hotels, buildingCard: cardOffer,
-    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, hotels: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden, skierCard: skierCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null, selectedPanel: null,
+    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, hotels: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, skierCard: skierCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null, selectedPanel: null,
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
@@ -637,7 +636,15 @@
     "Avalanche legend, computing": Object.assign({}, base, { buildingCard: cardHidden, avalancheLegend: avalancheLegend(true, true), infoviewPanel: {} }),
     "Avalanche legend, menu open": Object.assign({}, base, { buildingCard: cardHidden, avalancheLegend: avalancheLegend(true, true), infoviewPanel: { menu: true } }),
     "Avalanche legend, object selected": Object.assign({}, base, { buildingCard: cardHidden, avalancheLegend: avalancheLegend(true), infoviewPanel: { selected: true } }),
-    "Ash Flat, staff card": Object.assign({}, base, { buildingCard: cardHidden, staffCard: { shown: true, jobs: 17, staff: 15, carried: 9 } }),
+    // Our own buildings: item = the build item, areas in tenths of a hectare.
+    "Ash Flat, building card, lodge": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 4, 1080], [1, 21, 420, 420], [1, 22, 1240], [1, 23, 38], [2, 20, 62500], [3, 25]], { item: "lodgeGrand" }) }),
+    "Ash Flat, building card, lodge without parking": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 7, 0, 200], [1, 21, 14, 60], [1, 22, 0], [2, 20, 5000], [3, 24]], { item: "lodge" }) }),
+    "Ash Flat, building card, school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 26, 12840], [2, 20, 6000]], { item: "school" }) }),
+    "Ash Flat, building card, patrol": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 238, 240], [1, 33, 12], [2, 20, 9000], [3, 28]], { item: "patrolHQ" }) }),
+    "Ash Flat, building card, grooming shed": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 27, 1184, 1200], [1, 33, 4], [2, 20, 48000], [3, 29]], { item: "groomingShed" }) }),
+    "Ash Flat, building card, pump house": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 27, 300, 412], [2, 20, 22000], [3, 30]], { item: "pumpHouse" }) }),
+    "Ash Flat, building card, bus depot": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 31, 0, 3], [2, 20, 4000], [3, 32]], { area: "", item: "busDepot" }) }),
+    "Ash Flat, building card, closed school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 19, 1], [2, 20, 600]], { item: "school" }) }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({}) }),
     "Ash Flat, skier card on a lift": Object.assign({}, base, { buildingCard: cardHidden,
       skierCard: skierCard({ level: 3, flags: 1, doing: 5, placeKind: 2, placeTop: E(303), placeName: "Meadow Quad", ticket: 2, lesson: true, rides: 12, verticalM: 12480 }) }),

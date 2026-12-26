@@ -61,7 +61,7 @@ Notes...
 - The hub's Buildings view lists these hotels with their taken rooms. A hotel near two ski areas belongs to the one with the shorter walk.
 - A landmark or signature building near the trails can still be a lodge. There is one switch, "Use as lodge", with one price. The lot decides the size of the lodge.
 - The tile "Use as lodge" in the Lodges family outlines the buildings that can be used in green, and the ski area's hotels in blue.
-- One card beside the game's panel replaces the merge card. It says what the building does, how busy it is, what it costs and what helps.
+- One card beside the game's panel replaces the merge card and the staff card. Every building of the mod has it, and so do the ski area's hotels. It says what the building does, how busy it is, what it costs and what helps.
 - Buildings that you merged in an older version stay as they are, with their size, their price and their monthly fee. "Stop" on the card lets one go. The size cannot be changed any more.
 
 **Ski season:**

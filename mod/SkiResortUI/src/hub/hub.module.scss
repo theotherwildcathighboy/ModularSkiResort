@@ -2739,6 +2739,22 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: normal;
 }
 
+.cardRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.cardRowName {
+  flex-shrink: 1;
+  padding-right: 10rem;
+}
+
+.cardRowValue {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .cardLineWarn {
   color: var(--hubCaution);
 }

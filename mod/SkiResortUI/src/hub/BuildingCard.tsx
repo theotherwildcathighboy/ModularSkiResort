@@ -15,8 +15,9 @@ import type { BuildItemId, BuildingCardLine, BuildingCardState, MergeOverlayStat
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import styles from "./hub.module.scss";
-import { HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
-import { InfoLine, LocText, Num, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
+import { hintEntry, nameEntry } from "./buildTiles";
+import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
+import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
 
 /** SkiCatalog.Lodges order: tier index -> its build item id (the LODGE_TIER word). */
@@ -25,7 +26,7 @@ export const MERGE_TIER_ITEM: readonly BuildItemId[] = ["lodge", "lodgeHut", "lo
 /** MergeRules.State -> its word. */
 export const MERGE_STATE: readonly LocEntry[] = [
   HUB_LOC.mergeStateCounted, HUB_LOC.mergeStateNoArea, HUB_LOC.mergeStateTooFar, HUB_LOC.mergeStateAssetMissing,
-  HUB_LOC.mergeStateInactive, HUB_LOC.mergeStateDestroyed, HUB_LOC.mergeStateUnknown,
+  BUILDING_WORD.off, BUILDING_WORD.destroyed, HUB_LOC.mergeStateUnknown,
 ];
 
 const TITLE: Readonly<Record<number, LocEntry>> = {
@@ -40,18 +41,39 @@ const SLOTS: readonly (readonly [number, LocEntry])[] = [
   [CARD_SLOT.Does, HUB_LOC.cardSlotDoes], [CARD_SLOT.Now, HUB_LOC.cardSlotNow], [CARD_SLOT.Costs, HUB_LOC.cardSlotCosts], [CARD_SLOT.Helps, HUB_LOC.cardSlotHelps],
 ];
 
-type Line = (l: BuildingCardLine, t: Translate) => JSX.Element | string | null;
+type Line = (l: BuildingCardLine, t: Translate, card: BuildingCardState, imperial: boolean) => JSX.Element | string | null;
 const plain = (entry: LocEntry): Line => (_l, t) => t(entry);
 const int = (n: number): JSX.Element | string => numArg(n, Unit.Integer);
 const meters = (n: number): JSX.Element | string => numArg(n, Unit.Length);
+/** A name with its value at the right end. */
+const row = (name: LocEntry, value: (l: BuildingCardLine, imperial: boolean) => JSX.Element | string): Line => function CardRow(l, t, _card, imperial) {
+  return (
+    <div className={styles.cardRow}>
+      <div className={styles.cardRowName}>{t(name)}</div>
+      <div className={styles.cardRowValue}>{value(l, imperial)}</div>
+    </div>
+  );
+};
+const count = (l: BuildingCardLine): JSX.Element | string => int(l.a);
+const aOfB = (l: BuildingCardLine): JSX.Element => ofTotal(int(l.a), int(l.b));
+/** Two areas in tenths of a hectare. */
+const ofArea = (l: BuildingCardLine, imperial: boolean): JSX.Element => ofTotal(areaArg(l.a / 10, imperial), areaArg(l.b / 10, imperial));
 const tierName = (tier: number, t: Translate): string => {
   const entry = LODGE_TIER[MERGE_TIER_ITEM[tier]];
   return entry ? t(entry) : "";
 };
 
+/** BUILDING_STATE -> its word (an open building draws none). */
+const STATE: readonly LocEntry[] = [BUILDING_WORD.open, BUILDING_WORD.closed, BUILDING_WORD.off, BUILDING_WORD.destroyed, BUILDING_WORD.notCounted];
+
+const purpose: Line = (_l, t, card) => {
+  const entry = card.item !== "" ? hintEntry(card.item) : null;
+  return entry && t(entry);
+};
+
 const WHY: Readonly<Record<number, LocEntry>> = {
   [CARD_WHY.Zoned]: HUB_LOC.cardWhyKind,
-  [CARD_WHY.TooSmall]: HUB_LOC.cardWhyTooSmall,
+  [CARD_WHY.TooSmall]: HUB_LOC.mergeLegendTooSmall,
   [CARD_WHY.Industry]: HUB_LOC.cardWhyKind,
   [CARD_WHY.Service]: HUB_LOC.cardWhyKind,
   [CARD_WHY.PartOfOther]: HUB_LOC.cardWhyKind,
@@ -66,10 +88,10 @@ const why: Line = (l, t) => {
 /** CARD_FACT -> its line. Restart is the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
 const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.HotelWalk]: (l) => <LocText entry={HUB_FMT.cardHotelWalk} args={{ M: meters(l.a) }} />,
-  [CARD_FACT.HotelRooms]: (l) => <LocText entry={HUB_FMT.hotelsRooms} args={{ N: int(l.a), TOTAL: int(l.b) }} />,
-  [CARD_FACT.HotelSkiing]: (l) => <LocText entry={HUB_FMT.cardHotelSkiing} args={{ N: int(l.a), TOTAL: int(l.b) }} />,
+  [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
+  [CARD_FACT.HotelSkiing]: row(HUB_LOC.cardGuestsSkiing, aOfB),
   [CARD_FACT.HotelFree]: plain(HUB_LOC.cardHotelFree),
-  [CARD_FACT.HotelFull]: (l) => <LocText entry={HUB_FMT.cardHotelFull} args={{ M: meters(l.a) }} />,
+  [CARD_FACT.HotelFull]: plain(HUB_LOC.cardHotelFull),
   [CARD_FACT.HotelRoomsFree]: plain(HUB_LOC.cardHotelRoomsFree),
   [CARD_FACT.LodgeSize]: (l, t) => <LocText entry={HUB_FMT.cardLodgeSize} args={{ TIER: tierName(l.a, t), N: int(l.b) }} />,
   [CARD_FACT.GuestsElsewhere]: plain(HUB_LOC.cardGuestsElsewhere),
@@ -81,11 +103,27 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.NoFeeNow]: plain(HUB_LOC.cardNoFeeNow),
   [CARD_FACT.NoMoney]: plain(HUB_LOC.mergeCardNoMoney),
   [CARD_FACT.CannotWhy]: why,
+  [CARD_FACT.Purpose]: purpose,
+  [CARD_FACT.OwnState]: (l, t) => (STATE[l.a] ? t(STATE[l.a]) : null),
+  [CARD_FACT.Upkeep]: (l) => numArg(l.a, Unit.MoneyPerMonth),
+  [CARD_FACT.Seats]: row(HUB_LOC.cardSeats, aOfB),
+  [CARD_FACT.CarSpaces]: row(HUB_LOC.cardCars, count),
+  [CARD_FACT.AreaJobs]: row(HUB_LOC.staffCardArea, count),
+  [CARD_FACT.NeedsParking]: plain(HUB_LOC.cardAddParking),
+  [CARD_FACT.NeedsSeats]: plain(HUB_LOC.cardAddLodge),
+  [CARD_FACT.Lessons]: row(HUB_LOC.cardLessons, count),
+  [CARD_FACT.HaInUse]: row(HUB_LOC.cardInUse, ofArea),
+  [CARD_FACT.NeedsPatrol]: plain(HUB_LOC.cardAddPatrol),
+  [CARD_FACT.NeedsGroomer]: plain(HUB_LOC.cardAddGroomer),
+  [CARD_FACT.NeedsPump]: plain(HUB_LOC.cardAddPump),
+  [CARD_FACT.BusLodges]: row(HUB_LOC.cardBus, aOfB),
+  [CARD_FACT.NeedsBusLine]: plain(HUB_LOC.cardAddLine),
+  [CARD_FACT.TrailsMissed]: row(HUB_LOC.cardMissed, count),
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */
 function isWarning(l: BuildingCardLine): boolean {
-  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
+  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
 }
 
 /** Stop gives no money back, so the first click arms it and the second one stops. */
@@ -120,14 +158,15 @@ function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX
 export function BuildingCard(): JSX.Element | null {
   const t = useT();
   const card = useValue(buildingCard$);
-  const title = TITLE[card.kind];
+  const imperial = useUnits().lengthImperial;
+  const title = card.kind === CARD_KIND.Own && card.item !== "" ? nameEntry(card.item) : TITLE[card.kind];
   if (!title) return null;
   return (
     <SideCard className={styles.mergeCard} minRem={[300, 120]}>
       <div className={styles.busCardTitle}>{t(title)}</div>
       {card.area !== "" && <InfoLine label={t(HUB_LOC.resortCaption)} value={card.area} />}
       {SLOTS.map(([slot, heading]) => {
-        const lines = card.lines.map((l) => ({ l, text: l.slot === slot ? CARD_LINE[l.fact]?.(l, t) ?? null : null })).filter((x) => x.text !== null);
+        const lines = card.lines.map((l) => ({ l, text: l.slot === slot ? CARD_LINE[l.fact]?.(l, t, card, imperial) ?? null : null })).filter((x) => x.text !== null);
         return lines.length === 0 ? null : (
           <div key={slot} className={styles.cardSlot}>
             <div className={styles.cardSlotName}>{t(heading)}</div>

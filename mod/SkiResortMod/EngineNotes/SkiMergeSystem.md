@@ -146,6 +146,18 @@ numbers a, b and c. The hub holds the words. The kinds:
 - CanBeLodge: the offer, with the button `makeLodge (entity)`. It is shown while the hub is open or the outlines are on. With the hub closed,
   only a signature shows it, or a building that draws tourists on 16 cells or more (`OfferUnasked`).
 - CannotBeLodge: the one reason. It is shown only while the outlines are on.
+- Own: a building of the mod, with its build item in `item`. It is shown always, also without a ski area. The title is the asset's name, the Does line
+  is the hint of its build tile, a lodge's is its size. A closed, switched-off or destroyed one shows that state and no work.
+
+Where the numbers of an own building come from. Each read is a value that another system already holds:
+- Lodge: seats from `SkiDayLunchShareSystem.TryGetSeat`, car spaces from the parking census (road lodges only), the ski area's jobs from
+  `MountainJobsSystem.CarriedBy`.
+- School: `ResortLive.LessonsThisMonth` of its ski area.
+- Patrol: `SkiHazardSystem.PatrolUse`, the area that `PatrolCoverageRules.Assign` gave this building, of 24 ha or 12 ha. Trails missed are the
+  trails of the ski area with a start zone and no cover. Nothing is shown with the hazards off.
+- Grooming shed and pump house: `SkiOperationsSystem.TryArea`, one sum for all sheds or pump houses of the ski area.
+- Depot: `SkiDaySystem.CityBusLodges`, the city's road lodges with a passenger line. No line at all
+  shows only after two looks at the stops (`SkiDepotRules.NoLinePasses`), as the hub's row does.
 
 `MergeCore` refuses a building out of reach too, so a trigger that skips the card (bridge, dev) cannot bill a merge that never counts. The rule is
 `MergeRules.FirstMergeTooFar` over `WouldCountSlopeside` (the test of the overlay, the card and the count). It applies only when some area has

@@ -63,7 +63,6 @@ binding skiDay : SkiDayState
 binding skierCard : SkierCardState
 binding slopeOverlay : boolean
 binding snowCard : SnowCardState
-binding staffCard : StaffCardState
 binding sync : SyncState
 binding toolFacts : ToolFacts
 binding trailMap : TrailMapState
@@ -185,6 +184,7 @@ shape BuildingCardLine.slot : number
 shape BuildingCardState.action : number
 shape BuildingCardState.area : string
 shape BuildingCardState.building : Entity
+shape BuildingCardState.item : BuildItemId | ""
 shape BuildingCardState.kind : number
 shape BuildingCardState.lines : readonly BuildingCardLine[]
 shape BuildingCardState.payable : boolean
@@ -981,10 +981,6 @@ shape SnowReport.summitSeasonCm : number
 shape SnowReport.summitSnowNow : number
 shape SnowReport.summitTempC : number
 shape SnowReport.tempKnown : boolean
-shape StaffCardState.carried : number
-shape StaffCardState.jobs : number
-shape StaffCardState.shown : boolean
-shape StaffCardState.staff : number
 shape SyncArea.n : number
 shape SyncArea.sign : Entity
 shape SyncRow.entity : Entity

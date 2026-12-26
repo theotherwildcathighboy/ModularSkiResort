@@ -874,7 +874,6 @@ namespace SkiResortMod.Systems
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // panel binding, no Demand
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed
-            AddBinding(m_StaffCard = new ValueBinding<HubStaffCardState>(Group, "staffCard", default));   // always observed (.Buildings.cs)
             AddBinding(m_SkierCard = new ValueBinding<HubSkierCardState>(Group, "skierCard", default));   // always observed (.SkierCard.cs)
             AddBinding(m_AvalancheLegend = new ValueBinding<HubAvalancheLegendState>(Group, "avalancheLegend", default));   // always observed (.AvalancheLegend.cs)
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // panel binding, no Demand
@@ -3338,7 +3337,6 @@ namespace SkiResortMod.Systems
             bool cityActive = m_City.active;
             PushCard();
             PushSnowCard();
-            PushStaffCard();
             PushSkierCard();
             PushAvalancheLegend();
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||

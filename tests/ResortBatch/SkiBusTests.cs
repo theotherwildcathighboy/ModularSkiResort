@@ -85,7 +85,7 @@ namespace ResortBatch
 
             // Two ski areas. The depot belongs to the first, and a line serves a lodge of the second.
             SkiDepotRules.CityLodges other = City(bare, served);
-            s_Check(dry.AtRoad == 1 && !dry.AnyLine && other.AtRoad == 3 && other.AnyLine && City(served, bare).AnyLine, w, "a line at one lodge of any area counts for the city");
+            s_Check(dry.AtRoad == 1 && !dry.AnyLine && dry.Served == 0 && other.Served >= 1 && other.Served <= other.AtRoad && other.AtRoad == 3 && other.AnyLine && City(served, bare).AnyLine, w, "a line at one lodge of any area counts for the city");
             int two = all;
             two = SkiDepotRules.NextNoLine(two, other.AnyLine);
             s_Check(two == 0 && !SkiDepotRules.NoLineRow(one, other, two), w, "two areas, a line in the other one: no row");

@@ -1655,7 +1655,8 @@
 
   /** The cards beside the game's selected-info panel (src/hub/SideCard.tsx), with the longest words each one has. */
   const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known",
-    "Ash Flat, staff card", "Ash Flat, snow report card", "Ash Flat, building card, cannot pay", "Ash Flat, building card, used as a lodge",
+    "Ash Flat, building card, lodge", "Ash Flat, building card, patrol", "Ash Flat, building card, grooming shed", "Ash Flat, building card, bus depot",
+    "Ash Flat, snow report card", "Ash Flat, building card, cannot pay", "Ash Flat, building card, used as a lodge",
     "Ash Flat, building card, used, too far", "Ash Flat, building card, hotel", "Ash Flat, building card, hotel, outlines on", "Ash Flat, building card, too far"];
   /** The game's panel: alone, with a scroll bar, behind the family list, behind the stops of a transit line, and as tall as it gets. */
   const CARD_PANELS = [["alone", { side: "" }], ["scroll bar", { side: "", scroll: true }], ["family list", { side: "household" }], ["family list, scroll bar", { side: "household", scroll: true }],

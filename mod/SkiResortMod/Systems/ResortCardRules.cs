@@ -18,6 +18,7 @@ namespace SkiResortMod.Systems
         CanBeLodge = 2,    // a city building that can be used as a lodge
         UsedAsLodge = 3,   // one that is (SkiMergedLodge)
         CannotBeLodge = 4, // the outlines are on and the clicked building does not qualify
+        Own = 5,           // a building of the mod: a lodge, the school, a patrol building, a shed, a pump house, a depot
     }
 
     /// <summary>bindings.ts CARD_SLOT: the four headings. APPEND ONLY.</summary>
@@ -47,6 +48,22 @@ namespace SkiResortMod.Systems
         NoMoney = 15,        // the city cannot pay the price now
         Restart = 16,        // A: money to start again after Stop, B: the tier it gets then
         CannotWhy = 17,      // A: CardWhy, B: a distance in meters
+        Purpose = 18,        // the building's own line, the one of its build tile
+        OwnState = 19,       // A: BuildingState, never Open
+        Upkeep = 20,         // A: money a month
+        Seats = 21,          // A of B seats taken now
+        CarSpaces = 22,      // A: car spaces near a road lodge
+        AreaJobs = 23,       // A: jobs of the ski area that this lodge carries
+        NeedsParking = 24,   // a road lodge without a car space
+        NeedsSeats = 25,     // every seat is taken
+        Lessons = 26,        // A: lessons in the ski area this month
+        HaInUse = 27,        // A of B in tenths of a hectare: patrolled, groomed tonight, fed with water
+        NeedsPatrol = 28,    // trails with a start zone have no patrol
+        NeedsGroomer = 29,   // no groomer gets to some of tonight's trails
+        NeedsPump = 30,      // the guns want more water than the pumps give
+        BusLodges = 31,      // A of B lodges at a road have a passenger line
+        NeedsBusLine = 32,   // no lodge has one
+        TrailsMissed = 33,   // A: trails no patrol covers, or that no groomer gets to tonight
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -78,6 +95,8 @@ namespace SkiResortMod.Systems
         public CardKind Kind;
         public EntityRef Building;
         public string Area = "";
+        /// <summary>The build item of one of our buildings (SkiCatalog), "" for a city building.</summary>
+        public string Item = "";
         public CardAction Action;
         /// <summary>The city can pay the button's price now.</summary>
         public bool Payable = true;
@@ -90,7 +109,7 @@ namespace SkiResortMod.Systems
         public bool SameAs(ResortCard o)
         {
             if (o == null || Kind != o.Kind || !Building.Equals(o.Building) || Action != o.Action || Payable != o.Payable || Lines.Count != o.Lines.Count ||
-                !string.Equals(Area, o.Area, StringComparison.Ordinal))
+                !string.Equals(Area, o.Area, StringComparison.Ordinal) || !string.Equals(Item, o.Item, StringComparison.Ordinal))
                 return false;
             for (int i = 0; i < Lines.Count; i++)
                 if (!Lines[i].Equals(o.Lines[i]))
@@ -155,6 +174,45 @@ namespace SkiResortMod.Systems
             card.Action = CardAction.Stop;
         }
 
+        /// <summary>Our lodge. seats, cars -1 = not known; cars counts for a road lodge only.</summary>
+        public static void AddLodge(ResortCard card, int tier, int capacity, int inside, int seats, bool road, int cars, int areaJobs)
+        {
+            card.Add(CardSlot.Does, CardFact.LodgeSize, tier, capacity);
+            if (inside >= 0 && seats > 0)
+                card.Add(CardSlot.Now, CardFact.Seats, inside, seats);
+            if (road && cars >= 0)
+                card.Add(CardSlot.Now, CardFact.CarSpaces, cars);
+            if (areaJobs > 0)
+                card.Add(CardSlot.Now, CardFact.AreaJobs, areaJobs);
+            if (road && cars == 0)
+                card.Add(CardSlot.Helps, CardFact.NeedsParking);
+            else if (seats > 0 && inside >= seats)
+                card.Add(CardSlot.Helps, CardFact.NeedsSeats);
+        }
+
+        /// <summary>A patrol building, the sheds or the pump houses of a ski area: hectares in use of what they can, and the one thing that helps.
+        /// missed = the trails left out, 0 for the pump houses (they count area, not trails).</summary>
+        public static void AddCapacity(ResortCard card, double useHa, double canHa, int missed, bool help, CardFact needs)
+        {
+            card.Add(CardSlot.Now, CardFact.HaInUse, Tenths(useHa), Tenths(Math.Max(useHa, canHa)));
+            if (missed > 0)
+                card.Add(CardSlot.Now, CardFact.TrailsMissed, missed);
+            if (help)
+                card.Add(CardSlot.Helps, needs);
+        }
+
+        /// <summary>A bus depot. lodges -1 = not known yet.</summary>
+        public static void AddDepot(ResortCard card, int lodges, int served)
+        {
+            if (lodges <= 0)
+                return;
+            card.Add(CardSlot.Now, CardFact.BusLodges, served, lodges);
+            if (served == 0)
+                card.Add(CardSlot.Helps, CardFact.NeedsBusLine);
+        }
+
+        private static int Tenths(double ha) => (int)Math.Round(10.0 * Math.Max(0.0, ha));
+
         /// <summary>Why a building cannot be a lodge. False: the card says nothing (no building, or one of ours).</summary>
         public static bool TryWhy(MergeRules.Refusal refusal, bool geometry, bool near, out CardWhy why)
         {
@@ -202,6 +260,8 @@ namespace SkiResortMod.Systems
             entity(writer, card.Building);
             writer.PropertyName("area");
             writer.Write(card.Area ?? "");
+            writer.PropertyName("item");
+            writer.Write(card.Item ?? "");
             writer.PropertyName("action");
             writer.Write((int)card.Action);
             writer.PropertyName("payable");

@@ -4362,11 +4362,10 @@ function run(srcDir) {
           BR.operationsAreaOf({ areas: [area({ sign: s2 }), area({})] }, s1) !== null, BR.operationsAreaOf({ areas: [area({ sign: s2 })] }, s1), BR.operationsAreaOf(null, s1)],
         [true, true, false, false, false, true, null, null]);
     }
-    eq("TB.6b (r257) the road row names its building from the buildings$ rows (a school too), the staff card reads only staffCard$",
+    eq("TB.6b (r257) the road row names its building from the buildings$ rows (a school too)",
       [read(path.join("hub", "StatusBlock.tsx")).includes('case "lodgeNoRoad": return <NoRoadProblemText p={p} t={t} />;'),
-        read(path.join("hub", "StatusBlock.tsx")).includes("sameEntity(x.building, p.subject)"),
-        [...read(path.join("hub", "StaffCard.tsx")).matchAll(/useValue\((\w+\$)\)/g)].map((m) => m[1])],
-      [true, true, ["staffCard$"]]);
+        read(path.join("hub", "StatusBlock.tsx")).includes("sameEntity(x.building, p.subject)")],
+      [true, true]);
     {
       const zoneCs = fs.readFileSync(path.join(csDir, "Systems", "AvalancheZoneColors.cs"), "utf8"), mapCs = fs.readFileSync(path.join(csDir, "Systems", "SkiAvalancheMapSystem.Jobs.cs"), "utf8");
       const legendCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.AvalancheLegend.cs"), "utf8"), legendTs = read(path.join("hub", "AvalancheLegend.tsx"));
@@ -4438,16 +4437,16 @@ function run(srcDir) {
       [false, true]);
     // the building card: a line for every fact, a reason for every CARD_WHY, a title for every kind, and only the fields of the binding
     const card = rd("BuildingCard.tsx"), names = (o) => Object.keys(o);
-    eq("TB.13 the building card draws every CARD_FACT (Restart in the Stop tooltip), every CARD_WHY, every kind, every slot",
+    eq("TB.13 the building card draws every CARD_FACT (Restart in the Stop tooltip), every CARD_WHY, every kind (one of our buildings has its own name), every slot",
       [names(BIND.CARD_FACT).filter((n) => !card.includes("[CARD_FACT." + n + "]:")), names(BIND.CARD_WHY).filter((n) => !card.includes("CARD_WHY." + n)),
         names(BIND.CARD_KIND).filter((n) => !card.includes("[CARD_KIND." + n + "]:")), names(BIND.CARD_SLOT).filter((n) => !card.includes("[CARD_SLOT." + n + ",")),
-        card.includes("l.fact === CARD_FACT.Restart")],
-      [["HotelNoWalk", "Restart"], [], ["None"], [], true]);
+        card.includes("l.fact === CARD_FACT.Restart"), card.includes("card.kind === CARD_KIND.Own && card.item !== \"\" ? nameEntry(card.item)")],
+      [["HotelNoWalk", "Restart"], [], ["None", "Own"], [], true, true]);
     const cards = Object.values(sc).map((x) => x.buildingCard).filter(Boolean);
     eq("TB.14 harness: one shape for every building card, its lines and the hotels",
       [[...new Set(cards.map((c) => Object.keys(c).join(",")))], [...new Set(cards.flatMap((c) => c.lines.map((l) => Object.keys(l).join(","))))],
         [...new Set(Object.values(sc).flatMap((x) => (x.hotels || []).map((r) => Object.keys(r).join(","))))]],
-      [["kind,building,area,action,payable,lines"], ["slot,fact,a,b,c"], ["sign,building,name,rented,rooms,people,skiing"]]);
+      [["kind,building,area,item,action,payable,lines"], ["slot,fact,a,b,c"], ["sign,building,name,rented,rooms,people,skiing"]]);
     eq("TB.12 the Buildings view is mounted for its tile; the tile reads buildingsTileShown over the area's rows (Not linked: the count only; '–' before the first rows)",
       [panelSrc.includes('case "buildings": shownView = <BuildingsView />'),
         tilesSrc.includes("buildingsTileShown("), tilesSrc.includes("buildingsOf(")],
