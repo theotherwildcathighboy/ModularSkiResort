@@ -102,7 +102,8 @@ function newsParts(n: NewsRow, c: City): Parts {
 
 function NewsLine({ n, c }: { n: NewsRow; c: City }): JSX.Element {
   const { icon, title, detail, worth, open } = newsParts(n, c);
-  const area = c.areas.length > 1 ? c.areas.find((a) => sameEntity(a.sign, n.sign)) : undefined;   // with one ski area its name says nothing
+  const signs = c.areas.filter((a) => a.kind === 0);   // without the Not linked row, which is always there
+  const area = signs.length > 1 ? signs.find((a) => sameEntity(a.sign, n.sign)) : undefined;   // with one ski area its name says nothing
   const inner = (
     <>
       {icon}
