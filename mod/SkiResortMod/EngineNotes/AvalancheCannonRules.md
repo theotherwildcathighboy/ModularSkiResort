@@ -11,6 +11,8 @@ buildings and the money).
   days a cannon does not fire and costs nothing.
 - **What a shot does.** It is the blast of `SkiHazardSystem.Morning.cs`: the same opening time, the same release one after the other, the same
   wait for people on the slope. An Experts-only trail opens too.
+- **The puff.** The release of a shot gets one more cloud point at the mouth of the pipe (`MuzzleLocal`, from the model). While a large cloud is
+  alive, there is none: the effect's limit of 32 points is then taken. The slide starts at the top of the trail's start zone, wherever the cannon is.
 - **No second shot.** After the shot the trail opens at the blast's hour. A second blast would gain nothing, so the rule itself stops it.
   Nothing else is saved for this. A save in the middle never pays twice.
 - **What the row says.** A trail with a cannon is not in the morning row and not in the player's blast. A trail that the player keeps closed
