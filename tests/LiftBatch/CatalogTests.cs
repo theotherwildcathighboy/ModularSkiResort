@@ -157,7 +157,7 @@ namespace LiftBatch
         {
             const string W = "catalog-names";
             IReadOnlyList<CatalogName> all = SkiCatalog.AllPrefabNames();
-            Eq(48, all.Count, W, "AllPrefabNames().Count"); // 30 + SkiRunCatTrackA + SkiSafetyFence + SkiRopeLine + SkiBusDepot + 4 grips + 3 sheds + 2 operations + 5 T-bar
+            Eq(49, all.Count, W, "AllPrefabNames().Count"); // 30 + SkiRunCatTrackA + SkiSafetyFence + SkiRopeLine + SkiBusDepot + 4 grips + 3 sheds + 2 operations + 5 T-bar + the cannon
             Check(ReferenceEquals(all, SkiCatalog.AllPrefabNames()), W, "AllPrefabNames() is not the cached list (allocates per call)");
             var names = new HashSet<string>(StringComparer.Ordinal);
             var items = new HashSet<string>(StringComparer.Ordinal);
@@ -186,6 +186,7 @@ namespace LiftBatch
                     case CatalogKind.Patrol:
                     case CatalogKind.Depot:
                     case CatalogKind.Operations:
+                    case CatalogKind.Cannon:
                         want = "BuildingPrefab";
                         break;
                     case CatalogKind.Run:
@@ -1006,7 +1007,7 @@ namespace LiftBatch
                 parsed.Add(m.Groups[1].Value + "|" + m.Groups[2].Value + "|" + (m.Groups[3].Success ? m.Groups[3].Value : "") + "|" +
                            (m.Groups[4].Success ? "pending" : ""));
             }
-            Eq(48, parsed.Count, W, "names between the markers");
+            Eq(49, parsed.Count, W, "names between the markers");
             IReadOnlyList<CatalogName> all = SkiCatalog.AllPrefabNames();
             var expected = new List<string>();
             for (int i = 0; i < all.Count; i++)

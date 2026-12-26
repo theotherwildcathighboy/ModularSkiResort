@@ -42,7 +42,7 @@ const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   busDepot: BUILD_LABEL.depot,
   groomingShed: BUILD_LABEL.groomingShed,
   pumpHouse: BUILD_LABEL.pumpHouse,
-  avalancheCannon: BUILD_LABEL.cannon,
+  avalancheCannon: BUILD_LABEL.cannonRow,
 };
 
 /** The people employed of the jobs ("–" while the staff are not known). */

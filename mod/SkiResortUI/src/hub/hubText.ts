@@ -2488,7 +2488,8 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   patrolHQ: ["SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ"],
   groomingShed: ["SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed"],
   pumpHouse: ["SkiResort.Hub.BUILD_LABEL[PumpHouse]", "Pump house"],
-  cannon: ["SkiResort.Hub.BUILD_LABEL[Cannon]", "Avalanche cannon"],
+  cannon: ["SkiResort.Hub.BUILD_LABEL[Cannon]", "Cannon"],   // the tile: the full name shrinks to an unreadable size
+  cannonRow: ["SkiResort.Hub.BUILD_LABEL[CannonRow]", "Avalanche cannon"],   // the Buildings view
   shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"],   // the Safety family's ONE shed tile
   snowShed08: ["SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m"],   // the dock's Width chips (the class widths of the asset names)
   snowShed16: ["SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m"],
