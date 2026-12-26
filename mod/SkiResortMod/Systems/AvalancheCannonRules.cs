@@ -1,8 +1,8 @@
 // The avalanche cannon: a remote exploder that the player places above a start zone. It does the ski patrol's blast by itself at dawn.
 //   Reach     every trail whose start zone lies within ReachM in plan, when the mouth is not below the upper end of the zone.
 //   Crew      one working patrol building in the trail's ski area runs all of them. The patrol's hectares do not matter.
-//   The day   a trail that only a cannon protects is as safe as a blasted one on the days it fired. On the others it is a bare trail (CannonDayRules).
-//   Slides    before the lifts open it slides with SlideShare of the chance. A trail of the patrol never slides.
+//   The day   a trail that only a cannon protects stays open on the days it fired. On the others it closes for danger as a bare one (CannonDayRules).
+//   Slides    none by itself, as on a trail of the patrol.
 // Pure file (Unity.Mathematics), linked into tests/ResortBatch (AV-K1..AV-K5). Engine notes: EngineNotes/AvalancheCannonRules.md
 
 using System;
@@ -34,7 +34,6 @@ namespace SkiResortMod.Systems
         public const float ReachM = 150f;
         public const int BuildCost = 25000;
         public const int GasPerTrail = 150;   // one shot; the patrol takes AvalancheMorningRules.BlastCostPerTrail for the same trail
-        public const double SlideShare = 0.25;
         public const float MinSlopeDeg = 15f, MaxSlopeDeg = 42f;   // the ground that the model is drawn for
         public const float LevelDeg = 2f;                         // below this the ground has no direction
         public const float MaxTurnDeg = 45f;                      // the pipe this far off the fall line at most
@@ -82,8 +81,5 @@ namespace SkiResortMod.Systems
                     best = i;
             return best;
         }
-
-        /// <summary>The share of a morning slide's chance that is left on a trail. Nobody is on it then.</summary>
-        public static double SlideShareOf(bool byPatrol, bool byCannon) => byPatrol ? 0.0 : byCannon ? SlideShare : 1.0;
     }
 }

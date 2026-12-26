@@ -527,7 +527,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 167, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 168, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], snowLoads: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -1710,6 +1710,15 @@
       S["Overview, avalanche morning, quiet"] = day(morn({ quiet: true, danger: 1, newCm: 74, trails: 3, openMin: 540, later: false, blastTrails: 3, cost: 1500 }), Object.assign({}, high, { dangerLevel: 1 }));
       S["Overview, avalanche morning, not today"] = day(morn({ openMin: -2, later: false, trails: 2, blastTrails: 1, cost: 1500 }), high);
       S["Overview, avalanche morning, no patrol"] = day(morn({ choice: 4, openMin: -1, blastMin: -1, cost: 0, canPay: false, later: false }), high);
+      // The snow load: the question, no money, the ordered blast, a kept trail on its card
+      const heavy = (o) => Object.assign({ trail: one.runs[0].entity, sign: SIGN, name: one.runs[0].name, state: 2, size: 4, buildings: 5, roads: 1, lifts: 1, trails: 2, names: ["Ski lodge", "Ski patrol hut", "Kaiserschmarrn-Panoramahütte Hinterwald"], cost: 1500, cannon: false, canPay: true }, o);
+      S["Overview, snow load"] = day({ snowLoads: [heavy({})] }, high);
+      S["Overview, snow load, ordered"] = day({ snowLoads: [heavy({ state: 4, cannon: true, cost: 150 }), heavy({ trail: one.runs[1].entity, name: "Kaiserschmarrn-Panoramaabfahrt Hinterwald", size: 3, buildings: 0, lifts: 0, trails: 0, names: [], canPay: false })] }, high);
+      S["Overview, snow load on three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r) => heavy({ trail: r.entity, name: r.name })) }, high);
+      S["Overview, snow load, no patrol"] = day({ snowLoads: [heavy({ state: 0, size: 5, cost: 0, canPay: false })] });
+      S["Overview, snow load, no patrol, three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r) => heavy({ trail: r.entity, name: r.name, state: 0, size: 5, cost: 0, canPay: false })) }, high);
+      S["Edit, trail with a snow load, no patrol"] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy({ trail: r.entity, name: r.name, state: 0, size: 5 })) });
+      S["Edit, trail with a snow load"] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy({ trail: r.entity, name: r.name, state: 3 })) });
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] });
       const counted = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
       S["Overview, trails closed for danger"] = day({ operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]), problems: [counted(33, 2), counted(26, 2), counted(34, 1)] });

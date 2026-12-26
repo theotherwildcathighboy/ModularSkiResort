@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         /// <summary>The size of a slide on <paramref name="trail"/>: rolled from the danger, the snow load and saved facts, at most what the
         /// slope carries (AvalancheSizeRules). <paramref name="hour"/> 0 = a morning slide.</summary>
         private byte RolledSize(Entity trail, in TrailMemo m, int dayKey, int hour) => (byte)math.min((int)
-            AvalancheSizeRules.Roll(m.H, m.Load, AvalancheSizeRules.Dice(m.TopXCm, m.TopZCm, dayKey, hour)), (int)MaxSizeOn(trail, m));
+            AvalancheSizeRules.Roll(m.H, SlopeLoadRules.SizeLoad(m.LoadM), AvalancheSizeRules.Dice(m.TopXCm, m.TopZCm, dayKey, hour)), (int)MaxSizeOn(trail, m));
 
         /// <summary>The largest size the slope below the trail's start zone carries (0: no slide can run there).</summary>
         private byte MaxSizeOn(Entity trail, TrailMemo m)

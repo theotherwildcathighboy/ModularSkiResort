@@ -5429,6 +5429,20 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: rgba(0, 0, 0, 0);
 }
 
+.loadPath {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.loadThing {
+  flex-shrink: 0;
+  margin-right: 10rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
 .mornOptions {
   display: flex;
   flex-direction: column;

@@ -159,8 +159,8 @@ namespace SkiResortMod.Systems
                 }
                 return;
             }
-            if (!m.HasRelease)
-                return;   // no start zone: nothing to release
+            if (!m.HasRelease || m_High.ContainsKey(trail))
+                return;   // no start zone, or a load that would bring a real slide down (SkiHazardSystem.Load.cs)
             bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
             if (trail != m_BlastNow && IsBlastDue(trail))
                 return;   // BlastTick releases these one after the other
@@ -168,6 +168,11 @@ namespace SkiResortMod.Systems
             double releaseHour = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey ^ 0x2C7) < 0.5 ? 6.0 : 7.0;
             if (!blast && hourOfDay < releaseHour)
                 return;
+            if (!blast && KeptByChoice(trail, m, hourOfDay, dayKey, now))
+            {
+                LoadSkipped(trail);   // a trail that stays closed today keeps its snow
+                return;
+            }
             if (m_Carriers.CarriersOn(trail) != 0)
             {
                 m_ControlWaits++;   // never with people: the next pass tries again
@@ -185,6 +190,7 @@ namespace SkiResortMod.Systems
             m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : start, Pace = pace, UntilFrame = s.UntilFrame };
             if (silent)
                 return;
+            LoadCleared(trail);
             m_ControlReleases++;
             Mod.Log.Info($"Hazard [control] controlled release on \"{NameOf(trail)}\": {slide.LengthM:F0} m down the slope (a look only: no debris, " +
                          $"no closure of its own), danger {m.H:F2}, at {hourOfDay:F1} h; {m_ControlReleases} release(s), {m_ControlWaits} wait(s) for " +

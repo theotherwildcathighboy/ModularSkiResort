@@ -642,6 +642,8 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(f, from.Stamp);
             if (from.HasSnowOrder)
                 EntityManager.AddComponentData(f, from.SnowOrder);   // beside the trail it was cut from; the default order parts the two
+            if (from.HasLoad)
+                EntityManager.AddComponentData(f, from.Load);
             if (from.HasHazard)
             {
                 EntityManager.AddComponentData(f, TrailHazardEditRules.Piece(from.Hazard, offsetCm, shape));

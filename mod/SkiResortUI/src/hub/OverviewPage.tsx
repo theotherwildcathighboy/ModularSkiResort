@@ -15,7 +15,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  AVALANCHE_MORNING, PROBLEM, avalancheMornings$, build$, city$, guide$, history$, hubTriggers, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
+  AVALANCHE_MORNING, PROBLEM, avalancheMornings$, build$, city$, guide$, history$, hubTriggers, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$, snowLoads$,
 } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { CityStats, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
@@ -36,7 +36,7 @@ import { folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, 
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import {
-  firstSteps, largestCost, liftDone, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
+  bareLoads, firstSteps, largestCost, liftDone, loadsOf, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
 } from "./overviewRules";
 import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
@@ -254,7 +254,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const city = useValue(city$);
   const build = useValue(build$);
   const operations = useValue(operations$);
-  const mornings = useValue(avalancheMornings$);
+  const mornings = useValue(avalancheMornings$), loads = useValue(snowLoads$);
   const history = useValue(history$);
   const guide = useValue(guide$);
   if (history.length > 0) setSeasonFirstMonth0(history[0].seasonFirstMonth0);
@@ -302,7 +302,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const rows = lookRows({
     band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
     findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
-    firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
+    bare: bareLoads(loads, sign), firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
   const context: LookContext = { live: l, lifts: areaLifts, factors, sign, t };
@@ -325,7 +325,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
       )}
       {!steps && <ResortStars sign={sign} t={t} />}
       {!steps && <SeasonGoals sign={sign} t={t} />}
-      {list && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={context} />}
+      {list && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false, loads: loadsOf(loads, resorts, sign) }} c={context} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
       {steps && !list && <LookHead hidden={null} t={t} />}

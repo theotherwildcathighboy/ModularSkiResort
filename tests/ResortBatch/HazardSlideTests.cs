@@ -257,7 +257,7 @@ namespace ResortBatch
             string s = Code(File.ReadAllText(slidePath));
             Check(Count(s, "DestroyBuilding(") == 2, "AV-S13", "DestroyBuilding is called from more than one place (want the definition + Slide)");
             Check(Count(s, "CloseLiftForDebris(") == 2, "AV-S13", "CloseLiftForDebris is called from more than one place");
-            string occ = Body(s, "private bool Occupancy(");
+            string occ = Body(s, "private bool Occupancy(") + Body(s, "private bool PathTargets(");
             Check(occ != null && occ.Contains("m_Riders.RidersAt(") && occ.Contains("m_Carriers.CarriersOn(") && occ.Contains("HazardSlideRules.FateOf("),
                   "AV-S13", "Occupancy does not read RidersAt, CarriersOn and FateOf (custody first)");
             Check(occ != null && occ.Contains("m_Riders.RidersOnCarriers(") && occ.Contains("HazardSlideRules.Targets("), "AV-S13",

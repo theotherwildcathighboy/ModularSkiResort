@@ -1574,7 +1574,9 @@ function run(srcDir) {
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
-    const HUB_TEXT_BUDGET = { page: 6590, news: 595, records: 400, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), one row for several large blasts, and what a trail
+    // that stays closed costs: its snow stays.
+    const HUB_TEXT_BUDGET = { page: 6765, news: 595, records: 400, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -4021,9 +4023,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; records: 167)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 167, true]);
+      [true, 168, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -5122,6 +5124,23 @@ function run(srcDir) {
     const of = (rows, sign) => { const r = OV.morningsOf(rows, areas, sign); return [r.own && r.own.choice, r.away.map((x) => x.area.name)]; };
     eq("T-morn.2 the own area's row shows in every state; another area's only while it asks, and never for a sign without a ski area",
       [of([row(A, { choice: M.Closed }), row(B)], A), of([row(A, { choice: M.Closed }), row(B)], B), of([row(X)], A), of([], A)], [[M.Closed, ["b"]], [M.None, []], [null, []], [null, []]]);
+  }
+
+  // The snow load: which rows the Overview shows, and when the launcher has its mark
+  {
+    const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, L = BIND.SNOW_LOAD, areas = [{ sign: A, kind: 0, name: "a" }, { sign: B, kind: 0, name: "b" }];
+    const row = (sign, state, name) => ({ trail: { index: name.length, version: 1 }, sign, name, state, size: 3, buildings: 1, roads: 0, lifts: 0, trails: 0, names: ["x"], cost: 1500, cannon: false, canPay: true });
+    const all = [row(A, L.Bare, "bare"), row(A, L.Auto, "auto"), row(A, L.Asks, "asks"), row(A, L.Kept, "kept"), row(A, L.Ordered, "ordered"), row(B, L.Asks, "far"), row(B, L.Asks, "farther"), row(B, L.Kept, "no")];
+    const of = (sign) => { const r = OV.loadsOf(all, areas, sign); return [r.own.map((l) => l.name), r.many, r.away.map((x) => [x.l.name, x.n, x.area.name])]; };
+    eq("T-load.1 the Overview shows the trail that asks and those that wait for the ordered blast, one row for more than one question, and one for each other area; only an open question marks the launcher",
+      [of(A), of(B), all.filter(OV.loadAsks).map((l) => l.name)], [[["asks", "ordered"], 0, [["far", 2, "b"]]], [[], 2, [["asks", 1, "a"]]], ["asks", "far", "farther"]]);
+    const bare = (name, o) => Object.assign(row(A, L.Bare, name), o), none = { buildings: 0 };
+    const rows = [bare("lodge", {}), bare("lift", { buildings: 0, lifts: 1 }), bare("road", { buildings: 0, roads: 2, trails: 3 }), bare("closed", { state: L.Closed }), bare("b", { sign: B })];
+    const look = (loads, danger) => OV.lookRows({ band: [], findings: [], lifts: [], live: null, missed: 3, guestLossPct: 8, danger, firstSteps: false, card: { season: 2028, guests: 1200 }, areas: [], bare: OV.bareLoads(loads, A) });
+    eq("T-load.2 one row for the area when a building or a lift lies under a high load that nobody clears; first of the hints, on top also beside a fault, and it can be put aside until there are more",
+      [OV.bareLoads(rows, A).map((l) => l.name), look(rows, -1).hints.map((r) => r.kind), look([bare("road", none)], -1).hints.map((r) => r.kind), OV.lookLayout(look(rows, 3), null, () => false).top.map((r) => r.kind),
+        [2, 1].map((n) => OV.lookLayout(look(rows, 3), { ids: ["bare"], until: [24406], counts: [n] }, () => false).top.map((r) => r.kind))],
+      [["lodge", "lift"], ["bare", "card", "grooming"], ["card", "grooming"], ["danger", "bare"], [["danger"], ["danger", "bare"]]]);
   }
 
   // T-star: the resort stars and the season card (starRules.ts)

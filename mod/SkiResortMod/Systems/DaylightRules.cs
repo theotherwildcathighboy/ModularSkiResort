@@ -146,6 +146,11 @@ namespace SkiResortMod.Systems
             return end < next + close - ControlUseHours ? ControlWords.Until : ControlWords.NoTime;
         }
 
+        /// <summary>The minute that the hub's row reads: -2 = the trail opens no more that day, -1 = the night says it all. A trail that waits for its large
+        /// blast (<paramref name="held"/>) has no end, so it is -2 at every hour and the night's line does not name a time for it.</summary>
+        public static int HubUntil(ControlWords words, int untilMin, bool held) =>
+            held || words == ControlWords.NoTime ? -2 : words == ControlWords.Until ? untilMin : -1;
+
         /// <summary>ControlWordsOf of a lift that waits for its trails: the most any of them can say. <paramref name="anyMin"/> = the first end
         /// among them, <paramref name="litMin"/> = among the lit ones (-1 = none). <paramref name="opensMin"/> = the time to show, -1 = none:
         /// the opening of the unlit trails when their control ends before it and the lit trail's ends after it.</summary>

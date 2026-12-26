@@ -13,7 +13,7 @@ buries nobody, 5 reaches the valley. The numbers are the 1.2 avalanche study's t
 
 - The runout counts from 30 m below the release point. The width is the deposit's. A slide is at most 1.25 times as wide as the trail at its
   release, because the forest holds the snow beside it.
-- Roll: share x odds^(size - 1). Odds run from 0.6 to 1.8 with the danger and the new snow. At danger and load 0.45 the sizes come
+- Roll: share x odds^(size - 1). Odds run from 0.6 to 1.8 with the danger and the snow load (`SlopeLoadRules.SizeLoad`), to 2.1 above a high load. At danger and load 0.45 the sizes come
   53 / 30 / 13 / 3 / 1 %, at 1.0 they come 27 / 29 / 26 / 12 / 6 %.
 - Slope cap: a size needs a path longer than the next smaller size runs. Sizes 2 / 3 / 4 / 5 also need 25 / 50 / 100 / 180 m of drop.
   Ten of 14 real trails carry a size 4.

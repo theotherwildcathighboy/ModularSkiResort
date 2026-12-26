@@ -26,6 +26,7 @@ namespace SkiResortMod.Systems
     {
         public const byte Min = 1, Max = 5, Legacy = 3;
         public const byte Large = 4;   // from this size on the news calls it very large
+        public const double LoadMost = 1.5;
 
         private struct Row
         {
@@ -74,11 +75,11 @@ namespace SkiResortMod.Systems
         /// <summary>Game hours the debris lies, with or without an active patrol building in the ski area at the slide.</summary>
         public static double ClearHours(byte size, bool patrolActive) => patrolActive ? Of(size).ClearPatrolH : Of(size).ClearH;
 
-        /// <summary>How the odds of the larger sizes shift: 0.6 on a barely dangerous slope, 1.8 at the highest danger with a full load.
-        /// Each size's share is multiplied by this once per step above size 1.</summary>
+        /// <summary>How the odds of the larger sizes shift: 0.6 on a barely dangerous slope without snow load, 1.8 at the highest danger with a
+        /// load of 1 (SlopeLoadRules.HighM). Each size's share is multiplied by this once per step above size 1.</summary>
         public static double Odds(double h, double load)
         {
-            double x = 0.5 * math.saturate((h - HazardSlideRules.SlideFrom) / HazardSlideRules.SlideSpan) + 0.5 * math.saturate(load);
+            double x = 0.5 * math.saturate((h - HazardSlideRules.SlideFrom) / HazardSlideRules.SlideSpan) + 0.5 * math.clamp(load, 0.0, LoadMost);
             return math.isfinite(x) ? 0.6 + 1.2 * x : 0.6;
         }
 

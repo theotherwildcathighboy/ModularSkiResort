@@ -2480,7 +2480,7 @@ namespace SkiResortMod.Systems
                 {
                     ControlWords words = DaylightRules.ControlWordsOf(hazardUntil, SkiDayRules.HourOf(m_TimeSystem.normalizedTime), lightSpacing > 0,
                         Daylight.Today, bound && AreaOutOfHours(row.Gate), bound && m_Seasons.IsOverByMorning(row.Gate));
-                    hazardUntil = words == ControlWords.Until ? hazardUntil : words == ControlWords.NoTime ? -2 : -1;
+                    hazardUntil = DaylightRules.HubUntil(words, hazardUntil, SkiHazardSystem.Current.IsHeld(row.Entity));
                 }
                 if (bound && hazard == (int)HazardReason.Danger)
                     m_Work[resort].HazardClosed++;

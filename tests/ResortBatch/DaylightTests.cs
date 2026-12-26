@@ -188,6 +188,11 @@ namespace ResortBatch
             var polar = new Daylight { Sunrise = 24.0, Sunset = 0.0 };
             Check(DaylightRules.ControlWordsOf(660, 9.5, false, polar, false, false) == ControlWords.Night && W(-1, 12.0, false) == ControlWords.Until, "DL-6",
                   "no daylight: never the control's end; an unknown end changes nothing");
+            foreach (int until in new[] { -1, 0, 540, 1320 })
+                for (double hour = 0.0; hour < 24.0; hour += 0.5)
+                    Check(DaylightRules.HubUntil(W(until, hour, false), until, held: true) == -2, "DL-6", "a trail that waits for its large blast names an end at " + hour);
+            Check(DaylightRules.HubUntil(ControlWords.Until, 540, false) == 540 && DaylightRules.HubUntil(ControlWords.NoTime, 540, false) == -2 && DaylightRules.HubUntil(ControlWords.Night, 540, false) == -1,
+                  "DL-6", "the hub's minute of a usual control is wrong");
             ControlWords At(int any, int lit, double hour, out int min) => DaylightRules.ControlAtLift(any, lit, hour, day, false, false, out min);
             Check(At(1320, -1, evening, out int a) == ControlWords.Night && a == -1 && At(1200, 1260, evening, out int b) == ControlWords.Until && b == 1260 &&
                   At(660, 780, 9.5, out int c) == ControlWords.Until && c == 660 && At(1320, 1320, evening, out int d) == ControlWords.NoTime && d == -1, "DL-6",

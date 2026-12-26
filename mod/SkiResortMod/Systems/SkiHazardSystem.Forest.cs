@@ -1,7 +1,7 @@
 // Mountain hazards, the forest anchor (dense trees in and around the start zone
-// lower the danger; a trail cut through forest loses it). The rule is HazardWorldRules "Forest" (AnchorFactor); this partial counts the
-// trees. Main thread, never per frame: at every facts rebuild (a trail edit, a re-rating) and at the first pass of each game day
-// (RefreshAnchors from OnUpdate), one static search tree query per trail that can slide (terrain T > 0 with a start zone). The result is
+// lower the danger; a trail cut through forest loses it). The rule is HazardWorldRules "Forest" (AnchorFactor); this partial counts the living
+// trees with a trunk (SlideTreeRules.Holds). Main thread, never per frame: at every facts rebuild (a trail edit, a re-rating) and at the
+// first pass of each game day (RefreshAnchors from OnUpdate), one static search tree query per trail that can slide (terrain T > 0 with a start zone). The result is
 // the memo's Anchor (memory only, never saved: a load counts again at its first pass). The pass reads H from T x Anchor (SkiHazardSystem.cs);
 // the patrol coverage keeps the bare T (an anchor that moves daily must not reshuffle the patrols).
 // Cost: one GetStaticSearchTree + JobHandle.Complete per refresh (normally done: the update skips while the tree's writer runs,
@@ -13,6 +13,7 @@ using Colossal.Entities;
 using Colossal.Collections;
 using Colossal.Mathematics;
 using Game.Common;
+using SkiResortMod.Settings;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -41,6 +42,7 @@ namespace SkiResortMod.Systems
             m_LastTreeWaitMs = m_TreeWaitMaxMs = 0.0;
         }
 
+        private ComponentLookup<Game.Objects.Tree> m_TreeRO;
         private ComponentLookup<Game.Objects.Transform> m_TreeTransformRO;   // created in OnCreate: trees are static (no move job writes them)
 
         /// <summary>The static search tree's writer job is done (its handle IsCompleted): RefreshAnchors would not wait. No wait here.
@@ -71,6 +73,8 @@ namespace SkiResortMod.Systems
             if (!m_LastTreeReady)
                 m_TreeForcedWaits++;
             m_TreeTransformRO.Update(this);
+            m_TreeRO.Update(this);
+            EntityManager.CompleteDependencyBeforeRO<Game.Objects.Tree>();   // perf-sync-ok: the tree growth job, once a game day or on a trail edit
             var results = new NativeList<Entity>(256, Allocator.Temp);
             int scanned = 0;
             try
@@ -96,7 +100,7 @@ namespace SkiResortMod.Systems
                         for (int r = 0; r < results.Length; r++)
                         {
                             Entity e = results[r];
-                            if (!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Deleted>(e) ||
+                            if (!m_TreeRO.TryGetComponent(e, out Game.Objects.Tree wood) || !SlideTreeRules.Holds((byte)wood.m_State) || EntityManager.HasComponent<Deleted>(e) ||
                                 !m_TreeTransformRO.TryGetComponent(e, out Game.Objects.Transform t))
                                 continue;
                             if (HazardWorldRules.InStartZone(m.Release, m.ZoneEnd, hw, t.m_Position.xz))
@@ -106,7 +110,7 @@ namespace SkiResortMod.Systems
                         anchor = HazardWorldRules.AnchorFactor(perHa);
                     }
                     if (math.abs(anchor - m.Anchor) >= 0.05f)
-                        Mod.Log.Info($"Hazard [forest] \"{NameOf(kv.Key)}\": {trees} tree(s) in the start zone ({perHa:F0} per ha), terrain x " +
+                        Mod.Log.Info($"Hazard [forest] \"{NameOf(kv.Key)}\": {trees} living tree(s) in the start zone ({perHa:F0} per ha), terrain x " +
                                      $"{anchor:F2} (was x {m.Anchor:F2})");
                     m.Anchor = anchor;
                     m_Memo[kv.Key] = m;
@@ -120,6 +124,13 @@ namespace SkiResortMod.Systems
             double ms = SkiFrameCost.Ms(t0);
             if (ms > m_AnchorMaxMs)
                 m_AnchorMaxMs = ms;
+        }
+
+        /// <summary>A slide came down, on a trail or outside the ski areas: its front breaks trees (SlideTreeSystem.cs).</summary>
+        private void BreakTrees(string name, SlideSnow snow, float2[] path, float lengthM, float halfM, byte size, uint start, float pace)
+        {
+            if (SkiResortSettings.AvalanchesOn && NaturalDisastersOn)
+                SlideTreeSystem.Current?.Fell(new TreeSlide { Name = name, Snow = snow, Path = path, LengthM = lengthM, HalfM = halfM, Size = size, StartFrame = start, Pace = pace });
         }
 
         /// <summary>The forest counters for the "Hazard [cost]" line.</summary>

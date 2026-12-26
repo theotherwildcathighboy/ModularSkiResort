@@ -206,6 +206,10 @@ namespace SkiResortMod.Systems
             // SkiRecordRules changes the row there is.
             new Layout("SkiRecord", "Record", KindBuffer,
                 new LayoutVersion(1, 35, "m_Kind:u8 m_Flags:u8 m_Month:i32 m_Value:i32 m_Extra:i32 m_Before:i32 m_Since:i32 m_Told:i32 m_Subject:entity m_Spare:i32")),
+            // 1.2 (snow load): the snow in the start zone of a trail since its last slide or blast, on the trail, a NEW type. Absent = none.
+            // Spare rule: SkiTrailLoad.With.
+            new Layout("SkiTrailLoad", "TrailLoad", KindComponent,
+                new LayoutVersion(1, 17, "m_LoadMm:i32 m_Hour:i32 m_Flags:i32 m_Spare:i32")),
         };
         // FROZEN-END
 
