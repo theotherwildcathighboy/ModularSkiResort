@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         private Entity m_Moved, m_OwnOther;  // the station being moved, and the other end of its lift
         private MidStationRules.Pose m_JudgedAt;
         private bool m_Judged;
+        private bool m_EndInReach;          // at the tool's last place: a loose line end is joined there, so no angle
         private MidBend m_LoggedBend;
         private MidStationRules.Pose m_Raw;  // where the tool itself had the station at the last snap
         private float m_TurnedDeg;           // how far the player turned it since the last step of the angle
@@ -69,7 +70,7 @@ namespace SkiResortMod.Systems
             m_ObjectTool.selectedSnap = keep;
         }
 
-        /// <summary>A gondola station is on the tool, and a station in the city could be its other half: the hub offers the angle.</summary>
+        /// <summary>The hub offers the angle (<see cref="MidStationRules.OffersAngle"/>).</summary>
         internal bool Offers { get; private set; }
 
         /// <summary>The snapped place is an upper base that no gondola can leave.</summary>
@@ -113,7 +114,7 @@ namespace SkiResortMod.Systems
         private void PutAway()
         {
             Bend = MidBend.Straight;
-            Offers = false;
+            Offers = m_EndInReach = false;
             m_TurnedDeg = 0f;
             m_Moved = m_OwnOther = Entity.Null;
         }
@@ -138,10 +139,10 @@ namespace SkiResortMod.Systems
                     PutAway();
                     return;
                 }
-                Offers = HasFreeHalf(def);
                 // The tool makes new definitions only when something changed. In between the preview stands as it is, and so does the answer.
                 if (!m_ObjectQuery.IsEmptyIgnoreFilter)
                     SnapStation(prefab, def);
+                Offers = MidStationRules.OffersAngle(HasFreeHalf(def), m_EndInReach);
             }
             catch (Exception ex)
             {
@@ -223,7 +224,8 @@ namespace SkiResortMod.Systems
             m_OwnOther = moved != Entity.Null && m_Census.TryGetOppositeStation(moved, out Entity other) ? other : Entity.Null;
             var from = new MidStationRules.Pose { Position = at.m_Position, Rotation = at.m_Rotation };
             ReadTurn(from);
-            if (m_Join.HasEndInReach(def, from.Position, from.Rotation) ||
+            m_EndInReach = m_Join.HasEndInReach(def, from.Position, from.Rotation);
+            if (m_EndInReach ||
                 !MidStationRules.TrySnap(def, from.Position.xz, m_Mid.Stations, m_Taken, out MidStationRules.Pose to, out Entity partner, Bend))
             {
                 Forget();

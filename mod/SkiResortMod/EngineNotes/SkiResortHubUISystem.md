@@ -594,7 +594,7 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 164 (mid station at an angle): `liftLine` has `midStation`: "left", "straight" or "right", or "" for no offer. The offer needs a gondola
-  station on the game's tool and a station in the city that could be its other half. The trigger `liftMidStation` sets it (`MidStationSnapSystem.Bend`).
+  station on the game's tool and a station in the city that could be its other half. It is "" too while a loose line end is in reach. The trigger `liftMidStation` sets it (`MidStationSnapSystem.Bend`).
 - 163 (climbs on foot): `runs` rows have `climbM` after `undo`: the height skiers climb on foot on a trail or cat track (`TrackClimbRules`), whole meters, 0 = none.
 - 161 (what fills a month): a month of `resortStars` has `fullBy` (`SkiDayLimit`): what set the room when the area was full last. `full` counts
   daylight only (`DaylightRules.FullWeight`).

@@ -31,7 +31,8 @@ at each search, never saved.
 
 **The choice.** The hub's row sets `MidStationSnapSystem.Bend`. So does the game's own turn of the held station: every 30 degrees while it is snapped is one step
 (Straight, Right, Left). One right click of the game is 45 degrees and one step. A half that is moved starts with the angle it has. The choice goes back
-to Straight when no gondola station is on the tool. At an angle the straight place is in reach of the cursor too, so a step does not end the snap.
+to Straight when no gondola station is on the tool. The hub hides the row while a loose line end is in reach: the station joins that end, and an angle
+would do nothing (`OffersAngle`). At an angle the straight place is in reach of the cursor too, so a step does not end the snap.
 
 **The piece between the halves** (`MidStationSystem.Bend.cs`) is the prefab `SkiGondolaMidBend`: one live prop per pair at an angle, never saved. It stands only when
 the halves are within 0.5 m, 2 degrees and 0.25 m in height of the exact place. Its origin is on the center line in the middle of the turn. Its +z looks away from the
@@ -46,12 +47,12 @@ The piece needs its lot: on a hill, the ground between the two halves stands abo
 for a prop that is no building. They ask for building data first and go on without it. The one that levels has a way for plain objects
 (`TerrainSystem.cs:897`, pillars use it).
 
-The ground under it, from the decompile (not seen in the game yet):
+The ground under it. The first two rows were measured in the game on a hill, before and after. The last one is from the decompile:
 
 | What happens | The ground |
 |---|---|
-| one half is deleted or moved | the prop goes, `TerrainSystem` draws the area again without the lot, the raw hill is back |
-| a save is loaded | the prop is made again in the first pass |
+| one half is deleted or moved | the prop goes, `TerrainSystem` draws the area again without the lot, the ground is exactly as before |
+| a save is loaded | the prop is made again in the first pass, on exactly the same ground |
 | a save is loaded without the mod | the raw hill. The saved heightmap never holds a lot (`TerrainSystem.Serialize`), and the prop is not saved |
 
 ## What needs no code

@@ -104,6 +104,10 @@ namespace SkiResortMod.Systems
             return new Pose { Position = pivot + PivotSideM * away, Rotation = quaternion.LookRotationSafe(away, math.up()) };
         }
 
+        /// <summary>The hub offers the angle: a station in the city could be the other half, and no loose line end is in reach. A station joins such an
+        /// end first, so the angle would do nothing there.</summary>
+        public static bool OffersAngle(bool freeHalf, bool endInReach) => freeHalf && !endInReach;
+
         /// <summary>The choice after the player turned the held station by <paramref name="turnedDeg"/> (clockwise from above): each TurnStepDeg goes from
         /// Straight to Right to Left and back to Straight. The rest of the turn stays for the next call.</summary>
         public static MidBend Turned(MidBend bend, ref float turnedDeg)

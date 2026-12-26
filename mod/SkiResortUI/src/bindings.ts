@@ -862,8 +862,8 @@ export interface LiftLineState {
   /** the LiftTypeDef.Id the tool uses (fixedGrip, detachable, gondola, tram): the base station's type once a line
    *  starts, else the preset type (a tile or a lift's Edit), else "" (the tool opened by its key, before the first station). "" while off. */
   type: string;
-  /** The angle of the next mid station as seen riding up: left, straight or right. "" = no gondola station on the tool, or none in the city that
-   *  could be its other half. */
+  /** The angle of the next mid station as seen riding up: left, straight or right. "" = no gondola station on the tool, none in the city that
+   *  could be its other half, or a loose line end in reach, which the station joins. */
   midStation: string;
 }
 

@@ -5,7 +5,7 @@
 // MS-4 the snap: in reach only, the other role only, the nearest free front
 // MS-5 a station's parts keep their place in it; MS-6 the ground behind an upper base: normal hills fit, a wall does not
 // MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open; MS-10 its wiring; MS-8, MS-11, MS-12 cabins that run through
-// MS-13 the place at an angle, whichever half is held; MS-14 what counts as a pair at an angle; MS-15 turning the held station; MS-16 the snap; MS-17 the piece; MS-18 the owner
+// MS-13 the place at an angle, whichever half is held; MS-14 what counts as a pair at an angle; MS-15 turning the held station; MS-16 the snap; MS-17 the piece; MS-18 the owner; MS-19 the offer of the angle
 
 using System;
 using System.Collections.Generic;
@@ -34,6 +34,7 @@ namespace LiftBatch
             Ms4Snap();
             Ms5Carry();
             Ms18OwnerExact();
+            Ms19Offer();
             Ms6Ground();
             Ms7Guests();
             Ms8Seam();
@@ -290,6 +291,13 @@ namespace LiftBatch
             Console.WriteLine($"INFO  mid-station/owner: the old way missed {missed} of {all} turns");
         }
 
+        private static void Ms19Offer()
+        {
+            Check(MidStationRules.OffersAngle(freeHalf: true, endInReach: false), "offer", "no angle beside a free half");
+            Check(!MidStationRules.OffersAngle(true, true), "offer", "an angle where the station joins a loose line end");
+            Check(!MidStationRules.OffersAngle(false, false) && !MidStationRules.OffersAngle(false, true), "offer", "an angle without a free half");
+        }
+
         private static void Ms5Carry()
         {
             MidStationRules.Pose from = At(105f, 480f, 220f, 77f), to = At(100f, 495f, 230f, 191f);
@@ -357,6 +365,8 @@ namespace LiftBatch
             Has("SkiSetting.cs", "RideThrough = 21", "the key of the saved choice changed");
             Has("ChairPinSystem.Seam.cs", "pair.Bend, math.mul(top.At.Rotation, math.forward()), math.mul(bas.At.Rotation, math.back())", "the seam does not know the angle");
             Has("MidStationSystem.Bend.cs", "PrefabLookup.SpawnLiveProp(", "the piece between the halves gets into the save");
+            Has("MidStationSnapSystem.cs", "m_EndInReach = m_Join.HasEndInReach(def, from.Position, from.Rotation);\n            if (m_EndInReach ||", "the offer and the snap read the loose end differently");
+            Before("MidStationSnapSystem.cs", "        SnapStation(prefab, def);", "    Offers = MidStationRules.OffersAngle(HasFreeHalf(def), m_EndInReach);", "the offer is one place behind the station");
             Has("MidStationSnapSystem.cs", "Bend = m_Mid.BendOf(moved);", "a half that moves loses its angle at once");
         }
 
