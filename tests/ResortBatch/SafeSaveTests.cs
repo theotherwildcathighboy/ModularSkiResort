@@ -1,5 +1,4 @@
-// SS-1..SS-5: SafeSaveBook, guests on the hill written into the save as getting off. A small city holds guests on shared chairs, and a
-// fault is planted at every step of a save in turn.
+// SafeSaveBook on a small city with guests on shared chairs, a fault planted at every step of a save in turn.
 //   SS-1 what the save sees: every guest of ours getting off, without its tags; after the save the city is as before.
 //   SS-2 a fault at any step, once: the city is as before when the save is over, the safe save is off and later saves change nothing.
 //   SS-3 a way back that fails for a while: tried again until it is done; one guest that cannot be set back does not hold the others.

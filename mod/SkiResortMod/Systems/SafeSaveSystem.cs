@@ -59,11 +59,16 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SafeSaveSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
             long t0 = Stopwatch.GetTimestamp();
             DevBefore();
             m_Book.Mark(this);
             m_MarkMs = SkiFrameCost.Ms(t0);
-            SkiPerfMeter.End(ref m_PerfSlot, nameof(SafeSaveSystem), perfT0);
         }
 
         /// <summary>SafeSaveUndoSystem: the running city gets every value back.</summary>
@@ -192,11 +197,15 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_Save.Pending)
-                return;
             long perfT0 = SkiPerfMeter.Begin();
-            m_Save.PutBack();
+            OnUpdateBody();
             SkiPerfMeter.End(ref m_PerfSlot, nameof(SafeSaveUndoSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
+            if (m_Save.Pending)
+                m_Save.PutBack();
         }
     }
 
@@ -233,6 +242,12 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SafeSaveLoadSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
             SeatedAgain = 0;
             try
             {
@@ -242,7 +257,6 @@ namespace SkiResortMod.Systems
             {
                 m_Error.Fail("Safe save [load]", " — some guests of the save get off where they are", e);
             }
-            SkiPerfMeter.End(ref m_PerfSlot, nameof(SafeSaveLoadSystem), perfT0);
         }
 
         private void SeatAgain()

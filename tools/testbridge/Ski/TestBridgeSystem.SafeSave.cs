@@ -1,13 +1,9 @@
-// The safe save (SafeSaveSystem): read, switch and break it, and follow named guests through a save and a load, with or without the mod.
-// Dev bridge code, never player code. Op {op:"safesave", action:...}:
-//   read    SafeSaveSystem.DevRead: off, pending, guestsNow, printNow (one number over every guest's state: the same before and after a
-//           save in a paused city), saves, savesThatDiffer (must stay 0), seatedAgain and boxesDeleted at the last load.
-//   switch  {on (true)}: turns the safe save off, or on again after a fault.
-//   fault   {site: read | flags | take | give, times (1)}: that step of the next save throws.
-//   census  works without the mod: seated (residents on a vehicle of ours or on a missing prefab's box), boxes (missing-prefab objects
-//           without Static), engaged (citizens with the activity tag), orphans (those not on a ride cart).
-//   pick    {n (10)}: guests of ours at different places, each with the key that finds the citizen again after a load.
-//   where   {keys: [...]}: works without the mod: what each citizen does now: seated, walking, in a building, or gone.
+// The safe save (SafeSaveSystem) for the test bridge. Dev code, never player code. Op {op:"safesave", action:...}:
+//   read      SafeSaveSystem.DevRead. printNow is one number over every guest's state; savesThatDiffer must stay 0.
+//   switch    {on (true)}. fault {site: read | flags | take | give, times (1)}: that step of the next save throws.
+//   census    seatedOnOurs, seatedOnBox (a missing prefab's box), gettingOff, boxes, engaged, orphans. Also without the mod.
+//   pick      {n (10)}: guests of ours at different places, each with the key that finds the citizen again after a load.
+//   where     {keys: [...]}: seat, BOX, vehicle, building, walking, NOWHERE or gone. Also without the mod.
 
 using System;
 using System.Collections.Generic;
