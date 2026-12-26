@@ -14,7 +14,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  GRADE_SCHEME, LIFT_TYPE_IDS, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
+  GRADE_SCHEME, LIFT_TYPE_IDS, NULL_ENTITY, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
   mergeOverlay$, problems$, quickRuns$, resortLive$, resorts$, selectedResort$, signTool$, slopeOverlay$,
 } from "../bindings";
 import type { BuildItemId } from "../bindings";
@@ -28,7 +28,7 @@ import {
   SLOPESIDE_M,
 } from "./hubRules";
 import type { BuildFamily, DockTool, KeyHint, NextVariant } from "./hubRules";
-import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$, liftTypeLast$, shedLast$, signLast$, toolOn$ } from "./hubState";
+import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$, liftTypeLast$, reshapeRun$, shedLast$, signLast$, toolOn$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./MergedFold";
@@ -236,6 +236,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const launch = (e: OrderedBuildItem): void => {
     setLockedClick(e.item.locked ? e.id : null);
     endMerge();
+    if (!draw?.active) reshapeRun$.update(NULL_ENTITY);
     hubTriggers.launch(e.id); // also when locked: C# refuses and logs it
   };
   // The Trail tile: a click while the trail mode draws stops the tool; from the bowl or park mode it switches back to the trail mode.
@@ -452,6 +453,9 @@ export function OkFooter({ family, cardMay }: { family?: BuildFamily; cardMay: b
   const slope = useValue(slopeOverlay$);
   const eu = useValue(gradeScheme$) === GRADE_SCHEME.European;
   const signs = useValue(signTool$);   // the Signs tile and dock
+  // The trail tool closed, also while the hub was closed or on another page: no trail edit any more. A refused Edit ends with the next
+  // pick or tile.
+  useEffect(() => { if (!draw.active) reshapeRun$.update(NULL_ENTITY); }, [draw.active]);
   const [noticeOn, setNoticeOn] = useState(false);
   const baseline = useRef(follow);
 

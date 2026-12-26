@@ -2270,6 +2270,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TOOL_CARD[Full]", "Full panel" },
                 { "SkiResort.Hub.TOOL_CARD[Small]", "Small panel" },
                 { "SkiResort.Hub.TOOL_CARD[Steepest]", "Steepest {SLOPE}" },
+                { "SkiResort.Hub.TOOL_CARD[CostTrails]", "Cost, {N} trails" },
+                { "SkiResort.Hub.TOOL_CARD[CostTracks]", "Cost, {N} cat tracks" },
                 { "SkiResort.Hub.TOOL_CARD[SteepestAbout]", "Steepest about {SLOPE}" },
                 { "SkiResort.Hub.TOOL_WHY[Long]", "The trail is too long" },
                 { "SkiResort.Hub.TOOL_WHY[Shape]", "This stroke gives no trail" },

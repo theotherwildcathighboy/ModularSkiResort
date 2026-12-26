@@ -1319,6 +1319,8 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   R369.push([`r369-01-winter-${tag}`, h, at({ scenario: "Overview, winter day" })], [`r369-02-fault-${tag}`, h, at({ scenario: ASH })],
     [`r369-03-spring-${tag}`, h, at({ scenario: "Overview, spring without an open trail" })], [`r369-04-summer-${tag}`, h, at({ scenario: "Overview, summer" })],
     [`r369-05-empty-${tag}`, h, at({ scenario: "Overview, new ski area" })], [`r369-06-half-${tag}`, h, at({ scenario: "Overview, half built" })],
+    [`r369-06b-station-${tag}`, h, at({ scenario: "Overview, a station alone" })], [`r369-06c-dark-${tag}`, h, at({ scenario: "Overview, a first lift without power" })],
+    [`r369-03b-warm-${tag}`, h, at({ scenario: "Overview, warm week in January" })], [`r369-02b-off-${tag}`, h, at({ scenario: "Overview, skiing stopped by an error" })],
     [`r369-07-two-areas-${tag}`, h, at({ scenario: "Overview, two areas" })], [`r369-08-open-${tag}`, h, at({ scenario: "Overview, winter day", allFolds: 1 })],
     [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 hidden" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
     [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
@@ -1336,7 +1338,8 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   JOY.push([`joy-01-back-${tag}`, h, { scenario: "Overview, winter day", view: 0, back: 1, fs }], [`joy-02-back-summer-${tag}`, h, { scenario: "Overview, summer", view: 0, back: 1, fs }],
     [`joy-10-lifts-${tag}`, h, { scenario: ASH, view: 2, fs }], [`joy-11-trails-${tag}`, h, { scenario: ASH, view: 1, fs }], [`joy-12-lift-picked-${tag}`, h, { scenario: ASH, view: 2, clickLift: "Lift 2", fs }],
     [`joy-13-trails-eu-${tag}`, h, { scenario: `${ASH}, European grading, imperial, °F, percent slopes`, view: 1, fs }],
-    ...[["trail not started", "empty"], ["trail drawn", "drawn"], ["trail refused", "refused"], ["trail green and long", "green"], ["trail for experts", "expert"], ["trail in European grading", "eu"], ["cat track", "cat"]]
+    ...[["trail not started", "empty"], ["trail drawn", "drawn"], ["trail refused", "refused"], ["trail green and long", "green"], ["trail for experts", "expert"], ["trail in European grading", "eu"], ["cat track", "cat"],
+      ["three trails drawn", "three"], ["two cat tracks drawn", "two-cat"], ["bowl", "bowl"], ["park", "park"], ["long name", "long"]]
       .map(([s, n]) => [`joy-20-card-${n}-${tag}`, h, { scenario: `Card, ${s}`, fs }]));
 }
 
@@ -2139,6 +2142,10 @@ async function main() {
         for (const f of r.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
         console.log(`test-hub-layout: card ${w}x${h}: ${r.done.length} state(s), ${r.fails.length} failure(s)`);
         failures += r.fails.length + (r.done.length ? 0 : 1);
+        const e = await evalAsync(b, "window.SkiLayout.editPass({})", 120000);
+        for (const f of e.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
+        console.log(`test-hub-layout: edit ${w}x${h}: ${e.done.join(", ")}: ${e.fails.length} failure(s)`);
+        failures += e.fails.length + (e.done.length ? 0 : 1);
       }
       // the motion (the option "Animations in the hub"), in one size: it takes real time, 0.9 s per count
       await open(b, base, sizes[0][0], sizes[0][1]);

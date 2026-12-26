@@ -1767,6 +1767,9 @@ export const HUB_FMT = {
   ovWhyEfficiency: ["SkiResort.Hub.OVERVIEW_FMT[Efficiency]", "Efficiency {PCT}. At 100%: {N}"],
   ovWhyTrails: ["SkiResort.Hub.OVERVIEW_FMT[Trails]", "{OPEN} of {TOTAL} trails count"],
   toolSteepest: ["SkiResort.Hub.TOOL_CARD[Steepest]", "Steepest {SLOPE}"],
+  /* {N} = the drawn trails that wait for Create (2 or more) */
+  toolCostTrails: ["SkiResort.Hub.TOOL_CARD[CostTrails]", "Cost, {N} trails"],
+  toolCostTracks: ["SkiResort.Hub.TOOL_CARD[CostTracks]", "Cost, {N} cat tracks"],
   toolSteepestAbout: ["SkiResort.Hub.TOOL_CARD[SteepestAbout]", "Steepest about {SLOPE}"],
   ovThrough: ["SkiResort.Hub.OVERVIEW_FMT[Through]", "through {MONTH}"],
   ovPassNext: ["SkiResort.Hub.OVERVIEW_FMT[PassNext]", "{MONEY} after {MONTH}"],
