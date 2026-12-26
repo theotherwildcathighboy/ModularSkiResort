@@ -493,6 +493,7 @@ namespace SkiResortMod.Systems
                 Reset("stopped");
                 ResetSections(false);
                 m_Stash = null;
+                m_DropAct = false;
                 m_Ghost = false;
                 m_GhostEdit = null;
                 m_GhostRevision = -1;
@@ -969,6 +970,8 @@ namespace SkiResortMod.Systems
             m_Frame++;
             bool live = InputManager.instance.controlOverWorld;
             m_HasHit = live && GetRaycastResult(out ControlPoint cp, out bool _) && TakeHit(cp);
+            if (DropNotedAct())
+                return;
 
             switch (m_State)
             {
