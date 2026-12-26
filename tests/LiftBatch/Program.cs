@@ -384,6 +384,9 @@ namespace LiftBatch
             foreach (string line in WorldPickTests.Report)
                 Console.WriteLine("PICK  " + line);
             SkierCardTests.Run(Check);   // the skier card (SC-*)
+            SkiPoseTests.Run(Check);   // the skiers' bodies on a run (SP-*)
+            foreach (string line in SkiPoseTests.Report)
+                Console.WriteLine("POSE  " + line);
             BreakoverTests.Run(Check);
             foreach (string line in BreakoverTests.Report)
                 Console.WriteLine("ANGLE " + line);

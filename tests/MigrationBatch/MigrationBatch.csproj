@@ -38,6 +38,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiStopRules.cs" Link="SkiStopRules.cs" />
     <!-- 1.1 S2: the weighted picks inside PickRoute / PickTop -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAbilityRules.cs" Link="SkiAbilityRules.cs" />
     <!-- The conversion itself -->

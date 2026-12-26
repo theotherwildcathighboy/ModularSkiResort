@@ -61,6 +61,7 @@ namespace SkiResortMod.Systems
         public ClearPass Prev, Here, Next;
         public float HereB;
         public float EaseM, EaseSlope, EaseS;
+        public SkiStop Stop;         // its stop on this run (SkiStopRules)
         public bool Any;
 
         public bool Eases => EaseM != 0f || EaseSlope != 0f;

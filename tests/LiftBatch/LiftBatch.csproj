@@ -108,6 +108,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiStopRules.cs" Link="SkiStopRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SpineNearest.cs" Link="SpineNearest.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="SkiCarrierTests.cs" />
@@ -169,6 +170,9 @@
     <!-- the riders' gear off the runs and the skiers' poles (GR115-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="RiderGearTests.cs" />
+    <!-- the skiers' bodies on a run (SP-*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPoseRules.cs" Link="SkiPoseRules.cs" />
+    <Compile Include="SkiPoseTests.cs" />
     <Compile Include="GondolaHolderTests.cs" />
     <!-- r142: the FG LV service off the loading deck, the old-save stub move (LS142-*). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LvStubMoveRules.cs" Link="LvStubMoveRules.cs" />
