@@ -61,6 +61,14 @@ def groups(T, reach):
     return sorted(out.values(), key=len, reverse=True)
 
 
+def _rests(T, g, lo, hi):
+    """A roof on its walls: at the height of the piece's lower rim the tops of other parts stand under it, over most of its width
+    both ways. Only the eave, seen by nobody from below, is missing between them."""
+    P = np.delete(T, g, 0).reshape(-1, 3)
+    P = P[(P[:, :2] > lo[:2]).all(1) & (P[:, :2] < hi[:2]).all(1) & (np.abs(P[:, 2] - lo[2]) < 0.05)]
+    return len(P) > 0 and bool((P[:, :2].max(0) - P[:, :2].min(0) > 0.6 * (hi - lo)[:2]).all())
+
+
 def loose(T0, T, level):
     """[(center, size)] of the pieces of `T` (level 1, 2) that lost their hold. `T0`: the full mesh. Arrays (n, 3, 3) in m, z up."""
     reach = REACH.get(level, REACH[2])
@@ -69,7 +77,7 @@ def loose(T0, T, level):
     out = []
     for g in groups(T, reach):
         lo, hi = T[g].reshape(-1, 3).min(0), T[g].reshape(-1, 3).max(0)
-        if lo[2] <= floor or (hi - lo).max() < MIN_SIZE or sorted(hi - lo)[1] < ROD:
+        if lo[2] <= floor or (hi - lo).max() < MIN_SIZE or sorted(hi - lo)[1] < ROD or _rests(T, g, lo, hi):
             continue
         near = ((hi0 >= lo - reach) & (lo0 <= hi + reach)).all(1)
         inside = ((lo0 >= lo - 0.08) & (hi0 <= hi + 0.08)).all(1)

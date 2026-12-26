@@ -325,6 +325,15 @@ def run():
         check(len(lod_loose.loose(full, bare, 2)) == 1, "a cloth without its pole not caught")
         check(not lod_loose.loose(full, full, 2), "a cloth on its pole reported")
         check(not lod_loose.loose(bare, bare, 2), "a cloth that floats on the full mesh too reported")
+
+        def ring(a, b, z0, z1):
+            q = ((a, a), (b, a), (b, b), (a, b))
+            return [t for i in range(4) for t in quad((*q[i], z0), (*q[(i + 1) % 4], z0), (*q[(i + 1) % 4], z1), (*q[i], z1))]
+        roof = ring(1.3, 7.7, 4, 5) + quad((1.3, 1.3, 5), (7.7, 1.3, 5), (7.7, 7.7, 5), (1.3, 7.7, 5))      # hangs over the walls by 0.7 m
+        eave = quad((1.3, 1.3, 4), (7.7, 1.3, 4), (7.7, 7.7, 4), (1.3, 7.7, 4))
+        full = np.array(ground + ring(2, 7, 0, 4) + roof + eave, float)
+        check(not lod_loose.loose(full, np.array(ground + ring(2, 7, 0, 4) + roof, float), 1), "a roof whose rim lies on its walls reported")
+        check(len(lod_loose.loose(full, np.array(ground + ring(2, 7, 0, 3.5) + roof, float), 1)) == 1, "a roof half a meter over its walls not caught")
         print("[test] loose pieces ok")
 
         # -- 4. uv rasterizer sanity ---------------------------------------------------
