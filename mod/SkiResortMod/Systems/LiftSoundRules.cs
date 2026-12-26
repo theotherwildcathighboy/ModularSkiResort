@@ -66,8 +66,8 @@ namespace SkiResortMod.Systems
         public const int MaxVariants = 4;           // recordings per pass kind
         public const float PassPitchSpread = 0.05f; // each pass plays up to 5 % faster or slower, so a row of chairs is no machine gun
 
-        public const float TowerGapS = 0.35f;       // one side of one tower: at most one pass sound in this time (speed 8 of the game)
-        public const float PassesPerS = 6f;         // all towers together, on average ...
+        public const float TowerGapS = 0.9f;        // one side of one tower: at most one pass sound in this time (speed 8 of the game)
+        public const float PassesPerS = 3f;         // all towers together, on average ...
         public const float PassBurst = 3f;          // ... and at once
         public const float KeepFactor = 1.1f;       // a voice stays until its source is 10 % beyond its reach (no flutter at the edge)
         public const float StealFactor = 0.6f;      // a source this much nearer than the farthest one that sounds takes its voice
