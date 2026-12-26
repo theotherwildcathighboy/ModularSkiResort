@@ -1,5 +1,6 @@
 // Which news entries the hub keeps (SkiNews): the oldest first, at most Max. Events of the same thing join in one entry, which then stands at the
-// end again and counts as new: a goal more of the season, a day more with trails closed for avalanche danger, a worse avalanche of the day.
+// end again and counts as new: a goal more of the season, a day more with trails closed for avalanche danger, a month more with a lift without power,
+// a worse avalanche of the day.
 // Pure: SaveBatch SL-NW.
 
 using System;
@@ -10,7 +11,7 @@ namespace SkiResortMod.Systems
 {
     internal static class SkiNewsRules
     {
-        /// <summary>The oldest entry leaves first: about four to seven years.</summary>
+        /// <summary>The oldest entry leaves first, but stars, the first ride and season results stay as long as there is another one.</summary>
         public const int Max = 30;
         /// <summary>A lift without power this long in a month is news. A ski season of an old save that gets its result at the first load.</summary>
         public const int MinHours = 1, OldSeasons = 3;
@@ -34,8 +35,76 @@ namespace SkiResortMod.Systems
             }
             rows.Add(n);
             while (rows.Count > Max)
-                rows.RemoveAt(0);
+            {
+                int leaves = rows.FindIndex(0, rows.Count - 1, r => r.Kind != SkiNewsKind.Star && r.Kind != SkiNewsKind.FirstRide && r.Kind != SkiNewsKind.SeasonResult);
+                rows.RemoveAt(Math.Max(0, leaves));
+            }
             return true;
+        }
+
+        /// <summary>The result of the season whose card waits at the month <paramref name="now"/>, once. It stands in the last month of its dates.</summary>
+        public static bool Result(List<SkiNews> rows, Entity area, int now, int firstMonth, int openMonth, int closeMonth, Func<int, bool> hadSkiers)
+        {
+            int season = SeasonReportRules.CardSeason(now, firstMonth, openMonth, closeMonth);
+            return season >= 0 && hadSkiers(season) &&
+                Put(rows, SkiNews.New(SkiNewsKind.SeasonResult, LastMonth(season, firstMonth, openMonth, closeMonth), area, season));   // SPARE-OK: a new entry
+        }
+
+        /// <summary>The month key in which the dates of a season end.</summary>
+        public static int LastMonth(int season, int firstMonth, int openMonth, int closeMonth) => SeasonReportRules.FirstKey(season, firstMonth) +
+            (SeasonReportRules.DatesInside(openMonth, closeMonth, firstMonth) ? SeasonReportRules.PlaceOf(closeMonth, firstMonth) : SeasonReportRules.Months - 1);
+
+        /// <summary>The worst lift of an area without power in a closed month: one entry per season with its worst lift, a month counts once.</summary>
+        public static bool Power(List<SkiNews> rows, Entity area, int month, int season, Entity lift, int hours)
+        {
+            if (hours < MinHours)
+                return false;
+            int at = Find(rows, SkiNewsKind.NoPower, area, season);
+            if (at < 0)
+            {
+                SkiNews first = SkiNews.New(SkiNewsKind.NoPower, month, area, season, lift, hours, 1);   // SPARE-OK: a new entry
+                first.m_Day = month;
+                return Put(rows, first);
+            }
+            SkiNews row = rows[at];
+            if (row.m_Day == month)
+                return false;
+            row.m_Day = month;
+            row.m_Total++;
+            if (hours > row.m_Count)
+            {
+                row.m_Count = hours;
+                row.m_Subject = lift;
+            }
+            Again(rows, at, row, month);
+            return true;
+        }
+
+        /// <summary>A Welcome Sign is bulldozed: its entries wait at one of its lifts (<paramref name="lift"/>, Null = none, they leave). The season results
+        /// leave too: their guests and money were the sign's.</summary>
+        public static bool AreaGone(List<SkiNews> rows, Entity sign, Entity lift)
+        {
+            bool any = rows.RemoveAll(r => r.m_Area.Equals(sign) && (r.Kind == SkiNewsKind.SeasonResult || lift.Equals(Entity.Null))) > 0;
+            return MoveArea(rows, sign, lift) || any;
+        }
+
+        /// <summary>The entries of <paramref name="from"/> belong to <paramref name="to"/> now. One that is there already stays as it is.</summary>
+        public static bool MoveArea(List<SkiNews> rows, Entity from, Entity to)
+        {
+            bool any = false;
+            for (int i = rows.Count - 1; i >= 0; i--)
+            {
+                SkiNews r = rows[i];
+                if (!r.m_Area.Equals(from))
+                    continue;
+                any = true;
+                r.m_Area = to;
+                if (Find(rows, r.Kind, to, r.m_Key) >= 0)
+                    rows.RemoveAt(i);
+                else
+                    rows[i] = r;
+            }
+            return any;
         }
 
         /// <summary>Avalanche danger keeps <paramref name="trails"/> trails of an area closed on a ski day: one entry per season, a day counts once.</summary>
@@ -64,7 +133,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The player closed the hub.</summary>
+        /// <summary>The player closed the hub after a look at the News page.</summary>
         public static bool MarkRead(List<SkiNews> rows)
         {
             bool any = false;

@@ -488,8 +488,11 @@ namespace SkiResortMod.Systems
                     lost++;
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // the ledger kind 15
+            bool roads = false;
             if (AvalancheSizeRules.Harms(size))
-                RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the snow (SkiHazardSystem.Roads.cs)
+                roads = RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the snow (SkiHazardSystem.Roads.cs)
+            if (m_PendingHurt > 0 || lost > 0 || roads || lifts.Count > 0 || m.Crossed?.Count > 0)   // every slide closes its own trail: that alone is no news
+                SkiNewsSystem.Current?.NoteAvalanche(m.Gate, trail, m_PendingHurt);
             return changed;
         }
 

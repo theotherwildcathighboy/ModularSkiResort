@@ -14,7 +14,18 @@ namespace SkiResortMod.Systems
         private SkiNewsSystem m_NewsSystem;
         private bool m_NewsWasActive;
         private int m_NewsSeen;
+        private bool m_NewsRead;   // the News page was open since the hub was opened
         private readonly List<SkiNews> m_NewsRows = new List<SkiNews>(SkiNewsRules.Max);
+
+        /// <summary>The News page shows. Its entries stop being new when the hub closes.</summary>
+        private void OnNewsSeen() => m_NewsRead = true;
+
+        private void NewsHub(bool open)
+        {
+            if (!open && m_NewsRead)
+                SkiNewsSystem.Current?.MarkRead();
+            m_NewsRead = false;
+        }
 
         private void PushNews()
         {

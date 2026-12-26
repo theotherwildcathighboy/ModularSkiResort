@@ -47,6 +47,7 @@
     <Compile Include="NewsLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNews.cs" Link="SkiNews.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNewsRules.cs" Link="SkiNewsRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
     <Compile Include="MapSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMapSlide.cs" Link="SkiMapSlide.cs" />
     <Compile Include="OperationsLayoutTests.cs" />

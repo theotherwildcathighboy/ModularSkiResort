@@ -1,10 +1,11 @@
 // The hub's news: what happened and is over (SkiNews, saved on the city entity; SkiNewsRules: which entries join). Nothing here tells the player:
 // no chirp, no sound. The hub shows the entries (SkiResortHubUISystem.News.cs) and counts the new ones.
-//   Note...  the systems that already know an event call these: the stars, the season goals, the opening guide, the closed notices. They write at
-//            once, also while paused. The day ledger's hooks run inside jobs' completions, so an avalanche waits for the next pass.
-//   Pass     GameSimulation, every PassFrames: avalanche danger that keeps trails closed in the lift hours; and when a month closed, the lift of
-//            each area that had no power for the longest time, and the result of a season whose dates are over.
-//   Load     a city without the buffer gets the results of its last seasons from the stored months, all read.
+//   Note...  the systems that already know an event call these: the stars, the season goals, the opening guide, the avalanches, the closed notices.
+//            They write at once, also while paused, so a save has them.
+//   Area...  a bulldozed Welcome Sign leaves its entries at one of its lifts, and the next sign with that lift takes them (as ResortStarSystem).
+//   Pass     GameSimulation, every PassFrames: avalanche danger that keeps trails closed in the lift hours; when a month closed, the lift of
+//            each area that had no power for the longest time; then and after a load the result of a season whose dates are over.
+//   Load     a city without the buffer gets the results of its last seasons from the stored months, all read, before its first entry.
 
 using System;
 using System.Collections.Generic;
@@ -12,8 +13,10 @@ using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.City;
+using Game.Common;
 using Game.Prefabs;
 using Game.Simulation;
+using Unity.Collections;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
@@ -37,6 +40,7 @@ namespace SkiResortMod.Systems
         private SkiDaySystem m_SkiDays;
         private SkiDaylightSystem m_Daylight;
         private SkiHazardSystem m_Hazard;
+        private EntityQuery m_Records;   // the ski areas with stored months
 
         private bool m_Armed, m_Disabled;
         private int m_Month;   // the month of the last pass, SkiResortLedger.NoMonth = none since the load
@@ -44,8 +48,6 @@ namespace SkiResortMod.Systems
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         private readonly List<SkiNews> m_Rows = new List<SkiNews>(SkiNewsRules.Max + 1);
-        private readonly List<(Entity Sign, Entity Trail, int Hurt)> m_Slides = new List<(Entity, Entity, int)>(4);
-        private readonly List<SkiNews> m_Early = new List<SkiNews>(4);
         private readonly List<Entity> m_Signs = new List<Entity>(8);
         private readonly Dictionary<Entity, int> m_Danger = new Dictionary<Entity, int>();
         private readonly List<SkiLiftChargeSystem.LiftSeasonRow> m_Lifts = new List<SkiLiftChargeSystem.LiftSeasonRow>(32);
@@ -73,6 +75,7 @@ namespace SkiResortMod.Systems
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_Hazard = World.GetOrCreateSystemManaged<SkiHazardSystem>();
+            m_Records = GetEntityQuery(ComponentType.ReadOnly<SkiResortHistoryMonth>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
             Current = this;
             Mod.Log.Info($"{nameof(SkiNewsSystem)} created (what happened, {SkiNewsRules.Max} entries for the hub)");
         }
@@ -96,8 +99,6 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
             m_Month = SkiResortLedger.NoMonth;
-            m_Slides.Clear();
-            m_Early.Clear();
             Revision++;
         }
 
@@ -114,14 +115,40 @@ namespace SkiResortMod.Systems
 
         internal void NoteTrailsLost(int trails) => Note(Read(SkiNews.New(SkiNewsKind.TrailsLost, Now, Entity.Null, 0, count: trails)));   // SPARE-OK: a new entry
 
-        /// <summary>SkiResortDaySystem.AddEvent, inside its hooks: a field only.</summary>
+        /// <summary>An avalanche that injured skiers or did damage beyond the trail it came down on.</summary>
         internal void NoteAvalanche(Entity sign, Entity trail, int hurt)
         {
-            if (m_Armed && !m_Disabled)
-                m_Slides.Add((sign, trail, hurt));
+            if (sign != Entity.Null)
+                Note(SkiNews.New(SkiNewsKind.Avalanche, Now, sign, Today, trail, hurt));   // SPARE-OK: a new entry
         }
 
-        /// <summary>The player closed the hub: no entry is new any more.</summary>
+        /// <summary>A Welcome Sign is being bulldozed. Main thread, also while paused, before its lifts belong to another one.</summary>
+        internal void AreaGone(Entity sign, List<SkiLiftChargeSystem.LiftSeasonRow> lifts)
+        {
+            if (!m_Armed || m_Disabled || !Load())
+                return;
+            Entity keeps = Entity.Null;
+            foreach (SkiLiftChargeSystem.LiftSeasonRow lift in lifts)
+                if (keeps == Entity.Null && lift.Sign == sign && EntityManager.LiveObject(lift.Base))
+                    keeps = lift.Base;
+            if (SkiNewsRules.AreaGone(m_Rows, sign, keeps))
+                Store();
+        }
+
+        /// <summary>A sign without stars of its own: it takes the entries that wait at its lifts.</summary>
+        internal void AreaBuilt(Entity sign, List<SkiLiftChargeSystem.LiftSeasonRow> lifts)
+        {
+            if (!m_Armed || m_Disabled || !Load())
+                return;
+            bool changed = false;
+            foreach (SkiLiftChargeSystem.LiftSeasonRow lift in lifts)
+                if (lift.Sign == sign && lift.Base != Entity.Null)
+                    changed |= SkiNewsRules.MoveArea(m_Rows, lift.Base, sign);
+            if (changed)
+                Store();
+        }
+
+        /// <summary>The player closed the hub after a look at the News page: no entry is new any more.</summary>
         internal void MarkRead()
         {
             if (!m_Armed || m_Disabled || !Load() || !SkiNewsRules.MarkRead(m_Rows))
@@ -141,10 +168,9 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                if (Load())
-                    Put(n);
-                else
-                    m_Early.Add(n);   // the first pass writes the old seasons before it
+                if (!Load())
+                    OldSeasons(Now);   // below it
+                Put(n);
             }
             catch (Exception e)
             {
@@ -209,21 +235,15 @@ namespace SkiResortMod.Systems
                 if (month == SkiResortLedger.NoMonth || !m_History.Settled || !m_Attractiveness.HasSnapshot)
                     return;
                 m_Attractiveness.CopySigns(m_Signs);
-                bool stored = Load();
-                if (m_Month == SkiResortLedger.NoMonth)
+                if (!Load())
+                    OldSeasons(month);
+                if (month != m_Month)
                 {
-                    if (!stored)
-                        OldSeasons(month);
+                    if (m_Month != SkiResortLedger.NoMonth)
+                        PowerCuts(m_Month);
+                    Results(month);
+                    m_Month = month;
                 }
-                else if (month != m_Month)
-                    MonthOver(m_Month, month);
-                m_Month = month;
-                foreach (SkiNews n in m_Early)
-                    Put(n);
-                m_Early.Clear();
-                foreach ((Entity sign, Entity trail, int hurt) in m_Slides)
-                    Put(SkiNews.New(SkiNewsKind.Avalanche, month, sign, Today, trail, hurt));   // SPARE-OK: a new entry
-                m_Slides.Clear();
                 Danger(month);
             }
             catch (Exception e)
@@ -232,7 +252,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void MonthOver(int over, int now)
+        /// <summary>The month <paramref name="over"/> closed: the lift of each area that had no power for the longest time.</summary>
+        private void PowerCuts(int over)
         {
             m_LiftCharge.CopyLiftSeason(m_Lifts);
             m_Longest.Clear();
@@ -245,37 +266,52 @@ namespace SkiResortMod.Systems
                 foreach (SkiSeasonMonthRow m in m_Months)
                     if (m.Key == over)
                         hours = SkiNewsRules.HoursOff(m.Off, m.Closed);
-                if (hours >= SkiNewsRules.MinHours && (!m_Longest.TryGetValue(lift.Sign, out (Entity Lift, int Hours) most) || hours > most.Hours))
+                if (hours > 0 && (!m_Longest.TryGetValue(lift.Sign, out (Entity Lift, int Hours) most) || hours > most.Hours))
                     m_Longest[lift.Sign] = (lift.Base, hours);
             }
+            int season = SeasonReportRules.SeasonOfKey(over, FirstMonth);
+            bool changed = false;
             foreach (KeyValuePair<Entity, (Entity Lift, int Hours)> kv in m_Longest)
-                Put(SkiNews.New(SkiNewsKind.NoPower, over, kv.Key, over, kv.Value.Lift, kv.Value.Hours));   // SPARE-OK: a new entry
+                if (SkiNewsRules.Power(m_Rows, kv.Key, over, season, kv.Value.Lift, kv.Value.Hours))
+                {
+                    changed = true;
+                    Mod.Log.Info($"News [NoPower] ski area {SkiLog.Ent(kv.Key)}, {SkiMoneyRules.YearOfKey(over)}-{SkiMoneyRules.MonthOfKey(over):00}: lift {SkiLog.Ent(kv.Value.Lift)} for {kv.Value.Hours} h");
+                }
+            if (changed)
+                Store();
+        }
 
+        /// <summary>The season whose card waits now, by the dates of now: a change of the dates cannot make one go missing.</summary>
+        private void Results(int now)
+        {
             int first = FirstMonth;
+            bool changed = false;
             foreach (Entity sign in m_Signs)
             {
                 SeasonWindow dates = m_Seasons.SavedOf(sign);
-                int open = SeasonWindowRules.OpenMonth(dates), close = SeasonWindowRules.CloseMonth(dates);
-                int season = SeasonReportRules.CardSeason(now, first, open, close);
-                if (season >= 0 && season != SeasonReportRules.CardSeason(over, first, open, close) && HadSkiers(sign, season, first))
-                    Put(SkiNews.New(SkiNewsKind.SeasonResult, over, sign, season));   // SPARE-OK: a new entry
+                if (!SkiNewsRules.Result(m_Rows, sign, now, first, SeasonWindowRules.OpenMonth(dates), SeasonWindowRules.CloseMonth(dates), s => HadSkiers(sign, s, first)))
+                    continue;
+                changed = true;
+                Mod.Log.Info($"News [SeasonResult] ski area {SkiLog.Ent(sign)}, season {m_Rows[m_Rows.Count - 1].m_Key}");
             }
+            if (changed)
+                Store();
         }
 
         /// <summary>A save from before the news: the results of the last seasons, read. The city has its buffer from here on.</summary>
         private void OldSeasons(int now)
         {
             int first = FirstMonth, count = 0;
+            using NativeArray<Entity> signs = m_Records.ToEntityArray(Allocator.Temp);   // perf-sync-ok: once per city
             for (int back = SkiNewsRules.OldSeasons - 1; back >= 0; back--)
-                foreach (Entity sign in m_Signs)
+                foreach (Entity sign in signs)
                 {
                     SeasonWindow dates = m_Seasons.SavedOf(sign);
                     int open = SeasonWindowRules.OpenMonth(dates), close = SeasonWindowRules.CloseMonth(dates);
                     int season = SeasonReportRules.LastOver(now, first, open, close) - back;
                     if (!HadSkiers(sign, season, first))
                         continue;
-                    int last = SeasonReportRules.FirstKey(season, first) + (SeasonReportRules.DatesInside(open, close, first) ? SeasonReportRules.PlaceOf(close, first) : SeasonReportRules.Months - 1);
-                    if (SkiNewsRules.Put(m_Rows, Read(SkiNews.New(SkiNewsKind.SeasonResult, last, sign, season))))   // SPARE-OK: a new entry
+                    if (SkiNewsRules.Put(m_Rows, Read(SkiNews.New(SkiNewsKind.SeasonResult, SkiNewsRules.LastMonth(season, first, open, close), sign, season))))   // SPARE-OK: a new entry
                         count++;
                 }
             Store();
