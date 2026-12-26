@@ -16,11 +16,12 @@ import { BAND, PLAN_MAP, PLAN_MAP_H, PLAN_MAP_W } from "../bindings";
 import type { QuickLiftsAction, QuickRunsChoice, QuickRunsKey, QuickRunsLift, QuickRunsPod, QuickRunsSheetRow, QuickRunsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary } from "./hubRules";
+import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary, sheetParts } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
 import { Act, BandMarker, Caption, CheckBox, Divider, LocText, Tip, TipLines, ToggleAct, cx, meterArg, numArg, slopeArg, useUnits } from "./parts";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
+import { SheetNext } from "./SheetNext";
 import { Slider } from "./Slider";
 import { MAP_COLOR } from "./trailMapRules";
 import styles from "./hub.module.scss";
@@ -414,10 +415,12 @@ function plannerBusy(q: QuickRunsState): boolean {
   return q.phase !== "Region" || q.planting;
 }
 
-/* The block shows when the sheet has rows, except while the planner scans or previews: a preview has its own lift rows and a new scan replaces
+/* The block shows when the sheet has a lift to build or a built one without power (sheetParts), except while the planner scans or previews: a preview has its own lift rows and a new scan replaces
    the sheet. The lifts total still shows in the preview (LiftsTotalLine, PlanRows). */
 export function sheetShows(q: QuickRunsState | undefined): boolean {
-  return !!q && q.sheet.rows.length > 0 && q.phase !== "Preview" && q.phase !== "Scanning";
+  if (!q || q.phase === "Preview" || q.phase === "Scanning") return false;
+  const { list, next } = sheetParts(q.sheet);
+  return list.length > 0 || next.length > 0;
 }
 
 /* The lifts total, apart from the runs total: the lifts switched on and not built out of those not built, and what they cost. */
@@ -429,8 +432,6 @@ function LiftsTotalLine({ q }: { q: QuickRunsState }): JSX.Element | null {
         <LocText entry={HUB_FMT.quickLiftsTotal} args={{ N: numArg(s.toBuild, Unit.Integer), M: numArg(s.unbuilt, Unit.Integer), COST: numArg(s.cost, Unit.Money) }} />
       </div>
     );
-  if (s.built > 0)
-    return <div className={styles.quickLine}><LocText entry={HUB_FMT.quickLiftsAllBuilt} args={{ N: numArg(s.built, Unit.Integer) }} /></div>;
   return null;
 }
 
@@ -503,11 +504,14 @@ function SheetRow({ r, t, blocked }: { r: QuickRunsSheetRow; t: Translate; block
   );
 }
 
-/* The block: Build lifts (Stop while the queue runs) and Clear list, the progress, the notice of a refused call, the lifts total, the rows. */
+/* The block: Build lifts (Stop while the queue runs) and Clear list, the progress, the notice of a refused call, the lifts total, the rows, then
+   what comes next. */
 function LiftSheetBlock({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element | null {
   if (!sheetShows(q)) return null;
   const s = q.sheet;
   const blocked = plannerBusy(q);
+  const { list, next } = sheetParts(s);
+  if (list.length === 0) return <SheetNext rows={next} t={t} />;
   return (
     <>
       <div className={styles.quickRow}>
@@ -526,8 +530,9 @@ function LiftSheetBlock({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Elem
       {s.notice && <div className={styles.quickLine}>{t(sentKeyEntry(s.notice, HUB_LOC.quickUnavailable))}</div>}
       <LiftsTotalLine q={q} />
       <div className={styles.sheetList}>
-        {s.rows.map((r) => <SheetRow key={"s" + r.key} r={r} t={t} blocked={blocked} />)}
+        {list.map((r) => <SheetRow key={"s" + r.key} r={r} t={t} blocked={blocked} />)}
       </div>
+      {next.length > 0 && <SheetNext rows={next} t={t} />}
     </>
   );
 }

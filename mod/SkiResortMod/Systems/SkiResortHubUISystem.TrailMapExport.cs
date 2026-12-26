@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
             // the trails and lifts of the area (mountainFacts: the lit trails and the snowmaking share are the pistes'; the Trails and Lifts
-            // cells are the hub's totals: every trail the hub counts, cat tracks too, and every lift row)
+            // cells are the hub's totals: every trail without the cat tracks, and every lift row)
             int pistes = 0, lit = 0;
             float areaM2 = 0f, gunM2 = 0f;
             for (int i = 0; i < m_Stats.RunCount; i++)
@@ -155,7 +155,7 @@ namespace SkiResortMod.Systems
             bool hasRow = m_Stats.TryGetResort(area, out ResortStats row, out int ri);
             int liftsComplete = hasRow && ri < m_Stats.ResortLiveCount ? m_Stats.GetResortLive(ri).LiftsComplete : -1;
             // the hub's totals (hubRules.liftsTile: drawn = the larger of the census rows and the complete lifts)
-            int trailsTotal = hasRow ? row.Runs : pistes;
+            int trailsTotal = hasRow ? math.max(0, row.Runs - row.CatTracks) : pistes;
             int liftsTotal = hasRow ? math.max(row.LiftRows, math.max(0, liftsComplete)) : 0;
             const string dash = "–";
             var inv = System.Globalization.CultureInfo.InvariantCulture;

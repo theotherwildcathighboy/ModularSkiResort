@@ -29,7 +29,7 @@ import { compareSeason, lastKeyOf, monthBuckets, seasonFirstKey, setSeasonFirstM
 import type { HistoryBucket } from "./historyRules";
 import {
   bandRowsOf, bandRowsShown, dangerShown, factorRowsOf, foldBandRows, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, passFold,
-  passesShown, planOf, planWindow, priceTurnedShown, todaySummer,
+  passesShown, planOf, planWindow, priceTurnedShown, todaySummer, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { NetRowId } from "./hubRules";
 import { folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, view$ } from "./hubState";
@@ -120,7 +120,7 @@ function attractionWhy(row: ResortRow, l: ResortLive | null, t: Translate): JSX.
     case "noLodge": return t(HUB_LOC.ovWhyNoLodge);
     case "closed": return t(HUB_LOC.ovWhyClosed);
     case "efficiency": return <LocText entry={HUB_FMT.ovWhyEfficiency} args={{ PCT: numArg(l ? l.efficiencyPct : -1, Unit.Percentage), N: numArg(l ? l.attractionFull : -1, Unit.Integer) }} />;
-    case "trails": return <LocText entry={HUB_FMT.ovWhyTrails} args={{ OPEN: numArg(l ? l.runsOpen : -1, Unit.Integer), TOTAL: numArg(row.runs, Unit.Integer) }} />;
+    case "trails": return <LocText entry={HUB_FMT.ovWhyTrails} args={{ OPEN: numArg(l ? trailsBySnow(l).open : -1, Unit.Integer), TOTAL: numArg(trailsOf(row), Unit.Integer) }} />;
     case "all": return t(HUB_LOC.ovWhyAll);
     default: return null;
   }

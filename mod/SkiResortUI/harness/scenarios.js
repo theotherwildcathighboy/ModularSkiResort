@@ -87,7 +87,7 @@
     { entity: E(303), top: E(313), sign: SIGN, name: "Lift 3", customName: false, state: 3, sections: 1, towers: 3, chairs: 0, chairsRiding: 0, gaps: 1, towersRemoved: 0, lengthM: 520, riseM: 300, horizontalM: 424, alignKnown: false, alignOffsetM: 0, alignYawDeg: 0, capacityPerHour: 0, hasBase: true, hasTop: false, powered: false, counted: false, status: 3, rideTimeS: 0, runsServed: 0, costMonth: 0, billedReduced: false, type: "gondola", seats: 8, speedMps: 6.0, lastRideMin: -1, costRunning: -1, costClosed: -1, billedClosed: false },
   ];
   const resorts = [
-    { sign: SIGN, kind: 0, name: "Ash Flat", customName: true, runs: 5, rated: 4, flat: 1, green: 2, euGreen: 1, blue: 1, black: 1, doubleBlack: 0, areaM2: 333000, verticalM: 610, verticalApprox: false, lodges: 3, freeLodges: 1, liftRows: 3, liftLengthM: 3140, capacityPerHour: 2400, ratedPerHour: 4200 },
+    { sign: SIGN, kind: 0, name: "Ash Flat", customName: true, runs: 5, catTracks: 1, rated: 4, flat: 0, green: 2, euGreen: 1, blue: 1, black: 1, doubleBlack: 0, areaM2: 333000, verticalM: 610, verticalApprox: false, lodges: 3, freeLodges: 1, liftRows: 3, liftLengthM: 3140, capacityPerHour: 2400, ratedPerHour: 4200 },
     { sign: SIGN2, kind: 0, name: "Resort 2", customName: false, runs: 0, rated: 0, flat: 0, green: 0, euGreen: 0, blue: 0, black: 0, doubleBlack: 0, areaM2: 0, verticalM: 0, verticalApprox: true, lodges: 0, freeLodges: 0, liftRows: 0, liftLengthM: 0, capacityPerHour: 0, ratedPerHour: 0 },
     // C# always sends the Not linked row last (bindings.ts ResortRow.kind). Run 6 is bound to no sign, so that row counts 1 run
     // and the header selector lists it.
@@ -137,7 +137,7 @@
     terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, dangerCause: 0, patrolCoveragePct: -1,
     // Contract 89 (r15): closures in the Trails and Lifts tiles. Lift 2 has no power, so it takes no riders (the tile reads 1 / 3)
     // and adds no capacity (C# HubRules.LiftCapacityShown / LiftCapacityNow): the area's 2,400/h is Meadow Quad's alone
-    runsClosed: 0, liftsClosed: 1,
+    runsClosed: 0, liftsClosed: 1, catTracksOpen: 1, catTracksPartly: 0, catTracksClosed: 0,
     // Contract 92 (r23/hub): the street of a cut-off area (none in the base scenarios)
     cutOffRoad: "",
     // Contract 102 (r152): lifts held for the season in summer (none in the base scenarios)
@@ -278,7 +278,7 @@
   // pod's runs and bands, one lift switched off, the Lifts knob at Auto and Way home on Green.
   // Contract 42 (round R2-b): a sheet row also says how its line builds (flagged / waits) and holds the flagged tower of a built line
   const sheetRow = (key, name, typeKey, lengthM, riseM, cost, on, state, step, reasonKey, extra) => Object.assign({ key, name, typeKey, lengthM, riseM, cost, on, state, step, reasonKey,
-    flagged: false, waits: false, overLimitTowers: 0, overLimitTower: -1, overLimitAlongM: 0, overLimitBendDeg: 0, overLimitCapDeg: 0 }, extra);
+    flagged: false, waits: false, overLimitTowers: 0, overLimitTower: -1, overLimitAlongM: 0, overLimitBendDeg: 0, overLimitCapDeg: 0, need: 0, station: NULL }, extra);
   const podRow = (id, letter, cls, runs, kept, count, liftId, homeKey, on, tracks) => ({ id, key: -1000 - id, letter, classKey: "SkiResort.Tooltip.QUICK_CLASS[" + cls + "]",
     runs, enabledRuns: kept, tracks: tracks === undefined ? 3 : tracks, count, euGreen: Math.floor((count[1] | 0) / 2), skiers: kept * 210, fee: kept * 160000, on, liftId, homeKey });
   const liftRow = (id, origin, ordinal, typeKey, pod, lengthM, riseM, serves, homeKey, on, fit) => ({ id, key: 500 + id, origin, ordinal, typeKey, pod, lengthM, riseM,
@@ -337,10 +337,15 @@
     sheetRow(611, "P2", "gondola", 2480, 780, 5200000, true, "Refused", "", WHY("MONEY")),
     sheetRow(612, "P3", "fixedGrip", 640, 210, 900000, true, "Proposed", "", ""),
   ], { notice: "SkiResort.Tooltip.QUICK_LIFTS_NOTICE[RunsBusy]" }) });
+  // Built, and the bases without power: E(301) is the Meadow Quad's base station, the others are in no lift row (their plan names)
   const quickSheetBuilt = Object.assign({}, quickRuns, { sheet: sheetOf([
-    sheetRow(620, "P1", "detachable", 1320, 540, 2400000, true, "Built", "", ""),
-    sheetRow(621, "P2", "gondola", 2480, 780, 5200000, true, "Built", "", ""),
+    sheetRow(620, "P1", "detachable", 1320, 540, 2400000, true, "Built", "", "", { need: 1, station: E(301) }),
+    sheetRow(621, "P2", "gondola", 2480, 780, 5200000, true, "Built", "", "", { need: 2, station: E(302) }),
+    sheetRow(622, "P3", "fixedGrip", 640, 210, 900000, true, "Built", "", "", { need: 0, station: E(303) }),
   ], {}) });
+  const quickSheetNext8 = Object.assign({}, quickRuns, { sheet: sheetOf(Array.from({ length: 8 }, (_, i) =>
+    sheetRow(630 + i, "P" + (i + 1), "detachable", 1320, 540, 2400000, true, "Built", "", "", { need: 1, station: E(i < 3 ? 301 + i : 630 + i) })), {}) });
+  const quickSheetFed = Object.assign({}, quickRuns, { sheet: sheetOf([sheetRow(620, "P1", "detachable", 1320, 540, 2400000, true, "Built", "", "", { station: E(301) })], {}) });
 
   // R2-b (contract 42): a runs-first plan at its largest. 15 lifts (each with its own group of runs, the longest class text), "Other runs", cat tracks
   // counted apart, two lifts that build with a flagged tower and two that wait for a hand fit. The sheet of the same plan: every state again, two built
@@ -522,7 +527,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 158, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 159, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -586,6 +591,10 @@
       runs, runLive, lifts, problems, history, quickRuns: quickSheet15, build: buildItems({ built: ["school"] }) }),
     "Resort Planner lifts, all built, Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
       runs, runLive, lifts, problems, history, quickRuns: quickSheetBuilt, build: buildItems({ built: ["school"] }) }),
+    "Resort Planner lifts, all built, 8 bases without power": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
+      runs, runLive, lifts, problems, history, quickRuns: quickSheetNext8, build: buildItems({ built: ["school"] }) }),
+    "Resort Planner lifts, all built with power": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
+      runs, runLive, lifts, problems, history, quickRuns: quickSheetFed, build: buildItems({ built: ["school"] }) }),
     // A staged build in flight (progress line and Stop, every knob grayed), then a planting in flight (the tree counts line turns into
     // "Planting trees 2,400 / 9,000").
     "Quick runs building, Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs,

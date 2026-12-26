@@ -296,6 +296,9 @@ namespace SkiResortMod.Systems
             public PlanChoice Make(PlanSize size, bool[] lifts, bool[] runs)
             {
                 var c = new PlanChoice { Size = size, Lifts = lifts, Runs = runs };
+                for (int i = 0; i < m_A; i++)
+                    if (m_R.Runs[i].PartOf >= 0)
+                        runs[i] = runs[m_R.Runs[i].PartOf];
                 for (int l = 0; l < m_L; l++)
                     if (lifts[l])
                     {
@@ -393,7 +396,8 @@ namespace SkiResortMod.Systems
                 if (keep[i])
                     return 0;
                 keep[i] = true;
-                return m_Track[i] || !m_Built[i] ? 0 : 1;
+                int part = m_R.Runs[i].PartOf;   // a short piece: the trail it is part of is built, the piece with it
+                return part >= 0 ? Take(part, keep) : m_Track[i] || !m_Built[i] ? 0 : 1;
             }
 
             private int TakeRoute(int i, int[] next, bool[] keep)

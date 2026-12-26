@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 158;
+export const HUB_CONTRACT = 159;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -979,7 +979,15 @@ export interface QuickRunsSheetRow {
   overLimitAlongM: number;
   overLimitBendDeg: number;
   overLimitCapDeg: number;
+  /** SHEET_NEED of a Built row. */
+  need: number;
+  /** Its base station. Entity.Null while none stands. */
+  station: Entity;
 }
+
+/** QuickRunsSheetRow.need, C# SheetNeed: what a built lift's base station still lacks. Supply = no road that carries electricity and no wire;
+ *  Power = it has one, and no power comes. */
+export const SHEET_NEED = { None: 0, Supply: 1, Power: 2 } as const;
 
 /** The plan sheet and the lift build queue. Empty and zero while the sheet is empty, and while the hub shows another area
  *  than the sheet's with the planner closed and the queue idle (C# HubRules.PlanSheetShown). */
@@ -1169,8 +1177,9 @@ export interface ResortRow {
   /** The sign's custom name, else "Ski area N" (C#). The UI ignores it on the Not linked row. */
   name: string;
   customName: boolean;
+  /** Every run, cat tracks too. The trails a player reads = runs - catTracks (hubRules.trailsOf). */
   runs: number;
-  /** Runs with a rating (band >= 0). "being rated" = runs - rated - unrateable (counted from runs). */
+  /** Trails with a rating (band >= 0). "being rated" = trails - rated - unrateable (counted from runs). No cat track in it or in the bands. */
   rated: number;
   flat: number;
   green: number;
@@ -1195,6 +1204,8 @@ export interface ResortRow {
   capacityPerHour: number;
   /** Sum of every complete lift's rated capacity, open or closed: the mountain's figure, the same on the saved poster. -1 none. */
   ratedPerHour: number;
+  /** Of runs, the cat tracks. */
+  catTracks: number;
 }
 
 /** Per-area values that move (same order and count as `resorts`, joined by `sign`). Score fields
@@ -1203,6 +1214,7 @@ export interface ResortLive {
   sign: Entity;
   /** RESORT_STATUS. */
   status: number;
+  /** Cat tracks too, as runsPartly and runsClosed; -1 unknown. The counts shown as trails: hubRules.trailsBySnow. */
   runsOpen: number;
   runsPartly: number;
   snowEstimated: boolean;
@@ -1479,6 +1491,10 @@ export interface ResortLive {
   /** Of liftsComplete, the lifts that take no riders now (no open run, the player's Close, a blocked top, a storm
    *  hold, debris, a ruin). The Lifts tile shows liftsComplete - liftsClosed. -1 unknown. */
   liftsClosed: number;
+  /** The cat tracks in runsOpen, runsPartly and runsClosed. 0 while those are unknown. */
+  catTracksOpen: number;
+  catTracksPartly: number;
+  catTracksClosed: number;
   /** The terrain park term of the score (8 / 12 / 16 for the best park by size, 4 for each other, at most 24) and
    *  the parks that count. 0 / 0 before a result or without a park. */
   parkValue: number;

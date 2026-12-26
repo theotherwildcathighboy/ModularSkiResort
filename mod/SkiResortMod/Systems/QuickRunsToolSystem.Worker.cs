@@ -308,9 +308,11 @@ namespace SkiResortMod.Systems
             double worst = m_ScanMsFrame == m_Frame ? m_ScanFrameMs + collect : collect;
             QuickRunsScanJob j = m_DoneJob;
             return string.Format(CultureInfo.InvariantCulture,
-                "worker {0:F0} ms (checks {1:F0}, plan {2}, realize {3:F0}), main {4:F1} ms over {5} frame(s) (worst frame {6:F1} ms), gc0 +{7}",
+                "worker {0:F0} ms (checks {1:F0}, plan {2}, realize {3:F0}), main {4:F1} ms over {5} frame(s) (worst frame {6:F1} ms), gc0 +{7}, " +
+                "short pieces: {8} joined a neighbor, {9} became cat tracks",
                 m_ScanWorkerMs, j?.PrecheckMs ?? 0.0, j?.Plan == null ? "none" : j.FromCache ? "cached" : j.Plan.PlanMs.ToString("F0", CultureInfo.InvariantCulture),
-                j?.RealizeMs ?? 0.0, m_ScanMainMs + collect, m_ScanFrames, Math.Max(m_ScanFrameMaxMs, worst), GC.CollectionCount(0) - m_ScanGc0);
+                j?.RealizeMs ?? 0.0, m_ScanMainMs + collect, m_ScanFrames, Math.Max(m_ScanFrameMaxMs, worst), GC.CollectionCount(0) - m_ScanGc0,
+                j?.ShortPieces.Joined ?? 0, j?.ShortPieces.Tracks ?? 0);
         }
 
         /// <summary>The Resort plan in one clause. "plan none" without a plan.</summary>

@@ -982,10 +982,10 @@ export function mapFrame(f: MapFrameIn): MapFrame {
  *  - Summit, Base: the area's summit and base (trailMap.summitM / baseM, C# ResortStats.SummitM / BaseM: the hub's one definition).
  *  - Vertical: the frame's Summit minus its Base (frameVerticalM), shown only while the hub has a Vertical drop (ResortRow.verticalM).
  *    The Mountain fold's Vertical drop starts at the lowest trail point and can read a few feet more.
- *  - Trails: ResortRow.runs, every trail the hub counts (cat tracks too), the sum the Runs tile and the share bar's counts use.
+ *  - Trails: every trail without the cat tracks (hubRules.trailsOf), the sum the Trails tile and the share bar's counts use.
  *  - Lifts: the Lifts tile's total, the larger of the census rows (ResortRow.liftRows) and the complete lifts (liftsComplete).
  *  Summit, base and vertical are all -1 together unless the hub has a vertical. */
-export interface FrameRowIn { runs: number; liftRows: number; verticalM: number }
+export interface FrameRowIn { runs: number; catTracks?: number; liftRows: number; verticalM: number }
 export interface FrameFacts { summitM: number; baseM: number; verticalM: number; trails: number; lifts: number }
 /** The map's base is the base area (where most lifts start, C# TrailMapRules.BaseArea), not the lowest trail point the hub's
  *  Vertical drop starts from, so the poster printed Summit 2,976 ft, Base 1,761 ft beside Vertical 1,223 ft. The frame's vertical is now
@@ -1005,7 +1005,7 @@ export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: nu
   const hub = ok(row.verticalM) && ok(summitM) && ok(baseM) && summitM >= baseM;
   return {
     summitM: hub ? summitM : -1, baseM: hub ? baseM : -1, verticalM: hub ? frameVerticalM(summitM, baseM, imperial) : -1,
-    trails: Math.max(0, row.runs | 0),
+    trails: Math.max(0, (row.runs | 0) - ((row.catTracks ?? 0) | 0)),
     lifts: Math.max(row.liftRows | 0, ok(liftsComplete) ? liftsComplete | 0 : 0),
   };
 }

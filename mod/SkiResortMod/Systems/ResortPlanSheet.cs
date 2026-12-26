@@ -19,6 +19,10 @@ namespace SkiResortMod.Systems
     /// for the player with both ends picked (the plan is not sound, a refusal stands, or the game refused the line).</summary>
     public enum SheetLiftState : byte { Proposed, StationsPlaced, Built, Refused, NeedsFitting }
 
+    /// <summary>What the base station of a built row still lacks (bindings.ts SHEET_NEED). Supply: neither a road that carries electricity nor
+    /// a wire. Power: it has one of them, and no power comes. None: nothing, or not known yet.</summary>
+    public enum SheetNeed : byte { None = 0, Supply = 1, Power = 2 }
+
     public sealed class ResortPlanSheet
     {
         /// <summary>One proposed lift of a plan, as the planner tool hands it over (QuickRunsToolSystem.SheetInputs).</summary>
@@ -62,6 +66,11 @@ namespace SkiResortMod.Systems
             public float OverLimitAlongM { get; internal set; }
             public float OverLimitBendDeg { get; internal set; }
             public float OverLimitCapDeg { get; internal set; }
+
+            /// <summary>A Built row: what comes next at its base station.</summary>
+            public SheetNeed Need { get; internal set; }
+            /// <summary>Power came to the base once: the row asks no more (a later outage is the problem band's).</summary>
+            public bool Fed { get; internal set; }
 
             /// <summary>Not built yet and not waiting in the lift tool: the build queue may start it.</summary>
             public bool Buildable => State != SheetLiftState.Built;
@@ -187,6 +196,28 @@ namespace SkiResortMod.Systems
             r.OverLimitAlongM = alongM;
             r.OverLimitBendDeg = bendDeg;
             r.OverLimitCapDeg = capDeg;
+            Revision++;
+            return true;
+        }
+
+        /// <summary>What a built row's base station lacks, from its supply and its lift's power. <paramref name="fed"/>: power flows, so the
+        /// row is done. A base that stands no more asks for nothing.</summary>
+        public static SheetNeed NeedOf(bool stands, bool supplied, LiftPower power, out bool fed)
+        {
+            fed = !stands || (supplied && power == LiftPower.Powered);
+            return !stands ? SheetNeed.None : !supplied ? SheetNeed.Supply : power == LiftPower.NoPower ? SheetNeed.Power : SheetNeed.None;
+        }
+
+        /// <summary>A built row's next step. False when the key is unknown or nothing the hub shows changed.</summary>
+        public bool SetNeed(uint key, SheetNeed need, bool fed)
+        {
+            Row r = Find(key);
+            if (r == null)
+                return false;
+            r.Fed = fed;
+            if (r.Need == need)
+                return false;
+            r.Need = need;
             Revision++;
             return true;
         }
@@ -361,9 +392,10 @@ namespace SkiResortMod.Systems
         }
 
         public static string RowText(Row r) => string.Format(CultureInfo.InvariantCulture,
-            "#{0} {1} key {2:X8} type {3} {4} {5}{6}{16}; bottom ({7:F0}, {8:F0}, {9:F0}) top ({10:F0}, {11:F0}, {12:F0}); cost {13}; stations {14} / {15}",
+            "#{0} {1} key {2:X8} type {3} {4} {5}{6}{16}{17}; bottom ({7:F0}, {8:F0}, {9:F0}) top ({10:F0}, {11:F0}, {12:F0}); cost {13}; stations {14} / {15}",
             r.Order, r.Name, r.Key, r.TypeIndex, r.On ? "on" : "off", r.State, r.ReasonKey != null ? " (" + r.ReasonKey + ")" : string.Empty,
             r.Bottom.x, r.Bottom.y, r.Bottom.z, r.Top.x, r.Top.y, r.Top.z, r.Cost, SkiLog.Ent(r.BaseStation), SkiLog.Ent(r.TopStation),
-            r.OverLimitTowers > 0 ? " [OverLimitTowers=" + r.OverLimitTowers + "]" : string.Empty);
+            r.OverLimitTowers > 0 ? " [OverLimitTowers=" + r.OverLimitTowers + "]" : string.Empty,
+            r.Need != SheetNeed.None ? " [base needs " + r.Need + "]" : string.Empty);
     }
 }

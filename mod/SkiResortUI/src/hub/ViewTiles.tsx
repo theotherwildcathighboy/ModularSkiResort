@@ -19,7 +19,7 @@ import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, tilesOffSeason, trailsOpenNow, unfinishedLifts } from "./hubRules";
+import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, tilesOffSeason, trailsBySnow, trailsOf, trailsOpenNow, unfinishedLifts } from "./hubRules";
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -64,12 +64,12 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       // No number: the page behind it has all of them. A mountain in the text color
       return <svg className={styles.tileMountain} viewBox="0 0 18 16"><path d="M1 15L7 4L10 9L12 6L17 15Z" fill="#ffffff" /></svg>;
     case "runs": {
-      if (unlinked) return numArgEl(row.runs);
+      if (unlinked) return numArgEl(trailsOf(row));
       // Open now / all; a trail that a hazard, the player's Close or the dark keeps shut is not open. While the area takes no
       // skier (summer, no lift running: hubRules.areaShut) none is open; the tip names the trails with snow to open
       const rt = runsTile(row, l);
       if (rt && off) return numArgEl(rt.total);
-      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : numArgEl(row.runs);   // how many are open is not known yet
+      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : numArgEl(trailsOf(row));   // how many are open is not known yet
     }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);
@@ -113,12 +113,12 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         l && l.efficiencyPct >= 0 && <LocText key="s" entry={HUB_FMT.tileTipStaffing} args={{ PCT: numArg(l.efficiencyPct, Unit.Percentage) }} />,
         l && l.attractionFull >= 0 && <LocText key="f" entry={HUB_FMT.tileTipFull} args={{ N: numArg(l.attractionFull, Unit.Integer) }} />,
         l && l.attractionHeld && t(HUB_LOC.tileTipHeld)]} />;
-    // The Not linked tiles show totals (row.runs, row.liftRows). So their second line is UNLINKED_NOTE, not the
+    // The Not linked tiles show totals (the trails, row.liftRows). So their second line is UNLINKED_NOTE, not the
     // "fully open" / "counted of complete" meaning of a sign's tile.
     case "runs":
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(off ? HUB_LOC.tileTipOffSeason : HUB_LOC.tileTipRuns),
-        !unlinked && l && l.runsPartly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(l.runsPartly, Unit.Integer) }} />,
-        !unlinked && l && l.runsClosed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(l.runsClosed, Unit.Integer) }} />,
+        !unlinked && l && trailsBySnow(l).partly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(trailsBySnow(l).partly, Unit.Integer) }} />,
+        !unlinked && l && trailsBySnow(l).closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(trailsBySnow(l).closed, Unit.Integer) }} />,
         !unlinked && areaShut(row, l) && (runsTile(row, l)?.open ?? 0) > 0 &&
           <LocText key="r" entry={HUB_FMT.tileTipReady} args={{ N: numArg(runsTile(row, l)?.open ?? 0, Unit.Integer) }} />]} />;
     case "lifts": {

@@ -891,6 +891,27 @@ function run(srcDir) {
       fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8").includes('school === "noOpenGreen" ? t(HUB_LOC.schoolNoOpenGreen)'),
       fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8").includes("p.detail === 1 ? HUB_LOC.problemSchoolNoOpenRun : HUB_LOC.problemSchoolNoGreenRun")],
     ["schoolNoOpenGreen", "receiptMissingSchoolGreen", "receiptMissingSchoolGreen", true, true]);
+  // T-r396: a number of trails never counts the cat tracks.
+  {
+    const r = { kind: 0, runs: 52, catTracks: 21, lodges: 2, rated: 31 }, l = { status: 2, runsOpen: 40, runsPartly: 6, runsClosed: 9, catTracksOpen: 18, catTracksPartly: 2, catTracksClosed: 5, liftsComplete: 1, liftsClosed: 0 };
+    const row = (number, kind, trailKind) => ({ number, kind, trailKind });
+    eq("T-r396.1 the tile, the status line, the tips and the area list show trails without cat tracks",
+      [R.trailsOf(r), R.trailsBySnow(l), R.runsTile(r, l), R.closedRuns(r, l), R.resortListCounts(r).runs, R.trailsBySnow({ runsOpen: -1 }).open],
+      [31, { open: 22, partly: 4, closed: 4 }, { open: 18, total: 31, closed: 4 }, 5, 31, -1]);
+    eq("T-r396.2 only cat tracks: no trails yet; a single trail beside them reads as one; only patchy trails read partly though a track is open",
+      [R.statusVariant({ kind: 0, runs: 3, catTracks: 3 }, l), R.statusVariant({ kind: 0, runs: 4, catTracks: 3 }, { status: 3, runsOpen: 4, runsPartly: 0, catTracksOpen: 3 }),
+        R.statusVariant({ kind: 0, runs: 9, catTracks: 3 }, { status: 2, runsOpen: 3, runsPartly: 2, catTracksOpen: 3, catTracksPartly: 0 })], ["noRuns", "one", "partly"]);
+    eq("T-r396.3 the Trails list: numbered, unnumbered, then the cat tracks as a group",
+      R.trailListOrder([row(0, 4, 3), row(7, 0, 1), row(0, 3, 4), row(2, 0, 1), row(0, 4, 3)]).map((x) => x.number + "/" + x.kind), ["2/0", "7/0", "0/3", "0/4", "0/4"]);
+    eq("T-r396.4 the trail map's Trails cell", TM.frameFacts({ runs: 52, catTracks: 21, liftRows: 3, verticalM: 300 }, 3, 900, 600).trails, 31);
+    // The plan sheet after the build: no built rows, one line for the bases without power, nothing once they have it
+    const s = (state, need, index) => ({ state, need, station: { index, version: index ? 1 : 0 } });
+    const parts = (rows, running) => { const p = R.sheetParts({ rows, running }); return [p.list.length, p.next.length]; };
+    eq("T-r396.5 the plan sheet: the queue shows every row, then only what is left",
+      [parts([s("Built", 1, 5), s("Proposed", 0, 0)], true), parts([s("Built", 1, 5), s("Refused", 0, 0)], false), parts([s("Built", 1, 5), s("Built", 2, 6), s("Built", 0, 7)], false),
+        parts([s("Built", 0, 5)], false), parts([s("Built", 1, 0)], false)], [[2, 0], [1, 1], [0, 2], [0, 0], [0, 0]]);
+  }
+
   // T177: the Mountain fact sheet. Pistes exclude cat tracks; longest by lengthM over every trail (cat tracks too); snowmaking share of piste plan area; complete lifts by type.
   {
     const CT = BIND.RUN_KIND.CatTrack, G = BIND.RUN_KIND.Groomed, N = BIND.RUN_KIND.Natural, LS = BIND.LIFT_STATE;
@@ -3925,10 +3946,10 @@ function run(srcDir) {
           textOf("tileTipClosed"), textOf("runOpenSnow")],
         [true, true, true, true, true, "Closed now: {N}", "Snow: {PCT} of it has at least {KEEP} of snow"]);
       const lc = hsc[A + ", hazards lifts closed"];
-      eq("T-haz.10 harness: the closures scenario reads 0 / 3 lifts and 3 / 5 trails; every live row carries both counts",
+      eq("T-haz.10 harness: the closures scenario reads 0 / 3 lifts and 2 / 4 trails (its open cat track is no trail); every live row carries both counts",
         [!!lc && R.liftsTile(lc.resorts[0], lc.resortLive[0]).open, !!lc && R.runsTile(lc.resorts[0], lc.resortLive[0]).open,
           Object.values(hsc).every((x) => !x.resortLive || x.resortLive.every((l) => typeof l.runsClosed === "number" && typeof l.liftsClosed === "number"))],
-        [0, 3, true]);
+        [0, 2, true]);
       eq("T-haz.11 liftsPoweredTip: the Lifts tip's power line yields to Closed now; it shows liftsCounted only while no lift is closed, never on an unknown count; the tile reads it",
         [R.liftsPoweredTip({ liftRows: 3 }, { liftsComplete: 3, liftsCounted: 3, liftsClosed: 1 }),
           R.liftsPoweredTip({ liftRows: 3 }, { liftsComplete: 3, liftsCounted: 2, liftsClosed: 0 }),
@@ -3967,9 +3988,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 159)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 158, true]);
+      [true, 159, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4070,7 +4091,7 @@ function run(srcDir) {
     eq("T-slot3.5 C#: ResortStats.SummitM / BaseM are RunHi / RunLo (one definition with VerticalM), the map's summit is never below a listed trail's top (PosterRules.SummitOf), it sends them unrounded, the poster's vertical is summit minus base",
       [/SummitM = a\.RunVerticalM >= 0f \? a\.RunHi : float\.NaN/.test(statsCs), /BaseM = a\.RunVerticalM >= 0f \? a\.RunLo : float\.NaN/.test(statsCs),
         /m_MapTopM = PosterRules\.SummitOf\(rs\.SummitM, m_MapTrailFacts\)/.test(mapCs) && /m_MapLowM = rs\.BaseM/.test(mapCs), /writer\.PropertyName\("summitM"\);[^\n]*\n\s*writer\.Write\(Fin\(m_MapTopM\)\)/.test(mapCs) || /Fin\(m_MapTopM\)/.test(mapCs),
-        /int trailsTotal = hasRow \? row\.Runs : pistes;/.test(expCs), /int liftsTotal = hasRow \? math\.max\(row\.LiftRows, math\.max\(0, liftsComplete\)\) : 0;/.test(expCs),
+        /int trailsTotal = hasRow \? math\.max\(0, row\.Runs - row\.CatTracks\) : pistes;/.test(expCs), /int liftsTotal = hasRow \? math\.max\(row\.LiftRows, math\.max\(0, liftsComplete\)\) : 0;/.test(expCs),
         /vertical = PosterRules\.VerticalOf\(m_MapTopM, m_MapBaseM, /.test(expCs) && /longest = PosterRules\.LongestOf\(m_MapTrailFacts\)/.test(expCs)],
       [true, true, true, true, true, true, true]);
     eq("T-slot3.5b C#: the hub contract is the same number in both, 81 or later (the map's summitM / baseM keep their shape, only their meaning is the hub's)",

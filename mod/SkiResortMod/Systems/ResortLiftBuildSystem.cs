@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Colossal.Serialization.Entities;
+using Unity.Entities;
 using Game;
 
 namespace SkiResortMod.Systems
@@ -87,6 +88,7 @@ namespace SkiResortMod.Systems
             TickQueue();
             TickReturnToPlanner();
             TickHandBuilt();
+            TickNeeds();
         }
 
         // ---------------------------------------------------------------- the sheet
@@ -166,6 +168,33 @@ namespace SkiResortMod.Systems
                 DropWatch(r.Key);
                 Mod.Log.Info($"ResortLifts [sheet]: {r.Name} BUILT by hand — a complete lift of its type stands between its two stations " +
                              $"(base {SkiLog.Ent(Alive(r.BaseStation))}, top {SkiLog.Ent(Alive(r.TopStation))})");
+            }
+        }
+
+        // ---------------------------------------------------------------- what comes next
+
+        private const int NeedFrames = 30;
+
+        /// <summary>The base stations of the built lifts that wait for power: the hub names them, before the game's own warning comes. A few
+        /// component reads per built lift that has had no power yet, twice a second.</summary>
+        private void TickNeeds()
+        {
+            if (m_Sheet.Count == 0 || m_Frame % NeedFrames != 0 || m_CensusSystem == null || !m_CensusSystem.IsArmed)
+                return;
+            IReadOnlyList<ResortPlanSheet.Row> rows = m_Sheet.Rows;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                ResortPlanSheet.Row r = rows[i];
+                if (r.State != SheetLiftState.Built || r.Fed)
+                    continue;
+                Entity station = Alive(r.BaseStation);
+                StationSupply supply = StationSupply.None;
+                bool stands = station != Entity.Null && StationLvStubProbe.TrySupply(EntityManager, station, out supply);   // no stub: not a base that takes power
+                SheetNeed need = ResortPlanSheet.NeedOf(stands, supply != StationSupply.None,
+                                                        stands ? m_CensusSystem.ReadLiftPower(station) : LiftPower.Unknown, out bool fed);
+                if (m_Sheet.SetNeed(r.Key, need, fed))
+                    Mod.Log.Info($"ResortLifts [sheet]: {r.Name} base station {SkiLog.Ent(station)} " +
+                                 (need == SheetNeed.None ? "needs nothing more" : $"needs {(need == SheetNeed.Supply ? "a road or a wire" : "power on its road or wire")}"));
             }
         }
 

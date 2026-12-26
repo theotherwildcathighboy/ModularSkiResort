@@ -40,7 +40,11 @@ namespace SkiResortMod.Systems
         // Station lot half-diagonals by lift type (fixed grip, detachable, gondola, tram, T-bar): lots 16x24, 16x32, 24x32, 48x24, 16x16 m ([C1] table
         // 3b, lot cell 8 m, DC/Game.Prefabs/BuildingInitializeSystem.cs:1266-1272). Private: read through StationHalfDiagonalOf.
         private static readonly float[] s_StationHalfDiagonal = { 14.4f, 17.9f, 20.0f, 26.8f, 11.3f };
+        // The lots themselves: x = across the lift line, y = along it
+        private static readonly float2[] s_StationLot = { new float2(16f, 24f), new float2(16f, 32f), new float2(24f, 32f), new float2(48f, 24f), new float2(16f, 16f) };
         public const int StationTypes = 5;
+        /// <summary>A planned station's lot keeps this far from every other lift's line, planned or built.</summary>
+        public const float LotLineClearanceM = 30f;
 
         // ---------------------------------------------------------------- seed, snapshot window, station lots, score band
 
@@ -133,6 +137,41 @@ namespace SkiResortMod.Systems
         public static bool RailAtGrade(bool hasElevation, float2 elevation, bool compositionTunnel) =>
             !(hasElevation && elevation.x < 0f && elevation.y < 0f && compositionTunnel) &&
             !(hasElevation && elevation.x >= RailRaisedM && elevation.y >= RailRaisedM);
+
+        /// <summary>The distance from a lift type's station lot (centered on p, its long side along the lift's own line toward
+        /// <paramref name="toward"/>) to the line a-b. 0 = the line crosses the lot.</summary>
+        public static float LotToLineM(int type, float2 p, float2 toward, float2 a, float2 b)
+        {
+            float2 h = 0.5f * s_StationLot[Math.Max(0, Math.Min(StationTypes - 1, type))];
+            float2 u = math.normalizesafe(toward - p, new float2(0f, 1f)), v = new float2(-u.y, u.x);
+            float2 la = new float2(math.dot(a - p, v), math.dot(a - p, u)), lb = new float2(math.dot(b - p, v), math.dot(b - p, u));
+            // the line crosses the lot: the part of it between the lot's sides, then between its ends, is not empty
+            float2 d = lb - la;
+            float t0 = 0f, t1 = 1f;
+            for (int i = 0; i < 2 && t0 <= t1; i++)
+            {
+                if (math.abs(d[i]) < 1e-6f)
+                {
+                    if (math.abs(la[i]) > h[i])
+                        t1 = -1f;
+                    continue;
+                }
+                float s0 = (-h[i] - la[i]) / d[i], s1 = (h[i] - la[i]) / d[i];
+                t0 = math.max(t0, math.min(s0, s1));
+                t1 = math.min(t1, math.max(s0, s1));
+            }
+            if (t0 <= t1)
+                return 0f;
+            // apart: the nearest point is an end of the line, or a corner of the lot
+            float best = math.min(math.length(math.max(math.abs(la) - h, 0f)), math.length(math.max(math.abs(lb) - h, 0f)));
+            for (int k = 0; k < 4; k++)
+            {
+                float2 c = new float2((k & 1) == 0 ? -h.x : h.x, (k & 2) == 0 ? -h.y : h.y);
+                float t = math.saturate(math.dot(c - la, d) / math.max(1e-6f, math.lengthsq(d)));
+                best = math.min(best, math.distance(c, la + t * d));
+            }
+            return best;
+        }
 
         /// <summary>A planned station lot (the disc of half diagonal lotR around its center p, StationHalfDiagonalOf) keeps
         /// RailClearanceM from every rail ring (RailRings: the track's own width): no lot on or beside a track. The lift line itself may span

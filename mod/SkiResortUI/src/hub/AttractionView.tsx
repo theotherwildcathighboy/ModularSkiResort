@@ -18,7 +18,7 @@ import type { Translate } from "../l10n";
 import {
   RULE_DIST_M, bonusCapped, bonusParts, bonusMax, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
-  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
+  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer, isCatTrackRow, trailsOf,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
@@ -52,16 +52,16 @@ function shownCounts(row: ResortRow, eu: boolean): number[] {
   return eu ? euCounts(bandCounts(row), row.euGreen) : bandCounts(row);
 }
 
-/** Runs of the shown area whose rating can never finish (band -2). */
+/** Trails of the shown area whose rating can never finish (band -2). */
 function unrateableCount(runs: readonly RunRow[]): number {
   let n = 0;
-  for (const r of runs) if (r.band === BAND.Unrateable) n++;
+  for (const r of runs) if (r.band === BAND.Unrateable && !isCatTrackRow(r)) n++;
   return n;
 }
 
-/** "Being rated" = runs - rated - unrateable (never negative). */
+/** "Being rated" = trails - rated - unrateable (never negative). */
 function pendingCount(row: ResortRow, unrateable: number): number {
-  return Math.max(0, (row.runs | 0) - (row.rated | 0) - unrateable);
+  return Math.max(0, trailsOf(row) - (row.rated | 0) - unrateable);
 }
 
 /** One segment per non-zero band (flex-grow = count), then being rated, then cannot be rated.

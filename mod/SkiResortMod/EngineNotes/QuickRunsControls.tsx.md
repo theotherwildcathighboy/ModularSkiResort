@@ -81,6 +81,8 @@ The planner proposes lifts and the engine builds them (StationPlaceToolSystem.md
   - With the planner open, `QuickRunsRows` draws the same block (`LiftSheetBlock`) after the tree filler and before the plan list.
   - `sheetShows` is true when the sheet has rows and the phase is not Preview and not Scanning. A preview has its own lift rows. A new scan
     replaces the sheet, so old rows are hidden while it runs.
+- After the build, `sheetParts` leaves out the built rows. The Next line (`SheetNext.tsx`) counts the built rows with a `need` and has one
+  button per base station, 6 at most. When no row is left and no base needs power, the block is gone.
 - In the preview only the lifts total shows (`LiftsTotalLine`, in `PreviewLines`). Reason: a Build lifts button in a preview would hand
   the tool to the station placer. That closes the planner and drops the preview. C# refuses the lift calls then too (`plannerBusy`: a phase other than
   Region, or planting). The UI disables the buttons in the same cases.
