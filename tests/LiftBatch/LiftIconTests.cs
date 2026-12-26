@@ -128,7 +128,7 @@ namespace LiftBatch
 
         private static LiftLineIconRule.PowerCueInput Short(byte flags = LiftServedRule.FlagNoElectricityWarning) => new LiftLineIconRule.PowerCueInput
         {
-            Complete = true, Power = LiftPower.NoPower, Flags = flags, Wire = LvStubWire.AtNode,
+            Complete = true, Power = LiftPower.NoPower, Flags = flags, Supply = StationSupply.Wire,
         };
 
         /// <summary>A lift that ran (settled): one changed fact at a time from "wired, short of power".</summary>
@@ -143,10 +143,10 @@ namespace LiftBatch
             Eq(VanillaPowerIcon.NoElectricity, Ask(Short()), w, "wired, the city is short of power");
             Eq(VanillaPowerIcon.BuildingBottleneck, Ask(Short(LiftServedRule.FlagBottleneckWarning)), w, "wired, the feed cannot carry it");
             LiftLineIconRule.PowerCueInput i = Short();
-            i.Wire = LvStubWire.MidStub;
-            Eq(VanillaPowerIcon.NoElectricity, Ask(i), w, "a wire on the stub's middle is a wire");
-            i.Wire = LvStubWire.None;
-            Eq(VanillaPowerIcon.Other, Ask(i), w, "no wire: the low-voltage icon says it");
+            i.Supply = StationSupply.Road;
+            Eq(VanillaPowerIcon.NoElectricity, Ask(i), w, "at a road, the road is short of power");
+            i.Supply = StationSupply.None;
+            Eq(VanillaPowerIcon.Other, Ask(i), w, "no supply: the low-voltage icon says it");
             i = Short();
             i.Complete = false;
             Eq(VanillaPowerIcon.Other, Ask(i), w, "no whole lift");
@@ -179,12 +179,12 @@ namespace LiftBatch
             const string w = "lift-icon/LI-11";
             var s = default(LiftLineIconRule.PowerCueState);
             LiftLineIconRule.PowerCueInput none = Short(), wired = Short(), good = Short();
-            none.Wire = LvStubWire.None;
+            none.Supply = StationSupply.None;
             good.Power = LiftPower.Powered;
             good.Flags = LiftServedRule.FlagConnected;
             for (int k = 0; k < 20; k++)
                 Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(none, ref s, false), w, "not wired yet");
-            for (int k = 1; k < LiftLineIconRule.FreshWirePasses; k++)
+            for (int k = 1; k < LiftLineIconRule.FreshSupplyPasses; k++)
                 Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(wired, ref s, false), w, $"a fresh wire, pass {k}");
             LiftLineIconRule.PowerCueState slow = s;
             Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(good, ref s, false), w, "power arrives");

@@ -45,6 +45,29 @@ read and drive our mod by reflection. How to call an op and all the others: [ops
 | `skier` | header of `Ski/TestBridgeSystem.Skier.cs` | skiers on the trails: read, days, walk routes |
 | `sound` | `action`: `read` (default), `tune` (`kind`, `volume`, `pitch`, `maxM`), `mute` (`on` true) | The lift sounds of a dev build (`Ski/TestBridgeSystem.Sound.cs` header). `read`: the kinds with their clips, the voices, the nearest stations and towers, the Unity sources that play one of our sounds (volume, level) and the level at the listener. `tune`: one kind until the game closes. `mute`: all of them off or on |
 | `tbar` | `action`: `start` (`line` `[x1,z1,x2,z2]`, 50 to 400 m; optional `meshes`, `riders` 4, `poses` `["standing","standing","knees","knees"]`, `speeds` `[1.5,2.5,3.5]` or `speed`, `rake` 15, `ahead` 0.18, `lean` 0, `tower` 0 / 41 / 44 / 48), `read` (default), `stop` | The T-bar look test of a dev build (`Ski/TestBridgeSystem.TBar.cs` header): two pairs of riders pulled up a real slope by drawn bars, past a tower. First write the mesh file: `node tools/testbridge/tbar-look-meshes.mjs <asset import folder> <out file>` (default place `%LOCALAPPDATA%\SkiTestBridge\tbar-look.bin`). `read` gives `state`, `riders`, `reach`, `worstFeetM` and the places `loadAt`, `towerAt`, `unloadAt`. Nothing is saved: a save or an autosave ends the test first |
+| `liftpreview` | `action`: `start` (`type`: fixedGrip (default), detachable, gondola, tram, tbar; `from`, `to` = x,z of the two stations; `span` 50 m, `tower` 12 m, `repeat` 5), `read`, `apply`, `clear` | a probe: both stations and the line as one preview of the game. See "A whole lift as one preview" |
+
+## A whole lift as one preview
+
+Can the game join, check, price and build a lift in one step? The op puts both stations and the courses of the line into one preview.
+
+```powershell
+node tools\testbridge\br.mjs liftpreview action=start type=fixedGrip from=100,200 to=400,500 + wait 3 + liftpreview action=read --max 0
+node tools\testbridge\br.mjs liftpreview action=apply + wait 5 + liftpreview action=read --max 0
+```
+
+- `start` shows the stations alone first (`stationsAlone`, the control), then all together `repeat` times (`together`, one row each). Then the
+  preview stays up (`step` Hold) for a photo, until `apply` or `clear`.
+- `joined` is true when each stub tip has one node with an edge of the line (`line`) and an edge of the stub (`stub`). Two nodes in `nodes` = not joined.
+- `owner` of that node: `base` or `top` is right. `none` = the line won the node, and the station does not own its own stub end. Compare the rows:
+  the game merges the courses in the order of a parallel job, so the owner can differ from row to row.
+- `errors` lists what the game marks, with the other object. An error that `stationsAlone` has too comes from the place. `canApply` is the game's answer to
+  a click, `cost` the price of the whole preview.
+- `apply` builds only without errors (`apply` tells it). `built` is the first frame after it, `settled` 120 frames later, when the lots have cut the
+  ground: `paid`, `lineEdgesLost`, `joined`, `inStation` (the node is in the station's list of nets) and `clearanceChangeM` (how much the height
+  of the line's nodes over the ground changed, least and most).
+- The towers have one height at equal distances. So a line that is too steep or too low is the probe's fault, not the game's. Pick an even slope.
+- Never save after `apply`.
 
 ## What Ski/ adds to general ops
 
