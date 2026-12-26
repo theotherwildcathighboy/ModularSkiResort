@@ -146,22 +146,77 @@ namespace SkiResortMod.Systems
         /// <summary>The same for a point of a road or a track.</summary>
         public static byte Arrives<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p) where R : struct, ISlideRows
         {
+            byte size = On(ref rows, z, toe, p, out float m, out float y) ? SizeAt(z, m, y) : (byte)0;
+            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
+        }
+
+        /// <summary>The slide's snow lies on this point, whatever its size there.</summary>
+        public static bool Covers<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p) where R : struct, ISlideRows => On(ref rows, z, toe, p, out _, out _);
+
+        /// <summary>The place of the path (m down it, and its height) whose snow lies on this point. In a bend where two rows meet: the nearer one.</summary>
+        private static bool On<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p, out float m, out float y) where R : struct, ISlideRows
+        {
             float far = z.HalfM + SlideWidthRules.StepM, near = float.PositiveInfinity;
-            byte size = 0;
+            m = y = 0f;
             for (int i = z.RowFrom; i + 1 < z.RowFrom + z.RowCount; i++)
             {
                 SlideRow a = rows[i], b = rows[i + 1];
                 if (math.distancesq(a.Mid.xz, p) > far * far || !HazardSlideRules.InQuad(p, a.Left, a.Right, b.Right, b.Left))
                     continue;
                 float2 way = b.Mid.xz - a.Mid.xz;
-                float t = math.saturate(math.dot(p - a.Mid.xz, way) / math.max(1e-3f, math.lengthsq(way))), m = math.lerp(a.AtM, b.AtM, t);
+                float t = math.saturate(math.dot(p - a.Mid.xz, way) / math.max(1e-3f, math.lengthsq(way))), at = math.lerp(a.AtM, b.AtM, t);
                 float off = math.dot(p - math.lerp(a.Mid.xz, b.Mid.xz, t), math.normalizesafe(a.Right - a.Left));
-                if (toe.BackM(off) > z.LengthM - m || math.abs(off) > near)
+                if (toe.BackM(off) > z.LengthM - at || math.abs(off) > near)
                     continue;
                 near = math.abs(off);
-                size = SizeAt(z, m, math.lerp(a.Mid.y, b.Mid.y, t));
+                m = at;
+                y = math.lerp(a.Mid.y, b.Mid.y, t);
             }
-            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
+            return near < float.PositiveInfinity;
+        }
+
+        /// <summary>The slide's snow touches a footprint (its plan corners in order), whatever its size there.</summary>
+        public static bool Touches<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 c0, float2 c1, float2 c2, float2 c3) where R : struct, ISlideRows
+        {
+            float2 mid = 0.25f * (c0 + c1 + c2 + c3);
+            float far = z.HalfM + math.sqrt(math.max(math.max(math.distancesq(mid, c0), math.distancesq(mid, c1)), math.max(math.distancesq(mid, c2), math.distancesq(mid, c3))));
+            for (int i = z.RowFrom; i < z.RowFrom + z.RowCount; i++)
+            {
+                SlideRow a = rows[i], b = i + 1 < z.RowFrom + z.RowCount ? rows[i + 1] : a;
+                if (math.distancesq(a.Mid.xz, mid) > (far + SlideWidthRules.StepM) * (far + SlideWidthRules.StepM))
+                    continue;
+                int steps = z.LengthM - b.AtM < toe.DeepestM ? 4 : 1;   // the tip of a finger may end between two rows
+                for (int k = 0; k < steps; k++)
+                {
+                    float t = k / (float)steps;
+                    float2 mark = math.lerp(a.Mid.xz, b.Mid.xz, t), l = math.lerp(a.Left, b.Left, t), r = math.lerp(a.Right, b.Right, t);
+                    if (!Crosses(l, r, mid, c0, c1, c2, c3, out float2 on))
+                        continue;
+                    float left = math.distance(mark, l), right = math.distance(mark, r);
+                    if (InSnow(toe, z.LengthM - math.lerp(a.AtM, b.AtM, t), on * (left + right) - left, out _))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The line from <paramref name="a"/> to <paramref name="b"/> (a lift) runs over the slide's snow.</summary>
+        public static bool Over<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 a, float2 b) where R : struct, ISlideRows
+        {
+            float far = z.HalfM + SlideWidthRules.StepM, lineM = math.distance(a, b);
+            for (int i = z.RowFrom; i + 1 < z.RowFrom + z.RowCount; i++)
+            {
+                SlideRow p = rows[i], q = rows[i + 1];
+                if (HazardSlideRules.PointSegDist2(p.Mid.xz, a, b) > far * far || !Crosses(a, b, 0.25f * (p.Left + p.Right + q.Left + q.Right), p.Left, p.Right, q.Right, q.Left, out float2 on))
+                    continue;
+                if (z.LengthM - q.AtM >= toe.DeepestM)
+                    return true;
+                int n = math.max(1, (int)math.ceil((on.y - on.x) * lineM));   // between the fingers: every meter
+                for (int k = 0; k <= n; k++)
+                    if (Covers(ref rows, z, toe, math.lerp(a, b, math.lerp(on.x, on.y, k / (float)n))))
+                        return true;
+            }
+            return false;
         }
 
         /// <summary>The place on a row nearest to the path, within <paramref name="span"/> (m beside it), where the snow comes this far down.</summary>

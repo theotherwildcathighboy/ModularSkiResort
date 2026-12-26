@@ -1,6 +1,6 @@
 // The ski carriers' side of a daytime slide (HazardWorldRules "Caught"). SkiHazardSystem (GameSimulation) queues a
-// catch request with the slide's corridor; this system applies it in its own frame (Modification4B, after HandleEvents, before the job is
-// scheduled, so no state moves under a running job): the skiers on that trail (or one the slide crosses) whose carrier stands in the corridor, nearest the center line
+// catch request with the slide's snow; this system applies it in its own frame (Modification4B, after HandleEvents, before the job is
+// scheduled, so no state moves under a running job): the skiers on that trail (or one the slide crosses) whose carrier stands in it, nearest the center line
 // first, at most the request's cap (HazardWorldRules.PickCaught). Each goes to the custody core's ReleaseHurt with the spot host
 // (HazardWorldRules.CatchHost: the patrol building, else the bottom lift's base station; neither: not caught, it skis on), then its state
 // ends (the carrier retires next frame once empty, as at a run's end). A boot walker and a top transfer are not on the trail: never caught.
@@ -19,7 +19,8 @@ namespace SkiResortMod.Systems
         {
             public Entity Trail, Patrol;   // Patrol: the active patrol building nearest the runout's end, Null when the area has none
             public Entity[] Crossed;       // the other trails the slide reaches (null: none)
-            public float2[] Runout;
+            public SlideSnow Snow;
+            public float2[] Runout;        // the nearest to its line are caught first
             public float HalfWidthM;
             public int Cap;
             public string TrailName;
@@ -31,16 +32,16 @@ namespace SkiResortMod.Systems
         /// <summary>SkiHazardSystem: a daytime slide on <paramref name="c"/>.Trail; applied in this system's next update. Main thread.</summary>
         internal void QueueSlideCatch(SlideCatch c) => m_Catches.Add(c);
 
-        /// <summary>Read-only: the skiers on <paramref name="trail"/> whose carrier stands within <paramref name="halfWidthM"/> of the runout
-        /// polyline now (the hazard's log line and the bridge's dry run). Main thread.</summary>
-        internal int SkiersInCorridor(Entity trail, float2[] runout, float halfWidthM)
+        /// <summary>Read-only: the skiers on <paramref name="trail"/> whose carrier stands where the slide's snow comes
+        /// down now (the hazard's log line and the bridge's dry run). Main thread.</summary>
+        internal int SkiersInSnow(Entity trail, SlideSnow snow)
         {
             m_Job.Complete();
             int n = 0;
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                if (c.Run == trail && Catchable(c) && HazardWorldRules.InCorridor(runout, halfWidthM, c.LastPos.xz))
+                if (c.Run == trail && Catchable(c) && snow.Hits(c.LastPos.xz))
                     n++;
             }
             return n;
@@ -77,10 +78,14 @@ namespace SkiResortMod.Systems
                 var idx = new List<int>();
                 var d2 = new List<float>();
                 var keys = new List<uint>();
+                int onTrail = 0;
                 for (int i = 0; i < m_States.Length; i++)
                 {
                     CarrierState c = m_States[i];
                     if ((c.Run != req.Trail && (req.Crossed == null || System.Array.IndexOf(req.Crossed, c.Run) < 0)) || !Catchable(c))
+                        continue;
+                    onTrail++;
+                    if (!req.Snow.Hits(c.LastPos.xz))
                         continue;
                     idx.Add(i);
                     d2.Add(HazardSlideRules.PolylineDist2(req.Runout, c.LastPos.xz));
@@ -114,7 +119,7 @@ namespace SkiResortMod.Systems
                 m_Caught += caught;
                 m_CatchNoHost += noHost;
                 m_CatchRefused += refused;
-                Mod.Log.Info($"Skiers [slide] avalanche on \"{req.TrailName}\": {idx.Count} skier(s) on the trail, {pick.Length} in the corridor " +
+                Mod.Log.Info($"Skiers [slide] avalanche on \"{req.TrailName}\": {onTrail} skier(s) on the trail, {idx.Count} in its snow, {pick.Length} " +
                              $"picked (cap {req.Cap}), {caught} caught and brought to the {(Live(req.Patrol) ? "patrol building" : "base station")}, " +
                              $"{noHost} left skiing (no patrol building or base station in reach), {refused} refused by the custody core");
             }

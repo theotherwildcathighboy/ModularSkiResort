@@ -217,7 +217,7 @@ namespace SkiResortMod.Systems
             math.min(0.6f * math.max(0f, lengthM), (AvalancheLookRules.StartZoneM + AvalancheLookRules.StartZoneSpanShare * math.max(0f, lengthM)) /
                                                    (1f + AvalancheLookRules.StartZoneSpanShare));
 
-        /// <summary>The damage corridor's line: the path from the start zone's end on.</summary>
+        /// <summary>The line a slide does its damage from: the path from the start zone's end on (how wide: SlideSnow).</summary>
         public static float2[] Runout(float2[] path)
         {
             float[] arc = TrailRules.Arc(path);

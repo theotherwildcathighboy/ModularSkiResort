@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
 
         private MapSlideView ViewOf(in SkiMapSlide r, Live live) => new MapSlideView
         {
-            Key = live.Key, Walk = live.Walk, Sides = live.Sides, Release = r.Release, LengthM = r.LengthM, HalfM = r.HalfWidthM, Size = r.m_Size,
+            Key = live.Key, Walk = live.Walk, Sides = live.Sides, Zone = live.Slide, Rows = live.Snow, Release = r.Release, LengthM = r.LengthM, HalfM = r.HalfWidthM, Size = r.m_Size,
             StartFrame = (uint)r.m_StartFrame, Pace = live.Pace, UntilFrame = r.m_UntilFrame,
         };
 
