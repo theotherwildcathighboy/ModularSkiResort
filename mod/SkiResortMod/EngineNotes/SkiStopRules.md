@@ -35,7 +35,7 @@ The first of a group stands lowest, and each next one stops above the last. So n
   waits up to 30 s longer for its last member.
 - A group stands 14 to 22 s of movement, about 5 to 7 game minutes. Then the place is empty for 75 s.
 - No break: a patroller at work, less than a game hour before the end of the ski day, a trail that is closed or dark.
-- When a trail closes or goes dark, `RestEvents` sends everybody on in the same frame.
+- When a trail closes or goes dark, `RestEvents` sends everybody on in the same frame. Who stands takes its stance first and goes after 2 s. Who fell gets up first.
 
 Nothing is saved. A load puts every skier back on its line from where it stands (`KeepPlace`).
 

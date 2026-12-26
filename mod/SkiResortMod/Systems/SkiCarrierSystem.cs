@@ -382,7 +382,7 @@ namespace SkiResortMod.Systems
             {
                 SkierRest r = c.Rest;
                 float least = r.Kind == RestFall ? SkiStopRules.FallS(SkiPoseRules.Own(c.Body.Index, c.Body.Version)) : r.LeaveAt < 0f ? 0f : SkiStopRules.MinStandS;
-                return math.clamp(r.LeaveAt, r.Arrived + least, r.Arrived + SkiStopRules.MaxStandS);
+                return math.clamp(math.abs(r.LeaveAt), r.Arrived + least, r.Arrived + SkiStopRules.MaxStandS);
             }
 
             /// <summary>What the skier keeps clear of around s.</summary>

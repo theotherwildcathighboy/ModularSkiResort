@@ -20,14 +20,17 @@ namespace SkiResortMod.Systems
 
     public static class SkiStopRules
     {
-        /// <summary>Off switch: false = nobody stops on a trail.</summary>
+        /// <summary>Off switch: false = nobody takes a break on a trail (a party still waits for one who fell).</summary>
         public static readonly bool Stops = true;
 
         /// <summary>Off switch: false = nobody falls.</summary>
         public static readonly bool Falls = true;
 
-        /// <summary>Off switch: false = nobody cheers.</summary>
+        /// <summary>Off switch: false = nobody cheers. Only who stands at the side cheers.</summary>
         public static readonly bool Cheers = true;
+
+        /// <summary>The trails need places at the side.</summary>
+        public static bool NeedPlaces => Stops || Falls;
 
         /// <summary>The last part of a group's stop, when it cheers before it goes on (s), and how long a skier stands at least to join in.</summary>
         public const float CheerS = 4f, CheerStandS = CheerS + 1.5f;

@@ -265,7 +265,7 @@ namespace SkiResortMod.Systems
                 return;
             m_PropsOwed = false;
             job.Update(this);
-            job.WantWays = SkiStopRules.Stops;
+            job.WantWays = SkiStopRules.NeedPlaces;
             job.Heights = heights;
             job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);
             job.Nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle nets);
@@ -342,14 +342,14 @@ namespace SkiResortMod.Systems
             var grid = new ClearGrid(boxes);
             var wayGrid = new ClearGrid(ways);
             var runs = new SpineCells();
-            if (SkiStopRules.Stops)
+            if (SkiStopRules.NeedPlaces)
                 foreach (SpineIn s in spines)
                     runs.Add(s.Id, s.Spine, SkiRestSpots.OtherM);
             foreach (SpineIn s in spines)
             {
                 List<SnowcatBox> near = grid.Near(s.Spine);
                 ClearTable table = SkierClearBake.Of(s.Spine, near, pipes);
-                if (SkiStopRules.Stops)
+                if (SkiStopRules.NeedPlaces)
                     table.Rests = SkiRestSpots.Of(s.Id, s.Spine, table, near, wayGrid.Near(s.Spine, SkiRestSpots.WayM), runs);
                 baked.Rests += table.Rests.Length;
                 baked.Sections += table.Sections.Length;
