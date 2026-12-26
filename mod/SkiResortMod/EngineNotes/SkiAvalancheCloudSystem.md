@@ -71,6 +71,8 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
 ## The rumble
 
 - The clip is `Sounds/rumble.wav`: 14 s, a loop without a seam. `tools/make-blast-sound.js` computes it from noise. No recording is in it.
+- The script has two choices (`RUMBLES`). B is the clip in the mod: it has more between 180 and 900 Hz, for small speakers. A is deeper.
+  `--rumble=A` writes the other one.
 - The volume, the distances (100-300 m), the mixer group, the rolloff and the 3 s fade out are those of vanilla BuildingCollapseSFX.
 - The fade in is 1 s, not vanilla's 3 s. The clip has no rise of its own, because the game starts it at a random place.
 - Until r403 the clip was vanilla's too. It has breaking glass in it, and a slide that broke nothing sounded like a building that falls.

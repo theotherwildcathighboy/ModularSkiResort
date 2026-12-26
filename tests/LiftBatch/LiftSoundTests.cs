@@ -204,7 +204,8 @@ namespace LiftBatch
             double[] x = Enumerable.Range(0, n).Select(i => (double)raw[(i + half) % n]).ToArray();   // the seam is in the middle now
             double all = Energy(x, 0, n), low = Energy(Band(x, rate, 200.0, false), 0, n) / all, high = Energy(Band(x, rate, 3000.0, true), 0, n) / all;
             Check(n > 12 * rate && n < 20 * rate, W, $"{n / (double)rate:F1} s: a slide would hear the same piece twice, or the file is too large");
-            Check(low > 0.75 && high > 1e-5 && high < 0.01, W, $"{100 * low:F0} % of the energy under 200 Hz, {100 * high:F3} % over 3 kHz");
+            // over half is deep, and enough is over 200 Hz for a laptop speaker, which plays nothing deeper
+            Check(low > 0.6 && low < 0.85 && high > 1e-5 && high < 0.01, W, $"{100 * low:F0} % of the energy under 200 Hz, {100 * high:F3} % over 3 kHz");
             Check(raw.Max(v => math.abs(v)) <= 0.92f && math.sqrt(all / n) > 0.15, W, "too quiet, or it clips");
             Check(Bursts(x, rate) == 0, W, $"{Bursts(x, rate)} bursts over 3 kHz");
             int piece = rate / 2;

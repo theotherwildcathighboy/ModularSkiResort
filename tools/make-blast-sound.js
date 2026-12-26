@@ -5,7 +5,7 @@
  * powder, as a loop without a seam. No recording goes in, and the same script gives the same clips. It prints the level and the spectrum of
  * every clip in the folder, to compare them with the lifts, and the bursts over 3 kHz (breaking glass has many, the rumble must have none).
  *
- * Usage: node tools/make-blast-sound.js [--list] [folder]     (--list: only print, write nothing)
+ * Usage: node tools/make-blast-sound.js [--list] [--rumble=A] [folder]     (--list: only print, write nothing; --rumble: another choice of RUMBLES)
  */
 'use strict';
 const fs = require('fs');
@@ -23,14 +23,26 @@ const CLIPS = [
 
 // The rumble: longer than the longest slide sounds, so a slide never hears the same piece twice. The parts are bands of noise. level: against
 // the others. swell: how much its loudness moves (0 = none), so many times in a second from the first to the second number
-const RUMBLE = {
-    name: 'rumble', seed: 403, seconds: 14, mean: 0.21, peak: 0.9,
-    parts: [
-        { hz: [30, 75], level: 1.0, swell: 0.30, times: [0.2, 1.5] },      // the ground
-        { hz: [55, 170], level: 0.85, swell: 0.42, times: [1.5, 7] },      // the mass that rolls
-        { hz: [150, 480], level: 0.34, swell: 0.35, times: [0.5, 5] },     // blocks of snow: small speakers play this and no 60 Hz
-        { hz: [700, 3200], level: 0.075, swell: 0.22, times: [0.15, 1] },  // the powder
-    ],
+const RUMBLES = {
+    A: {   // the deepest one: good on large speakers, thin on small ones
+        seed: 403, seconds: 14, mean: 0.21, peak: 0.9,
+        parts: [
+            { hz: [30, 75], level: 1.0, swell: 0.30, times: [0.2, 1.5] },      // the ground
+            { hz: [55, 170], level: 0.85, swell: 0.42, times: [1.5, 7] },      // the mass that rolls
+            { hz: [150, 480], level: 0.34, swell: 0.35, times: [0.5, 5] },     // blocks of snow: small speakers play this and no 60 Hz
+            { hz: [700, 3200], level: 0.075, swell: 0.22, times: [0.15, 1] },  // the powder
+        ],
+    },
+    B: {   // more body for small speakers: masses of snow that tumble, each with its own swells, and a little less of the ground
+        seed: 403, seconds: 14, mean: 0.21, peak: 0.9,
+        parts: [
+            { hz: [30, 75], level: 0.82, swell: 0.30, times: [0.2, 1.5] },
+            { hz: [55, 170], level: 0.72, swell: 0.42, times: [1.5, 7] },
+            { hz: [170, 420], level: 0.60, swell: 0.42, times: [0.4, 3] },
+            { hz: [330, 900], level: 0.30, swell: 0.48, times: [0.3, 3.5] },
+            { hz: [700, 3200], level: 0.075, swell: 0.22, times: [0.15, 1] },
+        ],
+    },
 };
 
 /** Numbers from 0 to 1, the same ones for the same seed (mulberry32). */
@@ -187,12 +199,14 @@ function describe(file) {
     return `${path.basename(file).padEnd(20)}${(x.length / RATE).toFixed(2)} s  peak ${db(highest(x))}  mean ${db(level(x))}  loudest ${db(loud)}  ${share.join(' ')}  ${bursts(x)}`;
 }
 
-const args = process.argv.slice(2), list = args.includes('--list');
-const folder = args.find(a => a !== '--list') || path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Sounds');
+const args = process.argv.slice(2), list = args.includes('--list'), choice = (args.find(a => a.startsWith('--rumble=')) || '--rumble=B').slice(9);
+if (!RUMBLES[choice])
+    throw new Error(`no rumble "${choice}", only ${Object.keys(RUMBLES).join(', ')}`);
+const folder = args.find(a => !a.startsWith('--')) || path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Sounds');
 if (!list) {
     for (const clip of CLIPS)
         fs.writeFileSync(path.join(folder, clip.name + '.wav'), wav(make(clip)));
-    fs.writeFileSync(path.join(folder, RUMBLE.name + '.wav'), wav(makeRumble(RUMBLE)));
+    fs.writeFileSync(path.join(folder, 'rumble.wav'), wav(makeRumble(RUMBLES[choice])));
 }
 console.log('dB of full scale; energy under 40 Hz, 40-90, 90-250, 250-1000, over 1000 Hz; bursts over 3 kHz a second, and the largest in dB');
 for (const f of fs.readdirSync(folder).filter(f => f.endsWith('.wav')).sort())
