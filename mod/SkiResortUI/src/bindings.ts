@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 164;
+export const HUB_CONTRACT = 166;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -456,6 +456,8 @@ export interface DrawRun {
   skiWay: boolean;
   /** A graded road's Even slope check: one straight ramp (C# option CatTrackGradeConstant, saved). */
   evenSlope: boolean;
+  /** Its Smooth rolls check: the track never goes uphill (C# option CatTrackSmoothRolls, saved). One of the two turns the other off. */
+  smoothRolls: boolean;
   /** A new cat track gets snowmaking (on at each load). */
   trackGuns: boolean;
   /** The trail tool snaps to lift stations and built trails (on at start, kept for the session). */
@@ -2823,7 +2825,7 @@ export const FALLBACK = {
   joinRefused: { trail: NULL_ENTITY, partly: false, ground: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY, top: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0 } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0 } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } as KeyHints,
   buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,
@@ -3012,7 +3014,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */

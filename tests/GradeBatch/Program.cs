@@ -76,6 +76,7 @@ namespace GradeBatch
             LotsAndLines();
             EndStretch();
             TrackClimbTests();
+            SmoothRollsTests();
             Console.WriteLine($"SUMMARY GradeBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
@@ -528,7 +529,7 @@ namespace GradeBatch
             // The keys the code shows: every GradeMsg.Of("KEY" in those files, plus the mode line.
             var used = new SortedSet<string>();
             foreach (string path in paths)
-                foreach (Match m in new Regex("GradeMsg\\.Of\\(\"([A-Z_]+)\"").Matches(File.ReadAllText(path)))
+                foreach (Match m in new Regex("(?:GradeMsg\\.Of\\(|(?=\"REMEDY_))\"([A-Z_]+)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
             used.Add(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams())));   // the tooltip's mode line (T194)
             if (Check(hubTextPath != null, W, "hubText.ts not found"))
@@ -537,7 +538,7 @@ namespace GradeBatch
             foreach (GradeGuardKind g in Enum.GetValues(typeof(GradeGuardKind)))
                 if (!GradeGuards.Reason(g).IsEmpty)
                     used.Add(GradeGuards.Reason(g).Key);
-            var args = new HashSet<string> { "LENGTH", "MAX", "LIMIT", "CUT", "FILL", "SHORT", "MONEY", "CLIMB" };
+            var args = new HashSet<string> { "LENGTH", "MAX", "LIMIT", "CUT", "FILL", "SHORT", "MONEY", "CLIMB", "REMEDY" };
             // T160 T161: each argument's display unit (GradeMsg.UnitOf): lengths follow the unit setting, slopes are degrees, earthwork m³ / yd³
             Check(GradeMsg.UnitOf("LENGTH") == GradeArgUnit.Length && GradeMsg.UnitOf("SHORT") == GradeArgUnit.Length
                   && GradeMsg.UnitOf("MAX") == GradeArgUnit.Degrees && GradeMsg.UnitOf("LIMIT") == GradeArgUnit.Degrees

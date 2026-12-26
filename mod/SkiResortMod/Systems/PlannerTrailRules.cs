@@ -337,7 +337,7 @@ namespace SkiResortMod.Systems
                     held[i] |= math.distance(p, raw[i]) <= near + k.z;
             }
             float2[] line = LineSmoothRules.Smoothed(raw, false, p => blocked != null && blocked(p) ? LineSmoothRules.Blocked : LineSmoothRules.Free, groundY,
-                                                     track ? LineSmoothRules.TrackPitchMax : 0f, track ? LineSmoothRules.TrackClimbMax : 0f, out _, held);
+                                                     track ? LineSmoothRules.TrackPitchMax : 0f, track ? LineSmoothRules.TrackClimbMax : 0f, out _, held, track);
             if (line == null)
                 return null;
             // the trail's own points stay where the line did not move; new ones about a point step apart stand between them

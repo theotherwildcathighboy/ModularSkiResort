@@ -92,7 +92,20 @@ namespace TrailBatch
             float2[] smooth = LineSmoothRules.Smoothed(steps, true, p => LineSmoothRules.Free, p => 0f, 0.24f, 4f, out _);
             float Turned(float2[] l) => Enumerable.Range(1, l.Length - 2).Sum(i => math.degrees(math.acos(math.clamp(math.dot(math.normalizesafe(l[i] - l[i - 1]), math.normalizesafe(l[i + 1] - l[i])), -1f, 1f))));
             Check(smooth != null && Turned(steps) > 200f && Turned(smooth) < 0.5f * Turned(steps), "loose ends and skiers/TB-LS3", $"Homeward turns {Turned(steps):F0} degrees in all, smoothed {Turned(smooth ?? steps):F0}");
+            SmoothBesideGully();
             Check(blocked == 6 && again.Select((s, k) => ReferenceEquals(s, shapes[second[k]])).All(x => x), W2, $"a join over blocked ground is not made ({blocked} left loose)");
+        }
+
+        /// <summary>The smoothing cuts the bend of a cat track around a gully. It may not lead skiers into the gully and up again on foot.</summary>
+        private static void SmoothBesideGully()
+        {
+            float2[] bent = LineSmoothRules.Even(new[] { new float2(0f, 0f), new float2(160f, 0f), new float2(190f, 24f), new float2(210f, 24f), new float2(240f, 0f), new float2(400f, 0f) }, LineSmoothRules.SampleM);
+            float Height(float2 p) => 100f - 0.03f * p.x - 25f * math.exp(-math.lengthsq((p.x - 200f) / 8f)) * (1f - math.smoothstep(20f, 23f, p.y));
+            float Foot(float2[] l) => TrackClimbRules.OnGround(GradePath.Build(l, 2f), Height).ClimbM;
+            float2[] Smooth(bool foot) => LineSmoothRules.Smoothed(bent, true, p => LineSmoothRules.Free, Height, 2f, 50f, out _, null, foot) ?? bent;
+            float raw = Foot(bent), loose = Foot(Smooth(false)), held = Foot(Smooth(true));
+            Check(raw < 1f && loose > LineSmoothRules.FootM && held <= LineSmoothRules.FootM, "loose ends and skiers/TB-LS4",
+                  $"{raw:F1} m on foot on the planner's line, smoothed {held:F1} m, without the rule {loose:F1} m (it passes the gully at {Smooth(false).Min(p => math.abs(p.x - 200f) < 3f ? p.y : 99f):F1} m)");
         }
     }
 }

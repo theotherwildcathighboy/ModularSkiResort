@@ -17,7 +17,10 @@ namespace SkiResortMod.Systems
         public const float SmoothMaxM = 8f;           // no sample moves farther from the raw line
         public const float CornerDeg = 30f;           // rounded: a turn of more than this between two 8 m legs
         public const float TrackPitchMax = 0.46f, TrackClimbMax = 4f;   // a cat track's limits in the planner (RunsFirstPlanner.ConnPitchMax, ConnRiseMax)
-        private const int SmoothRounds = 16;
+        /// <summary>A smoothed cat track has no more climb on foot than this (m), or than the planner's own line plus a slack.</summary>
+        public const float FootM = 2f;
+        private const float FootSlackM = 0.3f;
+        private const int SmoothRounds = 24;
         private const float LevelUp = 0.5f, LevelSlope = 0.25f;   // a refused sample steps up by LevelUp; neighbors differ by LevelSlope at most
         private const float PitchM = 30f, ClimbM = 50f, ClimbSlackM = 0.1f, PitchSlack = 0.005f, CornerPitch = 0.02f;
         private const int NearSamples = 4, SteepSamples = 10;     // the raw line may do the same this many samples away (a rounded corner turns over 40 m)
@@ -25,9 +28,11 @@ namespace SkiResortMod.Systems
         /// <summary>The line through the even samples <paramref name="raw"/>, smoothed. <paramref name="whole"/>: everywhere, else at its sharp
         /// corners. A sample may not come onto ground the raw line does not stand on (<paramref name="ground"/>: Free, Blocked, or another class of
         /// ground), and no 30 m pitch or 50 m climb may pass both its limit and the raw line's own: near there, or with corners alone the
-        /// steepest of the line (and a little more inside its rating). A <paramref name="keep"/> sample keeps the raw line. Null: nothing to change.
+        /// steepest of the line (and a little more inside its rating). With <paramref name="foot"/> skiers climb no more than FootM on foot, or
+        /// than on the raw line. A <paramref name="keep"/> sample keeps the raw line. Null: nothing to change.
         /// <paramref name="held"/>: the samples that kept the raw line.</summary>
-        public static float2[] Smoothed(float2[] raw, bool whole, Func<float2, byte> ground, Func<float2, float> height, float pitchMax, float climbMax, out int held, bool[] keep = null)
+        public static float2[] Smoothed(float2[] raw, bool whole, Func<float2, byte> ground, Func<float2, float> height, float pitchMax, float climbMax, out int held, bool[] keep = null,
+                                        bool foot = false)
         {
             int n = raw.Length, last = Passes.Length;
             held = 0;
@@ -52,6 +57,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < n; i++)
                     pitch0[i] = more;
             climb0 = NearMax(climb0, whole ? SteepSamples : n);
+            float footMax = foot ? Math.Max(FootM, ClimbOf(raw, height).ClimbM + FootSlackM) : 0f;
             var at = new float2[n];
             var bad = new bool[n];
             for (int round = 0; round < SmoothRounds; round++)
@@ -74,6 +80,17 @@ namespace SkiResortMod.Systems
                     for (int k = i; k <= to; k++)
                         bad[k] = any = true;
                 }
+                if (!any && foot)
+                {
+                    TrackClimb walk = ClimbOf(at, height);
+                    if (walk.ClimbM > footMax)
+                        foreach (TrackClimb.Stretch s in walk.Stretches)
+                        {
+                            float per = 1f / Math.Max(1e-3f, SampleLength(at));
+                            for (int k = Math.Max(0, (int)(s.FromM * per) - SteepSamples); k <= Math.Min(n - 1, (int)(s.ToM * per) + SteepSamples); k++)
+                                bad[k] = any = true;
+                        }
+                }
                 if (!any)
                     break;
                 if (round == SmoothRounds - 1)
@@ -88,6 +105,16 @@ namespace SkiResortMod.Systems
                     if (l >= last - 0.5f)
                         held++;
             return at;
+        }
+
+        private static TrackClimb ClimbOf(float2[] line, Func<float2, float> height) => TrackClimbRules.OnGround(GradePath.Build(line, 2f), height);
+
+        private static float SampleLength(float2[] p)
+        {
+            float sum = 0f;
+            for (int i = 1; i < p.Length; i++)
+                sum += math.distance(p[i - 1], p[i]);
+            return sum / (p.Length - 1);
         }
 
         private static void Slope(float[] level)

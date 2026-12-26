@@ -124,9 +124,11 @@ namespace SkiResortMod.Systems
         internal static LocalizedString GradeText(GradeMsg msg)
         {
             int n = msg.Args == null ? 0 : msg.Args.Length;
-            var args = new (string, ILocElement)[n];
+            var args = new (string, ILocElement)[msg.Remedy == null ? n : n + 1];
             for (int i = 0; i < n; i++)
                 args[i] = (msg.Args[i].Name, GradeArg(msg.Args[i].Name, msg.Args[i].Value));
+            if (msg.Remedy != null)
+                args[n] = ("REMEDY", LocalizedString.Id(GradeMsg.Prefix + msg.Remedy));
             return LocalizedString.Id(GradeMsg.Prefix + msg.Key, args);
         }
 
