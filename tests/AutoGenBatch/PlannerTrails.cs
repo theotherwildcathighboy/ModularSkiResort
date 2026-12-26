@@ -50,6 +50,27 @@ namespace AutoGenBatch
             int made = shapes.Count(s => s != null);
             Check(known > 0 && made >= 0.95 * known, w, $"{made} of {known} elements made trails ({refused} refused)");
 
+            // what the planner builds (QuickRunsRules.TrailOf): every cat track has snow guns, and they are in no price
+            int tracks = 0, guns = 0, priced = 0;
+            float trackM2 = 0f;
+            foreach (AutoRun run in res.Runs)
+            {
+                TrailShape s = QuickRunsRules.TrailOf(run, out byte kind, out int flags);
+                if (s == null || kind != TrailRules.TrailCatTrack)
+                    continue;
+                tracks++;
+                trackM2 += TrailRules.AreaM2(s);
+                guns += (flags & TrailRules.FlagSnowmaking) != 0 ? 1 : 0;
+                priced += PlannerTrailRules.FeeOf(s, kind, flags) != PlannerTrailRules.FeeOf(s, kind, flags & ~TrailRules.FlagSnowmaking) ? 1 : 0;
+            }
+            Check(tracks > 0 && guns == tracks && priced == 0, w, $"{guns} of {tracks} cat tracks have snow guns, {priced} pay for them");
+            // cat tracks get water before blue and black trails, so they alone must not fill a pump house
+            float Fed(int pumps, float airC) => SnowCapacityRules.CapacityM2(pumps, airC);
+            float cold = SnowCapacityRules.ReferenceAirC;
+            Check(trackM2 < Fed(SnowCapacityRules.MaxPumps, cold), w, $"the cat tracks alone fill a pump house: {trackM2 / 1e4:F1} ha of {Fed(SnowCapacityRules.MaxPumps, cold) / 1e4:F1} ha");
+            Console.WriteLine($"REPORT {w}: {tracks} cat tracks with snow guns on {trackM2 / 1e4:F1} ha; one pump feeds {Fed(1, cold) / 1e4:F1} ha at {cold:F0} C and {Fed(1, 0f) / 1e4:F1} ha at 0 C, " +
+                              $"a full pump house {Fed(SnowCapacityRules.MaxPumps, cold) / 1e4:F1} and {Fed(SnowCapacityRules.MaxPumps, 0f) / 1e4:F1} ha");
+
             int inside = 0, points = 0;
             double area = 0, areaTrail = 0;
             for (int i = 0; i < shapes.Count; i++)

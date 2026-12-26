@@ -449,7 +449,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>What snow guns on this trail cost now, as SetFeatures charges it. False for a trail that has them or cannot have them: a
-        /// natural trail, a bowl and a cat track (its guns are its own row's switch).</summary>
+        /// natural trail and a bowl. A cat track gets them for nothing.</summary>
         internal bool TrySnowGunsPrice(Entity e, out int charge)
         {
             charge = 0;
@@ -461,7 +461,7 @@ namespace SkiResortMod.Systems
             t = EntityManager.GetComponentData<SkiTrail>(e);
             charge = newPaid = 0;
             free = true;
-            if (t.m_Kind != TrailRules.TrailGroomed || (t.m_Flags & TrailRules.FlagSnowmaking) != 0)
+            if (!TrailRules.TakesGuns(t.m_Kind, t.m_Flags))
                 return false;
             int flags = t.m_Flags | TrailRules.FlagSnowmaking;
             float area = TrailRules.AreaM2(ShapeOf(e));
