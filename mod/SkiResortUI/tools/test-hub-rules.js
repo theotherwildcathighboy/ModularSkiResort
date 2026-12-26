@@ -1563,7 +1563,8 @@ function run(srcDir) {
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
-    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4070, tools: 14750 };
+    // build 4070 -> 4082: the three ways of a mid station (Straight, Left, Right).
+    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4082, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
