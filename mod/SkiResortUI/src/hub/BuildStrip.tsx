@@ -359,7 +359,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   // The status row
   const hints = d && tool && OUR_TOOLS.indexOf(tool) >= 0
-    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, parkPicking: !!draw?.parkPicking }) : [];
+    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state }) : [];
   const backHint = d && tool === "vanilla" ? toolKeyHints(tool, d.keys) : [];
   let sideHints: readonly KeyHint[] = [];
   let line: JSX.Element | null = null;

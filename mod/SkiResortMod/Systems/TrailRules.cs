@@ -123,9 +123,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The flags a new trail is built with: the tool's flags, with snowmaking as the switch says. Only a groomed trail and a cat
-        /// track carry guns, so a natural trail never keeps the bit.</summary>
+        /// track carry guns and lights, so a natural trail never keeps those bits.</summary>
         public static int NewFlags(byte kind, int flags, bool guns) =>
-            guns && (kind == TrailGroomed || kind == TrailCatTrack) ? flags | FlagSnowmaking : flags & ~FlagSnowmaking;
+            kind != TrailGroomed && kind != TrailCatTrack ? flags & ~FeatureMask : guns ? flags | FlagSnowmaking : flags & ~FlagSnowmaking;
 
         /// <summary>The build fee of a trail: the 1.0.x one-time run fee (SkiRunFees) by plan area = width x length, every feature step
         /// it has included. -1 for an unknown kind. The same rule as the refund table, so a converted run's paid fee and a
@@ -154,6 +154,11 @@ namespace SkiResortMod.Systems
         /// The bits for the added mask are 0 (the caller's bits never set them on a natural trail: the hub refuses those toggles).</summary>
         public static int NaturalClearsMask(byte kind, byte newKind, int mask) =>
             newKind == TrailNatural && kind != TrailNatural ? mask | FeatureMask : mask;
+
+        /// <summary>The snowmaking and lights bits a graded road keeps when it becomes a plain trail again: those whose step the trail has paid. A
+        /// road pays nothing for its guns and lights, so the others go off instead of costing money.</summary>
+        public static int OffRoadBits(int flags, byte paidSteps) =>
+            ((paidSteps & SkiRunFees.PaidSnowmaking) != 0 ? flags & FlagSnowmaking : 0) | ((paidSteps & SkiRunFees.PaidLights) != 0 ? flags & FlagLights : 0);
 
         /// <summary>The feature bits two trails compare for a join: the effective ones (FeaturesOf), so a natural trail's stale
         /// bits from a save made before the switch cleared them never refuse a join.</summary>

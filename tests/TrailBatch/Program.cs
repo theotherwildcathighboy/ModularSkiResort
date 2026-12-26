@@ -412,7 +412,7 @@ namespace TrailBatch
             const int Snow = TrailRules.FlagSnowmaking, Lit = TrailRules.FlagLights, Two = TrailRules.FlagTwoWay;
             Check(TrailRules.NewFlags(g, Lit, true) == (Lit | Snow) && TrailRules.NewFlags(g, Lit | Snow, false) == Lit &&
                   TrailRules.NewFlags(cat, Two, true) == (Two | Snow) && TrailRules.NewFlags(cat, Two, false) == Two &&
-                  TrailRules.NewFlags(bare, Snow, true) == 0 && TrailRules.NewFlags(TrailRules.TrailBowl, 0, true) == 0, "TB-r363", "the flags of a new trail");
+                  TrailRules.NewFlags(bare, Snow | Lit, true) == 0 && TrailRules.NewFlags(TrailRules.TrailBowl, 0, true) == 0, "TB-r363", "the flags of a new trail");
             Check(TrailRules.FeeHasGuns(g, Snow) && !TrailRules.FeeHasGuns(g, Lit) && !TrailRules.FeeHasGuns(bare, Snow) && !TrailRules.FeeHasGuns(cat, Two | Snow),
                   "TB-r363", "the fee line names the guns");
             Check(TrailRules.Fee(g, Snow, 20000f) - TrailRules.Fee(g, 0, 20000f) == SkiRunFees.SnowmakingStepBase + 2 * SkiRunFees.SnowmakingStepPerHa &&

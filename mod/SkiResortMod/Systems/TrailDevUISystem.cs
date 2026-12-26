@@ -21,6 +21,7 @@
 //     split <target> <k> | join <a> <b> | cut <target> <k0> <k1>    sections
 //     features <target> <kind|keep> <mask hex> <bits hex>            kind and flag bits (the Groomed toggle path)
 //     groomed <target> on|off                                        the hub toggle path (SkiRunReemitSystem routes trails here)
+//     ground <target> <0|1|2>                                        the Ground option (TrailGround): as it is, graded road, dig only
 //     pin <target> <rating 1-4>                                      the pinned band, immediate (no undo)
 //     junctions | loose | joinends <target>                         the junction census; the loose trail ends; join one trail's loose ends
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
@@ -158,7 +159,7 @@ namespace SkiResortMod.Systems
                 case "report":
                     return Report();
                 case "controls": case "node": case "width": case "insert": case "split": case "join": case "cut": case "features":
-                case "groomed": case "pin": case "junctions": case "snap": case "loose": case "joinends":
+                case "groomed": case "ground": case "pin": case "junctions": case "snap": case "loose": case "joinends":
                     return EditCmd(t);
                 case "tool":
                     return ToolCmd(t);
@@ -281,6 +282,8 @@ namespace SkiResortMod.Systems
                 }
                 case "groomed":
                     return m_Trails.RequestGroomed(e, t.Length > 2 && t[2] == "on", "dev");
+                case "ground":
+                    return t.Length < 3 ? "ground <target> <0|1|2>" : m_Trails.RequestGround(e, (TrailGround)byte.Parse(t[2], ci), "dev");
                 case "joinends":
                     m_Trails.RequestJoinLooseEnds(e, "dev");
                     return $"join loose ends of {SkiLog.Ent(e)} queued";

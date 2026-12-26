@@ -1,10 +1,10 @@
-// The trail tool's left button, the picked trail and build on release (TrailPressRules). Cases TB-PR1..TB-PR6:
+// The trail tool's left button, the picked trail and build on release (TrailPressRules). Cases TB-PR1..TB-PR7:
 // - TB-PR1 a press: a handle of the picked trail edits, a press on any other ground or trail starts a stroke
 // - TB-PR2 the bar's acts and the short ways (Shift, Alt) work on the picked trail only; on another trail they pick it
 // - TB-PR3 a click picks, unpicks, or says a trail needs a length; it never builds
 // - TB-PR4 a released stroke is built once or dropped with its reason, never kept and never tried twice
 // - TB-PR5 a felled tree does not stand up on a trail that lies there now
-// - TB-PR6 the tool's sources: one shape for the price and the build, undo by serial, trees and ground on the undo step
+// - TB-PR6 the tool's sources: one shape for the price and the build, undo by serial, trees and ground on the undo step; TB-PR7 the Ground option
 
 using System;
 using System.Linq;
@@ -81,6 +81,26 @@ namespace TrailBatch
                   "the undo of a create, an edit and a join has its trees");
             Check(CtSrc("TrailSystem.Edit.cs").Contains("Take(e, true)") && CtSrc("TrailSystem.Joins.cs").Contains("Take(e, true)"), S, "and its snow");
             Check(direct.Contains("on && HasPending"), S, "strokes that wait for Create are never built by the check");
+            GroundTests();
+        }
+
+        private static void GroundTests()
+        {
+            const string G = "TB-PR7";
+            TrailShape wide = CtLine(0, 0, 300, 0, 60f), mid = CtLine(0, 0, 300, 0, 18f), thin = CtLine(0, 0, 300, 0, 4f);
+            Check(CatTrackModeRules.RoadWidth(wide, false) == GradeParams.MaxTopWidthM && math.abs(CatTrackModeRules.RoadWidth(mid, false) - 18f) < 0.5f &&
+                  CatTrackModeRules.RoadWidth(thin, false) == GradeParams.MinTopWidthM, G, "a road keeps the trail's mean width in the road's range");
+            Check(CatTrackModeRules.RoadWidth(wide, true) == GradeParams.NarrowMaxTopWidthM && CatTrackModeRules.RoadWidth(thin, true) == GradeParams.MinTopWidthM, G, "dig only is a narrow road");
+            const int snow = TrailRules.FlagSnowmaking, lit = TrailRules.FlagLights, both = snow | lit;
+            Check(TrailRules.OffRoadBits(both, 0) == 0 && TrailRules.OffRoadBits(both, SkiRunFees.PaidSnowmaking) == snow &&
+                  TrailRules.OffRoadBits(both, SkiRunFees.PaidLights) == lit && TrailRules.OffRoadBits(lit, SkiRunFees.PaidSnowmaking) == 0, G,
+                  "back from a road: guns and lights stay only when the trail paid for them");
+            string src = CtSrc("TrailSystem.Ground.cs"), earth = CtSrc("TrailSystem.TrackEarth.cs");
+            int write = src.IndexOf("WriteRoad(e, drawn", StringComparison.Ordinal), pay = src.IndexOf("TryPay(charge", StringComparison.Ordinal);
+            Check(write > 0 && src.IndexOf("CanPay(CityMoney, charge)", StringComparison.Ordinal) < write && pay > write &&
+                  src.IndexOf("RefuseRoad(e, why, line, source);", StringComparison.Ordinal) < pay, G, "a road that cannot be graded is not paid");
+            Check(src.Contains("Take(e, true)") && src.Contains("step.Felled.Add(FelledOf(tree))") && src.Contains("PushUndo(step)") && earth.Contains("WriteRoad("), G,
+                  "one undo step with the snow, the trees and the ground");
         }
     }
 }

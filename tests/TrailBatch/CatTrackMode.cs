@@ -125,7 +125,7 @@ namespace TrailBatch
             Check(ReferenceEquals(CatTrackModeRules.ToCatTrack(pend[0], 20f), pend[0]), W, "a cat track piece is left as it is");
             Check(pend.Undo() && pend.Count == 1 && pend[0].Width[0] == 20f, W, "an undo step from Trail mode comes back at the cat track width");
             // the tool: Trail <-> Cat track keeps the pending trail; Bowl and Park still drop it
-            string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), area = CtSrc("TrailStrokeToolSystem.Area.cs"), pick = CtSrc("TrailStrokeToolSystem.ParkPick.cs");
+            string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), area = CtSrc("TrailStrokeToolSystem.Area.cs"), park = CtSrc("TrailStrokeToolSystem.Park.cs");
             int set = grade.IndexOf("private void SetCatTrackMode(bool on, string source)", StringComparison.Ordinal);
             int setEnd = set < 0 ? -1 : grade.IndexOf("internal string SetSkiWay(", set, StringComparison.Ordinal);
             string body = set > 0 && setEnd > set ? grade.Substring(set, setEnd - set) : "";
@@ -133,7 +133,7 @@ namespace TrailBatch
                   body.Contains("m_Pending.Retype(s => CatTrackModeRules.ToCatTrack(s, CatPieceWidthM))"), W,
                   "the mode switch keeps the pieces, cancels the solves and converts the pieces into Cat track");
             int areaSet = area.IndexOf("private void SetAreaMode(", StringComparison.Ordinal);
-            Check(areaSet > 0 && area.IndexOf("Closed();", areaSet, StringComparison.Ordinal) > areaSet && pick.Contains("Closed();"), W,
+            Check(areaSet > 0 && area.IndexOf("Closed();", areaSet, StringComparison.Ordinal) > areaSet && park.Contains("            Closed();"), W,
                   "Bowl and Park still drop the pending trail");
         }
 

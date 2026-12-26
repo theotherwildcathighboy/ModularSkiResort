@@ -115,7 +115,7 @@ trigger setAreaPassRise (Entity, number)
 trigger setAreaSeason (Entity, number)
 trigger setAreaTicket (Entity, number)
 trigger setAreaUseDefault (Entity, 1 | 2 | 3)
-trigger setDrawRun ("bowl" | "catTrack" | "skiWay" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
+trigger setDrawRun ("bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
 trigger setPassPrice (number)
@@ -126,6 +126,7 @@ trigger setRunLightSpacing (Entity, number)
 trigger setSlopeOverlay (boolean)
 trigger setTicketPrice (number)
 trigger setTrailClosed (Entity, boolean)
+trigger setTrailGround (Entity, number)
 trigger setTrailGuns (Entity, boolean)
 trigger setTrailLights (Entity, boolean)
 trigger setTrailPark (Entity, boolean)
@@ -152,6 +153,7 @@ trigger trailMapView (number)
 trigger uiError (string)
 trigger uiHello (number, string)
 trigger uiLayout (string)
+trigger undoTrail (Entity)
 trigger unmergeBuilding (Entity)
 shape AvalancheLegendState.computing : boolean
 shape AvalancheLegendState.large : string
@@ -261,13 +263,12 @@ shape DrawRun.lights : boolean
 shape DrawRun.op : number
 shape DrawRun.park : boolean
 shape DrawRun.parkPick : number
-shape DrawRun.parkPicking : boolean
 shape DrawRun.parkTrail : Entity
 shape DrawRun.parkTrailName : string
 shape DrawRun.pending : boolean
 shape DrawRun.pendingBlock : string
 shape DrawRun.picked : Entity
-shape DrawRun.pickedBowl : boolean
+shape DrawRun.pickedKind : number
 shape DrawRun.pickedName : string
 shape DrawRun.signs : boolean
 shape DrawRun.skiWay : boolean
@@ -299,6 +300,7 @@ shape HistoryArea.ticketIncome : number[]
 shape HistoryArea.ticketsPaid : number[]
 shape HistoryArea.tourists : number[]
 shape HistoryArea.wagesCost : number[]
+shape JoinRefused.ground : boolean
 shape JoinRefused.partly : boolean
 shape JoinRefused.shortM : number
 shape JoinRefused.trail : Entity
@@ -848,6 +850,7 @@ shape RunRow.bandValue : number
 shape RunRow.bound : boolean
 shape RunRow.closed : boolean
 shape RunRow.customName : boolean
+shape RunRow.digCost : number
 shape RunRow.dropM : number
 shape RunRow.entity : Entity
 shape RunRow.gradePct : number
@@ -870,6 +873,7 @@ shape RunRow.parkUpkeep : number
 shape RunRow.parkWait : number
 shape RunRow.parkWaitNeedCm : number
 shape RunRow.parkWaitNowCm : number
+shape RunRow.roadCost : number
 shape RunRow.served : boolean
 shape RunRow.servedBy : Entity
 shape RunRow.servedFactor : number
@@ -879,6 +883,7 @@ shape RunRow.sizeFactor : number
 shape RunRow.steepestPct : number
 shape RunRow.trailKind : number
 shape RunRow.typeFactor : number
+shape RunRow.undo : boolean
 shape RunRow.valueFull : number
 shape SeasonFinding.cost : number
 shape SeasonFinding.guests : number

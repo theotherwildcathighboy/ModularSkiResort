@@ -393,7 +393,7 @@ window.__trail = async (pts, { item = "runGroomed", create = true, track = false
   const was = await count();
   await __cmd({ op: "tool" }); engine.trigger("skiResort.setHubOpen", true); await __sleep(400);   // the hub button of an open tool closes it
   engine.trigger("skiResort.launch", item); await __sleep(900);
-  engine.trigger("skiResort.setDrawRun", "catTrack", track ? 1 : 0); await __sleep(400);   // the hub keeps the last mode
+  engine.trigger("skiResort.setDrawRun", "ground", track === "dig" ? 2 : track ? 1 : 0); await __sleep(400);   // the hub keeps the last mode
   engine.trigger("skiResort.setDrawRun", "direct", create ? 1 : 0); await __sleep(200);
   const camera = await __frame(pts); if (camera) return { ok: false, refused: camera };
   const steps = [{ op: "move", wx: pts[0][0], wz: pts[0][1], frames: 4 }, { op: "wait", frames: 20 }, { op: "down" }, { op: "wait", frames: 4 }];

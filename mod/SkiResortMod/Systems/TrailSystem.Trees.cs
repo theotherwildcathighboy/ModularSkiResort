@@ -80,7 +80,8 @@ namespace SkiResortMod.Systems
                 foreach (FelledTree f in felled)
                 {
                     float2 p = f.At.m_Position.xz;
-                    if (!EntityManager.Exists(f.Prefab) || TrailTreeRules.Taken(p, rings, boxes))
+                    bool own = f.HasMember && IsLiveTrail(f.Member.m_Run);   // a glade tree stands inside its own trail
+                    if (!EntityManager.Exists(f.Prefab) || (!own && TrailTreeRules.Taken(p, rings, boxes)))
                         continue;
                     found.Clear();
                     var it = new PointIterator { Point = p, Results = found };

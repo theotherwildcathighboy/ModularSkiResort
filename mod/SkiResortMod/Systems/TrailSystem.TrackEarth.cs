@@ -4,6 +4,7 @@
 // The undo of a created track takes its ground back. A failed write stops; the tool keeps the pieces not built (LastCatTracks).
 // JoinTrackEnds (PostTool, the hub's Connect): each loose end of a cat track bends onto its host and only the bent stretch is graded. An end
 // that cannot be graded stays and says why (JoinRefusal, the trail's row in the hub). One undo step takes the shape and the ground back.
+// WriteRoad (PostTool): a built trail graded along its own line, for TrailSystem.Ground.cs.
 // Logs: one "[track]" line per apply and per refusal. Engine notes: EngineNotes/TrailSystem.TrackEarth.md
 
 using System.Collections.Generic;
@@ -278,17 +279,30 @@ namespace SkiResortMod.Systems
             GradeParams p = TrackSettings();
             p.TopWidthM = s.Width[atStart ? 0 : s.Count - 1];
             p.Mode = GradeProfileMode.FollowGround;   // one straight ramp would miss the bed or the host
-            TrackBed.Plan No(GradeMsg why, string line) => new TrackBed.Plan { Refusal = why, Line = label + ": " + line };
+            var earlier = new List<TrackBed.Plan>(before.Count);
+            foreach (TrackEnd b in before)
+                earlier.Add(b.Plan);
             GradePath path = GradePath.Build(TrailEndRules.Side(s, end.Seam, atStart, true), p.SampleStepM);
+            return SolvePlan(bed, map, path, p, e, label, earlier,
+                             (rect, reach) => new GradeHold(path.Xz, TrailEndRules.Side(s, end.Seam, atStart, false), bed.CatTracks(map, rect, this, e), reach));
+        }
+
+        /// <summary>The grade of <paramref name="path"/> solved on the map now with every guard, planned after <paramref name="earlier"/>.
+        /// <paramref name="self"/>: the trail being graded, no obstacle to itself. A refusal is in the plan (Refusal, Line).</summary>
+        private TrackBed.Plan SolvePlan(TrackBed bed, GradeMap map, GradePath path, GradeParams p, Entity self, string label, List<TrackBed.Plan> earlier,
+                                        System.Func<int4, float, GradeHold> holdOf)
+        {
+            TrackBed.Plan No(GradeMsg why, string line) => new TrackBed.Plan { Refusal = why, Line = label + ": " + line };
             if (path == null)
                 return No(GradeGuards.Reason(GradeGuardKind.RunShape), "the stretch has no length");
             if (!GradeRaster.Bounds(map, path, null, p, out int4 rect, out float reach))
                 return No(GradeGuards.Reason(GradeGuardKind.OffMap), "off the map");
             if (GradeRaster.TooLarge(rect))
                 return No(GradeGuards.Reason(GradeGuardKind.TooLarge), $"the rect is {rect.z} x {rect.w} texels");
-            GradeObstacles obs = bed.Obstacles(map, rect, this);
-            var hold = new GradeHold(path.Xz, TrailEndRules.Side(s, end.Seam, atStart, false), bed.CatTracks(map, rect, this, e), reach);
-            obs.Runs.AddRange(hold.Corridors);
+            GradeObstacles obs = bed.Obstacles(map, rect, this, self);
+            GradeHold hold = holdOf?.Invoke(rect, reach);
+            if (hold != null)
+                obs.Runs.AddRange(hold.Corridors);
             if (!bed.TryInput(map, path, null, p, rect, reach, obs, false, out GradeSolveInput input, out GradeSnapshotProbe _))
                 return No(GradeMsg.Of("TERRAIN_UNREAD"), "no terrain heights");
             input.Hold = hold;
@@ -298,10 +312,47 @@ namespace SkiResortMod.Systems
                 return No(GradeGuards.Reason(solved.Guard), $"guard {solved.Guard} at ({solved.GuardAt.x:F0}, {solved.GuardAt.y:F0})");
             if (!solved.Prof.Feasible)
                 return No(GradeInput.SteepMsg(solved.Prof, solved.PlanParams), $"too steep over {path.LengthM:F0} m, {solved.Prof.ShortfallM:F0} m short");
-            var earlier = new List<TrackBed.Plan>(before.Count);
-            foreach (TrackEnd b in before)
-                earlier.Add(b.Plan);
-            return bed.PlanOn(map, path, solved.Prof, solved.PlanParams, earlier, this, label, hold);
+            return bed.PlanOn(map, path, solved.Prof, solved.PlanParams, earlier, this, label, hold, self);
+        }
+
+        // ---- the Ground option of a built trail
+
+        /// <summary>Grades the road along <paramref name="drawn"/> and writes it: its ground goes on <paramref name="step"/>, and
+        /// <paramref name="shape"/> is the road's. Empty when written, else why not (nothing is written then).</summary>
+        private GradeMsg WriteRoad(Entity e, TrailShape drawn, float widthM, bool digOnly, UndoStep step, out TrailShape shape, out string line)
+        {
+            shape = null;
+            TrackBed bed = Bed;
+            if (!bed.TryMap(out GradeMap map, out string gate))
+            {
+                line = "heightmap gate: " + gate;
+                return GradeMsg.Of("NO_GRADING");
+            }
+            GradeParams p = TrackSettings();
+            if (digOnly)
+                p = GradeParams.SkiWay(p, widthM);
+            else
+                p.TopWidthM = widthM;
+            GradePath path = GradePath.Build(CatTrackModeRules.PathPoints(drawn), p.SampleStepM);
+            TrackBed.Plan plan = SolvePlan(bed, map, path, p, e, "graded road", null, null);
+            line = plan.Line;
+            if (!plan.Refusal.IsEmpty)
+                return plan.Refusal;
+            shape = TrailEditRules.FromLine(path.Xz, widthM);
+            if (GradeRibbon.Build(path, 0.5f * widthM, out GradeRibbonFail _) == null || shape == null)
+            {
+                line += "; its edges touch";
+                return GradeGuards.Reason(GradeGuardKind.RunShape);
+            }
+            if (!bed.Write(map, plan, "graded road"))
+                return GradeMsg.Of("WRITE_FAILED");
+            if (plan.Changed > 0)
+            {
+                step.Ground.Add(new GroundPatch { Rect = plan.Rect, Pre = plan.Pre, After = plan.After });
+                bed.NoteChanged("graded road");
+            }
+            TracksGraded++;
+            return GradeMsg.Empty;
         }
 
         private void RefuseJoin(Entity e, GradeMsg why, bool partly, string line, string source)

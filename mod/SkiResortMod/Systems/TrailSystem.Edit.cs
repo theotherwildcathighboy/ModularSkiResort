@@ -377,9 +377,9 @@ namespace SkiResortMod.Systems
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             byte k2 = kind == KeepKind ? t.m_Kind : kind;
-            if (k2 != t.m_Kind && (!Switchable(t.m_Kind) || !Switchable(k2)))
+            if (k2 != t.m_Kind && !Switchable(t.m_Kind, k2))
             {
-                Refuse("REFUSE_KIND", 0, $"[features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2} is not a Groomed toggle", source);
+                Refuse("REFUSE_KIND", 0, $"[features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2} is no kind switch", source);
                 return;
             }
             if ((mask & TrailRules.FeatureMask) != 0 && RefuseBowl(e, "features", source))
@@ -421,7 +421,7 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[features] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snap = Take(e, k2 != t.m_Kind);   // Groomed <-> natural: with its snow
+            Snapshot snap = Take(e, k2 != t.m_Kind);   // another kind: with its snow
             const int unparkRefund = 0;
             if (unpark)
                 Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
@@ -507,7 +507,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [guns] snow guns on {on.Count} trail(s), charged {sum} ({source})");
         }
 
-        private static bool Switchable(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural;
+        /// <summary>Groomed and natural into each other, and a graded road back to one of them (TrailSystem.Ground.cs grades the way there).</summary>
+        private static bool Switchable(byte from, byte to) =>
+            (to == TrailRules.TrailGroomed || to == TrailRules.TrailNatural) &&
+            (from == TrailRules.TrailGroomed || from == TrailRules.TrailNatural || from == TrailRules.TrailCatTrack);
 
         /// <summary>The corridor edits refuse a bowl (a bowl changes by its brush, TrailSystem.Bowls.cs). True when refused.</summary>
         private bool RefuseBowl(Entity e, string what, string source)

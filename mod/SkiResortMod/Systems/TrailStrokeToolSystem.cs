@@ -276,11 +276,10 @@ namespace SkiResortMod.Systems
             base.OnStartRunning();
             applyMode = ApplyMode.None;
             Entity park = m_ParkOnStart;   // ActivatePark on a tool not yet running
-            bool pick = m_ParkPickOnStart;   // BeginParkPick on a tool not yet running, the same reason
             m_ParkOnStart = Entity.Null;
             Entity edit = m_PickOnStart;   // PickTrail on a tool not yet running
             m_PickOnStart = Entity.Null;
-            bool kept = TakeKeptForTiles() && park == Entity.Null && !pick;   // TrailStrokeToolSystem.Pending.cs
+            bool kept = TakeKeptForTiles() && park == Entity.Null;   // TrailStrokeToolSystem.Pending.cs
             Closed(kept);
             m_Trails?.ForgetLand();   // the city limits are read again
             GunsOpened();             // TrailStrokeToolSystem.Guns.cs
@@ -288,7 +287,6 @@ namespace SkiResortMod.Systems
                 m_OpenSerial = m_Trails.UndoSerial;   // a right click goes no further back than this
             if (edit != Entity.Null)
                 PickTrail(edit, "open");
-            ParkPicking = pick && park == Entity.Null;
             if (park != Entity.Null && m_Trails != null && m_Trails.IsLiveTrail(park))
             {
                 ParkTarget = park;
@@ -474,11 +472,6 @@ namespace SkiResortMod.Systems
             if (AreaMode)
             {
                 UpdateArea(shift, held, pressed, mouse, overWorld);   // the bowl brush (TrailStrokeToolSystem.Area.cs)
-                return;
-            }
-            if (ParkPicking)
-            {
-                UpdateParkPick(pressed);   // the dock's Park mode waits for a groomed trail (TrailStrokeToolSystem.ParkPick.cs)
                 return;
             }
             if (ParkMode)
@@ -1189,11 +1182,6 @@ namespace SkiResortMod.Systems
             var round = new float2(1f, 1f);
             DrawJunctions(buffer, ref hd);
             DrawBowls(buffer, ref hd);
-            if (ParkPicking)
-            {
-                DrawParkPick(buffer, ref hd);   // the trail under the cursor, green when it can be a park
-                return;
-            }
             if (ParkMode)
             {
                 DrawPark(buffer, ref hd);   // the park mode draws its trail, its features and the candidate only

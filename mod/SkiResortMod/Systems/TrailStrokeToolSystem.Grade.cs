@@ -63,9 +63,9 @@ namespace SkiResortMod.Systems
         internal float CatWidthM => WheelNow.Shown;
         /// <summary>The one width of every piece: the profile's in use, once its wheel has rested.</summary>
         private float CatPieceWidthM => WheelNow.Applied;
-        /// <summary>The kind and flags Create builds: the dock's, or a two-way cat track.</summary>
+        /// <summary>The kind and flags Create builds: the dock's, or a two-way cat track with the dock's lights and signs.</summary>
         internal byte BuildKind => CatTrackMode ? TrailRules.TrailCatTrack : Kind;
-        internal int BuildFlags => CatTrackMode ? TrailRules.FlagTwoWay : Flags;
+        internal int BuildFlags => CatTrackMode ? TrailRules.FlagTwoWay | (Flags & (TrailRules.FlagLights | TrailRules.FlagSignsOff)) : Flags;
 
         private readonly TrackSolveBook m_Book = new TrackSolveBook();
         private GradeParams m_BookParams;

@@ -210,12 +210,12 @@ namespace SkiResortMod.Systems
             public override int GetHashCode() => Seq;
         }
 
-        /// <summary>Why Connect left a trail's or cat track's end as it was (TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
+        /// <summary>Why Connect left a trail's or cat track's end as it was, or why a trail was not graded (Ground; TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
         /// its {SHORT} in meters.</summary>
         public struct HubJoinRefused : IJsonWritable, IEquatable<HubJoinRefused>
         {
             public Entity Trail;
-            public bool Partly;
+            public bool Partly, Ground;
             public string Why;
             public float ShortM;
 
@@ -226,6 +226,8 @@ namespace SkiResortMod.Systems
                 UnityWriters.Write(writer, Trail);
                 writer.PropertyName("partly");
                 writer.Write(Partly);
+                writer.PropertyName("ground");
+                writer.Write(Ground);
                 writer.PropertyName("why");
                 writer.Write(Why ?? "");
                 writer.PropertyName("shortM");
@@ -233,7 +235,7 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
 
-            public bool Equals(HubJoinRefused other) => Trail == other.Trail && Partly == other.Partly && (Why ?? "") == (other.Why ?? "") && ShortM == other.ShortM;
+            public bool Equals(HubJoinRefused other) => Trail == other.Trail && Partly == other.Partly && Ground == other.Ground && (Why ?? "") == (other.Why ?? "") && ShortM == other.ShortM;
             public override bool Equals(object obj) => obj is HubJoinRefused o && Equals(o);
             public override int GetHashCode() => Trail.GetHashCode();
         }
@@ -593,6 +595,7 @@ namespace SkiResortMod.Systems
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
+            SetTrailGround, UndoTrail,       // the trail row's Ground (Int = TrailGround) and Undo
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
@@ -1051,6 +1054,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
             // The trail row's Connect button: its loose ends bend onto the trails they stop short of, one undo step.
             AddBinding(new TriggerBinding<Entity>(Group, "joinLooseEnd", OnJoinLooseEnd));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "setTrailGround", OnSetTrailGround));
+            AddBinding(new TriggerBinding<Entity>(Group, "undoTrail", OnUndoTrail));
             // The Signs dock arms the vanilla object tool with a sign prefab (SkiResortHubUISystem.Signs.cs).
             AddBinding(new TriggerBinding<string>(Group, "placeSign", OnPlaceSign));
 
@@ -1268,7 +1273,7 @@ namespace SkiResortMod.Systems
                 TrailSystem.EndJoinRefusal refused = Trails?.JoinRefusal ?? default;
                 m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
                 {
-                    Trail = refused.Trail, Partly = refused.Partly, Why = refused.Why.Key,
+                    Trail = refused.Trail, Partly = refused.Partly, Ground = refused.Ground, Why = refused.Why.Key,
                     ShortM = refused.Why.Args != null && refused.Why.Args.Length > 0 ? refused.Why.Args[0].Value : 0f,   // TOO_STEEP's {SHORT}, the only one
                 });
                 m_SlopeOverlayBinding.Update(SkiSlopeOverlaySystem.IsOn);   // the key and the Options page change it too
@@ -1501,6 +1506,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.EditTrail:
                 case RequestKind.EditLift:        // the row id (its second argument may be Null, checked in Apply)
                 case RequestKind.SetTrailClosed:
+                case RequestKind.SetTrailGround:
+                case RequestKind.UndoTrail:
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.OperationsUnits:
                 case RequestKind.SnowOrderMove:
@@ -1718,6 +1725,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.ParkAutoLine:
                 case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
+                case RequestKind.SetTrailGround:
+                case RequestKind.UndoTrail:
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.EditTrail:
                 case RequestKind.SetTrailClosed:
@@ -4581,6 +4590,13 @@ namespace SkiResortMod.Systems
                 UnityWriters.Write(writer, r.JoinTop);
                 writer.PropertyName("joinBottom");
                 UnityWriters.Write(writer, r.JoinBottom);
+                // what a graded road would cost now, plain and dig only (-1: it is one, or it cannot be); the last undo step is this trail's
+                writer.PropertyName("roadCost");
+                writer.Write(r.RoadCost);
+                writer.PropertyName("digCost");
+                writer.Write(r.DigCost);
+                writer.PropertyName("undo");
+                writer.Write(r.Undo);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

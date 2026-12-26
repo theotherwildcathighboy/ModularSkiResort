@@ -589,8 +589,11 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
-- 190 (trail tool, build on release): `drawRun` has new fields at its end. `direct` is the check Build on release. `picked`, `pickedName` and `pickedBowl`
+- 190 (trail tool, build on release): `drawRun` has new fields at its end. `direct` is the check Build on release. `picked`, `pickedName` and `pickedKind`
   are the trail the player clicked, and `op` is the act that waits for a press on it. `setDrawRun` has the new keys `direct`, `op` and `deletePicked`.
+  One kind of trail with options: the key `ground` (`TrailGround`) replaces `catTrack` and `skiWay`, and `parkPicking` is gone. The triggers
+  `setTrailGround(trail, ground)` and `undoTrail(trail)` are new. `RunRow` ends with `roadCost`, `digCost` (what a graded road costs now, -1 = it is
+  one or cannot be) and `undo` (the last undo step is this trail's). `joinRefused.ground` says that the reason is a trail that was not graded.
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.
@@ -961,7 +964,7 @@ European, any other name gives North American. The scheme changes names, markers
 stay the same. The hub maps names, markers and icons through src/hub/units.ts. The C# overlays read DisplayState.Scheme.
 
 ## Ski way chip (contract 45, T194, removed in 107)
-Contract 107 removed the chip. The Ski way is now a check of the trail tool's Cat track mode.
+Contract 107 removed the chip. The Ski way is now the shape Dig only of the trail tool.
 
 The `catTrackSkiWay` value binding (bool) and the `setCatTrackSkiWay(on)` trigger: the Runs tab's Ski way chip beside Delete cat tracks.
 The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not). It stays on until it is switched off or the next load. On:

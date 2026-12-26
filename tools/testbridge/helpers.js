@@ -35,6 +35,8 @@ window.__TRIG_TABLE = {
   "skiResort.hideHint": ["Entity","string"],
   "skiResort.hoverRun": ["Entity"],
   "skiResort.joinLooseEnd": ["Entity"],
+  "skiResort.setTrailGround": ["Entity","int"],
+  "skiResort.undoTrail": ["Entity"],
   "skiResort.launch": ["string"],
   "skiResort.liftLineToggle": [],
   "skiResort.mergeBuilding": ["Entity","int"],

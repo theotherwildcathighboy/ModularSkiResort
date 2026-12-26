@@ -251,6 +251,8 @@ namespace SkiResortMod.Systems
         public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep, ParkWait, ParkWaitNowCm, ParkWaitNeedCm;
         // The trails its loose top / bottom stops short of (TrailSystem.LooseEndsOf; the row's Join loose end), Entity.Null when none.
         public Entity JoinTop, JoinBottom;
+        public int RoadCost, DigCost;          // what the row's Ground option costs now (TrailSystem.TryRoadPrice), -1 = a road already, or none
+        public bool Undo;                      // the trail tool's last undo step is this trail's (the row's Undo)
     }
 
     /// <summary>bindings.ts RunLive. Same order and count as the runs rows.</summary>
@@ -2411,6 +2413,11 @@ namespace SkiResortMod.Systems
                 Part(m_RunPartTicks, RunPartRows, ref tp);
                 if (trailKind > 0)
                     m_FrozenTrails.LooseEndsOf(row.Entity, out joinTop, out joinBottom);
+                int roadCost = -1, digCost = -1;
+                if (trailKind > 0 && !m_FrozenTrails.TryRoadPrice(row.Entity, false, out roadCost))
+                    roadCost = -1;
+                if (roadCost >= 0)
+                    m_FrozenTrails.TryRoadPrice(row.Entity, true, out digCost);
                 Part(m_RunPartTicks, RunPartLoose, ref tp);
                 m_RunsNext.Add(new RunStats
                 {
@@ -2454,6 +2461,9 @@ namespace SkiResortMod.Systems
                     ParkWaitNeedCm = (int)pw.Why == 2 ? (int)math.round(pw.NeedM * 100f) : 0,
                     JoinTop = joinTop,
                     JoinBottom = joinBottom,
+                    RoadCost = roadCost,
+                    DigCost = digCost,
+                    Undo = trailKind > 0 && m_FrozenTrails.UndoIsOf(row.Entity),
                 });
                 Part(m_RunPartTicks, RunPartRows, ref tp);
                 int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // a trail only; a run area carries no hazard
@@ -4668,6 +4678,9 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.ParkWaitNeedCm);
                 h = MixE(h, r.JoinTop);
                 h = MixE(h, r.JoinBottom);
+                h = Mix(h, (uint)r.RoadCost);
+                h = Mix(h, (uint)r.DigCost);
+                h = Mix(h, r.Undo ? 1u : 0u);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // the number and the Options switch that shows it
             }
             return Mix(h, (uint)rows.Count);

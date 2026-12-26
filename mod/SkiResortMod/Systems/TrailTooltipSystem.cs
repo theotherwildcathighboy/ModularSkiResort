@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         /// (SkiSnowLineTooltipSystem) then adds nothing, the readout's snow line says it for this trail. The same test as Lines.</summary>
         internal static bool ReadoutShown(TrailStrokeToolSystem tool)
         {
-            if (tool == null || !tool.Active || tool.AreaMode || tool.ParkPicking || tool.ParkMode)
+            if (tool == null || !tool.Active || tool.AreaMode || tool.ParkMode)
                 return false;
             if (tool.Drawing)
                 return tool.Current != null;
@@ -180,15 +180,6 @@ namespace SkiResortMod.Systems
             if (m_Tool.AreaMode)
             {
                 AreaLines();   // the bowl brush (TrailTooltipSystem.Bowls.cs)
-                NoticeLine();
-                return;
-            }
-            if (m_Tool.ParkPicking)
-            {
-                // The dock's Park mode before a trail is picked. A hovered trail that cannot be a park says why at once.
-                bool other = m_Tool.PickHover != Entity.Null && !m_Tool.PickHoverGroomed;
-                m_Prompt.value = LocalizedString.Id(Prefix + (other ? "PROMPT_PARK_PICK_OTHER" : "PROMPT_PARK_PICK"));
-                AddMouseTooltip(m_Prompt);
                 NoticeLine();
                 return;
             }

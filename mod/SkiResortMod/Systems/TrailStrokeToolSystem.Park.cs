@@ -1,5 +1,5 @@
-// The trail tool's park mode: places terrain park features on ONE groomed trail (ParkTarget; the hub's "Edit
-// features" opens it). The picked feature (ParkPick: the hub's palette, or the keys 1-8) follows the cursor as its footprint, snapped to the
+// The trail tool's park mode: places terrain park features on ONE groomed trail (ParkTarget; the row's Edit and the
+// dock's Park open it). The picked feature (ParkPick: the hub's palette, or the keys 1-8) follows the cursor as its footprint, snapped to the
 // trail's feature lane (its center line); Alt keeps the cursor's lateral offset (placed by hand). The footprint draws green when it fits and
 // red when it does not; the tooltip names the reason (TerrainParkRules.Check through TrailSystem.CheckPark, the same check the request runs).
 // Left click buys it (TrailSystem.RequestParkPlace), right click on a feature removes it (its m_Paid back), Ctrl+Z undoes (the trail tool's
@@ -80,7 +80,6 @@ namespace SkiResortMod.Systems
 
         private void ParkClosed()
         {
-            ParkPickClosed();
             ParkTarget = Entity.Null;
             m_ParkOnStart = Entity.Null;
             ParkCurrent = null;

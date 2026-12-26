@@ -175,6 +175,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Trail;
             public bool Partly;   // the other end was connected
+            public bool Ground;   // not a Connect: the trail was not graded to a road (TrailSystem.Ground.cs)
             public GradeMsg Why;
             public int Version, Land;
         }
@@ -183,8 +184,8 @@ namespace SkiResortMod.Systems
         internal EndJoinRefusal JoinRefusal =>
             m_JoinRefusal.Trail != Entity.Null && m_JoinRefusal.Version == Version && m_JoinRefusal.Land == LandRevision ? m_JoinRefusal : default;
 
-        private void SetJoinRefusal(Entity e, GradeMsg why, bool partly) =>
-            m_JoinRefusal = new EndJoinRefusal { Trail = e, Partly = partly, Why = why, Version = Version, Land = LandRevision };
+        private void SetJoinRefusal(Entity e, GradeMsg why, bool partly, bool ground = false) =>
+            m_JoinRefusal = new EndJoinRefusal { Trail = e, Partly = partly, Ground = ground, Why = why, Version = Version, Land = LandRevision };
 
         // ------------------------------------------------------------------------------------------------------------ requests
 

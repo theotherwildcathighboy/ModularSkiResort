@@ -156,7 +156,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiResortAttractivenessWatchSystem.md`](SkiResortAttractivenessWatchSystem.md) -> SkiResortAttractivenessWatchSystem: why placement tags need a ModificationEnd watcher
 - [`SkiResortHistory.md`](SkiResortHistory.md) -> SkiResortHistory: the frozen save layout and flags of the hub's history store
 - [`SkiResortHistorySystem.md`](SkiResortHistorySystem.md) -> SkiResortHistorySystem: how the monthly history is stored, sampled, mirrored and saved
-- [`SkiResortHubUISystem.DrawRun.md`](SkiResortHubUISystem.DrawRun.md) -> SkiResortHubUISystem.DrawRun: the Trail tile, its option row, the park pick and the pending-trail bindings
+- [`SkiResortHubUISystem.DrawRun.md`](SkiResortHubUISystem.DrawRun.md) -> SkiResortHubUISystem.DrawRun: the Trail tile, its option row, the picked trail and the pending-trail bindings
 - [`SkiResortHubUISystem.md`](SkiResortHubUISystem.md) -> SkiResortHubUISystem: bindings, triggers, selection rules, launch and camera behavior of the hub's C# side
 - [`SkiResortLedger.md`](SkiResortLedger.md) -> SkiResortLedger: the monthly guest and money ledger contract
 - [`SkiResortScore.md`](SkiResortScore.md) -> SkiResortScore: how the attraction score of a ski area is computed

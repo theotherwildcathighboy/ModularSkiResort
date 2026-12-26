@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
             public readonly List<FelledTree> Felled = new List<FelledTree>();
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns, Ground }
 
         private sealed class Request
         {
@@ -402,6 +402,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.SnowGuns:
                     AddSnowGuns(r.Targets, r.Source);   // TrailSystem.Edit.cs
+                    break;
+                case Op.Ground:
+                    ApplyGround(r.Target, (TrailGround)r.Kind, r.Source);   // TrailSystem.Ground.cs
                     break;
                 case Op.CatTracks:
                     ApplyCatTracks(r.Tracks, r.Index, r.Flags, r.Source);   // TrailSystem.TrackEarth.cs

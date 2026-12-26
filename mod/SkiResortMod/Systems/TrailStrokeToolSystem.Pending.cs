@@ -338,7 +338,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The dev trigger's right click at the present cursor (the tool's own routing, TrailRightClick.Decide).</summary>
         internal string RightClickFromDev(bool shift) =>
-            !Active || CatCreateInFlight || ParkMode || ParkPicking || AreaMode ? "not in a stroke mode" : RightClick(false, false, shift, "dev right click").ToString();
+            !Active || CatCreateInFlight || ParkMode || AreaMode ? "not in a stroke mode" : RightClick(false, false, shift, "dev right click").ToString();
 
         internal string PendingStatus() =>
             HasPending
