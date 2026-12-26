@@ -4402,7 +4402,9 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: stretch;
   flex-shrink: 0;
   margin-left: 4rem;
-  border-left: 2rem solid var(--hubTextDim);
+  border-left-width: 2rem;
+  border-left-style: solid;
+  border-left-color: var(--hubTextDim);
 }
 
 .liftPairMid {

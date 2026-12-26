@@ -427,7 +427,8 @@ namespace LiftBatch
             check(down.Contains("private bool BringsDown(in RideLoop loop) => m_TopLoop.TryGetValue(loop.Top, out int l) && m_Loops[l].Base == loop.Base;"), W,
                   "a lift brings the riders of its top down only when that line is its own");
             check(Body(down, "private bool TopLineOf(").Contains("&& BringsDown(loop) &&"), W, "the other lift at the same top does not board the line (it would go to the wrong base)");
-            check(down.Contains("            BringsDown(loop) && (loop.Shuttle || loop.TopLoadKnown)") && Body(down, "private bool RideDown(").Contains("!BringsDown(loop)"), W,
+            check(down.Contains("            BringsDown(loop) && (loop.Shuttle || loop.TopLoadKnown)") &&
+                  Body(down, "private bool RideDown(").Contains("!TakesDown(loop, r.Body)") && Body(down, "private bool TakesDown(").Contains("BringsDown(loop) && "), W,
                   "its own guests are not kept in the cabins of a blocked top and do not join that line");
             check(Regex.Matches(down, @"m_TopLoop\.ContainsKey\(loop\.Top\)").Count == 1, W, "the station alone is asked only where the tops are mapped");
             check(RideDownRules.StopOf(true, true, false, false, false, false, false) == DownStop.NoLift, W, "a lift that is not the mapped one never carries down");
