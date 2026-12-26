@@ -41,6 +41,9 @@ DENSITY = {"batten_": 0.4, "skinrib_": 0.35, "belt_": 0.5, "endframe_": 0.6, "en
            "band_": 0.9, "bandfoot_": 0.6, "ledgeback_": 0.2}
 ROLES = {"skin": "paint_metal", "bronze": "paint_metal", "trim": "paint_metal", "soffitwood": "timber"}
 
+FLATTEN = dict(prefixes=("eavesof_",), radius_m=0.25, dark=0.45, light=0.85)       # calm boards, as under the detachable stations
+WEATHER_STEPS = (0.20, 0.30, 0.40)
+
 SEAM = False                # set by install
 SEAM_TOP_CAP = 10500        # the top half's roof is 5 m longer than the top station's
 SEAM_X = 16.0               # the lot's edge
@@ -66,8 +69,9 @@ def install(D, kind, seam=False):
     D.GD_LOD0_TARGET_PASS = {**LOD0_TARGET, "top": SEAM_TOP_CAP - 100} if seam else LOD0_TARGET
     D.GD_TOP_CAP = SEAM_TOP_CAP if seam else _saved["GD_TOP_CAP"]
     D.roof_extent = extent
-    D.GD_WEATHER = {**_saved["GD_WEATHER"], "overrides": tuple(_saved["GD_WEATHER"]["overrides"]) + tuple(
-        (q, {"scale": 0.35}) for q in ("endframe_", "endmull_", "belt_", "hood_"))}
+    calm = tuple((q, {"scale": 0.35}) for q in ("endframe_", "endmull_", "belt_", "hood_"))
+    calm += (("eavesof_", {"rust": 0.0, "scale": 0.35}), ("band_", {"rust": 0.0, "edge": 0.0}))
+    D.GD_WEATHER = {**_saved["GD_WEATHER"], "overrides": tuple(_saved["GD_WEATHER"]["overrides"]) + calm}
     MS = D._MS
     D.MATERIALS = {
         **_saved["MATERIALS"],

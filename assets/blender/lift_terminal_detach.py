@@ -8808,7 +8808,7 @@ def make_hook(t, table, p):
         relief_signbands(nrm, hook.stamps, p)
         if labels:
             hook.labels = stamp_labels(base, ctl, mesh, table, p)
-        if texpass_table(p):
+        if flatten_spec(p):
             hook.flatten = flatten_boards(base, mesh, table, p)
         if LIVERY == "belt" and texpass_table(p):
             hook.livery = stamp_livery(base, ctl, mesh, table, p)
@@ -8835,13 +8835,20 @@ def _box_sum(a, r):
     return c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]
 
 
+def flatten_spec(p):
+    """The "flatten" row of this run: the DQ pass table's, or the gondola look's own."""
+    if p.gondola:
+        return look_module(True).FLATTEN if LOOK != "classic" else None
+    return (texpass_table(p) or {}).get("flatten")
+
+
 def flatten_boards(base, mesh, table, p):
     """Texture pass: the board scans' albedo flattened (the pass table's "flatten"; critic pass 1). In the texels of the
     listed parts (and of the band sides that the timber livery puts on the siding), each texel's luminance deviation from
     the local mean (a box of radius_m over the same parts' texels only) is scaled by `dark` below the mean and `light`
     above it, hue kept; then each part's mean luminance is restored. The texels round each island (3 px of its gutter)
     follow, so mip levels do not pull the old gaps back in. Linear BaseColor, in place. Returns the measured contrast."""
-    F = (texpass_table(p) or {}).get("flatten")
+    F = flatten_spec(p)
     if not F:
         return None
     A = base.shape[0]
@@ -10552,7 +10559,8 @@ def main(argv=None):
         # material INDEX, the sign + label rects protected, compose_contact off (no bay sharing)
         LD = _LD()
         roles = LD.lift_mat_roles(t.data, gd_mat_roles())
-        hook = SteppedWeather(dq_hook, lambda s: gd_weather_spec(name, s), LD.INTENSITY_STEPS,
+        hook = SteppedWeather(dq_hook, lambda s: gd_weather_spec(name, s),
+                              LD.INTENSITY_STEPS if LOOK == "classic" else look_module(True).WEATHER_STEPS,
                               mat_roles=roles, detail_specs=detail_specs_gd(), reserved=rects,
                               compose_contact=False)
     if g1 and args.finish and roof_slices_on(p):

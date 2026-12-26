@@ -3,7 +3,8 @@
  * Lays the asset folders of the new looks side by side for one import (all rights reserved, see LICENSE).
  *   node tools/r366/import-folder.js            check the sources against their manifests, change nothing
  *   node tools/r366/import-folder.js --write    also write them to assets/staging/r366/import (git-ignored)
- * The assets are the "to" names of tools/r366/swaps.json. The tower twins draw the maps of their member ("../<member>/..."), so
+ * --spec <file> takes another list than tools/r366/swaps.json, for example swaps-detach.json; it goes to its own folder.
+ * The assets are the "to" names of the list, and its "with" names: plain masts that only lend their maps. The tower twins draw the maps of their member ("../<member>/..."), so
  * all must be siblings in one import action. The A-frame draws the shipped lodge sheet: its LOD0 maps go in as flat 64 px
  * placeholders, and tools/surface-retarget.js points the surface at the shipped sheet after the import.
  * Exit: 0 ok, 1 a source is missing or differs from its manifest, or the target holds something else.
@@ -15,9 +16,12 @@ const crypto = require("crypto");
 const zlib = require("zlib");
 
 const repo = path.resolve(__dirname, "..", "..");
-const target = path.join(repo, "assets", "staging", "r366", "import");
+const at = process.argv.indexOf("--spec");
+const specFile = at < 0 ? path.join(__dirname, "swaps.json") : path.resolve(process.argv[at + 1]);
+const spec = JSON.parse(fs.readFileSync(specFile, "utf8"));
+const target = path.join(repo, "assets", "staging", path.basename(specFile, ".json").replace(/^swaps/, "r366"), "import");
 const write = process.argv.includes("--write");
-const names = JSON.parse(fs.readFileSync(path.join(__dirname, "swaps.json"), "utf8")).swaps.map((s) => s.to);
+const names = spec.swaps.map((s) => s.to).concat(spec.with || []);
 const FLAT = { BaseColor: [200, 200, 200, 255], Normal: [128, 128, 255, 255], MaskMap: [0, 0, 0, 100], ControlMask: [0, 0, 0, 0], Emissive: [0, 0, 0, 255] };
 const PLACEHOLDER = /^(SkiLodgeAFrame\w+?)_(BaseColor|Normal|MaskMap|ControlMask|Emissive)\.png$/;
 const sha1 = (b) => crypto.createHash("sha1").update(b).digest("hex");
