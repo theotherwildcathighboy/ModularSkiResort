@@ -74,6 +74,7 @@ The slope and the height under a name (`LabelLie`) stay in `RunLabelGround` unti
 The answers are kept per text size, 16 sizes per doubling, and mixed between two sizes. So a zoom shows no jump. ResortBatch LG-1 to LG-3 compare
 this with a read in every frame. On rough ground the height differs by less than 0.2 % of the text's length, and the tilt by less than 0.1 degree.
 The game has no signal for a changed height. So one name per frame, in turn, reads its ground again, and every name while the terrain tool is active.
+That read takes the height of the center again too (`RunLabelGround.Renew`). So a name comes down when a road or a lot lowers the ground under it.
 A name with no direction faces the camera. It reads its ground in each frame in which the camera turns.
 
 ## Phase and cost

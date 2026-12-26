@@ -73,6 +73,7 @@ namespace SkiResortMod.Systems
         private int m_TramHolds;   // lodge closes held this load until the tram lodges were known (OffSeasonRules.HoldsCloseForTram)
         private int m_TramHoldPolls;   // polls of this load that held a close (the hold ends at OffSeasonRules.TramHoldMaxPolls)
         private bool m_TramHoldReleased;   // the hold ran out this load (logged once)
+        private int m_DangerWaitPolls;   // polls of this load that held a patrol's close until the danger is known (OffSeasonRules.AwaitsDanger)
 
         private readonly Dictionary<Entity, OffSeasonState> m_Areas = new Dictionary<Entity, OffSeasonState>();
         private readonly Dictionary<Entity, OffSeasonState> m_Waiting = new Dictionary<Entity, OffSeasonState>();   // Off = no open run for 12 game hours, in season too
@@ -231,6 +232,7 @@ namespace SkiResortMod.Systems
             m_TramHolds = 0;
             m_TramHoldPolls = 0;
             m_TramHoldReleased = false;
+            m_DangerWaitPolls = 0;
             m_IconCleared.Clear();
             m_InactivePolicy = Entity.Null;
             m_PolicyLogged = false;
@@ -499,6 +501,7 @@ namespace SkiResortMod.Systems
             bool inJob = GameLayoutGuardSystem.BurstOk(nameof(StaffBurst));
             m_CloseAsks.Clear();
             m_AskedCloses.Clear();
+            bool awaitsDanger = false;
             bool heldThisPoll = false;   // the loop below only continues: the count after it sees every hold of this poll
             m_TramAreas.Clear();
             for (int i = 0; i < m_FirstUnit && i < m_Buildings.Count; i++)
@@ -532,7 +535,9 @@ namespace SkiResortMod.Systems
                     int danger = off && (ours || due || held) ? DangerWordOf(sign) : -1;
                     bool openTrail = off && m_Areas[sign].Pending;   // off-season and changing: a trail is open now
                     work = ours && OffSeasonRules.PatrolWork(workSeason, danger, openTrail, workSeason && !openTrail && SnowOnTrails(sign));
-                    bool urgent = OffSeasonRules.PatrolDanger(danger) || openTrail;
+                    bool awaits = OffSeasonRules.AwaitsDanger(off, !inactive && (due || held), SkiHazardSystem.DangerKnown, m_DangerWaitPolls);
+                    awaitsDanger |= awaits;
+                    bool urgent = OffSeasonRules.PatrolDanger(danger) || openTrail || awaits;
                     due = OffSeasonRules.PatrolCloseDue(due, urgent, ref held);
                     if (held)
                         m_DangerHeld.Add(b);
@@ -619,6 +624,8 @@ namespace SkiResortMod.Systems
             }
             if (heldThisPoll)
                 m_TramHoldPolls++;
+            if (awaitsDanger)
+                m_DangerWaitPolls++;
             if (m_CloseAsks.Count == 0)
                 return;
             m_BuildingRO.Update(this);
@@ -710,6 +717,9 @@ namespace SkiResortMod.Systems
                 m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
             return m_Charge != null && m_Charge.ServesTram(b);
         }
+
+        /// <summary>Vanilla's Inactive option (PlayerSwitchSystem), Null before the first poll of a load.</summary>
+        internal Entity InactivePolicy => m_InactivePolicy;
 
         /// <summary>True when the resort itself closed <paramref name="b"/> (the Inactive policy entry carrying OffSeasonRules.CloseMarker).
         /// A lodge the player switched off reads false. False while not armed or once disabled.</summary>

@@ -66,6 +66,14 @@ Its own jobs leave (`LodgeSupplyRule.JobsLeave`, read through `SkiResortAttracti
   It sends the policy event only when the fresh state asks for the same action (`OffSeasonRules.StatesFor`). `TakeCloses` counts and logs the
   sent ones at the next update. With Burst off, `SyncClosing` reads the two values itself.
   So a player's own switch-off in the poll window never gets the resort's marker, and the resort never opens it in season.
+- The player's switch and the resort's close can come in the same frame. The job cannot see the player's event, which is still in a command
+  buffer (1.7.0f1):
+  - `GameManager.Update` runs the UI after the main loop, and the panel makes its buffer there (`PoliciesUISystem.cs:238-242`).
+    `SimulationSystem` runs later, in LateUpdate (`SystemOrder.cs:74`), and makes the resort's buffer.
+  - The EndFrameBarrier plays both at the start of the next main loop, in that order. `ModifiedSystem` applies them in that order and keeps
+    the last one.
+  - So the resort's close always won, and the building opened again in season. `PlayerSwitchSystem` runs right before `ModifiedSystem`. It
+    gives the resort's event the values of the player's event.
 - A lodge drops its WorkProvider only when the read showed 0 workplaces and 0 staff (`MountainJobsRules.CanDropProvider`, four values).
   A provider still above 0 is written to 0 first and dropped at the next poll. So no hire is in flight when the component goes.
 - `DropProvider` writes the three staffing factors in `StaffBurst.FactorJob` and removes the components through the EndFrameBarrier. A vanilla tick

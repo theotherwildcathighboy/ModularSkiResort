@@ -543,7 +543,7 @@ namespace SkiResortMod.Systems
                     direction = label.Flipped ? -label.Axis : label.Axis;
                 }
                 if (shaping || i == m_Reread)
-                    label.Ground.Clear();
+                    label.Ground.Renew(ref ground, ref label.Pos, Tuning.LiftM);
                 LabelLie lie = label.Ground.LieAt(ref ground, label.Pos, direction, label.TextWidth, label.TextHeight, scale, Tuning.MinSlopeSpanM, Tuning.LiftM);
                 RunLabelRules.TextBasis(direction, lie.Along, lie.Across, out _, out float3 axisY, out float3 normal);
                 quaternion q = quaternion.LookRotation(-normal, axisY);                   // as AreaUtils.CalculateLabelRotation (:115-119), on the slope

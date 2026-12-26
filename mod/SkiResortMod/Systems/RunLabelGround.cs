@@ -69,6 +69,14 @@ namespace SkiResortMod.Systems
         /// <summary>The ground, the place or the text changed: the next LieAt reads again.</summary>
         public void Clear() => m_Steps.Clear();
 
+        /// <summary>Clear, and the new height of the center (<paramref name="lift"/> over the ground). ClearY never lies under the center, so
+        /// without a new center a name would float over ground that was lowered.</summary>
+        public void Renew<T>(ref T ground, ref float3 center, float lift) where T : struct, ILabelGround
+        {
+            Clear();
+            center.y = ground.HeightAt(center) + lift;
+        }
+
         /// <summary>The lie of a text of this size (width and height in mesh units, times <paramref name="scale"/>). The opposite direction (the
         /// name turned over) needs no new read: the slopes change sign and the height stays.</summary>
         public LabelLie LieAt<T>(ref T ground, float3 center, float2 direction, float width, float height, float scale, float minSpan, float lift)
