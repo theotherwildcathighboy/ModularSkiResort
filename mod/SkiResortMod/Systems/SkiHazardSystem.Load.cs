@@ -60,12 +60,12 @@ namespace SkiResortMod.Systems
         private struct HighLoad
         {
             public LoadHold State;
-            public byte Size, Want;   // as counted, and as the last pass has it
-            public Reach Path;        // null: not counted yet
+            public byte Size, Want;   // as last counted, and as the last pass has it
+            public Reach Path;        // as last counted; null: not counted yet
+            public LoadOrder<Reach> Order;   // as the player approved it: only ChooseLoad writes it
             public bool Due;          // to be counted (again): no row and no blast before that
             public int SeenDay;       // the day and the trails of the count
             public int SeenTrails;
-            public int Cost;          // of the order, as the player saw it
             public uint NextTry;      // of an ordered or automatic blast that waits for people
 
             public bool Clear => Path != null && Path.Clear;
@@ -198,6 +198,19 @@ namespace SkiResortMod.Systems
         /// <summary>A large slide can come down here at all: both settings that let a natural one do harm are on.</summary>
         private bool LargeOn => SkiResortSettings.AvalanchesOn && NaturalDisastersOn;
 
+        /// <summary>With the large slides switched off no blast waits any more: every order and hold ends at once, not at the next pass, and the hub has no
+        /// row for it. Each update, and before the hub reads the rows, so also while the game is paused.</summary>
+        internal void EndLoadsWhenOff()
+        {
+            if (m_High.Count == 0 || LargeOn)
+                return;
+            foreach (Entity trail in m_High.Keys)
+                SetChoice(trail, 0);
+            m_High.Clear();
+            ClearLoads();
+            Published();
+        }
+
         /// <summary>What a high load means for <paramref name="trail"/> at this pass. True: it is closed for it (IsHeld).</summary>
         private bool HoldStep(Entity trail, in TrailMemo m, in SkiTrailHazard hz, uint now, int dayKey)
         {
@@ -251,8 +264,8 @@ namespace SkiResortMod.Systems
             l.Due = false;
             l.SeenDay = MorningDay;
             l.SeenTrails = m_Trails.Version;
-            if (l.State == LoadHold.Ordered && (seen.Path == null || SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size, 0, 0)))
-                AskAgain(next, ref l);   // more than the player was told, or not known after a load
+            if (l.State == LoadHold.Ordered && l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)))
+                AskAgain(next, ref l);   // more than the player approved, or not known after a load
             else if (l.State == LoadHold.Auto || l.State == LoadHold.Asks)
                 l.State = StateOf(0, l.Clear);
             m_High[next] = l;
@@ -344,6 +357,7 @@ namespace SkiResortMod.Systems
         /// <summary>Every update: one count, a blast that is due and has a free way, then the hub's rows.</summary>
         private void LoadTick(uint now)
         {
+            EndLoadsWhenOff();
             CountNext();
             double hour = MorningHour;
             foreach (Entity trail in new List<Entity>(m_High.Keys))
@@ -375,9 +389,9 @@ namespace SkiResortMod.Systems
         {
             l.NextTry = now + LoadTryFrames;
             m_LoadTries++;
-            if (!LargeOn || PlayerClosedTrail(trail))
+            if (PlayerClosedTrail(trail))
             {
-                SetChoice(trail, 0);   // since the last pass: the order is void, and the next pass says what the trail is now
+                SetChoice(trail, 0);   // since the last pass: the order is void
                 l.State = LoadHold.Closed;
                 return false;
             }
@@ -390,11 +404,11 @@ namespace SkiResortMod.Systems
                     return false;   // as for its other shots: the area is open today
             }
             bool ordered = l.State == LoadHold.Ordered;
-            HighLoad seen = l;
+            Reach before = l.Path;
             TrailMemo aimed = CountReach(trail, m, ref l);
             if (aimed.Runout == null)
                 return false;
-            if (SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size, ordered ? CostOf(m) : 0, ordered ? l.Cost : 0))
+            if (ordered ? l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)) : l.Path.HasNew(before))
             {
                 AskAgain(trail, ref l);
                 return false;
@@ -463,8 +477,8 @@ namespace SkiResortMod.Systems
                 HighLoad seen = l;
                 l.Size = l.Want;
                 CountReach(trail, m, ref l);
-                l.Cost = CostOf(m);
-                bool more = SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size, l.Cost, m_Loads.Find(r => r.Trail == trail).Cost);
+                int cost = CostOf(m);
+                bool more = SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size, cost, m_Loads.Find(r => r.Trail == trail).Cost);
                 if (more || !CanPayLoad(m))
                 {
                     m_High[trail] = l;
@@ -472,6 +486,7 @@ namespace SkiResortMod.Systems
                     why = more ? "it reaches more or costs more than the hub showed" : "the city does not have the money";
                     return false;
                 }
+                l.Order = new LoadOrder<Reach>(l.Path, l.Size, cost);
                 l.NextTry = (uint)AvalancheRules.FrameIn(m_Simulation.frameIndex, AvalancheMorningRules.FirstBlastHours);
             }
             SetChoice(trail, next == LoadHold.Ordered ? SkiTrailLoad.FlagOrdered : SkiTrailLoad.FlagKept);

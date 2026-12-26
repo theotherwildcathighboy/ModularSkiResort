@@ -216,13 +216,13 @@ export function TrailStats({ row, live, liftName, gating, night, closedSeason = 
   const notes = [s.open, ...s.lines].filter((l): l is string | JSX.Element => !!l);
   return (
     <>
+      <LoadLine trail={row.entity} t={t} />{/* first: it may ask for a decision */}
       <InfoLine label={typeName} value={t(bandEntry(row.band, gradeScheme$.value, row.gradePct))} />
       {notes.length > 0 && (
         <div className={styles.noteArea}>
           {notes.map((l, i) => <div key={i} className={styles.note1}>{l}</div>)}
         </div>
       )}
-      <LoadLine trail={row.entity} t={t} />
       {s.depth && <InfoLine label={t(HUB_LOC.mountainRunSnowDepth)} value={s.depth} />}
       {row.served && liftName && <InfoLine label={t(HUB_LOC.colLift)} value={<div className={styles.infoValueName}>{liftName}</div>} tip={liftName} />}
       {(row.served && !liftName) || (!row.served && row.member) ? (

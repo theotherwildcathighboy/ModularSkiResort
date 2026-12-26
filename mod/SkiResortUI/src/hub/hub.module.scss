@@ -5443,12 +5443,43 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
+// The trails of LoadsRow, one link under the other
+.loadLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.loadLink {
+  max-width: 100%;
+  margin-top: 4rem;
+}
+
+.loadLinkName {
+  flex-shrink: 1;
+  min-width: 0rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loadChosen {
+  color: var(--normalTextColor);
+}
+
 .mornOptions {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding-left: calc(24rem * var(--fontScale) + 16rem);
   padding-right: 8rem;
+}
+
+// In a trail's card the choice stands at the card's own edge (after .mornOptions: it takes the place of its indent)
+.loadCard {
+  padding-left: 10rem;
+  padding-right: 10rem;
+  padding-bottom: 5rem;
 }
 
 .mornOption {

@@ -1997,7 +1997,7 @@ function run(srcDir) {
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "pagerKeepTail", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
-      "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "scoreRow", "passRow",
+      "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "loadLink", "scoreRow", "passRow",
       // the list of ski areas: a row whose sentence wraps to a second line
       "areaMain",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
@@ -5131,9 +5131,13 @@ function run(srcDir) {
     const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, L = BIND.SNOW_LOAD, areas = [{ sign: A, kind: 0, name: "a" }, { sign: B, kind: 0, name: "b" }];
     const row = (sign, state, name) => ({ trail: { index: name.length, version: 1 }, sign, name, state, size: 3, buildings: 1, roads: 0, lifts: 0, trails: 0, names: ["x"], cost: 1500, cannon: false, canPay: true });
     const all = [row(A, L.Bare, "bare"), row(A, L.Auto, "auto"), row(A, L.Asks, "asks"), row(A, L.Kept, "kept"), row(A, L.Ordered, "ordered"), row(B, L.Asks, "far"), row(B, L.Asks, "farther"), row(B, L.Kept, "no")];
-    const of = (sign) => { const r = OV.loadsOf(all, areas, sign); return [r.own.map((l) => l.name), r.many, r.away.map((x) => [x.l.name, x.n, x.area.name])]; };
+    const of = (sign) => { const r = OV.loadsOf(all, areas, sign); return [r.own.map((l) => l.name), r.many.map((l) => l.name), r.away.map((x) => [x.l.name, x.n, x.area.name])]; };
     eq("T-load.1 the Overview shows the trail that asks and those that wait for the ordered blast, one row for more than one question, and one for each other area; only an open question marks the launcher",
-      [of(A), of(B), all.filter(OV.loadAsks).map((l) => l.name)], [[["asks", "ordered"], 0, [["far", 2, "b"]]], [[], 2, [["asks", 1, "a"]]], ["asks", "far", "farther"]]);
+      [of(A), of(B), all.filter(OV.loadAsks).map((l) => l.name)], [[["asks", "ordered"], [], [["far", 2, "b"]]], [[], ["far", "farther"], [["asks", 1, "a"]]], ["asks", "far", "farther"]]);
+    const loadTsx = fs.readFileSync(path.join(srcDir, "hub", "LoadRow.tsx"), "utf8"), many = loadTsx.slice(loadTsx.indexOf("function LoadsRow("), loadTsx.indexOf("function LoadRow(")), card = loadTsx.slice(loadTsx.indexOf("function LoadLine("));
+    eq("T-load.3 the row for several questions names up to three trails, each a link to its card; the card shows the size, what lies in the way and the choice made as text, not only in a tooltip",
+      [/MOST_LINKS = 3;/.test(loadTsx), many.includes("() => openTrail(l.trail)"), many.includes("HUB_FMT.loadMore"), card.includes("<Facts l={l} t={t} />"), card.includes("HUB_LOC.loadOrdered : HUB_LOC.loadKeepTip)}</div>")],
+      [true, true, true, true, true]);
     const bare = (name, o) => Object.assign(row(A, L.Bare, name), o), none = { buildings: 0 };
     const rows = [bare("lodge", {}), bare("lift", { buildings: 0, lifts: 1 }), bare("road", { buildings: 0, roads: 2, trails: 3 }), bare("closed", { state: L.Closed }), bare("b", { sign: B })];
     const look = (loads, danger) => OV.lookRows({ band: [], findings: [], lifts: [], live: null, missed: 3, guestLossPct: 8, danger, firstSteps: false, card: { season: 2028, guests: 1200 }, areas: [], bare: OV.bareLoads(loads, A) });

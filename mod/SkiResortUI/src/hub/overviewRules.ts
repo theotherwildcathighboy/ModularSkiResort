@@ -244,12 +244,12 @@ export function morningsOf(rows: readonly AvalancheMorning[], resorts: readonly 
 export const loadAsks = (l: SnowLoad): boolean => l.state === SNOW_LOAD.Asks;
 
 /** The trails with a high snow load that the Overview of `sign` shows: its own while they ask or wait for the ordered blast, and one row for each other
- *  area that asks. `many`: this area has that many questions, so they are one row and not in `own`; 0 with one or none. */
+ *  area that asks. `many`: the questions of this area when there is more than one, so they are one row and not in `own`; else empty. */
 export function loadsOf(rows: readonly SnowLoad[], resorts: readonly ResortRow[], sign: Entity): {
-  own: SnowLoad[]; many: number; away: Array<{ l: SnowLoad; n: number; area: ResortRow }>;
+  own: SnowLoad[]; many: SnowLoad[]; away: Array<{ l: SnowLoad; n: number; area: ResortRow }>;
 } {
-  const here = rows.filter((l) => sameEntity(l.sign, sign)), asks = here.filter(loadAsks).length, many = asks > 1 ? asks : 0;
-  const own = here.filter((l) => (loadAsks(l) && many === 0) || l.state === SNOW_LOAD.Ordered);
+  const here = rows.filter((l) => sameEntity(l.sign, sign)), asks = here.filter(loadAsks), many = asks.length > 1 ? asks : [];
+  const own = here.filter((l) => (loadAsks(l) && many.length === 0) || l.state === SNOW_LOAD.Ordered);
   const away = resorts.filter((r) => r.kind === 0 && !sameEntity(r.sign, sign))
     .map((area) => ({ area, of: rows.filter((l) => loadAsks(l) && sameEntity(l.sign, area.sign)) })).filter((x) => x.of.length > 0).map((x) => ({ l: x.of[0], n: x.of.length, area: x.area }));
   return { own, many, away };

@@ -1714,10 +1714,14 @@
       const heavy = (o) => Object.assign({ trail: one.runs[0].entity, sign: SIGN, name: one.runs[0].name, state: 2, size: 4, buildings: 5, roads: 1, lifts: 1, trails: 2, names: ["Ski lodge", "Ski patrol hut", "Kaiserschmarrn-Panoramahütte Hinterwald"], cost: 1500, cannon: false, canPay: true }, o);
       S["Overview, snow load"] = day({ snowLoads: [heavy({})] }, high);
       S["Overview, snow load, ordered"] = day({ snowLoads: [heavy({ state: 4, cannon: true, cost: 150 }), heavy({ trail: one.runs[1].entity, name: "Kaiserschmarrn-Panoramaabfahrt Hinterwald", size: 3, buildings: 0, lifts: 0, trails: 0, names: [], canPay: false })] }, high);
-      S["Overview, snow load on three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r) => heavy({ trail: r.entity, name: r.name })) }, high);
+      S["Overview, snow load on three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r, i) => heavy({ trail: r.entity, name: i === 1 ? "Kaiserschmarrn-Panoramaabfahrt Hinterwald" : r.name })) }, high);
+      S["Overview, snow load on five trails"] = day({ snowLoads: [0, 1, 2, 3, 4].map((i) => heavy({ trail: { index: 990 + i, version: 1 }, name: "Trail " + (i + 1) })) }, high);
       S["Overview, snow load, no patrol"] = day({ snowLoads: [heavy({ state: 0, size: 5, cost: 0, canPay: false })] });
       S["Overview, snow load, no patrol, three trails"] = day({ snowLoads: one.runs.slice(0, 3).map((r) => heavy({ trail: r.entity, name: r.name, state: 0, size: 5, cost: 0, canPay: false })) }, high);
       S["Edit, trail with a snow load, no patrol"] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy({ trail: r.entity, name: r.name, state: 0, size: 5 })) });
+      for (const [n, o] of [["asks", { state: 2 }], ["ordered", { state: 4 }], ["asks, one lift", { state: 2, size: 3, buildings: 1, roads: 0, lifts: 2, trails: 0, names: ["Ski lodge"], cannon: true, cost: 150 }]]) {
+        S["Edit, trail with a snow load, " + n] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy(Object.assign({ trail: r.entity, name: r.name }, o))) });
+      }
       S["Edit, trail with a snow load"] = Object.assign({}, S["Edit, trail and its park, long name"], { snowLoads: one.runs.map((r) => heavy({ trail: r.entity, name: r.name, state: 3 })) });
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"], until: [24406, 24406], counts: [-1, 2] }] });
       const counted = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
