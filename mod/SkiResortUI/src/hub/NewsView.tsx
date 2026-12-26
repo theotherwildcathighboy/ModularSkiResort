@@ -1,10 +1,10 @@
 /*
  * src/hub/NewsView.tsx - the page behind "News" on the Overview: the hints that are put aside, with the way back, and what happened in the city's
- * ski areas, one fold per ski season. The newest season is open, the hints only while there is no news. A row opens the page or the place it is about. An entry is over: what is wrong now
- * stands on the Overview. The entries are saved (C# SkiNewsSystem); names, guests and money come from the hub's own rows, so they equal the pages.
+ * ski areas, one fold per ski season. The newest season and every one with a new entry are open, the hints only while there is no news. A row opens
+ * the page or the place it is about. An entry is over: what is wrong now stands on the Overview. The entries are saved (C# SkiNewsSystem); names, guests and money come from the hub's own rows, so they equal the pages.
  * Panel file (gate R11): subscribes news$, resorts$, selectedResort$, lifts$, runs$, history$, hiddenHints$.
  */
-import { useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -18,10 +18,10 @@ import { BackRow } from "./AttractionView";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { Fold } from "./fit";
 import { lastKeyOf, lengthOf, monthOfKey, seasonOf, seasonTotals, sumAreas, yearOfKey } from "./historyRules";
-import { folds$, isFoldOpen, seasonPick$, toggleFold, view$ } from "./hubState";
+import { folds$, isFoldOpen, openFold, seasonPick$, toggleFold, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
-import { newsSeasons } from "./newsRules";
+import { newsFold, newsSeasons, withFreshFolds } from "./newsRules";
 import { lookLayout } from "./overviewRules";
 import type { LookRow } from "./overviewRules";
 import { AssetIcon, Glyph, InfoLine, LocText, PagePart, SignedNum, cx, numArg } from "./parts";
@@ -88,6 +88,7 @@ function newsParts(n: NewsRow, c: City): Parts {
       return {
         icon: <AssetIcon src={BUILD_ITEM_ICON.lift} className={styles.lookIcon} />, open: toLift,
         title: n.count > 1 ? <LocText entry={HUB_FMT.newsPower} args={{ NAME: liftName, N: count }} /> : <LocText entry={HUB_FMT.newsPowerOne} args={{ NAME: liftName }} />,
+        detail: <LocText entry={HUB_FMT.newsPowerMonths} args={{ N: numArg(n.total, Unit.Integer) }} />,
       };
     case NEWS.BuildingsNeeded:
       return {
@@ -130,7 +131,13 @@ export function NewsView({ look }: { look: { rows: { faults: readonly LookRow[];
   const all = useMemo(() => sumAreas(history), [history]);
   const own = look ? hints.find((x) => x && sameEntity(x.sign, look.c.sign)) ?? null : null;
   const aside = look ? lookLayout(look.rows, own, () => false).hidden : [];
-  const seasons = newsSeasons(news);
+  const seasons = newsSeasons(news, c.areas);
+  const fresh = withFreshFolds("", seasons);
+  useEffect(() => hubTriggers.newsSeen(), []);
+  useLayoutEffect(() => {
+    const open = openFold(folds$.value, "news"), next = withFreshFolds(open, seasons);
+    if (next !== open) folds$.update({ ...folds$.value, news: next });
+  }, [fresh]);   // not again when the player closes one
   return (
     <>
       <PagePart name={t(HUB_LOC.newsTitle)} />
@@ -146,7 +153,7 @@ export function NewsView({ look }: { look: { rows: { faults: readonly LookRow[];
       {seasons.map((s, i) => {
         const sum = seasonTotals(all, s.season);
         return (
-          <Fold key={s.season} view="news" id={i === 0 ? "now" : `s${s.season}`} label={<SeasonName season={s.season} />} value={sum ? (
+          <Fold key={s.season} view="news" id={newsFold(s.season, i === 0)} label={<SeasonName season={s.season} />} value={sum ? (
             <>
               <div className={styles.newsGuests}><LocText entry={HUB_FMT.cardGuests} args={{ N: numArg(sum.now.guests, Unit.Integer) }} /></div>
               <SignedNum value={Math.round(sum.now.net)} unit={Unit.Money} />

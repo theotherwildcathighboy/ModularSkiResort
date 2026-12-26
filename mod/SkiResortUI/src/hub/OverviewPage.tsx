@@ -50,7 +50,7 @@ import { ResortStars } from "./ResortStars";
 import { SeasonGoals } from "./SeasonGoals";
 import { cardSeason } from "./starRules";
 import { SyncCard, SyncLine } from "./SyncCard";
-import { WorthALook } from "./WorthALook";
+import { LookHead, WorthALook } from "./WorthALook";
 import type { LookContext } from "./WorthALook";
 import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
@@ -285,6 +285,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
         <PagePart name={t(HUB_LOC.pageOverviewMountain)} />
         <SyncLine sign={null} />
         <UnlinkedArea />
+        <LookHead hidden={null} t={t} />
       </>
     );
   }
@@ -305,6 +306,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const context: LookContext = { live: l, lifts: areaLifts, factors, sign, t };
   if (news) return <NewsView look={settled ? { rows, c: context } : null} />;
   const areaKey = `${sign.index}:${sign.version}`;   // another area: its own numbers, and its own count
+  const list = (!steps || rows.faults.length + rows.hints.length > 0) && settled;
   const empty = steps && row.runs <= 0 && row.liftRows <= 0;
   return (
     <>
@@ -321,9 +323,10 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
       )}
       {!steps && <ResortStars sign={sign} t={t} />}
       {!steps && <SeasonGoals sign={sign} t={t} />}
-      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={context} />}
+      {list && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={context} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
+      {steps && !list && <LookHead hidden={null} t={t} />}
       {!steps && year.some((x) => !x.none) && (
         <>
           <PagePart name={t(HUB_LOC.pageSeasonYear)} />

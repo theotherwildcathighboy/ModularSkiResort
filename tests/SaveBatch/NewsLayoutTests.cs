@@ -1,9 +1,10 @@
 // SL-NW (1.2): the hub's news, a buffer on the city entity (SkiNews), and which entries join (SkiNewsRules).
-//   SL-NW1 one v1 buffer row of 35 bytes, the last row of the table.
-//   SL-NW2 every field survives save + reload, the version byte first, a spare and unknown flag bits that a later build wrote too; the self-alias
-//          is the stripped saved AQN; the saved numbers of the kinds stand.
-//   SL-NW3 joining: a goal more, a worse avalanche of the day, a day more with closed trails; the same thing twice is one entry.
-//   SL-NW4 the oldest entry leaves first; closing the hub ends "new" and nothing else.
+//   NW1 one v1 row of 35 bytes, the last of the table. NW2 every field and unknown flag bit survives; the self-alias; the numbers of the kinds.
+//   NW3 joining: a goal more, a worse avalanche of the day, a day more with closed trails; the same thing twice is one entry.
+//   NW4 a full list loses the oldest entry that is no star, first ride or season result; MarkRead ends "new" and nothing else.
+//   NW5 one entry without power per area and season: the worst lift, its hours, the number of months.
+//   NW6 a season's result comes at the first look after its last month, also after the dates changed, and once.
+//   NW7 a bulldozed sign leaves its entries at a lift without the season results, and the next sign takes them.
 
 using System;
 using System.Collections.Generic;
@@ -61,13 +62,58 @@ namespace SaveBatch
             check(SkiNewsRules.HoursOff(262144, 0) == 24 && SkiNewsRules.HoursOff(60000, 55000) == 0 && SkiNewsRules.HoursOff(5000, 9000) == 0, "SL-NW3", "hours without power");
 
             rows.Clear();
-            for (int i = 0; i < SkiNewsRules.Max + 4; i++)
-                Put(rows, SkiNewsKind.NoPower, 100 + i, a, 100 + i, 3, lift);
-            check(rows.Count == SkiNewsRules.Max && rows[0].m_Month == 104, "SL-NW4", "the oldest entries do not leave first");
+            Put(rows, SkiNewsKind.FirstRide, 90, default, 0, 0, lift);
+            Put(rows, SkiNewsKind.Star, 91, a, 2, 0);
+            Put(rows, SkiNewsKind.SeasonResult, 92, a, 2031, 0);
+            for (int i = 0; i < SkiNewsRules.Max; i++)
+                Put(rows, SkiNewsKind.Avalanche, 100 + i, a, 100 + i, 3, lift);
+            check(rows.Count == SkiNewsRules.Max && string.Join(" ", rows.Take(4).Select(r => r.m_Month)) == "90 91 92 103" && rows[rows.Count - 1].m_Month == 99 + SkiNewsRules.Max,
+                "SL-NW4", "not the oldest entry that is no star, first ride or season result leaves first: " + Text(rows));
+            var results = new List<SkiNews>();
+            for (int i = 0; i < SkiNewsRules.Max + 2; i++)
+                Put(results, SkiNewsKind.SeasonResult, 100 + i, a, 2000 + i, 0);
+            Put(results, SkiNewsKind.Avalanche, 200, a, 1, 2, lift);
+            check(results.Count == SkiNewsRules.Max && results[0].m_Month == 103 && results[results.Count - 1].Kind == SkiNewsKind.Avalanche, "SL-NW4",
+                "a full list of season results loses the newest entry, not the oldest: " + Text(results));
             SkiNews later = rows[0];
             later.m_Flags = 0x81;
             rows[0] = later;
             check(SkiNewsRules.MarkRead(rows) && New(rows) == 0 && rows[0].m_Flags == 0x80 && !SkiNewsRules.MarkRead(rows), "SL-NW4", "closing the hub does not end new, or it touches other bits");
+
+            rows.Clear();
+            bool p1 = SkiNewsRules.Power(rows, a, 100, 2032, lift, 3), p1Again = SkiNewsRules.Power(rows, a, 100, 2032, trail, 9), calm = SkiNewsRules.Power(rows, a, 101, 2032, lift, 0);
+            SkiNewsRules.MarkRead(rows);
+            bool p2 = SkiNewsRules.Power(rows, a, 102, 2032, trail, 5), p3 = SkiNewsRules.Power(rows, a, 103, 2032, lift, 2);
+            check(p1 && !p1Again && !calm && p2 && p3 && rows.Count == 1 && rows[0].m_Count == 5 && rows[0].m_Subject.Equals(trail) && rows[0].m_Total == 3 && rows[0].m_Key == 2032 &&
+                  rows[0].m_Day == 103 && rows[0].m_Month == 103 && New(rows) == 1, "SL-NW5", "not one entry of 3 months with the worst lift: " + Text(rows));
+            check(SkiNewsRules.Power(rows, b, 103, 2032, lift, 1) && SkiNewsRules.Power(rows, a, 112, 2033, lift, 1) && rows.Count == 3, "SL-NW5", "another area or season joined: " + Text(rows));
+
+            // Season 2032 from July (first month 7), dates November to April, later December to March
+            const int first = 7, nov = 10, apr = 3, dec = 11, mar = 2;
+            int july = SeasonReportRules.FirstKey(2032, first);
+            rows.Clear();
+            bool running = SkiNewsRules.Result(rows, a, july + 9, first, nov, apr, s => s == 2032), over = SkiNewsRules.Result(rows, a, july + 10, first, nov, apr, s => s == 2032);
+            check(!running && over && rows.Count == 1 && rows[0].m_Key == 2032 && rows[0].m_Month == july + 9 && !SkiNewsRules.Result(rows, a, july + 11, first, nov, apr, s => true) && rows.Count == 1,
+                "SL-NW6", "the result does not come once, in the month after the dates: " + Text(rows));
+            rows.Clear();
+            bool shorter = SkiNewsRules.Result(rows, a, july + 9, first, dec, mar, s => s == 2032), longer = SkiNewsRules.Result(rows, a, july + 10, first, nov, apr, s => true);
+            check(shorter && !longer && rows.Count == 1 && rows[0].m_Month == july + 8, "SL-NW6", "the dates changed in the season's last month and its result is missing or there twice: " + Text(rows));
+            check(!SkiNewsRules.Result(rows, b, july + 10, first, nov, apr, s => false) && rows.Count == 1, "SL-NW6", "an area without skiers has a season result");
+
+            rows.Clear();
+            Put(rows, SkiNewsKind.Star, 100, a, 2, 0);
+            Put(rows, SkiNewsKind.SeasonResult, 101, a, 2031, 0);
+            Put(rows, SkiNewsKind.Star, 102, b, 2, 0);
+            Put(rows, SkiNewsKind.FirstRide, 103, default, 0, 0, lift);
+            bool gone = SkiNewsRules.AreaGone(rows, a, lift);
+            check(gone && rows.Count == 3 && rows[0].m_Area.Equals(lift) && rows[1].m_Area.Equals(b) && rows[2].Kind == SkiNewsKind.FirstRide && rows[2].m_Area.Equals(Entity.Null),
+                "SL-NW7", "a bulldozed sign does not leave its star at its lift: " + Text(rows));
+            Entity c = E(9);
+            Put(rows, SkiNewsKind.Star, 104, c, 2, 0);
+            Put(rows, SkiNewsKind.Danger, 104, lift, 2032, 1);
+            check(SkiNewsRules.MoveArea(rows, lift, c) && !SkiNewsRules.MoveArea(rows, lift, c) && rows.Count == 4 && rows.Count(r => r.m_Area.Equals(c)) == 2 && rows.Count(r => r.Kind == SkiNewsKind.Star) == 2,
+                "SL-NW7", "the new sign does not take the entries once: " + Text(rows));
+            check(SkiNewsRules.AreaGone(rows, c, Entity.Null) && rows.Count == 2, "SL-NW7", "without a lift the entries of a bulldozed sign stay: " + Text(rows));
             Program.Info("SL-NW News v1 = 35 B, at most " + SkiNewsRules.Max + " rows");
         }
 

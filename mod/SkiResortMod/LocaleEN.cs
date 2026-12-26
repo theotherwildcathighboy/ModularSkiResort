@@ -3203,6 +3203,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.NEWS_FMT[DangerMost]", "Trails closed on the worst day: {N}" },
                 { "SkiResort.Hub.NEWS_FMT[Power]", "{NAME} had no power for {N} hours" },
                 { "SkiResort.Hub.NEWS_FMT[PowerOne]", "{NAME} had no power for an hour" },
+                { "SkiResort.Hub.NEWS_FMT[PowerMonths]", "Months with power cuts: {N}" },
                 { "SkiResort.Hub.NEWS_FMT[Buildings]", "From {MONTH} {YEAR}, grooming needs a grooming shed and snowmaking a pump house" },
                 { "SkiResort.Hub.NEWS_FMT[Lost]", "Trails lost when a save was loaded: {N}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[Until]", "Put aside until {MONTH} {YEAR}" },
