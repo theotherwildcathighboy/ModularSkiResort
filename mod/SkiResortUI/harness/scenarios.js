@@ -505,7 +505,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 144, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 145, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1697,8 +1697,31 @@
       const LONG = "Kaiserschmarrn-Panoramasesselbahn Hinterwald";
       S["Overview, long texts"] = Object.assign({}, one, { problems: one.problems.map((p) => (p.name ? Object.assign({}, p, { name: LONG }) : p)), lifts: one.lifts.map((l) => Object.assign({}, l, { name: LONG })), operations: ops,
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
+      // The painted mountain: the hours, a storm with a lift on hold, the box before its picture, no picture
+      const snowing = Object.assign({}, one.resortLive[0], calm, { snowReport: Object.assign({}, one.resortLive[0].snowReport, { summitSnowNow: 3 }) });
+      S["Overview, mountain at sunset"] = day({ lightingState: 3 });
+      S["Overview, mountain at dusk"] = day({ lightingState: 4 });
+      S["Overview, mountain at night"] = day({ lightingState: 5, stillLifts: [0, 1, 2, 3, 4, 5, 6] });
+      S["Overview, mountain in a storm"] = day({ resortLive: [snowing], stillLifts: [1] });
+      S["Overview, mountain being painted"] = day({ mountain: { state: 0, sign: SIGN, url: "", lifts: [], lodges: [] } });
+      S["Overview, no mountain picture"] = day({ mountain: { state: 2, sign: SIGN, url: "", lifts: [], lodges: [] } });
       for (const n of Object.keys(S)) if (/^Overview, /.test(n)) S[n] = Object.assign({}, S[n], {   // no tool runs there
         build: S[n].build.map((b) => Object.assign({}, b, { active: false })), glade: Object.assign({}, S[n].glade, { active: false }) });
     }
+  }
+
+  // `mountain` and `mountainMoves` of every scenario that has none of its own: the picture of a real resort (mountain-corwen.js), its ropes in turn
+  // for the shown area's complete lifts. `stillLifts`: the numbers of the lifts that stand although their status says they run.
+  const paint = window.SkiMountain && window.SkiMountain.corwen;
+  const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+  for (const [name, v] of Object.entries(window.SkiScenarios)) {
+    if (v.mountain) { window.SkiScenarios[name] = Object.assign({ mountainMoves: [] }, v); continue; }
+    const sign = v.selectedResort && v.selectedResort.index ? v.selectedResort : (v.resorts.find((r) => r.kind === 0) || { sign: NULL }).sign;
+    const own = v.lifts.filter((l) => same(l.sign, sign) && l.hasBase && l.hasTop).slice(0, paint ? paint.lifts.length : 0);
+    const some = !!paint && (own.length > 0 || v.runs.some((r) => same(r.sign, sign)));
+    window.SkiScenarios[name] = Object.assign({}, v, {
+      mountain: { state: some ? 1 : 2, sign, url: some ? paint.url : "", lifts: own.map((l, i) => ({ entity: l.entity, top: l.top, pts: paint.lifts[i].pts })), lodges: some ? paint.lodges : [] },
+      mountainMoves: own.map((l, i) => l.status === 0 && !(v.stillLifts || []).includes(i)),
+    });
   }
 })();

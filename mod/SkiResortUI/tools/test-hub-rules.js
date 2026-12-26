@@ -44,7 +44,7 @@ function load(srcDir, ts) {
       }
       throw new Error(`test-hub-rules: unexpected import "${spec}" from ${file} (hubRules.ts must stay pure)`);
     };
-    vm.runInNewContext(out, { require: req, module: mod, exports: mod.exports, __BUILD_STAMP__: "test", console, Map, Set, Math, Number }, { filename: abs });
+    vm.runInNewContext(out, { require: req, module: mod, exports: mod.exports, __BUILD_STAMP__: "test", console, Map, Set, Math, Number, Date: CLOCK, window: CLOCK }, { filename: abs });
     return mod.exports;
   };
   const rules = compile(path.join(srcDir, "hub", "hubRules.ts"));
@@ -55,12 +55,16 @@ function load(srcDir, ts) {
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
     map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
-    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")) };
+    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
+    mt: compile(path.join(srcDir, "hub", "mountainRules.ts")), mm: compile(path.join(srcDir, "hub", "mountainMotion.ts")) };
 }
+
+/** The time and the timers the modules see (T-mountain.11 turns it by hand). */
+const CLOCK = { at: 1000, tick: null, ended: 0, now: () => CLOCK.at, setInterval: (fn) => { CLOCK.tick = fn; return 7; }, clearInterval: () => { CLOCK.ended++; } };
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, seen: SR, side: SV } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -3903,9 +3907,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several drawn trails: 144)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 144, true]);
+      [true, 145, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4899,11 +4903,68 @@ function run(srcDir) {
     const moves = [...css.matchAll(/^\s*(transition|animation)[a-z-]*:.*$/gm)];
     eq("T-motion.1 every transition and animation of the hub stands under .motion", [from > 0, moves.length > 0, moves.filter((m) => m.index < from || m.index > to).map((m) => m[0].trim())], [true, true, []]);
     eq("T-motion.2 no motion takes longer than 0.7 s, none runs endlessly", moves.filter((m) => /infinite/.test(m[0]) || [...m[0].matchAll(/([\d.]+)(m?s)\b/g)].some((x) => Number(x[1]) * (x[2] === "ms" ? 0.001 : 1) > 0.7)).map((m) => m[0].trim()), []);
+    eq("T-motion.4 only the mountain's chairs move longer, and only one file sets a transition itself", fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && /style\.transition|transition:\s*[`"']|WebkitTransition/.test(fs.readFileSync(path.join(srcDir, "hub", f), "utf8"))), ["mountainMotion.ts"]);
     const sounds = fs.readFileSync(path.join(srcDir, "hub", "sounds.ts"), "utf8");
     const game = fs.readFileSync(path.join(__dirname, "..", "types", "ui.d.ts"), "utf8");
     const used = [...sounds.matchAll(/(?:: |\[)"([a-z-]+)"/g)].map((m) => m[1]);
     eq("T-motion.3 every sound is one of the game's, and only sounds.ts plays one", [used.length, used.filter((n) => !game.includes(` = "${n}"`)),
       fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && f !== "sounds.ts" && /playSound/.test(fs.readFileSync(path.join(srcDir, "hub", f), "utf8")))], [5, [], []]);
+  }
+
+  // T-mountain: the painted mountain of the Overview (mountainRules.ts, mountainMotion.ts)
+  {
+    const pts = [1000, 8000, 1, 2000, 7000, 1, 3000, 6000, 1, 5000, 4000, 0, 7000, 2000, 1, 9000, 1000, 1], r = MT.ropeOf(pts), len = MT.ropeLength(r);
+    eq("T-mountain.1 a rope keeps its ends and its bends, not each tower; one point is no rope", [r.x.length < 6, r.x[0], r.y[0], r.x[r.x.length - 1], MT.ropeOf([1, 2, 1])], [true, 44, 192, 396, null]);
+    const up = MT.chairAt(r, 0.02), down = MT.chairAt(r, 1.98), hid = MT.chairAt(r, 0.45);
+    eq("T-mountain.2 a chair goes up on one side and down on the other, a way repeats after two turns, behind a ridge it is not seen",
+      [Math.round(Math.hypot(up.x - down.x, up.y - down.y) * 10) / 10, JSON.stringify(MT.chairAt(r, 2.3)) === JSON.stringify(MT.chairAt(r, 0.3)), up.seen, hid.seen], [3.4, true, true, false]);
+    const sum = (c) => c.reduce((a, b) => a + b, 0), many = MT.chairCounts(Array.from({ length: 30 }, (_, i) => 50 + i * 10), Array(30).fill(false));
+    const few = MT.chairCounts([200, 40, 300], [false, false, true]), ten = MT.chairCounts(Array(10).fill(260), Array(10).fill(false));
+    eq("T-mountain.3 at most 40 chairs; two on a tram, more on a longer lift, an even number; with too many lifts the shortest ones have none",
+      [MT.CHAIRS_MAX, sum(many) <= 40, many[0], many[29] >= 2, few[2], few[0] > few[1], few[1] >= 2, [...many, ...few, ...ten].every((n) => n % 2 === 0), sum(ten) <= 40], [40, true, 0, true, 2, true, true, true, true]);
+    eq("T-mountain.4 a chair goes at an eighth of the real ride's time, at least 4 s; a lift without numbers still moves",
+      [MT.wayS({ rideTimeS: 400 }), MT.wayS({ rideTimeS: 8 }), MT.wayS({ rideTimeS: 0, lengthM: 1000, speedMps: 2.5 }), MT.wayS(null)], [50, 4, 50, 30]);
+    const box = [1, 1.24, 1.25, 1.5].map((s) => [s, MT.mountainBox(s)]);
+    eq("T-mountain.5 the picture covers its box at every text size, as wide as the panel; from 1.25 on it is the low strip",
+      box.map(([s, b]) => [b.up >= 0 && MT.MOUNTAIN_H * b.zoom - b.up >= b.h, Math.abs(MT.MOUNTAIN_W * b.zoom - MT.mountainWidth(s)) < 1e-6, b.h === MT.STRIP_H]), [[true, true, false], [true, true, false], [true, true, true], [true, true, true]]);
+    const L = [0, 1, 2, 3, 4, 5].map((s) => MT.mountainLight(s));
+    eq("T-mountain.6 the day is clear, the low sun is warm, only the night and the hours beside it are dark and have lamps; an unknown hour is a day",
+      [L.map((l) => l.warm > 0), L.map((l) => l.night > 0), L.map((l) => l.lamps), L[5].night > L[4].night, MT.mountainLight(9)],
+      [[true, true, false, true, true, false], [true, false, false, false, true, true], [true, false, false, false, true, true], true, { warm: 0, night: 0, lamps: false }]);
+    const st = BIND.LIFT_STATUS, why = BIND.LIFT_CLOSED_WHY, f = (status, w) => MT.liftFaulty({ status }, w);
+    eq("T-mountain.7 the red lamp: no power, a gap, chairs that stop, debris; not a storm and not a lift without a trail",
+      [f(st.NoPower), f(st.SectionMissing), f(st.ChairsStopped), f(st.Running, { closed: true, closedWhy: why.Debris }), f(st.Running, { closed: true, closedWhy: why.Storm }), f(st.Running), MT.liftFaulty(null)],
+      [true, true, true, true, false, false, false]);
+    eq("T-mountain.8 the picture shows only with snow at the top and something built", [MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 1, 0), MT.mountainOn({ snowReport: { summitDepthCm: 0 } }, 1, 1), MT.mountainOn({ snowReport: { summitDepthCm: 5 } }, 0, 0), MT.mountainOn(null, 1, 1)], [true, false, false, false]);
+    eq("T-mountain.9 a lamp at each station that is seen and at each lodge", MT.lampsOf({ lifts: [{ pts: [5000, 5000, 1, 6000, 4000, 1, 7000, 3000, 0] }], lodges: [1000, 5000] }), [{ x: 220, y: 120 }, { x: 44, y: 120 }]);
+    const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "PanoramaSystem.Mountain.cs"), "utf8"), size = /MountainW = (\d+), MountainH = (\d+)/.exec(cs) || [0, 0, 0];
+    eq("T-mountain.10 C# paints the picture at twice the size of the box", [Number(size[1]), Number(size[2])], [2 * MT.MOUNTAIN_W, 2 * MT.MOUNTAIN_H]);
+
+    const mtCss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\r\n/g, "\n"), tsx = fs.readFileSync(path.join(srcDir, "hub", "Mountain.tsx"), "utf8");
+    eq("T-mountain.14 the words lie over the picture and its dark edge", [/\n\.mtOver \{\n  position: relative;/.test(mtCss), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver")], [true, true]);
+    // The chairs in motion
+    {
+      const line = MT.ropeOf([0, 10000, 1, 10000, 10000, 1]), els = [0, 1].map(() => ({ style: {} })), xOf = (e) => Number(/translate3d\(([-\d.]+)rem/.exec(e.style.transform)[1]), clocks = new Map();
+      const lift = [{ rope: line, wayS: 44, tram: false, chairs: els.map((el, i) => ({ el, turn: i })) }], step = () => { CLOCK.at += 1000; CLOCK.tick(); };
+      clocks.set("1:1", { turned: 0.1, runs: false });
+      const m = MM.moveChairs(lift, clocks, ["1:1"]), x0 = xOf(els[0]), still = els[0].style.transition;
+      step();
+      const x1 = xOf(els[0]);
+      m.run([true]);
+      const x2 = xOf(els[0]);
+      step(); step();
+      const x3 = xOf(els[0]), other = xOf(els[1]);
+      m.run([false]);
+      const x4 = xOf(els[0]), held = els[0].style.transition;
+      step(); step();
+      eq("T-mountain.11 the chairs of a lift that stands do not move; one that runs glides 10 rem a second here, the other side comes down",
+        [x0, still, x1, Math.round(x2 - x1), Math.round(x3 - x2), other < 396, xOf(els[0]) === x4], [44, "none", 44, 10, 20, true, true]);
+      eq("T-mountain.12 a stop holds the chair where it is seen, behind the place it was on the way to", [held, x4 < x3, x3 - x4 < 20], ["none", true, true]);
+      m.stop();
+      const again = [{ style: {} }, { style: {} }];
+      MM.moveChairs([Object.assign({}, lift[0], { chairs: again.map((el, i) => ({ el, turn: i })) })], clocks, ["1:1"]).stop();
+      eq("T-mountain.13 a page that opens again finds the chairs where it left them, and no timer stays", [xOf(again[0]), CLOCK.ended], [x4, 2]);
+    }
   }
 
   const hr = require("./test-history-rules").run(srcDir);

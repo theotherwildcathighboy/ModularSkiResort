@@ -233,7 +233,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     body = (
       <>
         <ErrorBoundary where="panel.status" fallback={failed}>
-          <StatusBlock statusRef={statusRef} problemsRef={problemsRef} />
+          <StatusBlock statusRef={statusRef} problemsRef={problemsRef} card={card} />
         </ErrorBoundary>
         <ErrorBoundary where="panel.tiles" fallback={failed}>
           <ViewTiles tilesRef={tilesRef} />

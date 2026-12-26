@@ -1200,4 +1200,4 @@ burstsystem TrailRibbonSystem
 burstsystem TrailSignSystem
 burstsystem TrainBoneSystem
 burstsystem TramShuttleSystem
-extern Systems/TrailMapLiveImage.cs b9af378833
+extern Systems/TrailMapLiveImage.cs 3cf872c59a
