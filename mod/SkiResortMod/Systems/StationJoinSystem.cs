@@ -140,6 +140,10 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A station that stands here joins a loose line end (MidStationSnapSystem lets it).</summary>
+        internal bool HasEndInReach(StationDef def, float3 position, quaternion rotation) => m_PrefabCatalog.MarkerEntity != Entity.Null &&
+            TryFindEnd(def, StationAlign.Axis(rotation), StationAlign.StubTip(position, rotation, def.StubTipLocalZ, def.StubTipLocalX).xz, out _);
+
         /// <summary>The nearest loose end of a built line of the station's own lift type in reach of its stub's tip, with the line ahead of it.</summary>
         private bool TryFindEnd(StationDef def, float2 axis, float2 tip, out LooseEnd end)
         {

@@ -77,6 +77,7 @@ namespace SkiResortMod.Systems
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_ValidationComponents = World.GetOrCreateSystemManaged<ValidationSystem.Components>();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_MidSnap = World.GetOrCreateSystemManaged<MidStationSnapSystem>();
             m_TempObjectQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Temp>(),
                 ComponentType.ReadOnly<Transform>(),
@@ -102,6 +103,8 @@ namespace SkiResortMod.Systems
             m_Episode.Reset();
             RefusingNow = false;
             m_BankEpisode.Reset();
+            m_MidEpisode.Reset();
+            RefusingMidNow = false;
             RefusingBankNow = m_Judged = false;
             if (m_Armed)
                 Mod.Log.Info(SkiLog.ArmedLine("StationFacing", "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
@@ -127,6 +130,7 @@ namespace SkiResortMod.Systems
             {
                 Settle(0, null);
                 SettleBank(null);
+                SettleMid(null);
                 m_Judged = false;
                 m_BareHill?.Forget();
                 return;
@@ -140,7 +144,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                RefusingNow = RefusingBankNow = false;
+                RefusingNow = RefusingBankNow = RefusingMidNow = false;
                 m_Error.Fail(nameof(StationFacingRefusalSystem), " — the reversed-station refusal is off until the next game load (a " +
                                                                  "station can snap onto a line end facing away again). Please report this " +
                                                                  "stack", e);
@@ -152,7 +156,7 @@ namespace SkiResortMod.Systems
             if (!m_PrefabCatalog.IsResolved)
                 return;
             m_Refused.Clear();
-            string firstWhat = null, bank = null;
+            string firstWhat = null, bank = null, mid = null;
             using (NativeArray<Entity> objects = m_TempObjectQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<PrefabRef> prefabs = m_TempObjectQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
@@ -181,6 +185,11 @@ namespace SkiResortMod.Systems
                             m_Refused.Add(s);
                             bank = $"{def.Prefab} at ({t.m_Position.x:F1}, {t.m_Position.y:F1}, {t.m_Position.z:F1})";
                         }
+                        else if (m_MidSnap.RefusesHere(def, t.m_Position))
+                        {
+                            m_Refused.Add(s);
+                            mid = $"{def.Prefab} at ({t.m_Position.x:F1}, {t.m_Position.y:F1}, {t.m_Position.z:F1})";
+                        }
                         continue;
                     }
                     for (int k = 0; k < m_SnappedEnds.Count; k++)
@@ -203,6 +212,20 @@ namespace SkiResortMod.Systems
             TempRefusal.MarkErrors(m_ValidationComponents, m_Refused);
             Settle(firstWhat == null ? 0 : m_Refused.Count, firstWhat);
             SettleBank(bank);
+            SettleMid(mid);
+        }
+
+        private MidStationSnapSystem m_MidSnap;
+        private PowerJoinEpisode m_MidEpisode;
+
+        /// <summary>The last evaluation refused the upper base of a mid station: no gondola can leave the bank of its cut.</summary>
+        internal bool RefusingMidNow { get; private set; }
+
+        private void SettleMid(string what)
+        {
+            RefusingMidNow = what != null;
+            if (TempRefusal.Step(ref m_MidEpisode, RefusingMidNow, "MidStation"))
+                Mod.Log.Info($"MidStation: REFUSED — {what}; shown red, cannot be placed (no gondola can leave the bank of its cut)");
         }
 
         /// <summary>The station's yaw in degrees as the Temp dump prints it (local -Z = the stub axis).</summary>

@@ -39,6 +39,8 @@ namespace SkiTestBridge
                 case "signs": return SignsCommand(args);   // hand-placed trail signs: state (TestBridgeSystem.Signs.cs)
                 case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
                 case "shed": return ShedCommand(args);   // snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
+                case "midseam": return MidSeamCommand(args);   // the seam test of a mid station (TestBridgeSystem.MidSeam.cs)
+                case "midstation": return MidStationCommand(args);   // two gondolas front to front (TestBridgeSystem.MidStation.cs)
                 case "lvstub": return LvStubCommand(args);   // the FG LV service and the old-save stub move (TestBridgeSystem.LvStub.cs)
                 case "windows": return WindowsCommand(args);   // _Win lit share (presence read / forced set, texture census; TestBridgeSystem.Windows.cs)
                 case "looks": return LooksCommand(args);   // look A/Bs: lodge mesh, tram-station lights (TestBridgeSystem.Looks.cs)

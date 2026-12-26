@@ -170,6 +170,7 @@ export const HUB_LOC = {
   problemTipLiftNoPowerRoad: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Road]", "Its road has no power."],
   problemTipLiftNoPowerWire: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Wire]", "Its wire brings too little."],
   problemTipLiftNoPowerNone: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.None]", "It needs a road or a wire."],
+  problemTipLiftNoPowerLower: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.LowerLift]", "The lower lift feeds it."],
   problemTipLiftSectionMissing: ["SkiResort.Hub.PROBLEM_TIP[LiftSectionMissing]", "A section was removed or is being redrawn. Until the line is complete, the lift adds no points and pays a quarter of its upkeep."],
   problemTipLiftUnfinished: ["SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet."],
   problemTipStations: ["SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet."],
@@ -559,7 +560,8 @@ export const HUB_LOC = {
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftTramStorm: ["SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms."],
   liftTBarStorm: ["SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms."],
-  liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station."],
+  liftMidStation: ["SkiResort.Hub.LIFT_MID_STATION", "Mid station"],
+  liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift belongs to its base station's ski area."],
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
@@ -568,6 +570,10 @@ export const HUB_LOC = {
   liftCloseTipDay: ["SkiResort.Hub.LIFT_CLOSE_TIP[Day]", "A lift closed for a full day also costs less at night, and adds no attraction."],
   liftCostWhileRunning: ["SkiResort.Hub.LIFT_COST_WHILE[Running]", "Upkeep, running"],
   liftCostWhileClosed: ["SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed and empty"],
+  /* the lower lift of a mid station (LiftRow.summer) */
+  liftSummer: ["SkiResort.Hub.LIFT_SUMMER", "Open in summer"],
+  liftSummerTip: ["SkiResort.Hub.LIFT_SUMMER[Tip]", "Both lifts carry sightseers, if a lodge is near a base station."],
+  liftSummerCost: ["SkiResort.Hub.LIFT_SUMMER[Cost]", "Upkeep in summer, both"],
   // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // The picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
@@ -1338,7 +1344,7 @@ export const HUB_LOC = {
   statusLineSnow: ["SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow"],
   todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens in the morning."],
   todayWinterPump: ["SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air."],
-  todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
+  todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only sightseeing lifts are open. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
   /* the sunset rule (ResortLive.unlitCloseMin) */
   todayUnlitClose: ["SkiResort.Hub.TODAY[UnlitClose]", "Unlit trails close"],
@@ -1367,8 +1373,8 @@ export const HUB_LOC = {
   statusLimited: ["SkiResort.Hub.STATUS_WORD[Limited]", "Limited"],
   todayRunsUntil: ["SkiResort.Hub.TODAY[RunsUntil]", "Lifts open until"],
   convertMapRated: ["SkiResort.Hub.CONVERT_CARD[MapRated]", "On the map: each old run shows as the trails it becomes, in its rating color. Violet: a bowl. Red: cannot convert."],
-  guestsGroupTramRides: ["SkiResort.Hub.GUESTS_GROUP[TramRides]", "Tram rides today"],
-  tramRidesTip: ["SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's trams today. In summer the riders are sightseers: they ride up and back and do not ski."],
+  guestsGroupTramRides: ["SkiResort.Hub.GUESTS_GROUP[TramRides]", "Lift rides today"],
+  tramRidesTip: ["SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's lifts today. In summer the riders are sightseers: they ride up and back and do not ski."],
   todayEventSweepStartOne: ["SkiResort.Hub.TODAY_EVENT[SweepStartOne]", "Evening sweep under way: the open trail"],
   todayMoreEventOne: ["SkiResort.Hub.TODAY[MoreEventOne]", "1 more event today"],
   todayEventPowder: ["SkiResort.Hub.TODAY_EVENT[Powder]", "Powder day"],
@@ -1723,7 +1729,7 @@ export const HUB_FMT = {
   /* {MIN} = TICKET_AUTO_MIN */
   moneyPriceTipAuto: ["SkiResort.Hub.MONEY_PRICE_TIP[Auto]", "The automatic price is the attraction with everything open, at least {MIN}."],
   /* summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare) */
-  moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "{NAME} {PRICE} · tram rides {FARE}"],
+  moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "{NAME} {PRICE} · lift rides {FARE}"],
   /* summer without a tram: nothing sells rides */
   moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "{NAME} {PRICE} · off-season"],
   /* the open season with no open trail and no tram running */
@@ -2030,10 +2036,10 @@ export const HUB_FMT = {
   todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],
   todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}."],
   /* the summer note while a tram runs (a Shuttle lift runs with no open trail: sightseeing) */
-  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}."],
+  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only sightseeing lifts are open in summer. The ski season can open in {MONTH}."],
   /* the off-season note one or two months before the open season (hubRules.todayAutumn), and with a tram running */
   todayAutumn: ["SkiResort.Hub.TODAY_FMT[Autumn]", "The ski season can open in {MONTH}."],
-  todayAutumnTram: ["SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only trams are open, for sightseeing. The ski season can open in {MONTH}."],
+  todayAutumnTram: ["SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only sightseeing lifts are open. The ski season can open in {MONTH}."],
   todayEventNoPower: ["SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power"],
   todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} open again"],
   todayEventTrailThin: ["SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow"],

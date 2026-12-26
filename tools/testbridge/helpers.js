@@ -65,6 +65,7 @@ window.__TRIG_TABLE = {
   "skiResort.setDrawRun": ["string","int"],
   "skiResort.setHubOpen": ["bool"],
   "skiResort.setLiftClosed": ["Entity","bool"],
+  "skiResort.setLiftSummer": ["Entity","bool"],
   "skiResort.setPassPrice": ["int"],
   "skiResort.setPisteMap": ["bool"],
   "skiResort.setRunGroomed": ["Entity","bool"],

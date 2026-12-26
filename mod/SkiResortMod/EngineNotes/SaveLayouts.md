@@ -19,7 +19,7 @@ Example (1.0.4, T284): the per-area prices did not grow SkiSeasonPass (still 10 
 - `SkiSeasonPassArea` (row PassArea, 6 bytes, on the household).
 A save without them resolves to the 1.0.3 behavior (SL-P3). A 1.0.4 save loaded in 1.0.3 skips both types as unknown.
 
-A small setting is one number of a ski area or of the city. It needs no type and no row. Add a key to `SkiSetting`. The system that owns
+A small setting is one number of a ski area, a lift or the city. It needs no type and no row. Add a key to `SkiSetting`. The system that owns
 it reads and writes it with `EntityManager.TryGetSetting`, `SetSetting` and `DropSetting`. Values that belong together take one key each.
 
 Any other new persisted concept is a new type with a new row. Never edit a shipped entry. Never reorder the fields of a row. Never delete the

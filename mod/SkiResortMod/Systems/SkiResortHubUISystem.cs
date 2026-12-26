@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 151;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 152;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -529,7 +529,7 @@ namespace SkiResortMod.Systems
             SetPassPrice,                    // the Money view's season pass slider (Int = the price in money)
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4)
-            RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
+            RidersOpen, SelectRider, FollowSkier, SetLiftClosed, SetLiftSummer,   // the lift riders (SkiResortHubUISystem.Riders.cs)
             OpenTrail, OpenLift,             // the skier card's name buttons (SkiResortHubUISystem.SkierCard.cs; Entity2 = the lift's top)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
@@ -970,6 +970,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "openTrail", OnOpenTrail));
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "openLift", OnOpenLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftSummer", OnSetLiftSummer));
             // The trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailGuns", OnSetTrailGuns));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailLights", OnSetTrailLights));
@@ -1445,6 +1446,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.OpenLift:        // its second argument may be Null
                 case RequestKind.SelectRider:     // a rider gone since the push is refused here
                 case RequestKind.SetLiftClosed:
+                case RequestKind.SetLiftSummer:
                 case RequestKind.FollowSkier:     // the picked lift's base station
                 case RequestKind.SetTrailFeature: // a trail gone since the push is refused here
                 case RequestKind.SetTrailSigns:
@@ -1665,6 +1667,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.SelectRider:
                 case RequestKind.FollowSkier:
                 case RequestKind.SetLiftClosed:
+                case RequestKind.SetLiftSummer:
                     ApplyRiders(r);
                     break;
                 case RequestKind.OpenTrail:
@@ -4643,6 +4646,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.CostClosed);
                 writer.PropertyName("billedClosed");
                 writer.Write(r.BilledClosed);
+                writer.PropertyName("below");   // the lower lift of a mid station (its row's entity), Null = none
+                writer.Write(r.Below);
+                writer.PropertyName("sights");   // a gondola that runs for sightseers off-season
+                writer.Write(r.Sights);
+                writer.PropertyName("summer");   // the lower lift of a mid station: 1 = open in summer, 0 = closed, -1 = any other lift
+                writer.Write(r.Summer);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

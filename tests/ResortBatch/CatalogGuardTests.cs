@@ -411,7 +411,7 @@ namespace ResortBatch
                       problemKey + " = \"" + problem + "\" says \"full\": false while its ski area counts no run (NoOpenRun 25 %)");
             }
             // Its second line, one per cause (LiftPowerCause): the road, the wire, or both as the way out
-            foreach (string[] cause in new[] { new[] { "Road", "road" }, new[] { "Wire", "wire" }, new[] { "None", "road or a wire" } })
+            foreach (string[] cause in new[] { new[] { "Road", "road" }, new[] { "Wire", "wire" }, new[] { "None", "road or a wire" }, new[] { "LowerLift", "lower lift" } })
             {
                 string causeKey = "SkiResort.Hub.PROBLEM_TIP[LiftNoPower." + cause[0] + "]";
                 if (Check(loc.TryGetValue(causeKey, out string line), w, causeKey + " not found as a single-line entry"))

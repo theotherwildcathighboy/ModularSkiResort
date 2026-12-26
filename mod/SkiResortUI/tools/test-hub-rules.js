@@ -397,6 +397,27 @@ function run(srcDir) {
   eq("T8.8 line2 partner placed", [R.liftLine2(lift(4, 4, { hasTop: false }), true), R.liftLine2(lift(4, 4, { hasBase: false }), true),
     R.liftLine2(lift(4, 4, { hasBase: false, hasTop: false }), true), R.liftLine2(lift(4, 3, { hasTop: false }), true)],
     ["stationsPair", "stationsPair", "unfinished", "unfinished"]);
+  {
+    // A gondola with a mid station: its lifts stand together, the lowest first, and every other lift keeps its place
+    const E = (n) => ({ index: n, version: 1 }), at = (n, below, x = {}) => lift(0, 0, Object.assign({ entity: E(n), top: E(n + 100), below: E(below) }, x));
+    const ids = (rows) => R.liftGroups(rows).map((g) => g.map((r) => r.entity.index));
+    eq("T-mid.1 liftGroups", [ids([at(1, 0), at(2, 0)]), ids([at(1, 3), at(2, 0), at(3, 0)]), ids([at(1, 2), at(2, 3), at(3, 0), at(4, 0)]), ids([])],
+      [[[1], [2]], [[2], [3, 1]], [[3, 2, 1], [4]], []]);
+    eq("T-mid.2 liftGroups: a lower lift of another area, a row without a base, a ring and two uppers on one top lose no row",
+      [ids([at(1, 9), at(2, 0)]), ids([at(1, 2, { hasBase: false }), at(2, 0)]), ids([at(1, 2), at(2, 1)]), ids([at(1, 0), at(2, 1), at(3, 1)])],
+      [[[1], [2]], [[1], [2]], [[1, 2]], [[1, 2], [3]]]);
+    const summer = { type: "gondola", sights: true, capacityPerHour: 2400 }, plain = { type: "gondola", sights: false, capacityPerHour: 2400 };
+    eq("T-mid.3 a gondola with a mid station runs for sightseers in summer, like a tram; another gondola does not",
+      [R.runsInSummer(summer), R.runsInSummer(plain), R.runsInSummer(null), R.liftRidersSightseeing(true, summer), R.liftRidersSightseeing(false, summer),
+        R.capacityInRiders([summer], true), R.capacityInRiders([summer, plain], true)],
+      [true, false, false, true, false, true, false]);
+    const money = { costRunning: 5000, costClosed: 500 }, low = (x) => at(2, 0, Object.assign({ summer: 1 }, money, x)), up = (x) => at(1, 2, Object.assign({ summer: -1 }, money, x));
+    const pair = (a, b) => R.summerPairCost(a, [b, a]);
+    eq("T-mid.4 the summer cost of both lifts: running or standing; none for an unfinished one, the upper lift, or a lift without a mid station",
+      [pair(low({ sights: true }), up({ sights: true })), pair(low({ summer: 0 }), up()).now, pair(low({ sights: false }), up({ sights: true })).now, pair(low(), up({ costRunning: -1 })),
+        R.summerPairCost(up(), [up(), low()]), R.summerPairCost(low({ summer: -1 }), [low()])],
+      [{ now: 10000, running: 10000, closed: 1000 }, 1000, 5500, null, null, null]);
+  }
   const lone = (rows) => R.loneStations(rows);
   eq("T8.9 loneStations", [lone([lift(4, 4, { hasTop: false }), lift(4, 4, { hasBase: false })]), lone([lift(4, 4, { hasTop: false }), lift(0, 0)]),
     lone([lift(4, 3, { hasBase: false })]), lone(null)],
@@ -1491,16 +1512,18 @@ function run(srcDir) {
     // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
     // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
+    // lifts 2960 -> 3060: the switch that opens the two lifts of a mid station in summer, what it does and what both cost a month (three texts).
     // build 4065 -> 4215, tools 14960 -> 15065: a trail is built when the button comes up (the check and its tip) and a click picks one (its bar, and
     // one prompt per act beside the cursor, one shows); the five words of the old Mode row left. trails 11050 -> 11290: a built trail's Ground row
     // with what a road costs, and its Undo (232 over).
+    // page 4810 -> 4830: why the upper lift of a mid station has no power (one of the reasons, one shows).
     // page 4060 -> 4810, season 2080 -> 2220: the resort stars (nine things a star can need, at most three show) and the season card.
     // page 3060 -> 3810: the avalanche morning (MorningRow): its line, the three choices with their times, and one short tooltip each. One line of six shows.
     // 3810 -> 4060: the quiet morning (its title, its line in two forms, its second choice and two tooltips) and the number of trails to blast.
     // overview 19384 -> 19434: the line of the Today page for a blast (two forms, one shows).
     // overview 20200 -> 19384, card 816: the building card stands beside the game's panel, not in the Overview. The two budgets together are the
     // overview's old one.
-    const HUB_TEXT_BUDGET = { page: 4810, overview: 19434, card: 816, trails: 11290, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15065 };
+    const HUB_TEXT_BUDGET = { page: 4830, overview: 19434, card: 816, trails: 11290, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15065 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
@@ -3935,9 +3958,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 151, true]);
+      [true, 152, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4703,7 +4726,7 @@ function run(srcDir) {
     eq("T-r160.1 liftStillOnWay / liftRidersSightseeing: walkers to a closed lift (any close) read still on the way; a tram in summer only is sightseeing",
       [R.liftStillOnWay({ service: BIND.LIFT_SERVICE.Closed, closed: false, closedWhy: 0, way: 41 }), R.liftStillOnWay({ service: 0, closed: true, closedWhy: 0, way: 3 }),
         R.liftStillOnWay({ service: 0, closed: false, closedWhy: 0, way: 41 }), R.liftStillOnWay({ service: BIND.LIFT_SERVICE.Closed, closed: true, closedWhy: 0, way: 0 }),
-        R.liftStillOnWay(null), R.liftRidersSightseeing(true, "tram"), R.liftRidersSightseeing(false, "tram"), R.liftRidersSightseeing(true, "gondola"),
+        R.liftStillOnWay(null), R.liftRidersSightseeing(true, { type: "tram" }), R.liftRidersSightseeing(false, { type: "tram" }), R.liftRidersSightseeing(true, { type: "gondola" }),
         R.liftRidersSightseeing(true, null)],
       [true, true, false, false, false, true, false, false, false]);
     eq("T-r146.7 monthShortCut: the vanilla English 'June', 'July', 'Sept' read three letters; 'Aug' and names in other languages stay",

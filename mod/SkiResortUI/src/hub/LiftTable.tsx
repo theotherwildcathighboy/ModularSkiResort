@@ -13,7 +13,7 @@ import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
 import type { LiftRow, ProblemRow, ResortRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { LIFT_WHY_WORDS, areaCapacityShown, capacityInRiders, liftClock, liftClosedLine, liftCostFullClosed, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, liftWhyIndex, sameFields } from "./hubRules";
+import { LIFT_WHY_WORDS, areaCapacityShown, capacityInRiders, liftClock, liftClosedLine, liftCostFullClosed, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, liftWhyIndex, runsInSummer, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
@@ -143,7 +143,7 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
         {
           label: t(HUB_LOC.liftCapacity),
           value: row.capacityPerHour >= 0
-            ? (summer && row.type === "tram" ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} />) : "–",   // riders in summer, as the row says
+            ? (summer && runsInSummer(row) ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} />) : "–",   // riders in summer, as the row says
         },
         <LocText key="ct" entry={HUB_FMT.liftCapacityTip} args={{ SEATS, SPEED }} />,
         { label: t(HUB_LOC.liftRuns), value: <Num value={row.runsServed} unit={Unit.Integer} /> },

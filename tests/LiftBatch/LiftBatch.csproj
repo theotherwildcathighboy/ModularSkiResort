@@ -219,6 +219,10 @@
     <!-- lift alignment (G1 / G2): the rope-point drop and the train pitch math -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftAlignMath.cs" Link="LiftAlignMath.cs" />
     <Compile Include="AlignTests.cs" />
+    <!-- Two gondolas front to front: the mate's place, the pair, the snap, the ground (MS-1 to MS-6). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MidSeamRules.cs" Link="MidSeamRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MidStationRules.cs" Link="MidStationRules.cs" />
+    <Compile Include="MidStationTests.cs" />
     <!-- T256: turning bullwheels (BullwheelMath) and station nose trains (LiftAlignMath.StationNosePose) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\BullwheelMath.cs" Link="BullwheelMath.cs" />
     <Compile Include="WheelTests.cs" />

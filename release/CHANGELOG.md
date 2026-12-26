@@ -41,6 +41,17 @@ Notes...
 - No road, track, path or water may cross its line. A bridge at least 7 m above the ground is fine.
 - A T-bar can pass under another lift, but not over one.
 
+**Gondola with a mid station:**
+- Two gondolas now join at a mid station. Place the base station of the second gondola near the front of the first one's top station: it snaps into place, front to front and on one level. It also works the other way around.
+- Guests change gondolas there, trails can start there, and you can close each gondola alone.
+- The upper gondola gets its power from the lower one. It needs no power line of its own.
+- The hub shows the two gondolas together.
+- Guests who ride down change to the lower gondola at the mid station. Skiers whose day ends there ride down to their lodge.
+- With a mid station, both gondolas can run in summer too. They take sightseers from a lodge near the lower base station to the summit and back, and their upkeep is then full.
+- The lower gondola's card has a new switch, "Open in summer". It is on for a new mid station and off for gondolas that already stood front to front.
+- When the hill behind the mid station is too steep for a gondola, the preview is red and says so.
+- Two gondolas that already stand front to front in your city count as well.
+
 **New buildings: grooming shed and pump house:**
 - The grooming shed's snow groomers groom your trails at night. It holds up to 4 groomers, and each grooms about 6 hectares a night.
 - The pump house gives the snow guns their water. It holds up to 4 pumps, and each supplies about 6 hectares, more in very cold air.
