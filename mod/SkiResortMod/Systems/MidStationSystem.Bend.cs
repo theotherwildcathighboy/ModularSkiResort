@@ -1,18 +1,21 @@
 // The piece between the two halves of a mid station at an angle: roof, floor and rails around the corner (SkiGondolaMidBend).
 // One prop per such pair, made from the pair and taken away with it. Never saved: a save holds nothing of it, and the first pass after a
 // load stands it up again. It is not clickable and in nobody's way (PrefabLookup.SpawnLiveProp).
-// It carries the game's Lot, so the game levels the ground under it like under a building. That is drawn over the map's own ground,
+// It takes the color and the roof snow of the upper base station (SkiRoofSnowSystem). It carries the game's Lot, so the game levels the ground under it like under a building. That is drawn over the map's own ground,
 // which stays as it is: without the prop the hill is back.
 // Without the prefab the pair works the same, with open ground between the halves.
 // Engine notes: EngineNotes/MidStationSystem.md
 
 using System.Collections.Generic;
+using Colossal.Entities;
 using Colossal.Mathematics;
 using Game.Common;
 using Game.Prefabs;
+using Game.Rendering;
 using Game.Simulation;
 using Unity.Entities;
 using Unity.Mathematics;
+using Surface = Game.Objects.Surface;
 using Transform = Game.Objects.Transform;
 
 namespace SkiResortMod.Systems
@@ -25,11 +28,16 @@ namespace SkiResortMod.Systems
         private static readonly float2 s_BendPad = new float2(4.9f, 6.7f);
         private const float PadSoftM = 8f;   // the game's soft edge around a lot (ObjectUtils.GetTerrainSmoothingWidth)
 
-        private struct BendProp
+        internal struct BendProp
         {
             public Entity Base, Prop;
             public MidStationRules.Pose At;
+            public ColorSet Colors;
+            public bool Recolored;   // the player gave the station Colors
         }
+
+        /// <summary>The pieces that stand now.</summary>
+        internal IReadOnlyList<BendProp> Bends => m_Bends;
 
         private readonly List<BendProp> m_Bends = new List<BendProp>(2);
         private string m_BendName = BendPrefab;
@@ -52,12 +60,42 @@ namespace SkiResortMod.Systems
                 if (!WantsBend(m_Bends[i].Base, out MidStationRules.Pose at) || math.distancesq(at.Position, m_Bends[i].At.Position) > 1e-4f ||
                     math.dot(StationAlign.Axis(at.Rotation), StationAlign.Axis(m_Bends[i].At.Rotation)) < 0.99999f || !EntityManager.Exists(m_Bends[i].Prop))
                     RemoveBend(i);
+            StandNewBends();
+            for (int i = 0; i < m_Bends.Count; i++)
+                TakeColors(i);
+        }
+
+        /// <summary>The player's own color of the station, or none, goes to the piece.</summary>
+        private void TakeColors(int i)
+        {
+            BendProp b = m_Bends[i];
+            bool recolored = EntityManager.TryGetBuffer(b.Base, isReadOnly: true, out DynamicBuffer<CustomMeshColor> of) && of.Length > 0 &&
+                             EntityManager.IsComponentEnabled<CustomMeshColor>(b.Base);
+            ColorSet colors = recolored ? of[0].m_ColorSet : default;
+            if (recolored == b.Recolored && Same(colors, b.Colors) || !EntityManager.HasBuffer<CustomMeshColor>(b.Prop))
+                return;
+            b.Colors = colors;
+            b.Recolored = recolored;
+            m_Bends[i] = b;
+            DynamicBuffer<CustomMeshColor> to = EntityManager.GetBuffer<CustomMeshColor>(b.Prop);
+            to.Clear();
+            if (recolored)
+                to.Add(new CustomMeshColor { m_ColorSet = colors });
+            EntityManager.SetComponentEnabled<CustomMeshColor>(b.Prop, recolored);
+            EntityManager.AddComponent<BatchesUpdated>(b.Prop);   // perf-sync-ok: only when the player changed the station's color
+        }
+
+        private static bool Same(in ColorSet a, in ColorSet b) => a.m_Channel0 == b.m_Channel0 && a.m_Channel1 == b.m_Channel1 && a.m_Channel2 == b.m_Channel2;
+
+        private void StandNewBends()
+        {
             for (int i = 0; i < m_Pairs.Count; i++)
             {
                 Entity bas = m_Pairs[i].Base;
                 if (m_Pairs[i].Bend == MidBend.Straight || m_Bends.Exists(b => b.Base == bas) || !WantsBend(bas, out MidStationRules.Pose at) || !HasBendPrefab())
                     continue;
                 Entity prop = PrefabLookup.SpawnLiveProp(EntityManager, m_Bend.Prefab, m_Bend.Live, m_Bend.Archetype, new Transform(at.Position, at.Rotation), 1);   // perf-sync-ok: once per mid station at an angle
+                EntityManager.AddComponentData(prop, EntityManager.TryGetComponent(bas, out Surface snow) ? snow : default);   // perf-sync-ok: once per mid station at an angle
                 EntityManager.AddComponent<Game.Buildings.Lot>(prop);   // perf-sync-ok: once per mid station at an angle
                 m_Bends.Add(new BendProp { Base = bas, Prop = prop, At = at });
                 RedrawGround(at);

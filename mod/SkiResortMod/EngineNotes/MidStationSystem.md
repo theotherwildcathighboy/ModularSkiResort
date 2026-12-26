@@ -38,6 +38,10 @@ the halves are within 0.5 m, 2 degrees and 0.25 m in height of the exact place. 
 turning point. It carries the game's `Lot`, and its prefab gets `BuildingTerraformData` by code. Without that the game levels nothing under an object that is no
 building (`BuildingUtils.CalculateLotInfo`).
 
+Its color and its snow follow the upper base station. A color that the player gave the station is copied at the next pass (`CustomMeshColor`). The mod adds the
+game's `Surface` to the piece, and `SkiRoofSnowSystem` copies the station's values after each of its passes. Its lamps are purpose 34: the stations' 72
+(`BuildingActive`) stays dark on an object that is no building (`ObjectInterpolateSystem.AnimateStaticLight`).
+
 The ground under it, from the decompile (not seen in the game yet):
 
 | What happens | The ground |
