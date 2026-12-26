@@ -502,6 +502,14 @@ namespace SkiResortMod
             updateSystem.UpdateBefore<LeftoverClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
             updateSystem.UpdateAfter<LeftoverRepairSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
 
+            // The safe save. Load-bearing: the change stands only around the game's own write (before the prefab check that opens it, back
+            // right after the serializer), PreSimulation is the backstop before any tick. At the load the guests are seated again after
+            // ResidentSystem linked them to their citizens and before the custody systems adopt them (EngineNotes/SafeSaveSystem.md).
+            updateSystem.UpdateBefore<SafeSaveSystem, Game.Serialization.BeginPrefabSerializationSystem>(SystemUpdatePhase.Serialize);
+            updateSystem.UpdateAfter<SafeSaveUndoSystem, Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);
+            updateSystem.UpdateAt<SafeSaveUndoSystem>(SystemUpdatePhase.PreSimulation);
+            updateSystem.UpdateAfter<SafeSaveLoadSystem, Game.Serialization.ResidentSystem>(SystemUpdatePhase.Deserialize);
+
             // A removed station's stub node that only carries a player's power line becomes a plain node of it. The city therefore does not
             // need this mod for that node. Same anchor: its Updated tag has to reach the Modification phases.
             updateSystem.UpdateBefore<SkiStubCleanupSystem, Game.Objects.SubElementDeleteSystem>(
