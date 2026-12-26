@@ -189,7 +189,7 @@ function Row({ r, c, aside, fresh, onHide }: { r: LookRow; c: LookContext; aside
   );
 }
 
-/** A hint on the News page, with Bring back. */
+/** A hint on the News page, with Show. */
 export function HintRow({ r, c, area }: { r: LookRow; c: LookContext; area: Parameters<typeof putAside>[1] }): JSX.Element {
   return <Row r={r} c={c} aside={putAside(r, area)} fresh={null} onHide={() => undefined} />;
 }

@@ -140,7 +140,7 @@ export const HUB_LOC = {
   statusSettling: ["SkiResort.Hub.STATUS_SETTLING", "Unpause to see snow and open trails"],
   statusTipRule: ["SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: 60% snow cover, top to bottom. It stays open down to 40%. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40%."],
   statusTipEstimated: ["SkiResort.Hub.STATUS_TIP_ESTIMATED", "Some trails are estimated from the temperature."],
-  statusTipGating: ["SkiResort.Hub.STATUS_TIP_GATING", "\"Trails need snow to open\" is off in Options, so every trail counts as open."],
+  statusTipGating: ["SkiResort.Hub.STATUS_TIP_GATING", "Every trail counts as open: \"Trails need snow to open\" is off in Options."],
   statusTipVisuals: ["SkiResort.Hub.STATUS_TIP_VISUALS", "Snow is hidden in the Gameplay settings. Trails still need it."],
   /* the hint slot at powder >= 0.5 (hubRules.statusHint) */
   powderDay: ["SkiResort.Hub.POWDER_DAY", "Powder day"],
@@ -213,7 +213,7 @@ export const HUB_LOC = {
   carriersCabins: ["SkiResort.Hub.CARRIERS[Cabins]", "cabins"],
   carriersBars: ["SkiResort.Hub.CARRIERS[Bars]", "empty bars"],
   lowSpanStations: ["SkiResort.Hub.LOW_SPAN[Stations]", "Between the stations"],
-  problemTipLiftTrainLimit: ["SkiResort.Hub.PROBLEM_TIP[LiftTrainLimit]", "Wheels tilt 30° beyond the tower's lean (detachables, gondolas 40°, tram saddles 60°) and fold 40° (trams 60°). Past that the rope leaves them."],
+  problemTipLiftTrainLimit: ["SkiResort.Hub.PROBLEM_TIP[LiftTrainLimit]", "The rope bends too far. Wheels tilt at most 30° beyond the tower's lean (detachables, gondolas 40°, trams 60°) and fold 40° (trams 60°)."],
   /* C# HubProblemCode LiftBend (over LiftAlignMath.BendWarnDeg, 5 deg). Shown only. The lift is unchanged */
   problemTipLiftBend: ["SkiResort.Hub.PROBLEM_TIP[LiftBend]", "The rope should turn 5° or less at a tower. The lift still runs and scores."],
   problemTipSchoolNoGreenRun: ["SkiResort.Hub.PROBLEM_TIP[SchoolNoGreenRun]", "It needs a <icon:green> trail or cat track that is <icon:openpatchy>."],
@@ -590,7 +590,7 @@ export const HUB_LOC = {
   liftRidersStillRidingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[StillRiding]", "Nobody boards while it is closed."],
   liftRidersRidingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Riding]", "Each rider is a citizen of the city."],
   liftRidersLine: ["SkiResort.Hub.LIFT_RIDERS[Line]", "In line"],
-  liftRidersLineTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Each chair or cabin fills all its seats."],
+  liftRidersLineTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Each chair or cabin takes as many as it has seats."],
   liftRidersWay: ["SkiResort.Hub.LIFT_RIDERS[Way]", "On the way"],
   liftRidersWayTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers walking to the line, or down from a top without a trail. Hidden until they reach the line."],
   /* a summer tram's riders are sightseers (hubRules.liftRidersSightseeing) */
@@ -727,7 +727,7 @@ export const HUB_LOC = {
   guestsRowPassHolders: ["SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass"],
   guestsTipPassHolders: ["SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass."],
   // lessons, the pre-season sale, the city-income estimate (shown under Tourism Overhaul too)
-  moneyTipLessons: ["SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share: advanced Options."],
+  moneyTipLessons: ["SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. The share is set in the advanced Options."],
   moneyTipPassesPre: ["SkiResort.Hub.MONEY_TIP[PassesPre]", "Passes bought from home. They count in the month of the sale."],
   guestsRowLessons: ["SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons"],
   guestsRowPriceTurned: ["SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price"],
@@ -887,7 +887,7 @@ export const HUB_LOC = {
   starMore: ["SkiResort.Hub.STARS[More]", "Also needed"],
   starAttraction: ["SkiResort.Hub.STARS[Attraction]", "Attraction"],
   starMonth: ["SkiResort.Hub.STARS[Month]", "Guests in one month"],
-  starProfit: ["SkiResort.Hub.STARS[Profit]", "Profit over twelve months"],
+  starProfit: ["SkiResort.Hub.STARS[Profit]", "Twelve-month profit"],
   starTipAttraction: ["SkiResort.Hub.STARS_TIP[Attraction]", "Counted with every trail, lift and lodge open."],
   starTipMonth: ["SkiResort.Hub.STARS_TIP[Month]", "The best month so far."],
   starTipProfit: ["SkiResort.Hub.STARS_TIP[Profit]", "The total net of twelve months in a row is above zero."],
@@ -996,7 +996,7 @@ export const HUB_LOC = {
   lookNoRoad: ["SkiResort.Hub.LOOK[NoRoad]", "Staff and guests need a way to it."],
   lookSignRoad: ["SkiResort.Hub.LOOK[SignRoad]", "Staff cannot drive to work."],
   lookDepotRoad: ["SkiResort.Hub.LOOK[DepotRoad]", "Its buses cannot leave."],
-  lookDepotLine: ["SkiResort.Hub.LOOK[DepotLine]", "It brings no guests."],
+  lookDepotLine: ["SkiResort.Hub.LOOK[DepotLine]", "It costs upkeep and brings no guests."],
   lookDanger: ["SkiResort.Hub.LOOK[Danger]", "Trails without a ski patrol nearby close."],
   // the avalanche morning (MorningRow.tsx)
   mornBlast: ["SkiResort.Hub.MORNING[Blast]", "Send the patrol to blast"],
@@ -1071,7 +1071,7 @@ export const HUB_LOC = {
   quickKindNight: ["SkiResort.Hub.QUICK_KIND[Night]", "Light the two lowest"],
   quickKindNaturalTip: ["SkiResort.Hub.QUICK_KIND_TIP[Natural]", "Black and harder trails stay ungroomed: no grooming fee or upkeep."],
   quickKindSnowmakingTip: ["SkiResort.Hub.QUICK_KIND_TIP[Snowmaking]", "Green trails that reach the base get snow guns."],
-  quickKindNightTip: ["SkiResort.Hub.QUICK_KIND_TIP[Night]", "The two lowest base trails get snow guns and lights if they are blue or easier."],
+  quickKindNightTip: ["SkiResort.Hub.QUICK_KIND_TIP[Night]", "The two lowest base trails rated blue or easier get snow guns and lights."],
   quickRegionOver: ["SkiResort.Hub.QUICK_REGION_OVER", "The region is too large."],
   quickBuilding: ["SkiResort.Hub.QUICK_BUILDING", "Building cat tracks, then trails."],
   quickStop: ["SkiResort.Hub.QUICK_STOP", "Stop"],
@@ -1352,8 +1352,8 @@ export const HUB_LOC = {
   mapExportNoLabels: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NO_LABELS", "No labels"],
   mapExportNoLabelsTip: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NO_LABELS_TIP", "Only the painting."],
   mapExportSaving: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[Saving]", "Saving the picture"],
-  mapExportFailFolder: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[FailFolder]", "The Screenshots folder could not be written. Nothing was saved."],
-  mapExportFail: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[Fail]", "The picture could not be made. Nothing was saved."],
+  mapExportFailFolder: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[FailFolder]", "The Screenshots folder could not be written."],
+  mapExportFail: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[Fail]", "The picture could not be made."],
   mapExportArea: ["SkiResort.Hub.TRAIL_MAP_EXPORT_AREA", "Ski area"],
   mapExportSafety: ["SkiResort.Hub.TRAIL_MAP_EXPORT_SAFETY", "Stay off closed trails."],
   mapExportHeadStats: ["SkiResort.Hub.TRAIL_MAP_EXPORT_HEAD[Stats]", "Mountain stats"],
@@ -1368,11 +1368,11 @@ export const HUB_LOC = {
   liftLastRideTip: ["SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Skiers board until then. Long lifts stop boarding earlier."],
   /* skier levels, the Today card, the Welcome Sign fold */
   pageGuestsSkiers: ["SkiResort.Hub.PAGE_NAME[Guests.Skiers]", "Skiers today"],
-  pageGuestsResidentSkiers: ["SkiResort.Hub.PAGE_NAME[Guests.ResidentSkiers]", "Residents on skis"],
+  pageGuestsResidentSkiers: ["SkiResort.Hub.PAGE_NAME[Guests.ResidentSkiers]", "Residents who ski"],
   pageToday: ["SkiResort.Hub.PAGE_NAME[Today]", "Today"],
   pageTodayEvents: ["SkiResort.Hub.PAGE_NAME[Today.Events]", "Events"],
   guestsGroupSkiers: ["SkiResort.Hub.GUESTS_GROUP[Skiers]", "Skiers today"],
-  guestsGroupResidentSkiers: ["SkiResort.Hub.GUESTS_GROUP[ResidentSkiers]", "City residents who ski"],
+  guestsGroupResidentSkiers: ["SkiResort.Hub.GUESTS_GROUP[ResidentSkiers]", "Residents who ski"],
   skiersTipHeader: ["SkiResort.Hub.SKIERS_TIP[Header]", "Guests who rode a lift here today. Each counts once."],
   skiersTipGuests: ["SkiResort.Hub.SKIERS_TIP[Guests]", "The Guests tile counts the whole month and guests who do not ski."],
   skiersNoteSinceLoad: ["SkiResort.Hub.SKIERS_NOTE_SINCE_LOAD", "Counted since you loaded the city."],
@@ -1383,7 +1383,7 @@ export const HUB_LOC = {
   skiersRowBoarders: ["SkiResort.Hub.SKIERS_ROW[Boarders]", "Snowboarders"],
   skiersTipBoarders: ["SkiResort.Hub.SKIERS_TIP[Boarders]", "About one skier in four rides a snowboard."],
   skiersTipResidents: ["SkiResort.Hub.SKIERS_TIP[Residents]", "Skiers who live in your city. Lessons and ski days raise their level."],
-  skiersTipTourists: ["SkiResort.Hub.SKIERS_TIP[Tourists]", "Skiers on a visit. Their level does not change."],
+  skiersTipTourists: ["SkiResort.Hub.SKIERS_TIP[Tourists]", "Tourists who ski. Their level does not change."],
   skiersMissingHead: ["SkiResort.Hub.SKIERS_MISSING[Head]", "Missing:"],
   skiersMissingGreen: ["SkiResort.Hub.SKIERS_MISSING[Green]", "a <icon:green> trail from a lift top"],
   skiersMissingBlue: ["SkiResort.Hub.SKIERS_MISSING[Blue]", "a <icon:blue> trail from a lift top"],
@@ -1760,9 +1760,9 @@ export const HUB_FMT = {
      {N} on the Fullest and PerMonth lines is a count of people and of arrivals. */
   seatsOf: ["SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}"],
   seatsFull: ["SkiResort.Hub.SEATS_FMT[Full]", "{PCT} of the seats are taken."],
-  seatsSplit: ["SkiResort.Hub.SEATS_FMT[Split]", "Skiers at lunch: {SKIERS}. Other visitors: {OTHERS}."],
+  seatsSplit: ["SkiResort.Hub.SEATS_FMT[Split]", "Skiers at lunch: {SKIERS}. Other guests: {OTHERS}."],
   seatsFullest: ["SkiResort.Hub.SEATS_FMT[Fullest]", "Fullest today: {N} at {TIME}."],
-  seatsPerMonth: ["SkiResort.Hub.SEATS_FMT[PerMonth]", "Visitors per month: {N}, skiers included."],
+  seatsPerMonth: ["SkiResort.Hub.SEATS_FMT[PerMonth]", "Guests per month: {N}, skiers included."],
   /* {N} = LodgeSeatRow.lunches (lunches started today). {DIST} = the link reach (hubRules.LUNCH_LINK_M, C# SkiLunchRules.LinkM) as a length */
   seatsLunches: ["SkiResort.Hub.SEATS_FMT[Lunches]", "Lunches today: {N}."],
   seatsNoLink: ["SkiResort.Hub.SEATS_FMT[NoLink]", "No lift station is within {DIST}. No skier comes here for lunch."],
@@ -1845,7 +1845,7 @@ export const HUB_FMT = {
   moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Next pass sale: {MONTH} to {MONTH2} · {WORD}"],
   /* {FULL} = hubRules.guestPriceFull or the pass price of the smallest budget (Money), {PRICE} = the slider price (Money),
    {PCT} = hubRules.fewerPct (Percentage, a multiple of 5), {N} = the times the ticket where the demand of the largest budget reaches 0 (Integer) */
-  moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Fewer guests come above {FULL}, those on a tight budget first."],
+  moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Guests on a tight budget stay away first above {FULL}."],
   moneyPriceTipAboveAll: ["SkiResort.Hub.MONEY_PRICE_TIP[AboveAll]", "Fewer guests come above {FULL}."],   // a worth of 1: all budgets decide alike
   /* {FULL} = the party price check's full-demand price (hubRules.guestPartyPriceFull) */
   moneyPriceTipOutings: ["SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "Almost all tourist groups on an outing accept up to {FULL}."],
@@ -1865,7 +1865,7 @@ export const HUB_FMT = {
   moneyPassTipSeasonWorth: ["SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "A pass for these season months is worth {PCT} of one for the map's own season."],
   moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season. Fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
-  buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. All guests accept lift tickets up to {FULL}."],
+  buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Skiers come in full numbers at ticket prices up to {FULL}."],
   moneyRowNatural: ["SkiResort.Hub.MONEY_ROW[Natural]", "Natural trails · {HA}"],
   moneyRowGrooming: ["SkiResort.Hub.MONEY_ROW[Grooming]", "Grooming · {HA} with snow"],
   moneyRowSnowmaking: ["SkiResort.Hub.MONEY_ROW[Snowmaking]", "Snowmaking · {HA} where the guns run"],
@@ -1929,7 +1929,7 @@ export const HUB_FMT = {
   starTipLift: ["SkiResort.Hub.STARS_FMT[TipLift]", "Finished lifts at least {LENGTH} long."],
   starTipHotel: ["SkiResort.Hub.STARS_FMT[TipHotel]", "Within a {LENGTH} walk of a road lodge."],
   starTipGood: ["SkiResort.Hub.STARS_FMT[TipGood]", "A good month: {N} guests, and lifts open {OPEN} of the time."],
-  starTipGoodFull: ["SkiResort.Hub.STARS_FMT[TipGoodFull]", "A good month: {N} guests, lifts open {OPEN} of the time and the area full for at most {FULL} of the daylight."],
+  starTipGoodFull: ["SkiResort.Hub.STARS_FMT[TipGoodFull]", "A good month: {N} guests, lifts open {OPEN} of the time, and the area full in at most {FULL} of the daylight."],
   starMonthLine: ["SkiResort.Hub.STARS_FMT[MonthLine]", "{MONTH}: {N} guests, lifts open {OPEN}, full {FULL}. {WHY}"],
   starMonthFour: ["SkiResort.Hub.STARS_FMT[MonthFour]", "{MONTH}: {N} guests, lifts open {OPEN}. {WHY}"],
   starNoneLong: ["SkiResort.Hub.STARS_FMT[NoneLong]", "None {LENGTH} or longer"],
@@ -2201,7 +2201,7 @@ export const HUB_FMT = {
   guestsTipCarSpaces: ["SkiResort.Hub.GUESTS_TIP[CarSpaces]", "Street, lot and garage spaces within {DIST} of this lodge. Tourists use them."],
   guestsTipCarSpacesAll: ["SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "Street, lot and garage spaces within {DIST} of the active road lodges. A space that two lodges share counts once here."],
   skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "To bring more guests by car, add parking within {DIST} of a road lodge."],
-  problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score while every trail is closed, end a working lift within {LIFT} of them, or serve a trail within {TRAIL}."],
+  problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score, end a running lift within {LIFT} of them, or serve a trail within {TRAIL}."],
   buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests."],
   buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%."],
   buildTipCannon: ["SkiResort.Hub.BUILD_TIP_CANNON", "It reaches {DIST} and needs a patrol building in the ski area. Gas costs {COST} a trail, each morning it fires."],
@@ -2876,7 +2876,7 @@ export function monthShortName(month: number, t: (e: LocEntry) => string): strin
  * one of the two harder than the other. Class names: EU_CLASS_NAME. Icons need no variant (units.ts schemeIconName). */
 export const EU_TEXT_ENTRIES: readonly LocEntry[] = [
   ["SkiResort.Hub.QUICK_KIND_TIP[Snowmaking]@EU", "Green and blue trails that reach the base get snow guns."],
-  ["SkiResort.Hub.QUICK_KIND_TIP[Night]@EU", "The two lowest base trails get snow guns and lights if they are red or easier."],
+  ["SkiResort.Hub.QUICK_KIND_TIP[Night]@EU", "The two lowest base trails rated red or easier get snow guns and lights."],
   ["SkiResort.Tooltip.QUICK_SITE[Gentle]@EU", "Gentle slope, {N} average: green, blue and red trails."],
   ["SkiResort.Tooltip.QUICK_SITE[Steep]@EU", "Steep slope, {N} average: mostly red and black trails."],
   ["SkiResort.Tooltip.QUICK_SITE[VerySteep]@EU", "Very steep, {N} average: mostly black trails, few green or blue ones."],

@@ -382,7 +382,7 @@ export function TodayCard(): JSX.Element {
       <PagePart name={t(HUB_LOC.pageTodayEvents)} />
       <Divider />
       <InfoLine header label={t(HUB_LOC.todayEvents)} />
-      {/* the events are the ledger's: with no ledger row they read a dash, never "Nothing unusual today." */}
+      {/* the events are the ledger's: with no ledger row they read a dash, never "No events today." */}
       {!a && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{DASH}</div></div>}
       {!!a && events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>
         {t(emptyWord === "calm" ? HUB_LOC.todayNoEvents : HUB_LOC.todayNoEventsYet)}</div></div>}

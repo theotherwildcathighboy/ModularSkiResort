@@ -1037,7 +1037,7 @@ function run(srcDir) {
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
+      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
     {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
@@ -1562,7 +1562,8 @@ function run(srcDir) {
     // forms, one shows), its card (six lines, at most four show), why one clears nothing (four lines, one shows), its tile.
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
-    const HUB_TEXT_BUDGET = { page: 7010, news: 600, overview: 19600, card: 1010, trails: 11430, lifts: 3060, guests: 5710, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
+    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4070, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -4915,7 +4916,7 @@ function run(srcDir) {
       [[300, 0.54, 0.47, 31, [0, 50, 100, 150, 200, 250, 300]], [800, 0.563, 0, 17, [0, 200, 400, 600, 800]], [300, 0.333, 0.333, 31, [0, 50, 100, 150, 200, 250, 300]]]);
   }
 
-  // The Overview (overviewRules.ts): the list Worth a look, the first steps, the reason of the attraction, the ski months of the chart
+  // The Overview (overviewRules.ts): the list Notices, the first steps, the reason of the attraction, the ski months of the chart
   {
     const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NUL = { index: 0, version: 0 }, L1 = { index: 31, version: 1 }, P = BIND.PROBLEM, F = BIND.SEASON_FINDING;
     const prob = (code, severity, o) => Object.assign({ sign: A, code, severity, subject: NUL, subjectTop: NUL, name: "", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" }, o);

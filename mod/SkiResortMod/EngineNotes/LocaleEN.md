@@ -46,7 +46,7 @@ no key: pieces, sections, effects, meshes.
   band suffix is the `SlopeBand` member name.
 - Pitch, drop and patch labels sit in front of IntTooltip values. The UI formats their units ("percentage", "length"). So the labels
   carry no number or unit.
-- The rating is the crux of the easiest line, so `CRUX_PITCH` ("Hardest unavoidable pitch") replaces `STEEPEST_PITCH`. `STEEPEST_PATCH`
+- The rating is the crux of the easiest line, so `CRUX_PITCH` ("Steepest pitch", the steepest one that skiers cannot avoid) replaces `STEEPEST_PITCH`. `STEEPEST_PATCH`
   labels the old statistic when the UI shows it as an avoidable patch. `APPROX_PITCH` replaces `CRUX_PITCH` when the run outline falls
   apart (`Readout.Connected` false). The number is then the P90 fallback, not an unavoidable pitch.
 - Band thresholds are 6 / 25 / 40 / 60 % (`SkiSlopeClassifier`). Flat does not say "unrated". Band -1 in the hub is "Being rated"
