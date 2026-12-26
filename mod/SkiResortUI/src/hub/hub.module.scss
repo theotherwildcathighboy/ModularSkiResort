@@ -204,7 +204,7 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: calc(60rem * var(--fontScale));
+  width: calc(56rem * var(--fontScale));
   height: calc(42rem * var(--fontScale));
   margin-right: 8rem;
   font-size: calc(36rem * var(--fontScale));   // the marker's shapes are in em
@@ -2723,7 +2723,7 @@ $tabH: calc(24rem * var(--fontScale));
 .cardSlotName {
   flex-grow: 0;
   flex-shrink: 0;
-  width: calc(52rem * var(--fontScale));
+  width: calc(56rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
@@ -2754,8 +2754,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .cardRowValue {
-  flex-shrink: 0;
-  white-space: nowrap;
+  flex-shrink: 1;
 }
 
 .cardLineWarn {

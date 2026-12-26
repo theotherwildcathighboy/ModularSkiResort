@@ -1595,9 +1595,14 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.
     [`r370-06-family-${t}`, h, { scenario: "Ash Flat, skier card, waiting for the family", whole: 1, fs }],
     [`r370-07-panel-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "alone" }],
     [`r370-08-list-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "household" }],
-    [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, bus card", whole: 1, fs, selPanel: "line" }],
+    [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, building card, bus depot", whole: 1, fs, selPanel: "line" }],
     [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, building card, cannot pay", whole: 1, fs, selPanel: "household" }],
     [`r370-11-list-tall-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs, selPanel: "tall" }],
+    [`r370-12-lodge-${t}`, h, { scenario: "Ash Flat, building card, lodge", whole: 1, fs, selPanel: "household" }],
+    [`r370-13-shed-${t}`, h, { scenario: "Ash Flat, building card, grooming shed", whole: 1, fs, selPanel: "alone" }],
+    [`r370-14-patrol-${t}`, h, { scenario: "Ash Flat, building card, patrol", whole: 1, fs, selPanel: "alone" }],
+    [`r370-15-used-${t}`, h, { scenario: "Ash Flat, building card, used as a lodge", whole: 1, fs, selPanel: "alone" }],
+    [`r370-16-hotel-${t}`, h, { scenario: "Ash Flat, building card, hotel", whole: 1, fs, selPanel: "alone" }],
   );
 }
 
