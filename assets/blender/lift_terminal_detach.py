@@ -962,6 +962,8 @@ def params_for(kind, gondola, carrier):
         z_top = round(z_soffit + (2.80 if base else 2.40), 4)
         chord_half, w_half = 4.60, 4.50
         rise = RISE_RATIO * 2.0 * chord_half
+        if LOOK == "shell":
+            chord_half = look_module().CHORD_HALF         # the crown keeps its height
         wheel_back = 4.40
         x_wheel = x_back - wheel_back
         length = x_back - x_nose
@@ -1062,7 +1064,17 @@ MARK_WHITE = _lin((0.85, 0.86, 0.88))  # lift_terminal.py:240 white, as written 
 # sub-object rows stay.
 # --------------------------------------------------------------------------------------
 TEXPASS = None                 # "v1" under --texpass v1, None = off. main() sets it from its own args on every run
-LOOK = "classic"               # --look: "built" = lift_detach_built.py (DQ, previews)
+LOOK = "classic"               # --look: "built" = lift_detach_built.py, "shell" = lift_detach_shell.py (DQ, previews)
+
+
+def look_module():
+    """The module of the chosen look, None for the shipped station."""
+    if LOOK == "classic":
+        return None
+    import importlib
+    return importlib.import_module({"built": "lift_detach_built", "shell": "lift_detach_shell"}[LOOK])
+
+
 LIVERY = "off"                 # DQ: this run's livery proposal (main, --livery; needs a pass)
 TEX_SIDECAR = None             # DQ dev (--tex-sidecar DIR): the weathering ladder's map sets + the part map, outside the asset
 # ---- gondola (r4/tex-gd) ------------------------------------------------------------------
@@ -1257,7 +1269,7 @@ def texpass_table(p):
 
 def texpass_parts(parts, p):
     """[(obj, material key)] with the pass's remap applied by part-name prefix (unchanged when off)."""
-    remap = () if LOOK == "built" else texpass_table(p).get("remap", ())       # the built look names its own wall boards
+    remap = () if LOOK != "classic" else texpass_table(p).get("remap", ())       # the built look names its own wall boards
     if remap:
         remap = tuple(LIVERY_REMAP.get(LIVERY, ())) + tuple(remap)
     if not remap:
@@ -2011,9 +2023,8 @@ def expected_room_ids(p):
 def window_centres(p):
     """Revision 1 (f): two housing windows per side at x_mid +- WIN_DX, on the sign line."""
     xm = (p.x_nose + p.x_back) / 2.0
-    if LOOK == "built" and not p.gondola:
-        import lift_detach_built
-        return [(xm + dx, sign_z_centre(p)) for dx in lift_detach_built.window_offsets()]
+    if LOOK != "classic" and not p.gondola:
+        return [(xm + dx, sign_z_centre(p)) for dx in look_module().window_offsets()]
     return [(xm - WIN_DX, sign_z_centre(p)), (xm + WIN_DX, sign_z_centre(p))]
 
 
@@ -4961,9 +4972,8 @@ def build_station(p):
         parts += build_comm(p)
         parts += build_wx(p)
         parts += build_detail(p)             # detail pass 1: dressing + labels (DQ)
-        if LOOK == "built":
-            import lift_detach_built
-            parts = lift_detach_built.rebuild(sys.modules[__name__], parts, p)
+        if LOOK != "classic":
+            parts = look_module().rebuild(sys.modules[__name__], parts, p)
     else:
         # revision 1 (the long glazed hall): plinth + curtain walls + portal wall + entries + signs,
         # the shallow roof on deep eaves, its outriggers / lights / snow guards / gutters
@@ -10223,9 +10233,10 @@ def parse_args(argv=None):
     ap.add_argument("--wx-mast", dest="wx_mast", default="shipped", choices=("shipped", "flange"),
                     help="r147 (previews): flange = a base plate and a sleeve at the crown wind mast's foot; "
                          "shipped = byte for byte")
-    ap.add_argument("--look", default="classic", choices=("classic", "built"),
+    ap.add_argument("--look", default="classic", choices=("classic", "built", "shell"),
                     help="DQ, with --texpass v1: built = the second look (lift_detach_built.py): tapered legs, window groups, "
-                         "battens, roof hoops, plank huts; classic = the shipped station")
+                         "battens, roof hoops, plank huts; shell = one curved body (lift_detach_shell.py): a dark skin tangent to the "
+                         "band, leaning glazed ends; classic = the shipped station")
     args = ap.parse_args(argv)
     args.argv = list(argv)                  # T316: the manifest records the run's own arguments (MANIFESTARGS)
     args.kind = {"drive": "base", "return": "top"}.get(args.kind, args.kind)
@@ -10347,12 +10358,13 @@ def main(argv=None):
     global LOOK
     LOOK = args.look
     import lift_detach_built
-    if LOOK == "built":
+    import lift_detach_shell
+    lift_detach_shell.uninstall(sys.modules[__name__])
+    lift_detach_built.uninstall(sys.modules[__name__])
+    if LOOK != "classic":
         if args.gondola or TEXPASS != "v1":
-            raise SystemExit("--look built is a DQ station option and needs --texpass v1")
-        lift_detach_built.install(sys.modules[__name__])
-    else:
-        lift_detach_built.uninstall(sys.modules[__name__])
+            raise SystemExit(f"--look {LOOK} is a DQ station option and needs --texpass v1")
+        look_module().install(sys.modules[__name__])
     if GD_IDENTITY and not (TEXPASS and args.gondola):
         raise SystemExit("--gd-identity needs --gondola --texpass v1")
     if LIVERY != "off" and not TEXPASS:
@@ -10508,9 +10520,8 @@ def main(argv=None):
             # in reserved rects (restored 1:1). compose_contact off
             import cs2_sheaves as S
             tp = texpass_table(p)                # --texpass: its roles and its ladder ({} when off)
-            import lift_detach_built
             roles = LD.lift_mat_roles(t.data, {**LD.DQ_MAT_ROLES, **S.wheel_roles(), **tp.get("roles", {}),
-                                                     **(lift_detach_built.ROLES if LOOK == "built" else {})})
+                                                     **(look_module().ROLES if LOOK != "classic" else {})})
             hook = SteppedWeather(dq_hook, lambda s: dq_weather_spec(name, s),
                                   tp.get("weather_steps", LD.INTENSITY_STEPS),
                                   mat_roles=roles, detail_specs=specs_for(p)(), reserved=rects,
