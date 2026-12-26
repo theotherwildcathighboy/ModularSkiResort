@@ -2,10 +2,10 @@
 // Puts newly imported mesh letters behind objects that exist already (all rights reserved, see LICENSE).
 //   node tools/letter-swap.js --spec <swaps.json> --data <ImportedData> [--only <object,...>] [--write --backup <folder>]     default: dry run
 // The Editor makes a new mesh prefab for each import. It lacks what we added to the old one by hand. For each row of the spec
-// (object, from, to) this tool copies ColorProperties, EmissiveProperties and the bones from the old mesh prefabs to the new
-// ones, keeps the tower's lower bound at the ground, and points the object at the new mesh. The object keeps name, type and id.
+// (object, from, to) this tool copies BaseProperties, ColorProperties, EmissiveProperties and the bones from the old mesh prefabs
+// to the new ones, keeps the tower's lower bound at the ground, and points the object at the new mesh. The object keeps name, type and id.
 // It stops, and writes nothing, when: a mesh is missing or imported twice, a triangle count differs from the manifest of the
-// export, bones have other names or places, the top moved more than 2 mm, the level list is wrong, or the game runs. Exit 0 / 1.
+// export, bones have other names or places, the top moved more than 2 mm ("top" of the row: the step in m that is wanted), the level list is wrong, or the game runs. Exit 0 / 1.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +15,7 @@ const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : pr
 const has = (n) => process.argv.includes(n);
 const die = (m) => { console.error('FAIL letter-swap: ' + m); process.exit(1); };
 const LIB = 'c030ee3ff256df91';
-const LEVELS = ['', '_LOD1', '_LOD2'];
+const ALL_LEVELS = ['', '_LOD1', '_LOD2'];
 
 const data = arg('--data');
 const specFile = arg('--spec');
@@ -88,6 +88,8 @@ function mesh(asset, level) {
   if (hit.length !== 1) die(`${asset}${level}: ${hit.length} mesh prefabs, not 1${hit.length > 1 ? ' (imported twice)' : ' (not imported)'}`);
   return { file: hit[0], cid: fs.readFileSync(hit[0] + '.cid', 'utf8').trim() };
 }
+// a small prop may have one lower level only; old and new must agree
+const levelsOf = (asset) => ALL_LEVELS.filter((l) => !l || files.some((f) => new RegExp(`^${asset}${l} Mesh_[0-9a-f]{32}\\.Prefab$`).test(path.basename(f))));
 function object(name) {
   const hit = files.filter((f) => path.basename(f).replace(/(_[0-9a-f]{32})?\.Prefab$/, '') === name);
   if (hit.length !== 1) die(`${name}: ${hit.length} object prefabs, not 1`);
@@ -100,6 +102,8 @@ if (!rows.length) die('no row to do');
 for (const r of rows) {
   if (!manifests.has(r.to)) die(`${r.to}: no manifest under ${imports}`);
   const man = JSON.parse(fs.readFileSync(manifests.get(r.to), 'utf8'));
+  const LEVELS = levelsOf(r.from);
+  if (levelsOf(r.to).join() !== LEVELS.join()) die(`${r.to}: levels ${levelsOf(r.to).join(' ') || 'none'}, the old mesh has ${LEVELS.join(' ')}`);
   const oldMesh = LEVELS.map((l) => mesh(r.from, l)), newMesh = LEVELS.map((l) => mesh(r.to, l));
   const notes = [];
   LEVELS.forEach((l, k) => {
@@ -119,13 +123,14 @@ for (const r of rows) {
         die(`${r.to}${l}: bones ${JSON.stringify(y)}, the old mesh has ${JSON.stringify(x)}`);
       cb.set(P, ca.get(P));
     }
-    for (const c of ['EmissiveProperties', 'ColorProperties']) if (ca.has(c)) cb.set(c, ca.get(c));
+    for (const c of ['BaseProperties', 'EmissiveProperties', 'ColorProperties']) if (ca.has(c)) cb.set(c, ca.get(c));
     for (const c of ca.keys()) if (!cb.has(c)) die(`${r.to}${l}: the old mesh has ${c}, this tool does not know it`);
     if (k === 0) {
       const lods = (cb.get('LodProperties') || '').match(/[0-9a-f]{32}/g) || [];
-      if (lods.join() !== [newMesh[1].cid, newMesh[2].cid].join()) die(`${r.to}: the import did not list its two lower levels in order`);
+      if (lods.join() !== newMesh.slice(1).map((m) => m.cid).join()) die(`${r.to}: the import did not list its lower levels in order`);
       const ya = bound(a, 'max', 'y'), yb = bound(b, 'max', 'y');
-      if (Math.abs(ya - yb) > 0.002) die(`${r.to}: the top is at ${yb} m, the old one at ${ya} m`);
+      if (Math.abs(yb - ya - (r.top || 0)) > (r.top ? 0.02 : 0.002)) die(`${r.to}: the top is at ${yb} m, the old one at ${ya} m, wanted step ${r.top || 0}`);
+      if (r.top) notes.push(`top +${(yb - ya).toFixed(2)} m`);
       for (const [s, x] of [['min', 'x'], ['max', 'x'], ['min', 'z'], ['max', 'z']]) {
         const d = bound(b, s, x) - bound(a, s, x);
         if (Math.abs(d) > 0.02) notes.push(`${s} ${x} ${d > 0 ? '+' : ''}${d.toFixed(2)} m`);

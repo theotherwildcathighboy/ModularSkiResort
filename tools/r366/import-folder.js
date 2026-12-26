@@ -3,10 +3,9 @@
  * Lays the asset folders of the new looks side by side for one import (all rights reserved, see LICENSE).
  *   node tools/r366/import-folder.js            check the sources against their manifests, change nothing
  *   node tools/r366/import-folder.js --write    also write them to assets/staging/r366/import (git-ignored)
- * --spec <file> takes another list than tools/r366/swaps.json, for example swaps-detach.json; it goes to its own folder.
- * The assets are the "to" names of the list, and its "with" names: plain masts that only lend their maps. The tower twins draw the maps of their member ("../<member>/..."), so
- * all must be siblings in one import action. The A-frame draws the shipped lodge sheet: its LOD0 maps go in as flat 64 px
- * placeholders, and tools/surface-retarget.js points the surface at the shipped sheet after the import.
+ * --spec <file> takes another list than tools/r366/swaps.json; it goes to its own folder. "to" and "with" names of a list must be
+ * siblings in one import action: tower twins draw the maps of their member. Assets of shares-next.json draw a sheet that is in the
+ * game: they get flat 64 px placeholders, and surface-retarget.js --spec tools/r366/shares-next.json points them at it afterwards.
  * Exit: 0 ok, 1 a source is missing or differs from its manifest, or the target holds something else.
  */
 "use strict";
@@ -23,7 +22,9 @@ const target = path.join(repo, "assets", "staging", path.basename(specFile, ".js
 const write = process.argv.includes("--write");
 const names = spec.swaps.map((s) => s.to).concat(spec.with || []);
 const FLAT = { BaseColor: [200, 200, 200, 255], Normal: [128, 128, 255, 255], MaskMap: [0, 0, 0, 100], ControlMask: [0, 0, 0, 0], Emissive: [0, 0, 0, 255] };
-const PLACEHOLDER = /^(SkiLodgeAFrame\w+?)_(BaseColor|Normal|MaskMap|ControlMask|Emissive)\.png$/;
+const SLOT = { _BaseColorMap: "BaseColor", _NormalMap: "Normal", _MaskMap: "MaskMap", _ControlMask: "ControlMask", _EmissiveColorMap: "Emissive" };
+const shipped = new Map(JSON.parse(fs.readFileSync(path.join(__dirname, "shares-next.json"), "utf8")).shares
+    .map((s) => [s.surface, Object.keys(s.set).map((k) => SLOT[k])]));
 const sha1 = (b) => crypto.createHash("sha1").update(b).digest("hex");
 
 function flatPng(rgba, n) {
@@ -62,9 +63,11 @@ for (const name of names) {
     const src = found.get(name);
     if (!src) { fail(`${name}: no folder with a manifest under assets/import`); continue; }
     const want = JSON.parse(fs.readFileSync(path.join(src, name + ".manifest.json"), "utf8")).files;
+    const flat = (shipped.get(name) || []).map((k) => `${name}_${k}.png`);
+    for (const [k, f] of flat.entries()) plan.set(path.join(target, name, f), flatPng(FLAT[shipped.get(name)[k]], 64));
     for (const [f, rec] of Object.entries(want)) {
-        const p = path.join(src, f), ph = f.match(PLACEHOLDER);
-        if (ph && ph[1] === name) { plan.set(path.join(target, name, f), flatPng(FLAT[ph[2]], 64)); continue; }
+        const p = path.join(src, f);
+        if (flat.includes(f)) continue;
         if (!fs.existsSync(p)) { fail(`${name}/${f} is missing`); continue; }
         const bytes = fs.readFileSync(p);
         if (!f.endsWith(".json") && sha1(bytes) !== rec.sha1) fail(`${name}/${f} differs from the manifest`);
@@ -72,8 +75,10 @@ for (const name of names) {
     }
     const s = path.join(src, "settings.json");
     if (!fs.existsSync(s)) { fail(`${name}: no settings.json`); continue; }
-    plan.set(path.join(target, name, "settings.json"), fs.readFileSync(s));
-    for (const v of Object.values(JSON.parse(fs.readFileSync(s, "utf8")).sharedAssets || {})) {
+    const settings = JSON.parse(fs.readFileSync(s, "utf8")), shared = settings.sharedAssets || {};
+    if (shipped.has(name)) for (const f of ["BaseColor", "Normal", "MaskMap", "ControlMask", "Emissive"].map((k) => `${name}_${k}.png`)) delete shared[f];
+    plan.set(path.join(target, name, "settings.json"), Buffer.from(JSON.stringify(settings, null, 2) + "\n"));
+    for (const v of Object.values(shared)) {
         const m = v.match(/^\.\.\/([^/]+)\//);
         if (m && !names.includes(m[1])) fail(`${name} shares from ${m[1]}, which is not in this import`);
     }

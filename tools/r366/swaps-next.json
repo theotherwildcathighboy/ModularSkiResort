@@ -1,0 +1,14 @@
+{
+  "doc": "Third list: the looks that wait for a yes, in the order of import (tools/letter-swap.js). \"top\": the new top is this much higher, in m. Take out the rows that got no yes.",
+  "swaps": [
+    { "object": "SkiGondolaBaseStationBuilding", "from": "SkiGondolaBaseStationH", "to": "SkiGondolaBaseStationJ", "top": 0.95 },
+    { "object": "SkiGondolaTopStationBuilding", "from": "SkiGondolaTopStationI", "to": "SkiGondolaTopStationJ", "top": 0.95 },
+    { "object": "SkiLodgeMid", "from": "SkiLodgeChaletCommercialHighK", "to": "SkiLodgeChaletCommercialHighL" },
+    { "object": "SkiLodgeSummit", "from": "SkiLodgeSwankyTopCommercialHighK", "to": "SkiLodgeSwankyTopCommercialHighL" },
+    { "object": "SkiSchool", "from": "SkiSchoolT", "to": "SkiSchoolL" },
+    { "object": "SkiPumpHouse", "from": "SkiPumpHouseIndustrialA", "to": "SkiPumpHouseIndustrialB" },
+    { "object": "SkiLodgeGrand", "from": "SkiLodgeSwankyBottomResidentialLowP", "to": "SkiLodgeSwankyBottomResidentialLowQ" },
+    { "object": "SkiTramTopStationBuilding", "from": "SkiTramTopStationE", "to": "SkiTramTopStationG" },
+    { "object": "SkiPumpRiserA", "from": "SkiPumpRiserA", "to": "SkiPumpRiserB" }
+  ]
+}
