@@ -23,6 +23,8 @@ in danger, and no other rule is needed for it. A drawn path still shows its size
 | Corwen | 894 | 6 | 0 | 0 | 0 | 0 |
 | Old Tappan | 3,726 | 43 | 15 | 6 | 3 | 6 |
 
+The counts are from a corridor with the size's margin added. The corridor is now the half width alone, so they can only be lower.
+
 All 15 paths can carry size 5 somewhere. The highest of the buildings stands 42 m under its release and 89 m along the path.
 The height of a building over the path is not read. On Old Tappan some turbines stand 20 to 37 m above the gully beside them.
 

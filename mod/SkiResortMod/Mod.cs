@@ -246,8 +246,8 @@ namespace SkiResortMod
             // the other placement lines: after TempCostTooltipSystem (TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
             updateSystem.UpdateAfter<SnowShedTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
-            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
-            // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).
+            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase (and so after RoadConnectionSystem). The valves it
+            // adds to a wired station stub or takes from one without a wire then count on the same frame.
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(
                 SystemUpdatePhase.Modification4B);
 
@@ -422,6 +422,12 @@ namespace SkiResortMod
             // that moved this frame is read this frame. PreCulling for the same reason as the ribbons.
             updateSystem.UpdateAfter<TBarTrackSystem, TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
 
+            // The numbers on chairs and cabins: runtime plates near the camera, never saved. PreCulling, where the camera of this frame is
+            // known (vanilla's CameraUpdateSystem runs before every system of the phase) and the mover has written the poses. The second half
+            // runs at CompleteRendering: the engine has waited there for its own readers of those poses, so ours costs no wait.
+            updateSystem.UpdateAt<ChairNumberSystem>(SystemUpdatePhase.PreCulling);
+            updateSystem.UpdateAt<ChairNumberPlaceSystem>(SystemUpdatePhase.CompleteRendering);
+
             // Glade tool: registration order between these four is not load-bearing (UpdateAt creates each system immediately,
             // UpdateSystem.cs:158-161). The tool goes first only so its "created" log line precedes its dependents'.
 
@@ -565,19 +571,10 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiRunTooltipSystem, Game.UI.Tooltip.AreaToolTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
 
-            // Run tool helpers (Esc restarts the outline, money icon on the run Temp). Anchor is load-bearing: the icon command
-            // must play back in this frame's IconCommandSystem, before the area tool rebuilds the Temp (a dead owner is skipped).
-            updateSystem.UpdateBefore<SkiRunToolAssistSystem, Game.Notifications.IconCommandSystem>(SystemUpdatePhase.ModificationEnd);
-
             // Glade-tool tooltip. Anchor is load-bearing: it runs after TempCostTooltipSystem (SystemOrder.cs:911), so our lines sit
             // directly below its cost line. The reason is the same as for the grade tooltip above.
             updateSystem.UpdateAfter<SkiGladeTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
-
-            // Contour lines while drawing. Anchor is load-bearing: UndergroundViewSystem derives contourLinesOn from globalContourLinesOn
-            // each frame (UndergroundViewSystem.cs:67, 120), so our write must land BEFORE it. PreCulling runs paused too.
-            updateSystem.UpdateBefore<SkiRunContourSystem, Game.Rendering.UndergroundViewSystem>(
-                SystemUpdatePhase.PreCulling);
 
             // Run outline. Before OverlayRenderSystem (same reason as the piste map below) so the Burst job is scheduled before it clears
             // the lists. ONE registration only: an UpdateAt as well would run it twice a frame (UpdateSystem.cs:158-176).
@@ -877,6 +874,9 @@ namespace SkiResortMod
             // hours (OffSeasonRules). Polls every 256 frames. Phase NOT load-bearing (WorkProviderSystem reads m_MaxWorkers whenever it
             // runs).
             updateSystem.UpdateAt<OffSeasonStaffSystem>(SystemUpdatePhase.GameSimulation);
+            // The player's own Off switch wins over a close by the resort in the same frame. Load-bearing: right before vanilla ModifiedSystem,
+            // which applies the policy events of the frame (SystemOrder.cs:147).
+            updateSystem.UpdateBefore<PlayerSwitchSystem, Game.Policies.ModifiedSystem>(SystemUpdatePhase.Modification4);
 
             // Lit night windows: our lodges, school and patrol buildings get a presence from opening hours and the guests inside
             // (BuildingLightRules). Load-bearing: right after vanilla CitizenPresenceSystem with the same interval (64), so the offset is
@@ -910,7 +910,7 @@ namespace SkiResortMod
             // its rows on Revision (no other order matters). Gate: TrailBatch TN-10.
             updateSystem.UpdateAfter<TrailNumberSystem, TrailSystem>(SystemUpdatePhase.PostTool);
 
-            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station whose LV stub has a wire (StationLvRule
+            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station that has a wire or a road (StationLvRule
             // engine notes). Phase NOT load-bearing: IconCommandSystem consumes the queued removes at ModificationEnd (SystemOrder.cs:271).
             updateSystem.UpdateAt<StationLvIconSystem>(SystemUpdatePhase.GameSimulation);
 

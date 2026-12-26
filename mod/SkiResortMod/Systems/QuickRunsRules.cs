@@ -372,8 +372,6 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- knobs (the hub sends ints)
 
-        public static AutoMix ClampMix(int v) => v >= 0 && v <= (int)AutoMix.Terrain ? (AutoMix)v : AutoMix.Balanced;
-
         public static AutoDensity ClampDensity(int v) => v >= 0 && v <= (int)AutoDensity.Dense ? (AutoDensity)v : AutoDensity.Normal;
 
         /// <summary>Kinds bit set. Groomed is always on. The hub's three feature chips are the other
@@ -382,6 +380,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>Flip one feature chip. Groomed cannot be turned off.</summary>
         public static AutoKinds ToggleKind(AutoKinds kinds, AutoKinds kind) => ClampKinds((int)(ClampKinds((int)kinds) ^ (kind & AllKinds & ~AutoKinds.Groomed)));
+
+        /// <summary>The Snowmaking chip follows the ski area's pump house until the player sets it (<paramref name="picked"/>).</summary>
+        public static AutoKinds DefaultSnowmaking(AutoKinds kinds, bool picked, bool pumpHouse) =>
+            picked ? kinds : pumpHouse ? kinds | AutoKinds.Snowmaking : kinds & ~AutoKinds.Snowmaking;
 
         public const AutoKinds AllKinds = AutoKinds.Groomed | AutoKinds.Natural | AutoKinds.Snowmaking | AutoKinds.Night;
 

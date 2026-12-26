@@ -47,6 +47,9 @@ namespace ResortBatch
             HubRulesTests.Run(Check);
             RunOutlineTests.Run(Check);
             RunLabelTests.Run(Check);
+            RunLabelGroundTests.Run(Check);
+            foreach (string line in RunLabelGroundTests.Report)
+                Console.WriteLine("LABEL " + line);
             DenyNameTests.Run(Check);   // r48: the test bridge's deny-name matching (tools/testbridge/DenyNameRules.cs)
             StatsWarmTests.Run(Check);   // the Stats rebuild's warm-up steps (SW-1..SW-4), the trail-edit trigger (SW-5..SW-9), the provider job, scoped index and job lifetime (SW-12..SW-15)
             ParkScopeTests.Run(Check);   // the attractiveness park scope replay equals a fresh walk (PSC-1..PSC-6)
@@ -73,6 +76,7 @@ namespace ResortBatch
             SeasonWindowTests.Run(Check);   // the season dates per ski area (SW-*)
             PassSeasonTests.Run(Check);     // the season pass by those dates (PS-*)
             SeasonReportTests.Run(Check);   // what the season report finds (SR-*)
+            HiddenHintTests.Run(Check);     // the hints the player hid (HH-*)
             PassDayTests.Run(Check);        // the pass holders plan their own ski days (PD-*)
             PlacerTests.Run(Check);
             CatalogGuardTests.Run(Check);
@@ -101,6 +105,7 @@ namespace ResortBatch
             LunchWarmListTests.Run(Check);
             SkiLogTests.Run(Check);   // r97: SkiLog (Armed once per process, OnChange, Ent)
             ErrorLatchTests.Run(Check);   // ErrorLatch: one "!!!" line per load, the free per-load reset, the line text (EL-*)
+            SkiFaultTests.Run(Check);   // SkiFaultBook: one bad skier or lift out alone, the full stop, one new try (SF-*)
             LogLineTests.Run(Check);  // SkiLogLine: zero clauses out, entity-id compare key, lift names wait, main menu fold, no paused repeat (LL-1..LL-9)
             HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)
             SettingsPageTests.Run(Check);   // the options page: rows, texts, a stored 1.1.3 file, the reset (OP-1..OP-5)

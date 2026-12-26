@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
         private struct AreaNow
         {
             public bool InHours, NoTrail, DepotIdle;
-            public int Lifts, StormHeld, Off, Rides, Depots;
+            public int Lifts, StormHeld, Off, Closed, Rides, Depots;   // Closed = of Off, by the player
         }
 
         private readonly List<Entity> m_Signs = new List<Entity>(8), m_Depots = new List<Entity>(4);
@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
             {
                 if (lift.Sign == Entity.Null || !EntityManager.LiveObject(lift.Base) || !m_Areas.TryGetValue(lift.Sign, out AreaNow a))
                     continue;
-                bool storm = SkiHazardSystem.StormHeld(lift.Base), off = !storm && (lift.PlayerClosed || lift.NoPower);
+                bool closed = lift.PlayerClosed, storm = !closed && SkiHazardSystem.StormHeld(lift.Base), off = closed || (!storm && lift.NoPower);
                 m_Rides.TryGetValue(lift.Base, out int rides);
                 int trails = 0, open = 0;
                 if (a.InHours && !a.NoTrail)
@@ -172,12 +172,13 @@ namespace SkiResortMod.Systems
                 a.Lifts++;
                 a.StormHeld += storm ? 1 : 0;
                 a.Off += off ? 1 : 0;
+                a.Closed += closed ? 1 : 0;
                 a.Rides += rides;
                 m_Areas[lift.Sign] = a;
                 int day = a.InHours ? passed : 0;
                 Add(lift.Base, LiftMonths, lift.Sign, new SkiSeasonMonthRow
                 {
-                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Full = lift.Full ? passed : 0, Rides = rides,
+                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides,
                 });
             }
         }
@@ -189,13 +190,12 @@ namespace SkiResortMod.Systems
             {
                 AreaNow a = kv.Value;
                 int day = a.InHours ? passed : 0;
-                bool lifts = !a.NoTrail && a.Lifts > 0;
-                Add(kv.Key, AreaMonths, Entity.Null, new SkiSeasonMonthRow
-                {
-                    Key = key, Day = day, Snow = a.NoTrail ? day : 0, Storm = lifts ? (int)((long)day * a.StormHeld / a.Lifts) : 0,
-                    Off = lifts ? (int)((long)day * a.Off / a.Lifts) : a.NoTrail ? 0 : day,
-                    Depot = a.DepotIdle ? passed : 0, DepotCents = (int)Math.Round(depotCents * a.Depots), Rides = a.Rides,
-                });
+                SkiSeasonMonthRow row = SeasonReportRules.AreaHours(day, a.NoTrail, a.Lifts, a.StormHeld, a.Off, a.Closed);
+                row.Key = key;
+                row.Depot = a.DepotIdle ? passed : 0;
+                row.DepotCents = (int)Math.Round(depotCents * a.Depots);
+                row.Rides = a.Rides;
+                Add(kv.Key, AreaMonths, Entity.Null, row);
             }
         }
 
@@ -239,7 +239,7 @@ namespace SkiResortMod.Systems
                     continue;
                 into.Add(new SkiSeasonMonthRow
                 {
-                    Key = m.m_MonthKey, Day = m.m_DayFrames, Snow = m.m_SnowFrames, Storm = m.m_StormFrames, Off = m.m_OffFrames, Full = m.m_FullFrames,
+                    Key = m.m_MonthKey, Day = m.m_DayFrames, Snow = m.m_SnowFrames, Storm = m.m_StormFrames, Off = m.m_OffFrames, Closed = m.m_ClosedFrames, Full = m.m_FullFrames,
                     Depot = m.m_DepotFrames, DepotCents = m.m_DepotCents, Rides = m.m_Rides,
                 });
             }

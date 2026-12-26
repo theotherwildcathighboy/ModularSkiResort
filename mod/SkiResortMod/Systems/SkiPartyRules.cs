@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
     public enum PartySkip : byte
     {
         None = 0,        // every member passes the intercept rules: the group could ride as a party
-        Pet = 1,         // a member is no resident (a pet): vanilla deletes a leaderless pet at the lodge door, so v1 passes over
+        Pet = 1,         // a member is no resident (a pet): vanilla deletes a leaderless pet at the lodge door, and nobody else of the group can ski (PlanSplit)
         Unclaimed = 2,   // a member is not a claimed skier of this lodge (a vanilla trip, another target)
         NotInReach = 3,  // a member does not walk near the lodge now (in a vehicle, hidden, another target, farther than the radius)
         Other = 4,       // no lift in reach, too late in the day, a broken group record, a member with TripSource
@@ -114,8 +114,34 @@ namespace SkiResortMod.Systems
         public bool HasBuffer;       // carries a GroupCreature buffer (the leader must)
     }
 
+    /// <summary>How the skiers of a walking group leave it (SkiPartyRules.PlanSplit). None: nobody skis, or nobody can be taken without
+    /// leaving a pet alone. All: the whole group skis. Dissolve: the leader skis, the others walk on alone to the same lodge. Cut: the
+    /// leader walks on with its pets and with who does not ski, the skiing followers are cut out.</summary>
+    public enum PartySplit : byte { None = 0, All = 1, Dissolve = 2, Cut = 3 }
+
     public static class SkiPartyRules
     {
+        /// <summary>Which members of a walking group ski, and how they leave it. <paramref name="members"/>: index 0 is the leader; IsPet, or
+        /// Skis = it has a ski day (or an outing) at the lodge. <paramref name="skiers"/> gets the indexes to take. The game deletes a pet
+        /// that walks without a leader (PetAISystem.PathEndReached, 1.7.0f1) and never makes one a leader beside a human, so a group
+        /// with a pet keeps its leader, who then goes in with it. A leader without a ski day keeps the rest of its group too. Without a
+        /// pet a skiing leader leaves: a follower alone finds its own way like after the game's own RemoveGroupMember.</summary>
+        public static PartySplit PlanSplit(IReadOnlyList<(bool IsPet, bool Skis)> members, List<int> skiers)
+        {
+            skiers.Clear();
+            bool pet = false, stays = false;
+            for (int i = 0; i < members.Count; i++)
+            {
+                pet |= members[i].IsPet;
+                stays |= members[i].IsPet || !members[i].Skis;
+            }
+            bool leaderStays = pet || members.Count == 0 || !members[0].Skis;
+            for (int i = leaderStays ? 1 : 0; i < members.Count; i++)
+                if (members[i].Skis && !members[i].IsPet)
+                    skiers.Add(i);
+            return skiers.Count == 0 ? PartySplit.None : !stays ? PartySplit.All : leaderStays ? PartySplit.Cut : PartySplit.Dissolve;
+        }
+
         /// <summary>Group size bins of the census: 2, 3, 4, 5, 6 or more.</summary>
         public const int SizeBins = 5;
 

@@ -1,8 +1,8 @@
-// The pure part of the world pick: a plain left click with the default tool selects a skiing cim, or opens the hub on the trail under
+// The pure part of the world pick: a plain left click with the default tool selects a skier or rider, or opens the hub on the trail under
 // the cursor, but only when vanilla selected nothing (vanilla selection always wins).
 // Vanilla's raycast never hits a custody rider (out of the moving search tree on purpose) or a trail (no Area, no geometry): click only.
 // Priority (Decide): vanilla's selection, then a cim, then a trail. A click that only closed an open info panel opens no hub.
-// Unity.Mathematics only, so tests/LiftBatch proves it (WorldPickTests, WP-1..WP-10). The Game side is SkiWorldPickSystem.cs.
+// Unity.Mathematics only, so tests/LiftBatch proves it (WorldPickTests, WP-*). The Game side is SkiWorldPickSystem.cs.
 // Engine notes: EngineNotes/SkiWorldPickSystem.md
 
 using System;
@@ -16,13 +16,29 @@ namespace SkiResortMod.Systems
         /// <summary>The cim capsule: feet to head along the pose's up, and its radius (an adult standing in ski boots).</summary>
         public const float BodyHeightM = 1.8f, BodyRadiusM = 0.4f;
 
-        /// <summary>Far away the capsule grows to this share of the half view height (about 5 px at 1080p), vanilla's own lane pick
-        /// share (Game.Net/RaycastJobs.cs:793, :813-816, GetMinLaneRadius). A skier 800 m out is 3 px tall; without it no click finds one.</summary>
-        public const float ScreenFrac = 0.01f;
+        /// <summary>1 px at 1080p, in half view heights: every distance on the screen is in this unit, so it scales with the resolution.</summary>
+        public const float Px = 1f / 540f;
 
-        /// <summary>A cim stands on the terrain, so the ray meets the terrain right at its feet: the pick still counts a capsule up to this
-        /// far behind the terrain hit along the ray.</summary>
+        /// <summary>How far beside a skier on the move a click still takes it, and beside anyone who stands or sits on a lift (dense lines
+        /// stay exact).</summary>
+        public const float SkierRadius = 22f * Px, RiderRadius = 12f * Px;
+
+        /// <summary>Far away the radius shrinks: full while the body is FullBody tall on the screen, FarRadius at FarBody and below. The
+        /// trails stay clickable in a view of the whole mountain.</summary>
+        public const float FullBody = 6f * Px, FarBody = 2f * Px, FarRadius = 5f * Px;
+
+        /// <summary>The hand is late or early: a skier counts from where it was TrailS ago to where it will be in LeadS (real seconds, so a
+        /// faster game has a longer path). At the same distance the younger place wins (AgeCost).</summary>
+        public const float TrailS = 0.35f, LeadS = 0.1f, AgeCost = 3f * Px;
+
+        /// <summary>The sight line to a cim's chest may meet the ground up to this far before it.</summary>
         public const float TerrainSlackM = 1.5f;
+
+        /// <summary>The chest: the point of the sight line.</summary>
+        public const float ChestM = 1.3f;
+
+        /// <summary>The best cims asked for a free sight line per click, at most.</summary>
+        public const int SightTries = 8;
 
         /// <summary>The terrain march: each step is this share of the ray's height over the terrain, between MinStepM and MaxStepM, at
         /// most MaxSteps (then: no hit). A miss at the horizon costs MaxSteps height samples, on a click (or a hover frame) only.</summary>
@@ -34,9 +50,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>A click picks only with the default tool in game mode, a fresh press of the left button and the cursor over the
         /// world (not over the hub or any panel: InputManager.controlOverWorld, the default tool's own UIDisable rule,
-        /// ToolRaycastSystem.cs:105-112).</summary>
-        public static bool ClickQualifies(bool gameMode, bool defaultToolActive, bool pressedThisFrame, bool overWorld) =>
-            gameMode && defaultToolActive && pressedThisFrame && overWorld;
+        /// ToolRaycastSystem.cs:105-112). toolInputOpen: the game lets its own tools read the mouse (not in photo mode, not behind a panel
+        /// that covers the city).</summary>
+        public static bool ClickQualifies(bool gameMode, bool defaultToolActive, bool pressedThisFrame, bool overWorld, bool toolInputOpen) =>
+            gameMode && defaultToolActive && pressedThisFrame && overWorld && toolInputOpen;
 
         /// <summary>The world hover outline of a trail: only while the hub is open with its piste map drawn (the outline is the piste
         /// map's own hover emphasis), the default tool active and the cursor over the world.</summary>
@@ -57,87 +74,171 @@ namespace SkiResortMod.Systems
             return PickKind.None;
         }
 
-        /// <summary>The capsule radius at this distance from the camera: BodyRadiusM near, ScreenFrac of the half view height far.</summary>
-        public static float PickRadius(float distM, float fovTan) => math.max(BodyRadiusM, math.max(0f, distM) * fovTan * ScreenFrac);
-
-        /// <summary>Closest approach of the ray segment o + d·t (t in [0, len], d unit) and the segment [a, b]. t = the ray parameter there,
-        /// returns the distance. Ericson, Real-Time Collision Detection 5.1.9 (clamped segment-segment).</summary>
-        public static float RaySegment(float3 o, float3 d, float len, float3 a, float3 b, out float t)
+        /// <summary>The last places of a skier, one per StepS of real time (SkiCarrierSystem's move job). At is real seconds.</summary>
+        public struct PickTrail
         {
-            float3 e = b - a;
-            float3 r = o - a;
-            float ee = math.dot(e, e);
-            float de = math.dot(d, e);
-            float dr = math.dot(d, r);
-            float er = math.dot(e, r);
-            float s;   // the parameter on [a, b], 0..1
-            if (ee < 1e-8f)
+            public const float StepS = 0.1f;
+            public float3 P0, P1, P2, P3;     // P0 = the newest
+            public float T0, T1, T2, T3;
+            public byte Count;
+
+            public void Push(float3 at, float now)
             {
-                s = 0f;
-                t = math.clamp(-dr, 0f, len);
+                if (Count > 0 && now >= T0 && now - T0 < StepS)
+                    return;
+                if (now < T0)
+                    Count = 0;   // another clock: a load
+                P3 = P2; T3 = T2;
+                P2 = P1; T2 = T1;
+                P1 = P0; T1 = T0;
+                P0 = at; T0 = now;
+                if (Count < 4)
+                    Count++;
             }
-            else
+
+            public bool Get(int i, out float3 at, out float t)
             {
-                float denom = ee - de * de;   // |d| = 1
-                t = denom > 1e-8f ? math.clamp((de * er - dr * ee) / denom, 0f, len) : 0f;
-                s = math.clamp((t * de + er) / ee, 0f, 1f);
-                t = math.clamp(s * de - dr, 0f, len);
-                s = math.clamp((t * de + er) / ee, 0f, 1f);
+                at = i == 0 ? P0 : i == 1 ? P1 : i == 2 ? P2 : P3;
+                t = i == 0 ? T0 : i == 1 ? T1 : i == 2 ? T2 : T3;
+                return i < Count;
             }
-            float3 p = o + d * t, q = a + e * s;
-            return math.distance(p, q);
         }
 
-        /// <summary>One cim to test: feet position and up (unit) of its composed pose.</summary>
-        public struct Body
+        /// <summary>One cim to test: its drawn pose now, and for a skier on the move its last places.</summary>
+        public struct Target
         {
             public float3 Feet, Up;
+            public bool Skier;
+            public PickTrail Trail;
         }
 
-        /// <summary>The cim under the ray: of the capsules the ray passes through (miss within BodyRadiusM), the nearest to the camera;
-        /// else of those within the screen tolerance (PickRadius), the smallest miss in tolerances (ties: the nearer). maxT: nothing at or
-        /// beyond it counts (the terrain hit + TerrainSlackM). -1 = none.</summary>
-        public static int PickBody(float3 o, float3 d, float len, IReadOnlyList<Body> bodies, float fovTan, float maxT, out float tHit)
+        /// <summary>The camera and the cursor. Screen points are in half view heights from the middle, y up.</summary>
+        public struct View
         {
-            tHit = float.PositiveInfinity;
-            int exact = -1, loose = -1;
-            float exactT = float.PositiveInfinity, looseScore = float.PositiveInfinity, looseT = float.PositiveInfinity;
-            float limit = math.min(len, maxT);
-            for (int i = 0; i < bodies.Count; i++)
+            public float3 Eye, Right, Up, Forward;
+            public float FovTan;
+            public float2 Cursor;
+
+            /// <summary>False when the point is behind the camera.</summary>
+            public bool Project(float3 p, out float2 at, out float depth)
             {
-                Body b = bodies[i];
-                float3 up = math.lengthsq(b.Up) > 1e-6f ? math.normalize(b.Up) : new float3(0f, 1f, 0f);
-                float miss = RaySegment(o, d, len, b.Feet, b.Feet + up * BodyHeightM, out float t);
-                if (t > limit)
-                    continue;
-                if (miss <= BodyRadiusM)
+                float3 d = p - Eye;
+                depth = math.dot(d, Forward);
+                at = default;
+                if (depth < 0.5f || FovTan <= 0f)
+                    return false;
+                at = new float2(math.dot(d, Right), math.dot(d, Up)) / (depth * FovTan);
+                return true;
+            }
+        }
+
+        /// <summary>The click radius for a body this tall on the screen.</summary>
+        public static float PickRadius(bool skier, float bodyTall)
+        {
+            float full = skier ? SkierRadius : RiderRadius;
+            return math.lerp(math.min(FarRadius, full), full, math.saturate((bodyTall - FarBody) / (FullBody - FarBody)));
+        }
+
+        /// <summary>Distance of p from the segment [a, b].</summary>
+        public static float SegmentDistance(float2 p, float2 a, float2 b, out float share)
+        {
+            float2 e = b - a;
+            float ee = math.lengthsq(e);
+            share = ee < 1e-12f ? 0f : math.saturate(math.dot(p - a, e) / ee);
+            return math.distance(p, a + e * share);
+        }
+
+        /// <summary>How well the cursor meets this cim: 0 or less = on the body as drawn (the nearer to the camera, the lower), else the
+        /// distance on the screen plus the age cost. +infinity = out of reach.</summary>
+        public static float Score(in View view, in Target target, float now)
+        {
+            if (!view.Project(target.Feet, out float2 feet, out float depth))
+                return float.PositiveInfinity;
+            float3 up = (math.lengthsq(target.Up) > 1e-6f ? math.normalize(target.Up) : new float3(0f, 1f, 0f)) * BodyHeightM;
+            float scale = 1f / (depth * view.FovTan);
+            float radius = PickRadius(target.Skier, BodyHeightM * scale);
+            if (!view.Project(target.Feet + up, out float2 head, out _))
+                return float.PositiveInfinity;
+            float d = SegmentDistance(view.Cursor, feet, head, out _);
+            if (d <= BodyRadiusM * scale)
+                return -1f / depth;
+            float best = d <= radius ? d : float.PositiveInfinity;
+            if (!target.Skier || target.Trail.Count == 0)
+                return best;
+            // the path: from the lead through now to the oldest place that is young enough
+            float3 at = target.Feet;
+            float t = now;
+            if (target.Trail.Get(0, out float3 p0, out float t0))
+            {
+                // the newest place may be of this very moment: the speed comes from the first one with some time behind it
+                for (int i = 1; now - t0 < 0.03f && target.Trail.Get(i, out float3 pi, out float ti); i++)
                 {
-                    if (t < exactT)
-                    {
-                        exactT = t;
-                        exact = i;
-                    }
-                    continue;
+                    p0 = pi;
+                    t0 = ti;
                 }
-                float tol = PickRadius(t, fovTan);
-                if (miss > tol)
-                    continue;
-                float score = miss / tol;
-                if (score < looseScore - 1e-4f || (math.abs(score - looseScore) <= 1e-4f && t < looseT))
+                float dt = now - t0;
+                if (dt >= 0.03f && dt <= TrailS)
                 {
-                    looseScore = score;
-                    looseT = t;
-                    loose = i;
+                    float3 lead = at + (at - p0) * (LeadS / dt);
+                    PathPiece(view, at, lead, up, 0f, 0f, radius, ref best);
                 }
             }
-            if (exact >= 0)
+            for (int i = 0; target.Trail.Get(i, out float3 pi, out float ti); i++)
             {
-                tHit = exactT;
-                return exact;
+                if (now - ti > TrailS)
+                    break;
+                PathPiece(view, at, pi, up, now - t, now - ti, radius, ref best);
+                at = pi;
+                t = ti;
             }
-            if (loose >= 0)
-                tHit = looseT;
-            return loose;
+            return best;
+        }
+
+        private static void PathPiece(in View view, float3 a, float3 b, float3 up, float ageA, float ageB, float radius, ref float best)
+        {
+            for (int h = 0; h <= 2; h++)   // feet, hips, head
+            {
+                float3 lift = up * (0.5f * h);
+                if (!view.Project(a + lift, out float2 pa, out _) || !view.Project(b + lift, out float2 pb, out _))
+                    return;
+                float d = SegmentDistance(view.Cursor, pa, pb, out float share);
+                if (d <= radius)
+                    best = math.min(best, d + AgeCost * math.lerp(ageA, ageB, share) / TrailS);
+            }
+        }
+
+        /// <summary>The cim a click means: the best score with a free sight line (seen: its chest, as a world point). At most SightTries are
+        /// asked. -1 = none.</summary>
+        public static int PickTarget(in View view, IReadOnlyList<Target> targets, float now, Func<float3, bool> seen, out float score)
+        {
+            score = float.PositiveInfinity;
+            var hits = new List<(float Score, int Index)>();
+            for (int i = 0; i < targets.Count; i++)
+            {
+                float s = Score(view, targets[i], now);
+                if (!float.IsPositiveInfinity(s))
+                    hits.Add((s, i));
+            }
+            hits.Sort((a, b) => a.Score != b.Score ? a.Score.CompareTo(b.Score) : a.Index.CompareTo(b.Index));
+            for (int k = 0; k < hits.Count && k < SightTries; k++)
+            {
+                Target t = targets[hits[k].Index];
+                float3 up = math.lengthsq(t.Up) > 1e-6f ? math.normalize(t.Up) : new float3(0f, 1f, 0f);
+                if (seen != null && !seen(t.Feet + up * ChestM))
+                    continue;
+                score = hits[k].Score;
+                return hits[k].Index;
+            }
+            return -1;
+        }
+
+        /// <summary>No hill between the eye and the point.</summary>
+        public static bool Seen(float3 eye, float3 point, Func<float2, float> heightAt)
+        {
+            float len = math.distance(eye, point);
+            if (len < TerrainSlackM * 2f)
+                return true;
+            return !TerrainHit(eye, (point - eye) / len, len - TerrainSlackM, heightAt, out _, out _);
         }
 
         /// <summary>The first terrain point on the ray o + d·t (d unit, t in [0, len]): a march in steps of StepShare of the height over the

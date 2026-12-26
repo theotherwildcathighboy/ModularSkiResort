@@ -1,6 +1,6 @@
 /*
  * src/hub/SeasonLink.tsx - the row that opens a ski area's season page: "Ski season 2028/29" and its result.
- * It stands in Finances and above the History charts. In summer that is the first page of History, under the closed-season note.
+ * It stands in Finances, on the Overview (`header`: the heading of the chart) and above the History charts. In summer that is the first page of History, under the closed-season note.
  * Panel file (gate R11): subscribes seasonReport$.
  */
 import { useValue } from "cs2/api";
@@ -30,12 +30,12 @@ export function seasonReportOf(rows: readonly SeasonReportArea[], sign: Entity |
 }
 
 /** Nothing while the area has no month of that season on record. */
-export function SeasonLink({ sign, t }: { sign: Entity; t: Translate }): JSX.Element {
+export function SeasonLink({ sign, t, header }: { sign: Entity; t: Translate; header?: boolean }): JSX.Element {
   const r = seasonReportOf(useValue(seasonReport$), sign);
   if (!r || r.months <= 0) return <></>;
   return (
     <Tip tip={t(HUB_LOC.seasonLinkTip)}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink) }}
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink, header && styles.infoHeader) }}
         onSelect={() => { seasonPick$.update(-1); view$.update("season"); }}>
         <div className={styles.infoLabel}><SeasonName season={r.season} /></div>
         <div className={styles.infoValue}><SignedNum value={r.net} unit={Unit.Money} /></div>

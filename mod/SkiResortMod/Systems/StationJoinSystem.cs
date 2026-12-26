@@ -180,9 +180,8 @@ namespace SkiResortMod.Systems
         private bool TryEnd(Entity node, Entity next, float2 axis, float2 tip, out LooseEnd end)
         {
             end = default;
-            if (!EntityManager.TryGetComponent(node, out Node at) || !StationJoinRules.Reaches(tip, axis, at.m_Position.xz, HeldAhead(node, at.m_Position.xz)) ||
-                !EntityManager.TryGetComponent(next, out Node ahead) || StationAlign.LineLeavesBackward(axis, at.m_Position.xz, ahead.m_Position.xz) ||
-                !IsLoose(node))
+            if (!EntityManager.TryGetComponent(node, out Node at) || !EntityManager.TryGetComponent(next, out Node ahead) ||
+                !StationJoinRules.Takes(tip, axis, at.m_Position.xz, ahead.m_Position.xz, HeldAhead(node, at.m_Position.xz)) || !IsLoose(node))
                 return false;
             end = new LooseEnd { Node = node, Pos = at.m_Position };
             return true;

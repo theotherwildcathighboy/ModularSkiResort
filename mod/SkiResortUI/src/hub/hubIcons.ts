@@ -84,13 +84,8 @@ export const HUB_ICON: Readonly<Record<HubIconName, HubIcon>> = {
   snow: { src: "Media/Game/Climate/Snow.svg", wide: false, word: HUB_LOC.iconSnow },
 };
 
-/** The header legend's groups, in order (icon | word rows). */
-export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly HubIconName[] }> = [
-  { title: HUB_LOC.iconLegendRatings, names: ["green", "blue", "black", "dblack"] },
-  { title: HUB_LOC.iconLegendStates, names: ["open", "patchy", "closed", "openpatchy"] },
-  { title: HUB_LOC.iconLegendArea, names: ["school", "lift"] },
-  { title: HUB_LOC.iconLegendCity, names: ["power", "snow"] },
-];
+/** The order of the pairs in a tooltip's key: ratings, trail states, ski area, city. */
+export const HUB_ICON_ORDER: readonly HubIconName[] = ["green", "blue", "black", "dblack", "open", "patchy", "closed", "openpatchy", "school", "lift", "power", "snow"];
 
 /**
  * The build strip's tool glyphs: each strip tool is an icon button like vanilla's tool options (index.css

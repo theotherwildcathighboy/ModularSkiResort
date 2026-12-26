@@ -1,7 +1,8 @@
 // SkiRiderSystem, the world pick's read (SkiWorldPickSystem): the riders a player can see, for a click on a cim. Riders in custody
 // left the moving search tree (LeaveWalkPlace), so vanilla's raycast never hits one; this list is what the pick tests instead. Visible =
 // the body lives and carries no Unspawned (Hide / Show, SkiRiderSystem.Day.cs: a rider on the way, leaving or inside a lodge is hidden).
-// Every state counts: on a ski carrier, on a chair or cabin, held, in line, on a deck seat. Main thread; one pass over the rider table,
+// Every state of this table counts: on a chair or cabin, held, in line, on a deck seat. The skiers on the slopes are not in it (HandOff
+// takes them out): SkiCarrierSystem.Pick.cs has those. Main thread; one pass over the rider table,
 // on a click only.
 
 using System.Collections.Generic;

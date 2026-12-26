@@ -269,7 +269,8 @@ namespace SkiResortMod.Systems
                 // with. The tooltip warns only in these cases:
                 // - for a top station,
                 // - when a free station of the other kind exists but is farther than the radius. One that faces away is a partner.
-                if (!m_Align.SubjectIsBase || m_Align.OtherKindExists)
+                // It stays silent when one stands near that cannot be the partner, as at two lifts that meet at a mid station.
+                if (!m_Align.UnfitNear && (!m_Align.SubjectIsBase || m_Align.OtherKindExists))
                 {
                     m_NoPartner.value = NoPartnerText();
                     AddMouseTooltip(m_NoPartner);
@@ -285,9 +286,10 @@ namespace SkiResortMod.Systems
                 m_Angle.value = Tenths(r.YawDeg);
             }
             m_Distance.value = math.round(r.DistanceM);
-            m_Rise.value = math.round(r.RiseM);
+            float riseM = StationAlign.LiftRise(r, m_Align.SubjectIsBase);
+            m_Rise.value = math.round(riseM);
             IWidget offset = m_OffsetUnits.Pick(m_Offset, r.LateralM), distance = m_DistanceUnits.Pick(m_Distance, r.DistanceM),
-                rise = m_RiseUnits.Pick(m_Rise, r.RiseM);
+                rise = m_RiseUnits.Pick(m_Rise, riseM);
             bool bothAway = StationAlign.BothFaceAway(r);
             if (StationAlign.WrongWay(cls))
             {

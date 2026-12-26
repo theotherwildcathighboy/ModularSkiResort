@@ -1,0 +1,201 @@
+/*
+ * src/hub/WorthALook.tsx - the Overview's one list of faults and hints: what is wrong or idle and what that costs (overviewRules.lookRows).
+ * A row opens the page or the place it is about. A fault has no x: it stays until it is repaired. A hint has one: C# keeps it hidden until the
+ * next ski season, and "N hidden" brings it back. The folds "more" and "hidden" belong to the view "overview".
+ * Panel file (gate R11): subscribes hiddenHints$, folds$. The rows come from OverviewPage.tsx.
+ */
+import { useValue } from "cs2/api";
+import { Button } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
+import { Unit } from "cs2/l10n";
+import { SEASON_FINDING, hiddenHints$, hubTriggers, sameEntity } from "../bindings";
+import type { LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
+import type { LocEntry, Translate } from "../l10n";
+import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
+import type { ProblemVariant } from "./hubRules";
+import { BUILD_ITEM_ICON } from "./buildItems";
+import { folds$, historyBack$, isFoldOpen, seasonPick$, toggleFold, view$ } from "./hubState";
+import { HUB_FMT, HUB_LOC } from "./hubText";
+import { lookLayout } from "./overviewRules";
+import type { LookRow, LookWorth } from "./overviewRules";
+import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg } from "./parts";
+import { FINDING_ICON, findingFact, findingLever } from "./SeasonView";
+import { BandText, ProblemIconEl, ProblemText, bandClick, bandTip, runClick } from "./StatusBlock";
+import styles from "./hub.module.scss";
+
+const NO_IDS: readonly string[] = [];
+
+/** What a problem costs, in one short sentence. A problem that is not here has none: its name says it all. */
+const COST_TEXT: Readonly<Partial<Record<ProblemVariant, LocEntry>>> = {
+  noLodge: HUB_LOC.lookNoLodge,
+  lodgesAllOff: HUB_LOC.problemTipLodgesAllOff,
+  lodgesSomeOff: HUB_LOC.problemTipLodgesAllOff,
+  efficiency: HUB_LOC.lookEfficiency,
+  efficiencyMore: HUB_LOC.lookEfficiency,
+  notRunning: HUB_LOC.lookEfficiency,
+  notRunningMore: HUB_LOC.lookEfficiency,
+  liftNoPower: HUB_LOC.lookStops,
+  liftSectionMissing: HUB_LOC.lookPoints,
+  liftUnfinished: HUB_LOC.lookPoints,
+  mixedLiftTypes: HUB_LOC.lookPoints,
+  stationsPair: HUB_LOC.lookPoints,
+  stationsBaseOnly: HUB_LOC.lookPoints,
+  stationsTopOnly: HUB_LOC.lookPoints,
+  liftChairsStopped: HUB_LOC.lookChairs,
+  liftNoRidersWay: HUB_LOC.lookRiders,
+  liftNoRidersUnfed: HUB_LOC.lookRiders,
+  liftLongLine: HUB_LOC.lookLine,
+  liftOut: HUB_LOC.lookRiders,
+  skiingOffForNow: HUB_LOC.lookSkiingOff,
+  skiingOff: HUB_LOC.lookSkiingOff,
+  trailsOffForNow: HUB_LOC.lookTrailsOff,
+  trailsOff: HUB_LOC.lookTrailsOff,
+  runsUnrateable: HUB_LOC.lookFewPoints,
+  runsFlat: HUB_LOC.lookFlat,
+  freeLodges: HUB_LOC.lookFlat,
+  schoolsNotLinked: HUB_LOC.lookFlat,
+  signNoRoad: HUB_LOC.lookSignRoad,
+  lodgeNoRoad: HUB_LOC.lookNoRoad,
+  skiDaysCannotReach: HUB_LOC.lookLate,
+  skiDaysOutOfTime: HUB_LOC.lookLate,
+  skiDaysNoGuestsNear: HUB_LOC.lookFar,
+  noParkingNearLodge: HUB_LOC.lookParking,
+  lodgeNotSlopeside: HUB_LOC.lookReach,
+  summitLodgeNotLiftServed: HUB_LOC.lookSummit,
+  schoolNoGreenRun: HUB_LOC.lookSchool,
+  depotNoRoad: HUB_LOC.lookDepotRoad,
+  depotNoLine: HUB_LOC.lookDepotLine,
+  hazardClosed: HUB_LOC.problemTipHazardClosed,
+  hazardDebris: HUB_LOC.problemTipHazardDebris,
+};
+
+function costText(p: ProblemRow, t: Translate): JSX.Element | string | null {
+  const v = problemVariant(p);
+  if (v === "runsUnserved" || v === "noLift") return p.pct >= 0 ? <LocText entry={HUB_FMT.lookUnserved} args={{ PCT: numArg(p.pct, Unit.Percentage) }} /> : null;
+  const e = v ? COST_TEXT[v] : undefined;
+  return e ? t(e) : null;
+}
+
+function WorthCell({ worth, t }: { worth: LookWorth; t: Translate }): JSX.Element {
+  const unit = worth.kind === "attraction" ? HUB_LOC.ovUnitScore : worth.kind === "month" ? HUB_LOC.ovUnitMonth
+    : worth.kind === "season" ? HUB_LOC.ovUnitSeason : HUB_LOC.ovUnitGuests;
+  const u = worth.kind === "attraction" ? Unit.Integer : worth.kind === "guests" ? Unit.Percentage : Unit.Money;
+  return (
+    <div className={styles.lookWorth}>
+      <div className={styles.lookValue}><SignedNum value={worth.value} unit={u} /></div>
+      <div className={styles.lookUnit}>{t(unit)}</div>
+    </div>
+  );
+}
+
+interface RowParts { icon: JSX.Element; title: JSX.Element | string; detail: JSX.Element | string | null; tip: JSX.Element | null; open: (() => void) | null }
+
+export interface LookContext { live: ResortLive | null; lifts: readonly LiftRow[]; factors: readonly ProblemRow[]; sign: ResortRow["sign"]; t: Translate }
+
+function rowParts(r: LookRow, c: LookContext): RowParts {
+  const { t, live } = c;
+  switch (r.kind) {
+    case "problem": {
+      const p = r.band.row, click = bandClick(r.band);
+      return {
+        icon: <ProblemIconEl p={p} className={styles.lookIcon} />, title: <BandText b={r.band} t={t} />, detail: costText(p, t), tip: bandTip(r.band, c.factors, live, t),
+        open: click ? () => runClick(click, p) : null,
+      };
+    }
+    case "finding":
+      return {
+        icon: <AssetIcon src={FINDING_ICON[r.finding.kind] ?? FINDING_ICON[SEASON_FINDING.EndEarlier]} className={styles.lookIcon} />,
+        title: findingFact(r.finding, c.lifts, t), detail: findingLever(r.finding, t), tip: null,
+        open: () => { seasonPick$.update(-1); view$.update("season"); },
+      };
+    case "grooming":
+      return {
+        icon: <AssetIcon src={BUILD_ITEM_ICON.groomingShed} className={styles.lookIcon} />,
+        title: t(HUB_LOC.opsGuestLoss),
+        detail: r.missed > 0 ? <LocText entry={HUB_FMT.lookGrooming} args={{ N: numArg(r.missed, Unit.Integer) }} /> : null, tip: <>{t(HUB_LOC.opsGuestLossTip)}</>, open: () => view$.update("buildings"),
+      };
+    case "danger": {
+      const n = dangerShown(live);
+      return {
+        icon: <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.lookIcon, styles.glyphWarnTone)} />,
+        title: <LocText entry={HUB_FMT.lookDangerWord} args={{ WORD: n >= 0 ? t(HUB_LOC[DANGER_WORDS[n]]) : "–" }} />,
+        detail: t(HUB_LOC.lookDanger), tip: null, open: () => { historyBack$.update("overview"); view$.update("history"); },
+      };
+    }
+    default:
+      return {
+        icon: <ProblemIconEl p={r.problem} className={styles.lookIcon} />,
+        title: <ProblemText p={r.problem} t={t} />, detail: <LocText entry={HUB_FMT.lookOtherArea} args={{ AREA: r.area.name }} />, tip: null, open: () => hubTriggers.selectResort(r.area.sign),
+      };
+  }
+}
+
+/** One row. `hidden`: it stands in the opened "N hidden" list and has the button that brings it back. */
+function Row({ r, c, hidden }: { r: LookRow; c: LookContext; hidden?: boolean }): JSX.Element {
+  const { icon, title, detail, tip, open } = rowParts(r, c);
+  const inner = (
+    <>
+      {icon}
+      <div className={styles.lookText}>
+        <div className={styles.lookTitle}>{title}</div>
+        {detail !== null && <div className={styles.lookDetail}>{detail}</div>}
+      </div>
+      {r.worth && <WorthCell worth={r.worth} t={c.t} />}
+      {!hidden && <div className={styles.lookGo}>{open && <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.lookGoGlyph} />}</div>}
+    </>
+  );
+  return (
+    <div className={cx(styles.lookRow, r.fault && styles.lookFault, hidden && styles.lookHidden)}>
+      <Tip tip={tip}>
+        {open && !hidden
+          ? <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookMain }} onSelect={open}>{inner}</Button>
+          : <div className={styles.lookMain}>{inner}</div>}
+      </Tip>
+      {hidden ? (
+        <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.lookBring)} onSelect={() => hubTriggers.showHint(c.sign, r.id)}>
+          {c.t(HUB_LOC.ovBring)}
+        </Button>
+      ) : r.fault ? <div className={styles.lookClose} /> : (
+        <Tip tip={c.t(HUB_LOC.ovHide)}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookClose }} onSelect={() => hubTriggers.hideHint(c.sign, r.id)}>
+            <Glyph src="Media/Glyphs/Close.svg" className={styles.lookCloseGlyph} />
+          </Button>
+        </Tip>
+      )}
+    </div>
+  );
+}
+
+export function WorthALook({ rows, c }: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; c: LookContext }): JSX.Element {
+  const folds = useValue(folds$);
+  const area = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, c.sign));
+  const { top, more, hidden } = lookLayout(rows, area ? area.ids : NO_IDS);
+  const moreOpen = isFoldOpen(folds, "overview", "more"), hiddenOpen = hidden.length > 0 && isFoldOpen(folds, "overview", "hidden");
+  const { t } = c;
+  return (
+    <>
+      <PagePart name={t(HUB_LOC.ovLook)} />
+      <InfoLine header label={t(HUB_LOC.ovLook)} value={hidden.length === 0 ? undefined : (
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.headLink }} selected={hiddenOpen} onSelect={() => toggleFold("overview", "hidden")}>
+          <div><LocText entry={HUB_FMT.ovHidden} args={{ N: numArg(hidden.length, Unit.Integer) }} /></div>
+          <Glyph src={hiddenOpen ? GLYPH_LESS : GLYPH_MORE} className={styles.headLinkGlyph} />
+        </Button>
+      )} />
+      {top.length === 0 && (
+        <div className={styles.lookNone}>
+          <Glyph src="Media/Glyphs/Checkmark.svg" className={styles.lookNoneGlyph} />
+          <div>{t(HUB_LOC.problemNone)}</div>
+        </div>
+      )}
+      {top.map((r) => <Row key={r.id} r={r} c={c} />)}
+      {more.length > 0 && (
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, moreOpen && styles.foldRowOpen, styles.lookMore) }} onSelect={() => toggleFold("overview", "more")}>
+          <div className={styles.infoLabel}><LocText entry={HUB_FMT.ovMore} args={{ N: numArg(more.length, Unit.Integer) }} /></div>
+          <Glyph src={moreOpen ? GLYPH_LESS : GLYPH_MORE} className={styles.foldEnd} />
+        </Button>
+      )}
+      {moreOpen && more.map((r) => <Row key={r.id} r={r} c={c} />)}
+      {hiddenOpen && hidden.map((r) => <Row key={r.id} r={r} c={c} hidden />)}
+    </>
+  );
+}

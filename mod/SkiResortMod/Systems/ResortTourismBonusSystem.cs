@@ -264,14 +264,15 @@ namespace SkiResortMod.Systems
                     string id = at >= 0 && at < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[at].Id : null;
                     points += TourismBonusRules.TierPointsOf(id, m_Lodges[i].Merged);
                 }
-                double size = TourismBonusRules.AreaSizePct(r.LiftsCounted, points);
+                int liftLines = r.LiftsCounted - r.LiftsClosedForDay;   // a lift the player keeps closed is no lift line
+                double size = TourismBonusRules.AreaSizePct(liftLines, points);
                 double share = TourismBonusRules.OpenShare(r.RunsValue, r.LiftsApplied, r.RunsValueFull, r.LiftsValue);
                 // A sign with no efficiency (destroyed, disabled) scores 0, and so gives no bonus.
                 double bonus = r.Efficiency > 0.0 ? TourismBonusRules.AreaBonusPct(size, share) : 0.0;
                 sum += bonus;
                 m_Areas[sign] = new AreaView
                 {
-                    Sign = sign, LiftLines = r.LiftsCounted, TierPoints = points, SizePct = (float)size, BonusPct = (float)bonus,
+                    Sign = sign, LiftLines = liftLines, TierPoints = points, SizePct = (float)size, BonusPct = (float)bonus,
                     OpenSharePct = (int)Math.Round(100.0 * share, MidpointRounding.AwayFromZero),
                 };
             }

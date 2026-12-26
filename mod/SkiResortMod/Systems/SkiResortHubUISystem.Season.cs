@@ -30,7 +30,7 @@ namespace SkiResortMod.Systems
         private readonly List<SkiSeasonMonthRow> m_SeasonWatch = new List<SkiSeasonMonthRow>(36);
         private readonly List<SeasonLift> m_SeasonLifts = new List<SeasonLift>(16);
         private readonly List<Entity> m_SeasonBases = new List<Entity>(16);
-        private readonly List<SeasonFinding> m_SeasonFindings = new List<SeasonFinding>(8);
+        private readonly List<SeasonFinding> m_SeasonFindings = new List<SeasonFinding>(8), m_SeasonNoPower = new List<SeasonFinding>(8);
 
         private void PushSeason()
         {
@@ -72,6 +72,7 @@ namespace SkiResortMod.Systems
             int season = SeasonReportRules.Shown(nowKey, firstMonth, open, close, row.FirstKey);
             CollectSeasonMonths(row, SeasonReportRules.FirstKey(season, firstMonth), out int months, out long net);
             m_SeasonFindings.Clear();
+            m_SeasonNoPower.Clear();
             m_SeasonWatch.Clear();
             m_SeasonBases.Clear();
             if (m_SeasonReport != null)
@@ -83,6 +84,7 @@ namespace SkiResortMod.Systems
                 var last = new SeasonDates { Season = over, FirstMonth = firstMonth, OpenMonth = open, CloseMonth = close, Count = m_Seasons.DatesCount };
                 SeasonReportRules.Findings(last, m_SeasonMonths, m_SeasonWatch, m_SeasonReport.DepotIdle(row.Sign), m_SeasonLifts,
                                            SkiMoneyRules.MonthFrames(m_Time.daysPerYear), m_SeasonPassKept, m_SeasonFindings);
+                SeasonReportRules.NoPower(over, firstMonth, m_SeasonLifts, m_SeasonNoPower);
             }
 
             writer.TypeBegin("SkiResortMod.SeasonReportArea");
@@ -97,8 +99,35 @@ namespace SkiResortMod.Systems
             writer.PropertyName("net");
             writer.Write((int)Math.Max(int.MinValue, Math.Min(int.MaxValue, net)));
             writer.PropertyName("findings");
-            writer.ArrayBegin((uint)m_SeasonFindings.Count);
-            foreach (SeasonFinding f in m_SeasonFindings)
+            WriteFindings(writer, m_SeasonFindings);
+            writer.PropertyName("noPower");
+            WriteFindings(writer, m_SeasonNoPower);
+            writer.PropertyName("watch");
+            writer.ArrayBegin((uint)m_SeasonWatch.Count);
+            foreach (SkiSeasonMonthRow watched in m_SeasonWatch)
+            {
+                SkiSeasonMonthRow m = SeasonReportRules.InService(watched);
+                writer.TypeBegin("SkiResortMod.SeasonWatchMonth");
+                writer.PropertyName("key");
+                writer.Write(m.Key);
+                writer.PropertyName("dayMin");
+                writer.Write(SeasonMinutes(m.Day));
+                writer.PropertyName("snowMin");
+                writer.Write(SeasonMinutes(m.Snow));
+                writer.PropertyName("stormMin");
+                writer.Write(SeasonMinutes(m.Storm));
+                writer.PropertyName("offMin");
+                writer.Write(SeasonMinutes(m.Off));
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
+            writer.TypeEnd();
+        }
+
+        private void WriteFindings(IJsonWriter writer, List<SeasonFinding> findings)
+        {
+            writer.ArrayBegin((uint)findings.Count);
+            foreach (SeasonFinding f in findings)
             {
                 writer.TypeBegin("SkiResortMod.SeasonFinding");
                 writer.PropertyName("kind");
@@ -118,25 +147,6 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
-            writer.PropertyName("watch");
-            writer.ArrayBegin((uint)m_SeasonWatch.Count);
-            foreach (SkiSeasonMonthRow m in m_SeasonWatch)
-            {
-                writer.TypeBegin("SkiResortMod.SeasonWatchMonth");
-                writer.PropertyName("key");
-                writer.Write(m.Key);
-                writer.PropertyName("dayMin");
-                writer.Write(SeasonMinutes(m.Day));
-                writer.PropertyName("snowMin");
-                writer.Write(SeasonMinutes(m.Snow));
-                writer.PropertyName("stormMin");
-                writer.Write(SeasonMinutes(m.Storm));
-                writer.PropertyName("offMin");
-                writer.Write(SeasonMinutes(m.Off));
-                writer.TypeEnd();
-            }
-            writer.ArrayEnd();
-            writer.TypeEnd();
         }
 
         /// <summary>The share of m_SeasonSign's pass income that stays with other dates, NaN = not known.</summary>

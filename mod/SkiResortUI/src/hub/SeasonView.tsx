@@ -24,8 +24,9 @@ import {
 } from "./historyRules";
 import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
+import { ICON_NO_POWER } from "./hubRules";
 import { textScale } from "./iconKey";
-import { seasonPick$, viewRoom$ } from "./hubState";
+import { historyBack$, seasonPick$, view$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
@@ -38,13 +39,14 @@ const DASH = "–";
 const round = (v: number): number => Math.round(v);
 const pos = (v: number): number => (v > 0 ? v : 0);
 /** A season's short name: "2027/28", or "2027" where the season starts in January. */
-const seasonShort = (season: number): string => (seasonIsOneYear() ? String(season) : `${season}/${pad2(season + 1)}`);
+export const seasonShort = (season: number): string => (seasonIsOneYear() ? String(season) : `${season}/${pad2(season + 1)}`);
 
-const FINDING_ICON: Readonly<Record<number, string>> = {
+export const FINDING_ICON: Readonly<Record<number, string>> = {
   [SEASON_FINDING.EndEarlier]: "Media/Game/Icons/Calendar.svg",
   [SEASON_FINDING.OpenLater]: "Media/Game/Icons/Calendar.svg",
   [SEASON_FINDING.LiftNoTrail]: HUB_ICON.lift.src,
   [SEASON_FINDING.DepotNoLine]: "Media/Game/Icons/BusLine.svg",
+  [SEASON_FINDING.LiftNoPower]: ICON_NO_POWER,
 };
 
 /** The head: the season's name between two arrows, and its result at the right. An arrow without a season on its side is dim and does nothing. */
@@ -223,38 +225,57 @@ function monthsArg(mask: number, t: Translate): JSX.Element | string {
   return m.kind === "two" ? <LocText entry={HUB_FMT.seasonMonthsTwo} args={ends} /> : <LocText entry={HUB_FMT.seasonMonthsRun} args={ends} />;
 }
 
-/** One finding: the fact and what it cost, then the change. Only new dates name a saving: snow guns and a bus line cost money. */
-function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow[]; t: Translate }): JSX.Element {
-  const money = numArg(f.worth, Unit.Money);
+/** What a finding saw. */
+export function findingFact(f: SeasonFinding, lifts: readonly LiftRow[], t: Translate): JSX.Element {
   const months = monthsArg(f.monthMask, t);
-  const lift = lifts.find((l) => sameEntity(l.entity, f.lift));
-  let fact: JSX.Element, lever: JSX.Element | string;
+  const lift = lifts.find((l) => sameEntity(l.entity, f.lift)), LIFT = lift ? lift.name : t(HUB_LOC.todaySomeLift);
   switch (f.kind) {
-    case SEASON_FINDING.LiftNoTrail:
-      fact = <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT: lift ? lift.name : t(HUB_LOC.todaySomeLift), MONTHS: months }} />;
-      lever = t(HUB_LOC.seasonFindGuns);
-      break;
-    case SEASON_FINDING.DepotNoLine:
-      fact = <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months }} />;
-      lever = t(HUB_LOC.seasonFindBus);
-      break;
-    default:
-      fact = f.guests > 0 ? <LocText entry={HUB_FMT.seasonFindFew} args={{ MONTHS: months, N: numArg(f.guests, Unit.Integer) }} />
-        : <LocText entry={HUB_FMT.seasonFindNone} args={{ MONTHS: months }} />;
-      lever = f.kind === SEASON_FINDING.EndEarlier ? <LocText entry={HUB_FMT.seasonFindEnd} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />
-        : <LocText entry={HUB_FMT.seasonFindOpen} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
+    case SEASON_FINDING.LiftNoTrail: return <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT, MONTHS: months }} />;
+    case SEASON_FINDING.LiftNoPower: return <LocText entry={HUB_FMT.seasonFindNoPower} args={{ LIFT, MONTHS: months }} />;
+    case SEASON_FINDING.DepotNoLine: return <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months }} />;
+    default: return f.guests > 0 ? <LocText entry={HUB_FMT.seasonFindFew} args={{ MONTHS: months, N: numArg(f.guests, Unit.Integer) }} />
+      : <LocText entry={HUB_FMT.seasonFindNone} args={{ MONTHS: months }} />;
   }
+}
+
+/** What to change. Only new dates name a saving: snow guns and a bus line cost money. */
+export function findingLever(f: SeasonFinding, t: Translate): JSX.Element | string {
+  const money = numArg(f.worth, Unit.Money);
+  switch (f.kind) {
+    case SEASON_FINDING.LiftNoTrail: return t(HUB_LOC.seasonFindGuns);
+    case SEASON_FINDING.LiftNoPower: return t(HUB_LOC.seasonFindPower);
+    case SEASON_FINDING.DepotNoLine: return t(HUB_LOC.seasonFindBus);
+    case SEASON_FINDING.EndEarlier: return <LocText entry={HUB_FMT.seasonFindEnd} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
+    default: return <LocText entry={HUB_FMT.seasonFindOpen} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
+  }
+}
+
+/** One finding: the fact and what it cost (a lift without power: not known, so nothing), then the change. */
+function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow[]; t: Translate }): JSX.Element {
   return (
     <div className={styles.seasonFind}>
       <AssetIcon src={FINDING_ICON[f.kind] ?? FINDING_ICON[SEASON_FINDING.EndEarlier]} className={styles.seasonFindIcon} />
       <div className={styles.seasonFindText}>
         <div className={styles.seasonFindFact}>
-          <div className={styles.seasonFindWhat}>{fact}</div>
-          <div className={styles.seasonFindCost}><SignedNum value={-f.cost} unit={Unit.Money} /></div>
+          <div className={styles.seasonFindWhat}>{findingFact(f, lifts, t)}</div>
+          {f.cost > 0 && <div className={styles.seasonFindCost}><SignedNum value={-f.cost} unit={Unit.Money} /></div>}
         </div>
-        <div className={styles.seasonFindLever}>{lever}</div>
+        <div className={styles.seasonFindLever}>{findingLever(f, t)}</div>
       </div>
     </div>
+  );
+}
+
+/** The months of all seasons are one page further. */
+function HistoryLink({ t }: { t: Translate }): JSX.Element {
+  return (
+    <Tip tip={t(HUB_LOC.tileTipHistory)}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink) }}
+        onSelect={() => { historyBack$.update("season"); view$.update("history"); }}>
+        <div className={styles.infoLabel}>{t(HUB_LOC.tileHistory)}</div>
+        <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.seasonLinkMark} />
+      </Button>
+    </Tip>
   );
 }
 
@@ -280,7 +301,7 @@ export function SeasonView(): JSX.Element {
   const year = useMemo(() => (area ? monthBuckets(area, seasonFirstKey(season), seasonFirstKey(season) + 11) : []), [area, season]);
   const before = useMemo(() => compareSeason(area, season), [area, season]);
   const hours = !city && report ? liftHours(report.watch, season) : null;
-  const findings = !city && report && report.over === season ? report.findings : [];
+  const findings = !city && report && report.over === season ? [...report.noPower, ...report.findings] : [];
 
   const scope = history.length > 1 && (
     <div className={styles.histControls}>
@@ -301,8 +322,9 @@ export function SeasonView(): JSX.Element {
       {scope}
       {!totals ? <div className={styles.histNote}>{t(!sign && !city ? HUB_LOC.historyUnlinked : HUB_LOC.historyEmpty)}</div> : (
         <>
-          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2)}
+          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2, 1)}
             samples={samples} t={t} />
+          <HistoryLink t={t} />
           {/* No keep block: at a large text scale the first lines stay under the chart, on the first page */}
           {findings.length > 0 && (
             <>

@@ -63,6 +63,9 @@ namespace SkiResortMod.Systems
         public const float TopShare = 0.10f, BottomShare = 0.93f, SideShare = 0.045f;
         /// <summary>The content's bottom share: BottomShare, or PanoramaRoads.BottomShareRoads with a road in the foreground band.</summary>
         public static float BottomShareOf(int roadBand) => roadBand != 0 ? PanoramaRoads.BottomShareRoads : BottomShare;
+
+        /// <summary>The same for a picture that may keep its foot free (PanoramaState.Bottom).</summary>
+        public static float BottomShareOf(in PanoramaState st) => st.Bottom > 0f ? st.Bottom : BottomShareOf(st.RoadBand);
         public const float SummitSideM = 300f, SummitEdgeShare = 0.12f, FrontPitchMaxDeg = 50f, VisTolM = 10f;
         public const float FarBandShare = 0.22f, SkyMarginShare = 0.05f;
         /// <summary>The azimuth scan (the host's PR-4 table): ScanSteps azimuths 360 / ScanSteps degrees apart, each framed and
@@ -1059,6 +1062,8 @@ namespace SkiResortMod.Systems
         /// LowTrails = trails under BackLowShare visible, Back = 1 when the scene has a back side (BackSideOf).</summary>
         public float HiddenShare;
         public int LowTrails, Back;
+        /// <summary>The share of the height the content ends at, for a picture whose foot carries the hub's words (0 = BottomShareOf the road band).</summary>
+        public float Bottom;
         /// <summary>PanoramaFraming.Plain (0) or Fitted (1).</summary>
         public int Framing;
         /// <summary>1 = the picture of one part (PanoramaParts): the ground above and beside the part does not widen the frame.</summary>
@@ -2051,7 +2056,7 @@ namespace SkiResortMod.Systems
             // the foreground band (a road near the base: the content ends higher, the bottom shows the valley road and the village)
             st.HasBase = PanoramaRoads.BaseAnchor(ref Lifts, ref Buildings, out st.BaseAt) ? 1 : 0;
             st.RoadBand = PanoramaRoads.HasBandRoad(ref RoadPts, st.BaseAt, st.HasBase != 0) ? 1 : 0;
-            float bandAspect = h * (PanoramaPasses.BottomShareOf(st.RoadBand) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
+            float bandAspect = h * (PanoramaPasses.BottomShareOf(in st) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
             float bestErr = float.MaxValue;
             int best = 0;
             for (int k = 0; k < 5; k++)
@@ -2156,14 +2161,14 @@ namespace SkiResortMod.Systems
                     Scratch.Add(c.W);
                     samples++;
                 }
-                float band = h * (PanoramaPasses.BottomShareOf(st.RoadBand) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
+                float band = h * (PanoramaPasses.BottomShareOf(in st) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
                 PanoramaFraming.Squeeze(ref v, ref Scratch, samples, ref BlurC, band, ref lMin, ref lMax, ref uMin, ref uMax);
             }
             float span = uMax - uMin;
             uMin -= 0.02f * span;
             float lPad = 0.04f * (lMax - lMin);
             aspect = (uMax - uMin) / (lMax - lMin + 2f * lPad);
-            PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, PanoramaPasses.TopShare, PanoramaPasses.BottomShareOf(st.RoadBand), PanoramaPasses.SideShare);
+            PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, PanoramaPasses.TopShare, PanoramaPasses.BottomShareOf(in st), PanoramaPasses.SideShare);
             if (st.Framing == PanoramaFraming.Fitted && (v.FrontDrop = PanoramaFraming.FrontShort(ref F, ref FTab, ref CTab, v)) > 0f)
                 PanoramaRules.BuildTables(v, ref FTab, ref CTab);
             st.ContentTopShare = (v.RowBase - uMax * v.Scale) / h;

@@ -93,7 +93,7 @@
     return v;
   }
   function get(name) { const b = bindings.get(key("skiResort", name)); return b ? b.value : undefined; }
-  function set(name, value) { if (name === "infoviewPanel") { setInfoviewPanel(value); return; } bindValue("skiResort", name, value).update(value); }
+  function set(name, value) { if (name === "infoviewPanel") { setInfoviewPanel(value); return; } if (name === "selectedPanel") { setSelectedPanel(value); return; } if (name === "lightingState" || name === "simulationPaused") { window["cs2/bindings"].time[name + "$"].update(value); return; } bindValue("skiResort", name, value).update(value); }
   function sameEntity(a, b) { return (a ? a.index : 0) === (b ? b.index : 0) && (a ? a.version : 0) === (b ? b.version : 0); }
   function showArea(id) {
     const g = get("trailMap");
@@ -160,6 +160,10 @@
       const order = a.order.slice(); order[i] = a.order[j]; order[j] = a.order[i];
       return Object.assign({}, a, { order });
     }) })); },
+    hideHint: (sign, id) => { const a = (get("hiddenHints") || []).filter((x) => x.sign.index !== sign.index), o = (get("hiddenHints") || []).find((x) => x.sign.index === sign.index);
+      set("hiddenHints", a.concat([{ sign, ids: (o ? o.ids : []).filter((x) => x !== id).concat([id]) }])); },
+    showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? { sign, ids: x.ids.filter((y) => y !== id) } : x)).filter((x) => x.ids.length > 0)),
+    addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
     // The painted view of the harness (scenarios.js SkiPanoramaView): the large resort for a map with areas, else Ash Flat. A failed image turns
@@ -352,6 +356,8 @@
     game: { activeGameScreen$: bindLocalValue(0), activeGamePanel$: bindLocalValue(null), blockingPanelActive$: bindLocalValue(false) },
     toolbar: { selectedAssetMenu$: bindLocalValue({ index: 0, version: 0 }) },
     infoview: { infoviews$: bindLocalValue([]) },
+    // the scenario keys `lightingState` (LightingState: 2 = day) and `simulationPaused`
+    time: { lightingState$: bindLocalValue(2), simulationPaused$: bindLocalValue(false) },
   };
   // A stand-in for the game's Disaster Control panel, in the game's own markup and classes (index.js ActiveInfoviewPanel, InfoviewMenu), so
   // index.css gives it its real place, width and height. The scenario key `infoviewPanel`: null, or { menu: the info view menu is open,
@@ -386,6 +392,27 @@
       '<div class="container_Mil"><div class="button_FBo item_IYJ" style="background:rgba(255,255,255,.2)"></div></div>'.repeat(n) + "</div>").join("") + "</div></div>";
     el.innerHTML = v.menu ? '<div class="infoview-menu_LhU">' + menu + "<div>" + panel + "</div></div>" : panel;
     if (v.menu) el.querySelector(".active-infoview-panel_aTq").style.maxWidth = "440rem";   // .menu_O_M+div reaches the panel itself in the game
+    stage.insertBefore(el, stage.firstChild);
+  }
+  // A stand-in for the game's selected-info panel, in the game's own markup and classes (index.js SelectedInfoPanel), so index.css gives it
+  // its real place and width. The scenario key `selectedPanel`: null, or { side: "household" (the family list), "line" (the stops of a
+  // transit line) or "", scroll: the panel has a scroll bar, 12rem wider }.
+  let selections = 7;
+  function setSelectedPanel(v) {
+    const old = document.getElementById("h-selected");
+    if (old) old.remove();
+    const stage = document.getElementById("stage");
+    if (!v || !stage) return;
+    window["cs2/bindings"].selectedInfo.selectedEntity$.update({ index: ++selections, version: 1 });
+    const el = document.createElement("div");
+    el.id = "h-selected";
+    el.className = "info-layout_BVk";
+    const head = (t) => '<div class="header_H_U header_Bpo"><div class="title-bar_PF4"><div class="icon-space_h_f"></div><div class="title_SVH title_zQN">' + t + '</div><div class="icon-space_h_f"></div></div></div>';
+    const rows = (n) => '<div class="content_XD5 content_AD7" style="padding:10rem 16rem;font-size:var(--fontSizeS);color:#fff">' + ('<div style="padding:5rem 0">Row</div>').repeat(n) + "</div>";
+    const side = v.side === "household" ? '<div class="panel_YqS household-sidebar-section_Pp8 sidebar_fgt">' + head("The Castiel Family") + rows(8) + "</div>"
+      : v.side === "line" ? '<div class="panel_YqS line-visualizer-section_MKT sidebar_fgt">' + head("Line") + rows(12) + "</div>" : "";
+    el.innerHTML = '<div class="wrapper_SgH"><div class="row_OqM container_Ty2 selected-info-panel_iIe">' + side +
+      '<div class="panel_YqS selected-info-panel_gG8' + (v.scroll ? " scrollbar-visible_MOy" : "") + '">' + head("Sasha Castiel") + rows(v.rows || 11) + "</div></div></div>";
     stage.insertBefore(el, stage.firstChild);
   }
   window["cs2/modding"] = {};

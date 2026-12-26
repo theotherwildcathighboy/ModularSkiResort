@@ -263,7 +263,7 @@ namespace ResortBatch
             Check(occ != null && occ.Contains("m_Riders.RidersOnCarriers(") && occ.Contains("HazardSlideRules.Targets("), "AV-S13",
                   "Occupancy does not wait for riders on a closed lift's carriers (critique M1) or does not cap the targets (H1)");
             string scan = Body(s, "private void ScanPath(");
-            Check(scan != null && scan.Contains("HazardSlideRules.CorridorBounds(") && scan.Contains("HazardSlideRules.QuadInCorridor(") &&
+            Check(scan != null && scan.Contains("HazardSlideRules.CorridorBounds(") && scan.Contains("m.Snow.Hits(c0, c1, c2, c3)") &&
                   scan.Contains("HazardSlideRules.Indestructible(") && scan.Contains("m_ScanMaxMs"), "AV-S13",
                   "ScanPath lost its bounds prefilter, footprint test, indestructible skip or timing (critique M2, H1)");
             string kill = Body(s, "private bool DestroyBuilding(");

@@ -13,7 +13,7 @@ import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
 import type { LiftRow, ProblemRow, ResortRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { LIFT_WHY_WORDS, areaCapacityShown, capacityInRiders, liftClock, liftClosedLine, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, liftWhyIndex, sameFields } from "./hubRules";
+import { LIFT_WHY_WORDS, areaCapacityShown, capacityInRiders, liftClock, liftClosedLine, liftCostFullClosed, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, liftWhyIndex, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
@@ -99,6 +99,7 @@ function liftCostReducedEntry(reason: LiftCostReason): LocEntry | null {
     case "noPower": return HUB_LOC.liftCostReducedNoPower;
     case "sectionMissing": return HUB_LOC.liftCostReducedSectionMissing;
     case "unfinished": return HUB_LOC.liftCostReducedUnfinished;
+    case "closedByYou": return HUB_LOC.liftCostReducedClosed;
     case "noOpenRun": return HUB_LOC.liftCostReducedNoOpenRun;
     default: return null;
   }
@@ -110,7 +111,7 @@ export function liftTypeWord(row: LiftRow, t: Translate): string | null {
   return e ? t(e) : null;
 }
 
-function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined, summer: boolean): JSX.Element {
+function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean, facts: readonly ProblemRow[] | undefined, summer: boolean, fullClosed: boolean): JSX.Element {
   const straight = row.alignKnown &&
     Math.abs(row.alignOffsetM) <= ALIGN_TOLERANCE_M && Math.abs(row.alignYawDeg) <= ALIGN_TOLERANCE_DEG;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -147,7 +148,7 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
         <LocText key="ct" entry={HUB_FMT.liftCapacityTip} args={{ SEATS, SPEED }} />,
         { label: t(HUB_LOC.liftRuns), value: <Num value={row.runsServed} unit={Unit.Integer} /> },
         { label: t(HUB_LOC.liftCost), value: row.costMonth >= 0 ? <Num value={row.costMonth} unit={Unit.MoneyPerMonth} /> : "–" },
-        reduced && t(reduced),
+        reduced ? t(reduced) : fullClosed && t(HUB_LOC.liftCostFullClosed),
         { label: t(HUB_LOC.liftSections), value: <Num value={row.sections} unit={Unit.Integer} /> },
         { label: t(HUB_LOC.liftTowers), value: <Num value={row.towers} unit={Unit.Integer} /> },
         {
@@ -231,10 +232,10 @@ function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, t
   const inner = (
     <>
       {halfDot ? <HalfDot /> : <div className={markCls} />}
-      <div className={styles.rowName}>
+      <div className={cx(styles.rowName, !renaming && styles.liftPlateCell)}>
         {renaming ? (
           <RenameField key="rename" initial={row.name} onCommit={(text) => onRename(row, text)} onClose={onRenameClose} />
-        ) : row.name}
+        ) : <div className={styles.liftPlate}>{row.name}</div>}
       </div>
       {typeWords && (
         <StableWidth samples={typeWords} align="end" className={styles.liftTypeWord}>
@@ -249,7 +250,8 @@ function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, t
   return (
     <div className={cx(styles.liftRow2, focused && styles.runRowFocused)}>
       <div className={styles.liftLine1}>
-        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial, facts, summer)} onPick={() => onPick(row)}
+        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial, facts, summer,
+          liftCostFullClosed(row, why, service, areaNight))} onPick={() => onPick(row)}
           penLines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
           {inner}
         </RowShell>

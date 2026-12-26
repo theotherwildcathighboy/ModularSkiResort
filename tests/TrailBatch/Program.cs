@@ -63,6 +63,8 @@ namespace TrailBatch
                 BowlSlidePreview();
                 return 0;
             }
+            if (SlideWidthPreview())   // the outlines of slides from above (SlideWidthPreview.cs)
+                return 0;
             if (Environment.GetEnvironmentVariable("TB_DECKSNOW_DIR") != null)   // a slide over a bridge, for the pictures (DeckSnow.cs)
             {
                 DeckSnowPreview();
@@ -119,6 +121,7 @@ namespace TrailBatch
             BowlSlideTests();   // a slide in a bowl draws itself (BowlSlide.cs, AV-BS1..BS4)
             DeckSnowTests();    // the snow on a hit bridge deck (DeckSnow.cs, AV-K1..K6)
             MapSlideTests();       // the slides outside the ski areas (MapSlide.cs, AV-W*)
+            SlideWidthTests();     // the outline of a slide and what it hits (SlideWidth.cs, AV-SW*)
             AvalancheMapTests();   // the avalanche paths of a whole map (AvalancheMap.cs, AV-M*)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             SkierRibbonTests();   // the skiers stand on the drawn ribbon (SkierRibbon.cs, SR-1..SR-4)
@@ -138,6 +141,7 @@ namespace TrailBatch
             TooltipFlipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TooltipFlip.cs)
             OpenTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (OpenTruth.cs)
             ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (ProbeGate.cs)
+            TrailSideTests();   // TB-SIDE: the side view in the hub's small card (TrailSide.cs)
             RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (RatingShown.cs)
             SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (SummerClear.cs)
             GroomCapacityTests();   // TB-GN, TB-GC: the grooming sheds' night, the tours, the coverage colors (GroomCapacity.cs)
@@ -401,6 +405,39 @@ namespace TrailBatch
                   TrailRules.SnowLineKey(g, 0) == "SNOW_NO_GUNS" && TrailRules.SnowLineKey(g, TrailRules.FlagLights) == "SNOW_NO_GUNS" &&
                   TrailRules.SnowLineKey(TrailRules.TrailNatural, TrailRules.FlagSnowmaking) == "SNOW_NO_GUNS", "TB-14e",
                   "the snow line names snowmaking for a trail built without it, or drops it for one built with it");
+            // TB-r363 a new trail's snow guns: the switch alone decides, and only a groomed trail or a cat track carries them. The fee line says
+            // "with snow guns" exactly where the guns raise the fee.
+            byte cat = TrailRules.TrailCatTrack, bare = TrailRules.TrailNatural;
+            const int Snow = TrailRules.FlagSnowmaking, Lit = TrailRules.FlagLights, Two = TrailRules.FlagTwoWay;
+            Check(TrailRules.NewFlags(g, Lit, true) == (Lit | Snow) && TrailRules.NewFlags(g, Lit | Snow, false) == Lit &&
+                  TrailRules.NewFlags(cat, Two, true) == (Two | Snow) && TrailRules.NewFlags(cat, Two, false) == Two &&
+                  TrailRules.NewFlags(bare, Snow, true) == 0 && TrailRules.NewFlags(TrailRules.TrailBowl, 0, true) == 0, "TB-r363", "the flags of a new trail");
+            Check(TrailRules.FeeHasGuns(g, Snow) && !TrailRules.FeeHasGuns(g, Lit) && !TrailRules.FeeHasGuns(bare, Snow) && !TrailRules.FeeHasGuns(cat, Two | Snow),
+                  "TB-r363", "the fee line names the guns");
+            Check(TrailRules.Fee(g, Snow, 20000f) - TrailRules.Fee(g, 0, 20000f) == SkiRunFees.SnowmakingStepBase + 2 * SkiRunFees.SnowmakingStepPerHa &&
+                  TrailRules.Fee(cat, Two | Snow, 20000f) == TrailRules.Fee(cat, Two, 20000f), "TB-r363", "what guns add to the fee of 2 ha");
+            // TB-r363u the Resort Planner's Undo refunds a trail with all it paid and leaves the trail tool's steps: Ctrl+Z after it pays nothing twice.
+            // Three trails got snow guns in one step (a toggle: one trail in one step), the planner then deleted some of them.
+            int[] paid = { 4000, 5000, 0 };
+            foreach (bool[] alive in new[] { new[] { true, true, true }, new[] { false, true, true }, new[] { true, false, false }, new[] { false, false, false } })
+            {
+                int city = -9000, live = 0;
+                for (int i = 0; i < paid.Length; i++)
+                {
+                    city += alive[i] ? 0 : TrailRules.Refund(paid[i]);
+                    live += alive[i] ? 1 : 0;
+                }
+                if (!TrailRules.UndoIsVoid(false, paid.Length, live))
+                    city += TrailRules.UndoMoney(TrailRules.LiveCharged(9000, paid, i => alive[i]));
+                Check(city == 0, "TB-r363u", $"guns on three trails, {live} left at the undo: the city ends at {city}, not 0");
+            }
+            Check(TrailRules.UndoIsVoid(false, 1, 0) && !TrailRules.UndoIsVoid(false, 1, 1) && !TrailRules.UndoIsVoid(false, 0, 0) && !TrailRules.UndoIsVoid(true, 2, 0),
+                  "TB-r363u", "one toggle on a trail that is gone is no step; a create, a delete and a join of loose ends are");
+            Check(TrailRules.LiveCharged(700, null, i => false) == 700 && TrailRules.LiveCharged(-300, new int[0], i => false) == -300, "TB-r363u", "a step of one trail keeps its sum");
+            // TB-r363p two pending trails, a pump house at one: the fee is the sum of what each is built with
+            var two = new List<TrailShape> { TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 30f), TrailRules.Line(new float2(900f, 0f), new float2(900f, 300f), 30f) };
+            TrailPending.Blocker(two, g, 0, long.MaxValue, null, null, null, out int mixed, null, i => i == 1 ? Snow : 0);
+            Check(mixed == TrailRules.Fee(g, 0, TrailRules.AreaM2(two[0])) + TrailRules.Fee(g, Snow, TrailRules.AreaM2(two[1])), "TB-r363p", "the fee of a mixed create");
             // TB-14f both keys exist, the guns share only in SNOW, and the tooltip picks the key by SnowLineKey with the readout's kind and flags
             string root = FindRepoRoot();
             string loc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "LocaleEN.cs"));

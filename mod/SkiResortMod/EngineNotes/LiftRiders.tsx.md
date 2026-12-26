@@ -8,7 +8,8 @@ lift is picked (the Runs view uses the same idiom).
 Close lift is a check box, because an on / off feature is a ToggleAct. C# owns the value (`LiftRiderCount.closed`, the saved
 SkiLiftService choice). A click sends `!closed`, and C# answers by pushing the value. The row's right end says Closing (skiers still
 ride to the top) or Closed (LIFT_SERVICE) in a fixed-width cell. The tooltip adds the line's fate. When two or more lifts load at the
-base station, it also says that the choice closes all of them. The check box is drawn only for a complete lift with a base station.
+base station, it also says that the choice closes all of them. Two rows give the upkeep of this lift while it runs and while it is closed
+(`LiftRow.costRunning` and `costClosed`). `costMonth` stays the price it pays now. The check box is drawn only for a complete lift with a base station.
 
 Edit sits at the right end of the same row, on every picked lift. It opens the lift tool on this lift (`editLift`: the lift-line tile's
 entry, whose first step is the section redo), and the camera flies there. It is lit while that tool is on from this Edit, and a click

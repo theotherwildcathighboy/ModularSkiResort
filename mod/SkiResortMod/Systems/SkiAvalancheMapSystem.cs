@@ -109,6 +109,7 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             Drop();
+            m_NoRows.Dispose();
             if (Current == this)
                 Current = null;
             base.OnDestroy();
@@ -337,6 +338,7 @@ namespace SkiResortMod.Systems
             job.From = m_At;
             job.To = m_At = math.min(m_NewZones.Length, m_At + ZonesPerJob);
             job.Points = m_NewPoints.AsArray();
+            job.Rows = m_NoRows;
             job.Heights = m_Heights;
             job.Exposed = m_NewExposed;
             m_Handle = Schedule(ref job, m_NewOwn);

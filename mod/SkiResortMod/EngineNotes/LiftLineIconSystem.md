@@ -4,12 +4,14 @@ Engine citations are `Game.X/File.cs:line` in tools/decompile/1.6.0f1.
 
 ## Rule
 
-A lift shows no vanilla electricity icon except the base station's "low voltage not connected" icon while its feed is not wired.
-The base's consumer warnings (no electricity, building bottleneck) go too. With no feed, they repeat the low-voltage icon. A city
-short of power reads in the hub's lift status. LiftServedRule reads the flag, never the icon. Our own "Lift line needed" icon (`SkiLiftLineNeeded`)
+A lift shows no vanilla electricity icon except two on its base station, never both:
+- no supply, neither a wire on the low-voltage stub nor a road that carries electricity (`StationLvRule.Supply`): "low voltage not connected",
+- a supply, and the lift stands for lack of power: the game's own no-electricity or building-bottleneck warning ("The no-power warning" below).
+
+LiftServedRule reads the consumer's flags, never the icon. Our own "Lift line needed" icon (`SkiLiftLineNeeded`)
 replaces the vanilla "high voltage not connected" icon on the same attach points. The placement
 infoview is closed for every lift line and station tool (SkiPlacementInfoviewSystem.md). Pure rules: `LiftLineIconRule`
-(tests/LiftBatch LI-1..LI-4, LI-9).
+(tests/LiftBatch LI-1..LI-4, LI-9..LI-12).
 
 Why: lifts are built on the power-line net class (the lift line is a `PowerLinePrefab`, a station has a `Transformer`). So vanilla
 treats them as high-voltage lines and transformers. It shows the player power-grid messages that make no sense for a ski lift.
@@ -21,10 +23,10 @@ treats them as high-voltage lines and transformers. It shows the player power-gr
 | Electricity infoview opened by the lift line tool | InfoviewInitializeSystem.cs:410-415 (`PowerLineData`) | removed: SkiPlacementInfoviewSystem closes it |
 | Electricity infoview opened by every station tool | InfoviewInitializeSystem.cs:290 (`Transformer`) | removed: same system, every `SkiCatalog.Stations` row |
 | "High voltage not connected" icon on a station (target: its stub node) and on a loose lift end | ConnectionWarningSystem.cs:2367, :2376-2401 (`UpdateConnectionWarnings`, `UpdateNodeConnectionWarnings` :1974-2010) | replaced: LiftLineIconSystem removes it in the same frame and shows `SkiLiftLineNeeded` |
-| "Low voltage not connected" icon on the base station | ConnectionWarningSystem.cs:2366 | kept (StationLvIconSystem only clears it when the feed IS wired, a vanilla false positive) |
+| "Low voltage not connected" icon on the base station | ConnectionWarningSystem.cs:2366 | kept while the station has no supply. With a wire or a road that carries electricity it is a vanilla false positive: this system and StationLvIconSystem remove it |
 | Transformer bottleneck, not enough production, bottleneck icons on a station | ElectricityStatusSystem.cs:131-134 (`BuildingNotificationJob`) | removed: LiftPowerCueSystem |
 | Bottleneck icon on a lift line edge | ElectricityStatusSystem.cs:66 (`NetEdgeNotificationJob`) | removed: LiftPowerCueSystem |
-| No electricity, building bottleneck icons on a base or top station | DispatchElectricitySystem.cs:141-142 | removed: LiftPowerCueSystem (the flags stay. The hub reads them) |
+| No electricity, building bottleneck icons on a base or top station | DispatchElectricitySystem.cs:141-142 | top: removed. Base: removed unless NoPowerCue shows it (LiftPowerCueSystem. The flags stay, the hub reads them) |
 | Transformer section in a station's info panel | TransformerSection.cs:82 (`Game.Buildings.Transformer`) | engine limit, accepted: hiding it needs a UI override of a vanilla section or removing `Transformer`, which the power path (PowerBridgeSystem) needs |
 | Asset menu properties: transformer capacity / input / output on a station, power line capacity on a lift line | PrefabUISystem.cs:863-955, binders at :1598-1601 | engine limit, accepted: the binders read `TransformerData` and the net's voltage layers, both load-bearing for power |
 | Electricity infoview drawing lift lines as high-voltage lines (when the player opens it) | the Electricity infomodes color power lanes by flow | engine limit, accepted. A mod-owned "Lifts" view is the way out (docs/research/lifts/lifts-infoview-feasibility-2026-11-02.md) |
@@ -105,7 +107,26 @@ gate is `updateIndex & (interval - 1) == offset` with `SimulationSystem.frameInd
 LiftPowerCueSystem is `UpdateAfter<_, ElectricityStatusSystem>(GameSimulation)`. It runs every simulation frame and acts only when
 `frameIndex & 127` is 126 or 127 (plus once after a load). It queues Removes in a buffer created after both vanilla buffers. This is the same
 same-frame override. DispatchElectricitySystem writes only on a flag change (SetWarning, :144-157), so a Remove on its frames is
-enough. Every station cue goes, so the net and building bottleneck prefabs may be one prefab without a special case.
+enough. The net and building bottleneck icons may be one prefab: then the status pass (offset 127) leaves a shown bottleneck warning alone.
+
+### The no-power warning (R362)
+
+The base's consumer warnings were removed in every state before 1.2. A station with no wire has no power either, so
+it showed two icons for one fault. The side effect was that a wired lift in a city short of power stood still with no icon at all.
+`LiftLineIconRule.NoPowerCue` now decides once per dispatch pass and per base station. The warning shows while all of these hold:
+- the census row is Complete and neither station is destroyed (a ruin has its own icon),
+- the station has a supply (`StationLvStubProbe.TrySupply`, read only while the lift reads NoPower),
+- `LiftCensusSystem.ReadLiftPower` reads NoPower: the lift stands, and the hub says the same,
+- the player has not closed the lift at either station (`SkiLiftService`),
+- the lift is not closed with its ski area, and that state is known (`LiftCharge.Closed`: the off-season or no open trail). A tram that carries
+  sightseers in summer is not closed,
+- a fresh wire had `FreshWirePasses` (5) passes. The game's warning is on before the wire comes and needs a flow cycle and a dispatch to clear.
+  A lift that was powered once, or had its supply at the load, skips this.
+
+It stays at night: a lift without power does not start in the morning. The flag names the icon (no electricity or bottleneck). The game removes
+its icon at the first good dispatch, but the lift stands until `PowerBackHoldFrames` are over. So the pass adds the icon again until the lift runs.
+The power is the prefetch copy, so the icon follows the game's flag one dispatch late (128 frames, 2 s at 1x).
+After a load the icon can be missing for the first passes, until the charge snapshot knows the lift's season state.
 
 Which edges. The stations come from `LiftCensusSystem.StationArrays`. The lift edges come from the census scope:
 - `LiftCensusSystem.CopyLiftEdges`: every lift-line edge of the last build. Station stubs of a lift-line prefab are in it.
@@ -139,5 +160,5 @@ LiftPowerCueSystem:
 - "created".
 - ARMED per Game load.
 - "!!!" once on a throw.
-- DUMP: passes, removes queued, edge passes from the census scope vs city walks.
+- DUMP: no-power icons shown at the last dispatch, passes, removes queued, edge passes from the census scope vs city walks.
 - `LiftPowerCue [scope]` once per load at the first audit (scope vs walk), a WARN on a miss.

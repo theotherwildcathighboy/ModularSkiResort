@@ -7,10 +7,10 @@
 //      the ends) and MergeStretches.
 // KO-2 avoid: every free tower of a plan gets a 10 m road through it. The new plan has no free tower in the stretch where it stays
 //      clear, and it is never less clear than the plan without the road (soft). Both draw directions.
+// KO-4 near: LiftLineInput.BoxNearLine with NearReachM keeps every net the tool judges (roads up to 180 m wide, crossings, lifts along).
 // KO-3 soft: a road stretch over the whole line: never less clear than without it (the fewest-towers search and the angle repair
 //      yield). The test reports towers past their angle caps and does not gate them. The breakover move does not step onto a road (a
 //      tower on a road is a build error, one past its cap a warning), at most one more per line.
-//      (the fewest-towers search and the angle repair yield. The repair may pick another fix, e.g. dropping a tower).
 
 using System;
 using System.Collections.Generic;
@@ -35,6 +35,7 @@ namespace LiftBatch
             Ko0NoChange();
             Ko1Geometry();
             Ko2Avoid();
+            Ko4Near();
             Ko3Soft();
             s_Check = null;
         }
@@ -122,6 +123,49 @@ namespace LiftBatch
             Check(m.Count == 3 && m[0].Equals(new float2(10f, 25f)) && m[1].Equals(new float2(50f, 70f)) && m[2].Equals(new float2(90f, 95f)),
                   T + "/merge", "merge gave " + string.Join(" ", m));
             s_Report.Add("KO-1 capsule geometry and merge");
+        }
+
+        /// <summary>The tool judges only the nets whose search-tree box BoxNearLine keeps. So no net that KeepoutOf, CrossAt or AlongOverlapM
+        /// answers for may be left out, on lines and pieces in every direction. The box here is the piece's own, the smallest the tree holds.</summary>
+        private static void Ko4Near()
+        {
+            const string T = "keepout/KO-4";
+            var rnd = new Unity.Mathematics.Random(20260u);
+            int near = 0, kept = 0, crossed = 0, along = 0;
+            const int N = 200000;
+            float headMax = 0f;
+            foreach (string type in new[] { "fixedGrip", "detachable", "gondola", "tram", "tbar" })
+                headMax = math.max(headMax, LiftTowerPlanConstants.For(type).HalfWidthM + LiftLineEdit.KeepoutClearM);
+            headMax = math.max(headMax, TBarRules.TrackOuterM);
+            LiftTowerPlanConstants dq = LiftTowerPlanConstants.For("detachable");
+            for (int i = 0; i < N; i++)
+            {
+                float2 a = rnd.NextFloat2(-1500f, 1500f);
+                math.sincos(rnd.NextFloat(0f, 2f * math.PI), out float sn, out float cs);
+                float2 b = a + rnd.NextFloat(60f, 2500f) * new float2(cs, sn);
+                float2 c = rnd.NextFloat2(-2500f, 2500f);
+                float turn = i % 3 == 0 ? rnd.NextFloat(-0.1f, 0.1f) : rnd.NextFloat(0f, 2f * math.PI);
+                math.sincos(turn, out float sn2, out float cs2);
+                float2 dir = i % 3 == 0 ? new float2(cs * cs2 - sn * sn2, sn * cs2 + cs * sn2) : new float2(cs2, sn2);
+                if (i % 3 == 0)
+                    c = math.lerp(a, b, rnd.NextFloat(-0.2f, 1.2f)) + rnd.NextFloat(-20f, 20f) * new float2(-sn, cs);
+                float2 d = c + rnd.NextFloat(1f, 400f) * dir;
+                var e = new LiftLineEdit(dq, new float3(a.x, G, a.y), new float3(b.x, G, b.y), G + 4f, G + 4f);
+                bool road = e.KeepoutOf(c, d, 90f + headMax, out _), cross = e.CrossAt(c, d, 5f, out _, out _);
+                bool lift = LiftLineInput.AlongOverlapM(a, b, c, d, 5f) > 0f;
+                bool box = LiftLineInput.BoxNearLine(a, b, LiftLineInput.NearReachM, math.min(c, d), math.max(c, d));
+                near += road ? 1 : 0; crossed += cross ? 1 : 0; along += lift ? 1 : 0; kept += box ? 1 : 0;
+                if ((road || cross || lift) && !box)
+                {
+                    Check(false, T, $"left out: line {a} -> {b}, piece {c} -> {d} (road {road}, cross {cross}, along {lift})");
+                    return;
+                }
+            }
+            Check(near > 1000 && crossed > 1000 && along > 1000, T, $"too few cases: {near} near, {crossed} crossed, {along} along");
+            Check(kept < N, T, "every piece kept: the search leaves nothing out");
+            Check(!LiftLineInput.BoxNearLine(new float2(0f, 0f), new float2(2000f, 2000f), LiftLineInput.NearReachM, new float2(1500f, 100f), new float2(1600f, 200f)),
+                  T, "a net far beside a diagonal line is kept");
+            s_Report.Add($"KO-4 {N} random pieces: {near} in road reach, {crossed} crossed, {along} along, none left out; {kept} kept");
         }
 
         private static void Ko2Avoid()

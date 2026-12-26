@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>What one pump feeds at once at -4 C (m2).</summary>
         public const float PumpM2 = 60000f;
+        public const float ReferenceAirC = -4f;
 
         public const int MinPumps = 1, MaxPumps = 4;
 

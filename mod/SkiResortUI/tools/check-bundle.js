@@ -186,6 +186,10 @@ const PANEL_BINDINGS = new Set([
   "operations$",   // the grooming sheds and pump houses
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
   "seasonReport$",   // the season page and the row that opens it
+  "toolFacts$",   // the small card's numbers
+  "hubMotion$",   // the option "Animations in the hub"
+  "hiddenHints$",   // the hints the player hid on the Overview
+  "mountain$", "mountainMoves$",   // the Overview's painted mountain: C# paints it only while the UI observes it
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
 /**
@@ -195,12 +199,12 @@ const PANEL_BINDINGS = new Set([
  * component's subscriptions with the panel closed.
  */
 const ALWAYS_MOUNTED_FILES = new Set([
-  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BusCard.tsx", "hub/StaffCard.tsx", "hub/AvalancheLegend.tsx",
+  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BusCard.tsx", "hub/StaffCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
 ]);
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([
-  "hub/HubPanel.tsx", "hub/HubHeader.tsx", "hub/StartCard.tsx", "hub/StatusBlock.tsx", "hub/ViewTiles.tsx",
-  "hub/OverviewView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
+  "hub/HubPanel.tsx", "hub/HubHeader.tsx", "hub/AreaList.tsx", "hub/StartCard.tsx", "hub/StatusBlock.tsx", "hub/ViewTiles.tsx",
+  "hub/AttractionView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
   "hub/GuestsView.tsx", "hub/MoneyView.tsx", "hub/BuildStrip.tsx", "hub/TreeControls.tsx",
   "hub/HistoryView.tsx", "hub/HistoryChart.tsx", "hub/SeasonView.tsx", "hub/SeasonLink.tsx",
   "hub/LiftRiders.tsx",
@@ -209,6 +213,8 @@ const PANEL_FILES = new Set([
   "hub/LodgeSeats.tsx",   // 1.1 T345b
   "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
   "hub/Operations.tsx",
+  "hub/ToolCard.tsx",   // the small card while a tool runs
+  "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/SeasonNet.tsx", "hub/Mountain.tsx",   // the first page
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");
@@ -234,6 +240,7 @@ const ENUM_PAIRS = [
   ["LIFT_WAIT", "Systems/LiftRiderRules.cs", "LiftWaitGrade"],
   ["LIFT_SERVICE", "Systems/SkiLiftDayRules.cs", "LiftServiceState"],
   ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
+  ["SKIER_PLACE", "Systems/SkierCardRules.cs", "SkierPlace"],
   ["RUN_END", "Systems/SkiRunGraphRules.cs", "RunEnd"],
   ["LIFT_TOP_END", "Systems/SkiRunGraphRules.cs", "LiftTopEnd"],
   ["LIFT_FEED", "Systems/SkiLiftSpreadRules.cs", "LiftFeed"],  // contract 96 (r65)

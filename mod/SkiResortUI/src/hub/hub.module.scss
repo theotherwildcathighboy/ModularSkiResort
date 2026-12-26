@@ -58,6 +58,15 @@ $tabH: calc(24rem * var(--fontScale));
   --hubKindUnknown: rgba(150, 160, 170, 1);
   // 1.1 T6: the trail map (TrailMap.tsx). An SVG attribute cannot read a variable, so trailMapRules.ts MAP_COLOR repeats these and the
   // run ratings above; test-hub-rules T-map.1 checks the copies.
+  --hubMtSky: rgba(150, 178, 206, 1);       // the painted mountain's box until its picture is there (the painter's sky)
+  --hubMtNight: rgba(18, 32, 78, 0.56);
+  --hubMtStorm: rgba(186, 195, 206, 0.6);
+  --hubMtChair: rgba(238, 158, 22, 1);      // a chair of a lift that runs
+  --hubMtStill: rgba(112, 122, 136, 1);     // and of one that stands
+  --hubMtChairEdge: rgba(40, 34, 28, 0.9);
+  --hubMtLamp: rgba(255, 214, 140, 1);
+  --hubMtLampGlow: rgba(255, 190, 100, 0.3);
+  --hubMtFault: rgba(226, 40, 32, 1);
   --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
   --hubMapLiftPrinted: rgb(150, 20, 32);   // PrintRules.LiftInk
@@ -72,7 +81,8 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapForest: rgba(130, 159, 141, 1);          // T337: full forest on flat valley snow (C# TrailMapRules, test-hub-rules T-map.12)
   --hubMapWater: rgba(158, 188, 210, 1);           // T337: deep water (C# TrailMapRules WaterR / G / B)
   --hubPanoInk: rgba(27, 30, 38, 1);               // 1.1 panorama P1: the lettering over the painting (P0 Labels Ink)
-  --hubPanoLiftInk: rgba(142, 27, 36, 1);          // the compass needle
+  --hubPanoLiftInk: rgba(142, 27, 36, 1);          // the compass needle, a lift's name plate
+  --hubSignPaper: rgba(251, 249, 243, 1);          // the plate of a lift's name (the poster's paper)
   --hubPanoHit: rgba(255, 255, 255, 0.35);         // a printed name under the pointer
   --hubMapLabelDim: rgba(82, 90, 104, 1);          // P3a (T347): a stats label on the paper (dim by color, never by opacity)
   --hubMapTrack: rgba(200, 207, 215, 1);           // P3a: the share bar's empty track on the paper
@@ -158,6 +168,118 @@ $tabH: calc(24rem * var(--fontScale));
   flex-direction: column;
   align-items: stretch;
   padding-bottom: 6rem;
+}
+
+// A tool runs: the panel's box keeps its size and place, and the card stands at its foot. So the dock and the families stay under the mouse,
+// and a dragged panel stays where it is. The box itself draws nothing (the game's panel colors its parts), so clicks above the card go to the map.
+.panelCard {
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.panelCard > div {
+  pointer-events: auto;
+}
+
+.panelCard > .panelContentCard {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: auto;
+}
+
+.bodyHidden {
+  display: none;
+}
+
+.toolCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6rem 0rem 6rem 0rem;
+}
+
+// A trail being drawn: its sign, its rating, three numbers and the slope from the side
+.toolHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 2rem 10rem 6rem 6rem;
+}
+
+.toolSign {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(60rem * var(--fontScale));
+  height: calc(42rem * var(--fontScale));
+  margin-right: 8rem;
+  font-size: calc(36rem * var(--fontScale));   // the marker's shapes are in em
+}
+
+.toolTitle {
+  font-size: var(--fontSizeM);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.toolFactRow {
+  display: flex;
+  flex-direction: row;
+  padding: 0rem 10rem 8rem 10rem;
+}
+
+.toolFact {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.toolFactValue {
+  font-size: var(--fontSizeM);
+  line-height: 125%;
+  color: var(--normalTextColor);
+  white-space: nowrap;
+}
+
+.toolFactLabel {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.toolSide {
+  height: calc(76rem * var(--fontScale));   // sideRules.ts SIDE_H
+  margin: 0rem 10rem 4rem 10rem;
+  overflow: hidden;
+  background-color: var(--hubCardBg);
+  border-radius: 3rem;
+}
+
+.toolSideSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.toolWhy {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 4rem 10rem 2rem 10rem;
+}
+
+.toolWhyText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-left: 6rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubCaution);
 }
 
 // One line instead of the body: C# absent, or the contract-mismatch line.
@@ -252,15 +374,22 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--activeColorNormal);
 }
 
-// r31 (DECISIONS 821): the History button while the History view shows. It wears the look of a shown view's tile (.tileOn), because the
-// button stands in for the History tile. A modifier: no height of its own (T46).
-.headerButtonOn,
-.headerButtonOn:hover {
-  background-color: rgba(0, 0, 0, 0);
-  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+// A header button in words ("Trail map")
+.headerWords {
+  flex-grow: 0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: calc(24rem * var(--fontScale));
+  margin-left: 6rem;
+  padding: 0rem 9rem;
+  font-size: var(--fontSizeS);
+  white-space: nowrap;
 }
 
-// Keeps its space so nothing moves (the Not linked entry has no pen and no fly-to).
+// Keeps its space so nothing moves (the arrows of a single ski area).
 .hiddenKeepSpace {
   visibility: hidden;
 }
@@ -273,24 +402,9 @@ $tabH: calc(24rem * var(--fontScale));
   min-width: 0rem;
 }
 
-.switcherName {
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  margin-left: 6rem;
-  margin-right: 4rem;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  text-align: center;
-  color: var(--normalTextColor);
-}
-
 // ---- RenameField ---------------------------------------------------------------------------
 
-.renameInput,
-.renameInputHeader {
+.renameInput {
   width: 100%;
   min-width: 0rem;
   height: 1.6em;
@@ -312,10 +426,6 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-color: var(--accentColorNormal);
   border-radius: 3rem;
   pointer-events: auto;
-}
-
-.renameInputHeader {
-  text-align: center;
 }
 
 // ---- shared lines and buttons --------------------------------------------------------------
@@ -510,27 +620,6 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
-// The header legend: the Info glyph looks and hovers like its neighbors (.headerButton: same disc, same accent color), so it reads as
-// something to point at. Hover only: its tooltip is the symbol table, titled "Symbols".
-.legendInfoBox {
-  display: flex;
-  flex-direction: row;
-  flex-grow: 0;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: calc(24rem * var(--fontScale));
-  height: calc(24rem * var(--fontScale));
-  margin-left: 6rem;
-  border-radius: 50%;
-}
-
-.legendInfoGlyph {
-  width: calc(16rem * var(--fontScale));
-  height: calc(16rem * var(--fontScale));
-  background-color: var(--accentColorNormal);
-}
-
 // A tooltip body with its icon key under it (parts.tsx Tip)
 .tipStack {
   display: flex;
@@ -557,26 +646,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .iconKeyGap {
   margin-left: 0.8em;
-}
-
-.iconLegendGroup {
-  display: flex;
-  flex-direction: column;
-  margin-top: 4rem;
-}
-
-.iconLegendTitle {
-  color: var(--hubTextDim);
-}
-
-.iconLegendCell {
-  display: flex;
-  flex-direction: row;
-  flex-grow: 0;
-  flex-shrink: 0;
-  justify-content: center;
-  width: calc(1.95em * (1 - var(--fontScaleChange) / 2));
-  margin-right: 0.4em;
 }
 
 // ---- StableWidth / NumCell (J1, J7, vanilla FullWidthDigits, index.js@1007800) --------------
@@ -821,13 +890,36 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-color: var(--hubDiffFlat);
 }
 
+// A difficulty marker is the sign on the hill: the shape in its color with a light edge
 .bandGreen {
+  width: 0.78em;
+  height: 0.78em;
   border-radius: 50%;
   background-color: var(--hubDiffGreen);
+  border-style: solid;
+  border-top-width: 0.08em;
+  border-right-width: 0.08em;
+  border-bottom-width: 0.08em;
+  border-left-width: 0.08em;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
 }
 
 .bandBlue {
+  width: 0.74em;
+  height: 0.74em;
   background-color: var(--hubDiffBlue);
+  border-style: solid;
+  border-top-width: 0.08em;
+  border-right-width: 0.08em;
+  border-bottom-width: 0.08em;
+  border-left-width: 0.08em;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
 }
 
 .bandBlack {
@@ -849,8 +941,19 @@ $tabH: calc(24rem * var(--fontScale));
 // European grading (T162 rev. 2): discs. Green, blue, red and black piste (a light edge on the dark panel, like .bandBlack). The ski
 // route is an orange diamond with a dark edge, like its marker in the Alps.
 .bandEuGreen {
+  width: 0.78em;
+  height: 0.78em;
   border-radius: 50%;
   background-color: var(--hubDiffGreen);
+  border-style: solid;
+  border-top-width: 0.08em;
+  border-right-width: 0.08em;
+  border-bottom-width: 0.08em;
+  border-left-width: 0.08em;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
 }
 
 .bandEuRoute {
@@ -870,16 +973,40 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .bandEuBlue {
+  width: 0.78em;
+  height: 0.78em;
   border-radius: 50%;
   background-color: var(--hubDiffBlue);
+  border-style: solid;
+  border-top-width: 0.08em;
+  border-right-width: 0.08em;
+  border-bottom-width: 0.08em;
+  border-left-width: 0.08em;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
 }
 
 .bandEuRed {
+  width: 0.78em;
+  height: 0.78em;
   border-radius: 50%;
   background-color: var(--hubDiffRed);
+  border-style: solid;
+  border-top-width: 0.08em;
+  border-right-width: 0.08em;
+  border-bottom-width: 0.08em;
+  border-left-width: 0.08em;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
 }
 
 .bandEuBlack {
+  width: 0.78em;
+  height: 0.78em;
   border-radius: 50%;
   background-color: var(--hubDiffBlack);
   border-style: solid;
@@ -1075,6 +1202,40 @@ $tabH: calc(24rem * var(--fontScale));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+// A lift's name as its plate at the station and on the trail map: paper with the lift's red edge and lettering. The plate is as wide as the
+// name and never wider than its cell; a long name ends in an ellipsis as in every row.
+.liftPlateCell {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.liftPlate {
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: 0rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0rem 7rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.92em;
+  line-height: 1.25em;
+  color: var(--hubPanoLiftInk);
+  background-color: var(--hubSignPaper);
+  border-radius: 5rem;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubPanoLiftInk);
+  border-right-color: var(--hubPanoLiftInk);
+  border-bottom-color: var(--hubPanoLiftInk);
+  border-left-color: var(--hubPanoLiftInk);
 }
 
 // ---- Build strip (the panel footer, spec 4.2, J2, J4) ---------------------------------------
@@ -1343,6 +1504,28 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubEdge);
 }
 
+// Higher than its 14 rem row by 4 rem on each side (the row's own margins), so it is easy to hit.
+.cardSwitch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: calc(22rem * var(--fontScale));
+  padding: 0rem 4rem;
+  margin-left: 6rem;
+  font-size: var(--fontSizeXS);
+  line-height: calc(14rem * var(--fontScale));
+  color: var(--accentColorNormal);
+  white-space: nowrap;
+}
+
+.cardSwitchGlyph {
+  flex-shrink: 0;
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  margin-left: 4rem;
+}
+
 .famRow {
   display: flex;
   flex-direction: row;
@@ -1529,9 +1712,9 @@ $tabH: calc(24rem * var(--fontScale));
   flex-grow: 2;
 }
 
-// A long name beside a check box ("Snowmaking"). Nothing at text scale 1.0, 30 rem more than its neighbors at 1.5.
+// A long name beside a check box ("Snowmaking"): 14 rem more than its neighbors at text scale 1.0, 44 rem more at 1.5.
 .dockCellRoom {
-  flex-basis: calc(60rem * var(--fontScaleChange));
+  flex-basis: calc(14rem + 60rem * var(--fontScaleChange));
 }
 
 .dockCellNext {
@@ -2281,8 +2464,10 @@ $tabH: calc(24rem * var(--fontScale));
   flex-basis: calc(16rem * var(--fontScaleChange));
 }
 
-.tileLong {
-  flex-basis: calc(16rem * var(--fontScaleChange));
+.tileMountain {
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
 }
 
 .tile:hover {
@@ -2370,7 +2555,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // -- the Ski Bus card: right of the game's selected-info panel, same top ---------------------------------
-// left = --screenPadding (10rem) + the vanilla panel's width + an 8rem gap. The vanilla width grows with the text scale
+// The place when SideCard.tsx finds no game panel to stand beside: --screenPadding (10rem) + the vanilla panel's width + an 8rem gap. The vanilla width grows with the text scale
 // (index.css .selected-info-panel: calc(400rem * (.33333 + var(--fontScale) / 1.5)), max 580rem, reached only past 1.5).
 // A fixed 418rem put the vanilla panel 58rem under the merge card at text scale 1.25 (measured in game at 1080 and 2160).
 .busCard {
@@ -2388,6 +2573,19 @@ $tabH: calc(24rem * var(--fontScale));
   border-bottom-right-radius: 8rem;
   color: var(--normalTextColor);
   pointer-events: none;
+}
+
+// A row of a side card wraps where the box is narrow or the text large. Nothing of it is cut.
+.busCard .infoLabel {
+  white-space: normal;
+  overflow: visible;
+}
+
+.busCard .infoValue {
+  flex-shrink: 1;
+  max-width: 65%;
+  text-align: right;
+  white-space: normal;
 }
 
 // -- the legend of the avalanche areas, beside the game's Disaster Control panel ------------------------------------------------
@@ -2821,6 +3019,60 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
 }
 
+// The skier card: its labels are never cut (a long trail or lift name is), so it grows with the text like the snow card, 340 / 455 / 570 rem.
+.skierCard {
+  width: calc(340rem + 460rem * var(--fontScaleChange));
+}
+
+.skierCard .infoLabel {
+  flex-grow: 0;
+  flex-shrink: 0;
+  flex-basis: auto;
+  max-width: 55%;
+}
+
+.skierCard .infoValue {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  max-width: 100%;
+}
+
+.skierCard .infoValueName {
+  max-width: 100%;
+}
+
+// The skier card's title: the level mark, then the words. Its trail and lift names are the card's only controls (the accent color).
+.skierCardTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.skierCardPlace {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 1;
+  min-width: 0rem;
+  max-width: 100%;
+  height: 1.4em;
+  padding-top: 0rem;
+  padding-bottom: 0rem;
+  padding-left: 0rem;
+  padding-right: 0rem;
+  font-size: var(--fontSizeS);
+  color: var(--accentColorNormal);
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+  pointer-events: auto;
+}
+
+.skierCardPlace:hover {
+  background-color: var(--hoverColorNormal);
+}
+
 // -- receipt and list rows (design 5.2): the vanilla InfoRow metrics ---------------------------------
 .infoLine {
   display: flex;
@@ -2833,6 +3085,11 @@ $tabH: calc(24rem * var(--fontScale));
   padding-right: 10rem;
   font-size: var(--fontSizeS);
   line-height: 130%;
+}
+
+.busCard .infoLine {
+  height: auto;
+  min-height: calc(1.3em + 10rem);
 }
 
 .infoSub {
@@ -4927,6 +5184,417 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // One finding of the season page: its icon, the fact with its cost in the value column, the change under it. The text wraps, never cut.
+// ---- the Overview (OverviewPage.tsx, WorthALook.tsx, SeasonNet.tsx) ----------------------------------------------------
+// A row is a card: [icon | title over detail | worth over its unit | arrow] and beside that button the x. Text wraps, numbers never do.
+.lookRow {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: 6rem;
+  margin-right: 6rem;
+  margin-bottom: 4rem;
+  background-color: var(--hubCardBg);
+  border-radius: 3rem;
+}
+
+// A fault: the edge in the warning color, beside its icon and the missing x
+.lookFault {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--hubBad);
+}
+
+.lookHidden {
+  align-items: center;
+  padding-right: 6rem;
+}
+
+.lookMain {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding: 5rem 0rem 5rem 8rem;
+  text-align: left;
+  color: var(--normalTextColor);
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+  border-radius: 3rem;
+}
+
+.lookMain:hover,
+.lookClose:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.lookIcon {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+  margin-right: 8rem;
+}
+
+.lookText {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.lookTitle {
+  font-size: var(--fontSizeS);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.lookDetail {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.lookWorth {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
+}
+
+.lookValue {
+  font-size: var(--fontSizeS);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.lookUnit {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.lookGo {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+}
+
+.lookGoGlyph {
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
+}
+
+.lookClose {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(20rem * var(--fontScale));
+  padding: 0rem;
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+  border-radius: 3rem;
+}
+
+.lookCloseGlyph {
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  background-color: var(--hubTextDim);
+}
+
+.lookBring {
+  flex-shrink: 0;
+  margin-left: 8rem;
+}
+
+.lookNone {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: calc(1.3em + 10rem);
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  color: var(--hubTextDim);
+}
+
+.lookNoneGlyph {
+  width: 1em;
+  height: 1em;
+  margin-right: 8rem;
+  background-color: var(--hubGood);
+}
+
+.lookMore {
+  padding-left: 10rem;
+}
+
+.headLink {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0rem;
+  height: 1.3em;
+  font-size: var(--fontSizeXS);
+  color: var(--accentColorNormal);
+  text-transform: none;
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+}
+
+.headLinkGlyph {
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 5rem;
+  background-color: var(--accentColorNormal);
+}
+
+// The month's rows: name over reason, then two value columns of one width, then the arrow
+.scoreRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  padding: 5rem 10rem;
+}
+
+.scoreNow {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  font-size: var(--fontSizeS);
+  color: var(--normalTextColor);
+}
+
+// The name, and at the end of its line the difference to what the player saw last
+.scoreTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.scoreName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.scoreDelta {
+  flex-shrink: 0;
+  margin-left: 6rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  white-space: nowrap;
+}
+
+.scoreGood {
+  color: var(--hubGood);
+}
+
+.scoreBad {
+  color: var(--hubBad);
+}
+
+.scoreLast {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+.scoreMonth {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  margin-right: calc(20rem * var(--fontScale));
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.foldEnd {
+  flex-shrink: 0;
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  margin-left: calc(11rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
+}
+
+.scoreWays {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 4rem 10rem 8rem 22rem;
+}
+
+.backRow {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  padding: 2rem 10rem 6rem 10rem;
+}
+
+.backGlyph {
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  margin-right: 6rem;
+  background-color: var(--normalTextColor);
+}
+
+// The Overview's reason line. One line at most text sizes, a long reason takes a second one
+.reasonRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 1.45em;
+  padding-left: 6rem;
+  padding-right: 6rem;
+}
+
+.reasonText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-left: 1.6em;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.passRow {
+  align-items: center;
+  padding: 6rem 0rem 6rem 10rem;
+  text-align: left;
+  color: var(--normalTextColor);
+  font-size: var(--fontSizeS);
+  border-style: none;
+}
+
+.passPrice {
+  flex-shrink: 0;
+  margin-right: 10rem;
+}
+
+.passMid {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.passBar {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  height: 5rem;
+  margin-top: 3rem;
+  margin-bottom: 3rem;
+  background-color: var(--hubTrack);
+  border-radius: 2rem;
+  overflow: hidden;
+}
+
+.passSold {
+  flex-shrink: 0;
+  margin-left: 10rem;
+  white-space: nowrap;
+}
+
+.stepRow {
+  align-items: center;
+  padding: 5rem 8rem;
+}
+
+.stepMark {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  margin-right: 8rem;
+}
+
+.stepDone {
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  background-color: var(--hubGood);
+}
+
+.stepOpen {
+  box-sizing: border-box;
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  border-top-width: 1.5rem;
+  border-top-style: solid;
+  border-top-color: var(--hubTextDim);
+  border-right-width: 1.5rem;
+  border-right-style: solid;
+  border-right-color: var(--hubTextDim);
+  border-bottom-width: 1.5rem;
+  border-bottom-style: solid;
+  border-bottom-color: var(--hubTextDim);
+  border-left-width: 1.5rem;
+  border-left-style: solid;
+  border-left-color: var(--hubTextDim);
+  border-radius: 50%;
+}
+
+.stepPrice {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  margin-right: 8rem;
+  font-size: var(--fontSizeS);
+  white-space: nowrap;
+}
+
+.seasonNet {
+  flex-shrink: 0;
+}
+
+.saleStrip {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  height: 3rem;
+  margin-top: 1rem;
+  margin-bottom: 2rem;
+}
+
+.saleCell {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  height: 3rem;
+}
+
+.saleCellOn {
+  background-color: var(--accentColorNormal);
+}
+
 .seasonFind {
   display: flex;
   flex-direction: row;
@@ -5267,13 +5935,6 @@ $tabH: calc(24rem * var(--fontScale));
   pointer-events: auto;
 }
 
-.overlayTitle {
-  padding: 4rem 10rem 4rem 10rem;
-  font-size: var(--fontSizeXS);
-  text-transform: uppercase;
-  color: var(--hubTextDim);
-}
-
 .overlayItem {
   display: flex;
   flex-direction: row;
@@ -5326,12 +5987,114 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--lockedColor);
 }
 
-.overlayItemCounts {
+// ---- The list of ski areas (AreaList.tsx): state, name and sentence, then two number columns of one width in every row
+.areaCard {
+  padding: 0rem;
+}
+
+.areaHead,
+.areaTotal {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 6rem 10rem;
+}
+
+.areaHeadName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-left: calc(24rem * var(--fontScale));
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+.areaItem {
+  flex-shrink: 0;
+  border-top-style: solid;
+  border-top-width: 1rem;
+  border-top-color: var(--hubEdge);
+}
+
+.areaItemOn {
+  background-color: var(--hubFocusHover);
+}
+
+.areaTotal .areaHeadName {
+  font-size: var(--fontSizeS);
+  color: var(--normalTextColor);
+}
+
+.areaMain {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7rem 10rem;
+  text-align: left;
+  color: var(--normalTextColor);
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+  border-radius: 0rem;
+}
+
+.areaMain:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.areaMark {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   flex-grow: 0;
   flex-shrink: 0;
-  margin-left: 12rem;
+  width: calc(24rem * var(--fontScale));
+  font-size: var(--fontSizeM);
+}
+
+.areaWarn {
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+}
+
+.areaPlus {
+  width: calc(11rem * var(--fontScale));
+  height: calc(11rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
+}
+
+.areaItemName {
+  font-size: var(--fontSizeS);
+  line-height: 125%;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.areaNameOn {
+  font-weight: bold;
+}
+
+.areaCell {
+  flex-shrink: 0;
+  margin-left: 10rem;
+  font-size: var(--fontSizeS);
+}
+
+.areaCellHead {
   color: var(--hubTextDim);
+}
+
+.areaActs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0rem 10rem 8rem 10rem;
+  margin-left: calc(24rem * var(--fontScale));
 }
 
 // The problems band's "+N": a button that opens the popover (problemsOpen$) with the rows the three slots do not show.
@@ -6997,4 +7760,312 @@ $tabH: calc(24rem * var(--fontScale));
 .todayEventDim {
   color: var(--hubTextDim);
   white-space: nowrap;
+}
+
+// ---- the painted mountain at the top of the Overview (Mountain.tsx) -----------------------------------------------------------
+// The box, and in it a stage of 440 x 240 rem at any text size: the picture, the layers of light, the chairs. The words stand on the foot.
+.mountain {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: var(--hubMtSky);
+}
+
+.mtPlain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+// The words lie over the dark edge
+.mtOver {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.mtStage {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 440rem;
+  height: 240rem;
+  transform-origin: 0% 0%;
+  pointer-events: none;
+}
+
+.mtPicture,
+.mtLayer {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 440rem;
+  height: 240rem;
+}
+
+.mtFade {
+  opacity: 0;
+}
+
+.mtOn {
+  opacity: 1;
+}
+
+.mtNight {
+  background-color: var(--hubMtNight);
+}
+
+.mtStorm {
+  background-color: var(--hubMtStorm);
+}
+
+.mtRope {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 0rem;
+  height: 0rem;
+}
+
+.mtChair {
+  position: absolute;
+  left: -1.5rem;
+  top: -1.5rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  background-color: var(--hubMtChair);
+}
+
+.mtCabin {
+  left: -3rem;
+  top: -2rem;
+  width: 6rem;
+  height: 4rem;
+}
+
+.mtStill {
+  background-color: var(--hubMtStill);
+}
+
+// A fine screen has the pixels for an edge. On 1080 lines it would be all there is of a chair
+.mtFine .mtChair {
+  box-sizing: border-box;
+  border-width: 0.5rem;
+  border-style: solid;
+  border-top-color: var(--hubMtChairEdge);
+  border-right-color: var(--hubMtChairEdge);
+  border-bottom-color: var(--hubMtChairEdge);
+  border-left-color: var(--hubMtChairEdge);
+}
+
+.mtLamp {
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  margin-left: -4.5rem;
+  margin-top: -4.5rem;
+  border-radius: 4.5rem;
+  background-color: var(--hubMtLampGlow);
+}
+
+.mtLampCore {
+  position: absolute;
+  left: 3rem;
+  top: 3rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1.5rem;
+  background-color: var(--hubMtLamp);
+}
+
+.mtFault {
+  position: absolute;
+  width: 7rem;
+  height: 7rem;
+  margin-left: -3.5rem;
+  margin-top: -3.5rem;
+  box-sizing: border-box;
+  border-radius: 3.5rem;
+  border-width: 1rem;
+  border-style: solid;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
+  background-color: var(--hubMtFault);
+}
+
+.mtWords {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  bottom: 0rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 26rem;
+}
+
+.mtEdge {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+// ---- motion (the option "Animations in the hub") --------------------------------------------------
+// The panel carries .motion while the option is on. Every transition and keyframe of the hub stands here, so one class turns all of it off.
+// Only transform, opacity and background-color move: they change no layout, and the pager measures the same rows. The end of each motion
+// is the still look, so an engine that skips it shows the right picture. Nothing takes longer than 0.7 s.
+.motion {
+  .tile,
+  .headerButton,
+  .areaName,
+  .famButton,
+  .buildTile,
+  .toolButton,
+  .dockChip,
+  .dockGlyphButton,
+  .pickerChip,
+  .segButton,
+  .toggleAct,
+  .rowToggle,
+  .rowPen,
+  .pagerButton,
+  .lookClose {
+    transition: background-color 0.12s ease, transform 0.1s ease;
+  }
+
+  .tile:active,
+  .headerButton:active,
+  .famButton:active,
+  .buildTile:active,
+  .toolButton:active,
+  .dockChip:active,
+  .dockGlyphButton:active,
+  .pickerChip:active,
+  .segButton:active,
+  .rowToggle:active,
+  .rowPen:active,
+  .pagerButton:active,
+  .lookClose:active {
+    transform: scale(0.94);
+  }
+
+  // A whole row: the same 2 rem on each side look like less, so it sinks less
+  .foldRow,
+  .lookRow,
+  .lookMain,
+  .areaMain,
+  .runRow,
+  .runFly,
+  .liftFly,
+  .statusButton,
+  .popoverRow,
+  .planRow,
+  .overlayItem {
+    transition: background-color 0.12s ease, transform 0.1s ease;
+  }
+
+  .foldRow:active,
+  .lookMain:active,
+  .passRow:active,
+  .areaMain:active,
+  .runFly:active,
+  .liftFly:active,
+  .statusButton:active,
+  .popoverRow:active,
+  .planRow:active,
+  .overlayItem:active {
+    transform: scale(0.985);
+  }
+
+  .mtFade {
+    transition: opacity 0.7s ease;
+  }
+
+  .scoreDelta {
+    animation: sr-appear 0.2s ease-out;
+  }
+
+  // The sign turns over: the old one goes edge-on, the new one comes a little too wide and settles. 0.32 s together (ToolCard TURN_MS)
+  .signOut {
+    animation: sr-sign-out 0.12s ease-in forwards;
+  }
+
+  .signIn {
+    animation: sr-sign-in 0.2s ease-out;
+  }
+
+  .pageInA {
+    animation: sr-page-a 0.2s ease-out;
+  }
+
+  .pageInB {
+    animation: sr-page-b 0.2s ease-out;
+  }
+}
+
+@keyframes sr-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sr-sign-out {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0.04);
+  }
+}
+
+@keyframes sr-sign-in {
+  0% {
+    transform: scaleX(0.04);
+  }
+
+  70% {
+    transform: scaleX(1.12);
+  }
+
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+// A new page comes 14 rem from the left: a shift to the right would make the body wider for a moment, and a page that scrolls would show a bar
+@keyframes sr-page-a {
+  from {
+    transform: translateX(-14rem);
+    opacity: 0.2;
+  }
+
+  to {
+    transform: translateX(0rem);
+    opacity: 1;
+  }
+}
+
+@keyframes sr-page-b {
+  from {
+    transform: translateX(-14rem);
+    opacity: 0.2;
+  }
+
+  to {
+    transform: translateX(0rem);
+    opacity: 1;
+  }
 }

@@ -392,8 +392,8 @@ export function seasonTotals(area: HistoryArea | null, season: number): SeasonTo
   return { season, now, nowWhole, before, best, firstTrips, lastTrips, buildings: bKnown > 0 ? buildings : -1, wages: wKnown > 0 ? wages : -1 };
 }
 
-/** The lift hours of a season (bindings.ts SeasonWatchMonth): the whole percent with no open trail, with a storm hold, with the lifts
- *  closed by the player or without power, and the rest. null = none counted. */
+/** The lift hours of a season (bindings.ts SeasonWatchMonth): the whole percent with no open trail, with a storm hold, without power or
+ *  a complete lift, and the rest. C# leaves out the lifts the player closed. null = none counted. */
 export function liftHours(watch: readonly SeasonWatchMonth[], season: number): { snowPct: number; stormPct: number; offPct: number; openPct: number } | null {
   const first = seasonFirstKey(season);
   let day = 0, snow = 0, storm = 0, off = 0;
@@ -451,10 +451,10 @@ export const YEAR_H_MIN = 110, YEAR_H_MAX = 230;
 /** The plot height (rem) of the season page's year chart: what the first page has left beside the blocks that fit it with the chart at its
  *  least height. The findings always count, then the totals, then the skiing. The text heights are the hub's own (a row = its padding + a
  *  130 % line at `fs`), as Gameface draws them, a little taller than the harness: a wrong one moves a block to the next page and cuts nothing. `room` = the page (viewRoom$). */
-export function yearChartHeight(room: number, fs: number, scope: boolean, findings: number, skiRows: number): number {
+export function yearChartHeight(room: number, fs: number, scope: boolean, findings: number, skiRows: number, links = 0): number {
   const k = fs + 1.15 * Math.max(0, fs - 1);   // how the hub's text sizes grow with the text scale
   const row = 12.5 + 18.5 * k;
-  let left = room - (scope ? 38 + 31 * k : 20 + 17 * k) - 36 * k - 10 - (findings > 0 ? row + findings * (11 + 38 * k) : 0);
+  let left = room - (scope ? 38 + 31 * k : 20 + 17 * k) - 36 * k - 10 - links * row - (findings > 0 ? row + findings * (11 + 38 * k) : 0);
   for (const b of [4 * row, (1 + skiRows) * row]) {
     if (left - b < YEAR_H_MIN) break;
     left -= b;

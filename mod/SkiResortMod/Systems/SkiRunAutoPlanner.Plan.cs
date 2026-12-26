@@ -1,6 +1,5 @@
 // Resort Planner: every plan type. The runs-first realizer fills these types, and the tool, the hub, the overlay and the host metrics read
-// them. The file also holds the last piece of the SkiRunAutoPlanner class (a forwarder, at the end of the file). Pure and Entities-free
-// like the rest of the planner (usings System and Unity.Mathematics).
+// them. Pure and Entities-free like the rest of the planner (usings System and Unity.Mathematics).
 // The worker creates all plan objects, and nothing mutates them after the scan finishes. They are plain arrays and structs (the host
 // prints and fingerprints them). World xz is in meters. Heights are in meters (snapshot heights).
 // Ids are stable for the same (snapshot, region, obstacles, pinned lifts, knobs) and survive a Reselect that does not restart before
@@ -24,10 +23,6 @@ namespace SkiResortMod.Systems
     public enum PadKind : byte { Flat, Learning, Novice }
 
     public enum HomeVerdict : byte { None, Green, Blue, Black, DoubleBlack, Download }
-
-    /// <summary>The Home knob. Auto = Green for lifts whose bottom pad touches the base band, Blue above. It sets Wanted (the
-    /// color and the warning), never the verdict.</summary>
-    public enum HomeLevel : byte { Auto, Green, Blue }
 
     /// <summary>Pinned = an existing lift (census) or the "plan around this lift" pick.</summary>
     public enum LiftOrigin : byte { Proposed, Pinned }
@@ -86,7 +81,6 @@ namespace SkiResortMod.Systems
         public int Serves;                // runs whose top LiftServedRule.Reaches would accept (150 m corridor, top margin)
         public int StartsNearTop, EndsAtBottom;   // gate counters: run tops within 100 m of Top, run ends within 100 m of Bottom
         public HomeVerdict Home;          // the easiest way down from Top through the plan graph
-        public HomeLevel Wanted;          // the level the knob asked for at this lift
         public int HomeRun;               // first run of the easiest descent (-1 none). The hub highlights the chain
         public double Score;              // selection score, logged
     }
@@ -98,7 +92,7 @@ namespace SkiResortMod.Systems
     {
         public byte Kind;                 // the v1 enum value; the planner keeps the v1 meaning
         public float MeanGrade, SteepShare, LargestBenchHa;   // the inputs the line quotes
-        public int PodsWithGreenHome;     // served pods whose lift's verdict meets its Wanted (Green or Blue at or under it, name kept)
+        public int PodsWithGreenHome;     // served pods whose lift has a green or blue way home (name kept)
         public int PodsServed, Pods;      // pods with a lift (the line's denominator), all pods
     }
 
@@ -162,13 +156,4 @@ namespace SkiResortMod.Systems
         public bool Complete;
     }
 
-    /// <summary>What is left of the v1 / v2 planner class: one forwarder. The frozen
-    /// scorecard probes (tests/AutoGenBatch/RunsFirstScoreTests.cs, never edited) call it. Other code calls PlanGeometry.SnapshotRect.</summary>
-    public static class SkiRunAutoPlanner
-    {
-        /// <summary>Forwarder: PlanGeometry.SnapshotRect.</summary>
-        public static bool SnapshotRect(float2[] region, int resX, int resZ, float3 scale, float3 offset,
-            out int x0, out int z0, out int width, out int depth) =>
-            PlanGeometry.SnapshotRect(region, resX, resZ, scale, offset, out x0, out z0, out width, out depth);
-    }
 }

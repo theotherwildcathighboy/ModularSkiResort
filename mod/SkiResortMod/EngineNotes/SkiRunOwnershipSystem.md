@@ -110,16 +110,16 @@ every run. XP: deliberately none (a redraw would be an XP faucet).
 
 Fees: `RunFeeFor(prefab, plan area)` = `SkiRunFees.Fee(KindOf(prefab), Geometry.m_SurfaceArea)`, carried by `RunPlan.AreaM2` from
 `CollectRuns`. `BindCharge` charges it and stores it in `SkiRunBinding.m_PaidAmount`. The load pass's `MigrateLegacy` stores it as
-paid (never charged). Reshape: no re-charge, no refund. Delete: no refund. The hub and the drawing tooltip read the same function.
+paid (never charged). Reshape: no re-charge, no refund. Delete: no refund. The hub reads the same function.
 
 ## Helpers (internal, main thread)
 
 - `IsArmed`.
 - `PrefabSetsReady` (sign set + >= 1 run set resolved, independent of `m_Disabled`: the cascade's and the draw feedback's gate).
-- `LoadPassDone` / `LoadPassFailed` / `BindsNewRuns` / `LoadPassRetryPending`.
+- `LoadPassDone` / `LoadPassFailed` / `LoadPassRetryPending`.
 - `IsRunPrefab`, `IsGatePrefab`, `IsLiveGate`.
 - `IsBound` (the bound test: binding + live sign), `TryGetBoundGate`.
-- `TryNearestGate` / `TryNearestGateEntity` (a managed scan of every building: recompute or transition only).
+- `TryNearestGateEntity` (a managed scan of every building: recompute or transition only).
 - `RunFeeFor`.
 - `KindOf` (the hub's `RunRow.kind`, -1 = not a run).
 - `BindGeneration` (a counter bumped on every binding write, which raises no `Updated` tag, so `SkiRunCatalogSystem` reads it in its

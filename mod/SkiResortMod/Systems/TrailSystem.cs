@@ -97,13 +97,15 @@ namespace SkiResortMod.Systems
             public readonly List<KeyValuePair<Entity, Snapshot>> Changed = new List<KeyValuePair<Entity, Snapshot>>();
             public readonly List<Snapshot> Deleted = new List<Snapshot>();
             public int Charged;
+            /// <summary>What each trail of Changed paid, in its order, when the step charged several (Charged is their sum); else empty.</summary>
+            public readonly List<int> Costs = new List<int>();
             /// <summary>Changed holds trails whose ends joined the created trail (TrailSystem.Joins.cs), not the trail a piece was cut from.</summary>
             public bool Joins;
             /// <summary>The ground a cat track's Connect wrote (TrailSystem.TrackEarth.cs): the undo takes it back too.</summary>
             public readonly List<GroundPatch> Ground = new List<GroundPatch>();
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns }
 
         private sealed class Request
         {
@@ -121,6 +123,7 @@ namespace SkiResortMod.Systems
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
+            public List<Entity> Targets;    // Op.SnowGuns
             public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order, Index = its sequence (TrailSystem.TrackEarth.cs)
         }
 
@@ -390,6 +393,9 @@ namespace SkiResortMod.Systems
                 case Op.JoinEnds:
                     JoinLooseEnds(r.Target, r.Source);   // TrailSystem.Joins.cs
                     break;
+                case Op.SnowGuns:
+                    AddSnowGuns(r.Targets, r.Source);   // TrailSystem.Edit.cs
+                    break;
                 case Op.CatTracks:
                     ApplyCatTracks(r.Tracks, r.Index, r.Flags, r.Source);   // TrailSystem.TrackEarth.cs
                     break;
@@ -565,6 +571,11 @@ namespace SkiResortMod.Systems
 
         private void Undo(string source)
         {
+            while (m_Undo.Count > 0 && IsVoid(m_Undo[m_Undo.Count - 1]))
+            {
+                Mod.Log.Info($"{Tag} [undo] the {m_Undo[m_Undo.Count - 1].What} is dropped: its trail is gone and was refunded ({source})");
+                m_Undo.RemoveAt(m_Undo.Count - 1);
+            }
             if (m_Undo.Count == 0)
             {
                 Notice("UNDO_NONE", 0);
@@ -573,7 +584,7 @@ namespace SkiResortMod.Systems
             }
             UndoStep step = m_Undo[m_Undo.Count - 1];
             m_Undo.RemoveAt(m_Undo.Count - 1);
-            int back = TrailRules.UndoMoney(step.Charged);   // > 0: the city gets it back; < 0: the undo charges it back
+            int back = TrailRules.UndoMoney(TrailRules.LiveCharged(step.Charged, step.Costs, i => IsLiveTrail(step.Changed[i].Key)));   // > 0: the city gets it back; < 0: the undo charges it back
             if (back < 0 && !TryPay(-back, out long money))
             {
                 m_Undo.Add(step);   // keep it: the player may undo once the money is there
@@ -626,6 +637,15 @@ namespace SkiResortMod.Systems
             Notice(back < 0 ? "UNDONE" : back > 0 ? "UNDONE_REFUND" : "UNDONE_FREE", math.abs(back));
             Mod.Log.Info($"{Tag} [undo] the {step.What}: {removed} removed, {step.Changed.Count} restored, {recreated} re-created, money " +
                          $"{(back >= 0 ? "+" : "")}{back} ({source})");
+        }
+
+        private bool IsVoid(UndoStep step)
+        {
+            int live = 0;
+            foreach (KeyValuePair<Entity, Snapshot> ch in step.Changed)
+                if (IsLiveTrail(ch.Key))
+                    live++;
+            return TrailRules.UndoIsVoid(step.Joins, step.Changed.Count, live);
         }
 
         /// <summary>A deleted trail from its snapshot: every saved field as it was, the sign re-linked when it is gone, a name pick when the
@@ -859,7 +879,7 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ signs
 
-        private static bool TryMiddle(TrailShape shape, out float2 mid)
+        internal static bool TryMiddle(TrailShape shape, out float2 mid)
         {
             mid = default;
             if (shape == null || shape.Count < 2)

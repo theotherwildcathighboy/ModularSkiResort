@@ -137,6 +137,7 @@ namespace ResortBatch
             Row(634, 720, 1, -1, 634, SkiDayLimit.Runs, "an area without lifts is not limited by them");
             Row(0, 720, 1, 900, 720, SkiDayLimit.Lodges, "a tram without trails: the least of its lodges and lifts");
             Row(double.NaN, 1080, 1, 500, 500, SkiDayLimit.Lifts, "a tram without trails, its cabins smaller");
+            Row(634, 720, 1, 0, 0, SkiDayLimit.Lifts, "every lift closed for a whole day: no room, not a room without lifts");
             Row(634, 0, 0, 900, 0, SkiDayLimit.Lodges, "no lodge: no room");
             Row(634, 720, 0, 900, 0, SkiDayLimit.Lodges, "no lodge a guest can reach: no room");
         }
@@ -318,7 +319,7 @@ namespace ResortBatch
             check(held > 0 && hour > held && sale.Contains("sold.m_Sign == Sign"), "W-11 every run counts all of the area's passes in force, whatever their buy hour", "");
             check(!File.ReadAllText(Path.Combine(dir, "SaveLayouts.cs")).Contains("Worth"), "W-11 nothing new in a save", "");
             string score = File.ReadAllText(Path.Combine(dir, "SkiResortAttractivenessSystem.cs"));
-            check(score.Contains("Reachable = info.HasRoad && (info.Merged || def == null || ") && score.Contains("                                Slopeside(info.Lodge, slotIndex, slot),"), "W-9 the carrying lodge has a road of its own, merged or not, and stands near the runs", "");
+            check(score.Contains("Reachable = info.HasRoad && (info.Merged || def == null || ") && score.Contains("                                Slopeside(info.Lodge, slot),"), "W-9 the carrying lodge has a road of its own, merged or not, and stands near the runs", "");
             check(score.Contains("SkiResortScore.Compute(input, m_PresaleRuns, m_PresaleLifts, null)"), "W-14 the fully open score reads the lifts as powered", "");
             string gate = File.ReadAllText(Path.Combine(dir, "SkiLiftTicketSystem.cs")), days = File.ReadAllText(Path.Combine(dir, "SkiDaySystem.cs"));
             check(gate.Contains("RunStateKnown = (byte)(known && ap.WorthKnown ? 1 : 0)") && gate.Contains("bool open = ap.WorthKnown && AreaGateNow(") &&

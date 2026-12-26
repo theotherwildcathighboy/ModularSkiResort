@@ -67,7 +67,8 @@ namespace TrailBatch
             string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
             Check(grade.Contains("TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];") && !grade.Contains("TrailEditRules.FromLine("), W,
                   "Create builds the cached built shape");
-            Check(CtCount(pend, "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
+            const string call = "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, ";
+            Check(CtCount(pend, call + "m_LandVerdicts, PieceFlagsFn)") == 1 && CtCount(pend, call + "out m_RefusedPieces, m_LandVerdicts, PieceFlagsFn)") == 1 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
                   "the dock block, the Create check and the readout total use the priced shapes");
             int cp = pend.IndexOf("internal string CreatePending(", StringComparison.Ordinal);
             Check(cp > 0 && pend.IndexOf("UpdateGrade();", cp, StringComparison.Ordinal) < pend.IndexOf("PricedFn, out int fee", cp, StringComparison.Ordinal) &&
@@ -290,7 +291,7 @@ namespace TrailBatch
             TooltipFlipRules.Cap<string>(null, 5);
             Check(string.Join(",", l) == "!refused,rating,plan,status,size" && shortList.Count == 2, W, $"five lines, the warning first: {string.Join(",", l)}");
             string tip = CtSrc("TrailTooltipSystem.cs");
-            Check(tip.Contains("TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines)") && tip.Contains("gradeAt = m_Lines.Count;"), W,
+            Check(tip.Contains("            TooltipFlipRules.Cap(m_Lines, TooltipFlipRules.MaxLines, w => w is IntTooltip);") && tip.Contains("gradeAt = m_Lines.Count;"), W,
                   "the Cat track readout is capped, the grade lines right after the rating");
         }
 
@@ -458,7 +459,7 @@ namespace TrailBatch
             Check(heldRatings == 0 && releaseRatings == 1, W, $"a long stroke: {heldRatings} rating(s) while held, {releaseRatings} on release (want 0 and 1)");
             string tool = CtSrc("TrailStrokeToolSystem.cs"), pending = CtSrc("TrailStrokeToolSystem.Pending.cs"), tip = CtSrc("TrailTooltipSystem.Grade.cs");
             Check(tool.Contains("live.RateOnRelease = !rate && !TrailRules.RatesLive(live.Profile.LengthM);") &&
-                  pending.Contains("PendingLive = Readout(preview ?? m_Pending[focus], preview == null);"), W,
+                  pending.Contains("PendingLive = Readout(preview ?? m_Pending[focus], flags, preview == null);"), W,
                   "the readout marks a long estimate, the release rates the pending piece once");
             Check(tip.Contains("\"RATED_ON_RELEASE\""), W, "the tooltip says the long stroke is rated on release");
         }

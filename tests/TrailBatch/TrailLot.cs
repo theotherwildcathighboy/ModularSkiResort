@@ -13,7 +13,7 @@
 //   TB-LOT9  the wiring: the readout marks its lots, a stroke start reads them, the tooltip shows LOT / LOT_MORE only while Create may go,
 //            the texts carry their placeholders
 //   TB-LOT10 the Welcome Sign's lot names the sign ("Crosses the lot of the Welcome Sign"), never its custom name (the resort's)
-//   TB-JN1   the Shift+click join prompt shows only on an end that meets a trail to join (TrailEditRules.EndJoins, the click's test)
+//   TB-JN1/2 the join prompt only on an end that meets a trail (EndJoins); a press on or past an end draws on (EndDrawsOn, PastEnd)
 
 using System;
 using System.Collections.Generic;
@@ -188,8 +188,20 @@ namespace TrailBatch
                   TrailEditRules.EndJoins(TrailEditRules.SnapToTrail(lone.Pos[lone.Count - 1], pair, 0, false), lone.Count - 1), "TB-JN1",
                   "a lone stroke's end offers a join, or a piece ending on another's start does not");
             Check(tool.Contains("bool chain = TrailEditRules.EndJoins(other, k);") && pend.Contains("bool chain = TrailEditRules.EndJoins(other, k);") &&
-                  tip.Split("(m_Tool.HoverEndJoins() ? \"PROMPT_END\" : null)").Length == 3, "TB-JN1",
+                  tip.Split("(m_Tool.HoverEndJoins() ? \"PROMPT_END\" : null)").Length == 2 && tip.Contains("(m_Tool.HoverEndJoins() ? \"PROMPT_END\" : \"PROMPT_END_MOVE\")"), "TB-JN1",
                   "the click or the prompt does not read EndJoins (both pending and built ends)");
+
+            // TB-JN2: going on from the end of a trail never bends it: an end draws on, an inner node drags, Alt drags an end
+            Check(TrailEditRules.EndDrawsOn(0, 5, false) && TrailEditRules.EndDrawsOn(4, 5, false) && !TrailEditRules.EndDrawsOn(2, 5, false) &&
+                  !TrailEditRules.EndDrawsOn(0, 5, true) && !TrailEditRules.EndDrawsOn(4, 5, true), "TB-JN2", "EndDrawsOn: a plain press on an end must draw on");
+            int last = next.Count - 1;
+            float2 wall = TrailEditRules.EdgePoint(next, last, true), on = new float2(0f, -1f);
+            Check(!TrailEditRules.PastEnd(next, last, wall) && !TrailEditRules.PastEnd(next, last, wall + 2f * on) && TrailEditRules.PastEnd(next, last, wall + 4f * on) &&
+                  TrailEditRules.PastEnd(next, 0, next.Pos[0] - 4f * on) && !TrailEditRules.PastEnd(next, 0, next.Pos[0] + 4f * on) &&
+                  !TrailEditRules.PastEnd(null, 0, on), "TB-JN2", "PastEnd: beyond the end no wall handle, on the dot and beside the trail it stays");
+            Check(tool.Contains("HoverHandle == HandleKind.Node && Hover != Entity.Null && !HoverBuiltEnd)") && tool.Contains("TrailEditRules.EndDrawsOn(HoverNode, s.Count, false)") &&
+                  pend.Contains("TrailEditRules.EndDrawsOn(HoverNode, m_Pending[HoverPiece].Count, false)") && tool.Contains("TrailEditRules.PastEnd(s, k, m_Cursor)"),
+                  "TB-JN2", "a press on a built or a pending end does not read the one rule");
         }
     }
 }

@@ -3,21 +3,21 @@
  * view), in C#'s order (BuildingRow, buildings$).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * A grooming shed or pump house folds into its panel. Below the rows: the guest loss and the snowmaking order (Operations.tsx).
+ * A grooming shed or pump house folds into its panel; under a pump house stands the button for trails without snow guns. Below the rows: the guest loss and the snowmaking order (Operations.tsx).
  * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, lodgeSeats$, lodgeParking$, operations$ (no Demand: the joins are by
  * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUILDING_KIND, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, operationsAreaOf, snowOrderShown } from "./buildingRules";
+import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
@@ -25,7 +25,7 @@ import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
-import { GuestLossLine, OperationsFold, SnowOrderFold } from "./Operations";
+import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { staffOf } from "./StaffCard";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./MergeCard";
 import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
@@ -148,6 +148,8 @@ export function BuildingsView(): JSX.Element {
   const sign = cur.row && !unlinked ? cur.row.sign : NULL_ENTITY;
   const rows = buildingsOf(all, sign);
   const area = operationsAreaOf(ops, sign);
+  const gunless = gunlessOffer(area, runs);
+  const pump = gunless ? rows.find((r) => r.kind === BUILDING_KIND.PumpHouse && r.state !== BUILDING_STATE.Destroyed) : undefined;
   const seats = byEntity(seatRows, (r) => r.lodge);
   const parking = byEntity(parkingRows, (r) => r.lodge);
   // Every word, so the word cell keeps one width whatever the states
@@ -158,7 +160,12 @@ export function BuildingsView(): JSX.Element {
         <div className={styles.dimLine}>{t(HUB_LOC.buildingsEmpty)}</div>
       ) : rows.map((r) => {
         const key = `${r.building.index}:${r.building.version}`;
-        return <BuildingLine key={key} r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />;
+        return (
+          <Fragment key={key}>
+            <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
+            {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
+          </Fragment>
+        );
       })}
       {guestLossShown(area) && <GuestLossLine area={area} runs={runs} t={t} />}
       {snowOrderShown(area) && <SnowOrderFold area={area} runs={runs} live={live} t={t} />}

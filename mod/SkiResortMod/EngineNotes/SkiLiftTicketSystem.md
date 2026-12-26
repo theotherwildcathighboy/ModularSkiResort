@@ -281,7 +281,7 @@ the area's lesson price now. The taker pays from what remains of the household's
 
 **The price of an area.** `AreaPrice.LessonPrice` = `SkiMoneyRules.AreaLessonPrice`. Without a price of its own, the area takes the
 Options value `LessonMultiplier` x its lift ticket, as in every older save. The options page hides that value, but it still counts.
-The hub's Finances view stores an own price in money (`SkiLessonPrice` on the sign, 13 bytes, v1). `SkiPassPlan` is a released
+The hub's Finances view stores an own price in money (`SkiSetting.LessonPrice` on the sign). `SkiPassPlan` is a released
 layout, so it does not grow. An own price moves in steps of 5 and is at most twice the area's default price (3 lift tickets at the
 default multiplier). When the ticket gets cheaper, the lesson costs at most twice the new default. The stored price comes back with a
 higher ticket. An edit applies at once (`EditLesson`).

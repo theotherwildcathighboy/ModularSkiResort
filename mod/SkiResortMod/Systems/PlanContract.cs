@@ -71,15 +71,6 @@ namespace SkiResortMod.Systems
         Count,
     }
 
-    /// <summary>Mix presets by run count (Balanced 28 / 42 / 27 / 3 green / blue / black / double black).</summary>
-    public enum AutoMix : byte
-    {
-        Balanced,
-        Beginner,
-        Expert,
-        Terrain,   // "As the terrain allows": no targets, the score decides
-    }
-
     public enum AutoDensity : byte
     {
         Sparse,
@@ -121,20 +112,13 @@ namespace SkiResortMod.Systems
 
     public struct AutoPlanKnobs
     {
-        public AutoMix Mix;
         public AutoDensity Density;
         public AutoKinds Kinds;
-        /// <summary>Run cap. 0 = the density's default (8 / 12 / 16 per km2, at least 1 km2), clamped to HardRunCap.</summary>
-        public int RunCap;
-        /// <summary>Layout seed (PlanGeometry.SeedOf(region, shuffle)).</summary>
+        /// <summary>Layout seed (PlanGeometry.SeedOf).</summary>
         public uint Seed;
-        /// <summary>Resort: 0 = Auto (spec 4.4), 1..9 = cap on proposed lifts. Ignored in Runs mode.</summary>
-        public int Lifts;
-        /// <summary>Resort: the way-home level the verdicts ask for (Auto = green at the base, blue above). Ignored in Runs mode.</summary>
-        public HomeLevel Home;
 
         public static AutoPlanKnobs Default(uint seed) =>
-            new AutoPlanKnobs { Mix = AutoMix.Balanced, Density = AutoDensity.Normal, Kinds = AutoKinds.Default, RunCap = 0, Seed = seed };
+            new AutoPlanKnobs { Density = AutoDensity.Normal, Kinds = AutoKinds.Default, Seed = seed };
     }
 
     public sealed class AutoPlanInput

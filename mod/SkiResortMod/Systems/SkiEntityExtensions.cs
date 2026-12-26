@@ -33,5 +33,23 @@ namespace SkiResortMod.Systems
             else
                 em.AddComponentData(e, value);
         }
+
+        /// <summary>A saved small setting (a SkiSetting key) of a Welcome Sign or the city, false = none: the default.</summary>
+        public static bool TryGetSetting(this EntityManager em, Entity e, int key, out int value)
+        {
+            value = 0;
+            return e != Entity.Null && em.HasBuffer<SkiSetting>(e) && SkiSettingRows.TryGet(em.GetBuffer<SkiSetting>(e, isReadOnly: true), key, out value);
+        }
+
+        /// <summary>Saves a small setting. The first one of an entity is a structural change: only on a player's click or once per load.</summary>
+        public static void SetSetting(this EntityManager em, Entity e, int key, int value)
+            => SkiSettingRows.Set(em.HasBuffer<SkiSetting>(e) ? em.GetBuffer<SkiSetting>(e) : em.AddBuffer<SkiSetting>(e), key, value);
+
+        /// <summary>Back to the default. The buffer stays, maybe empty.</summary>
+        public static void DropSetting(this EntityManager em, Entity e, int key)
+        {
+            if (em.HasBuffer<SkiSetting>(e))
+                SkiSettingRows.Drop(em.GetBuffer<SkiSetting>(e), key);
+        }
     }
 }

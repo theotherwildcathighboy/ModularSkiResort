@@ -8,7 +8,7 @@
 2. Place a **lodge** within 800 m of where the runs will be. Ski-day guests only come to a lodge that close. Any lodge works, and the A-Frame Day Lodge is the cheapest with real capacity. No lodge, no attraction score and no ski days.
 3. On the **Lifts** tab, pick a lift type. Place the **base station** at the bottom and the **top station** at the top, facing the base station. A guide line shows when they are straight.
 4. Click the base station with the lift tool, click the top station, then press **Enter**.
-5. Connect a **low-voltage power line** to the base station (see Power).
+5. Put the front of the base station at a **road with power**, or connect a low-voltage power line to it (see Power).
 6. On the **Runs** tab, pick the **Run** tile and draw runs downhill from the top station. The rows above the run list set each run's features: Groomed, Snow guns, Lights.
 7. Wait for snow. The status line reads *Partly open* while some runs are open, and *Open* when all of them are.
 
@@ -38,10 +38,10 @@ If the panel shows a problem line ("No lift yet", "Lodge or school: road require
 Lifts are power-line networks, so they follow power-line rules.
 
 - Lift lines show in the electricity overlay as high-voltage lines.
-- The base station acts as a transformer. Wire a **low-voltage line** into the stub near the base station's power pole. The line carries the power up the mountain. The top station needs no hookup.
+- A road with power at the front of the base station feeds the lift. Away from a road, wire a **low-voltage line** into the stub near the base station's power pole. The top station needs no hookup.
 - No power, no lift. The panel lists it as a problem.
 - City high-voltage lines cannot join a lift tower, stub or lift line: the game refuses them. Low-voltage lines still power a lift.
-- **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Controls > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks and runs stay as flat patches.
+- **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Controls > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks, trails are gone, and every guest on a lift, on a trail, in a lift line, at lunch or on the walk to a lift is lost.
 
 ## Runs
 

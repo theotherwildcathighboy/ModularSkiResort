@@ -28,7 +28,7 @@ A trail no lift serves counts as backcountry (**40 %** by default). Which trails
 3. **Top station:** top of the lift, facing the base station. Light blue chevrons show the direction of the line from the station being placed or moved. A guide line shows when the stations are straight to each other. It is green within **0.5 m** and **0.5°**, amber within **5 m** and **5°**. It turns red at a station that faces away from the other one. The tooltip names that station: *This base station faces away from the top station. Turn it around.*
 4. **Lift line:** open the lift tool (the **Lift line** tile or **Ctrl+Shift+L**). Click the base station, then the top station. The tool plans the towers and shows them before anything is built.
 5. **Adjust, then build:** press **Enter**. See Lift Tool below.
-6. **Power:** low-voltage line to the base station.
+6. **Power:** a road with power at the front of the base station, or a low-voltage line to it.
 
 </Steps>
 
@@ -109,6 +109,12 @@ The guests stay on the ground, so the ground decides whether the line can be bui
 
 <Shot label="A T-bar pulling pairs of skiers and snowboarders up its white track beside a terrain park." />
 
+## Mid Station
+
+To build a mid station, place the base station of a second gondola right behind the first one's top station, with their fronts touching.
+Guests change gondolas there, trails can start there, and you can close each of the two gondolas alone.
+The upper base station needs its own power line, and summer visitors do not change to the upper gondola.
+
 ## Section Redo
 
 A line is made of sections. Each section can be removed and redrawn by itself.
@@ -150,9 +156,10 @@ Trail hours, sunrise and the day/night cycle setting: [Opening Hours](/guides/ru
 
 To the game, a lift line is a power-line network. The game therefore shows power-line details for lifts that the mod cannot change: a Transformer section in station info panels, capacities in the asset menu, power-line experience for drawing a line, and high-voltage lines in the electricity overlay (only the base station's own stub is low-voltage).
 
-- **Base station:** wire a low-voltage line into its stub. Only the base station needs power. The lift line ends at the top station, so a lift carries no city power and adds no grid capacity. The road never powers a lift station.
-- **Icons:** a station with no lift line, and a loose line end, show the yellow **Lift line needed** icon. The base station shows the game's low-voltage "not connected" icon until wired. A lift without power because the city is short shows only in the hub's lift status.
-- **Stub marker:** a ring on the base station's low-voltage stub, orange with no wire, green once wired. It shows while placing, with the power line tool or electricity overlay, and on a selected base station (option *Lift building aids*).
+- **Base station:** a road with power at its front feeds it, as it feeds a house. Away from a road, wire a low-voltage line into its stub. Only the base station needs power. The lift line ends at the top station, so a lift carries no city power and adds no grid capacity.
+- **Wire and road together:** a station with a wire takes its power from the wire only. When that wire brings nothing, remove it and the road takes over.
+- **Icons:** a station with no lift line, and a loose line end, show the yellow **Lift line needed** icon. The base station shows the game's low-voltage "not connected" icon while it has neither a wire nor a road that carries electricity. When a connected lift stands still because the city is short of power, its base station shows the game's own *no electricity* icon. When the wire or road to it carries too little, it shows the *bottleneck* icon. It goes when the lift runs again. A lift you closed, or one closed with its ski area, shows neither. After you connect a new wire or road, the icon waits a few seconds.
+- **Stub marker:** a ring on the base station's low-voltage stub, orange with no wire and no road that carries electricity, green with one of them. While you place the station it is yellow, and green at a road that will power it. It also shows with the power line tool or electricity overlay, and on a selected base station (option *Lift building aids*).
 - **City high-voltage lines:** cannot join a lift tower, stub or lift line. The game refuses them.
 
 ## Uninstall
@@ -167,10 +174,10 @@ If you skip this, the city still loads and runs. What stays:
 - **Buildings and stations:** checkered placeholder blocks at full size.
 - **Lift lines:** bare strips, with no chairs or towers.
 - **Trails and bowls:** gone. Without the mod, a trail is an empty entry in the save. After the first save without the mod it is gone, and its name with it. The snow guns, lights, signs and terrain park features of a trail go with it.
-- **Skiers on a lift:** a guest aboard a chair or cabin when you save stays seated in a placeholder block, and that citizen is lost.
+- **Guests on the mountain:** lost. That is every guest on a lift, on a trail, in a lift line, at lunch or on the walk to a lift. Each of them stays in a placeholder block. On a busy day that is hundreds of people.
 
 <Aside type="caution" title="Delete first, then remove">
-The game cannot run the mod's code once it is removed, so trails and skiers are lost. Run **Delete all** and save before you remove the mod.
+The game cannot run the mod's code once it is removed, so the trails and the guests on the mountain are lost. Run **Delete all** and save before you remove the mod.
 </Aside>
 
 Other limits (chair numbers): [front page](/#known-limitations).
@@ -188,7 +195,7 @@ Values per type: [Attraction Formula](/reference/attraction/). Speeds, seats and
 
 | Hub line | Condition |
 |---|---|
-| *Lift X: no power* | Base station without power. Connect a low-voltage line. |
+| *Lift X: no power* | Base station without power. Its tooltip names the cause. Put its front at a road with power, or connect a low-voltage line. |
 | *Lift X: section missing* | Section removed or being redrawn. |
 | *Lift X: unfinished* | Line does not join a base station and a top station. |
 | *Lift X: no lift line yet* | Both stations placed, no line between them. |

@@ -83,7 +83,8 @@ namespace SkiResortMod.Systems
                 m_BurstRan = flag[0] == 1;
                 BurstActive = m_BurstRan;
                 GameLayoutTable.Sizes(live);
-                uint mask = 0, fallbackMask = 0;
+                ulong mask = 0;
+                uint fallbackMask = 0;
                 s_ManagedOnly.Clear();
                 var sb = new StringBuilder();
                 int bad = 0;
@@ -97,7 +98,7 @@ namespace SkiResortMod.Systems
                 }
                 for (int b = 0; b < GameLayoutTable.Owners.Length; b++)
                 {
-                    if ((mask & (1u << b)) != 0)
+                    if ((mask & (1ul << b)) != 0)
                         m_Off.Add(GameLayoutTable.Owners[b]);
                 }
                 for (int b = 0; b < GameLayoutTable.Fallbacks.Length; b++)

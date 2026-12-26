@@ -13,6 +13,7 @@ window.__cmd=(o) => engine.call("skitest.cmd", JSON.stringify(o));
 // The table comes from the C# registrations: node tools/testbridge/trigger-table.mjs --write after a trigger change (--check in CI).
 // BEGIN TRIGGER TABLE (generated: node tools/testbridge/trigger-table.mjs --write; --check in CI and preflight TRIGGERS)
 window.__TRIG_TABLE = {
+  "skiResort.addAreaGuns": ["Entity"],
   "skiResort.armMergeOverlay": ["bool"],
   "skiResort.convertCard": ["bool"],
   "skiResort.convertKeep": [],
@@ -31,11 +32,14 @@ window.__TRIG_TABLE = {
   "skiResort.gladeSetLevel": ["int"],
   "skiResort.gladeSetTreeLine": ["bool"],
   "skiResort.gladeToggle": [],
+  "skiResort.hideHint": ["Entity","string"],
   "skiResort.hoverRun": ["Entity"],
   "skiResort.joinLooseEnd": ["Entity"],
   "skiResort.launch": ["string"],
   "skiResort.liftLineToggle": [],
   "skiResort.mergeBuilding": ["Entity","int"],
+  "skiResort.openLift": ["Entity","Entity"],
+  "skiResort.openTrail": ["Entity"],
   "skiResort.operationsNoticeClose": [],
   "skiResort.operationsUnits": ["Entity","bool"],
   "skiResort.parkAutoLine": ["Entity"],
@@ -70,6 +74,7 @@ window.__TRIG_TABLE = {
   "skiResort.setTrailLights": ["Entity","bool"],
   "skiResort.setTrailPark": ["Entity","bool"],
   "skiResort.setTrailSigns": ["Entity","bool"],
+  "skiResort.showHint": ["Entity","string"],
   "skiResort.snowOrderMove": ["Entity","bool"],
   "skiResort.syncCard": ["Entity","bool"],
   "skiResort.syncInclude": ["Entity","bool"],

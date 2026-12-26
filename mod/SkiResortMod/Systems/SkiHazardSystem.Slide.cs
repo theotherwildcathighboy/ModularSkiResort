@@ -8,9 +8,9 @@
 //   THE ORDER (custody first): a slide fires only when no ski carrier is on the trail AND no rider of ours is in
 //              custody at, or bound to, any building it would destroy (SkiRiderSystem.RidersAt: line, holding spot, lunch seat, a lift's
 //              carriers, a skier's lodge) AND no rider of ours is on the carriers of a lift it would close. The buildings
-//              it would destroy: the oriented footprint touches the corridor, not spared (HazardSlideRules.FateOf: only the resort's own),
+//              it would destroy: the oriented footprint touches its snow (SlideSnow), not spared (HazardSlideRules.FateOf: only the resort's own),
 //              at most the size's count, the nearest to the center line first. In the same pass, in this order: (1) debris on the runout, the trail closed (reason Debris);
-//              (2) every lift whose line chord crosses the corridor, and every lift whose station is destroyed, gets the debris close
+//              (2) every lift whose line chord crosses the snow, and every lift whose station is destroyed, gets the debris close
 //              (SkiLiftService bit 1 + m_Spare0: the Close lift path, boarding stops at once, the empty loop holds); (3) the buildings get
 //              vanilla's Damage + Destroy events (DestroyAbandonedSystem's and DebugSystem's path: no EventPrefab, no target buffer, so the
 //              InitializeSystem :649 trap does not apply) and vanilla's destroyed icon. The window lies before lift hours (09:00) and outside lunch, so the hill is
@@ -281,7 +281,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Who keeps the slide from firing now: skiers on the trail, riders at a building in the path. Fills the buildings it
-        /// would destroy and the lifts it would close (chords across the corridor, lifts of a destroyed station). True = occupied.</summary>
+        /// would destroy and the lifts it would close (chords across its snow, lifts of a destroyed station). True = occupied.</summary>
         private bool Occupancy(Entity trail, in TrailMemo m, List<PathBuilding> destroy, List<Entity> lifts, out string why, out int capped)
         {
             why = null;
@@ -340,7 +340,7 @@ namespace SkiResortMod.Systems
                 bool stationHit = false;
                 foreach (PathBuilding d in destroy)
                     stationHit |= d.Entity == b || d.Entity == m_ChordTops[i];
-                if ((stationHit || HazardSlideRules.ChordInCorridor(m.Runout, m.HalfWidthM, c.xy, c.zw)) && !lifts.Contains(b))
+                if ((stationHit || m.Snow.Under(c.xy, c.zw)) && !lifts.Contains(b))
                 {
                     lifts.Add(b);
                     // the debris close comes only with empty carriers, by the same rule as the buildings (wait, skip at 07:00)
@@ -355,9 +355,9 @@ namespace SkiResortMod.Systems
             return why != null;
         }
 
-        /// <summary>The standing buildings whose oriented plan footprint touches this trail's corridor, with their marks for
+        /// <summary>The standing buildings whose oriented plan footprint touches the slide's snow, with their marks for
         /// FateOf and Targets. Bounded: the entities and Transforms are copied once per pass (only when a trail reaches the
-        /// occupancy step), then only the centers inside the corridor's bounds + ReachCapM are read further. Timed for "Hazard [cost]".</summary>
+        /// occupancy step), then only the centers inside the slide's bounds + ReachCapM are read further. Timed for "Hazard [cost]".</summary>
         private void ScanPath(in TrailMemo m, List<PathBuilding> into)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
                     bhi = geo.m_Bounds.max.xz;
                 }
                 HazardSlideRules.Footprint(pos, m_AllTransforms[i].m_Rotation, blo, bhi, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
-                if (!HazardSlideRules.QuadInCorridor(m.Runout, m.HalfWidthM, c0, c1, c2, c3))
+                if (!m.Snow.Hits(c0, c1, c2, c3))
                     continue;
                 bool station = m_PrefabCatalog.IsStation(prefab);
                 into.Add(new PathBuilding
@@ -489,7 +489,7 @@ namespace SkiResortMod.Systems
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // the ledger kind 15
             if (AvalancheSizeRules.Harms(size))
-                RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the corridor (SkiHazardSystem.Roads.cs)
+                RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the snow (SkiHazardSystem.Roads.cs)
             return changed;
         }
 

@@ -2,7 +2,7 @@
 // and texts of the shown ski area), the areas of the map as buttons, the printed names as click boxes, and the player's area changes.
 // Binding fields (TrailMapState): panoArea (on screen), panoWanted (asked for), panoBusy, panoAreas, panoNames, panoMask (the pictograms drawn),
 // panoCanEdit, panoStyle; TrailMapLift.area, .areaTop. Triggers: trailMapArea, the trailMapArea* changes and trailMapStyle.
-// The changes are saved with the city on the Welcome Sign (SkiMapArea.cs, SkiMapStyle.cs); the only writes of the trail map.
+// The changes are saved with the city on the Welcome Sign (SkiMapArea.cs, SkiSetting.MapStyle); the only writes of the trail map.
 
 using System;
 using System.Collections.Generic;
@@ -168,10 +168,10 @@ namespace SkiResortMod.Systems
             bool done = style >= 0 && style < PanoramaStyle.Count && EntityManager.LiveObject(sign) && !EntityManager.HasComponent<Temp>(sign);
             if (done)
             {
-                if (EntityManager.TryGetComponent(sign, out SkiMapStyle held))
-                    EntityManager.SetComponentData(sign, held.WithStyle(style));
-                else if (style != PanoramaStyle.Classic)
-                    EntityManager.AddComponentData(sign, new SkiMapStyle(style));   // SPARE-OK: only without a value
+                if (style != PanoramaStyle.Classic)
+                    EntityManager.SetSetting(sign, SkiSetting.MapStyle, style);
+                else
+                    EntityManager.DropSetting(sign, SkiSetting.MapStyle);
                 Panorama?.SetEdits(AreaEditsOf(sign));
             }
             LastTriggerText = $"trailMapStyle({style}){(done ? "" : ": refused")}";
@@ -217,7 +217,7 @@ namespace SkiResortMod.Systems
                 foreach (SkiMapLift l in EntityManager.GetBuffer<SkiMapLift>(sign, isReadOnly: true))
                     m_AreaLifts.Add(l);
             PanoramaAreaEdits edits = MapAreaRows.Read(m_AreaRows, m_AreaLifts);
-            edits.Style = m_MapStyle = sign != Entity.Null && EntityManager.TryGetComponent(sign, out SkiMapStyle style) ? style.m_Style : PanoramaStyle.Classic;
+            edits.Style = m_MapStyle = EntityManager.TryGetSetting(sign, SkiSetting.MapStyle, out int style) ? style : PanoramaStyle.Classic;
             return edits;
         }
 

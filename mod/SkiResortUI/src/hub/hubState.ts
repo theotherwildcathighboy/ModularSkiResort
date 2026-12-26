@@ -11,6 +11,7 @@
 import { useEffect } from "react";
 import { reportUiError } from "./report";
 import { toggledFolds } from "./hubRules";
+import type { DockTool } from "./hubRules";
 import { bindLocalValue, useValue } from "cs2/api";
 import type { Entity } from "cs2/utils";
 import {
@@ -21,8 +22,8 @@ import type { WorldPick } from "../bindings";
 
 
 /** The trail whose Edit opened the trail tool (Entity.Null = none). While the tool is on (drawRun$.active) and
- *  this trail is the picked one, the Runs view keeps the trail's own rows (Edit lit) instead of the draw rows. RunsView clears it when the
- *  tool closes and on every pick. C# gets editTrail; this local only picks which rows show. */
+ *  this trail is the picked one, the Runs view keeps the trail's own rows (Edit lit) instead of the draw rows. The footer clears it when the
+ *  tool closes, RunsView on every pick. C# gets editTrail; this local only picks which rows show. */
 export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
 
 /** The lift row (LiftTable liftId, "entity/top") whose Edit opened the lift tool ("" = none). While the tool is on
@@ -32,14 +33,14 @@ export const editLift$ = bindLocalValue<string>("");
 
 /** The views under the tiles. Buildings joins the object views (Trails, Lifts, Buildings), before the
  *  metric ones. */
-export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season";
+export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season" | "attraction";
 
-export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"];
+export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction"];
 
 /** The views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
- *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx). Both stand last, so a view's
- *  index is the same in both lists. */
-export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season");
+ *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx), the attraction's page from
+ *  the Overview. These stand last, so a view's index is the same in both lists. */
+export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction");
 
 /** The view the History button left. A second click on the lit button goes back there. Local only. */
 export const historyBack$ = bindLocalValue<HubView>("overview");
@@ -83,6 +84,11 @@ export const signLast$ = bindLocalValue<string>("");
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
 
+/** The tool that runs (hubRules.DockTool, set by BuildStrip), "" = none. While one runs the panel is a small card (HubPanel). */
+export const toolOn$ = bindLocalValue<DockTool | "">("");
+/** The player wants the full panel while a tool runs. The choice stays until the player changes it or the UI reloads. */
+export const cardOff$ = bindLocalValue<boolean>(false);
+
 /** The footer's shape ("1" open, "0" closed, set by BuildStrip). When it changes, the view pager re-fits at once, not on its next poll. */
 export const footerShape$ = bindLocalValue<string>("");
 
@@ -104,7 +110,7 @@ export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
 // height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
 // two folds that say why guests stayed away (the trips, the price). Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain", money: "prices", guests: "sent,tickets" };
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
@@ -155,17 +161,22 @@ export const NO_FOCUS: FocusedRow = { kind: "none", entity: NULL_ENTITY, top: NU
 
 export const focused$ = bindLocalValue<FocusedRow>(NO_FOCUS);
 
-/** A world click on a trail. The Trails view with that trail picked, as a click on its row picks it, but the camera
- *  stays (no focusRun). The cards that take the place of the view close. HubPanel keeps a picked run that runs$ does not hold yet (the
- *  list is pushed only while the panel is open). */
+/** A trail or a lift picked outside the hub (WorldPick). The Trails or Lifts view with it picked, as a click on its row picks it, but the
+ *  camera stays (no focusRun, no focusLift). The cards that take the place of the view close. HubPanel keeps a picked row that runs$ or
+ *  lifts$ does not hold yet (the lists are pushed only while the panel is open). */
 export function applyWorldPick(pick: WorldPick): void {
-  if (pick.kind !== WORLD_PICK_KIND.Trail || sameEntity(pick.entity, NULL_ENTITY)) return;
+  const lift = pick.kind === WORLD_PICK_KIND.Lift;
+  if ((!lift && pick.kind !== WORLD_PICK_KIND.Trail) || sameEntity(pick.entity, NULL_ENTITY)) return;
   syncCardOpen$.update(false);
   areaListOpen$.update(false);
   problemsOpen$.update(false);
   reshapeRun$.update(NULL_ENTITY);
-  if (view$.value !== "runs") view$.update("runs");
-  focused$.update({ kind: "run", entity: { index: pick.entity.index, version: pick.entity.version }, top: NULL_ENTITY });
+  const view = lift ? "lifts" : "runs";
+  if (view$.value !== view) view$.update(view);
+  focused$.update({
+    kind: lift ? "lift" : "run", entity: { index: pick.entity.index, version: pick.entity.version },
+    top: lift ? { index: pick.top.index, version: pick.top.version } : NULL_ENTITY,
+  });
 }
 
 /** Open flag used only while C# is absent */

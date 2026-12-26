@@ -1,6 +1,6 @@
 // Mountain hazards, debris on roads. The pure rules are
 // HazardWorldRules.cs ("Roads", "Cut off"); this partial applies them from Slide (one road scan per slide: rare) and the expiry check.
-//   Debris     every road edge (Edge + Road + Curve + SubLane) whose 9 curve samples touch the slide's corridor: a tunnel is safe (Elevation
+//   Debris     every road edge (Edge + Road + Curve + SubLane) whose 9 curve samples touch the slide's snow (SlideSnow): a tunnel is safe (Elevation
 //              < 0 on both ends AND the composition's Tunnel flag, vanilla's NetPollutionSystem.cs:165 test); an edge whose every hit sample
 //              lies under a snow shed is spared (the shed net edges over the road edge, found in Game.Net.SearchSystem's net search
 //              tree around the edge and kept when their prefab's NetData.m_RequiredLayers has the shed bit 30 (SnowShedSystem's forge):
@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
             EntityManager.TryGetComponent(edge, out Aggregated agg) && agg.m_Aggregate != Entity.Null && EntityManager.Exists(agg.m_Aggregate)
                 ? agg.m_Aggregate : edge;
 
-        /// <summary>Slide: debris on every road edge in the corridor (tunnels and shed-covered edges spared). One scan of the road edges.</summary>
+        /// <summary>Slide: debris on every road edge in the snow (tunnels and shed-covered edges spared). One scan of the road edges.</summary>
         private void RoadDebrisFor(Entity trail, in TrailMemo m, double hours, uint now)
         {
             if (m.Runout == null || m.Runout.Length == 0)
@@ -127,9 +127,10 @@ namespace SkiResortMod.Systems
             int fallback = AvalancheRules.FrameIn(now, HazardWorldRules.RoadFallbackHours);
             var samples = new float3[HazardWorldRules.EdgeSamples];
             var ground = new float[HazardWorldRules.EdgeSamples];
+            var inSnow = new bool[HazardWorldRules.EdgeSamples];
             var sheds = new List<ShedBand>();
             var onGround = new List<int>(HazardWorldRules.EdgeSamples);   // the samples that decide debris, for the [raised] line
-            var decks = new DeckReach(m, m_Terrain);
+            var decks = new DeckReach(m);
             var bridges = new BridgeTally(decks.Size);   // the edges the slide ran under (roads, tracks, paths): one line per slide
             bool changed = false;
             var hit = new List<Entity>(4);   // the edges this slide put debris on, in scan order
@@ -146,7 +147,8 @@ namespace SkiResortMod.Systems
                         continue;   // the control-point box holds the curve: a true miss
                     for (int k = 0; k < samples.Length; k++)
                         samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));
-                    HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, null, out int inside, out _, out _);
+                    HazardWorldRules.HitSamples(samples, t => MathUtils.Position(b, t), m.Snow.Hits, inSnow);
+                    HazardWorldRules.CountSamples(samples, inSnow, null, null, out int inside, out _, out _);
                     int underShed = 0, bridged = 0, joints = 0;
                     onGround.Clear();
                     if (inside > 0)
@@ -154,25 +156,25 @@ namespace SkiResortMod.Systems
                         ShedsOver(edges[i], b, sheds);
                         GroundUnder(samples, ground);
                         decks.At(samples, ground);   // how high a deck must stand at each sample to be a bridge for this slide
-                        HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged, out joints, onGround, decks.ClearM);
+                        HazardWorldRules.CountSamples(samples, inSnow, sheds, ground, out inside, out underShed, out bridged, out joints, onGround, decks.ClearM);
                     }
                     Entity edge = edges[i];
                     RoadEdgeFate fate = HazardWorldRules.EdgeFate(TunnelEdge(edge), inside, underShed, bridged);
                     if (fate == RoadEdgeFate.Miss)
                         continue;
                     // a raised edge (any sample more than BridgeClearanceM up) that got debris, or a bridge spared with a joint on the
-                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the corridor). The debris text names the
-                    // samples that decided it (in the corridor, within the slide's clearance); "*" marks the corridor only, not the clearance.
+                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the snow). The debris text names the
+                    // samples that decided it (in the snow, within the slide's clearance); "*" marks the snow only, not the clearance.
                     if ((fate == RoadEdgeFate.Debris && HazardWorldRules.AnyRaised(samples, ground)) || (fate == RoadEdgeFate.Bridge && joints > 0))
                         Mod.Log.Info($"Hazard [raised] edge {edge.Index}:{edge.Version} under the avalanche on \"{NameOf(trail)}\": " +
-                                     (fate == RoadEdgeFate.Debris ? $"debris ({onGround.Count} sample(s) in the corridor {decks.HighestM:F0} m or less over the terrain: " +
+                                     (fate == RoadEdgeFate.Debris ? $"debris ({onGround.Count} sample(s) in the snow {decks.HighestM:F0} m or less over the terrain: " +
                                                                     $"{HazardWorldRules.DebrisSamplesText(samples, ground, onGround)})" :
                                                                     $"spared as a bridge ({joints} end(s) on the ground at a joint, left to the neighbor edge)") +
-                                     $"; heights over the terrain (* in the corridor) {HazardWorldRules.HeightsText(samples, ground, m.Runout, m.HalfWidthM)} m");
+                                     $"; heights over the terrain (* in the snow) {HazardWorldRules.HeightsText(samples, ground, inSnow)} m");
                     if (fate == RoadEdgeFate.Bridge)
                     {
                         m_RoadsBridge++;
-                        bridges.Note(edge, HazardWorldRules.LowestDeckM(samples, m.Runout, m.HalfWidthM, ground, decks.ClearM), SnowShedRules.HostRoad);
+                        bridges.Note(edge, HazardWorldRules.LowestDeckM(samples, inSnow, ground, decks.ClearM), SnowShedRules.HostRoad);
                         continue;
                     }
                     if (fate == RoadEdgeFate.Tunnel)
@@ -190,7 +192,7 @@ namespace SkiResortMod.Systems
                     if (HazardWorldRules.DeckHit(samples, ground, onGround))
                     {
                         bridges.NoteHit(edge, SnowShedRules.HostRoad);
-                        FindDeck(edge, SnowShedRules.HostRoad, samples, onGround, m);   // its snow (SkiHazardSystem.Deck.cs)
+                        FindDeck(edge, SnowShedRules.HostRoad, samples, inSnow, onGround);   // its snow (SkiHazardSystem.Deck.cs)
                     }
                     if (WearEdge(edge, trail, m.Gate, fallback))
                     {
@@ -200,7 +202,7 @@ namespace SkiResortMod.Systems
                     SlowTrackLanes(edge, trail, fallback, "tram road");   // the tram lanes of a hit road (no TrackLane: nothing)
                 }
             }
-            TrackDebrisFor(trail, m, lo, hi, fallback, samples, ground, sheds, onGround, decks, bridges);   // train / tram edges and paths (SkiHazardSystem.Tracks.cs)
+            TrackDebrisFor(trail, m, lo, hi, fallback, samples, inSnow, ground, sheds, onGround, decks, bridges);   // train / tram edges and paths (SkiHazardSystem.Tracks.cs)
             if (changed)
                 RefreshCutOff("debris on a road");
             NoteRoadsHit(trail, m.Gate, hit);
@@ -228,50 +230,28 @@ namespace SkiResortMod.Systems
             return new NativeArray<Entity>(some.ToArray(), Allocator.Temp);
         }
 
-        /// <summary>How high a deck one slide reaches (HazardWorldRules.ClearanceM). Only a size 4 or 5 slide needs its path here: its size at
-        /// each deck comes from the avalanche map's own rule (AvalancheAreaRules.Arrives), so the map and the slide agree.</summary>
+        /// <summary>How high a deck one slide reaches (HazardWorldRules.ClearanceM): by its size at the deck, the avalanche map's own rule on
+        /// the slide's own snow (AvalancheAreaRules.Arrives), so the map and the slide agree.</summary>
         private sealed class DeckReach
         {
-            private struct PathPoints : IZonePoints
-            {
-                public float3[] A;
-                public float3 this[int i] => A[i];
-            }
-
             public readonly byte Size;
             public readonly float[] ClearM = new float[HazardWorldRules.EdgeSamples];   // At's answer, one per sample
-            private readonly AvalancheZone m_Zone;
-            private PathPoints m_Path;
+            private readonly SlideSnow m_Snow;
 
             /// <summary>The highest deck (m) this slide can hit, or BridgeClearanceM.</summary>
             public float HighestM => HazardWorldRules.ClearanceM(Size, Size);
 
-            public DeckReach(in TrailMemo m, Game.Simulation.TerrainSystem terrain)
+            public DeckReach(in TrailMemo m)
             {
                 Size = m.Slide.m_Size;
-                if (AvalancheSizeRules.DeckReachM(Size) <= 0f || m.Path == null || m.Path.Length < 2)
-                    return;
-                Game.Simulation.TerrainHeightData hd = terrain.GetHeightData();
-                if (!hd.isCreated)
-                    return;   // no heights: no sample is a bridge either
-                var path = new float3[m.Path.Length];
-                for (int i = 0; i < path.Length; i++)
-                {
-                    path[i] = new float3(m.Path[i].x, 0f, m.Path[i].y);
-                    path[i].y = Game.Simulation.TerrainUtils.SampleHeight(ref hd, path[i]);
-                }
-                m_Path = new PathPoints { A = path };
-                m_Zone = new AvalancheZone
-                {
-                    Release = m.Path[0], TopY = path[0].y, LengthM = m.Slide.LengthM, HalfM = m.Slide.HalfWidthM, Size = Size, Count = path.Length,
-                };
+                m_Snow = m.Snow;
             }
 
             public void At(float3[] samples, float[] ground)
             {
                 for (int k = 0; k < ClearM.Length; k++)
-                    ClearM[k] = m_Path.A != null && HazardWorldRules.Bridged(samples[k].y, ground[k])
-                        ? HazardWorldRules.ClearanceM(Size, AvalancheAreaRules.Arrives(ref m_Path, m_Zone, samples[k].xz))
+                    ClearM[k] = HazardWorldRules.Bridged(samples[k].y, ground[k])
+                        ? HazardWorldRules.ClearanceM(Size, m_Snow.Arrives(samples[k].xz))
                         : HazardWorldRules.BridgeClearanceM;
             }
         }

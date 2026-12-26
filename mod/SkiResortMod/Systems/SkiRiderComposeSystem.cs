@@ -24,6 +24,7 @@ using Game.Creatures;
 using Game.Objects;
 using Game.Prefabs;
 using Game.Rendering;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -57,6 +58,7 @@ namespace SkiResortMod.Systems
         private int m_WalkVersion = -1;
         private string m_WalkClipLine = "-";
 
+        [BurstCompile]
         private struct PoseJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
@@ -150,6 +152,7 @@ namespace SkiResortMod.Systems
         /// clip as Body0); once vanilla settled that clip (no transition in flight) Body0I becomes the style's walk clip at w 1 (route 1b
         /// of SkiStance: the boarders' look slot) and the time is pinned to the walked distance over the clip's stride speed, so the steps
         /// match the ground. instantReset (a near-camera transition) clears Body0I for one frame, as for the skiers.</summary>
+        [BurstCompile]
         private struct WalkJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
@@ -200,6 +203,7 @@ namespace SkiResortMod.Systems
             }
         }
 
+        [BurstCompile]
         private struct ComposeJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;

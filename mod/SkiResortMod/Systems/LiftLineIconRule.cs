@@ -1,8 +1,8 @@
-// Pure rules behind the lift's notification icons (LiftLineIconSystem, LiftPowerCueSystem). System only. Tests: tests/LiftBatch LI-1..LI-4, LI-9.
+// Pure rules behind the lift's notification icons (LiftLineIconSystem, LiftPowerCueSystem). System only. Tests: tests/LiftBatch LI-1..LI-4, LI-9..LI-12.
 // Lifts are built on the power-line net class, so vanilla treats them as high-voltage lines and their stations as transformers. The rule: a
-// lift shows no vanilla electricity icon except the base station's "low voltage not connected" icon. The base takes the lift's power from
-// its low-voltage feed, and that wire is the one power step a player has to make. The base's consumer warnings (no electricity, bottleneck)
-// go too. With no feed they repeat the low-voltage icon, and a city short of power reads in the hub's lift status. The top station shows
+// lift shows no vanilla electricity icon except two on its base station, never both. No supply (no wire on the low-voltage stub and no road
+// that carries electricity, StationLvRule.Supply): "low voltage not connected". A supply, and the lift stands for lack of power: the game's
+// own "no electricity" or "bottleneck" warning (NoPowerCue). A base without a supply hides those two: they repeat the low-voltage icon. The top station shows
 // none: its power comes through the lift line, so the line icon is its only cue. The vanilla "high voltage not connected" icon becomes our
 // own "needs a lift line" icon on the same attach points:
 //  - a station: its lift stub nodes (the SkiLiftMarker sub-net, the nodes ConnectionWarningSystem targets, ConnectionWarningSystem.cs:
@@ -66,12 +66,73 @@ namespace SkiResortMod.Systems
             return hasIcon ? LineIconAction.Clear : LineIconAction.None;
         }
 
+        /// <summary>What NoPowerCue knows of one lift at one pass (LiftPowerCueSystem, every 128 sim frames).</summary>
+        public struct PowerCueInput
+        {
+            public bool Complete;       // census State == Complete: base, line and top stand
+            public bool Destroyed;      // the base or the top station is a ruin: power is no fix (it has the ruin's own icon)
+            public LiftPower Power;     // LiftCensusSystem.ReadLiftPower: the value the hub's lift status shows
+            public byte Flags;          // ElectricityConsumerFlags of the base station
+            public StationSupply Supply;   // its wire, its road or none
+            public bool Held;           // closed by the player at either station, or closed with its ski area (LiftCharge.Closed: the
+                                        // off-season, no open trail), or that state is not known yet after a load
+        }
+
+        /// <summary>One base station's memory between passes. Default = a station first seen while the city runs.</summary>
+        public struct PowerCueState
+        {
+            public bool Settled;        // the supply had time to bring power
+            public byte Passes;         // passes in a row with a supply and the game's warning, while not settled
+            public VanillaPowerIcon Last;
+        }
+
+        /// <summary>Passes a fresh supply gets before its lift counts as short of power. The game raises its warning while the station has
+        /// none yet, and the warning ends only when a flow cycle and a dispatch have run (128 frames each). The fifth pass is at least 512 sim
+        /// frames after the wire or the road (8.5 s at 1x).</summary>
+        public const byte FreshSupplyPasses = 5;
+
+        /// <summary>The game's power warning that a base station shows: NoElectricity, BuildingBottleneck or Other (none). It shows only while
+        /// all of these hold: the lift is complete and no ruin, the station has a supply, the lift reads NoPower (it stands, as the hub
+        /// says), nobody holds it closed, and a fresh supply had its FreshSupplyPasses. Out of the lift hours it stays: the lift will not start in
+        /// the morning. Bottleneck = the power is there, but the wire or road to the station cannot carry it. While the flicker guard still holds the lift
+        /// with no warning on, the last icon stays. <paramref name="atLoad"/> = the first pass after a load: a saved supply is not fresh.</summary>
+        public static VanillaPowerIcon NoPowerCue(in PowerCueInput i, ref PowerCueState s, bool atLoad)
+        {
+            bool warned = (i.Flags & (LiftServedRule.FlagNoElectricityWarning | LiftServedRule.FlagBottleneckWarning)) != 0;
+            if (i.Supply == StationSupply.None)
+            {
+                s = default;
+                return VanillaPowerIcon.Other;
+            }
+            if (atLoad || i.Power == LiftPower.Powered)
+                s.Settled = true;
+            else if (!s.Settled)
+            {
+                s.Passes = warned ? (byte)(s.Passes + 1) : (byte)0;
+                s.Settled = s.Passes >= FreshSupplyPasses;
+            }
+            if (!i.Complete || i.Destroyed || i.Held || i.Power != LiftPower.NoPower || !s.Settled)
+            {
+                s.Last = VanillaPowerIcon.Other;
+                return VanillaPowerIcon.Other;
+            }
+            if ((i.Flags & LiftServedRule.FlagNoElectricityWarning) != 0)
+                s.Last = VanillaPowerIcon.NoElectricity;
+            else if (warned)
+                s.Last = VanillaPowerIcon.BuildingBottleneck;
+            else if (s.Last == VanillaPowerIcon.Other)
+                s.Last = VanillaPowerIcon.NoElectricity;
+            return s.Last;
+        }
+
         /// <summary>True when the vanilla icon is removed from that owner. Kept: the base station's low-voltage icon, and Other (not an
         /// electricity cue). Removed: every high-voltage cue, the transformer-building cues a station carries only because it is built
-        /// as a transformer, and both stations' consumer warnings (no electricity, building bottleneck). Lift nodes and edges never carry
-        /// the station-only cues, so those stay false there.</summary>
-        public static bool Strips(LiftIconOwner owner, VanillaPowerIcon icon)
+        /// as a transformer, and both stations' consumer warnings (no electricity, building bottleneck). The base station's shown warning
+        /// (<paramref name="shown"/> = NoPowerCue) stays. Lift nodes and edges never carry the station-only cues, so those stay false there.</summary>
+        public static bool Strips(LiftIconOwner owner, VanillaPowerIcon icon, VanillaPowerIcon shown = VanillaPowerIcon.Other)
         {
+            if (owner == LiftIconOwner.BaseStation && icon == shown && (icon == VanillaPowerIcon.NoElectricity || icon == VanillaPowerIcon.BuildingBottleneck))
+                return false;
             bool station = owner == LiftIconOwner.BaseStation || owner == LiftIconOwner.TopStation;
             switch (icon)
             {

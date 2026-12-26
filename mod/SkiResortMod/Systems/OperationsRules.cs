@@ -1,7 +1,7 @@
 // OperationsRules: when the grooming shed and the pump house are needed, and which night it is. Pure (no engine types), tests/TrailBatch
 // runs it headless (TB-OP). SkiOperationsSystem feeds it; the capacities are in GroomCapacityRules and SnowCapacityRules.
 //   A city older than the buildings keeps its grooming and snowmaking until the ski area's next season opens:
-//   SkiOperationsGrace holds the last free season (SeasonWindowRules.Key). A new city needs them from the start.
+//   SkiSetting.OperationsLastFreeKey holds the last free season (SeasonWindowRules.Key). A new city needs them from the start.
 
 using System;
 
@@ -9,7 +9,7 @@ namespace SkiResortMod.Systems
 {
     internal static class OperationsRules
     {
-        /// <summary>SkiOperationsGrace.m_LastFreeKey of a new city: no season is free.</summary>
+        /// <summary>SkiSetting.OperationsLastFreeKey of a new city: no season is free.</summary>
         public const int NeverFree = int.MinValue;
 
         /// <summary>The hour a night's number turns (noon): a night belongs to the day of its evening, before and after midnight.</summary>

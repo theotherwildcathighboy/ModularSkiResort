@@ -47,7 +47,8 @@ held at 0 after the game's write each tick. This system does not remove it.
 ## The fully open score
 
 `ComputePresale` runs the same formula for the area as if everything were open. There is no snow gating. Every installed lodge,
-the school and every patrol hut are open, with full staffing. Every finished lift has power and is not closed. The served rule runs a second time with every
+the school and every patrol hut are open, with full staffing. Every finished lift has power and is not closed. One the player
+kept closed for a whole lift day stays out (`LiftInput.ClosedForDay`). The served rule runs a second time with every
 lift powered (`LiftServedRule.AllPowered`), only while a lift has no power. Lifts need no workers, so staffing cannot stop one. The prices
 read this score (`AreaPrice.Worth`), and so does the pass limit (`RunsCapacity`).
 

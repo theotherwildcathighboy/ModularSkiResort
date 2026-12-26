@@ -3,6 +3,7 @@
 //   PC-2  no deadlock, the worst case: a resort whose trails open only while the patrol is open still opens, and closes in summer.
 //   PC-3  every fixture climate, two years, no trail snow reported: the danger alone opens the patrol before the danger of the morning
 //         control. So the control runs as with a patrol open all year, and no trail closes for danger.
+//   PC-5  a load: an open patrol keeps its close until the first hazard pass has given the danger, and the wait ends.
 //   PC-4  the player's own switch, the close that waits for the end of the danger, and the sources.
 
 using System;
@@ -26,6 +27,7 @@ namespace ResortBatch
             WorstCase();
             FirstControl();
             PlayerAndDanger();
+            Load();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "hazard/" + where, msg);
@@ -37,13 +39,19 @@ namespace ResortBatch
             public int Closes, Opens;
             private OffSeasonRules.RestState m_Rest;
             private bool m_Held;   // the close waits for the end of the danger
+            private int m_Waited;
 
-            public void Step(bool off, bool guns, bool openSeason, int danger, bool openTrail, bool snow)
+            public void Step(bool off, bool guns, bool openSeason, int danger, bool openTrail, bool snow, bool dangerKnown = true)
             {
                 bool season = OffSeasonRules.WorkSeason(Patrol, guns, openSeason);
                 bool due = OffSeasonRules.RestDue(ref m_Rest, off && !season, false), now = off && openTrail;
                 bool work = Ours && OffSeasonRules.PatrolWork(season, off ? danger : -1, now, snow), urgent = off && OffSeasonRules.PatrolDanger(danger) || now;
                 m_Held &= !Inactive;
+                if (OffSeasonRules.AwaitsDanger(off, !Inactive && (due || m_Held), dangerKnown, m_Waited))
+                {
+                    urgent = true;
+                    m_Waited++;
+                }
                 due = OffSeasonRules.PatrolCloseDue(due, urgent, ref m_Held);
                 switch (OffSeasonRules.ServiceActionOf(true, true, true, off, season || urgent, work, due, Inactive, Ours, false))
                 {
@@ -158,6 +166,35 @@ namespace ResortBatch
                               $"opened, at the earliest {least:F0} h after it; {summerHours} hours from June to September with the danger that opens it; at most {mostCloses} closes");
             Check(mostCloses <= 8, "PC-3", $"{mostCloses} closes in two years: the patrol flaps");
             Check(years >= 200 && preSeason > 0, "PC-3", $"{years} runs, {preSeason} first controls: the replay is empty");
+        }
+
+        private static void Load()
+        {
+            foreach (int danger in new[] { -1, 0, 1, 3 })
+            {
+                var hut = new Hut();   // open in the save, summer, no other building closed
+                for (int i = 0; i < 12; i++)
+                    hut.Step(true, false, false, -1, false, false, false);
+                bool waited = !hut.Inactive && hut.Closes == 0;
+                hut.Step(true, false, false, danger, false, false);
+                bool right = hut.Inactive == (danger < 1);
+                hut.Step(true, false, false, 0, false, false);
+                Check(waited && right && hut.Closes == 1 && hut.Opens == 0 && hut.Ours, "PC-5", $"a load with danger word {danger}: {hut.Closes} closes, {hut.Opens} opens");
+            }
+            var stalled = new Hut();
+            for (int i = 0; i < OffSeasonRules.DangerWaitMaxPolls; i++)
+                stalled.Step(true, false, false, -1, false, false, false);
+            bool open = !stalled.Inactive;
+            stalled.Step(true, false, false, -1, false, false, false);
+            Check(open && stalled.Inactive && stalled.Ours, "PC-5", "a first pass that never comes keeps the patrol open");
+            var closed = new Hut { Inactive = true, Ours = true };
+            closed.Step(true, false, false, -1, false, false, false);
+            Check(closed.Inactive && closed.Opens == 0, "PC-5", "a danger that is not known yet opened a closed patrol");
+            Check(OffSeasonRules.DangerWaitMaxPolls > HazardRules.SliceCap + 1 + HazardRules.TreeDeferCap, "PC-5", "the wait ends before the last slice of the first pass");
+            string src = File.ReadAllText("mod/SkiResortMod/Systems/OffSeasonStaffSystem.cs");
+            Check(src.Contains("OffSeasonRules.AwaitsDanger(off, !inactive && (due || held), SkiHazardSystem.DangerKnown, m_DangerWaitPolls)") &&
+                  src.Contains("OffSeasonRules.PatrolDanger(danger) || openTrail || awaits;") && src.Contains("m_DangerWaitPolls++;"), "PC-5",
+                  "OffSeasonStaffSystem does not hold a patrol's close until the danger is known");
         }
 
         private static void PlayerAndDanger()

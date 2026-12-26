@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
                     OverLimitAlongM = ot >= 0 ? plan.Nodes[ot].AlongM : 0f, OverLimitBendDeg = ot >= 0 ? math.abs(plan.Nodes[ot].DeflectionDeg) : 0f,
                     OverLimitCapDeg = ot >= 0 ? plan.Nodes[ot].CapDeg : 0f,
                     Pod = i, BottomPad = 2 * i, TopPad = 2 * i + 1, TopSunk = tSunk, BottomSunk = bSunk, Cost = cost, Home = HomeVerdict.None,
-                    Wanted = HomeLevel.Auto, HomeRun = -1,
+                    HomeRun = -1,
                 };
                 if (clear)
                     m_Rep.LiftsClear++;

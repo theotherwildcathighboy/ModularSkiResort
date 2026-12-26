@@ -36,8 +36,12 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day
 
         /// <summary>A rider just handed to a ski carrier at the top of the lift at <paramref name="baseStation"/>.</summary>
-        private void NoteOnCarrier(Rider r, Entity baseStation) =>
+        private void NoteOnCarrier(Rider r, Entity baseStation)
+        {
+            if (m_Faults.PersonsOut > 0 && !EntityManager.HasComponent<CurrentVehicle>(r.Body))
+                return;   // its handover threw and it walks (SkiCarrierSystem.OnTopHandoff)
             m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing };
+        }
 
         /// <summary>A skier the carrier system adopted from a save: m_OnCarrier is memory only, so its day is read back as
         /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's
@@ -65,6 +69,7 @@ namespace SkiResortMod.Systems
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Day = true, Outing = outing,
                 Deadline = outing ? OutingDeadline(citizen, lodge) : DayDeadline(l.m_LastPossibleFrame),
             };
+            m_CardBook.Adopt(EntryDayNow(), citizen, lodge);
             m_AdoptedSkiers.Add(creature);   // it joins its household's party when it comes back into a line
             NoteLoadSkier(creature);         // and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
             QueueDress(creature);            // a save from before the winter outfits: on a run or a boot walk (SkiRiderSystem.Outfits.cs)
@@ -128,6 +133,7 @@ namespace SkiResortMod.Systems
                 TakeDayNote(r, d);
             else
                 AdoptDay(r);
+            m_CardBook.EndLap(r.Citizen);
             m_OnCarrier.Remove(creature);
             if (m_AdoptedSkiers.Remove(creature))
                 RejoinParty(r);   // a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)

@@ -1592,10 +1592,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The room for guests on one full day with everything open: runs (every trail open), lodges (every installed one), lifts
-        /// (every finished one), no powder. Parking is left out: it changes by the hour with the city's cars, and guests also walk or ride in.
+        /// (every finished one but those the player closed for a whole lift day, 0 = every one of them), no powder. Parking is left out: it changes by the hour with the city's cars, and guests also walk or ride in.
         /// The season passes are limited by it (SkiPassRules.PassLimit). It is the least of the rooms the area has: without a trail (a
         /// sightseeing tram) the lifts and the lodges set it. <paramref name="limit"/> = the side that sets it (a tie names the earlier of
-        /// trails, lodges, lifts). 0 without a lodge guests can reach.</summary>
+        /// trails, lodges, lifts). 0 without a lodge guests can reach, and by the lifts while every one is closed. <paramref name="liftPeople"/>
+        /// below 0 = an area without lifts, not limited by them.</summary>
         public static int FullDayRoom(double runsCapacity, double lodgeCapacity, int targetLodges, int liftPeople, out SkiDayLimit limit)
         {
             limit = SkiDayLimit.Lodges;
@@ -1607,7 +1608,7 @@ namespace SkiResortMod.Systems
                 room = runsCapacity;
                 limit = SkiDayLimit.Runs;
             }
-            if (liftPeople > 0 && liftPeople < room)
+            if (liftPeople >= 0 && liftPeople < room)
             {
                 room = liftPeople;
                 limit = SkiDayLimit.Lifts;

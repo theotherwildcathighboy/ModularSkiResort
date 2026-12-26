@@ -14,11 +14,14 @@ Decompile 1.7.0f1. tests/ResortBatch SettingsPageTests (OP-1 to OP-5) holds the 
   - The Show Advanced button works on a mod page. `AutomaticSettings.IsAdvanced` (:405-411) reads the attribute of any setting. The UI draws
     the button when a visible option of the open page is advanced, also for a mod (options-screen, `isAdvanced&&e.isVisible`).
   - The button's state is one flag for all pages. The game does not save it.
-- Hidden (`SettingsUIHidden`): 4 values with a control in the hub or a tool, and 11 legacy ones. A value that still acts is never hidden
+- Hidden (`SettingsUIHidden`): 4 values with a control in the hub or a tool, and 6 legacy ones. A value that still acts is never hidden
   without such a control. `FillSettingsPage` skips them (:1027). Nothing else reads the attribute, so the
   file still stores and loads them, and the systems still read them.
   - The way back is the reset button, and its text says so.
   - "Copy diagnostics" compares every option with `Mod.DefaultSettings`, so a bug report names a changed hidden value.
+- An option that nothing reads can go. The game's loader skips a key without a member of that name (`Colossal.Json.JSON.DecodeObject`,
+  `TryGetDecodableMember`), and the writer walks the members of the type only (`DiffUtility.DiffObject`, `DiffWithPersistent`). So an old
+  file loads, and the key leaves it at the next save. The list of such keys is `Dropped` in tests/ResortBatch/SettingsPageTests.cs.
 - A tab without a visible row is not drawn. Tab order: `SettingsUITabOrder`. Rows of a group follow the declaration order.
 - A disable condition refreshes live on a mod page. `WidgetBindings` updates each widget of the open page every frame, and
   `Widget.UpdateBase` (:91-109) calls the condition each time.
@@ -26,7 +29,7 @@ Decompile 1.7.0f1. tests/ResortBatch SettingsPageTests (OP-1 to OP-5) holds the 
 ## Run outline
 
 `RunOutlineSize` is only the thickness of the overlay `SkiRunOutlineSystem` draws over a run while it is drawn, edited or
-bulldozed. It does not touch `AreaGeometryData.m_SnapDistance`, so snapping (0.75 m) and the minimum corner distance (0.375 m) are
+bulldozed. The row shows only in a city with a run of version 1.0 (`RunOutlineHidden`). It does not touch `AreaGeometryData.m_SnapDistance`, so snapping (0.75 m) and the minimum corner distance (0.375 m) are
 the game's.
 
 

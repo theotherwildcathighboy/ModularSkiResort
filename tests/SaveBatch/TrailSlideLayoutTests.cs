@@ -17,7 +17,7 @@ namespace SaveBatch
         public static void Run(Func<bool, string, string, bool> check)
         {
             int at = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiTrailSlide");
-            if (!check(at > Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiOperationsGrace"), "SL-AS1", "SkiTrailSlide is missing from SaveLayouts.All or out of order"))
+            if (!check(at > Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiPumpHouse"), "SL-AS1", "SkiTrailSlide is missing from SaveLayouts.All or out of order"))
                 return;
             SaveLayouts.Layout row = SaveLayouts.All[at];
             object[] alias = typeof(SkiTrailSlide).GetCustomAttributes(typeof(FormerlySerializedAsAttribute), false);

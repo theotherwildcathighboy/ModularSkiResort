@@ -57,6 +57,7 @@
     <Compile Include="SnowTones.cs" />
     <Compile Include="ProbeGate.cs" />
     <Compile Include="RatingShown.cs" />
+    <Compile Include="TrailSide.cs" />
     <Compile Include="SummerClear.cs" />
     <Compile Include="GroomerTopUp.cs" />
     <!-- r163 F3: the trail tool's lot warning (TB-LOT*) -->
@@ -117,7 +118,15 @@
     <Compile Include="AvalancheMap.cs" />
     <!-- MapSlide.cs (AV-W1..W7): the slides outside the ski areas -->
     <Compile Include="MapSlide.cs" />
+    <!-- SlideWidth.cs (AV-SW1..SW6): the outline and the ground a slide hits are one shape -->
+    <Compile Include="SlideWidth.cs" />
+    <Compile Include="SlideSnow.cs" />
+    <Compile Include="SlideWidthPreview.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MapSlideRules.cs" Link="MapSlideRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlideWidthRules.cs" Link="SlideWidthRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlideSnow.cs" Link="SlideSnow.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HazardWorldRules.cs" Link="HazardWorldRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowShedRules.cs" Link="SnowShedRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
@@ -167,6 +176,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunNameRules.cs" Link="SkiRunNameRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSideRules.cs" Link="TrailSideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
     <!-- TrailRules' pure dependencies: the fee table, the feature view, the capacity rule and the rater's bands -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />

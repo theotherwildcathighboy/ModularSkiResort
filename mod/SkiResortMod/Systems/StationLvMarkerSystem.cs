@@ -1,10 +1,10 @@
-// The LV stub marker: shows where a base station takes power. A base station takes it ONLY through its own LV stub, never from its
-// road, and the stub is a 3 m marker edge only the electricity view shows. This system draws a ring around the
-// stub and a bar along it (StationLvRule.MarkStyle picks the look, StationLvStubProbe reads the stub and its wire):
-//   The LV power-line tool, or the electricity infoview   every base station: orange = no wire, faint green = wired.
+// The LV stub marker: shows where a base station takes a wire, and whether it needs one (StationLvRule.Supply: a road that carries
+// electricity at its lot front is enough). The stub is a 3 m marker edge only the electricity view shows. This system draws a ring
+// around the stub and a bar along it (StationLvRule.MarkStyle picks the look, StationLvStubProbe reads the stub and the supply):
+//   The LV power-line tool, or the electricity infoview   every base station: orange = no supply, faint green = wire or road.
 //   A base station selected                               that station, full color (orange / green).
-//   A base station being placed (object tool ghost)       yellow at the catalog's LV stub (StationDef.LvStubLocalA/B), so the
-//                                                         player can turn the station toward a power line.
+//   A base station being placed (object tool ghost)       at the catalog's LV stub (StationDef.LvStubLocalA/B): green at a road that
+//                                                         will power it, else yellow.
 // The LV tool = ToolSystem.activeTool (ToolSystem.cs:84-99) is the NetToolSystem and its prefab (NetToolSystem.cs:5374) has
 // ElectricityConnectionData.m_Voltage Low (Game.Prefabs/ElectricityConnection.cs:13, :27-38). The power view = ToolSystem.activeInfoview
 // (ToolSystem.cs:133) has a NetStatusInfomodePrefab of NetStatusType.LowVoltageFlow (typed, not by name; that the vanilla Electricity
@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Station;
             public Bezier4x3 Curve;
-            public LvStubWire Wire;
+            public StationSupply Supply;
         }
 
         // sRGB / 255. OverlayRenderSystem converts with Color.linear.
@@ -135,8 +135,8 @@ namespace SkiResortMod.Systems
             Draws = Scans = 0;
             if (m_Game)
                 SkiLog.Armed("StationLvMark", "StationLvMark: ARMED — marks each base station's LV stub (ring + bar): every base station while the LV " +
-                             "power-line tool or the electricity view is on (orange = no wire, faint green = wired), a selected base station, " +
-                             $"and the stub of a base station being placed (yellow); rescan every {Tuning.RescanFrames} frames while on; " +
+                             "power-line tool or the electricity view is on (orange = no supply, faint green = wire or road), a selected base station, " +
+                             $"and the stub of a base station being placed (yellow, green at a road that will power it); rescan every {Tuning.RescanFrames} frames while on; " +
                              "option LiftBuildAids");
         }
 
@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
                 float scale = StationLvRule.MarkScale(ReadZoom());
                 if (mode == LvMarkMode.Placing)
                 {
-                    if (!TryGhost(out Transform t))
+                    if (!TryGhost(out Transform t, out StationSupply ghostSupply))
                         return;   // no preview this frame
                     var curve = new Bezier4x3(
                         Game.Objects.ObjectUtils.LocalToWorld(t, m_ObjectBaseDef.LvStubLocalA),
@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
                         Game.Objects.ObjectUtils.LocalToWorld(t, m_ObjectBaseDef.LvStubLocalB));
                     OverlayRenderSystem.Buffer gb = m_Overlay.GetBuffer(out JobHandle gdeps);   // OverlayRenderSystem.cs:603-634
                     gdeps.Complete();                                                            // main-thread write
-                    DrawMark(ref gb, curve.a, curve.d, LvMarkStyle.Ghost, scale);
+                    DrawMark(ref gb, curve.a, curve.d, StationLvRule.MarkStyle(mode, ghostSupply), scale);
                     Draws++;
                     LogFirst(mode, $"ghost of {m_ObjectPrefabRef?.name} at ({curve.a.x:F1}, {curve.a.z:F1}) -> ({curve.d.x:F1}, {curve.d.z:F1})");
                     return;
@@ -192,7 +192,7 @@ namespace SkiResortMod.Systems
                 {
                     Row r = m_Rows[i];
                     LvMarkMode rowMode = r.Station == selected ? LvMarkMode.Selected : mode;
-                    DrawMark(ref buffer, r.Curve.a, r.Curve.d, StationLvRule.MarkStyle(rowMode, r.Wire), scale);
+                    DrawMark(ref buffer, r.Curve.a, r.Curve.d, StationLvRule.MarkStyle(rowMode, r.Supply), scale);
                 }
                 Draws++;
             }
@@ -244,11 +244,11 @@ namespace SkiResortMod.Systems
             }
             if (!m_ModeLogged[(int)mode])
             {
-                int unwired = 0;
+                int without = 0;
                 for (int i = 0; i < m_Rows.Count; i++)
-                    if (m_Rows[i].Wire == LvStubWire.None)
-                        unwired++;
-                LogFirst(mode, $"{m_Rows.Count} base station stub(s), {unwired} without a wire");
+                    if (m_Rows[i].Supply == StationSupply.None)
+                        without++;
+                LogFirst(mode, $"{m_Rows.Count} base station stub(s), {without} without a supply");
             }
         }
 
@@ -256,11 +256,11 @@ namespace SkiResortMod.Systems
         {
             if (station == Entity.Null || !EntityManager.Exists(station) || EntityManager.HasComponent<Deleted>(station))
                 return;
-            if (!StationLvStubProbe.TryProbe(EntityManager, station, out Bezier4x3 curve, out LvStubWire wire, out _, out _))
+            if (!StationLvStubProbe.TrySupply(EntityManager, station, out Bezier4x3 curve, out StationSupply supply, out _, out _, out _))
                 return;   // a top station: no LV stub
             if (!math.all(math.isfinite(curve.a)) || !math.all(math.isfinite(curve.d)))
                 return;
-            m_Rows.Add(new Row { Station = station, Curve = curve, Wire = wire });
+            m_Rows.Add(new Row { Station = station, Curve = curve, Supply = supply });
         }
 
         private void LogFirst(LvMarkMode mode, string what)
@@ -360,14 +360,17 @@ namespace SkiResortMod.Systems
             return m_ObjectBaseDef != null;
         }
 
-        /// <summary>The ghost of the base station being placed: the first Temp building of the tool's prefab not flagged Delete.</summary>
-        private bool TryGhost(out Transform transform)
+        /// <summary>The ghost of the base station being placed: the first Temp building of the tool's prefab not flagged Delete. Its supply is
+        /// its road or None (the game finds the road for a ghost too).</summary>
+        private bool TryGhost(out Transform transform, out StationSupply supply)
         {
             transform = default;
+            supply = StationSupply.None;
             if (m_ObjectPrefabEntity == Entity.Null || m_TempStationQuery.IsEmptyIgnoreFilter)
                 return false;
             using (NativeArray<ArchetypeChunk> chunks = m_TempStationQuery.ToArchetypeChunkArray(Allocator.Temp))
             {
+                EntityTypeHandle entityHandle = GetEntityTypeHandle();
                 ComponentTypeHandle<PrefabRef> prefabHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
                 ComponentTypeHandle<Temp> tempHandle = GetComponentTypeHandle<Temp>(isReadOnly: true);
                 ComponentTypeHandle<Transform> transformHandle = GetComponentTypeHandle<Transform>(isReadOnly: true);
@@ -380,6 +383,7 @@ namespace SkiResortMod.Systems
                         if (prefabs[i].m_Prefab != m_ObjectPrefabEntity || (temps[i].m_Flags & TempFlags.Delete) != 0)
                             continue;
                         transform = chunks[c].GetNativeArray(ref transformHandle)[i];
+                        supply = StationLvRule.Supply(LvStubWire.None, StationLvStubProbe.RoadCarries(EntityManager, chunks[c].GetNativeArray(entityHandle)[i]));
                         return math.all(math.isfinite(transform.m_Position));
                     }
                 }
@@ -400,7 +404,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>DUMP: mode, rows of the last scan with their wire state, counters.</summary>
+        /// <summary>DUMP: mode, rows of the last scan with their supply, counters.</summary>
         internal void AppendDump(StringBuilder sb)
         {
             sb.Append("  station LV marker: game ").Append(m_Game).Append(", disabled ").Append(m_Disabled).Append(", mode ").Append(Mode)
@@ -409,7 +413,7 @@ namespace SkiResortMod.Systems
             {
                 Row r = m_Rows[i];
                 sb.Append(' ').Append(r.Station.Index.ToString(CultureInfo.InvariantCulture)).Append(':')
-                  .Append(r.Station.Version.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(r.Wire).Append(';');
+                  .Append(r.Station.Version.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(r.Supply).Append(';');
             }
             sb.Append('\n');
         }

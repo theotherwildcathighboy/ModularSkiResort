@@ -366,7 +366,6 @@ namespace SkiResortMod.Systems
                 int easiest = descent.Run(l, home, 0, out int firstRun);
                 m_Lifts[l].Home = easiest >= 0 ? (HomeVerdict)Math.Max(easiest, (int)SlopeBand.Green) : HomeVerdict.Download;
                 m_Lifts[l].HomeRun = firstRun;
-                m_Lifts[l].Wanted = HomeLevel.Auto;
                 int b1 = descent.Run(l, bottom, 0, out int _);
                 if (b1 >= 0)
                     m_Rep.BottomReach++;

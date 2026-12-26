@@ -144,6 +144,18 @@ namespace TrailBatch
             Check(TrailPending.Blocker(two, kind, 0, fee1 + fee2 - 1, out int _) == "REFUSE_MONEY", "TB-PD6f",
                 "money is judged on the total, never piece by piece (no half-built Create)");
             Check(TrailPending.Blocker(new TrailShape[0], kind, 0, long.MaxValue, out int _) != null, "TB-PD6g", "nothing pending blocks Create");
+
+            // each refused piece has its bit, so the tool marks those and not the others
+            string Why(TrailShape[] of, long money, out ulong refused) => TrailPending.Blocker(of, kind, 0, money, null, null, null, out int _, out refused);
+            TrailShape tiny = Straight(10f);
+            Check(Why(new[] { s, tiny, b, tiny }, long.MaxValue, out ulong r1) == "REFUSE_SHORT" && r1 == 0b1010UL, "TB-PD9",
+                $"the second and the fourth trail are too short, the others stay clean ({r1:x})");
+            Check(Why(two, fee1, out ulong r2) == "REFUSE_MONEY" && r2 == 0UL, "TB-PD9b", "the money is about all of them, no piece is marked");
+            Check(Why(two, long.MaxValue, out ulong r3) == null && r3 == 0UL, "TB-PD9c", "nothing is marked while Create may go");
+            var many = new TrailShape[70];
+            for (int i = 0; i < many.Length; i++)
+                many[i] = i == 69 ? tiny : s;
+            Check(Why(many, long.MaxValue, out ulong r4) == "REFUSE_SHORT" && r4 == 0UL, "TB-PD9d", "past 64 trails the refusal still stands, without a mark");
         }
 
         // TB-PD7

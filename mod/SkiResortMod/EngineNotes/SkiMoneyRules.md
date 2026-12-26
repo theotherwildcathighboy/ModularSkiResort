@@ -8,12 +8,13 @@ The rules `SkiMoneyRules` implements, by topic. All of it is pure static code. T
   - The lift is not complete (`Unfinished`): `LiftReducedShare`, 25 %.
   - The lift is complete, and its ski area has no counted run (`NoOpenRun`, `LiftAreaRunOpen` false: the area's released score counts 0
     runs): `LiftClosedShare`, 10 %, as a closed building.
+  - The lift is complete, the player closed it, and its last rider is off (`ClosedByPlayer`): `LiftClosedShare` too.
   - The lift is complete, its ski area has a counted run, and the lift has had no power for a while (`NoPower`): `LiftReducedShare`.
 - The charge bills through `LiftChargeBillingOf`. `LiftOperating(complete, powered)` is the charge's operating count (logs and the hub only).
 - A run counts only when its value, the snow open factor included, is > 0 (SkiResortScore.cs:326-338,
   :369-380). So NoOpenRun applies in every period without snow at any backcountry share. With backcountry 0, it also applies to an
   area whose only serving lift is unpowered.
-- `LiftOperating` and the charge's Operating count keep the real power. `NoOpenRun` is not bound to the UI (no gate-rule R17 entry).
+- `LiftOperating` and the charge's Operating count keep the real power. `LiftBilling` is not bound to the UI (no gate-rule R17 entry).
 - The caller supplies the rate numbers (`LiftFullRate(lengthM, fixedPerMonth, perKmPerMonth)`, `LiftRate(billing, lengthM,
   fixed, perKm)`). Nothing here reads a `SkiCatalog` row. The one-length overloads are the fixed-grip consts.
 

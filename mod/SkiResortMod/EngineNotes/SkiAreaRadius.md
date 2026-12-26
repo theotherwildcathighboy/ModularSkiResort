@@ -14,7 +14,7 @@ caller is main thread (no Burst job reads it). A change in a running city has th
 No save data holds the radius, so loading a city with another
 option value re-links lifts and buildings the same way.
 
-**Player text.** Tooltips built in C# carry the live number (`NO_GATE_IN_RANGE` {RADIUS}, the survey line). Hub texts are number-free
+**Player text.** Tooltips built in C# carry the live number (the survey line, {RADIUS}). Hub texts are number-free
 ("out of range of every Welcome Sign", "within its radius"). The hub gets no new binding (contract unchanged). The ring and the
 Options page show the number.
 

@@ -3,7 +3,6 @@
   "groups": [
     {
       "title": "Trail ratings",
-      "titleKey": "SkiResort.Hub.ICON_LEGEND[Ratings]",
       "symbols": [
         {
           "name": "green",
@@ -49,7 +48,6 @@
     },
     {
       "title": "Trail states",
-      "titleKey": "SkiResort.Hub.ICON_LEGEND[States]",
       "symbols": [
         {
           "name": "open",
@@ -95,7 +93,6 @@
     },
     {
       "title": "Ski area",
-      "titleKey": "SkiResort.Hub.ICON_LEGEND[Area]",
       "symbols": [
         {
           "name": "school",
@@ -121,7 +118,6 @@
     },
     {
       "title": "City services",
-      "titleKey": "SkiResort.Hub.ICON_LEGEND[City]",
       "symbols": [
         {
           "name": "power",

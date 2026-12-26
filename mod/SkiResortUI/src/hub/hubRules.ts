@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKIING_OFF, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -88,7 +88,13 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine";
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut"
+  | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
+
+const SKIING_OFF_VARIANT: Readonly<Record<number, ProblemVariant>> = {
+  [SKIING_OFF.AllForNow]: "skiingOffForNow", [SKIING_OFF.AllThisLoad]: "skiingOff",
+  [SKIING_OFF.TrailsForNow]: "trailsOffForNow", [SKIING_OFF.TrailsThisLoad]: "trailsOff",
+};
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -131,6 +137,8 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
+    case PROBLEM.LiftOut: return "liftOut";
+    case PROBLEM.SkiingOff: return SKIING_OFF_VARIANT[p.detail] ?? "skiingOff";
     // no band row: a loose end stood there all year and pushed the real problems into "more". The trail's own row marks it (RunRow.joinTop /
     // joinBottom: the warning glyph, its tooltip and Connect)
     case PROBLEM.TrailLooseEnd: return null;
@@ -186,7 +194,8 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
  *  MixedLiftTypes (23) is a lift row. Its click flies to the lift (to its gap while a section is missing), like LiftUnfinished.
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
- *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point. */
+ *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
+ *  SkiingOff (40) has no click: it is an error of the mod, and no place in the city can end it. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
     case PROBLEM.NoLodge: case PROBLEM.LodgesAllOff: case PROBLEM.LodgesSomeOff: case PROBLEM.Efficiency:
@@ -199,6 +208,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
     case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan: case PROBLEM.LiftNoRiders: case PROBLEM.LiftLongLine:
+    case PROBLEM.LiftOut:
       return "lift";
     case PROBLEM.NoLift: return "liftsView";
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
@@ -477,7 +487,7 @@ export interface PlannerStepInput {
 export function plannerStepIndex(s: PlannerStepInput): number {
   const at = (step: PlannerStep): number => PLANNER_STEPS.indexOf(step);
   if (s.phase === "Scanning") return at("scan");
-  if (s.phase === "Preview" || s.phase === "Emitted" || s.phase === "Retry" || s.phase === "Applying") return at("build");
+  if (s.phase === "Preview" || s.phase === "Emitted" || s.phase === "Retry") return at("build");
   if (s.liftsRunning) return at("lifts");
   if (s.batchRuns > 0 || (s.corners >= 3 && s.liftsStarted)) {
     if (s.treeJob || (!s.treesPlanted && !s.liftsStarted)) return at("trees");
@@ -876,6 +886,12 @@ export function mergeGate(merged: boolean, geometry: boolean, near: boolean): Me
   if (merged) return "open";
   if (!geometry) return "noGeometry";
   return near ? "open" : "far";
+}
+
+/** The tier a first merge starts with: the allowed one with the lowest fee, on a tie the lower monthly cost. -1 = none is allowed. */
+export function firstMergeTier(allowed: readonly number[], charge: readonly number[], monthly: readonly number[]): number {
+  const at = (v: readonly number[], t: number): number => v[t] ?? Infinity;
+  return allowed.reduce((a, t) => (a < 0 || at(charge, t) < at(charge, a) || (at(charge, t) === at(charge, a) && at(monthly, t) < at(monthly, a)) ? t : a), -1);
 }
 
 /** The city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
@@ -1557,7 +1573,7 @@ export function lodgeSpendShown(l: ResortLive | null): boolean {
  *  Options share above 0). They are also drawn when a pass was sold or a holder skied. */
 export function passesShown(l: ResortLive | null, city: CityStats): boolean {
   if (!l) return false;
-  return city.passShare > 0 || l.passesSoldSeason > 0 || l.passHoldersThisMonth > 0 || l.passHoldersLastMonth > 0;
+  return city.passShare > 0 || l.passesInForce > 0 || l.passesSoldSeason > 0 || l.passHoldersThisMonth > 0 || l.passHoldersLastMonth > 0;
 }
 
 /** The Money view's lesson row and the Guests view's "took a lesson" row are drawn once a lesson was taken
@@ -1583,6 +1599,24 @@ export function partyPriceFullWith(tolerance: number, worth = 1): number {
  *  buyer (limit 0), and not while either number is unknown. */
 export function passesSoldOut(l: { passLimit: number; passesInForce: number } | null | undefined, win: PlanWindow | null): boolean {
   return !!l && !!win && (win.phase === "opening" || win.phase === "stepped") && l.passLimit > 0 && l.passesInForce >= l.passLimit;
+}
+
+/** The Season pass fold's heading: the passes in force and the area's limit (0 = left out: none, unknown, or passes sold before stand above
+ *  it). null = not known yet. */
+export function passFold(l: { passLimit: number; passesInForce: number } | null | undefined): { sold: number; max: number } | null {
+  if (!l || l.passesInForce < 0) return null;
+  return { sold: l.passesInForce, max: l.passLimit > 0 && l.passesInForce <= l.passLimit ? l.passLimit : 0 };
+}
+
+/** The "At the lodges" fold's heading: this month's tourists and residents, the sum of its two rows. -1 = not known yet. */
+export function lodgeGuests(l: { touristsThisMonth: number; residentsThisMonth: number } | null | undefined): number {
+  return l && l.touristsThisMonth >= 0 && l.residentsThisMonth >= 0 ? l.touristsThisMonth + l.residentsThisMonth : -1;
+}
+
+/** No pass is for sale because the player kept every lift closed for a full day: a limit of 0 set by the lifts (C# PassLimitOf names nothing
+ *  for a limit of 0 by the price). Only in the sale months. */
+export function passesNoLift(l: { passLimit: number; passLimitBy: number } | null | undefined, win: PlanWindow | null): boolean {
+  return !!l && !!win && (win.phase === "opening" || win.phase === "stepped") && l.passLimit === 0 && l.passLimitBy === SKI_DAY_LIMIT.Lifts;
 }
 
 /** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass, and only while
@@ -1908,6 +1942,40 @@ export function infoviewPanelSpot(panelType: string | null, blocking: boolean, o
   return objectPanel ? "none" : "left";
 }
 
+/** A drawn box in window px. */
+export interface SideBox { left: number; top: number; right: number; bottom: number }
+
+/** Where a side card stands, in px from its container. top null: the stylesheet's. maxWidth null: no limit. */
+export interface SidePlace { left: number; top: number | null; maxWidth: number | null }
+
+/** The gap between the game's panels, its own number (rem). */
+export const SIDE_GAP_REM = 6;
+/** The game's toolbar at the bottom of the screen with some air (rem). */
+export const SIDE_BOTTOM_REM = 120;
+
+/** The part of a card's least width that will do when no better place is left. */
+export const SIDE_TIGHT = 0.7;
+
+/** The place of a card beside the game's selected-info panel (SideCard.tsx). It never covers that panel.
+ *  1. Right of it, no wider than the free space up to the hub, when at least `minPx` is free there.
+ *  2. Under it, when that is free down to the toolbar.
+ *  3. Right of it in the space there is, down to SIDE_TIGHT of `minPx`: more rows wrap.
+ *  4. Right of it at full width: the hub is drawn over the card. */
+export function sideCardPlace(panel: SideBox, hub: SideBox | null, root: SideBox, heightPx: number, minPx: number, remPx: number): SidePlace {
+  const gap = SIDE_GAP_REM * remPx;
+  const free = (left: number, top: number): number => {
+    const inWay = hub !== null && hub.right > left && hub.top < top + heightPx && hub.bottom > top;
+    return Math.min(root.right, inWay ? hub.left : root.right) - gap - left;
+  };
+  const beside = panel.right + gap, room = free(beside, panel.top);
+  if (room >= minPx) return { left: beside - root.left, top: null, maxWidth: room };
+  const under = panel.bottom + gap, roomUnder = free(panel.left, under);
+  if (roomUnder >= minPx && under + heightPx <= root.bottom - SIDE_BOTTOM_REM * remPx) {
+    return { left: panel.left - root.left, top: under - root.top, maxWidth: roomUnder };
+  }
+  return { left: beside - root.left, top: null, maxWidth: room >= SIDE_TIGHT * minPx ? room : null };
+}
+
 /** The width of the game's info view menu (rem): one row per group, 32rem buttons with 1.5rem on both sides, 10rem at both row ends
  *  (index.css .button_FBo, .item_IYJ, .row_B8G). It does not grow with the text scale. */
 export function infoviewMenuRem(infoviews: readonly { group: number }[] | null | undefined): number {
@@ -2123,18 +2191,26 @@ export function partnerPlaced(row: LiftRow, lone: { base: boolean; top: boolean 
   return false;
 }
 
-export type LiftCostReason = "noPower" | "sectionMissing" | "unfinished" | "noOpenRun" | null;
+export type LiftCostReason = "noPower" | "sectionMissing" | "unfinished" | "closedByYou" | "noOpenRun" | null;
 
 /** Why a lift is billed at a part of its rate (the lift tooltip's line, which LiftTable.tsx maps to LIFT_COST_REDUCED[*]). null while
- *  billed in full. Unfinished (a missing section is unfinished) and no power are the status's own reasons: a quarter. Any other complete
- *  lift is billed reduced only for no counted run in its ski area (LiftBilling.NoOpenRun: a tenth). A lift without power whose area
+ *  billed in full. Unfinished (a missing section is unfinished) and no power are the status's own reasons: a quarter. The player's Close (billedClosed) comes
+ *  first: a tenth, with or without power. Any other complete lift is billed reduced only for no counted run in its ski area
+ *  (LiftBilling.NoOpenRun: a tenth). A lift without power whose area
  *  has no open trail pays the tenth too, so its line names no share. */
 export function liftCostReason(row: LiftRow): LiftCostReason {
   if (!row || !row.billedReduced) return null;
+  if (row.billedClosed) return "closedByYou";
   if (row.status === LIFT_STATUS.NoPower) return "noPower";
   if (row.status === LIFT_STATUS.SectionMissing) return "sectionMissing";
   if (row.status === LIFT_STATUS.Unfinished) return "unfinished";
   return "noOpenRun";
+}
+
+/** A lift the player closed (LIFT_CLOSED_WHY, LIFT_SERVICE of its riders row) that is still billed in full: outside the lift hours (`night`),
+ *  before it was closed for a full day. */
+export function liftCostFullClosed(row: LiftRow, why: number, service: number, night: boolean): boolean {
+  return !!row && night && !row.billedReduced && row.costClosed >= 0 && why === LIFT_CLOSED_WHY.Player && service === LIFT_SERVICE.Closed;
 }
 
 export type LiftTone = "normal" | "warn" | "dim";
@@ -2592,6 +2668,12 @@ export function varietyClosed(l: ResortLive | null | undefined, need: VarietyNee
 export function verticalShort(l: ResortLive | null | undefined): number {
   if (!l || !(l.verticalShortM >= 0.5)) return -1;
   return l.verticalShortM;
+}
+
+/** The area's lifts that add nothing because the player closed them for a whole lift day (a complete lift not counted with power, one just
+ *  opened too until it was open for an hour; not one held for the season, whose line names it). */
+export function liftsClosedForDay(areaLifts: readonly LiftRow[]): number {
+  return areaLifts.filter((r) => r.costClosed >= 0 && r.powered && !r.counted && r.status !== LIFT_STATUS.Closed).length;
 }
 
 /** The Lifts row's missing counts: complete lifts without power, unfinished lines and lifts held for the season

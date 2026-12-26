@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
                 s.LengthM = math.min(z.LengthM, AvalancheSizeRules.PathM(s.Size));
                 s.HalfM = AvalancheSizeRules.HalfWidthM(s.Size, s.LengthM);
             }
-            s.From = s.Count = 0;
+            s.From = s.Count = s.RowFrom = s.RowCount = 0;
             s.Exposed = s.Arrives = 0;
             return s;
         }
@@ -149,6 +149,15 @@ namespace SkiResortMod.Systems
             s.TopY = into[s.From].y;
             s.DropM = s.TopY - into[into.Count - 1].y;
             return path;
+        }
+
+        /// <summary>The snow of a slide that Lay has walked: its rows after those in <paramref name="rows"/>. The sides are what the look draws.</summary>
+        public static float2[] Cover(Func<float2, float> h, ref AvalancheZone s, float2[] path, List<SlideRow> rows)
+        {
+            float2[] sides = SlideWidthRules.Sides(h, path, s.HalfM, SlideWidthRules.SeedOf(s.Release));
+            s.RowFrom = rows.Count;
+            s.RowCount = SlideWidthRules.Rows(h, path, sides, s.HalfM, rows);
+            return sides;
         }
 
         /// <summary>The slide's corridor touches this stretch of a ski area.</summary>
@@ -176,7 +185,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The share of the load at <paramref name="alongM"/> of a path <paramref name="lengthM"/> long: up with the speed after the
         /// start zone, down to nothing where the slide stops, and less toward its side (<paramref name="side2"/> = the squared distance from
-        /// the center line, 1 at the corridor's edge).</summary>
+        /// the center line, 1 at the edge of the snow).</summary>
         public static float Force(float alongM, float lengthM, float side2)
         {
             float over = SpeedShare * math.max(1f, lengthM);

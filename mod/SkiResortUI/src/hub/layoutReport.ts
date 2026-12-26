@@ -61,7 +61,7 @@ function remPx(probe: Element | null): number {
 }
 
 /** The root's --fontScale: the inline value the game writes (applyTextScale), else the computed one. */
-function fontScale(): string {
+export function fontScale(): string {
   const root = document.documentElement;
   const inline = root.style.getPropertyValue("--fontScale").trim();
   if (inline) return inline;
