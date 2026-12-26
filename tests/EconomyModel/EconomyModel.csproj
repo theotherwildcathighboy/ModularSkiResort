@@ -33,8 +33,8 @@
     <Rule Include="SkiDayRules;SkiParkingRules;TrailRules;ISpineSource;TrailSnowRules;SkiTrailSnow;RunSnowRules;SnowGunPlumeRules;SnowLineRules" />
     <Rule Include="GroomerRules;GroomerCenterline;DisplayUnits;SkiRunNameRules" />
     <Rule Include="SnowcatWindow;OperationsRules;OperationsPrices;GroomNetwork;GroomCapacityRules;SnowCapacityRules;GroomDemandRules;SkiWorthRules;SkiBudgetRules;SkiPassPlanRules" Condition="'$(OldRules)' != '1'" />
-    <!-- the sun's math is the same for both rule sets: 1.1.3 only asked whether it is dark -->
-    <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
+    <!-- the sun's math is the same for both rule sets: 1.1.3 only asked whether it is dark. tools/economy-model.js writes the old build's copy -->
+    <Compile Include="$(RulesDir)\DaylightRules.cs" Link="DaylightRules.cs" />
     <Compile Include="@(Rule->'$(RulesDir)\%(Identity).cs')" />
   </ItemGroup>
   <ItemGroup>

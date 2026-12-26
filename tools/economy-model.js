@@ -29,6 +29,13 @@ fs.mkdirSync(oldRules, { recursive: true });
 for (const n of names)
     fs.writeFileSync(path.join(oldRules, n + '.cs'), run('git', ['show', `${OLD_TAG}:${systems}/${n}.cs`]));
 
+// 1.1.3 had no DaylightRules: the old build takes today's sun, with 1.1.3's closing hour that knows no sunset
+const sun = fs.readFileSync(path.join(root, systems, 'DaylightRules.cs'), 'utf8');
+const call = 'SkiDayRules.CloseHourOf(nightRunOpen, close)';
+if (!sun.includes(call))
+    throw new Error('DaylightRules.cs has no "' + call + '" any more: adapt the copy for ' + OLD_TAG);
+fs.writeFileSync(path.join(oldRules, 'DaylightRules.cs'), sun.replace(call, '(nightRunOpen ? SkiDayRules.CloseHourOf(true) : close)'));
+
 function rowsOf(out, extra) {
     const dir = path.join(host, 'obj', out);
     run('dotnet', ['build', project, '-c', 'Release', '-v', 'q', '-o', dir, ...extra]);
