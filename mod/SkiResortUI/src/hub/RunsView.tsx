@@ -20,7 +20,7 @@ import { useT } from "../l10n";
 import { areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailListOrder, trailNightMin } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
-import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
+import { CheckBox, Divider, Tip, cx, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
@@ -58,9 +58,6 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
 
   // A view switch unmounts this view: clear the hover in C# once.
   useEffect(() => () => sendHoverRun(NULL_ENTITY), []);
-
-  // The trail tool closed (on -> off): no trail edit any more. A refused launch leaves it set until the next pick.
-  useFalling(draw.active, () => reshapeRun$.update(NULL_ENTITY));
 
   const onPick = useCallback((row: RunRow) => {
     reshapeRun$.update(NULL_ENTITY);

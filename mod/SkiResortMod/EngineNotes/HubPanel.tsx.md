@@ -48,6 +48,57 @@ start card and the mismatch state are short panels, and their one change of heig
 - The game's panel box has no background: only its header, content and footer have one (`index.css@56622`). With `pointer-events: none` on
   the box, a click above the card goes to the map [not tested in the game].
 - The switch "Full panel" / "Small panel" is in the build half's lead row (`cardOff$`). The header's area list opens the full panel.
+- Edit of a built trail or its park (`reshapeRun# HubPanel.tsx: panel frame, link states, and the Panel / Scrollable layout quirks it works around
+
+## Subscriptions and link states
+
+- `HubRoot` mounts the panel only while the hub is open, inside its own `ErrorBoundary`. So every `useValue()` unsubscribes when
+  the hub closes, and C# stops computing panel data. `HubRoot` routes `props.onClose` (the X button and Escape: `cs2/ui` Panel binds it
+  to its close button and the Close/Back input action) to C# `setHubOpen(false)`.
+- Link states, from `useHubConnection` (`hubState.ts`):
+  - absent (contract 0) -> the "not connected" notice only (no subscription).
+  - mismatch (!= `HUB_CONTRACT`) -> plain title, the `CONTRACT_MISMATCH_CORE` line + the Trees foldout, and the Build strip with
+    `MISMATCH_FOOTER`. The panel reads only core bindings (build, glade). The reasons: C# never gates triggers on the contract, and
+    `LocalizedString` fills {UI}/{DLL} in the English fallback even when an old DLL lacks the key (`index.js@435324`).
+  - ok -> header = the ski-area switcher. Content = the start card while the city has no live sign (even when unlinked runs or lifts
+    exist). Otherwise content = the status line + problems band (`StatusBlock`), the six tiles (`ViewTiles`) and the selected view.
+    Footer = `OkFooter` -> `BuildStrip`.
+
+  Each part sits in its own `ErrorBoundary`: a crash in one leaves the others usable. The boundary of the view is keyed by the view,
+  so a crashed view recovers on a switch.
+- Render cost: `OkPanel` subscribes only the slow bindings (`resorts$`, `selectedResort$`, `runs$`, `lifts$`) and the local `view$`. So
+  a snow, guest or money push (`resortLive$`, `runLive$`, `problems$`) never re-renders the frame, the header or the difficulty bar.
+  The leaf components that show those numbers subscribe them.
+- The body is the anchor (`.bodyAnchor`, position relative) of two overlays. The code draws them over the top of the content: the ski-area
+  list of the header (`AreaList`) and the +N popover of the problems band (`StatusBlock` `ProblemsPopover`). One dimming backdrop
+  (`OverlayBackdrop`) closes either. Both close on panel mount and on an area switch. The content of the panel must fit without the bar
+  of the Scrollable (`harness/layout-check.js`).
+
+## Sounds
+
+`sounds.ts` is the only file that plays a sound. It maps an event (the hub opens, the hub closes, a trail is built) to a sound of the game and its
+volume. `trigger("audio", "playSound", name, volume)` follows the interface volume of the player. The buttons of `cs2/ui` play their own hover and click
+sounds, so nothing is added to them. `BuiltSound` listens to `toolFacts.built`. The first number it hears makes no sound.
+
+## Near the layout: fixed panel height
+
+`cs2/ui` Panel renders header, content and footer as three divs, the content div holding the Scrollable (`index.js@684600`, Panel
+wrapper `uS` `@733600`). So the footer never scrolls. `DraggablePanel` places itself at top = y * (viewport - panel height) (`Gj`,
+`index.js@720659`). So a content-sized panel moves its header, X and footer whenever its content changes height. Fix:
+`.panelFixed { height: 72vh; max-height: 780rem }` while a live sign, a run row or a lift row exists. Otherwise `max-height: 72vh` (the
+start card and the mismatch state are short panels, and their one change of height happens at a state change).
+
+## The small card while a tool runs
+
+- `BuildStrip` sets `toolOn$` to the tool that runs. Then `OkPanel` hides the body (`display: none`, still mounted) and draws `ToolCard`.
+- The body stays mounted for two reasons. An unmount of the Lifts view drops the picked lift. The mounted views notice the end of a tool
+  (`useFalling`). The pager is off meanwhile, and its settle key names the card, so the view comes back paged.
+- The panel's box keeps `.panelFixed` and the parts stand at its foot. A shorter box would move: top = y * (viewport - panel height).
+  At the foot, the dock and the families do not move under the mouse.
+- The game's panel box has no background: only its header, content and footer have one (`index.css@56622`). With `pointer-events: none` on
+  the box, a click above the card goes to the map [not tested in the game].
+- The switch "Full panel" / "Small panel" is in the build half's lead row (`cardOff$`). ) keeps the full panel and hides the switch: the trail's own rows stand there. The footer
+  clears it when the tool ends, on any page.
 
 ## Near the Scrollable gutter
 

@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKIING_OFF, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -88,7 +88,13 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine";
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut"
+  | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
+
+const SKIING_OFF_VARIANT: Readonly<Record<number, ProblemVariant>> = {
+  [SKIING_OFF.AllForNow]: "skiingOffForNow", [SKIING_OFF.AllThisLoad]: "skiingOff",
+  [SKIING_OFF.TrailsForNow]: "trailsOffForNow", [SKIING_OFF.TrailsThisLoad]: "trailsOff",
+};
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -131,6 +137,8 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
+    case PROBLEM.LiftOut: return "liftOut";
+    case PROBLEM.SkiingOff: return SKIING_OFF_VARIANT[p.detail] ?? "skiingOff";
     // no band row: a loose end stood there all year and pushed the real problems into "more". The trail's own row marks it (RunRow.joinTop /
     // joinBottom: the warning glyph, its tooltip and Connect)
     case PROBLEM.TrailLooseEnd: return null;
@@ -186,7 +194,8 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
  *  MixedLiftTypes (23) is a lift row. Its click flies to the lift (to its gap while a section is missing), like LiftUnfinished.
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
- *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point. */
+ *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
+ *  SkiingOff (40) has no click: it is an error of the mod, and no place in the city can end it. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
     case PROBLEM.NoLodge: case PROBLEM.LodgesAllOff: case PROBLEM.LodgesSomeOff: case PROBLEM.Efficiency:
@@ -199,6 +208,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
     case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan: case PROBLEM.LiftNoRiders: case PROBLEM.LiftLongLine:
+    case PROBLEM.LiftOut:
       return "lift";
     case PROBLEM.NoLift: return "liftsView";
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:

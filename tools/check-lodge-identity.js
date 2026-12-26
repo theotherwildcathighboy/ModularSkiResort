@@ -25,6 +25,7 @@ const REVIEWED = {
     'SkiGuestCounterSystem.cs': [1, 'guests: a merged building is not a guest destination in v1'],
     'SkiHazardSystem.MapSlide.cs': [1, 'ground of a ski area for the map avalanches: the sets of our own prefabs, and the merged buildings join one by one from SkiMergedLodge'],
     'SkiLiftTicketSystem.cs': [1, 'lodge spend: not a guest destination in v1'],
+    'SkiRoofSnowSystem.cs': [1, 'roof snow: our own prefabs only, a merged building keeps the roof snow of the vanilla building it is'],
     'SkiRiderSystem.Outings.cs': [1, 'outings (IsOutingLodge): prefab-only on purpose, a merged building is not a guest destination in v1 (as SkiGuestCounterSystem / SkiLiftTicketSystem)'],
     'SkiLodgeSpotDiag.cs': [1, "diagnostics of our lodges' spots"],
     'SkiResortAttractivenessSystem.cs': [5, 'the catalog walk; merged buildings join through MergedDefOf'],

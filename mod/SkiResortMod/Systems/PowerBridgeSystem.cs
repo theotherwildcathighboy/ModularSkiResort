@@ -1,10 +1,9 @@
-// Makes the vanilla electricity graph accept our stations' owned stub: a real 3 m marker-net edge whose Owner makes
-// ElectricityBuildingGraphSystem (EBGS) reject its nodes. This system bootstraps an ElectricityValveConnection onto the station's
-// qualifying stub nodes. From then on vanilla wires, maintains and deletes everything (we need no delete path).
-// Scheduling (load-bearing): UpdateBefore<PowerBridgeSystem, EBGS> at Modification4B. Our EntityManager writes are immediate, so EBGS's job
-// (same frame, scheduled after us) sees the valve and takes its maintain path instead of its delete path. Idempotent.
-// Touches only nodes owned by our station prefabs (SkiPrefabCatalogSystem.StationPrefabSet). Defensive try/catch with one-shot disable.
-// Missing prefabs are tolerated (per load: a WARN per prefab not found, a WARN when none resolved, else one Info line).
+// Keeps the valves of each base station in step with its supply (StationLvRule.Supply and Valves, read by StationLvStubProbe):
+// a wire on the low-voltage stub -> the stub nodes carry an ElectricityValveConnection, so ElectricityBuildingGraphSystem (EBGS) accepts
+// our owned stub and the station is its own consumer. No wire -> no valves, and the game feeds the station from its road like a house.
+// Scheduling (load-bearing): UpdateBefore<PowerBridgeSystem, EBGS> at Modification4B, after RoadConnectionSystem. Our EntityManager writes
+// are immediate, so EBGS's job sees them the same frame, and the road demand is counted again in Modification5. Idempotent.
+// Touches only nodes owned by our base stations. An exception logs once and stops the system until the next load.
 // Engine notes: EngineNotes/PowerBridgeSystem.md
 
 using System;
@@ -20,6 +19,7 @@ using Game.Simulation;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -29,9 +29,23 @@ namespace SkiResortMod.Systems
         // load by the prefab catalog. Missing names are tolerated (WARN per load).
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private ElectricityFlowSystem m_ElectricityFlowSystem;
+        private ElectricityRoadConnectionGraphSystem m_RoadGraph;
+        private LiftCensusSystem m_Census;         // the station list; resolved lazily, never created
 
         private EntityQuery m_UpdatedStationQuery; // stations changed this frame
         private EntityQuery m_AllStationQuery;     // every live station (load pass)
+        private EntityQuery m_PowerNetChangeQuery; // a wire or a road that carries electricity was built, changed or removed this frame
+
+        private const int LogLinesMax = 64;        // supply lines per load
+        private const int FillFramesMax = 30;      // frames to wait for the game's consumer edge after new valves
+
+        private readonly Dictionary<Entity, StationSupply> m_Supply = new Dictionary<Entity, StationSupply>();   // the last one seen (log, DUMP)
+        private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();   // the stations of this frame's passes
+        private readonly List<Entity> m_StubNodes = new List<Entity>(8);
+        private readonly List<Entity> m_FlowEdges = new List<Entity>(8);
+        private struct Fill { public Entity Station; public int Frames; }
+        private readonly List<Fill> m_Fills = new List<Fill>(4);
+        private int m_LogLines, m_Made, m_Taken, m_Filled;
 
         private bool m_FullPassPending;
         private bool m_Disabled; // tripped by the catch. Re-armed per load
@@ -42,6 +56,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ElectricityFlowSystem = World.GetOrCreateSystemManaged<ElectricityFlowSystem>();
+            m_RoadGraph = World.GetOrCreateSystemManaged<ElectricityRoadConnectionGraphSystem>();
 
             // No Transformer requirement in the QUERIES: a chunk-level Transformer term once made both queries silently empty, and the TOP
             // station intentionally has no Transformer. The requirement is an explicit per-entity check in the pass loop. The prefab filter is
@@ -81,6 +96,13 @@ namespace SkiResortMod.Systems
                 },
             });
 
+            // Every net edge in the electricity graph carries the ElectricityConnection tag (ElectricityEdgeGraphSystem.cs, its edge query).
+            m_PowerNetChangeQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Game.Net.ElectricityConnection>(), ComponentType.ReadOnly<Edge>() },
+                Any = new[] { ComponentType.ReadOnly<Created>(), ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<Deleted>() },
+                None = new[] { ComponentType.ReadOnly<Temp>() },
+            });
 
             Mod.Log.Info($"{nameof(PowerBridgeSystem)} created");
         }
@@ -91,11 +113,14 @@ namespace SkiResortMod.Systems
             if (mode != GameMode.Game && mode != GameMode.Editor)
                 return;
 
-            // Saves written before this system shipped have unregistered stations. This pass also covers valve loss from any earlier
-            // session. Idempotent when already bridged.
+            // The load pass brings every saved station in step: a wired one keeps its valves (or gets lost ones back), one without a wire
+            // loses them and takes its power from its road.
             m_FullPassPending = true;
 
             m_Disabled = false;
+            m_Supply.Clear();
+            m_Fills.Clear();
+            m_LogLines = m_Made = m_Taken = m_Filled = 0;
 
             LogStationPrefabs();
         }
@@ -119,154 +144,247 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || stationPrefabs.Count == 0)
                     return; // error-tripped this load, or station prefabs missing. Already logged
 
+                FillConsumers();
+                m_Seen.Clear();
                 if (m_FullPassPending)
                 {
                     m_FullPassPending = false;
-                    BridgeStations(m_AllStationQuery, tagStationsUpdated: true, logLabel: "load pass");
+                    Pass("load pass", everyStation: true);
                 }
-                else if (!m_UpdatedStationQuery.IsEmptyIgnoreFilter)
+                else if (!m_PowerNetChangeQuery.IsEmptyIgnoreFilter)
                 {
-                    // These stations already carry Created/Updated, so EBGS processes them later this frame and finds our valves in place.
-                    BridgeStations(m_UpdatedStationQuery, tagStationsUpdated: false, logLabel: "update");
+                    // A wire drawn to a stub or bulldozed off it does not tag the station.
+                    Pass("net change", everyStation: true);
                 }
+                // Also after a net change: a station placed this frame may not be in the census yet.
+                if (!m_UpdatedStationQuery.IsEmptyIgnoreFilter)
+                    Pass("update", everyStation: false);
             }
             catch (Exception e)
             {
                 // Unmissable, with the full stack, once per load. The next load re-arms automatically.
                 m_Disabled = true;
-                m_Error.Fail(nameof(PowerBridgeSystem), " — power bridging disabled until the next game load. Please report this stack", e);
+                m_Error.Fail(nameof(PowerBridgeSystem), " — lift stations keep the power connections they have until the next game load. Please report this stack", e);
             }
         }
 
-        // Core pass: for every matching station, ensure each qualifying stub node carries an ElectricityValveConnection so EBGS's
-        // FindMarkerNodes gate passes. Main-thread EntityManager on a handful of stations: immediacy is the point (EBGS must see the
-        // writes later this same frame).
-        private void BridgeStations(EntityQuery query, bool tagStationsUpdated, string logLabel)
+        /// <summary>Brings the valves of every base station (or of the ones changed this frame) in step with its supply. Main-thread
+        /// EntityManager on a handful of stations: EBGS must see the writes later this same frame.</summary>
+        private void Pass(string label, bool everyStation)
         {
-            int valvesCreated = 0, stationsTouched = 0, stationsSeen = 0;
-
-            HashSet<Entity> stationPrefabs = m_PrefabCatalog.StationPrefabSet;
-            var stations = new NativeList<Entity>(8, Allocator.Temp);
-            var chunks = query.ToArchetypeChunkArray(Allocator.Temp);
-            try
+            int seen = 0, made = 0, taken = 0;
+            if (m_Census == null)
+                m_Census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            NativeArray<Entity> entities;
+            NativeArray<PrefabRef> prefabs;
+            if (everyStation)
             {
-                var entityHandle = GetEntityTypeHandle();
-                var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-                for (int c = 0; c < chunks.Length; c++)
+                LiftCensusSystem.StationArrays(m_Census, EntityManager, m_AllStationQuery, requireSubNet: true, out entities, out prefabs);
+            }
+            else
+            {
+                entities = m_UpdatedStationQuery.ToEntityArray(Allocator.Temp);
+                prefabs = m_UpdatedStationQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
+            }
+            using (entities)
+            using (prefabs)
+            {
+                HashSet<Entity> stationPrefabs = m_PrefabCatalog.StationPrefabSet;
+                for (int i = 0; i < entities.Length; i++)
                 {
-                    var entities = chunks[c].GetNativeArray(entityHandle);
-                    var prefabRefs = chunks[c].GetNativeArray(ref prefabRefHandle);
-                    for (int i = 0; i < entities.Length; i++)
-                    {
-                        if (stationPrefabs.Contains(prefabRefs[i].m_Prefab))
-                            stations.Add(entities[i]);
-                    }
-                }
-
-                for (int i = 0; i < stations.Length; i++)
-                {
-                    Entity station = stations[i];
-                    stationsSeen++;
-
-                    // A destroyed (collapsed) station keeps whatever registration it has (EBGS maintains marker/valve wiring for destroyed buildings
-                    // itself), but we don't bootstrap NEW valves onto a ruin.
-                    if (EntityManager.HasComponent<Destroyed>(station))
+                    // Only a base station carries a Transformer and the low-voltage stub. The top station takes no power of its own, and EBGS
+                    // would never wire a valve there.
+                    if (!stationPrefabs.Contains(prefabs[i].m_Prefab) || !EntityManager.HasComponent<Game.Buildings.Transformer>(entities[i]) ||
+                        !m_Seen.Add(entities[i]))
                         continue;
-
-                    // Only transformer stations get bridged. The top station sheds its prefab Transformer + LV stub so it stops demanding a
-                    // PowerlineLow feed (the resort's power enters at the base drive terminal only). A transformer-less building matches no
-                    // EBGS building arm, so a valve bootstrapped here would be a stranded flow node nothing ever wires.
-                    if (!EntityManager.HasComponent<Game.Buildings.Transformer>(station))
-                        continue;
-
-                    int created = BridgeStation(station);
-                    if (created > 0)
+                    seen++;
+                    switch (Step(entities[i], label))
                     {
-                        valvesCreated += created;
-                        stationsTouched++;
-
-                        // Repair/load pass: tag whichever entity EBGS actually processes: the station itself (its Building+Transformer arm matches it),
-                        // or its Owner if it has one (EBGS cannot see ServiceUpgrade carriers). We run before EBGS in Modification4B, so registration
-                        // completes this same frame (CleanUpSystem sweeps the tag at end of frame).
-                        if (tagStationsUpdated)
-                        {
-                            Entity tagTarget = station;
-                            if (EntityManager.TryGetComponent(station, out Owner owner) &&
-                                EntityManager.Exists(owner.m_Owner) &&
-                                !EntityManager.HasComponent<Deleted>(owner.m_Owner))
-                            {
-                                tagTarget = owner.m_Owner;
-                            }
-                            if (!EntityManager.HasComponent<Updated>(tagTarget) &&
-                                !EntityManager.HasComponent<Created>(tagTarget))
-                            {
-                                EntityManager.AddComponent<Updated>(tagTarget);
-                            }
-                        }
+                        case ValveStep.Make: made++; break;
+                        case ValveStep.Remove: taken++; break;
                     }
                 }
             }
-            finally
-            {
-                chunks.Dispose();
-                stations.Dispose();
-            }
-
-            if (valvesCreated > 0 || logLabel == "load pass")
-            {
-                Mod.Log.Info(
-                    $"PowerBridge [{logLabel}]: registered {valvesCreated} station connection node(s) " +
-                    $"on {stationsTouched} of {stationsSeen} station(s) — vanilla graph maintains them from here");
-            }
+            m_Made += made;
+            m_Taken += taken;
+            if (made + taken > 0 || label == "load pass")
+                Mod.Log.Info($"PowerBridge [{label}]: {seen} base station(s), valves made on {made}, removed from {taken}");
         }
 
-        /// <summary>Ensures a valve connection on every qualifying stub node. Returns how many
-        /// valves were created (0 = already bridged, the idempotent steady state).</summary>
-        private int BridgeStation(Entity station)
+        /// <summary>One base station: read its supply, then make or remove its valves (StationLvRule.Valves).</summary>
+        private ValveStep Step(Entity station, string label)
         {
+            // No low-voltage stub to read (a station still being built): leave it alone
+            if (!StationLvStubProbe.TrySupply(EntityManager, station, out StationSupply supply))
+                return ValveStep.Keep;
+            CollectStubNodes(station);
+            int valves = 0;
+            for (int i = 0; i < m_StubNodes.Count; i++)
+            {
+                if (HasValve(m_StubNodes[i]))
+                    valves++;
+            }
+            ValveStep step = StationLvRule.Valves(supply, EntityManager.HasComponent<Destroyed>(station),
+                                                  allValves: valves == m_StubNodes.Count, anyValve: valves > 0,
+                                                  connected: EntityManager.HasComponent<ElectricityBuildingConnection>(station));
+            LogSupply(station, supply, label);
+            if (step == ValveStep.Make)
+            {
+                for (int i = 0; i < m_StubNodes.Count; i++)
+                {
+                    if (!HasValve(m_StubNodes[i]))
+                        MakeValve(m_StubNodes[i]);
+                }
+                TagUpdated(station);
+                m_Fills.Add(new Fill { Station = station });
+            }
+            else if (step == ValveStep.Remove)
+            {
+                for (int i = 0; i < m_StubNodes.Count; i++)
+                    RemoveValve(m_StubNodes[i]);
+                TagUpdated(station);
+                RecountRoad(station);
+            }
+            return step;
+        }
+
+        /// <summary>m_StubNodes = the station's live sub-net nodes whose net prefab carries ElectricityConnectionData (EBGS FindMarkerNodes'
+        /// own qualification, without its orphan gate).</summary>
+        private void CollectStubNodes(Entity station)
+        {
+            m_StubNodes.Clear();
             if (!EntityManager.TryGetBuffer(station, isReadOnly: true, out DynamicBuffer<Game.Net.SubNet> subNets))
-                return 0;
-
-            // NOTE: vanilla also recurses into InstalledUpgrade subnets. Our stations have no
-            // subnet-bearing upgrades; extend here if station upgrade buildings ever ship.
-            int created = 0;
+                return;
             for (int i = 0; i < subNets.Length; i++)
             {
                 Entity node = subNets[i].m_SubNet;
-
-                // Same qualification FindMarkerNodes uses, minus the orphan gate we exist to
-                // bypass: a live net node whose net prefab carries ElectricityConnectionData.
-                if (!EntityManager.HasComponent<Node>(node) ||
-                    EntityManager.HasComponent<Deleted>(node) ||
-                    !EntityManager.TryGetComponent<PrefabRef>(node, out var prefabRef) ||
-                    !EntityManager.HasComponent<ElectricityConnectionData>(prefabRef.m_Prefab))
-                    continue;
-
-                // Already bridged (steady state after the first pass and after any vanilla maintenance).
-                if (EntityManager.TryGetComponent<ElectricityValveConnection>(node, out var existing) &&
-                    existing.m_ValveNode != Entity.Null &&
-                    EntityManager.Exists(existing.m_ValveNode) &&
-                    !EntityManager.HasComponent<Deleted>(existing.m_ValveNode))
-                    continue;
-
-                // The bootstrap: a valve flow node (vanilla's own archetype: ElectricityFlowNode + ConnectedFlowEdge) plus the valve
-                // component on the net node. EBGS's CreateOrUpdateMarkerNode does everything else. NativeArray overload: the single-entity
-                // CreateEntity overload set pulls in ReadOnlySpan, which net48 lacks.
-                Entity valveNode;
-                using (var createdEntities = new NativeArray<Entity>(1, Allocator.Temp))
-                {
-                    EntityManager.CreateEntity(m_ElectricityFlowSystem.nodeArchetype, createdEntities);
-                    valveNode = createdEntities[0];
-                }
-                EntityManager.AddComponentData(node, new ElectricityValveConnection { m_ValveNode = valveNode });
-                created++;
+                if (EntityManager.HasComponent<Node>(node) && !EntityManager.HasComponent<Deleted>(node) &&
+                    EntityManager.TryGetComponent<PrefabRef>(node, out var prefabRef) &&
+                    EntityManager.HasComponent<ElectricityConnectionData>(prefabRef.m_Prefab))
+                    m_StubNodes.Add(node);
             }
-            return created;
+        }
+
+        private bool HasValve(Entity node) =>
+            EntityManager.TryGetComponent<ElectricityValveConnection>(node, out var valve) && valve.m_ValveNode != Entity.Null &&
+            EntityManager.Exists(valve.m_ValveNode) && !EntityManager.HasComponent<Deleted>(valve.m_ValveNode);
+
+        /// <summary>A valve flow node (vanilla's own archetype: ElectricityFlowNode + ConnectedFlowEdge) plus the valve component on the net
+        /// node. EBGS's CreateOrUpdateMarkerNode does everything else.</summary>
+        private void MakeValve(Entity node)
+        {
+            Entity valveNode;
+            // NativeArray overload: the single-entity CreateEntity overload set pulls in ReadOnlySpan, which net48 lacks
+            using (var createdEntities = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                EntityManager.CreateEntity(m_ElectricityFlowSystem.nodeArchetype, createdEntities);
+                valveNode = createdEntities[0];
+            }
+            EntityManager.AddComponentData(node, new ElectricityValveConnection { m_ValveNode = valveNode });
+        }
+
+        /// <summary>Vanilla's own valve removal (ElectricityGraphDeleteSystem.DeleteValveNodesJob), which skips a node with an owner: the valve
+        /// flow node and its flow edges go, the net node keeps its place in the graph.</summary>
+        private void RemoveValve(Entity node)
+        {
+            if (!EntityManager.TryGetComponent<ElectricityValveConnection>(node, out var valve))
+                return;
+            Entity flow = valve.m_ValveNode;
+            if (flow != Entity.Null && EntityManager.Exists(flow) && !EntityManager.HasComponent<Deleted>(flow))
+            {
+                m_FlowEdges.Clear();
+                if (EntityManager.TryGetBuffer(flow, isReadOnly: true, out DynamicBuffer<ConnectedFlowEdge> edges))
+                {
+                    for (int i = 0; i < edges.Length; i++)
+                        m_FlowEdges.Add(edges[i].m_Edge);
+                }
+                for (int i = 0; i < m_FlowEdges.Count; i++)
+                {
+                    if (EntityManager.Exists(m_FlowEdges[i]))
+                        EntityManager.AddComponent<Deleted>(m_FlowEdges[i]);
+                }
+                EntityManager.AddComponent<Deleted>(flow);
+            }
+            EntityManager.RemoveComponent<ElectricityValveConnection>(node);
+        }
+
+        /// <summary>EBGS handles a building only when it is tagged. It removes a connection without valves, and wires a new one.</summary>
+        private void TagUpdated(Entity station)
+        {
+            if (!EntityManager.HasComponent<Updated>(station) && !EntityManager.HasComponent<Created>(station))
+                EntityManager.AddComponent<Updated>(station);
+        }
+
+        /// <summary>EBGS asks for the road's new demand when it makes a connection, not when it removes one. The road graph system reads this
+        /// queue in Modification5, after the connection is gone.</summary>
+        private void RecountRoad(Entity station)
+        {
+            if (!StationLvStubProbe.RoadCarries(EntityManager, station))
+                return;
+            NativeQueue<Entity> queue = m_RoadGraph.GetEdgeUpdateQueue(out JobHandle deps);
+            deps.Complete();
+            queue.Enqueue(EntityManager.GetComponentData<Building>(station).m_RoadEdge);
+        }
+
+        /// <summary>A new connection starts with a consumer edge of capacity 0, and the game writes the capacity only when the station's demand
+        /// changes (AdjustElectricityConsumptionSystem). A station that ran on its road already has its demand, so it is written here.</summary>
+        private void FillConsumers()
+        {
+            for (int i = m_Fills.Count - 1; i >= 0; i--)
+            {
+                Fill fill = m_Fills[i];
+                bool live = EntityManager.Exists(fill.Station) && !EntityManager.HasComponent<Deleted>(fill.Station);
+                if (live && EntityManager.TryGetComponent(fill.Station, out ElectricityBuildingConnection connection) &&
+                    connection.m_ConsumerEdge != Entity.Null && EntityManager.TryGetComponent(connection.m_ConsumerEdge, out ElectricityFlowEdge edge) &&
+                    EntityManager.TryGetComponent(fill.Station, out ElectricityConsumer consumer))
+                {
+                    if (edge.m_Capacity != consumer.m_WantedConsumption)
+                    {
+                        edge.m_Capacity = consumer.m_WantedConsumption;
+                        EntityManager.SetComponentData(connection.m_ConsumerEdge, edge);
+                        m_Filled++;
+                    }
+                    m_Fills.RemoveAt(i);
+                    continue;
+                }
+                if (live && ++fill.Frames < FillFramesMax)
+                {
+                    m_Fills[i] = fill;
+                    continue;
+                }
+                if (live)
+                    Mod.Log.Warn($"PowerBridge: base station {SkiLog.Ent(fill.Station)} got valves but no consumer connection in {FillFramesMax} frames");
+                m_Fills.RemoveAt(i);
+            }
+        }
+
+        private void LogSupply(Entity station, StationSupply supply, string label)
+        {
+            bool known = m_Supply.TryGetValue(station, out StationSupply last);
+            if (known && last == supply)
+                return;
+            m_Supply[station] = supply;
+            if (++m_LogLines <= LogLinesMax)
+                Mod.Log.Info($"PowerBridge [{label}]: base station {SkiLog.Ent(station)} {(known ? last + " -> " : "")}{supply}: {StationLvRule.Describe(supply)}" +
+                             (m_LogLines == LogLinesMax ? $" (the last of {LogLinesMax} lines this load; the DUMP has the state)" : ""));
+        }
+
+        /// <summary>DUMP: each base station's last supply and the counts of this load.</summary>
+        internal void AppendDump(System.Text.StringBuilder sb)
+        {
+            sb.Append("  power bridge: disabled ").Append(m_Disabled).Append(", valves made on ").Append(m_Made).Append(", removed from ").Append(m_Taken)
+              .Append(", consumer edges filled ").Append(m_Filled).Append(", waiting ").Append(m_Fills.Count).Append(';');
+            foreach (KeyValuePair<Entity, StationSupply> kv in m_Supply)
+            {
+                if (EntityManager.Exists(kv.Key))
+                    sb.Append(' ').Append(SkiLog.Ent(kv.Key)).Append(": ").Append(kv.Value).Append(';');
+            }
+            sb.Append('\n');
         }
 
         // Per-load lines of this system. SkiPrefabCatalogSystem resolves the names (its "PrefabCatalog [arm]" line lists every prefab FOUND
         // or MISSING). The station set is the catalog's (every lift type's terminals; a transformer-less station is skipped in
-        // BridgeStations). The per-station "not found" WARN fires for expected rows only (StationDef.Expected). Pending stations (designed,
+        // Pass). The per-station "not found" WARN fires for expected rows only (StationDef.Expected). Pending stations (designed,
         // not imported yet) get one Info line per load.
         private void LogStationPrefabs()
         {

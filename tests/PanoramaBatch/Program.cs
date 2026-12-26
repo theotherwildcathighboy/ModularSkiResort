@@ -199,6 +199,18 @@ namespace PanoramaBatch
                 Console.WriteLine($"SUMMARY PanoramaBatch (crowd): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
+            if (Array.IndexOf(args, "--mountain") >= 0)
+            {
+                if (sceneDir != null)
+                {
+                    Scene one = Scene.Load(sceneDir);
+                    Poster.Mountain(one, one.Name.Replace("panorama-", ""), outDir, s_HarnessDir, Check, Info);
+                }
+                else
+                    Poster.Mountains(outDir, outDir, s_HarnessDir, Check, Info);
+                Console.WriteLine($"SUMMARY PanoramaBatch (mountain): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             if (Array.IndexOf(args, "--parts") >= 0)
                 goto scenes;
             ViewTests();
@@ -227,6 +239,7 @@ namespace PanoramaBatch
                 sceneDir = Path.Combine(outDir, "fixture-ashflat");
                 Fixture.Write(sceneDir);
                 BackFixtures.WriteAll(outDir);   // T352f: fixture-backbowl and fixture-large next to it (painted with --scene)
+                Poster.Mountains(outDir, null, null, Check, Info);   // PB-mountain: the hub's wide picture of each invented scene
             }
             Scene scene = Scene.Load(sceneDir);
             // output names: pano-<scene>-..., the fixture as "ashflat", an exported scene folder without its "panorama-" prefix

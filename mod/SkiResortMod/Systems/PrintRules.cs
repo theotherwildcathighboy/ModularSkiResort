@@ -42,6 +42,21 @@ namespace SkiResortMod.Systems
             };
         }
 
+        /// <summary>The Overview's mountain: its content ends at this share of the height, the hub's words stand below.</summary>
+        public const float MountainBottom = 0.76f;
+
+        /// <summary>Its lines: small, without names. The trails are a touch stronger than on the map, a lift is thin, because the hub's chairs show it.</summary>
+        public static PrintStyle MountainStyle(int paintH)
+        {
+            float k = paintH / 480f;
+            PrintStyle s = StyleOf(paintH, HubShare);
+            s.TrailW = 2.6f * k;
+            s.LiftW = 2.4f * k;
+            s.CasingW = 1f * k;
+            s.DotR = 3f * k;
+            return s;
+        }
+
         /// <summary>A lift's line is drawn straight past bends of less than this many type sizes: the ground is stretched, the rope is not.</summary>
         public const float LiftStraightEm = 2.2f, LinkStraightEm = 5f;
 
