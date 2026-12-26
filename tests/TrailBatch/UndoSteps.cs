@@ -104,7 +104,7 @@ namespace TrailBatch
                   "a right click takes back no change made in the hub");
             foreach (string file in new[] { "TrailSystem.Edit.cs", "TrailSystem.Ground.cs", "TrailSystem.Joins.cs" })
             {
-                string[] takes = CtSrc(file).Split(new[] { " = Take(" }, StringSplitOptions.None);
+                string[] takes = CtSrc(file).Split(new[] { "    Snapshot snap" }, StringSplitOptions.None);
                 Check(takes.Skip(1).All(t => t.Substring(0, Math.Min(t.Length, 160)).Contains(".Trail;")), F, file + ": the trail is read again after Take, which can move its open bit");
             }
         }
