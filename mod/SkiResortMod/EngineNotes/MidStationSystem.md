@@ -1,11 +1,11 @@
 # MidStationSystem and MidStationSnapSystem: a gondola with a mid station
 
-Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-6 tests them (`LIFTBATCH_ONLY=mid`).
+Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-10 tests them (`LIFTBATCH_ONLY=mid`).
 
 ## The pair
 
 A mid station is the top station of a lower gondola and the base station of an upper gondola, front to front. They stay two lifts: two base
-stations, two lines, two services, two bills. Nothing about the pair is saved. `MidStationSystem` finds the pairs again from the places of the
+stations, two lines, two services, two bills. Of the pair only the player's choice for the summer is saved. `MidStationSystem` finds the pairs again from the places of the
 stations, at each census build and every 32 frames.
 
 | | Limit |
@@ -70,30 +70,51 @@ The two lifts stay two loops. A guest changes in the line, never in a cabin.
 - When the lower lift takes nobody down (storm, no power, ruin), the hidden way home stands in, as at every top.
 - A family keeps the hidden way, up and down. That is the rule of the ride down.
 
-Off-season both halves run like a tram (`LiftCharge.Sights`). A lodge near the lift's own base station sends the sightseers, or the lower lift
-brings them. The lift is then not closed, bills in full, and no closed trail blocks its top (`SkiRiderSystem.RunsForSights`). A gondola without
-a mid station stands still in summer, as before.
+Off-season both halves run like a tram (`LiftCharge.Sights`) while the pair is open in summer and both lifts are complete and open
+(`MidStationRules.RunsInSummer`). A lodge near the lift's own base station sends the sightseers, or the lower lift brings them. The lift is then
+not closed, bills in full, and no closed trail blocks its top (`SkiRiderSystem.RunsForSights`). Any other gondola stands still in summer.
+
+- **The choice** is `SkiSetting.SummerOpen` on the lower base station. A pair without the row gets it at the next pass: 1 when it appeared in play,
+  0 when the first pass after a load finds it (a save from before the choice). The hub writes it with `setLiftSummer`.
+- **The season turns.** The graph keeps the flag per lift (`m_GraphLiftShuttle`). `SkiCarrierSystem.SyncSights` compares it every 64 frames and owes the
+  open pass, so the top opens within about a second of the charge's snapshot.
+- **After a load** the season is not known at once. Until then a pair that is open in summer counts as carrying sightseers, or the graph would block
+  its top and the line of a saved summer day would leave.
+- **The fare** is asked at the sale (`SkiLiftChargeSystem.TakesSightseers`): no ride is sold while nobody can board.
 
 ## The power
 
-An upper base with no power line and no powered road gets its power from the lower lift. That is one `ElectricityFlowEdge` in the electricity
-graph. It goes from the lower base's node to the node of the upper base's low-voltage stub.
+An upper base gets its power from the lower lift. That is one `ElectricityFlowEdge` in the electricity graph. It goes from the lower base's node
+to a node of the upper base's low-voltage stub. It stands as long as the pair stands and the lower base has a supply (a wire, a road or a feed of its
+own), also beside a power line of the upper base's own. Then a dead line, or one that only leads on to a consumer, cuts nothing.
+
+No power counts twice. `ElectricityFlowJob` solves one flow over the whole graph, and a building draws through its one consumer edge
+(`ElectricityBuildingConnection.m_ConsumerEdge`, read by `DispatchElectricitySystem`). Production and trade are read from their own edges. A second
+way into the stub adds a path, not a demand.
+
+A fed base counts as wired (`StationLvStubProbe`), so it has valves, and the game leaves it out of its road's demand. So that it does not lose a
+road of its own, that road gets a second feed into the stub.
 
 | | |
 |---|---|
-| from | the lower base's stub node while it is its own consumer (`ElectricityBuildingConnection`), else the node of its road |
+| from | a node of the lower base's stub while a wire or a feed ends there, else the node of its road |
 | capacity | that of the stub's net |
 | direction | forward only, so a power line at the upper base never feeds the valley through it |
 | saved | by the game, as its own type. The mod knows its feeds after a load by the direction: the game's own edges into this node run both ways |
 | gone with a node | `ElectricityGraphUtils.DeleteFlowNode` (`ElectricityGraphDeleteSystem`, Modification1) |
 | gone by us | `Deleted` at Modification4B. `ElectricityGraphReferencesSystem` (ModificationEnd) takes it out of both nodes |
 
-A chain of mid stations is fed from below, lift by lift. No power at the lower base means no power at the upper one, unless it has its own.
-`MidStationSystem.IsFed` says whether a base is fed. A change tags the station `Updated`, so `PowerBridgeSystem` reads its supply again.
+The stub has two nodes, and the game may list them in another order after a load. So every pass reads the feeds into all of them, keeps the right
+ones and deletes doubles.
+
+A chain of mid stations is fed from below, lift by lift. No power at the lower base means no power at the upper one, unless it has its own. The hub
+then says that the lower lift feeds it (`LiftPowerCause.LowerLift`). `MidStationSystem.IsFed` says whether a base is fed: `StationLvStubProbe` counts it
+as a wire, so the game's "not connected" icon goes and the ring is green. Before the first pass of a load it reads the saved feed. A change tags
+the station `Updated`, so `PowerBridgeSystem` reads its supply again.
 
 ## Developer test: cabins that run through
 
-`ChairPinSystem.Seam.cs` and `MidSeamRules`. The switch is off in every release. Only the test bridge sets it (op `midseam`).
+`ChairPinSystem.Seam.cs` and `MidSeamRules`. The switch is off in every release and after every load. Only the test bridge sets it (op `midseam`).
 
 - The turn at the lower top and the turn at the upper base become two straight runs to the seam between the stations.
 - A cabin jumps at the seam from its way up to its way down. In the same frame a cabin of the other loop jumps the other way.

@@ -2187,6 +2187,16 @@ export function loneStations(rows: readonly LiftRow[] | null | undefined): { bas
   return { base, top };
 }
 
+/** What a mid station's two lifts cost a month off-season, and the two sums behind it: both running, both standing. Which of them runs
+ *  is C#'s answer (LiftRow.sights). null = no mid station above this lift, or one of the two is not complete. */
+export function summerPairCost(row: LiftRow, lifts: readonly LiftRow[]): { now: number; running: number; closed: number } | null {
+  const id = entityId(row.entity);
+  const upper = row.summer >= 0 ? lifts.find((l) => !!l && l.hasBase && !!l.below && entityId(l.below) === id) : undefined;
+  if (!upper || [row, upper].some((l) => !(l.costRunning >= 0 && l.costClosed >= 0))) return null;
+  const cost = (l: LiftRow): number => (l.sights ? l.costRunning : l.costClosed);
+  return { now: cost(row) + cost(upper), running: row.costRunning + upper.costRunning, closed: row.costClosed + upper.costClosed };
+}
+
 /** The rows of an area as groups: the lifts of a gondola with a mid station together (LiftRow.below), the lowest first, every other lift alone.
  *  A group stands where its lowest lift stood in the list. A lower lift that is not in the list leaves its upper lift alone. No row is lost. */
 export function liftGroups(rows: readonly LiftRow[]): LiftRow[][] {

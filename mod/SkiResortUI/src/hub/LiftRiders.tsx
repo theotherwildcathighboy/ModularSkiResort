@@ -17,7 +17,7 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bind
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
-import { LIFT_WHY_WORDS, liftLineRowOn, liftRidersSightseeing, liftStillOnWay, liftStillRiding, liftWhyIndex } from "./hubRules";
+import { LIFT_WHY_WORDS, liftLineRowOn, liftRidersSightseeing, liftStillOnWay, liftStillRiding, liftWhyIndex, summerPairCost } from "./hubRules";
 import { Act, BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -85,7 +85,11 @@ export function LiftEditRow({ edit }: { edit: LiftEdit }): JSX.Element {
 }
 
 /** The picked lift's rider rows. `riders` = liftRiders$; its list is this lift's only while `open` is this lift. */
-export function LiftRiderRows({ row, riders, edit, summer }: { row: LiftRow; riders: LiftRidersState; edit: LiftEdit; summer: boolean }): JSX.Element | null {
+export function LiftRiderRows({ row, riders, edit, summer, pairCost }: {
+  row: LiftRow; riders: LiftRidersState; edit: LiftEdit; summer: boolean;
+  /** hubRules.summerPairCost: the lower lift of a mid station */
+  pairCost: ReturnType<typeof summerPairCost>;
+}): JSX.Element | null {
   const t = useT();
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
   const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
@@ -137,6 +141,19 @@ export function LiftRiderRows({ row, riders, edit, summer }: { row: LiftRow; rid
           <EditAct edit={edit} next={complete || ruin} />
         </div>
       </div>
+      {pairCost && (
+        <>
+          <div className={cx(styles.quickRow, styles.liftCloseRow)}>
+            <ToggleAct label={t(HUB_LOC.liftSummer)} on={row.summer === 1} onSelect={() => hubTriggers.setLiftSummer(row.entity, row.summer !== 1)}
+              tip={<TipLines lines={[
+                t(HUB_LOC.liftSummerTip),
+                { label: t(HUB_LOC.liftCostWhileRunning), value: <Num value={pairCost.running} unit={Unit.MoneyPerMonth} /> },
+                { label: t(HUB_LOC.liftCostWhileClosed), value: <Num value={pairCost.closed} unit={Unit.MoneyPerMonth} /> },
+              ]} />} />
+          </div>
+          <InfoLine label={t(HUB_LOC.liftSummerCost)} value={<Num value={pairCost.now} unit={Unit.MoneyPerMonth} />} />
+        </>
+      )}
       {/* a closed lift's riders ride down or out; nobody boards (hubRules.liftStillRiding) */}
       <InfoLine label={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRiding : HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />}
         tip={t(liftStillRiding(c) ? HUB_LOC.liftRidersStillRidingTip : HUB_LOC.liftRidersRidingTip)} />

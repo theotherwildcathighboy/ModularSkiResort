@@ -5,10 +5,13 @@
 // MS-4 the snap: in reach only, the other role only, the nearest free front
 // MS-5 carrying a station's parts to the snapped place keeps them where they are in the station
 // MS-6 the ground behind an upper base: level and normal hills fit, a wall does not, and a steeper hill never fits better
+// MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open
+// MS-10 the wiring, by source text
 
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -34,6 +37,8 @@ namespace LiftBatch
             Ms6Ground();
             Ms7Guests();
             Ms8Seam();
+            Ms9Summer();
+            Ms10Source();
         }
 
         private static void Check(bool ok, string where, string msg) => s_Check(ok, "mid/" + where, msg);
@@ -134,6 +139,39 @@ namespace LiftBatch
             Check(!MidStationRules.GoesOnUp(false, true, true, true), "guests", "a skier is taken past the trails");
             Check(!MidStationRules.GoesOnUp(true, false, true, true) && !MidStationRules.GoesOnUp(true, true, false, true) && !MidStationRules.GoesOnUp(true, true, true, false),
                   "guests", "up at the end of the day, to a closed lift, or too late");
+        }
+
+        private static void Ms9Summer()
+        {
+            Check(MidStationRules.OpensInSummer(firstPass: false), "summer", "a new pair stands in summer");
+            Check(!MidStationRules.OpensInSummer(firstPass: true), "summer", "a pair of an old save starts to cost its full upkeep");
+            for (int bits = 0; bits < 32; bits++)
+            {
+                bool Bit(int i) => (bits & (1 << i)) != 0;
+                Check(MidStationRules.RunsInSummer(Bit(0), Bit(1), Bit(2), Bit(3), Bit(4)) == (bits == 7), "summer",
+                      $"switch {Bit(0)}, complete {Bit(1)} {Bit(2)}, closed {Bit(3)} {Bit(4)}: wrong answer");
+            }
+        }
+
+        private static void Ms10Source()
+        {
+            string Of(string file)
+            {
+                string dir = AppContext.BaseDirectory;
+                while (dir != null && !Directory.Exists(Path.Combine(dir, "mod", "SkiResortMod", "Systems")))
+                    dir = Path.GetDirectoryName(dir);
+                return dir == null ? "" : File.ReadAllText(Path.Combine(dir, "mod", "SkiResortMod", "Systems", file)).Replace("\r\n", "\n");
+            }
+            void Has(string file, string text, string msg) => Check(Of(file).Contains(text), "source", file + ": " + msg);
+            Has("StationLvStubProbe.cs", "mid += MidStationSystem.IsFed(em, station) ? 1 : 0;", "a fed base is not counted as supplied");
+            Has("SkiResortStatsSystem.cs", "MidStationSystem.IsFed(EntityManager, lift.Entity)", "the hub's reason does not know the feed");
+            Has("MidStationSystem.cs", "m_Census.Builds == 0", "a pass runs before the census has its stations");
+            Has("MidStationSystem.cs", "for (int n = 0; n < m_Stub.Count; n++)", "only one stub node is read");
+            Check(!Of("MidStationSystem.cs").Contains("EntityManager.TryGetComponent(s, out Transform"), "source", "a Transform read waits for the writers");
+            Has("SkiCarrierSystem.Graph.cs", "SyncSights();", "a change of the season does not reach the graph");
+            Has("SkiLiftChargeSystem.cs", "lc.Sights && (lc.SeasonClosed || !areaKnown)", "a load in summer blocks the top until the season is known");
+            Has("SkiLiftChargeSystem.cs", "!m_Riders.IsLiftClosedForRiders(b, top)", "a fare is taken while nobody can board");
+            Has("ChairPinSystem.cs", "s_MidSeam = false;", "the seam test stays on after a load");
         }
 
         /// <summary>Two loops in step: whenever a cabin of one passes the seam, a cabin of the other does, at any clock.</summary>

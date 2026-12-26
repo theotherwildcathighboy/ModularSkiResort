@@ -1,5 +1,5 @@
 // A mid station: the top station of a lower gondola and the base station of an upper gondola, front to front on one level.
-// The two stay two lifts, in the save as well. Nothing about the pair is saved: every reader asks these rules again, by where the two
+// The two stay two lifts, in the save as well. Of the pair only the choice for the summer is saved: every reader asks these rules again, by where the two
 // stations stand. So deleting or moving one half leaves a normal gondola, and two stations that stood right before count at once.
 // Pure (LiftBatch, MidStationTests). Station frame: the line leaves along local -z, the lot's front edge is at +FrontLocalZ.
 // Engine notes: EngineNotes/MidStationSystem.md
@@ -78,6 +78,14 @@ namespace SkiResortMod.Systems
         /// <summary>A sightseer at the top of the lower lift changes to the upper one: the ski season is closed, its day is not over
         /// (<paramref name="staysOut"/>), and the upper lift takes guests and brings it up in time.</summary>
         public static bool GoesOnUp(bool seasonClosed, bool staysOut, bool upperTakes, bool inTime) => seasonClosed && staysOut && upperTakes && inTime;
+
+        /// <summary>The choice of a pair that has none yet: open in summer, unless the first pass of a load found it (<paramref name="firstPass"/>).
+        /// That pair is from a save without the choice. It would start to cost its full upkeep in summer, and nobody asked for that.</summary>
+        public static bool OpensInSummer(bool firstPass) => !firstPass;
+
+        /// <summary>The pair runs for sightseers off-season: the player has it open in summer, and both lifts are complete and open.</summary>
+        public static bool RunsInSummer(bool openInSummer, bool lowerComplete, bool upperComplete, bool lowerClosed, bool upperClosed) =>
+            openInSummer && lowerComplete && upperComplete && !lowerClosed && !upperClosed;
 
         /// <summary>The two stations stand as a mid station.</summary>
         public static bool IsPair(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef)

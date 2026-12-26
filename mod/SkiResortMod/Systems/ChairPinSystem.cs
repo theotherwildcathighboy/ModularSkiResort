@@ -438,6 +438,7 @@ namespace SkiResortMod.Systems
             LoopGeneration++;
             m_LoopFingerprint = 0;
             ResetRideView();   // The rider revision (ChairPinSystem.Riders.cs)
+            s_MidSeam = false;   // a developer test never outlives its city
             CableLanePrefabs.Clear();
             m_LoopCacheDirty = true;
             m_RebuildCooldown = 0;

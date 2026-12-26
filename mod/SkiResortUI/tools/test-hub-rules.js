@@ -416,6 +416,12 @@ function run(srcDir) {
       [R.runsInSummer(summer), R.runsInSummer(plain), R.runsInSummer(null), R.liftRidersSightseeing(true, summer), R.liftRidersSightseeing(false, summer),
         R.capacityInRiders([summer], true), R.capacityInRiders([summer, plain], true)],
       [true, false, false, true, false, true, false]);
+    const money = { costRunning: 5000, costClosed: 500 }, low = (x) => at(2, 0, Object.assign({ summer: 1 }, money, x)), up = (x) => at(1, 2, Object.assign({ summer: -1 }, money, x));
+    const pair = (a, b) => R.summerPairCost(a, [b, a]);
+    eq("T-mid.4 the summer cost of both lifts: running or standing; none for an unfinished one, the upper lift, or a lift without a mid station",
+      [pair(low({ sights: true }), up({ sights: true })), pair(low({ summer: 0 }), up()).now, pair(low({ sights: false }), up({ sights: true })).now, pair(low(), up({ costRunning: -1 })),
+        R.summerPairCost(up(), [up(), low()]), R.summerPairCost(low({ summer: -1 }), [low()])],
+      [{ now: 10000, running: 10000, closed: 1000 }, 1000, 5500, null, null, null]);
   }
   const lone = (rows) => R.loneStations(rows);
   eq("T8.9 loneStations", [lone([lift(4, 4, { hasTop: false }), lift(4, 4, { hasBase: false })]), lone([lift(4, 4, { hasTop: false }), lift(0, 0)]),
@@ -1495,7 +1501,8 @@ function run(srcDir) {
     // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
     // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
-    const HUB_TEXT_BUDGET = { page: 3060, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4065, tools: 14960 };
+    // lifts 2960 -> 3060: the switch that opens the two lifts of a mid station in summer, what it does and what both cost a month (three texts).
+    const HUB_TEXT_BUDGET = { page: 3060, overview: 20200, trails: 11050, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4065, tools: 14960 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],

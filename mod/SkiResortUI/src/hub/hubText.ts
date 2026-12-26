@@ -158,6 +158,7 @@ export const HUB_LOC = {
   problemTipLiftNoPowerRoad: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Road]", "Its road has no power."],
   problemTipLiftNoPowerWire: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.Wire]", "Its wire brings too little."],
   problemTipLiftNoPowerNone: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.None]", "It needs a road or a wire."],
+  problemTipLiftNoPowerLower: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower.LowerLift]", "The lower lift feeds it."],
   problemTipLiftSectionMissing: ["SkiResort.Hub.PROBLEM_TIP[LiftSectionMissing]", "A section was removed or is being redrawn. Until the line is complete, the lift adds no points and pays a quarter of its upkeep."],
   problemTipLiftUnfinished: ["SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet."],
   problemTipStations: ["SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet."],
@@ -558,6 +559,10 @@ export const HUB_LOC = {
   liftCloseTipDay: ["SkiResort.Hub.LIFT_CLOSE_TIP[Day]", "A lift closed for a full day also costs less at night, and adds no attraction."],
   liftCostWhileRunning: ["SkiResort.Hub.LIFT_COST_WHILE[Running]", "Upkeep, running"],
   liftCostWhileClosed: ["SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed and empty"],
+  /* the lower lift of a mid station (LiftRow.summer) */
+  liftSummer: ["SkiResort.Hub.LIFT_SUMMER", "Open in summer"],
+  liftSummerTip: ["SkiResort.Hub.LIFT_SUMMER[Tip]", "Both lifts carry sightseers, if a lodge is near a base station."],
+  liftSummerCost: ["SkiResort.Hub.LIFT_SUMMER[Cost]", "Upkeep in summer, both"],
   // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // The picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],

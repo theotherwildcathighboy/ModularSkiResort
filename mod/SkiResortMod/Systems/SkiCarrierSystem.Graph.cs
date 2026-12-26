@@ -263,6 +263,24 @@ namespace SkiResortMod.Systems
                     OweOpenPass($"the lift at station {m_GraphLiftBase[l].Index}:{m_GraphLiftBase[l].Version} " +
                                 (leadsOn ? "takes transfers again" : "takes no transfers"));
             }
+            SyncSights();
+        }
+
+        /// <summary>Owes the open pass when a gondola with a mid station began or stopped carrying sightseers (SkiRiderSystem.RunsForSights): its
+        /// top is never blocked in summer, and the season changes no lift and no trail.</summary>
+        private void SyncSights()
+        {
+            foreach (RideLoop loop in m_Lifts)
+            {
+                bool sights = m_Riders.RunsForSights(loop);
+                for (int l = 0; l < m_GraphLiftShuttle.Count && l < m_GraphLiftBase.Count; l++)
+                {
+                    if (m_GraphLiftBase[l] != loop.Base || (m_GraphLiftTop[l] != loop.Top && m_GraphLiftTop[l] != Entity.Null) || m_GraphLiftShuttle[l] == sights)
+                        continue;
+                    m_GraphLiftShuttle[l] = sights;
+                    OweOpenPass($"the lift at station {loop.Base.Index}:{loop.Base.Version} " + (sights ? "carries sightseers now" : "carries skiers now"));
+                }
+            }
         }
 
         private readonly List<bool> m_LiftLeadsOn = new List<bool>();   // each graph lift at the last open pass (PublishTopBlocked)

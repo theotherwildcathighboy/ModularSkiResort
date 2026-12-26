@@ -1,4 +1,4 @@
-// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a city's on the CITY entity. A new setting is a
+// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a lift's on its base station, a city's on the CITY entity. A new setting is a
 // new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a new saved type. No row = the
 // default, as in every older save. A key that this build does not know is kept as read; an older build skips the whole type.
 // Layout v1 (9 bytes): frozen once released. A key's meaning is frozen too: a new meaning is a new key.
@@ -30,6 +30,9 @@ namespace SkiResortMod.Systems
         /// <summary>City: the last season key (SeasonWindowRules.Key) that needs neither a grooming shed nor a pump house, or
         /// OperationsRules.NeverFree. No row = a save from before the buildings.</summary>
         public const int OperationsLastFreeKey = 6;
+        /// <summary>Base station of the lower gondola of a mid station: 1 = the pair runs for sightseers off-season, 0 = it stands. No row = not
+        /// chosen yet (MidStationRules.OpensInSummer).</summary>
+        public const int SummerOpen = 9;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

@@ -328,6 +328,7 @@ function powerCause(cause: number): LocEntry | null {
     case POWER_CAUSE.RoadDead: return HUB_LOC.problemTipLiftNoPowerRoad;
     case POWER_CAUSE.WireDead: return HUB_LOC.problemTipLiftNoPowerWire;
     case POWER_CAUSE.NoSupply: return HUB_LOC.problemTipLiftNoPowerNone;
+    case POWER_CAUSE.LowerLift: return HUB_LOC.problemTipLiftNoPowerLower;
     default: return null;
   }
 }

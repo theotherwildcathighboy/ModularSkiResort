@@ -184,7 +184,7 @@ export const REACH_CAUSE = {
 } as const;
 
 /** ProblemRow.detail of PROBLEM.LiftNoPower: C# LiftPowerCause, what the base station lacks. Plain = a destroyed station (the plain tip). */
-export const POWER_CAUSE = { Plain: 0, RoadDead: 1, WireDead: 2, NoSupply: 3 } as const;
+export const POWER_CAUSE = { Plain: 0, RoadDead: 1, WireDead: 2, NoSupply: 3, LowerLift: 4 } as const;
 
 /** ResortLive.skiDaysState. C# HubRules HubSkiDayState. CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
 export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7, CutOff: 8 } as const;
@@ -1706,6 +1706,8 @@ export interface LiftRow {
   below: Entity;
   /** A gondola with a mid station and a lodge at its base: it runs for sightseers while its area is closed for the season, like a tram. */
   sights: boolean;
+  /** The lower lift of a mid station: 1 = the player has both lifts open in summer, 0 = closed. -1 = any other lift. */
+  summer: number;
 }
 
 /** The riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */
@@ -2496,6 +2498,7 @@ export const TRIGGER = {
   openLift: "openLift",  // a lift name of the skier card: the hub on it (base station, top station)
   followSkier: "followSkier",  // Follow a skier (lift: the picked row's base station)
   setLiftClosed: "setLiftClosed",  // the Close lift check box (lift, closed)
+  setLiftSummer: "setLiftSummer",  // the Open in summer check box (the lower lift of a mid station, open)
   convertCard: "convertCard",  // the conversion card open / closed (open)
   convertRun: "convertRun",  // Convert (after a failed backup: Convert without a backup)
   convertKeep: "convertKeep",  // Keep trails
@@ -2859,6 +2862,7 @@ export const hubTriggers = {
   followSkier: (lift: Entity): void => fire(TRIGGER.followSkier, wire(lift)),
   /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */
   setLiftClosed: (lift: Entity, closed: boolean): void => fire(TRIGGER.setLiftClosed, wire(lift), closed),
+  setLiftSummer: (lift: Entity, open: boolean): void => fire(TRIGGER.setLiftSummer, wire(lift), open),
   /** Buy (true) or sell (false) a groomer of a grooming shed or a pump of a pump house. C# checks the count and the city's money. */
   operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
   /** Move a trail one place up (true) or down in its ski area's snowmaking order. */

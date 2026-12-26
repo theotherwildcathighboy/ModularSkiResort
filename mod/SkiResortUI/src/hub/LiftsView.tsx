@@ -17,7 +17,7 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bi
 import { useT } from "../l10n";
 import {
   liftFactsOf, liftGroups, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
-  LIFTS_OPEN_MIN, seasonDone, skiDayOf, todaySummer,
+  LIFTS_OPEN_MIN, seasonDone, skiDayOf, summerPairCost, todaySummer,
 } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
@@ -146,7 +146,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     },
   } : null;
   const detail = !focusedRow || !edit ? null
-    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} />
+    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} pairCost={summerPairCost(focusedRow, lifts)} />
     : <LiftEditRow edit={edit} />;
 
   const rowOf = ({ l, id, seen }: { l: LiftRow; id: string; seen: number }): JSX.Element => {

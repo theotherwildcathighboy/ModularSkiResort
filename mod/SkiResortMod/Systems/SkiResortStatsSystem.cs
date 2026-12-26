@@ -310,6 +310,8 @@ namespace SkiResortMod.Systems
         public Entity Below;
         // It runs for sightseers while its area is closed for the season (SkiLiftChargeSystem.LiftCharge.Sights).
         public bool Sights;
+        // The lower lift of a mid station: 1 = the player has the pair open in summer, 0 = closed. -1 = every other lift.
+        public int Summer;
     }
 
     /// <summary>bindings.ts ProblemRow. Grouped by area in resorts order (ch5 §5.6).</summary>
@@ -2817,6 +2819,7 @@ namespace SkiResortMod.Systems
                     Top = topStation,
                     Below = baseStation != Entity.Null ? m_Mid.LowerBaseOf(baseStation) : Entity.Null,
                     Sights = sights,
+                    Summer = m_Mid.UpperBaseOf(baseStation) == Entity.Null ? -1 : m_Mid.SummerOpen(baseStation) ? 1 : 0,
                     Sign = resort >= 0 ? m_SignEntities[resort] : Entity.Null,
                     State = state,
                     Sections = c.Sections,
@@ -4239,7 +4242,7 @@ namespace SkiResortMod.Systems
         {
             bool ruin = IsRuin(lift.Entity) || IsRuin(lift.Top);
             StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply, out bool stubRoad);
-            return StationLvRule.Cause(ruin, supply, stubRoad);
+            return StationLvRule.Cause(ruin, supply, stubRoad, MidStationSystem.IsFed(EntityManager, lift.Entity));
         }
 
         private bool IsRuin(Entity station) => EntityManager.Exists(station) && EntityManager.HasComponent<Game.Common.Destroyed>(station);
@@ -4730,7 +4733,7 @@ namespace SkiResortMod.Systems
                 h = MixE(h, r.Entity);
                 h = MixE(h, r.Top);
                 h = MixE(h, r.Below);
-                h = Mix(h, r.Sights ? 1u : 0u);
+                h = Mix(h, (r.Sights ? 1u : 0u) | (uint)(r.Summer + 1) << 1);
                 h = MixE(h, r.Sign);
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.State | (r.CustomName ? 1u << 8 : 0u) | (r.AlignKnown ? 1u << 9 : 0u) | (r.HasBase ? 1u << 10 : 0u) |

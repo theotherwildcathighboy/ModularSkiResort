@@ -121,6 +121,7 @@ trigger setAreaUseDefault (Entity, 1 | 2 | 3)
 trigger setDrawRun ("bowl" | "catTrack" | "skiWay" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
+trigger setLiftSummer (Entity, boolean)
 trigger setPassPrice (number)
 trigger setPisteMap (boolean)
 trigger setRunGroomed (Entity, boolean)
@@ -367,6 +368,7 @@ shape LiftRow.sign : Entity
 shape LiftRow.speedMps : number
 shape LiftRow.state : number
 shape LiftRow.status : number
+shape LiftRow.summer : number
 shape LiftRow.top : Entity
 shape LiftRow.towers : number
 shape LiftRow.towersRemoved : number
