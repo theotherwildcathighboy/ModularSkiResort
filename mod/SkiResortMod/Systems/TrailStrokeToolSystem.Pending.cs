@@ -607,7 +607,10 @@ namespace SkiResortMod.Systems
             if (CatTrackMode)
                 DrawGrade(buffer, ref hd);   // each piece's grade (TrailStrokeToolSystem.Grade.cs)
             if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0 && !CatTrackMode)
+            {
                 DrawSteepest(buffer, ref hd, m_Pending[math.clamp(m_FocusPiece, 0, m_Pending.Count - 1)], PendingLive.Profile);
+                DrawClimb(buffer, ref hd, PendingLive);
+            }
             if (m_Mode == Mode.Idle && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
                 DrawHandles(buffer, ref hd, m_Pending[HoverPiece], true, !CatTrackMode);
         }

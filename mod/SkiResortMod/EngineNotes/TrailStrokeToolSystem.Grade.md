@@ -83,8 +83,12 @@ the money check at the dock is the check of the apply (TrailBatch TB-CT14).
 - `TrailTooltipSystem.Grade.cs` adds two lines at most, right after the rating. The first is the plan line of the focus piece. While
   it shows, the rating line stays off: the plan names the graded steepest part, the rating that of today's ground (one steepest
   value). A drag or a stroke being drawn shows no plan, so the rating shows then. A cat track has no skiers line (`TrailRules.ReadoutSkiers`). The
-  second is the first of these: the guard, the last refusal of Create, "Checking the ground...", the steep-bank note, Dig only. The Cat track readout is five
+  second is the first of these that applies: the guard, the last refusal of Create, the climb on foot. After them come "Checking the
+  ground...", the steep-bank note and Dig only. The Cat track readout is five
   lines at most (`TooltipFlipRules.Cap` after `WarningsFirst`, TB-CT12). The keys are `SkiResort.CatTrack.*` (GradeBatch GR-23).
+- A climb on foot (EngineNotes/TrackClimbRules.md) is a warning. The stroke in the hand uses today's ground. A pending piece uses
+  its solved profile. The stretch is marked in amber on the ground. "Build on release" builds at once, so `TrailSystem.SayGrade` says
+  it again after the build.
 
 ## Rate on release (all modes)
 
