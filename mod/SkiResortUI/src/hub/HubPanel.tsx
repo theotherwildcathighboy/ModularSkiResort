@@ -228,6 +228,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       case "history": shownView = <HistoryView />; break;
       case "season": shownView = <SeasonView />; break;
       case "attraction": shownView = <AttractionView />; break;
+      case "news": shownView = <OverviewPage news />; break;
       default: shownView = <OverviewPage />; break;
     }
     body = (

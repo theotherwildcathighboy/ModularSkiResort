@@ -2,16 +2,17 @@
  * src/hub/WorthALook.tsx - the Overview's one list of faults and hints: what is wrong or idle and what that costs (overviewRules.lookRows).
  * A row opens the page or the place it is about. A fault has no x: it stays until it is repaired. A hint has one: C# puts it aside until the
  * next ski season, trails closed for avalanches for today only, and it shows again when it counts more (overviewRules.putAside). The row keeps
- * its place with Undo until the page closes. "N put aside" brings it back later. The folds "more" and "hidden" belong to the view "overview".
+ * its place with Undo until the page closes. The News page (NewsView.tsx) brings it back later: its link stands in the heading, with the number of
+ * new entries. The fold "more" belongs to the view "overview".
  * An avalanche morning stands above the list (MorningRow.tsx).
- * Panel file (gate R11): subscribes hiddenHints$, folds$. The rows come from OverviewPage.tsx.
+ * Panel file (gate R11): subscribes hiddenHints$, news$, folds$. The rows come from OverviewPage.tsx.
  */
 import { useRef, useState } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { SEASON_FINDING, hiddenHints$, hubTriggers, sameEntity } from "../bindings";
+import { SEASON_FINDING, hiddenHints$, hubTriggers, news$, sameEntity } from "../bindings";
 import type { AvalancheMorning, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
@@ -20,6 +21,7 @@ import { BUILD_ITEM_ICON } from "./buildItems";
 import { folds$, historyBack$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
 import { monthOfKey, yearOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
+import { freshNews, knownNews } from "./newsRules";
 import { MorningAway, MorningRow } from "./MorningRow";
 import { forToday, hintCount, lookLayout, putAside } from "./overviewRules";
 import type { LookRow, LookWorth, PutAside } from "./overviewRules";
@@ -186,26 +188,32 @@ function Row({ r, c, aside, fresh, onHide }: { r: LookRow; c: LookContext; aside
   );
 }
 
+/** A hint on the News page, with Bring back. */
+export function HintRow({ r, c, area }: { r: LookRow; c: LookContext; area: Parameters<typeof putAside>[1] }): JSX.Element {
+  return <Row r={r} c={c} aside={putAside(r, area)} fresh={null} onHide={() => undefined} />;
+}
+
 /** `hut`: a patrol hut can be placed now. */
 export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArray<{ m: AvalancheMorning; area: ResortRow }>; hut: boolean }
 
 export function WorthALook({ rows, morning, c }: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; morning: LookMornings; c: LookContext }): JSX.Element {
   const folds = useValue(folds$);
+  const news = useValue(news$), unread = freshNews(news);
   const area = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, c.sign)) ?? null;
   const [fresh, setFresh] = useState<Readonly<Record<string, string>>>({});
   const key = (id: string): string => `${c.sign.index} ${id}`;
   const { top, more, hidden } = lookLayout(rows, area, (id) => fresh[key(id)] !== undefined);
   const row = (r: LookRow): JSX.Element => <Row key={r.id} r={r} c={c} aside={putAside(r, area)} fresh={fresh[key(r.id)] ?? null}
     onHide={(id, height) => setFresh({ ...fresh, [key(id)]: height })} />;
-  const moreOpen = isFoldOpen(folds, "overview", "more"), hiddenOpen = hidden.length > 0 && isFoldOpen(folds, "overview", "hidden");
+  const moreOpen = isFoldOpen(folds, "overview", "more");
   const { t } = c;
   return (
     <>
       <PagePart name={t(HUB_LOC.ovLook)} />
-      <InfoLine header label={t(HUB_LOC.ovLook)} value={hidden.length === 0 ? undefined : (
-        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.headLink }} selected={hiddenOpen} onSelect={() => toggleFold("overview", "hidden")}>
-          <div><LocText entry={HUB_FMT.ovHidden} args={{ N: numArg(hidden.length, Unit.Integer) }} /></div>
-          <Glyph src={hiddenOpen ? GLYPH_LESS : GLYPH_MORE} className={styles.headLinkGlyph} />
+      <InfoLine header label={t(HUB_LOC.ovLook)} value={hidden.length === 0 && knownNews(news).length === 0 ? undefined : (
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.headLink }} onSelect={() => view$.update("news")}>
+          <div>{unread > 0 ? <LocText entry={HUB_FMT.newsNew} args={{ N: numArg(unread, Unit.Integer) }} /> : t(HUB_LOC.newsTitle)}</div>
+          <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.headLinkGlyph} />
         </Button>
       )} />
       {morning.own && <MorningRow m={morning.own} hut={morning.hut} t={t} />}
@@ -224,7 +232,6 @@ export function WorthALook({ rows, morning, c }: { rows: { faults: readonly Look
         </Button>
       )}
       {moreOpen && more.map(row)}
-      {hiddenOpen && hidden.map(row)}
     </>
   );
 }

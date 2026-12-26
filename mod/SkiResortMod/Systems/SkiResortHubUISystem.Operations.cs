@@ -60,6 +60,7 @@ namespace SkiResortMod.Systems
                 }
                 case RequestKind.OperationsNoticeClose:
                     m_Operations.CloseGraceNotice(source);
+                    SkiNewsSystem.Current?.NoteBuildingsNeeded(HiddenHintRules.NextOpening(NowMonthKey, SeasonWindowRules.FreeUntilMonth(m_Seasons.SavedOf(m_SelectedResort))));
                     LastTriggerText = "operationsNoticeClose";
                     break;
             }

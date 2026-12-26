@@ -33,14 +33,14 @@ export const editLift$ = bindLocalValue<string>("");
 
 /** The views under the tiles. Buildings joins the object views (Trails, Lifts, Buildings), before the
  *  metric ones. */
-export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season" | "attraction";
+export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season" | "attraction" | "news";
 
-export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction"];
+export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction", "news"];
 
 /** The views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
- *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx), the attraction's page from
- *  the Overview. These stand last, so a view's index is the same in both lists. */
-export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction");
+ *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx), the attraction's page and
+ *  the news from the Overview. These stand last, so a view's index is the same in both lists. */
+export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction" && v !== "news");
 
 /** The view the History button left. A second click on the lit button goes back there. Local only. */
 export const historyBack$ = bindLocalValue<HubView>("overview");
@@ -114,8 +114,8 @@ export const historyRange$ = bindLocalValue<string>("months12");
 export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
 // height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
-// two folds that say why guests stayed away (the trips, the price). Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets" };
+// two folds that say why guests stayed away (the trips, the price), the News on its newest season. Every other view starts closed.
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */

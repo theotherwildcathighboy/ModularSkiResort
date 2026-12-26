@@ -1297,12 +1297,14 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
     [`r391-6-areas-${tag}`, h, { scenario: "Overview, three areas with stars", view: 0, areas: 1, fs, hover: "Garmisch-Partenkirchener Zugspitzgebiet" }], [`r391-7-name-${tag}`, h, { scenario: "Overview, long name with stars", view: 0, fs }]);
 }
 
-// Hints that are put aside: avalanche rows for today, a counted one until there are more, one without a count. `--list=r393`.
+// Hints that are put aside: avalanche rows for today, a counted one until there are more, one without a count. The News page and its number. `--list=r393`.
 const R393 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R393.push([`r393-1-danger-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs }], [`r393-2-aside-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs, hideHint: 2 }],
-    [`r393-3-winter-${tag}`, h, { scenario: "Overview, winter day", view: 0, fs, hideHint: 3 }], [`r393-4-list-${tag}`, h, { scenario: "Overview, hidden hints", view: 0, fs, click: "2 put aside" }]);
+    [`r393-3-winter-${tag}`, h, { scenario: "Overview, winter day", view: 0, fs, hideHint: 3 }], [`r393-4-list-${tag}`, h, { scenario: "Overview, hidden hints", view: 9, fs }],
+    [`r393-5-news-link-${tag}`, h, { scenario: "Overview, news", view: 0, fs }], [`r393-6-news-${tag}`, h, { scenario: "Overview, news", view: 9, fs }], [`r393-7-older-${tag}`, h, { scenario: "Overview, news, all read", view: 9, fold: 1, fs }],
+    [`r393-8-badge-${tag}`, h, { scenario: "Overview, news", view: 1, fs }], [`r393-9-areas-${tag}`, h, { scenario: "Overview, news of three areas", view: 9, fs }], [`r393-a-first-${tag}`, h, { scenario: "Overview, first news", view: 9, fs }]);
 }
 
 // What the next star needs: the nearest three, the fold, the good months with their tip, old runs that wait, the goals of a coming season. `--list=r392`.
@@ -1381,7 +1383,7 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-06b-station-${tag}`, h, at({ scenario: "Overview, a station alone" })], [`r369-06c-dark-${tag}`, h, at({ scenario: "Overview, a first lift without power" })],
     [`r369-03b-warm-${tag}`, h, at({ scenario: "Overview, warm week in January" })], [`r369-02b-off-${tag}`, h, at({ scenario: "Overview, skiing stopped by an error" })],
     [`r369-07-two-areas-${tag}`, h, at({ scenario: "Overview, two areas" })], [`r369-08-open-${tag}`, h, at({ scenario: "Overview, winter day", allFolds: 1 })],
-    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 put aside" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
+    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", view: 9 })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
     [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
     [`r369-13-page2-${tag}`, h, at({ scenario: "Overview, winter day", page: 2 })]);
   R369.push([`r369-20-card-trail-${tag}`, h, { scenario: "Card, trail drawn", fs }], [`r369-21-card-refused-${tag}`, h, { scenario: "Card, trail refused", fs }],

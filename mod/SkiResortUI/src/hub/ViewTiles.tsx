@@ -6,7 +6,7 @@
  * Not linked: Runs and Lifts show totals, and Buildings shows the count of buildings in no area.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$, convert$, city$ (the month's name in the Guests tooltip), the local
  * view$, lifts$ and liftRiders$ (the Lifts tip's "Open without riders", hubRules.liftsOpenNoRiders) and buildings$ (the Buildings tile's
- * open-of-all count, buildingRules.buildingsTile; "–" before the first building rows: buildingsTileShown).
+ * open-of-all count, buildingRules.buildingsTile; "–" before the first building rows), news$ (the number on the Overview tile).
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
@@ -14,7 +14,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { NULL_ENTITY, buildings$, city$, convert$, liftRiders$, lifts$, resortLive$, resorts$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, buildings$, city$, convert$, liftRiders$, lifts$, resortLive$, news$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
@@ -23,6 +23,7 @@ import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPo
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { freshNews } from "./newsRules";
 import { monthKnown } from "./overviewRules";
 import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
@@ -38,6 +39,7 @@ const CAPTION: Readonly<Record<HubView, LocEntry>> = {
   history: HUB_LOC.tileHistory,   // no tile
   season: HUB_LOC.tileHistory,    // no tile
   attraction: HUB_LOC.tileOverview,   // no tile
+  news: HUB_LOC.tileOverview,   // no tile
 };
 
 const DASH = <span>{"–"}</span>;
@@ -166,6 +168,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const buildingRows = useValue(buildings$);
   const allLifts = useValue(lifts$);
   const riders = useValue(liftRiders$);
+  const unread = freshNews(useValue(news$));
   const waiting = convertWaiting(useValue(convert$));
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;
@@ -178,8 +181,8 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   return (
     <div ref={tilesRef} className={styles.tileRow}>
       {HUB_TILES.map((v) => {
-        // The attraction's page, the season and the history are behind the Overview: its tile stays lit and leads back
-        const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history"));
+        // The attraction's page, the season, the history and the news are behind the Overview: its tile stays lit and leads back
+        const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history" || view === "news"));
         const mark = tileMark(v, l, unlinked);
         return (
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders, bt, off) : undefined}>
@@ -205,6 +208,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
                 <>
                   <div className={styles.tileCaption}>{t(captionOf(v, unlinked))}</div>
                   <div className={styles.tileMark}>{mark}</div>
+                  {v === "overview" && !on && unread > 0 && <div className={styles.tileBadge}>{numArgEl(unread)}</div>}
                 </>
               )}
             </Button>
