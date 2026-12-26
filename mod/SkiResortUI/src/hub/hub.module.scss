@@ -3804,23 +3804,6 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
 }
 
-// T202 F3 (DECISIONS 668): the step indicator is text, not a box. It takes no click, so it must not look like a chip or a button.
-// Done steps use the disabled text color, the steps to come the dim color, the current step is bold in the normal text color.
-.stepItem {
-  margin-right: 10rem;
-  white-space: nowrap;
-  color: var(--hubTextDim);
-}
-
-.stepDone {
-  color: var(--textColorDisabled);
-}
-
-.stepNow {
-  color: var(--normalTextColor);
-  font-weight: bold;
-}
-
 .quickCaption {
   flex-grow: 0;
   flex-shrink: 0;
@@ -4528,48 +4511,15 @@ $tabH: calc(24rem * var(--fontScale));
   padding-bottom: 6rem;
 }
 
-.startStep {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  height: calc(1.3em + 10rem);
-  padding-left: 10rem;
-  padding-right: 10rem;
+.startCost {
+  padding: 4rem 10rem 6rem 10rem;
   font-size: var(--fontSizeS);
-  line-height: 130%;
-  color: var(--normalTextColor);
 }
 
-.startNum {
+.startAct {
   display: flex;
   flex-direction: row;
-  justify-content: center;
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 1.4em;
-  margin-right: 0.5em;
-  color: var(--accentColorNormal);
-}
-
-.startText {
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// E1 fixer (e1-spec 8.9 F16): the step-1 button fits its .startStep row (1.3 em of S + 10 rem). It uses 1.6 em of
-// S like .treeToolButton (U15), not .actionButton's 30 rem x fontScale (0.9 rem over the row at 100 %).
-// Declared after .actionButton, so it wins at equal specificity.
-.startButton {
-  height: calc(26rem * var(--fontScale));   // T202 mockup: was 1.6 em of S (22.4 rem)
-  padding-top: 0rem;
-  padding-bottom: 0rem;
+  padding: 6rem 10rem;
 }
 
 // -- build strip footer (design 5.2): two one-string lines -------------------------------------------
@@ -5538,7 +5488,7 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 8rem;
 }
 
-.stepDone {
+.stepCheck {
   width: calc(12rem * var(--fontScale));
   height: calc(12rem * var(--fontScale));
   background-color: var(--hubGood);
@@ -5561,6 +5511,17 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-style: solid;
   border-left-color: var(--hubTextDim);
   border-radius: 50%;
+}
+
+// The one step the guide asks for, and the ones after it
+.stepNext {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--accentColorNormal);
+}
+
+.stepLater {
+  color: var(--hubTextDim);
 }
 
 .stepPrice {

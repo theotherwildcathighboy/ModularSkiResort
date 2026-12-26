@@ -505,7 +505,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 145, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 240, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -515,7 +515,7 @@
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
-      glade: "Ctrl+Shift+G", gladeDensity: "Shift+G", gladeTarget: "Alt+G", planner: "Ctrl+Shift+Q", slope: "" } };
+      glade: "Ctrl+Shift+G", gladeDensity: "Shift+G", gladeTarget: "Alt+G", planner: "Ctrl+Shift+Q", slope: "", hub: "Ctrl+Shift+J" } };
 
   window.SkiScenarios = {
     "not connected (no C#)": Object.assign({}, base, { contract: 0, city: Object.assign({}, city, { known: false }) }),
@@ -1539,7 +1539,7 @@
         pumpHa: 0, pumpEachHa: 0, airC: 0, guestLossPct: 25, costing: [E(202), E(201), E(204), E(203), E(205), E(206), E(207), E(208)] })] }) });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
-      keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });
+      keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } });
     // r33 (in-game a562bbd3): the Not linked view with one lodge on no live sign, as C# sends it: the Not linked row counts it in lodges AND
     // freeLodges (SkiResortAggregate), the Buildings view lists it once. The area list row must read 1 lodge, not 2. Starts with the main
     // scenario's name, so the layout check runs it too.
@@ -1677,10 +1677,24 @@
         resortLive: [Object.assign({}, half.resortLive[0], { liftsComplete: 0, liftsCounted: 0 })] });
       S["Overview, a first lift without power"] = Object.assign({}, half, { resorts: [Object.assign({}, halfRow, lifted)], lifts: [Object.assign({}, okLifts[0], { powered: false, capacityPerHour: 0 })],
         problems: [Object.assign({}, noLodge, { code: 5, severity: 2, subject: okLifts[0].entity, name: okLifts[0].name, ifFixed: 0, buildItem: "" })] });
+      const offRow = (o) => Object.assign({}, noLodge, { ifFixed: 0, buildItem: "" }, o);
+      // The opening guide of a city without a skier so far
+      const guided = (from, o) => Object.assign({}, from, { guide: { steps: true, lift: NULL } }, o);
+      S["Guide, no Welcome Sign"] = guided(S["Overview, new ski area"], { resorts: [], resortLive: [], problems: [], selectedResort: NULL });
+      S["Guide, no Welcome Sign, had skiers"] = Object.assign({}, S["Guide, no Welcome Sign"], { guide: { steps: false, lift: NULL } });
+      S["Guide, the sign stands"] = guided(S["Overview, new ski area"]);
+      S["Guide, a station alone"] = guided(S["Overview, a station alone"], { resorts: [Object.assign({}, halfRow, { runs: 0 })], problems: [offRow({ code: 10, severity: 1, detail: 1, subject: okLifts[0].entity, name: "Kaiserschmarrn-Panoramasesselbahn" })],
+        lifts: [Object.assign({}, okLifts[0], { state: 4, hasTop: false, lengthM: 0, counted: false, capacityPerHour: 0, costMonth: 0 })] });
+      S["Guide, a lift without power"] = guided(S["Overview, a first lift without power"], { problems: [offRow({ code: 5, severity: 2, detail: 1, subject: okLifts[0].entity, name: okLifts[0].name })] });
+      const built = { resorts: [Object.assign({}, halfRow, lifted)], problems: [], operations: Object.assign({}, ops, { areas: [] }) };
+      S["Guide, all built in August"] = guided(S["Overview, summer"], Object.assign({}, built, { history: [], seasonReport: [] }));
+      S["Guide, all built, no snow and no pump house"] = guided(S["Overview, half built"], Object.assign({}, built, { city: Object.assign({}, one.city, { month: 11 }),
+        resortLive: [Object.assign({}, half.resortLive[0], { summer: true, openSeason: true, lodgeSeason: 5, runsOpen: 0, status: 1, snowPct: 0, topTempC: 2, seasonHint: 0 })] }));
+      S["Guide, all built and open"] = guided(S["Overview, half built"], built);
+      S["Guide, the first skier rides"] = Object.assign({}, S["Overview, half built"], built, { guide: { steps: false, lift: okLifts[0].entity } });
       // No trail open in the open season: the month keeps the guests and the net
       S["Overview, warm week in January"] = day({ city: Object.assign({}, one.city, { month: 0 }), problems: [] }, { summer: true, openSeason: true, lodgeSeason: 5, runsOpen: 0, status: 1, snowPct: 6, topTempC: 8, seasonHint: 0 });
       // The mod's own errors
-      const offRow = (o) => Object.assign({}, noLodge, { ifFixed: 0, buildItem: "" }, o);
       S["Overview, skiing stopped by an error"] = day({ problems: [offRow({ code: 40, severity: 3, detail: 1, subject: SIGN }), offRow({ code: 41, severity: 2, subject: okLifts[0].entity, name: okLifts[0].name })] });
       const small = Object.assign({}, one.history[0], { sign: SIGN2 });
       for (const k of ["ticketIncome", "lodgeIncome", "passIncome", "lessonIncome", "liftCost", "runCost", "buildingsCost", "wagesCost"]) small[k] = small[k].map((v) => Math.round(v * 0.2));

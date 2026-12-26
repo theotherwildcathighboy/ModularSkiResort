@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 145;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 240;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -928,6 +928,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_JoinRefused = new ValueBinding<HubJoinRefused>(Group, "joinRefused", default));
             AddBinding(m_DrawRunBinding = new ValueBinding<HubDrawRun>(Group, "drawRun",
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // the Run tile's option row (.DrawRun.cs)
+            AddBinding(m_GuideBinding = new ValueBinding<HubGuide>(Group, "guide", default));   // the opening guide, panel binding, no Demand (.Guide.cs)
             AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // panel binding, no Demand (.KeyHints.cs)
             AddBinding(m_Merged);         // panel binding (the Overview fold), no Demand
             AddBinding(m_MergeCard = new ValueBinding<HubMergeCardState>(Group, "mergeCard", default));   // always observed, like busCard
@@ -1317,6 +1318,8 @@ namespace SkiResortMod.Systems
         }
 
         private void OnToggleHub() => Trigger("toggleHub", new Request { Kind = RequestKind.ToggleHub });
+        /// <summary>The hub's key (HubHotkeySystem).</summary>
+        internal void ToggleByKey() => Trigger("toggleHub (key)", new Request { Kind = RequestKind.ToggleHub });
 
         private void OnSetHubOpen(bool open) =>
             Trigger("setHubOpen", new Request { Kind = RequestKind.SetHubOpen, Bool = open });
@@ -3525,6 +3528,7 @@ namespace SkiResortMod.Systems
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushToolFacts();    // the small card's numbers, while observed
             PushKeyHints();     // the player's keys for the dock's status line, while observed
+            PushGuide();        // the opening guide, while observed
             PushSignTool();     // the Signs dock, while observed
 
             if (cityActive)

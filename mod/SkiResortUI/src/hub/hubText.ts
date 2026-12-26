@@ -115,9 +115,6 @@ export const HUB_LOC = {
   runDeleteConfirm: ["SkiResort.Hub.RUN_DELETE_CONFIRM", "Click again to delete this cat track."],
 
   startTitle: ["SkiResort.Hub.START_TITLE", "Start a ski area"],
-  startStep1: ["SkiResort.Hub.START_STEP[1]", "Welcome Sign"],
-  startStep2: ["SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and power"],
-  startStep3: ["SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift"],
   placeSign: ["SkiResort.Hub.PLACE_SIGN", "Place Welcome Sign"],
 
   statusNoRuns: ["SkiResort.Hub.STATUS_NO_RUNS", "Closed"],
@@ -865,6 +862,8 @@ export const HUB_LOC = {
   ovStepSign: ["SkiResort.Hub.OVERVIEW_STEP[Sign]", "Welcome Sign"],
   ovStepLift: ["SkiResort.Hub.OVERVIEW_STEP[Lift]", "A lift with power"],
   ovStepTrail: ["SkiResort.Hub.OVERVIEW_STEP[Trail]", "A trail from the top of the lift"],
+  ovStepSkier: ["SkiResort.Hub.OVERVIEW_STEP[Skier]", "The first skier"],
+  ovStepNextMonth: ["SkiResort.Hub.OVERVIEW_STEP[NextMonth]", "The season starts next month"],
   lookPoints: ["SkiResort.Hub.LOOK[Points]", "Until then it carries nobody and adds no points."],
   lookStops: ["SkiResort.Hub.LOOK[Stops]", "It stands still and still costs money."],
   lookChairs: ["SkiResort.Hub.LOOK[Chairs]", "It still scores but carries nobody."],
@@ -1781,6 +1780,8 @@ export const HUB_FMT = {
   ovStepLiftWhat: ["SkiResort.Hub.OVERVIEW_FMT[StepLift]", "{TYPE}, {LEN}, two stations"],
   ovStepTrailWhat: ["SkiResort.Hub.OVERVIEW_FMT[StepTrail]", "Groomed, {AREA}"],
   ovStepLodge: ["SkiResort.Hub.OVERVIEW_FMT[StepLodge]", "A lodge within {DIST} of the trails"],
+  ovStepMonths: ["SkiResort.Hub.OVERVIEW_FMT[StepMonths]", "The season starts in {N} months"],
+  ovFirstRide: ["SkiResort.Hub.OVERVIEW_FMT[FirstRide]", "The first skier rides {NAME}"],
   lookGrooming: ["SkiResort.Hub.LOOK_FMT[Grooming]", "Trails missed tonight: {N}"],
   lookDangerWord: ["SkiResort.Hub.LOOK_FMT[Danger]", "Avalanche danger: {WORD}"],
   lookOtherArea: ["SkiResort.Hub.LOOK_FMT[OtherArea]", "In {AREA}"],
@@ -1970,7 +1971,6 @@ export const HUB_FMT = {
    * one distance; {PARK} / {WALK}, {LIFT} / {TRAIL} where a text names two. Moved here from HUB_LOC (an entry with a placeholder lives in
    * HUB_FMT only). */
   buildHintLodge: ["SkiResort.Hub.BUILD_HINT_LODGE", "Ski-day guests only use lodges within {DIST} of trails or stations."],
-  startStep4: ["SkiResort.Hub.START_STEP[4]", "A lodge within {DIST} of the trails"],
   problemTipNoLodge: ["SkiResort.Hub.PROBLEM_TIP[NoLodge]", "Ski days need any lodge within {DIST} of the trails or lift stations. With no lodge, attraction is 0."],
   problemTipLodgeNotSlopeside: ["SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within {DIST} of this ski area's trails or lift stations."],
   skiDaysTipNoLodge: ["SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within {DIST} of trails or stations, with a road or a cat track. The Hut and Summit need neither."],
