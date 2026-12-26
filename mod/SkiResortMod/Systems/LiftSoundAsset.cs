@@ -135,38 +135,48 @@ namespace SkiResortMod.Systems
 
         private static void ReadRecordings(Slot slot, List<string> notes)
         {
-            if (Mod.ModRootPath == null)
-                return;
             int most = slot.Def.Loop ? 1 : LiftSoundRules.MaxVariants;
             for (int i = 1; i <= most; i++)
             {
-                string file = slot.Def.Id + (i == 1 ? string.Empty : "-" + i) + ".wav", path = Path.Combine(Mod.ModRootPath, Folder, file);
-                try
+                string file = slot.Def.Id + (i == 1 ? string.Empty : "-" + i) + ".wav";
+                float[] samples = ReadFile(file, out int channels, out int rate, out string problem);
+                if (samples == null && problem == null)
+                    continue;
+                if (samples != null && slot.Def.Loop)
+                    samples = LiftSoundRules.MakeLoop(samples, channels, rate, CrossS);
+                if (samples == null || !(slot.Def.Loop ? LiftSoundRules.Loudness(samples, LoopLoudness, LoopPeak) : LiftSoundRules.Peak(samples, PassPeak)))
                 {
-                    if (!File.Exists(path))
-                        continue;
-                    if (new FileInfo(path).Length > MaxFileBytes)
-                    {
-                        notes.Add($"{file} is over {MaxFileBytes >> 20} MB, not used");
-                        continue;
-                    }
-                    float[] samples = LiftSoundRules.ReadWav(File.ReadAllBytes(path), out int channels, out int rate, out string problem);
-                    if (samples != null && slot.Def.Loop)
-                        samples = LiftSoundRules.MakeLoop(samples, channels, rate, CrossS);
-                    if (samples == null || !(slot.Def.Loop ? LiftSoundRules.Loudness(samples, LoopLoudness, LoopPeak) : LiftSoundRules.Peak(samples, PassPeak)))
-                    {
-                        notes.Add($"{file}: {problem ?? "silent"}, not used");
-                        continue;
-                    }
-                    Add(slot, samples, channels, rate);
-                    slot.Recording = true;
-                    slot.Pitch = 1f;
+                    notes.Add($"{file}: {problem ?? "silent"}, not used");
+                    continue;
                 }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-                {
-                    notes.Add($"{file} could not be read ({e.GetType().Name})");
-                }
+                Add(slot, samples, channels, rate);
+                slot.Recording = true;
+                slot.Pitch = 1f;
             }
+        }
+
+        /// <summary>The samples of a file in the Sounds folder of the mod. Null with the reason in <paramref name="problem"/>, or without a
+        /// reason: there is no such file.</summary>
+        internal static float[] ReadFile(string file, out int channels, out int rate, out string problem)
+        {
+            channels = rate = 0;
+            problem = null;
+            if (Mod.ModRootPath == null)
+                return null;
+            string path = Path.Combine(Mod.ModRootPath, Folder, file);
+            try
+            {
+                if (!File.Exists(path))
+                    return null;
+                if (new FileInfo(path).Length <= MaxFileBytes)
+                    return LiftSoundRules.ReadWav(File.ReadAllBytes(path), out channels, out rate, out problem);
+                problem = $"over {MaxFileBytes >> 20} MB";
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                problem = $"could not be read ({e.GetType().Name})";
+            }
+            return null;
         }
 
         private static void Add(Slot slot, float[] samples, int channels, int rate)
@@ -177,7 +187,7 @@ namespace SkiResortMod.Systems
             slot.Watch = clip.loadState == AudioDataLoadState.Loaded;
         }
 
-        private static AudioClip MakeClip(string id, float[] samples, int channels, int rate)
+        internal static AudioClip MakeClip(string id, float[] samples, int channels, int rate)
         {
             AudioClip clip = AudioClip.Create("ski-" + id, samples.Length / channels, channels, rate, false);
             clip.hideFlags = HideFlags.HideAndDontSave;   // the game's unload of unused assets leaves it alone

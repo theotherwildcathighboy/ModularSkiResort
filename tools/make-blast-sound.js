@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /*
- * tools/make-blast-sound.js - computes the clips of the avalanche blast, mod/SkiResortMod/Sounds/blast.wav, blast-2.wav and blast-3.wav:
- * a dull thump far away in the snow, a soft crack, and the echoes of the slopes around it. No recording goes in, and the same script
- * gives the same clips. It prints the level and the spectrum of every clip in the folder, to compare the blast with the lifts.
+ * tools/make-blast-sound.js - computes the avalanche clips in mod/SkiResortMod/Sounds. blast.wav, blast-2.wav and blast-3.wav: a dull thump
+ * far away in the snow, a soft crack, and the echoes of the slopes around it. rumble.wav: the slide itself, a deep roll with a soft hiss of
+ * powder, as a loop without a seam. No recording goes in, and the same script gives the same clips. It prints the level and the spectrum of
+ * every clip in the folder, to compare them with the lifts, and the bursts over 3 kHz (breaking glass has many, the rumble must have none).
  *
  * Usage: node tools/make-blast-sound.js [--list] [folder]     (--list: only print, write nothing)
  */
@@ -19,6 +20,18 @@ const CLIPS = [
     { name: 'blast-2', seed: 23, seconds: 2.6, body: [76, 43], crack: 0.12, echoes: [[0.68, 0.26, 290], [1.42, 0.13, 190]] },
     { name: 'blast-3', seed: 37, seconds: 3.0, body: [90, 51], crack: 0.14, echoes: [[0.41, 0.24, 350], [0.97, 0.19, 240], [2.02, 0.08, 160]] },
 ];
+
+// The rumble: longer than the longest slide sounds, so a slide never hears the same piece twice. The parts are bands of noise. level: against
+// the others. swell: how much its loudness moves (0 = none), so many times in a second from the first to the second number
+const RUMBLE = {
+    name: 'rumble', seed: 403, seconds: 14, mean: 0.21, peak: 0.9,
+    parts: [
+        { hz: [30, 75], level: 1.0, swell: 0.30, times: [0.2, 1.5] },      // the ground
+        { hz: [55, 170], level: 0.85, swell: 0.42, times: [1.5, 7] },      // the mass that rolls
+        { hz: [150, 480], level: 0.34, swell: 0.35, times: [0.5, 5] },     // blocks of snow: small speakers play this and no 60 Hz
+        { hz: [700, 3200], level: 0.075, swell: 0.22, times: [0.15, 1] },  // the powder
+    ],
+};
 
 /** Numbers from 0 to 1, the same ones for the same seed (mulberry32). */
 function randomOf(seed) {
@@ -48,8 +61,10 @@ const noise = (n, random) => Float64Array.from({ length: n }, () => random() * 2
 const rise = (t, s) => t < s ? 0.5 - 0.5 * Math.cos(Math.PI * t / s) : 1;
 const level = x => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
 
+const highest = x => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
 function scaled(x, peak) {
-    const top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const top = highest(x);
     return x.map(v => v * peak / top);
 }
 
@@ -97,6 +112,41 @@ function make(clip) {
     return scaled(filter(out, 'high', 28), PEAK);
 }
 
+/** A filter for a loop: the samples run through it once before, so the end already knows the start. */
+function filterLoop(x, kind, hz) {
+    const twice = new Float64Array(2 * x.length);
+    twice.set(x);
+    twice.set(x, x.length);
+    return filter(twice, kind, hz).slice(x.length);
+}
+
+/** A slow random curve around 0 with the mean size 1 that ends where it starts: waves that fit into the loop a whole number of times. */
+function swell(n, seconds, [slow, fast], random) {
+    const out = new Float64Array(n), first = Math.max(1, Math.round(slow * seconds)), last = Math.round(fast * seconds);
+    for (let k = first; k <= last; k++) {
+        const size = 1 / Math.sqrt(k), shift = random();
+        for (let i = 0; i < n; i++)
+            out[i] += size * Math.cos(2 * Math.PI * (k * i / n + shift));
+    }
+    const mean = level(out);
+    return out.map(v => v / mean);
+}
+
+function makeRumble(clip) {
+    const random = randomOf(clip.seed), n = Math.round(clip.seconds * RATE), out = new Float64Array(n);
+    for (const part of clip.parts) {
+        let band = noise(n, random);
+        for (const [kind, hz] of [['high', part.hz[0]], ['low', part.hz[1]], ['high', part.hz[0]], ['low', part.hz[1]]])
+            band = filterLoop(band, kind, hz);
+        const mean = level(band), curve = swell(n, clip.seconds, part.times, random);
+        for (let i = 0; i < n; i++)
+            out[i] += part.level * band[i] / mean * Math.exp(part.swell * curve[i] - part.swell * part.swell);
+    }
+    // the bend rounds the few highest peaks, so the whole can be louder
+    const mean = level(out), soft = out.map(v => Math.tanh(v / mean / 2.6)), gain = Math.min(clip.mean / level(soft), clip.peak / highest(soft));
+    return soft.map(v => v * gain);
+}
+
 function wav(samples) {
     const b = Buffer.alloc(44 + samples.length * 2);
     b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
@@ -106,7 +156,22 @@ function wav(samples) {
     return b;
 }
 
-/** One line: seconds, peak, mean level and loudest 50 ms in dB, and the share of the energy in five bands. Mono 16 bit at 44.1 kHz only. */
+/** Pieces of 5 ms that stand out of the 0.3 s around them by over 4 dB, in the band over 3 kHz: how many a second, and the largest in dB. */
+function bursts(x) {
+    const high = filter(filter(x, 'high', 3000), 'high', 3000), step = Math.round(0.005 * RATE), parts = [];
+    for (let i = 0; i + step <= high.length; i += step)
+        parts.push(20 * Math.log10(level(high.subarray(i, i + step)) + 1e-7));
+    let count = 0, most = 0, inside = false;
+    parts.forEach((v, i) => {
+        const near = parts.slice(Math.max(0, i - 30), i + 31).sort((a, b) => a - b), over = v - near[near.length >> 1];
+        most = Math.max(most, over);
+        count += over > 4 && !inside ? 1 : 0;
+        inside = over > (inside ? 2 : 4);
+    });
+    return `${(count * RATE / x.length).toFixed(1)}/s, ${most.toFixed(1)}`.padStart(12);
+}
+
+/** One line: seconds, peak, mean level and loudest 50 ms in dB, the share of the energy in five bands, and the bursts. Mono 16 bit at 44.1 kHz only. */
 function describe(file) {
     const b = fs.readFileSync(file), data = b.indexOf('data', 12, 'latin1');
     if (b.readUInt16LE(22) !== 1 || b.readUInt16LE(34) !== 16 || b.readUInt32LE(24) !== RATE)
@@ -119,14 +184,16 @@ function describe(file) {
     const energy = y => y.reduce((s, v) => s + v * v, 0), edges = [40, 90, 250, 1000], all = energy(x);
     const steep = (y, hz) => filter(filter(y, 'low', hz), 'low', hz), below = edges.map(hz => energy(steep(x, hz)) / all);
     const share = [...below, 1].map((v, i) => Math.max(0, 100 * (v - (i ? below[i - 1] : 0))).toFixed(0).padStart(4) + ' %');
-    return `${path.basename(file).padEnd(20)}${(x.length / RATE).toFixed(2)} s  peak ${db(x.reduce((m, v) => Math.max(m, Math.abs(v)), 0))}  mean ${db(level(x))}  loudest ${db(loud)}  ${share.join(' ')}`;
+    return `${path.basename(file).padEnd(20)}${(x.length / RATE).toFixed(2)} s  peak ${db(highest(x))}  mean ${db(level(x))}  loudest ${db(loud)}  ${share.join(' ')}  ${bursts(x)}`;
 }
 
 const args = process.argv.slice(2), list = args.includes('--list');
 const folder = args.find(a => a !== '--list') || path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Sounds');
-if (!list)
+if (!list) {
     for (const clip of CLIPS)
         fs.writeFileSync(path.join(folder, clip.name + '.wav'), wav(make(clip)));
-console.log('dB of full scale; energy under 40 Hz, 40-90, 90-250, 250-1000, over 1000 Hz');
+    fs.writeFileSync(path.join(folder, RUMBLE.name + '.wav'), wav(makeRumble(RUMBLE)));
+}
+console.log('dB of full scale; energy under 40 Hz, 40-90, 90-250, 250-1000, over 1000 Hz; bursts over 3 kHz a second, and the largest in dB');
 for (const f of fs.readdirSync(folder).filter(f => f.endsWith('.wav')).sort())
     console.log(describe(path.join(folder, f)));

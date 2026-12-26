@@ -12,8 +12,7 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
     conditions, and `m_DisableDistanceCulling` is true.
   - One carrier `TransformPrefab` (SkiAvalancheCloud) with one `EffectSource` row: that effect, the base scale (0.6),
     intensity 1, no bone, no animation.
-  - The rumble is an `EffectPrefab` with an `SFX` component copied field by field from vanilla BuildingCollapseSFX, without its
-    Collapsing condition. Its carrier is SkiAvalancheRumble.
+  - The rumble is an `EffectPrefab` with an `SFX` component on our own clip. Its carrier is SkiAvalancheRumble. See "The rumble".
   - `PrefabSystem.AddPrefab` creates the entity immediately (PrefabSystem.cs:88-185). LateInitialize fills the carrier's
     `Effect` buffer later (EffectSource.cs:71-98).
 - **Owner, one entity per cloud point.** Its archetype is `PrefabRef`, `Game.Objects.Transform`, `EnabledEffect`, `EffectInstance` and
@@ -69,12 +68,31 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
   - Nothing of it is saved. After a load the slide shows its final state at once, without a cloud.
   - A release while paused (dev bridge only) gets the pace 1.
 
+## The rumble
+
+- The clip is `Sounds/rumble.wav`: 14 s, a loop without a seam. `tools/make-blast-sound.js` computes it from noise. No recording is in it.
+- The volume, the distances (100-300 m), the mixer group, the rolloff and the 3 s fade out are those of vanilla BuildingCollapseSFX.
+- The fade in is 1 s, not vanilla's 3 s. The clip has no rise of its own, because the game starts it at a random place.
+- Until r403 the clip was vanilla's too. It has breaking glass in it, and a slide that broke nothing sounded like a building that falls.
+  LS403-2 (tests/LiftBatch) fails when a vanilla clip comes back.
+- Without the file there is no rumble prefab and no rumble. The line `Hazard [cloud] prefabs:` gives the reason once.
+- A larger slide is deeper (`AvalancheCloudRules.RumblePitch`). It also sounds longer, because its middle point lives longer.
+  The game reads the pitch when it starts the source, so `TuneRumble` sets it before each rumble.
+- The game can free the data of a clip (`AudioSourcePool.UnloadClips`). `TuneRumble` then writes our samples into a new clip.
+- **A building that a slide destroys still plays the game's own collapse sound.** Nothing of the mod plays it.
+  - `BuildingInitializeSystem` (:326-395) gives every building prefab an effect row with `BuildingConfigurationData.m_CollapseSFX`, at the building.
+  - Our Destroy event reaches `DestroySystem`. It adds `Destroyed` with `m_Cleared` under 0 and `Updated` (DestroySystem.cs:187-197).
+  - `EffectControlSystem` tests the condition Collapsing: a `Destroyed` owner with `m_Cleared` under 0 (EffectControlData.cs:574-580).
+    `AudioManager` then plays the effect until `CollapsedBuildingSystem` (:116-124) ends the fall.
+  - The rumble has a prefab and a clip of its own. The vanilla prefab is only read.
+
 ## Rejected
 
+- **The clip of BuildingCollapseSFX for the rumble.** See "The rumble".
 - **`EditorContainer` owners.**
   - FilterLoadedSystem.cs:180-198 destroys them on NewGame.
   - EditorGizmoSystem's query (EditorContainer, None Owner/Deleted/Hidden, :526-534) reads `CullingInfo` unguarded (:350-353).
-- **`AudioManager` one-shot (AddTemp, AudioManager.cs:1063) for the rumble.** The vanilla collapse sound is a loop, so a one-shot never
+- **`AudioManager` one-shot (AddTemp, AudioManager.cs:1063) for the rumble.** The clip is a loop, so a one-shot never
   ends. A rumble on an owner fades out when the owner is deleted (AudioManager.cs:1286-1340).
 - **Vanilla effect prefabs directly.** Their conditions (Collapsing, Operational) need a building owner. Their m_MaxCount is shared with
   every chimney and collapse in the city.
@@ -84,6 +102,7 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
 - ResortBatch AV-C1..AV-C8, AV-C14 and AV-C15 (tests/ResortBatch/HazardCloudTests.cs). TrailBatch AV-PC1 (tests/TrailBatch/SlideStory.cs).
 - AV-C8 is a source gate. It checks that the owner archetype has `EffectInstance` and none of Object / Static / EditorContainer /
   CullingInfo / Owner. It also checks that Slide asks for the cloud once, through the try/catch helper.
+- LiftBatch LS403-1 and LS403-2 (tests/LiftBatch/LiftSoundTests.cs): the clip of the rumble and where it comes from.
 - game-surface lock: the types EnabledEffect, EffectInstance, VFX, VFXData, SFX and TransformPrefab.
 
 ## Open (in game)
