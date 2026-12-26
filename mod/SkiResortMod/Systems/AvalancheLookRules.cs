@@ -288,6 +288,11 @@ namespace SkiResortMod.Systems
         public const int BlocksMedium = 21, BlocksSmall = 37;   // cells per tile: lumps 0.6-1.1 m, chunks 0.3-0.6 m (texture only)
         public const int BlockTextureSize = 512;
         public const float ScourSmoothness = 0.45f, BlockSmoothness = 0.15f;
+        /// <summary>The pile's color: a block's top is ScourLinear times BlockTop (LINEAR), a crevice is the top's sRGB value times
+        /// BlockCrevice. The pile takes its hue from the bed: the game's snow is bluish, and a pure white pile beside it looks pink. With
+        /// the crevices the mean is about 10 % darker than the bed and a little grayer (TrailBatch TB-AL6); the game draws the rough pile
+        /// about 5 % darker still.</summary>
+        public static readonly float3 BlockTop = new float3(1.14f, 1.115f, 1.08f), BlockCrevice = new float3(0.80f, 0.81f, 0.825f);
         public const float DirtStrength = 0.22f;       // owner pick "light": the dirt accent's share where a streak is (was 0.55)
         public const float DirtSnowM = 0.25f;          // "only where it fits": a slide is dirty when it crossed snow thinner than this, or trees
         // ---- motion (game seconds on the simulation clock, as the cloud) and cleanup (game hours)
@@ -1091,13 +1096,15 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------ textures (RGBA32, bottom-up, linear)
 
-        /// <summary>The debris albedo: snow white on the blocks' tops, blue-gray in the crevices between blocks and chunks (the shading
+        /// <summary>The debris albedo: dull gray-white on the blocks' tops, blue-gray in the crevices between blocks and chunks (the shading
         /// a crevice has under the open sky), a faint tint per block. <paramref name="dirty"/> adds the dirt accent: brown streaks along
         /// the fall line in the low spots, about a tenth of the area.</summary>
         public static byte[] BlockAlbedo(int size, bool dirty)
         {
             var px = new byte[size * size * 4];
-            float3 snow = new float3(0.885f, 0.895f, 0.915f), shade = new float3(0.66f, 0.73f, 0.84f), dirt = new float3(0.47f, 0.41f, 0.35f);
+            float3 top = ScourLinear * BlockTop, dirt = new float3(0.47f, 0.41f, 0.35f);
+            float3 snow = new float3(TrailRibbonRules.LinearToSrgb(top.x), TrailRibbonRules.LinearToSrgb(top.y), TrailRibbonRules.LinearToSrgb(top.z));
+            float3 shade = snow * BlockCrevice;
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                 {
