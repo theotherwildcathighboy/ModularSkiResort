@@ -38,6 +38,14 @@ function gamePanel(): SideBox | null {
   return { left: last.left, top: last.top, right: Math.max(...all.map((b) => b.right)), bottom: last.bottom };
 }
 
+/** The hub as it is drawn: while a tool runs its box stays full height and only the header, the numbers and the build half show at its foot. */
+function hubPanel(): SideBox | null {
+  const parts = drawnBoxes(`${HUB_PANEL} > div`);
+  if (parts.length === 0) return null;
+  return { left: Math.min(...parts.map((b) => b.left)), top: Math.min(...parts.map((b) => b.top)),
+    right: Math.max(...parts.map((b) => b.right)), bottom: Math.max(...parts.map((b) => b.bottom)) };
+}
+
 function same(a: SidePlace | null | undefined, b: SidePlace): boolean {
   const near = (x: number | null, y: number | null): boolean => x === y || (x !== null && y !== null && Math.abs(x - y) < 0.5);
   return !!a && near(a.left, b.left) && near(a.top, b.top) && near(a.maxWidth, b.maxWidth);
@@ -62,7 +70,7 @@ export function SideCard({ className, minRem, children }: { className?: string; 
         if (el && root && panel) {
           const rem = lengthPx("1rem");
           const scale = parseFloat(fontScale()) || 1;
-          next = sideCardPlace(panel, drawnBoxes(HUB_PANEL)[0] ?? null, { left: root.left, top: root.top, right: root.right, bottom: root.bottom },
+          next = sideCardPlace(panel, hubPanel(), { left: root.left, top: root.top, right: root.right, bottom: root.bottom },
             el.getBoundingClientRect().height, (minBase + minGrow * (scale - 1)) * rem, rem);
         }
       } catch { /* not measured: the stylesheet's place */ }

@@ -1,14 +1,15 @@
 /*
- * src/hub/OverviewView.tsx - the Overview (Attraction tile): the score receipt and the Mountain fact sheet.
+ * src/hub/AttractionView.tsx - the attraction's page behind the Overview: the score receipt and the Mountain fact sheet.
  * The receipt multiplies nothing: every number is a ResortLive field of C#'s model Result; -1 or a missing live row renders "–" (numArg).
  * While `attractionHeld` the game keeps the saved score, so the result row and the bar show "…".
  * Operators sit in fixed cells ("√" is not on the Gameface font safe list). Fixed heights only, so a value change never changes layout.
- * Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$, problems$, city$. SyncLine / SyncCard subscribe sync$;
- * the card replaces the sections while syncCardOpen$ is on.
- * Engine notes: EngineNotes/OverviewView.tsx.md
+ * UnlinkedArea is the Overview of what belongs to no ski area.
+ * Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$, problems$, city$, build$, convert$.
+ * Engine notes: EngineNotes/AttractionView.tsx.md
  */
-import { useEffect } from "react";
 import { useValue } from "cs2/api";
+import { Button } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { BAND, GRADE_SCHEME, LIFT_TYPE_IDS, PROBLEM, build$, city$, convert$, gradeScheme$, lifts$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunRow, SignPanel } from "../bindings";
@@ -26,12 +27,11 @@ import { findBuildItem } from "./buildItems";
 import { euCounts } from "./units";
 import type { BuildItemId } from "../bindings";
 import {
-  BandMarker, Divider, FlexBar, InfoLine, LocText, Num, PagePart, StableWidth, SubLine, Tip, TipLines, areaArg, cx, depthValue, numArg, useUnits,
+  BandMarker, Divider, FlexBar, Glyph, InfoLine, LocText, Num, PagePart, StableWidth, SubLine, Tip, TipLines, areaArg, cx, depthValue, numArg, useUnits,
 } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
-import { syncCardOpen$ } from "./hubState";
-import { SyncCard, SyncLine } from "./SyncCard";
+import { view$ } from "./hubState";
 import { CapacityLine } from "./LiftTable";
 import styles from "./hub.module.scss";
 
@@ -212,7 +212,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   if (folded) {
     // The header row carries the vertical (the section's headline number). The snow is on the status line above.
     return (
-      <Fold view="overview" id="mountain" header label={t(HUB_LOC.sectionMountain)} value={vertical}
+      <Fold view="attraction" id="mountain" header label={t(HUB_LOC.sectionMountain)} value={vertical}
         tip={t(HUB_LOC.mountainTipVertical)}>
         {rows}
       </Fold>
@@ -298,7 +298,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, areaLifts, waiting, 
 
   return (
     <>
-      {/* The score itself is the result row below and the tile above. The bar's ticks (park 10,
+      {/* The score itself is the result row below. The bar's ticks (park 10,
           attraction 50, landmark 120) give the scale. The cap is in its tooltip: never "44 of 300", it read as 15 %. */}
       <FlexBar
         className={styles.scoreBar}
@@ -340,7 +340,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, areaLifts, waiting, 
       {/* The section total. Its full equation is one layer down (the header's tooltip: RECEIPT_PARTS[_SCHOOL] +
           RECEIPT_ROOT). Then one labeled row per term. Every number is C#'s (D10). */}
       <Fold
-        view="overview"
+        view="attraction"
         id="terrain"
         op="+"
         label={t(l && l.parkValue > 0 ? HUB_LOC.receiptTerrainParks : HUB_LOC.receiptTerrain)}
@@ -468,7 +468,7 @@ function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element 
   const eduRows = p ? EDUCATION_LEVEL.map((e, i) => ({ e, jobs: p.eduJobs?.[i] ?? 0, filled: p.eduFilled?.[i] ?? 0 }))
     .filter((r) => r.jobs > 0 || r.filled > 0) : [];
   return (
-    <Fold view="overview" id="sign" op="" label={t(HUB_LOC.signFold)} value={pct} tip={t(HUB_LOC.signTipFold)}>
+    <Fold view="attraction" id="sign" op="" label={t(HUB_LOC.signFold)} value={pct} tip={t(HUB_LOC.signTipFold)}>
       <InfoLine sub label={t(HUB_LOC.signRowEfficiency)} value={pct}
         tip={<TipLines lines={[
           t(HUB_LOC.signTipEfficiency),
@@ -488,7 +488,7 @@ function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element 
   );
 }
 
-/** The Overview tourism group. "Tourist spending drawn" (the area's share of what tourists spend in
+/** The tourism group. "Tourist spending drawn" (the area's share of what tourists spend in
  *  the city, when the Money view's estimate row exists; never added to the resort's net, it is not city money), then the resort tourism bonus as a fold whose rows are the city's tourists (day mean)
  *  and the area's resort hotels (merged buildings, their own row). */
 function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t: Translate }): JSX.Element {
@@ -507,7 +507,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
         />
       )}
       <Divider />
-      <Fold view="overview" id="tourism" header label={t(HUB_LOC.bonusRow)}
+      <Fold view="attraction" id="tourism" header label={t(HUB_LOC.bonusRow)}
         value={off ? t(HUB_LOC.bonusOff)
           : <LocText entry={HUB_FMT.bonusValue} args={{ PCT: pct(city.tourismBonusPct), CAP: numArg(city.tourismBonusCapPct, Unit.Percentage) }} />}
         tip={<TipLines lines={[
@@ -539,7 +539,42 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
   );
 }
 
-export function OverviewView(): JSX.Element {
+/** The way back, at the top of the page: the Overview is one step up. */
+function BackRow({ t }: { t: Translate }): JSX.Element {
+  return (
+    <div className={styles.backRow}>
+      <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} onSelect={() => view$.update("overview")}>
+        <Glyph src="Media/Glyphs/ThickStrokeArrowLeft.svg" className={styles.backGlyph} />
+        <div>{t(HUB_LOC.tileOverview)}</div>
+      </Button>
+    </div>
+  );
+}
+
+/** The trails and lifts that belong to no ski area: the Mountain section and what that means. */
+export function UnlinkedArea(): JSX.Element | null {
+  const t = useT();
+  const resorts = useValue(resorts$);
+  const selected = useValue(selectedResort$);
+  const live = useValue(resortLive$);
+  const runs = useValue(runs$);
+  const lifts = useValue(lifts$);
+  const city = useValue(city$);
+  const row = currentResort(resortEntries(resorts), selected).row;
+  if (!row) return null;
+  const areaRuns = runsOf(runs, null);
+  return (
+    <>
+      <MountainSection row={row} live={liveOf(live, null)} city={city} unrateable={unrateableCount(areaRuns)} areaRuns={areaRuns} areaLifts={liftsOf(lifts, null)} t={t} />
+      <Divider />
+      <div className={styles.noteArea}>
+        <div className={styles.note2}>{t(HUB_LOC.unlinkedNote)}</div>
+      </div>
+    </>
+  );
+}
+
+export function AttractionView(): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
@@ -550,38 +585,20 @@ export function OverviewView(): JSX.Element {
   const city = useValue(city$);
   const build = useValue(build$); // the school tile's AlreadyBuilt lock (hubRules.schoolBuiltOf)
   const waiting = convertWaiting(useValue(convert$));   // the old runs wait for the conversion (why the school and lodges closed)
-  const syncOpen = useValue(syncCardOpen$);
-  useEffect(() => () => syncCardOpen$.update(false), []);   // a view switch closes the Sync card
 
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;
   if (!row) return <div className={styles.dimLine}>{DASH}</div>;
-  const unlinked = cur.isUnlinked;
-  const sign = unlinked ? null : row.sign;
-  const l = liveOf(live, sign);
-  const areaRuns = runsOf(runs, sign);
-  const areaLifts = liftsOf(lifts, sign);
+  if (cur.isUnlinked) return <><BackRow t={t} /><UnlinkedArea /></>;   // the player chose Not linked in the area list on this page
+  const l = liveOf(live, row.sign);
+  const areaRuns = runsOf(runs, row.sign);
+  const areaLifts = liftsOf(lifts, row.sign);
   const unrateable = unrateableCount(areaRuns);
-
-  if (syncOpen) return <SyncCard sign={sign} />;   // in place of the sections
-  if (unlinked) {
-    return (
-      <>
-        <PagePart name={t(HUB_LOC.pageOverviewMountain)} />
-        <SyncLine sign={null} />
-        <MountainSection row={row} live={l} city={city} unrateable={unrateable} areaRuns={areaRuns} areaLifts={areaLifts} t={t} />
-        <Divider />
-        <div className={styles.noteArea}>
-          <div className={styles.note2}>{t(HUB_LOC.unlinkedNote)}</div>
-        </div>
-      </>
-    );
-  }
   return (
     <>
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageOverviewAttraction)} />
-      <SyncLine sign={row.sign} />
+      <BackRow t={t} />
       <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} areaLifts={areaLifts} waiting={waiting} t={t} />
       {/* One rule system. A divider stands above the total (Attraction) and above every uppercase lead
           (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending drawn" joins the result group above. */}

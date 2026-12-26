@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 139;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 143;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -595,6 +595,7 @@ namespace SkiResortMod.Systems
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
+            HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
         }
 
         private struct Request
@@ -651,6 +652,7 @@ namespace SkiResortMod.Systems
         private ValueBinding<int> m_Contract;
         private ValueBinding<string> m_BuildStamp;
         private ValueBinding<bool> m_ShowHubButton;
+        private ValueBinding<bool> m_HubMotion;   // the option HubAnimations
         private RawValueBinding m_Build;
         private ValueBinding<HubGladeState> m_Glade;
         private ValueBinding<HubLiftLineState> m_LiftLine;
@@ -897,6 +899,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_Contract = new ValueBinding<int>(Group, "contract", HubContract));
             AddBinding(m_BuildStamp = new ValueBinding<string>(Group, "buildStamp", s_DllStamp ?? ""));
             AddBinding(m_ShowHubButton = new ValueBinding<bool>(Group, "showHubButton", showButton));
+            AddBinding(m_HubMotion = new ValueBinding<bool>(Group, "hubMotion", Mod.Settings == null || Mod.Settings.HubAnimations));
             AddBinding(m_Build = new RawValueBinding(Group, "build", GuardWriter("build", WriteBuildRows)));
             AddBinding(m_Glade = new ValueBinding<HubGladeState>(Group, "glade",
                 new HubGladeState(false, false, SkiGladeCompose.DefaultLevel, false, "")));
@@ -947,6 +950,7 @@ namespace SkiResortMod.Systems
             InitBuildings();
             AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // not a panel binding (HubRoot, .WorldPick.cs)
             AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // panel binding, no Demand (.Signs.cs)
+            AddBinding(m_ToolFactsBinding = new ValueBinding<HubToolFacts>(Group, "toolFacts", HubToolFacts.None));   // panel binding, no Demand (.ToolFacts.cs)
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
@@ -973,6 +977,9 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "operationsUnits", OnOperationsUnits));   // grooming sheds and pump houses
             AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
             AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
+            AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
+            AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
+            AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -1257,6 +1264,7 @@ namespace SkiResortMod.Systems
 
                 // Setting → binding (a bool read, the binding pushes only on a change).
                 m_ShowHubButton.Update(Mod.Settings == null || Mod.Settings.ShowHubButton);
+                m_HubMotion.Update(Mod.Settings == null || Mod.Settings.HubAnimations);
                 TrailSystem.EndJoinRefusal refused = Trails?.JoinRefusal ?? default;
                 m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
                 {
@@ -1689,6 +1697,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.SetAreaSeason:
                     ApplyAreaSeason(r);
+                    break;
+                case RequestKind.HideHint:
+                    ApplyHideHint(r);
                     break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
@@ -2740,6 +2751,7 @@ namespace SkiResortMod.Systems
                 case "trailMap": return m_TrailMapBinding;
                 case "skiDay": return m_SkiDayBinding;
                 case "seasonReport": return m_SeasonBinding;
+                case "hiddenHints": return m_HintsBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
                 default: return null;
             }
@@ -3503,8 +3515,10 @@ namespace SkiResortMod.Systems
             PushTrailMap();     // while open and observed
             PushSkiDay();       // the day ledger and the resident scan, while observed
             PushSeason();       // the season report, while observed
+            PushHints();        // the hidden hints, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
+            PushToolFacts();    // the small card's numbers, while observed
             PushKeyHints();     // the player's keys for the dock's status line, while observed
             PushSignTool();     // the Signs dock, while observed
 

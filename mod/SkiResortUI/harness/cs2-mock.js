@@ -160,6 +160,9 @@
       const order = a.order.slice(); order[i] = a.order[j]; order[j] = a.order[i];
       return Object.assign({}, a, { order });
     }) })); },
+    hideHint: (sign, id) => { const a = (get("hiddenHints") || []).filter((x) => x.sign.index !== sign.index), o = (get("hiddenHints") || []).find((x) => x.sign.index === sign.index);
+      set("hiddenHints", a.concat([{ sign, ids: (o ? o.ids : []).filter((x) => x !== id).concat([id]) }])); },
+    showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? { sign, ids: x.ids.filter((y) => y !== id) } : x)).filter((x) => x.ids.length > 0)),
     addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },

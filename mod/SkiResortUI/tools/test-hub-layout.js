@@ -39,7 +39,7 @@
 *            --fixed-settle, --real-frames   to cross-check: fixed waits in settle(), the browser's own 60 Hz frames (20 times slower)
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass); --cards-only   only cardPass: the cards beside the game's panel
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest | --list=r369 [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -72,7 +72,7 @@ function defaultWorkers() {
   const n = Math.max(1, Math.min(DEFAULT_WORKERS, Math.floor((freeGb - FREE_GB_KEEP) / WORKER_GB)));
   return { n, why: n < DEFAULT_WORKERS ? `${freeGb.toFixed(1)} GB free RAM: ${n} workers (--workers=<n> overrides)` : "" };
 }
-const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName", "mapAreaText", "mapViewName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
+const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "areaItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName", "mapAreaText", "mapViewName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
 // Decided ellipsis classes whose line may hold a name the player chose (a lift or run name in a problem line). Its cut is allowed only
 // when the cut line holds a name of the scenario: the name's length is the player's, and the tooltip has the whole text. Round 624: the
 // harness used to wrap every LocText in a <span> (the game renders a bare text node, index.js@434221), and the span hid every cut of a
@@ -86,7 +86,6 @@ const NOTE_CLASSES = ["note1", "note2", "subLine"];
 // here with its reason. A new ellipsis class fails until it is a note (wrap) or listed here. The cut-text check still fails any of them whose
 // text is cut in a scenario.
 const CUT_DECIDED = {
-  switcherName: "the ski area name in the switcher, a name the player chose",
   statusText: "the header's status sentence beside its hint, one line by design",
   statusHint: "one status word beside the status sentence (Thawing, Powder day)",
   statusCond: "the status chip's condition word (Thawing, Powder day) in its fixed place before the snow pair, one line by design",
@@ -96,6 +95,7 @@ const CUT_DECIDED = {
   infoLabelText: "a data row's label beside its value (fixed row height, pager math)",
   flagText: "a short flag word after a row label",
   liftLine2: "a lift row's second line (names, state) in a list of fixed rows",
+  liftPlate: "a lift's name on its plate, one line in a list of fixed rows; the player chose the name (as rowName had it)",
   liftLine2Main: "the left part of a lift row's second line (liftLine2's text) beside the right-aligned last ride time, fixed rows (T6)",
   mapTitle: "the trail map panel's one-line title, \"Trail map: \" and an area name the player chose (T6)",
   mapAreaLabel: "a row label of the card that changes a trail map area; over the list it is the picked lift's name, which the player chose",
@@ -301,33 +301,33 @@ const SHOTS = [
   ["quick-runs-building-1080", 1080, { scenario: "Quick runs building, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
   ["quick-runs-planting-1080", 1080, { scenario: "Quick runs planting, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
   ["start-card-1080", 1080, { scenario: "connected, empty city" }],
-  ["header-long-name-1080", 1080, { scenario: BIG, view: 0 }],
-  ["attraction-field-case-1080", 1080, { scenario: FIELD, view: 0 }],
-  ["attraction-fold-terrain-1080", 1080, { scenario: ASH, view: 0, fold: 0 }],
-  ["attraction-field-case-1440-fs125", 1440, { scenario: FIELD, view: 0, fs: 1.25 }],
-  ["area-list-open-1080", 1080, { scenario: ASH, view: 0, areas: 1 }],
-  ["problems-popover-1440", 1440, { scenario: BIG, view: 0, problems: 1 }],
+  ["header-long-name-1080", 1080, { scenario: BIG, view: 8 }],
+  ["attraction-field-case-1080", 1080, { scenario: FIELD, view: 8 }],
+  ["attraction-fold-terrain-1080", 1080, { scenario: ASH, view: 8, fold: 0 }],
+  ["attraction-field-case-1440-fs125", 1440, { scenario: FIELD, view: 8, fs: 1.25 }],
+  ["area-list-open-1080", 1080, { scenario: ASH, view: 8, areas: 1 }],
+  ["problems-popover-1440", 1440, { scenario: BIG, view: 8, problems: 1 }],
   ["runs-all-1440", 1440, { scenario: BIG, view: 1 }],
   ["lifts-all-1080", 1080, { scenario: BIG, view: 2 }],
   ["guests-fold-tickets-2160", 2160, { scenario: ASH, view: 4, fold: 2 }],
   ["finances-fold-costs-2160-fs125", 2160, { scenario: ASH, view: 5, foldText: "^Income", fs: 1.25 }],
   ["history-1440-fs125", 1440, { scenario: ASH, view: 6, fs: 1.25 }],
-  ["buildings-tab-1080", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
-  ["lifts-tab-generator-1080", 1080, { scenario: ASH, view: 0, tab: "lifts" }],
-  ["lifts-tab-generator-1440-fs125", 1440, { scenario: ASH, view: 0, tab: "lifts", fs: 1.25 }],
-  ["buildings-tab-2160-fs125", 2160, { scenario: ASH, view: 0, tab: "buildings", fs: 1.25 }],
-  ["runs-tab-1080", 1080, { scenario: ASH, view: 0, tab: "runs" }],                       // 2026-10-24: no grading chip (the Cat track tile opens the tool)
-  ["runs-tab-1440-fs125", 1440, { scenario: ASH, view: 0, tab: "runs", fs: 1.25 }],
-  ["problem-lift-bend-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a lift bend", view: 0 }],   // code 30 LiftBend
-  ["problem-low-span-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a low span", view: 0 }],   // code 32 LiftLowSpan
-  ["problem-fold-low-span-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), four lifts without power and a low span", view: 0 }],   // 588 f
+  ["buildings-tab-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
+  ["lifts-tab-generator-1080", 1080, { scenario: ASH, view: 8, tab: "lifts" }],
+  ["lifts-tab-generator-1440-fs125", 1440, { scenario: ASH, view: 8, tab: "lifts", fs: 1.25 }],
+  ["buildings-tab-2160-fs125", 2160, { scenario: ASH, view: 8, tab: "buildings", fs: 1.25 }],
+  ["runs-tab-1080", 1080, { scenario: ASH, view: 8, tab: "runs" }],                       // 2026-10-24: no grading chip (the Cat track tile opens the tool)
+  ["runs-tab-1440-fs125", 1440, { scenario: ASH, view: 8, tab: "runs", fs: 1.25 }],
+  ["problem-lift-bend-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a lift bend", view: 8 }],   // code 30 LiftBend
+  ["problem-low-span-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a low span", view: 8 }],   // code 32 LiftLowSpan
+  ["problem-fold-low-span-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), four lifts without power and a low span", view: 8 }],   // 588 f
 ];
 const BEFORE = [
-  ["before-attraction-field-case-1080", 1080, { scenario: FIELD, view: 0 }],
-  ["before-attraction-field-case-1080-uncut", 1080, { scenario: FIELD, view: 0, free: 1 }],
-  ["before-attraction-field-case-1440-fs125-uncut", 1440, { scenario: FIELD, view: 0, fs: 1.25, free: 1 }],
-  ["before-header-long-name-1080", 1080, { scenario: BIG, view: 0 }],
-  ["before-buildings-tab-1080", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
+  ["before-attraction-field-case-1080", 1080, { scenario: FIELD, view: 8 }],
+  ["before-attraction-field-case-1080-uncut", 1080, { scenario: FIELD, view: 8, free: 1 }],
+  ["before-attraction-field-case-1440-fs125-uncut", 1440, { scenario: FIELD, view: 8, fs: 1.25, free: 1 }],
+  ["before-header-long-name-1080", 1080, { scenario: BIG, view: 8 }],
+  ["before-buildings-tab-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
   ["before-guests-2160-uncut", 2160, { scenario: ASH, view: 4, free: 1 }],
 ];
 
@@ -335,12 +335,12 @@ const BEFORE = [
 // start of an element's visible text inside the panel. The smallest such element gets a real mouse move (CDP), so the stand-in
 // Tooltip opens and the crop grows to hold it. `--list=t142` picks this list.
 const T142 = [
-  ["attraction-1080", 1080, { scenario: ASH, view: 0 }],
-  ["attraction-fold0-1080", 1080, { scenario: ASH, view: 0, fold: 0 }],
-  ["attraction-fold1-1080", 1080, { scenario: ASH, view: 0, fold: 1 }],
-  ["attraction-fold2-1080", 1080, { scenario: ASH, view: 0, fold: 2 }],
-  ["attraction-field-1080", 1080, { scenario: FIELD, view: 0 }],
-  ["attraction-big-problems-1440", 1440, { scenario: BIG, view: 0, problems: 1 }],
+  ["attraction-1080", 1080, { scenario: ASH, view: 8 }],
+  ["attraction-fold0-1080", 1080, { scenario: ASH, view: 8, fold: 0 }],
+  ["attraction-fold1-1080", 1080, { scenario: ASH, view: 8, fold: 1 }],
+  ["attraction-fold2-1080", 1080, { scenario: ASH, view: 8, fold: 2 }],
+  ["attraction-field-1080", 1080, { scenario: FIELD, view: 8 }],
+  ["attraction-big-problems-1440", 1440, { scenario: BIG, view: 8, problems: 1 }],
   ["runs-1080", 1080, { scenario: ASH, view: 1 }],
   ["lifts-1080", 1080, { scenario: ASH, view: 2 }],
   ["guests-1080", 1080, { scenario: ASH, view: 4 }],
@@ -352,11 +352,11 @@ const T142 = [
   ["finances-fold1-1080", 1080, { scenario: ASH, view: 5, fold: 1 }],
   ["history-1080", 1080, { scenario: ASH, view: 6 }],
   ["history-1440-fs125", 1440, { scenario: ASH, view: 6, fs: 1.25 }],
-  ["tab-buildings-1080", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
-  ["tab-lifts-1080", 1080, { scenario: ASH, view: 0, tab: "lifts" }],
-  ["tab-runs-1080", 1080, { scenario: ASH, view: 0, tab: "runs" }],
-  ["tip-status-1080", 1080, { scenario: ASH, view: 0, hover: "Open" }],
-  ["tip-attraction-tile-1080", 1080, { scenario: ASH, view: 0, hover: "Attraction" }],
+  ["tab-buildings-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
+  ["tab-lifts-1080", 1080, { scenario: ASH, view: 8, tab: "lifts" }],
+  ["tab-runs-1080", 1080, { scenario: ASH, view: 8, tab: "runs" }],
+  ["tip-status-1080", 1080, { scenario: ASH, view: 8, hover: "Open" }],
+  ["tip-attraction-tile-1080", 1080, { scenario: ASH, view: 0, hover: "Overview" }],
   ["tip-history-attraction-1080", 1080, { scenario: ASH, view: 6, hover: "Attraction" }],
   // B7b: the Attraction strip switched on, the pointer on a winter month (strip plot = the last plot of the view, x = share of width)
   ["tip-history-strip-snow-1080", 1080, { scenario: ASH, view: 6, click: "Attraction", hoverPlot: 0.72 }],
@@ -369,19 +369,19 @@ const F1102 = "Field 2026-11-02: closed, no lift";
 const INTUITIVE = [
   ["01-field-guests", 1080, { scenario: F1102, view: 4 }],
   ["01b-field-guests-car-spaces", 1080, { scenario: F1102, view: 3, allFolds: 1 }],
-  ["02-field-attraction", 1080, { scenario: F1102, view: 0 }],
-  ["03-field-tab-lifts", 1080, { scenario: F1102, view: 0, tab: "lifts" }],
-  ["04-attraction", 1080, { scenario: ASH, view: 0 }],
-  ["05-attraction-terrain", 1080, { scenario: ASH, view: 0, fold: 0 }],
+  ["02-field-attraction", 1080, { scenario: F1102, view: 8 }],
+  ["03-field-tab-lifts", 1080, { scenario: F1102, view: 8, tab: "lifts" }],
+  ["04-attraction", 1080, { scenario: ASH, view: 8 }],
+  ["05-attraction-terrain", 1080, { scenario: ASH, view: 8, fold: 0 }],
   ["06-runs", 1080, { scenario: ASH, view: 1 }],
   ["07-lifts", 1080, { scenario: ASH, view: 2 }],
   ["08-guests", 1080, { scenario: ASH, view: 4 }],
   ["09-guests-tickets", 1080, { scenario: ASH, view: 4, fold: 2 }],
   ["10-finances", 1080, { scenario: ASH, view: 5 }],
   ["11-history", 1080, { scenario: ASH, view: 6 }],
-  ["12-band-popover", 1080, { scenario: BIG, view: 0, problems: 1 }],
-  ["13-tab-buildings", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
-  ["14-tab-runs", 1080, { scenario: ASH, view: 0, tab: "runs" }],
+  ["12-band-popover", 1080, { scenario: BIG, view: 8, problems: 1 }],
+  ["13-tab-buildings", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
+  ["14-tab-runs", 1080, { scenario: ASH, view: 8, tab: "runs" }],
   ["15-start-card", 1080, { scenario: "connected, empty city" }],
 ];
 
@@ -434,40 +434,40 @@ const T6MAP = [
 ];
 // beside the info panel (`whole: 1` = the whole game viewport, not the panel crop). `--list=merge` picks this list.
 const MERGE = [
-  ["merge-01-overview-1080", 1080, { scenario: ASH, view: 0 }],
-  ["merge-02-overview-fold-1080", 1080, { scenario: ASH, view: 0, fold: 2 }],
-  ["merge-03-overlay-armed-fold-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 0, fold: 2 }],
-  ["merge-04-tab-buildings-1080", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
-  ["merge-05-tab-buildings-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 0, tab: "buildings" }],
-  ["merge-06-card-viewport-1080", 1080, { scenario: ASH, view: 0, tab: "buildings", whole: 1 }],
-  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 0, tab: "buildings", hover: "Merge" }],
-  ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, merge card too far", view: 0, tab: "buildings", whole: 1 }],
-  ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, merge card no geometry", view: 0, tab: "buildings", whole: 1 }],
-  ["merge-10-tab-buildings-armed-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 0, tab: "buildings" }],
-  ["merge-12-tab-buildings-armed-no-geometry-1080-fs125", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 0, tab: "buildings", fs: 1.25 }],
-  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 0, tab: "buildings", hover: "Mergeable buildings" }],
+  ["merge-01-overview-1080", 1080, { scenario: ASH, view: 8 }],
+  ["merge-02-overview-fold-1080", 1080, { scenario: ASH, view: 8, fold: 2 }],
+  ["merge-03-overlay-armed-fold-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, fold: 2 }],
+  ["merge-04-tab-buildings-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
+  ["merge-05-tab-buildings-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
+  ["merge-06-card-viewport-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1 }],
+  ["merge-07-tile-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Merge" }],
+  ["merge-08-card-too-far-1080", 1080, { scenario: "Ash Flat, merge card too far", view: 8, tab: "buildings", whole: 1 }],
+  ["merge-09-card-no-geometry-1080", 1080, { scenario: "Ash Flat, merge card no geometry", view: 8, tab: "buildings", whole: 1 }],
+  ["merge-10-tab-buildings-armed-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings" }],
+  ["merge-12-tab-buildings-armed-no-geometry-1080-fs125", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", fs: 1.25 }],
+  ["merge-11-chip-hover-no-geometry-1080", 1080, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, tab: "buildings", hover: "Mergeable buildings" }],
 ];
 // 2026-11-06 follow-up: the Buildings tab in two rows with the Mergeable buildings toggle (`--list=merge2`).
 const MERGE2 = [
-  ["buildings-idle-1080", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
-  ["buildings-hover-lodge-1080", 1080, { scenario: ASH, view: 0, tab: "buildings", hover: "Chalet" }],
-  ["buildings-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 0, tab: "buildings" }],
-  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 0, tab: "buildings", hover: "Mergeable buildings" }],
-  ["buildings-idle-1080-fs125", 1080, { scenario: ASH, view: 0, tab: "buildings", fs: 1.25 }],
-  ["runs-tab-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 0, tab: "runs" }],
+  ["buildings-idle-1080", 1080, { scenario: ASH, view: 8, tab: "buildings" }],
+  ["buildings-hover-lodge-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Chalet" }],
+  ["buildings-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "buildings" }],
+  ["buildings-merge-hover-1080", 1080, { scenario: ASH, view: 8, tab: "buildings", hover: "Mergeable buildings" }],
+  ["buildings-idle-1080-fs125", 1080, { scenario: ASH, view: 8, tab: "buildings", fs: 1.25 }],
+  ["runs-tab-merge-armed-1080", 1080, { scenario: "Ash Flat, merge overlay armed", view: 8, tab: "runs" }],
 ];
 // 2026-11-08 round 616: the Attraction receipt's row tooltips, reworded (no "counts", no bare "×"). The Runs, lifts and school fold
 // is open (fold 0), so its rows can be hovered. `--list=tips` picks this list.
 const TIPS616 = [
-  ["tips-01-attraction-tile-1080", 1080, { scenario: ASH, view: 0, hover: "Attraction" }],
-  ["tips-02-lodge-base-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Lodge base" }],
-  ["tips-03-terrain-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Runs, lifts and school" }],
-  ["tips-04-school-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Ski school" }],
-  ["tips-05-variety-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Variety" }],
-  ["tips-06-vertical-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Vertical" }],
-  ["tips-07-efficiency-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Efficiency" }],
-  ["tips-08-share-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Share of city tourism" }],
-  ["tips-09-variety-1440-fs125", 1440, { scenario: ASH, view: 0, fold: 0, hover: "Variety", fs: 1.25 }],
+  ["tips-01-attraction-tile-1080", 1080, { scenario: ASH, view: 0, hover: "Overview" }],
+  ["tips-02-lodge-base-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Lodge base" }],
+  ["tips-03-terrain-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Runs, lifts and school" }],
+  ["tips-04-school-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Ski school" }],
+  ["tips-05-variety-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Variety" }],
+  ["tips-06-vertical-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Vertical" }],
+  ["tips-07-efficiency-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Efficiency" }],
+  ["tips-08-share-1080", 1080, { scenario: ASH, view: 8, fold: 0, hover: "Share of city tourism" }],
+  ["tips-09-variety-1440-fs125", 1440, { scenario: ASH, view: 8, fold: 0, hover: "Variety", fs: 1.25 }],
 ];
 // 2026-11-08 icon scheme (hub contract 40, DECISIONS 620): the receipt with the Variety flag (no black run open or patchy), its
 // tooltip with the missing line, the symbol legend (the header's Info glyph, `hoverSel` = a CSS selector to point at; `hoverIn` limits
@@ -477,20 +477,19 @@ const NOBLACK = "Ash Flat, no black run open";
 const ICONS = [];
 for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   ICONS.push(
-    [`icons-01-receipt-variety-flag-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, fs: scale }],
-    [`icons-02-tip-variety-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Variety", fs: scale }],
-    [`icons-03-tip-runs-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Runs", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
-    [`icons-04-tip-status-marks-1080${tag}`, 1080, { scenario: ASH, view: 0, hover: "Open", fs: scale }],
-    [`icons-05-legend-1080${tag}`, 1080, { scenario: ASH, view: 0, hoverSel: '.h-panel [class*="legendInfoBox"]', fs: scale }],
+    [`icons-01-receipt-variety-flag-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, fs: scale }],
+    [`icons-02-tip-variety-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Variety", fs: scale }],
+    [`icons-03-tip-runs-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Runs", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
+    [`icons-04-tip-status-marks-1080${tag}`, 1080, { scenario: ASH, view: 8, hover: "Open", fs: scale }],
     [`icons-06-runs-patchy-dot-1080${tag}`, 1080, { scenario: ASH, view: 1, fs: scale }],
     [`icons-07-lifts-half-dot-1080${tag}`, 1080, { scenario: ASH, view: 2, fs: scale }],
-    [`icons-08-tip-school-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Ski school", fs: scale }],
-    [`icons-09-tip-lifts-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
-    [`icons-10-tip-lodge-base-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Lodge base", fs: scale }],
-    [`icons-11-tip-efficiency-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Efficiency", fs: scale }],
+    [`icons-08-tip-school-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Ski school", fs: scale }],
+    [`icons-09-tip-lifts-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
+    [`icons-10-tip-lodge-base-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Lodge base", fs: scale }],
+    [`icons-11-tip-efficiency-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Efficiency", fs: scale }],
   );
 }
-// Icons v2 + the NBSP rescue (round 622): the ski school and lift icons in their missing lines, the legend with the Ski area group,
+// Icons v2 + the NBSP rescue (round 622): the ski school and lift icons in their missing lines,
 // and the inline (cohinline) path with its U+00A0 spaces. `iconMode` sets window.skiResortIconMode before the shot. Chrome ignores
 // cohinline, so an "inline" shot shows the content and the spacing, not the Gameface wrap (that is the in-game pass).
 // `--list=icons2` picks this list.
@@ -498,11 +497,10 @@ const NOSCHOOL = "Ash Flat, no ski school";
 const ICONS2 = [];
 for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   ICONS2.push(
-    [`icons2-01-tip-school-missing-1080${tag}`, 1080, { scenario: NOSCHOOL, view: 0, fold: 0, hover: "Ski school", fs: scale }],
-    [`icons2-02-tip-runs-no-lift-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Runs", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
-    [`icons2-03-legend-1080${tag}`, 1080, { scenario: ASH, view: 0, hoverSel: '.h-panel [class*="legendInfoBox"]', fs: scale }],
-    [`icons2-04-tip-variety-inline-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Variety", iconMode: "inline", fs: scale }],
-    [`icons2-05-tip-school-inline-1080${tag}`, 1080, { scenario: NOSCHOOL, view: 0, fold: 0, hover: "Ski school", iconMode: "inline", fs: scale }],
+    [`icons2-01-tip-school-missing-1080${tag}`, 1080, { scenario: NOSCHOOL, view: 8, fold: 0, hover: "Ski school", fs: scale }],
+    [`icons2-02-tip-runs-no-lift-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Runs", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
+    [`icons2-04-tip-variety-inline-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Variety", iconMode: "inline", fs: scale }],
+    [`icons2-05-tip-school-inline-1080${tag}`, 1080, { scenario: NOSCHOOL, view: 8, fold: 0, hover: "Ski school", iconMode: "inline", fs: scale }],
   );
 }
 // 2026-11-08 DECISIONS 621: lodge tier names (role names) apart from building names. The merge card's tier picker with all five
@@ -517,10 +515,10 @@ for (const h of [1080, 2160]) {
   UIAUDIT.push(
     [`a01-start-card-${h}`, h, { scenario: "connected, empty city" }],
     [`a02-not-connected-${h}`, h, { scenario: "not connected (no C#)", whole: 1 }],   // no hub panel: the launcher only
-    [`a03-attraction-${h}`, h, { scenario: ASH, view: 0 }],
-    [`a04-attraction-fold0-${h}`, h, { scenario: ASH, view: 0, fold: 0 }],
-    [`a05-attraction-fold1-${h}`, h, { scenario: ASH, view: 0, fold: 1 }],
-    [`a06-attraction-fold2-${h}`, h, { scenario: ASH, view: 0, fold: 2 }],
+    [`a03-attraction-${h}`, h, { scenario: ASH, view: 8 }],
+    [`a04-attraction-fold0-${h}`, h, { scenario: ASH, view: 8, fold: 0 }],
+    [`a05-attraction-fold1-${h}`, h, { scenario: ASH, view: 8, fold: 1 }],
+    [`a06-attraction-fold2-${h}`, h, { scenario: ASH, view: 8, fold: 2 }],
     [`a07-runs-${h}`, h, { scenario: ASH, view: 1 }],
     [`a08-lifts-${h}`, h, { scenario: ASH, view: 2 }],
     [`a08b-buildings-${h}`, h, { scenario: ASH, view: 3 }],
@@ -528,15 +526,15 @@ for (const h of [1080, 2160]) {
     [`a09-guests-${h}`, h, { scenario: ASH, view: 4 }],
     [`a10-finances-${h}`, h, { scenario: ASH, view: 5 }],
     [`a11-history-${h}`, h, { scenario: ASH, view: 6 }],
-    [`a12-tab-lifts-${h}`, h, { scenario: ASH, view: 0, tab: "lifts" }],
-    [`a13-tab-runs-${h}`, h, { scenario: ASH, view: 0, tab: "runs" }],
-    [`a14-tab-buildings-${h}`, h, { scenario: ASH, view: 0, tab: "buildings" }],
-    [`a15-problems-${h}`, h, { scenario: BIG, view: 0, problems: 1 }],
-    [`a16-areas-${h}`, h, { scenario: ASH, view: 0, areas: 1 }],
-    [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 0, tab: "buildings", whole: 1 }],
+    [`a12-tab-lifts-${h}`, h, { scenario: ASH, view: 8, tab: "lifts" }],
+    [`a13-tab-runs-${h}`, h, { scenario: ASH, view: 8, tab: "runs" }],
+    [`a14-tab-buildings-${h}`, h, { scenario: ASH, view: 8, tab: "buildings" }],
+    [`a15-problems-${h}`, h, { scenario: BIG, view: 8, problems: 1 }],
+    [`a16-areas-${h}`, h, { scenario: ASH, view: 8, areas: 1 }],
+    [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1 }],
     [`a18-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
     [`a19-runs-big-${h}`, h, { scenario: BIG, view: 1 }],
-    [`a20-tip-status-${h}`, h, { scenario: ASH, view: 0, hover: "Open" }],
+    [`a20-tip-status-${h}`, h, { scenario: ASH, view: 8, hover: "Open" }],
     // 1.1 panorama P1 (contract 78): the trail map in both views (the Plan / Panorama toggle, the panorama lettering)
     [`a21-trail-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
     [`a22-trail-map-panorama-${h}`, h, { scenario: "Trail map open, panorama, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
@@ -552,11 +550,11 @@ for (const h of [1080, 2160]) {
     [`h01-snow-card-${h}`, h, { scenario: "Ash Flat, snow report card", whole: 1 }],
     [`h02-snow-card-imperial-${h}`, h, { scenario: "Ash Flat, snow report card, imperial, °F", whole: 1 }],
     [`h03-snow-card-fs150-${h}`, h, { scenario: "Ash Flat, snow report card", whole: 1, fs: 1.5 }],
-    [`h04-tip-status-${h}`, h, { scenario: ASH, view: 0, hover: "Open" }],
+    [`h04-tip-status-${h}`, h, { scenario: ASH, view: 8, hover: "Open" }],
     [`h05-start-card-${h}`, h, { scenario: "connected, empty city" }],
     [`h06-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
-    [`h07-tab-lifts-${h}`, h, { scenario: ASH, view: 0, tab: "lifts" }],
-    [`h08-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 0, tab: "buildings", whole: 1 }],
+    [`h07-tab-lifts-${h}`, h, { scenario: ASH, view: 8, tab: "lifts" }],
+    [`h08-merge-card-${h}`, h, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1 }],
   );
 }
 // r2/hub-views (1.0.2): T240 the Money view's price stepper and Full demand row, T245 History's "This season so far", T246 the build
@@ -630,9 +628,9 @@ for (const h of [1080, 2160]) {
     [`v04-history-${h}`, h, { scenario: ASH, view: 6 }],
     [`v05-history-page2-${h}`, h, { scenario: ASH, view: 6, page: 2 }],
     [`v06-history-season-tip-${h}`, h, { scenario: ASH, view: 6, page: 2, hover: "Income mix" }],
-    [`v07-tab-lifts-${h}`, h, { scenario: BIG, view: 0, tab: "lifts" }],
-    [`v08-tab-runs-${h}`, h, { scenario: BIG, view: 0, tab: "runs" }],
-    [`v09-tab-buildings-${h}`, h, { scenario: BIG, view: 0, tab: "buildings" }],
+    [`v07-tab-lifts-${h}`, h, { scenario: BIG, view: 8, tab: "lifts" }],
+    [`v08-tab-runs-${h}`, h, { scenario: BIG, view: 8, tab: "runs" }],
+    [`v09-tab-buildings-${h}`, h, { scenario: BIG, view: 8, tab: "buildings" }],
   );
 }
 // r3/ui (1.0.2): the stop reason without a dangling colon, History's season block on one page, the expanded problem list in the flow (the
@@ -643,8 +641,8 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   R3UI.push(
     [`r3-01-stopped-band-1080${tag}`, 1080, { scenario: R3_STOPPED, view: 5, fold: 0, fs: scale }],
     [`r3-02-problem-list-money-1080${tag}`, 1080, { scenario: R3_STOPPED, view: 5, fold: 0, problems: 1, fs: scale }],
-    [`r3-03-problem-list-overview-1080${tag}`, 1080, { scenario: BIG, view: 0, problems: 1, fs: scale }],
-    ...(scale > 1 ? [[`r3-07-problem-list-field-case-1080${tag}`, 1080, { scenario: "Field case: 1 complete lift, 4 unfinished", view: 0, problems: 1, fs: scale }]] : []),
+    [`r3-03-problem-list-overview-1080${tag}`, 1080, { scenario: BIG, view: 8, problems: 1, fs: scale }],
+    ...(scale > 1 ? [[`r3-07-problem-list-field-case-1080${tag}`, 1080, { scenario: "Field case: 1 complete lift, 4 unfinished", view: 8, problems: 1, fs: scale }]] : []),
     [`r3-04-history-p1-1080${tag}`, 1080, { scenario: ASH, view: 6, fs: scale }],
     [`r3-05-history-p2-1080${tag}`, 1080, { scenario: ASH, view: 6, page: 2, fs: scale }],
     ...(scale > 1 ? [[`r3-06-history-p3-1080${tag}`, 1080, { scenario: ASH, view: 6, page: 3, fs: scale }]] : []),
@@ -653,20 +651,20 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
 const POLISH = [];
 for (const [scale, tag] of [[1, "-fs100"], [1.25, "-fs125"], [1.5, "-fs150"]]) {
   POLISH.push(
-    [`polish-01-tip-vertical-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Vertical", iconMode: "inline", fs: scale }],
-    [`polish-02-tip-variety-1080${tag}`, 1080, { scenario: NOBLACK, view: 0, fold: 0, hover: "Variety", iconMode: "inline", fs: scale }],
+    [`polish-01-tip-vertical-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Vertical", iconMode: "inline", fs: scale }],
+    [`polish-02-tip-variety-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Variety", iconMode: "inline", fs: scale }],
   );
 }
-POLISH.push(["polish-03-low-span-popover-1080-fs125", 1080, { scenario: "Ash Flat (runs, lifts, problems), a low span", view: 0, problems: 1, fs: 1.25 }]);
+POLISH.push(["polish-03-low-span-popover-1080-fs125", 1080, { scenario: "Ash Flat (runs, lifts, problems), a low span", view: 8, problems: 1, fs: 1.25 }]);
 const TIERS = [];
 for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   TIERS.push(
-    [`tiers-01-card-every-tier-1080${tag}`, 1080, { scenario: "Ash Flat, merge card every tier", view: 0, tab: "buildings", whole: 1, fs: scale }],
-    [`tiers-02-card-four-tiers-1080${tag}`, 1080, { scenario: ASH, view: 0, tab: "buildings", whole: 1, fs: scale }],
-    [`tiers-03-merged-fold-1080${tag}`, 1080, { scenario: ASH, view: 0, fold: 2, fs: scale }],
+    [`tiers-01-card-every-tier-1080${tag}`, 1080, { scenario: "Ash Flat, merge card every tier", view: 8, tab: "buildings", whole: 1, fs: scale }],
+    [`tiers-02-card-four-tiers-1080${tag}`, 1080, { scenario: ASH, view: 8, tab: "buildings", whole: 1, fs: scale }],
+    [`tiers-03-merged-fold-1080${tag}`, 1080, { scenario: ASH, view: 8, fold: 2, fs: scale }],
     // Text scale 1 only: at 1.25 the harness puts the merge card over the Lodge base label, so the hover cannot reach it.
-    ...(scale === 1 ? [[`tiers-04-tip-best-tier-1080`, 1080, { scenario: ASH, view: 0, fold: 0, hover: "Lodge base", fs: 1 }]] : []),
-    [`tiers-05-tab-buildings-1080${tag}`, 1080, { scenario: ASH, view: 0, tab: "buildings", fs: scale }],
+    ...(scale === 1 ? [[`tiers-04-tip-best-tier-1080`, 1080, { scenario: ASH, view: 8, fold: 0, hover: "Lodge base", fs: 1 }]] : []),
+    [`tiers-05-tab-buildings-1080${tag}`, 1080, { scenario: ASH, view: 8, tab: "buildings", fs: scale }],
     [`tiers-06-guests-car-spaces-1080${tag}`, 1080, { scenario: ASH, view: 3, allFolds: 1, fs: scale }],
   );
 }
@@ -680,8 +678,8 @@ const R1F = [
 // rows without the hidden knobs. `--list=r2b` picks this list.
 // Small fixes of round 2 (T207, T209, T218): the status line while the stats settle, the Mountain section, a run tooltip with one acre.
 const R2SF = [
-  ["r2sf-settling-1080", 1080, { scenario: "Ash Flat, stats settling after a load", view: 0 }],
-  ["r2sf-mountain-1080", 1080, { scenario: "Ash Flat, imperial: one acre run, a run that cannot be rated", view: 0, fold: 1 }],
+  ["r2sf-settling-1080", 1080, { scenario: "Ash Flat, stats settling after a load", view: 8 }],
+  ["r2sf-mountain-1080", 1080, { scenario: "Ash Flat, imperial: one acre run, a run that cannot be rated", view: 8, fold: 1 }],
   ["r2sf-run-tooltip-1080", 1080, { scenario: "Ash Flat, imperial: one acre run, a run that cannot be rated", view: 1, hover: "Run 2", hoverIn: "div" }],
 ];
 const R2B = [
@@ -698,19 +696,19 @@ const R2B = [
 // without the "Tourists drawn" estimate, and the bonus off. `--list=r2tourism` picks this list.
 const TO_SCN = "Big resort, notes (runs being checked, Tourism Overhaul, trip planner mod blocks ski days)";
 const R2TOURISM = [
-  ["r2t-01-overview-group-closed-1080", 1080, { scenario: ASH, view: 0 }],
-  ["r2t-02-overview-group-open-1080", 1080, { scenario: ASH, view: 0, fold: 1 }],
-  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 0, fold: 1, hover: "Tourist spending drawn" }],
-  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 0, fold: 1, hover: "Resort tourism bonus" }],
-  ["r2t-05-tip-tourists-1080", 1080, { scenario: ASH, view: 0, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 0, fold: 1, hover: "Staying at resort hotels" }],
+  ["r2t-01-overview-group-closed-1080", 1080, { scenario: ASH, view: 8 }],
+  ["r2t-02-overview-group-open-1080", 1080, { scenario: ASH, view: 8, fold: 1 }],
+  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending drawn" }],
+  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-05-tip-tourists-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourists in the city" }],
+  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at resort hotels" }],
   ["r2t-07-guests-no-estimate-1080", 1080, { scenario: ASH, view: 4 }],
-  ["r2t-08-overview-tourism-overhaul-1080", 1080, { scenario: TO_SCN, view: 0, fold: 1 }],
-  ["r2t-09-tip-tourists-to-1080", 1080, { scenario: TO_SCN, view: 0, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 0, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-08-overview-tourism-overhaul-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1 }],
+  ["r2t-09-tip-tourists-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourists in the city" }],
+  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Resort tourism bonus" }],
   // the city tourist income row under Tourism Overhaul (shown since the in-game check: the statistic counts under TO)
   ["r2t-11-money-also-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2 }],
-  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 0, fold: 1, hover: "Tourist spending drawn" }],
+  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending drawn" }],
   ["r2t-13-tip-money-spending-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2, hover: "Tourist spending" }],
 ];
 
@@ -719,9 +717,9 @@ const R2TOURISM = [
 const R2FIX = [];
 for (const h of [1080, 2160]) {
   R2FIX.push(
-    [`f01-merge-card-cannot-pay-${h}`, h, { scenario: "Ash Flat, merge card cannot pay", view: 0, tab: "buildings", whole: 1 }],
-    [`f02-closed-for-summer-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 0, whole: 1 }],
-    [`f03-closed-for-summer-tip-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 0, hover: "Closed for the summer" }],
+    [`f01-merge-card-cannot-pay-${h}`, h, { scenario: "Ash Flat, merge card cannot pay", view: 8, tab: "buildings", whole: 1 }],
+    [`f02-closed-for-summer-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 8, whole: 1 }],
+    [`f03-closed-for-summer-tip-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 8, hover: "Closed for the summer" }],
     [`f04-closed-for-summer-money-${h}`, h, { scenario: "Ash Flat, closed for the summer", view: 2, whole: 1 }],
   );
 }
@@ -740,18 +738,18 @@ for (const h of [1080, 2160]) {
   const IDLE = "Ash Flat, no tool on (runs, lifts, problems)";
   const TOOLS = '.h-panel [class*="sr-pickerRow_"] button';
   HUBUI.push(
-    [`u01-hub-trails-${h}`, h, { scenario: ASH, view: 0, tab: "trails" }],
-    [`u02-hub-lifts-${h}`, h, { scenario: ASH, view: 0, tab: "lifts" }],
-    [`u03-hub-buildings-${h}`, h, { scenario: ASH, view: 0, tab: "buildings" }],
+    [`u01-hub-trails-${h}`, h, { scenario: ASH, view: 8, tab: "trails" }],
+    [`u02-hub-lifts-${h}`, h, { scenario: ASH, view: 8, tab: "lifts" }],
+    [`u03-hub-buildings-${h}`, h, { scenario: ASH, view: 8, tab: "buildings" }],
     [`u04-hub-runs-view-${h}`, h, { scenario: ASH, view: 1, tab: "trails" }],
-    [`u05-hub-closed-${h}`, h, { scenario: IDLE, view: 0, tab: "trails", chevron: 1 }],
-    [`u06-bottom-trails-${h}`, h, { scenario: ASH, view: 0, tab: "trails", crop: "buildFooter" }],
-    [`u07-bottom-trails-idle-${h}`, h, { scenario: IDLE, view: 0, tab: "trails", crop: "buildFooter" }],
-    [`u08-bottom-lifts-${h}`, h, { scenario: ASH, view: 0, tab: "lifts", crop: "buildFooter" }],
-    [`u09-bottom-buildings-${h}`, h, { scenario: ASH, view: 0, tab: "buildings", crop: "buildFooter" }],
-    [`u10-bottom-trails-fs125-${h}`, h, { scenario: IDLE, view: 0, tab: "trails", fs: 1.25, crop: "buildFooter" }],
-    [`u11-bottom-tip-${h}`, h, { scenario: IDLE, view: 0, tab: "trails", crop: "buildFooter", hoverSel: TOOLS, hoverIdx: 1 }],
-    [`u12-bottom-closed-${h}`, h, { scenario: IDLE, view: 0, tab: "trails", chevron: 1, crop: "buildFooter" }],
+    [`u05-hub-closed-${h}`, h, { scenario: IDLE, view: 8, tab: "trails", chevron: 1 }],
+    [`u06-bottom-trails-${h}`, h, { scenario: ASH, view: 8, tab: "trails", crop: "buildFooter" }],
+    [`u07-bottom-trails-idle-${h}`, h, { scenario: IDLE, view: 8, tab: "trails", crop: "buildFooter" }],
+    [`u08-bottom-lifts-${h}`, h, { scenario: ASH, view: 8, tab: "lifts", crop: "buildFooter" }],
+    [`u09-bottom-buildings-${h}`, h, { scenario: ASH, view: 8, tab: "buildings", crop: "buildFooter" }],
+    [`u10-bottom-trails-fs125-${h}`, h, { scenario: IDLE, view: 8, tab: "trails", fs: 1.25, crop: "buildFooter" }],
+    [`u11-bottom-tip-${h}`, h, { scenario: IDLE, view: 8, tab: "trails", crop: "buildFooter", hoverSel: TOOLS, hoverIdx: 1 }],
+    [`u12-bottom-closed-${h}`, h, { scenario: IDLE, view: 8, tab: "trails", chevron: 1, crop: "buildFooter" }],
   );
 }
 
@@ -767,17 +765,17 @@ const HUBUI2 = [];
   VIEWS.forEach((v, i) => HUBUI2.push([`r0${i + 1}-view-${v}-2160`, 2160, { scenario: ASH, view: i, tab: "trails" }]));
   HUBUI2.push(
     ["r07-fold-finance-open-2160", 2160, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income" }],
-    ["r08-problems-popover-2160", 2160, { scenario: ASH, view: 0, tab: "trails", problems: 1 }],
-    ["r09-locked-tiles-buildings-2160", 2160, { scenario: LOCKED, view: 0, tab: "buildings", crop: "buildFooter" }],
-    ["r10-tools-unavailable-2160", 2160, { scenario: LOCKED, view: 0, tab: "trails", crop: "buildFooter" }],
-    ["r11-tool-hover-2160", 2160, { scenario: IDLE, view: 0, tab: "trails", crop: "buildFooter", hoverSel: TOOLS, hoverIdx: 1 }],
-    ["r12-dock-trails-1080", 1080, { scenario: ASH, view: 0, tab: "trails", crop: "buildFooter" }],
-    ["r13-dock-lifts-2160", 2160, { scenario: ASH, view: 0, tab: "lifts", crop: "buildFooter" }],
-    ["r14-dock-buildings-2160", 2160, { scenario: ASH, view: 0, tab: "buildings", crop: "buildFooter" }],
-    ["r15-hub-closed-2160", 2160, { scenario: IDLE, view: 0, tab: "trails", chevron: 1 }],
-    ["r16-whole-snow-1080", 1080, { scenario: ASH, view: 0, tab: "trails", whole: 1 }],
-    ["r17-whole-night-1080", 1080, { scenario: ASH, view: 0, tab: "trails", whole: 1, bg: "night" }],
-    ["r18-hub-fs125-1080", 1080, { scenario: ASH, view: 0, tab: "trails", fs: 1.25 }],
+    ["r08-problems-popover-2160", 2160, { scenario: ASH, view: 8, tab: "trails", problems: 1 }],
+    ["r09-locked-tiles-buildings-2160", 2160, { scenario: LOCKED, view: 8, tab: "buildings", crop: "buildFooter" }],
+    ["r10-tools-unavailable-2160", 2160, { scenario: LOCKED, view: 8, tab: "trails", crop: "buildFooter" }],
+    ["r11-tool-hover-2160", 2160, { scenario: IDLE, view: 8, tab: "trails", crop: "buildFooter", hoverSel: TOOLS, hoverIdx: 1 }],
+    ["r12-dock-trails-1080", 1080, { scenario: ASH, view: 8, tab: "trails", crop: "buildFooter" }],
+    ["r13-dock-lifts-2160", 2160, { scenario: ASH, view: 8, tab: "lifts", crop: "buildFooter" }],
+    ["r14-dock-buildings-2160", 2160, { scenario: ASH, view: 8, tab: "buildings", crop: "buildFooter" }],
+    ["r15-hub-closed-2160", 2160, { scenario: IDLE, view: 8, tab: "trails", chevron: 1 }],
+    ["r16-whole-snow-1080", 1080, { scenario: ASH, view: 8, tab: "trails", whole: 1 }],
+    ["r17-whole-night-1080", 1080, { scenario: ASH, view: 8, tab: "trails", whole: 1, bg: "night" }],
+    ["r18-hub-fs125-1080", 1080, { scenario: ASH, view: 8, tab: "trails", fs: 1.25 }],
   );
 }
 
@@ -867,7 +865,7 @@ for (const h of [1080, 2160, 720]) T355C.push(
   [`pk-rows-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow" }],
   [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", clickLast: "Edit" }],
   [`pk-mode-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), park mode", view: 1 }],
-  [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 0, fold: 0, hover: "Trails, lifts, school and parks" }],
+  [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 8, fold: 0, hover: "Trails, lifts, school and parks" }],
   [`pk-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1 }],
   [`pk-why-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park unserved", view: 1, clickRun: "Trail 2" }],
   [`pk-kept-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park off, kept", view: 1, clickRun: "Trail 2" }],
@@ -903,8 +901,8 @@ for (const h of [1080, 2160]) for (const fsv of [1, 1.5]) {
 }
 // r9/slot3-map item 5: the Today card with the day ledger on and off (ledger rows dash, Lifts and Last ride keep their values).
 S3MAP.push(
-  ["t-today-on-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-  ["t-today-ledger-off-1080", 1080, { scenario: `${ASH}, skiers missing data`, view: 0, tab: "trails", today: 1 }],
+  ["t-today-on-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+  ["t-today-ledger-off-1080", 1080, { scenario: `${ASH}, skiers missing data`, view: 8, tab: "trails", today: 1 }],
 );
 // 1.1 T345b (contract 80): the Guests view's Lodge seats fold: full (Ash Flat: a Chalet, an over-full A-frame, a roadless Hut), the roadless row's
 // tooltip, the summer state, the empty state (no lodge row: no fold), and the big resort (six rows and the 64 character name, at text scale 1.5).
@@ -924,10 +922,10 @@ const SEATS = [
   ["s10-lunch-off-roadless-1080", 1080, { scenario: `${ASH}, lodge seats lunch off`, view: 3, tab: "trails", allFolds: 1, hover: "Hut" }],
   ["s11-fold-full-2160", 2160, { scenario: ASH, view: 3, tab: "trails", allFolds: 1 }],
   ["s12-roadless-linked-2160", 2160, { scenario: ASH, view: 3, tab: "trails", allFolds: 1, hover: "Hut" }],
-  ["s13-today-lunches-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-  ["s14-today-lunches-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1, hover: "Lunches" }],
-  ["s15-today-lunches-2160", 2160, { scenario: ASH, view: 0, tab: "trails", today: 1, hover: "Lunches" }],
-  ["s16-today-lunches-long-name-fs15-1080", 1080, { scenario: `${ASH}, today lunches long name`, view: 0, tab: "trails", today: 1, fs: 1.5, hover: "Lunches" }],
+  ["s13-today-lunches-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+  ["s14-today-lunches-tip-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1, hover: "Lunches" }],
+  ["s15-today-lunches-2160", 2160, { scenario: ASH, view: 8, tab: "trails", today: 1, hover: "Lunches" }],
+  ["s16-today-lunches-long-name-fs15-1080", 1080, { scenario: `${ASH}, today lunches long name`, view: 8, tab: "trails", today: 1, fs: 1.5, hover: "Lunches" }],
 ];
 const HUBLIFE = [];
 {
@@ -939,21 +937,21 @@ const HUBLIFE = [];
     ["h03-guests-skiers-missing-1080", 1080, { scenario: S("skiers missing"), view: 4, tab: "trails", foldText: SK }],
     ["h04-guests-skiers-no-data-1080", 1080, { scenario: S("skiers missing data"), view: 4, tab: "trails", foldText: SK }],
     ["h05-skiers-missing-tip-1080", 1080, { scenario: S("skiers missing"), view: 4, tab: "trails", foldText: SK, hover: "Missing:" }],
-    ["h06-today-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-    ["h07-today-night-1080", 1080, { scenario: S("today night"), view: 0, tab: "trails", today: 1 }],
-    ["h08-today-many-events-1080", 1080, { scenario: S("today many events"), view: 0, tab: "trails", today: 1 }],
-    ["h09-today-summer-1080", 1080, { scenario: S("summer"), view: 0, tab: "trails", today: 1 }],
-    ["h10-today-720", 720, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-    ["h11-today-fs150-1080", 1080, { scenario: S("today many events"), view: 0, tab: "trails", today: 1, fs: 1.5 }],
-    ["h12-welcome-fold-1080", 1080, { scenario: ASH, view: 0, tab: "trails", foldText: "Welcome Sign" }],
-    ["h13-welcome-staff-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", foldText: "Welcome Sign", hover: "Staff" }],
-    ["h14-welcome-efficiency-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", foldText: "Welcome Sign", hoverSel: '.h-panel [class*="sr-infoSub_"]', hoverIdx: 5 }],
-    ["h15-diminishing-1080", 1080, { scenario: ASH, view: 0, tab: "trails", hover: "Diminishing" }],
+    ["h06-today-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+    ["h07-today-night-1080", 1080, { scenario: S("today night"), view: 8, tab: "trails", today: 1 }],
+    ["h08-today-many-events-1080", 1080, { scenario: S("today many events"), view: 8, tab: "trails", today: 1 }],
+    ["h09-today-summer-1080", 1080, { scenario: S("summer"), view: 8, tab: "trails", today: 1 }],
+    ["h10-today-720", 720, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+    ["h11-today-fs150-1080", 1080, { scenario: S("today many events"), view: 8, tab: "trails", today: 1, fs: 1.5 }],
+    ["h12-welcome-fold-1080", 1080, { scenario: ASH, view: 8, tab: "trails", foldText: "Welcome Sign" }],
+    ["h13-welcome-staff-tip-1080", 1080, { scenario: ASH, view: 8, tab: "trails", foldText: "Welcome Sign", hover: "Staff" }],
+    ["h14-welcome-efficiency-tip-1080", 1080, { scenario: ASH, view: 8, tab: "trails", foldText: "Welcome Sign", hoverSel: '.h-panel [class*="sr-infoSub_"]', hoverIdx: 5 }],
+    ["h15-diminishing-1080", 1080, { scenario: ASH, view: 8, tab: "trails", hover: "Diminishing" }],
     ["h16-riders-levels-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad" }],
     ["h17-guests-skiers-fs125-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK, fs: 1.25 }],
     ["h18-guests-skiers-720", 720, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],
-    ["h19-status-line-2160", 2160, { scenario: ASH, view: 0, tab: "trails", crop: "statusRow" }],
-    ["h20-today-2160", 2160, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+    ["h19-status-line-2160", 2160, { scenario: ASH, view: 8, tab: "trails", crop: "statusRow" }],
+    ["h20-today-2160", 2160, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
   );
 }
 
@@ -966,12 +964,12 @@ const T354C = [];
   const P = (tag) => `${PICK}, ${tag}`;
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"], [720, "720"]]) {
     T354C.push(
-      [`c01-mountain-patrol-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", page: 2, foldText: "Mountain" }],
-      [`c02-mountain-patrol-tip-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", page: 2, foldText: "Mountain", hover: "Patrol coverage" }],
-      [`c03-mountain-maxed-tip-${tag}`, h, { scenario: H("hazards maxed"), view: 0, tab: "trails", page: 2, foldText: "Mountain", hover: "Patrol coverage" }],
-      [`c04-today-hazards-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", today: 1 }],
-      [`c05-today-debris-${tag}`, h, { scenario: H("hazards debris"), view: 0, tab: "trails", today: 1 }],
-      [`c06-today-storm-${tag}`, h, { scenario: H("hazards storm"), view: 0, tab: "trails", today: 1 }],
+      [`c01-mountain-patrol-${tag}`, h, { scenario: H("hazards"), view: 8, tab: "trails", page: 2, foldText: "Mountain" }],
+      [`c02-mountain-patrol-tip-${tag}`, h, { scenario: H("hazards"), view: 8, tab: "trails", page: 2, foldText: "Mountain", hover: "Patrol coverage" }],
+      [`c03-mountain-maxed-tip-${tag}`, h, { scenario: H("hazards maxed"), view: 8, tab: "trails", page: 2, foldText: "Mountain", hover: "Patrol coverage" }],
+      [`c04-today-hazards-${tag}`, h, { scenario: H("hazards"), view: 8, tab: "trails", today: 1 }],
+      [`c05-today-debris-${tag}`, h, { scenario: H("hazards debris"), view: 8, tab: "trails", today: 1 }],
+      [`c06-today-storm-${tag}`, h, { scenario: H("hazards storm"), view: 8, tab: "trails", today: 1 }],
       [`c07-trails-hazard-${tag}`, h, { scenario: H("hazards"), view: 1 }],
       [`c08-trails-danger-tip-${tag}`, h, { scenario: H("hazards"), view: 1, hover: "Trail 2" }],
       [`c09-lift-no-trail-${tag}`, h, { scenario: P("lift closed no trail"), view: 2, clickLift: "Meadow Quad" }],
@@ -990,11 +988,11 @@ const R15HZ = [];
   const TILES = '.h-panel [class*="sr-tile_"]';
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"], [720, "720"]]) {
     R15HZ.push(
-      [`z01-tiles-closed-${tag}`, h, { scenario: H("hazards lifts closed"), view: 0, tab: "trails", crop: "tileRow" }],
-      [`z02-tile-lifts-tip-${tag}`, h, { scenario: H("hazards lifts closed"), view: 0, tab: "trails", crop: "tileRow", hoverSel: TILES, hoverIdx: 2 }],
-      [`z03-tile-trails-tip-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", crop: "tileRow", hoverSel: TILES, hoverIdx: 1 }],
+      [`z01-tiles-closed-${tag}`, h, { scenario: H("hazards lifts closed"), view: 8, tab: "trails", crop: "tileRow" }],
+      [`z02-tile-lifts-tip-${tag}`, h, { scenario: H("hazards lifts closed"), view: 8, tab: "trails", crop: "tileRow", hoverSel: TILES, hoverIdx: 2 }],
+      [`z03-tile-trails-tip-${tag}`, h, { scenario: H("hazards"), view: 8, tab: "trails", crop: "tileRow", hoverSel: TILES, hoverIdx: 1 }],
       [`z04-lifts-list-closed-${tag}`, h, { scenario: H("hazards lifts closed"), view: 2 }],
-      [`z05-today-lifts-closed-${tag}`, h, { scenario: H("hazards lifts closed"), view: 0, tab: "trails", today: 1 }],
+      [`z05-today-lifts-closed-${tag}`, h, { scenario: H("hazards lifts closed"), view: 8, tab: "trails", today: 1 }],
       [`z06-trail-shut-tip-${tag}`, h, { scenario: H("hazards"), view: 1, hover: "Trail 2" }],
     );
   }
@@ -1011,11 +1009,11 @@ const R23HUB = [];
       [`r23-01-cutoff-line-${tag}`, h, { scenario: H("cut off"), view: 4, fold: 1 }],
       [`r23-02-cutoff-tip-${tag}`, h, { scenario: H("cut off"), view: 4, fold: 1, hover: "Cut off" }],
       [`r23-03-cutoff-no-road-${tag}`, h, { scenario: H("cut off no road"), view: 4, fold: 1 }],
-      [`r23-04-today-road-debris-${tag}`, h, { scenario: H("cut off"), view: 0, tab: "trails", today: 1 }],
-      [`r23-05-road-debris-tip-${tag}`, h, { scenario: H("cut off"), view: 0, tab: "trails", today: 1, hover: "Debris on" }],
-      [`r23-06-injury-tip-${tag}`, h, { scenario: H("cut off"), view: 0, tab: "trails", today: 1, hover: "Avalanche on North Face" }],
-      [`r23-07-today-cleared-sweep-${tag}`, h, { scenario: H("road cleared"), view: 0, tab: "trails", today: 1 }],
-      [`r23-08-sweep-tip-${tag}`, h, { scenario: H("road cleared"), view: 0, tab: "trails", today: 1, hover: "Evening sweep" }],
+      [`r23-04-today-road-debris-${tag}`, h, { scenario: H("cut off"), view: 8, tab: "trails", today: 1 }],
+      [`r23-05-road-debris-tip-${tag}`, h, { scenario: H("cut off"), view: 8, tab: "trails", today: 1, hover: "Debris on" }],
+      [`r23-06-injury-tip-${tag}`, h, { scenario: H("cut off"), view: 8, tab: "trails", today: 1, hover: "Avalanche on North Face" }],
+      [`r23-07-today-cleared-sweep-${tag}`, h, { scenario: H("road cleared"), view: 8, tab: "trails", today: 1 }],
+      [`r23-08-sweep-tip-${tag}`, h, { scenario: H("road cleared"), view: 8, tab: "trails", today: 1, hover: "Evening sweep" }],
     );
   }
 }
@@ -1034,10 +1032,10 @@ const R25DOCK = [];
     ["trail-pending", "trail, pending"], ["trail-pending-short", "trail, pending, too short"], ["trail-pending-money", "trail, pending, no money"]];
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
     for (const [i, fam] of ["lifts", "trails", "lodges", "services", "safety"].entries()) {   // r28: the five families
-      R25DOCK.push([`r25-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 0, tab: fam }]);
+      R25DOCK.push([`r25-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 8, tab: fam }]);
     }
     DOCKS.forEach(([name, sc], i) => {
-      R25DOCK.push([`r25-${String(i + 10)}-dock-${name}-${tag}`, h, { scenario: `r25 dock: ${sc}`, view: 0 }]);
+      R25DOCK.push([`r25-${String(i + 10)}-dock-${name}-${tag}`, h, { scenario: `r25 dock: ${sc}`, view: 8 }]);
     });
   }
 }
@@ -1049,9 +1047,9 @@ const R25DOCK = [];
 // r27 tooltip sweep: before / after shots of the three views whose text shrank most (Attraction, Trails, Finances), each plain and with a
 // shortened tooltip. 1080 only (the dock's Slope colors tip sits off the harness viewport, so it has no shot). `--list=r27tips` picks this list.
 const R27TIPS = [
-  ["r27-01-attraction-1080", 1080, { scenario: ASH, view: 0 }],
-  ["r27-02-attraction-terrain-tip-1080", 1080, { scenario: ASH, view: 0, hover: "Trails, lifts and school", whole: true }],
-  ["r27-03-attraction-lifts-tile-tip-1080", 1080, { scenario: ASH, view: 0, hoverSel: '.h-panel [class*="sr-tile_"]', hoverIdx: 2, whole: true }],
+  ["r27-01-attraction-1080", 1080, { scenario: ASH, view: 8 }],
+  ["r27-02-attraction-terrain-tip-1080", 1080, { scenario: ASH, view: 8, hover: "Trails, lifts and school", whole: true }],
+  ["r27-03-attraction-lifts-tile-tip-1080", 1080, { scenario: ASH, view: 8, hoverSel: '.h-panel [class*="sr-tile_"]', hoverIdx: 2, whole: true }],
   ["r27-04-trails-planner-1080", 1080, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
   ["r27-05-trails-planner-build-tip-1080", 1080, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", hover: "Build", whole: true }],
   ["r27-06-finances-1080", 1080, { scenario: ASH, view: 5 }],
@@ -1061,23 +1059,23 @@ const R27TIPS = [
 const R28FAMILIES = [];
 for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-fs125", 1.25]]) {
   ["lifts", "trails", "lodges", "services", "safety"].forEach((fam, i) =>
-    R28FAMILIES.push([`r28-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 0, tab: fam, fs }]));
+    R28FAMILIES.push([`r28-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 8, tab: fam, fs }]));
   R28FAMILIES.push(
-    [`r28-10-lifts-type-line-base-${tag}`, h, { scenario: "r25 dock: lift tool, base station", view: 0, fs }],
-    [`r28-11-lifts-type-line-locked-${tag}`, h, { scenario: "r25 dock: lift tool, towers", view: 0, fs }],
-    [`r28-12-lifts-type-top-station-${tag}`, h, { scenario: "r28 dock: gondola top station", view: 0, fs }],
-    [`r28-13-lifts-type-key-no-type-${tag}`, h, { scenario: "r28 dock: lift tool by its key, no type yet", view: 0, fs }],
-    [`r28-14-lifts-type-key-line-drawn-${tag}`, h, { scenario: "r28 dock: lift tool by its key, line drawn", view: 0, fs }],
-    [`r28-20-safety-shed-${tag}`, h, { scenario: "r25 dock: snow shed 24 m", view: 0, fs }],
-    [`r28-30-lodges-merge-armed-${tag}`, h, { scenario: "Ash Flat, merge overlay armed", view: 0, fs }],
-    [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 0, fs }],
-    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "lodges", hover: "Merge", fs }],
-    [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 0, fs }],
-    [`r28-41-trails-pending-${tag}`, h, { scenario: "r25 dock: trail, pending", view: 0, fs }],   // Create / Cancel at 1.25 too
-    [`r28-42-trails-pending-create-tip-${tag}`, h, { scenario: "r25 dock: trail, pending, no money", view: 0, hover: "Create", fs }],
-    [`r28-50-area-list-new-${tag}`, h, { scenario: ASH, view: 0, areas: 1, fs }],
-    [`r28-51-area-list-new-tip-${tag}`, h, { scenario: ASH, view: 0, areas: 1, hover: "New ski area", fs }],
-    [`r28-52-area-list-sign-locked-${tag}`, h, { scenario: "r28: sign locked", view: 0, areas: 1, fs }],
+    [`r28-10-lifts-type-line-base-${tag}`, h, { scenario: "r25 dock: lift tool, base station", view: 8, fs }],
+    [`r28-11-lifts-type-line-locked-${tag}`, h, { scenario: "r25 dock: lift tool, towers", view: 8, fs }],
+    [`r28-12-lifts-type-top-station-${tag}`, h, { scenario: "r28 dock: gondola top station", view: 8, fs }],
+    [`r28-13-lifts-type-key-no-type-${tag}`, h, { scenario: "r28 dock: lift tool by its key, no type yet", view: 8, fs }],
+    [`r28-14-lifts-type-key-line-drawn-${tag}`, h, { scenario: "r28 dock: lift tool by its key, line drawn", view: 8, fs }],
+    [`r28-20-safety-shed-${tag}`, h, { scenario: "r25 dock: snow shed 24 m", view: 8, fs }],
+    [`r28-30-lodges-merge-armed-${tag}`, h, { scenario: "Ash Flat, merge overlay armed", view: 8, fs }],
+    [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 8, fs }],
+    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "lodges", hover: "Merge", fs }],
+    [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 8, fs }],
+    [`r28-41-trails-pending-${tag}`, h, { scenario: "r25 dock: trail, pending", view: 8, fs }],   // Create / Cancel at 1.25 too
+    [`r28-42-trails-pending-create-tip-${tag}`, h, { scenario: "r25 dock: trail, pending, no money", view: 8, hover: "Create", fs }],
+    [`r28-50-area-list-new-${tag}`, h, { scenario: ASH, view: 8, areas: 1, fs }],
+    [`r28-51-area-list-new-tip-${tag}`, h, { scenario: ASH, view: 8, areas: 1, hover: "New ski area", fs }],
+    [`r28-52-area-list-sign-locked-${tag}`, h, { scenario: "r28: sign locked", view: 8, areas: 1, fs }],
   );
 }
 
@@ -1085,10 +1083,10 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
 const R26HUBTEXT = [];
 for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
   R26HUBTEXT.push(
-    [`r26-01-fence-dock-free-${tag}`, h, { scenario: "r25 dock: fence", view: 0 }],
-    [`r26-02-fence-dock-priced-${tag}`, h, { scenario: "r26 dock: fence, priced", view: 0 }],
-    [`r26-03-fence-tip-free-${tag}`, h, { scenario: "r25 dock: fence", view: 0, hover: "Fence" }],
-    [`r26-04-fence-tip-priced-${tag}`, h, { scenario: "r26 dock: fence, priced", view: 0, hover: "Fence" }],
+    [`r26-01-fence-dock-free-${tag}`, h, { scenario: "r25 dock: fence", view: 8 }],
+    [`r26-02-fence-dock-priced-${tag}`, h, { scenario: "r26 dock: fence, priced", view: 8 }],
+    [`r26-03-fence-tip-free-${tag}`, h, { scenario: "r25 dock: fence", view: 8, hover: "Fence" }],
+    [`r26-04-fence-tip-priced-${tag}`, h, { scenario: "r26 dock: fence, priced", view: 8, hover: "Fence" }],
   );
 }
 
@@ -1142,7 +1140,7 @@ R30.push(
   ["r30-13-not-linked-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), Not linked picked", view: 3, allFolds: 1 }],
   ["r30-16-no-building-1080", 1080, { scenario: `${ASH}, buildings none`, view: 3 }],
   ["r30-14-guests-totals-1080", 1080, { scenario: ASH, view: 4, allFolds: 1 }],
-  ["r30-15-attraction-1080", 1080, { scenario: ASH, view: 0, allFolds: 1 }],
+  ["r30-15-attraction-1080", 1080, { scenario: ASH, view: 8, allFolds: 1 }],
 );
 
 // r33 testfixes: the area list in the Not linked view with one free lodge (1 lodge, not 2), its Buildings view, a trail's Snowmaking
@@ -1151,13 +1149,13 @@ R30.push(
 const R33 = [];
 for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "1080-fs125", 1.25], [2160, "2160", 1]]) {
   R33.push(
-    [`r33-01-area-list-not-linked-free-lodge-${tag}`, h, { scenario: ASH + ", Not linked with a free lodge", view: 0, areas: 1, fs }],
+    [`r33-01-area-list-not-linked-free-lodge-${tag}`, h, { scenario: ASH + ", Not linked with a free lodge", view: 8, areas: 1, fs }],
     [`r33-02-buildings-not-linked-free-lodge-${tag}`, h, { scenario: ASH + ", Not linked with a free lodge", view: 3, fs }],
-    [`r33-05-status-lodge-imperial-${tag}`, h, { scenario: ASH + ", Resort 2 picked, imperial", view: 0, fs }],
+    [`r33-05-status-lodge-imperial-${tag}`, h, { scenario: ASH + ", Resort 2 picked, imperial", view: 8, fs }],
   );
 }
 R33.push(
-  ["r33-03-snowmaking-tip-1080", 1080, { scenario: "r25 dock: trail", view: 0, hoverSel: '[class*="sr-checkBox_"]', hoverIdx: 1 }],
+  ["r33-03-snowmaking-tip-1080", 1080, { scenario: "r25 dock: trail", view: 8, hoverSel: '[class*="sr-checkBox_"]', hoverIdx: 1 }],
   ["r33-04-buildings-not-counted-tip-1080", 1080, { scenario: ASH, view: 3, hover: "City Park" }],
   ["r33-04b-buildings-not-counted-tip-imperial-1080", 1080, { scenario: ASH + ", imperial", view: 3, hover: "City Park" }],
 );
@@ -1167,9 +1165,9 @@ R33.push(
 // r36 polish: the header's Not linked entry in its short form (text scale 1 and 1.25), its tooltip with the long entry, and the planner's
 // TooLarge line with the scan cap in the player's unit. `--list=r36` picks this list.
 const R36 = [
-  ["r36-01-header-not-linked-1080", 1080, { scenario: ASH + ", Not linked shown", view: 0 }],
-  ["r36-02-header-not-linked-1080-fs125", 1080, { scenario: ASH + ", Not linked shown", view: 0, fs: 1.25 }],
-  ["r36-03-header-not-linked-tip-1080", 1080, { scenario: ASH + ", Not linked shown", view: 0, hoverSel: '.h-panel [class*="sr-areaNameText_"]' }],
+  ["r36-01-header-not-linked-1080", 1080, { scenario: ASH + ", Not linked shown", view: 8 }],
+  ["r36-02-header-not-linked-1080-fs125", 1080, { scenario: ASH + ", Not linked shown", view: 8, fs: 1.25 }],
+  ["r36-03-header-not-linked-tip-1080", 1080, { scenario: ASH + ", Not linked shown", view: 8, hoverSel: '.h-panel [class*="sr-areaNameText_"]' }],
   ["r36-04-planner-too-large-imperial-1080", 1080, { scenario: ASH + ", planner region too large, imperial", view: 1, tab: "runs" }],
 ];
 // r37 shootfixes: the planner's plan rows and sheet rows in imperial with the field's rises (214.3 m, 194.2 m): 703 ft and 637 ft, as the
@@ -1180,11 +1178,11 @@ const R37 = [
 ];
 const R34_IMP = ASH + ", imperial";
 const R34 = [
-  ["r34-01-tile-patrol-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, tab: "safety", hover: "Patrol hut" }],
-  ["r34-02-tile-lodge-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, tab: "buildings", hover: "Chalet" }],
+  ["r34-01-tile-patrol-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 8, tab: "safety", hover: "Patrol hut" }],
+  ["r34-02-tile-lodge-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 8, tab: "buildings", hover: "Chalet" }],
   ["r34-03-guests-car-spaces-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 4, allFolds: 1, hover: "Car spaces" }],
-  ["r34-04-problem-trails-no-lift-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, problems: 1, hover: "Trails without a lift" }],
-  ["r34-04b-problem-no-parking-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, problems: 1, hover: "No parking" }],
+  ["r34-04-problem-trails-no-lift-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 8, problems: 1, hover: "Trails without a lift" }],
+  ["r34-04b-problem-no-parking-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 8, problems: 1, hover: "No parking" }],
   ["r34-05-spacing-tip-1080", 1080, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 1, clickRun: "Trail 4", hover: "90 m" }],
 ];
 
@@ -1194,25 +1192,25 @@ const R34 = [
 const R31 = [];
 for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "1080-fs125", 1.25], [2160, "2160", 1]]) {
   R31.push(
-    [`r31-01-header-history-${tag}`, h, { scenario: ASH, view: 0, fs }],
+    [`r31-01-header-history-${tag}`, h, { scenario: ASH, view: 8, fs }],
     [`r31-02-header-history-lit-${tag}`, h, { scenario: ASH, view: 6, fs }],
     [`r31-03-tiles-six-${tag}`, h, { scenario: ASH, view: 5, fs }],
     [`r31-04-buildings-${tag}`, h, { scenario: ASH, view: 3, fs }],
-    [`r31-05-lifts-type-key-line-drawn-${tag}`, h, { scenario: "r28 dock: lift tool by its key, line drawn", view: 0, fs }],
-    [`r31-06-lifts-type-key-no-type-${tag}`, h, { scenario: "r28 dock: lift tool by its key, no type yet", view: 0, fs }],
-    [`r31-07-status-resort2-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), Resort 2 picked (no building)", view: 0, fs }],
-    [`r31-08-status-not-linked-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), Not linked picked", view: 0, fs }],
+    [`r31-05-lifts-type-key-line-drawn-${tag}`, h, { scenario: "r28 dock: lift tool by its key, line drawn", view: 8, fs }],
+    [`r31-06-lifts-type-key-no-type-${tag}`, h, { scenario: "r28 dock: lift tool by its key, no type yet", view: 8, fs }],
+    [`r31-07-status-resort2-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), Resort 2 picked (no building)", view: 8, fs }],
+    [`r31-08-status-not-linked-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), Not linked picked", view: 8, fs }],
     [`r31-09-history-revenue-gap-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), Resort 2 picked (no building)", view: 6, page: 3, fs }],
   );
 }
-R31.push(["r31-10-header-history-tip-1080", 1080, { scenario: ASH, view: 0, hoverSel: '.h-panel [class*="sr-headerButton_"]', hoverIdx: 5 }]);
+R31.push(["r31-10-header-history-tip-1080", 1080, { scenario: ASH, view: 8, hoverSel: '.h-panel [class*="sr-headerButton_"]', hoverIdx: 5 }]);
 
 // r32 mapbutton: the header's map button normal and lit (trail map open), at the three sizes. `--list=r32` picks this list.
 const R32 = [];
 for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "1080-fs125", 1.25], [2160, "2160", 1]]) {
   R32.push(
-    [`r32-01-header-map-closed-${tag}`, h, { scenario: ASH, view: 0, fs }],
-    [`r32-02-header-map-lit-${tag}`, h, { scenario: ASH + ", trail map open", view: 0, fs }],
+    [`r32-01-header-map-closed-${tag}`, h, { scenario: ASH, view: 8, fs }],
+    [`r32-02-header-map-lit-${tag}`, h, { scenario: ASH + ", trail map open", view: 8, fs }],
   );
 }
 
@@ -1228,15 +1226,15 @@ const HUBFIX = [];
     ["f02-income-p2-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.5, page: 2 }],
     ["f03-income-p3-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.5, page: 3 }],
     ["f04-income-p2-fs125-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.25, page: 2 }],
-    ["f05-tile-six-fs15-1080", 1080, { scenario: M("money six digits"), view: 0, tab: "trails", fs: 1.5, crop: "tileRow" }],
-    ["f06-tile-seven-fs15-1080", 1080, { scenario: M("money seven digits"), view: 0, tab: "trails", fs: 1.5, crop: "tileRow" }],
-    ["f07-tile-seven-fs1-1080", 1080, { scenario: M("money seven digits"), view: 0, tab: "trails", crop: "tileRow" }],
-    ["f08-tile-nine-fs125-1080", 1080, { scenario: M("money nine digits"), view: 0, tab: "trails", fs: 1.25, crop: "tileRow" }],
-    ["f09-tile-six-fs1-1080", 1080, { scenario: M("money six digits"), view: 0, tab: "trails", crop: "tileRow" }],
-    ["f10-tile-seven-tip-fs15-1080", 1080, { scenario: M("money seven digits"), view: 0, tab: "trails", fs: 1.5, crop: "tileRow", hoverSel: TILES, hoverIdx: 4 }],
+    ["f05-tile-six-fs15-1080", 1080, { scenario: M("money six digits"), view: 8, tab: "trails", fs: 1.5, crop: "tileRow" }],
+    ["f06-tile-seven-fs15-1080", 1080, { scenario: M("money seven digits"), view: 8, tab: "trails", fs: 1.5, crop: "tileRow" }],
+    ["f07-tile-seven-fs1-1080", 1080, { scenario: M("money seven digits"), view: 8, tab: "trails", crop: "tileRow" }],
+    ["f08-tile-nine-fs125-1080", 1080, { scenario: M("money nine digits"), view: 8, tab: "trails", fs: 1.25, crop: "tileRow" }],
+    ["f09-tile-six-fs1-1080", 1080, { scenario: M("money six digits"), view: 8, tab: "trails", crop: "tileRow" }],
+    ["f10-tile-seven-tip-fs15-1080", 1080, { scenario: M("money seven digits"), view: 8, tab: "trails", fs: 1.5, crop: "tileRow", hoverSel: TILES, hoverIdx: 4 }],
     ["f11-trails-list-1080", 1080, { scenario: ASH, view: 1, tab: "trails" }],
-    ["f12-mountain-vertical-1080", 1080, { scenario: ASH, view: 0, tab: "trails" }],
-    ["f13-today-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+    ["f12-mountain-vertical-1080", 1080, { scenario: ASH, view: 8, tab: "trails" }],
+    ["f13-today-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
   );
 }
 
@@ -1266,7 +1264,7 @@ for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
 // [--probe]` (the probe prints the faults).
 const LARGEST = [], LARGEST_SIZES = [[1080, 1.5], [720, 1.5], [2160, 1.5], [1080, 1.3], [1080, 1]];
 for (const [h, fs] of LARGEST_SIZES) {
-  const at = (o) => Object.assign({ scenario: ASH, view: 0, fs }, o), ft = `${h}-${Math.round(fs * 100)}`;
+  const at = (o) => Object.assign({ scenario: ASH, view: 8, fs }, o), ft = `${h}-${Math.round(fs * 100)}`;
   LARGEST.push([`01-attraction-${ft}`, h, at({ allFolds: 1 })], [`02-trails-${ft}`, h, at({ view: 1 })], [`03-lifts-${ft}`, h, at({ view: 2 })],
     [`04-buildings-${ft}`, h, at({ view: 3, allFolds: 1 })], [`05-guests-${ft}`, h, at({ view: 4, allFolds: 1 })], [`06-finances-${ft}`, h, at({ view: 5 })],
     [`07-history-${ft}`, h, at({ view: 6 })], [`08-history-2-${ft}`, h, at({ view: 6, page: 2 })], [`09-history-3-${ft}`, h, at({ view: 6, page: 3 })],
@@ -1294,6 +1292,7 @@ const R362 = [];
 for (const [fs, h] of [[1, 1440], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
   R362.push([`r362-1-finances-closed-${tag}`, h, { scenario: ASH, view: 5, fold: 0, fs }], [`r362-2-finances-${tag}`, h, { scenario: ASH, view: 5, fs }],
+    [`r362-5-pass-locked-${tag}`, h, { scenario: `${ASH}, passes sold out`, view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }],
     [`r362-3-finances-pass-${tag}`, h, { scenario: ASH, view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }], [`r362-4-guests-${tag}`, h, { scenario: ASH, view: 4, fs }]);
 }
 
@@ -1312,6 +1311,35 @@ for (const fs of [1, 1.5]) {
     [`r334-02-pass-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1, fs }],
   );
 }
+// The Overview as a new player meets it: a winter day, faults, a spring without an open trail, the summer, a new area, a half built one, two
+// areas, the largest text, 4K; then its rows open, the hidden hints and the way to the attraction's page. `--list=r369`.
+const R369 = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (o) => Object.assign({ view: 0, fs }, o);
+  R369.push([`r369-01-winter-${tag}`, h, at({ scenario: "Overview, winter day" })], [`r369-02-fault-${tag}`, h, at({ scenario: ASH })],
+    [`r369-03-spring-${tag}`, h, at({ scenario: "Overview, spring without an open trail" })], [`r369-04-summer-${tag}`, h, at({ scenario: "Overview, summer" })],
+    [`r369-05-empty-${tag}`, h, at({ scenario: "Overview, new ski area" })], [`r369-06-half-${tag}`, h, at({ scenario: "Overview, half built" })],
+    [`r369-07-two-areas-${tag}`, h, at({ scenario: "Overview, two areas" })], [`r369-08-open-${tag}`, h, at({ scenario: "Overview, winter day", allFolds: 1 })],
+    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 hidden" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
+    [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
+    [`r369-13-page2-${tag}`, h, at({ scenario: "Overview, winter day", page: 2 })]);
+  R369.push([`r369-20-card-trail-${tag}`, h, { scenario: "Card, trail drawn", fs }], [`r369-21-card-refused-${tag}`, h, { scenario: "Card, trail refused", fs }],
+    [`r369-30-areas-${tag}`, h, at({ scenario: "Overview, two areas", areas: 1 })], [`r369-31-areas-three-${tag}`, h, at({ scenario: "Overview, three areas and a loose lift", areas: 1 })],
+    [`r369-32-season-${tag}`, h, at({ scenario: "Overview, winter day", view: 7 })], [`r369-33-areas-one-${tag}`, h, at({ scenario: "Overview, winter day", areas: 1 })],
+    [`r369-22-card-lift-${tag}`, h, { scenario: "Card, lift line too steep", fs }], [`r369-23-card-planner-${tag}`, h, { scenario: "Card, planner", fs }]);
+}
+
+// What moves and answers: the numbers after a while away. `--list=joy`.
+const JOY = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
+  JOY.push([`joy-01-back-${tag}`, h, { scenario: "Overview, winter day", view: 0, back: 1, fs }], [`joy-02-back-summer-${tag}`, h, { scenario: "Overview, summer", view: 0, back: 1, fs }],
+    [`joy-10-lifts-${tag}`, h, { scenario: ASH, view: 2, fs }], [`joy-11-trails-${tag}`, h, { scenario: ASH, view: 1, fs }], [`joy-12-lift-picked-${tag}`, h, { scenario: ASH, view: 2, clickLift: "Lift 2", fs }],
+    [`joy-13-trails-eu-${tag}`, h, { scenario: `${ASH}, European grading, imperial, °F, percent slopes`, view: 1, fs }],
+    ...[["trail not started", "empty"], ["trail drawn", "drawn"], ["trail refused", "refused"], ["trail green and long", "green"], ["trail for experts", "expert"], ["trail in European grading", "eu"], ["cat track", "cat"]]
+      .map(([s, n]) => [`joy-20-card-${n}-${tag}`, h, { scenario: `Card, ${s}`, fs }]));
+}
+
 const R277 = [];
 // The grooming shed and the pump house: their folds, the snowmaking order, the guests lost to missed grooming, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
@@ -1332,7 +1360,7 @@ for (const fs of [1, 1.5]) {
     [`r277-10-trail-part${ft}`, 1080, { scenario: O, view: 1, hover: "1 Ash Flat Meadow", fs }],
     [`r277-11-trail-no-buildings${ft}`, 1080, { scenario: `${ASH}, no shed, no pump house`, view: 1, hover: "Trail 2", fs }],
     [`r277-12-lifts-capacity${ft}`, 1080, { scenario: ASH, view: 2, hover: "Capacity, running lifts", fs }],
-    [`r277-13-overview-capacity${ft}`, 1080, { scenario: ASH, view: 0, foldText: "Mountain", page: fs > 1 ? 3 : 2, hover: "Capacity, running lifts", fs }],
+    [`r277-13-overview-capacity${ft}`, 1080, { scenario: ASH, view: 8, foldText: "Mountain", page: fs > 1 ? 3 : 2, hover: "Capacity, running lifts", fs }],
     [`r277-14-imperial${ft}`, 1080, { scenario: `${O}, European grading, imperial, °F`, view: 3, foldText: "Pump house", fs }],
   );
 }
@@ -1347,14 +1375,14 @@ const R65 = [
 // r103 B5b: the problem tooltips with the new gain lines (LiftNoPower on the band, SummitLodgeNotLiftServed in the popover).
 const R103_CLOSED = "Field 2026-11-02: closed, no lift";
 const R103 = [
-  ["r103-01-tip-no-power-gain-1080", 1080, { scenario: ASH, view: 0, hover: "Lift 2: no power" }],
-  ["r103-02-tip-no-power-gain-fs125-1080", 1080, { scenario: ASH, view: 0, hover: "Lift 2: no power", fs: 1.25 }],
-  ["r103-03-tip-summit-gain-1080", 1080, { scenario: R103_CLOSED, view: 0, problems: 1, hover: "Summit lodges unreached" }],
-  ["r103-04-tip-summit-gain-fs125-1080", 1080, { scenario: R103_CLOSED, view: 0, problems: 1, hover: "Summit lodges unreached", fs: 1.25 }],
-  ["r103-05-tip-no-power-gain-2160", 2160, { scenario: ASH, view: 0, hover: "Lift 2: no power" }],
+  ["r103-01-tip-no-power-gain-1080", 1080, { scenario: ASH, view: 8, hover: "Lift 2: no power" }],
+  ["r103-02-tip-no-power-gain-fs125-1080", 1080, { scenario: ASH, view: 8, hover: "Lift 2: no power", fs: 1.25 }],
+  ["r103-03-tip-summit-gain-1080", 1080, { scenario: R103_CLOSED, view: 8, problems: 1, hover: "Summit lodges unreached" }],
+  ["r103-04-tip-summit-gain-fs125-1080", 1080, { scenario: R103_CLOSED, view: 8, problems: 1, hover: "Summit lodges unreached", fs: 1.25 }],
+  ["r103-05-tip-no-power-gain-2160", 2160, { scenario: ASH, view: 8, hover: "Lift 2: no power" }],
   // r103 review: two or more no-power lifts fold; the folded row carries the area's "all powered" number
-  ["r103-06-tip-folded-no-power-gain-1080", 1080, { scenario: BIG, view: 0, problems: 1, hover: "No power: Lift 8, 9" }],
-  ["r103-07-tip-folded-no-power-gain-fs125-1080", 1080, { scenario: BIG, view: 0, problems: 1, hover: "No power: Lift 8, 9", fs: 1.25 }],
+  ["r103-06-tip-folded-no-power-gain-1080", 1080, { scenario: BIG, view: 8, problems: 1, hover: "No power: Lift 8, 9" }],
+  ["r103-07-tip-folded-no-power-gain-fs125-1080", 1080, { scenario: BIG, view: 8, problems: 1, hover: "No power: Lift 8, 9", fs: 1.25 }],
 ];
 const R47 = [
   ["r47-01-lift-picked-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad"] }],
@@ -1370,7 +1398,7 @@ const R111 = [];
 for (const [h, fs0, tag] of [[1080, 1, "1080"], [1080, 1.25, "fs125-1080"], [2160, 1, "2160"]]) {
   R111.push([`r111-01-trail-rows-${tag}`, h, { scenario: R111_LONG, view: 1, fs: fs0 }]);
   R111.push([`r111-02-trail-picked-stats-${tag}`, h, { scenario: PICK, view: 1, clickRun: "Trail 2", fs: fs0 }]);
-  R111.push([`r111-03-tram-station-dock-${tag}`, h, { scenario: "r25 dock: tram base station", view: 0, fs: fs0 }]);
+  R111.push([`r111-03-tram-station-dock-${tag}`, h, { scenario: "r25 dock: tram base station", view: 8, fs: fs0 }]);
   R111.push([`r111-04-history-today-${tag}`, h, { scenario: ASH, view: 6, fs: fs0 }]);
 }
 R111.push(["r111-05-row-tip-1080", 1080, { scenario: PICK, view: 1, hover: "Trail 2" }]);
@@ -1378,19 +1406,19 @@ R111.push(["r111-06-toggle-tip-1080", 1080, { scenario: PICK, view: 1, hoverSel:
 R111.push(["r111-07-cat-track-toggle-tip-1080", 1080, { scenario: PICK, view: 1, hoverSel: '[class*="sr-rowToggle_"]', hoverIdx: 12 }]);
 R111.push(["r111-08-trail-picked-cat-track-1080", 1080, { scenario: PICK, view: 1, clickRun: "Cat Track" }]);
 R111.push(["r111-09-history-page2-1080", 1080, { scenario: ASH, view: 6, page: 2 }]);
-R111.push(["r111-10-lodge-dock-1080", 1080, { scenario: "r25 dock: vanilla lodge", view: 0 }]);
+R111.push(["r111-10-lodge-dock-1080", 1080, { scenario: "r25 dock: vanilla lodge", view: 8 }]);
 
 // r114 (contract 100): the Safety family with the Signs tile, its tooltip, the Signs dock (North American, European, the rope line), Safety
 // without the tile (no kind offered). 1080, 2160 and 1080 at text scale 1.25. `--list=r114` picks this list.
 const R114 = [];
 for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-fs125", 1.25]]) {
   R114.push(
-    [`r114-01-safety-signs-tile-${tag}`, h, { scenario: ASH, view: 0, tab: "safety", fs }],
-    [`r114-02-signs-tile-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "safety", hover: "Signs", fs }],
-    [`r114-03-dock-north-american-${tag}`, h, { scenario: "r114 dock: signs, North American", view: 0, fs }],
-    [`r114-04-dock-european-${tag}`, h, { scenario: "r114 dock: signs, European", view: 0, fs }],
-    [`r114-05-dock-rope-${tag}`, h, { scenario: "r25 dock: rope line", view: 0, fs }],
-    [`r114-06-safety-no-signs-${tag}`, h, { scenario: "r114: signs not offered", view: 0, tab: "safety", fs }],
+    [`r114-01-safety-signs-tile-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", fs }],
+    [`r114-02-signs-tile-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", hover: "Signs", fs }],
+    [`r114-03-dock-north-american-${tag}`, h, { scenario: "r114 dock: signs, North American", view: 8, fs }],
+    [`r114-04-dock-european-${tag}`, h, { scenario: "r114 dock: signs, European", view: 8, fs }],
+    [`r114-05-dock-rope-${tag}`, h, { scenario: "r25 dock: rope line", view: 8, fs }],
+    [`r114-06-safety-no-signs-${tag}`, h, { scenario: "r114: signs not offered", view: 8, tab: "safety", fs }],
   );
 }
 
@@ -1404,18 +1432,18 @@ const R122 = [];
   const DAWN = NOTOOL + ", r122 night before the first chair";
   const NORIDE = NOTOOL + ", r122 no riders problem";
   R122.push(
-    ["r122-01-night-status-1080", 1080, { scenario: NIGHT, view: 0 }],
-    ["r122-02-night-today-1080", 1080, { scenario: NIGHT, view: 0, today: 1 }],
+    ["r122-01-night-status-1080", 1080, { scenario: NIGHT, view: 8 }],
+    ["r122-02-night-today-1080", 1080, { scenario: NIGHT, view: 8, today: 1 }],
     ["r122-03-night-lifts-1080", 1080, { scenario: NIGHT, view: 2 }],
     ["r122-04-dawn-lifts-1080", 1080, { scenario: DAWN, view: 2 }],
-    ["r122-05-dawn-today-1080", 1080, { scenario: DAWN, view: 0, today: 1 }],
-    ["r122-06-no-riders-band-1080", 1080, { scenario: NORIDE, view: 0 }],
+    ["r122-05-dawn-today-1080", 1080, { scenario: DAWN, view: 8, today: 1 }],
+    ["r122-06-no-riders-band-1080", 1080, { scenario: NORIDE, view: 8 }],
     ["r122-07-no-riders-lifts-1080", 1080, { scenario: NORIDE, view: 2 }],
     ["r122-08-low-span-tip-1080", 1080, { scenario: NORIDE, view: 2, hover: "Meadow Quad" }],
-    ["r122-09-day-today-1080", 1080, { scenario: ASH, view: 0, today: 1 }],
+    ["r122-09-day-today-1080", 1080, { scenario: ASH, view: 8, today: 1 }],
     ["r122-10-day-lifts-1080", 1080, { scenario: ASH, view: 2 }],
     ["r122-11-trail-map-1080", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
-    ["r122-12-night-today-fs125-1080", 1080, { scenario: NIGHT, view: 0, today: 1, fs: 1.25 }],
+    ["r122-12-night-today-fs125-1080", 1080, { scenario: NIGHT, view: 8, today: 1, fs: 1.25 }],
   );
 }
 
@@ -1427,18 +1455,18 @@ const R126 = [];
   const SUMMER = "Ash Flat (runs, lifts, problems), summer";
   for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "fs125-1080", 1.25], [2160, "2160", 1]]) {
     R126.push(
-      [`r126-01-attraction-fold-${tag}`, h, { scenario: PICK, view: 0, fs }],
+      [`r126-01-attraction-fold-${tag}`, h, { scenario: PICK, view: 8, fs }],
       [`r126-02-trails-${tag}`, h, { scenario: ASH, view: 1, fs }],
       [`r126-03-footer-tiles-${tag}`, h, { scenario: PICK, view: 2, tab: "lodges", fs }],
       [`r126-04-footer-dock-${tag}`, h, { scenario: "r25 dock: trail", view: 2, fs }],
-      [`r126-05-summer-today-${tag}`, h, { scenario: SUMMER, view: 0, today: 1, fs }],
+      [`r126-05-summer-today-${tag}`, h, { scenario: SUMMER, view: 8, today: 1, fs }],
     );
   }
   R126.push(
-    ["r126-06-summer-status-1080", 1080, { scenario: "Ash Flat, closed for the summer", view: 0 }],
-    ["r126-07-efficiency-tip-1080", 1080, { scenario: PICK, view: 0, hover: "Efficiency" }],
-    ["r126-08-diminishing-tip-1080", 1080, { scenario: PICK, view: 0, hover: "After diminishing returns" }],
-    ["r126-09-status-tip-1080", 1080, { scenario: ASH, view: 0, hover: "Open" }],
+    ["r126-06-summer-status-1080", 1080, { scenario: "Ash Flat, closed for the summer", view: 8 }],
+    ["r126-07-efficiency-tip-1080", 1080, { scenario: PICK, view: 8, hover: "Efficiency" }],
+    ["r126-08-diminishing-tip-1080", 1080, { scenario: PICK, view: 8, hover: "After diminishing returns" }],
+    ["r126-09-status-tip-1080", 1080, { scenario: ASH, view: 8, hover: "Open" }],
     ["r126-10-trails-eu-imperial-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), European grading, imperial, °F, percent slopes", view: 1 }],
   );
 }
@@ -1452,23 +1480,23 @@ const R133 = [];
   const NORIDE = NOTOOL + ", r122 no riders problem";
   const SUMMER = "Ash Flat, closed for the summer";
   R133.push(
-    ["r133-01-day-status-1080", 1080, { scenario: ASH, view: 0 }],
-    ["r133-02-day-today-1080", 1080, { scenario: ASH, view: 0, today: 1 }],
-    ["r133-03-night-status-1080", 1080, { scenario: NIGHT, view: 0 }],
-    ["r133-04-night-today-1080", 1080, { scenario: NIGHT, view: 0, today: 1 }],
+    ["r133-01-day-status-1080", 1080, { scenario: ASH, view: 8 }],
+    ["r133-02-day-today-1080", 1080, { scenario: ASH, view: 8, today: 1 }],
+    ["r133-03-night-status-1080", 1080, { scenario: NIGHT, view: 8 }],
+    ["r133-04-night-today-1080", 1080, { scenario: NIGHT, view: 8, today: 1 }],
     ["r133-05-night-lifts-1080", 1080, { scenario: NIGHT, view: 2 }],
-    ["r133-06-thawing-today-1080", 1080, { scenario: "Ash Flat, thawing", view: 0, today: 1 }],
-    ["r133-07-summer-status-1080", 1080, { scenario: SUMMER, view: 0 }],
+    ["r133-06-thawing-today-1080", 1080, { scenario: "Ash Flat, thawing", view: 8, today: 1 }],
+    ["r133-07-summer-status-1080", 1080, { scenario: SUMMER, view: 8 }],
     ["r133-08-summer-lifts-1080", 1080, { scenario: SUMMER, view: 2 }],
     ["r133-09-day-lifts-1080", 1080, { scenario: ASH, view: 2 }],
     ["r133-10-no-riders-lifts-1080", 1080, { scenario: NORIDE, view: 2 }],
     ["r133-11-trails-1080", 1080, { scenario: ASH, view: 1 }],
     ["r133-12-trails-imperial-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), European grading, imperial, °F, percent slopes", view: 1 }],
-    ["r133-13-status-tip-1080", 1080, { scenario: ASH, view: 0, hover: "Open" }],
-    ["r133-14-day-today-fs125-1080", 1080, { scenario: ASH, view: 0, today: 1, fs: 1.25 }],
+    ["r133-13-status-tip-1080", 1080, { scenario: ASH, view: 8, hover: "Open" }],
+    ["r133-14-day-today-fs125-1080", 1080, { scenario: ASH, view: 8, today: 1, fs: 1.25 }],
     ["r133-15-summer-tram-lifts-1080", 1080, { scenario: SUMMER + ", a tram open", view: 2 }],
-    ["r133-16-hazards-today-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), hazards", view: 0, today: 1 }],
-    ["r133-17-thawing-status-fs125-1080", 1080, { scenario: "Ash Flat, thawing", view: 0, fs: 1.25 }],
+    ["r133-16-hazards-today-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), hazards", view: 8, today: 1 }],
+    ["r133-17-thawing-status-fs125-1080", 1080, { scenario: "Ash Flat, thawing", view: 8, fs: 1.25 }],
   );
 }
 
@@ -1479,13 +1507,13 @@ const R141 = [];
   const NOTOOL = "Ash Flat, no tool on (runs, lifts, problems)";
   const SUMMER = "Ash Flat, closed for the summer";
   R141.push(
-    ["r141-01-summer-tram-status-1080", 1080, { scenario: SUMMER + ", a tram open", view: 0 }],
+    ["r141-01-summer-tram-status-1080", 1080, { scenario: SUMMER + ", a tram open", view: 8 }],
     ["r141-02-summer-tram-lifts-1080", 1080, { scenario: SUMMER + ", a tram open", view: 2 }],
-    ["r141-03-summer-tram-tile-tip-1080", 1080, { scenario: SUMMER + ", a tram open", view: 0, hover: "Lifts" }],
+    ["r141-03-summer-tram-tile-tip-1080", 1080, { scenario: SUMMER + ", a tram open", view: 8, hover: "Lifts" }],
     ["r141-04-day-lifts-wait-1080", 1080, { scenario: NOTOOL, view: 2 }],
-    ["r141-05-long-line-status-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a long line", view: 0 }],
+    ["r141-05-long-line-status-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a long line", view: 8 }],
     ["r141-06-long-line-lifts-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a long line", view: 2 }],
-    ["r141-07-long-line-band-tip-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a long line", view: 0, hover: "in line" }],
+    ["r141-07-long-line-band-tip-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a long line", view: 8, hover: "in line" }],
     ["r141-08-long-line-lifts-fs125-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), a long line", view: 2, fs: 1.25 }],
   );
 }
@@ -1497,13 +1525,13 @@ const R143 = [];
 {
   const LONG = "Ash Flat (runs, lifts, problems), a long line";
   R143.push(
-    ["r143-01-long-line-status-1080", 1080, { scenario: LONG, view: 0 }],
+    ["r143-01-long-line-status-1080", 1080, { scenario: LONG, view: 8 }],
     ["r143-02-long-line-lifts-1080", 1080, { scenario: LONG, view: 2 }],
-    ["r143-03-long-line-band-tip-1080", 1080, { scenario: LONG, view: 0, hover: "Meadow Quad:" }],
+    ["r143-03-long-line-band-tip-1080", 1080, { scenario: LONG, view: 8, hover: "Meadow Quad:" }],
     ["r143-04-lift-riders-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad" }],
     ["r143-05-line-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "In line" }],
-    ["r143-06-day-today-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-    ["r143-07-day-today-line-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1, hover: "Longest" }],
+    ["r143-06-day-today-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+    ["r143-07-day-today-line-tip-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1, hover: "Longest" }],
     ["r143-08-long-line-lifts-fs125-1080", 1080, { scenario: LONG, view: 2, fs: 1.25 }],
   );
 }
@@ -1521,11 +1549,11 @@ const R146 = [];
   R146.push(
     ["r146-01-lifts-capacity-1080", 1080, { scenario: ASH, view: 2 }],
     ["r146-02-long-line-lifts-1080", 1080, { scenario: LONG, view: 2 }],
-    ["r146-03-overview-capacity-1080", 1080, { scenario: ASH, view: 0, fold: 0 }],
-    ["r146-04-today-no-power-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-    ["r146-05-island-band-1080", 1080, { scenario: ISLAND, view: 0 }],
-    ["r146-06-island-band-fs125-1080", 1080, { scenario: ISLAND, view: 0, fs: 1.25 }],
-    ["r146-07-off-season-status-1080", 1080, { scenario: "Ash Flat, closed for the season, a month before it opens", view: 0 }],
+    ["r146-03-overview-capacity-1080", 1080, { scenario: ASH, view: 8, fold: 0 }],
+    ["r146-04-today-no-power-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+    ["r146-05-island-band-1080", 1080, { scenario: ISLAND, view: 8 }],
+    ["r146-06-island-band-fs125-1080", 1080, { scenario: ISLAND, view: 8, fs: 1.25 }],
+    ["r146-07-off-season-status-1080", 1080, { scenario: "Ash Flat, closed for the season, a month before it opens", view: 8 }],
     ["r146-08-summer-finances-off-1080", 1080, { scenario: SUMMER, view: 5, fold: 0 }],
     ["r146-09-summer-finances-tram-1080", 1080, { scenario: SUMMER + ", a tram open", view: 5, fold: 0 }],
     ["r146-10-finances-income-1080", 1080, { scenario: ASH, view: 5, foldText: "^Income" }],
@@ -1533,8 +1561,8 @@ const R146 = [];
     ["r146-11b-history-heads-summer-1080", 1080, { scenario: "Ash Flat, closed for the season, a month before it opens", view: 6, page: 2 }],
     ["r146-12-lift-still-riding-1080", 1080, { scenario: PICK, view: 2, clickLift: "Lift 2" }],
     ["r146-13-dock-family-on-1080", 1080, { scenario: "r28 dock: gondola top station", view: 2 }],
-    ["r146-14-skiers-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1, hover: "Skiers" }],
-    ["r146-15-today-fs125-2160", 2160, { scenario: ASH, view: 0, tab: "trails", today: 1, fs: 1.25 }],
+    ["r146-14-skiers-tip-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1, hover: "Skiers" }],
+    ["r146-15-today-fs125-2160", 2160, { scenario: ASH, view: 8, tab: "trails", today: 1, fs: 1.25 }],
   );
 }
 
@@ -1545,11 +1573,11 @@ const R210 = [];
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.25, 1.5]) {
     const t = `${tag}-fs${String(fs).replace(".", "")}`;
     R210.push(
-      [`r210-01-today-p1-${t}`, h, { scenario: ASH, view: 0, tab: "trails", today: 1, fs }],
-      [`r210-02-today-p2-${t}`, h, { scenario: ASH, view: 0, tab: "trails", today: 1, page: 2, fs }],
-      [`r210-02b-today-p3-${t}`, h, { scenario: ASH, view: 0, tab: "trails", today: 1, page: 3, fs }],
-      [`r210-03-today-many-events-p2-${t}`, h, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 0, tab: "trails", today: 1, page: 2, fs }],
-      [`r210-04-today-summer-${t}`, h, { scenario: SUMMER, view: 0, tab: "trails", today: 1, fs }],
+      [`r210-01-today-p1-${t}`, h, { scenario: ASH, view: 8, tab: "trails", today: 1, fs }],
+      [`r210-02-today-p2-${t}`, h, { scenario: ASH, view: 8, tab: "trails", today: 1, page: 2, fs }],
+      [`r210-02b-today-p3-${t}`, h, { scenario: ASH, view: 8, tab: "trails", today: 1, page: 3, fs }],
+      [`r210-03-today-many-events-p2-${t}`, h, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 8, tab: "trails", today: 1, page: 2, fs }],
+      [`r210-04-today-summer-${t}`, h, { scenario: SUMMER, view: 8, tab: "trails", today: 1, fs }],
     );
   }
 }
@@ -1586,9 +1614,9 @@ const R214 = [];
     R214.push(
       [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
       [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
-      [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 0, hover: "Limited", fs }],
+      [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
-      [`r214-05-today-board-1080-${t}`, 1080, { scenario: STAKE, view: 0, tab: "trails", today: 1, page: 3, fs }],
+      [`r214-05-today-board-1080-${t}`, 1080, { scenario: STAKE, view: 8, tab: "trails", today: 1, page: 3, fs }],
       [`r214-06-trail-detail-long-lift-1080-${t}`, 1080, { scenario: LONG, view: 1, clickRun: "1 Ash Flat Meadow", fs }],
     );
   }
@@ -1625,8 +1653,8 @@ const R219 = [];
     const t = `fs${String(fs).replace(".", "")}`;
     R219.push(
       [`r219-01-trails-list-big-1080-${t}`, 1080, { scenario: BIG, view: 1, fs }],
-      [`r219-02-today-snow-1080-${t}`, 1080, { scenario: STAKE, view: 0, tab: "trails", today: 1, page: 1, fs }],
-      [`r219-03-today-snow-p2-1080-${t}`, 1080, { scenario: STAKE, view: 0, tab: "trails", today: 1, page: 2, fs }],
+      [`r219-02-today-snow-1080-${t}`, 1080, { scenario: STAKE, view: 8, tab: "trails", today: 1, page: 1, fs }],
+      [`r219-03-today-snow-p2-1080-${t}`, 1080, { scenario: STAKE, view: 8, tab: "trails", today: 1, page: 2, fs }],
     );
   }
 }
@@ -1644,8 +1672,8 @@ const R201 = [];
     ["r201-04-status-night-fs125-1080", 1080, { scenario: NIGHT, view: 1, fs: 1.25 }],
     ["r201-05-status-day-fs125-1080", 1080, { scenario: PICK, view: 1, fs: 1.25 }],
     ["r201-06-trail-day-fs125-2160", 2160, { scenario: PICK, view: 1, clickRun: "Trail 2", fs: 1.25 }],
-    ["r201-07-events-many-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 0, tab: "trails", today: 1 }],
-    ["r201-08-events-many-page2-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 0, tab: "trails", today: 1, page: 2 }],
+    ["r201-07-events-many-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 8, tab: "trails", today: 1 }],
+    ["r201-08-events-many-page2-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), today many events", view: 8, tab: "trails", today: 1, page: 2 }],
     ["r201-09-lifts-scroll-fs125-1080", 1080, { scenario: PICK, view: 2, fs: 1.25 }],
   );
 }
@@ -1663,8 +1691,8 @@ const JOINS = [];
     ["stake-04-315in-1080", 1080, { scenario: card("stake 315 in"), whole: 1 }],
     ["stake-05-metric-1080", 1080, { scenario: card("stake metric"), whole: 1 }],
     ["stake-06-150in-fs150-2160", 2160, { scenario: card("stake 150 in"), whole: 1, fs: 1.5 }],
-    ["stake-07-today-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
-    ["stake-08-today-fs125-1440", 1440, { scenario: ASH, view: 0, tab: "trails", today: 1, fs: 1.25 }],
+    ["stake-07-today-1080", 1080, { scenario: ASH, view: 8, tab: "trails", today: 1 }],
+    ["stake-08-today-fs125-1440", 1440, { scenario: ASH, view: 8, tab: "trails", today: 1, fs: 1.25 }],
     ["join-01-picked-trail-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2" }],
     ["join-02-button-tip-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", hover: "Join loose end" }],
     ["join-05-picked-trail-fs125-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", fs: 1.25 }],
@@ -1681,9 +1709,9 @@ const R160 = [];
   const WAIT = "Ash Flat (runs, lifts, problems), a closed winter, old runs wait";
   const NOTRAIL = "Ash Flat (runs, lifts, problems), a winter with no open trail";
   R160.push(
-    ["r160-01-convert-status-1080", 1080, { scenario: WAIT, view: 0 }],
-    ["r160-02-convert-receipt-1080", 1080, { scenario: WAIT, view: 0, fold: 0 }],
-    ["r160-03-no-trail-receipt-1080", 1080, { scenario: NOTRAIL, view: 0, fold: 0 }],
+    ["r160-01-convert-status-1080", 1080, { scenario: WAIT, view: 8 }],
+    ["r160-02-convert-receipt-1080", 1080, { scenario: WAIT, view: 8, fold: 0 }],
+    ["r160-03-no-trail-receipt-1080", 1080, { scenario: NOTRAIL, view: 8, fold: 0 }],
     ["r160-04-convert-lessons-1080", 1080, { scenario: WAIT, view: 5, fold: 0 }],
     ["r160-05-summer-tram-riders-1080", 1080, { scenario: "Ash Flat, closed for the summer, a tram open", view: 2, clickLift: "Summit Tram" }],
     ["r160-06-tram-closed-walkers-1080", 1080, { scenario: "Ash Flat, closed for the summer, the tram closed with walkers", view: 2, clickLift: "Summit Tram" }],
@@ -1696,16 +1724,16 @@ const R163 = [];
 {
   const TRAM = "Ash Flat (runs, lifts, problems), a closed winter, old runs wait, the tram scores";
   R163.push(
-    ["r163-01-closed-winter-tram-receipt-1080", 1080, { scenario: TRAM, view: 0 }],
-    ["r163-02-closed-winter-tram-lifts-tip-1080", 1080, { scenario: TRAM, view: 0, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]' }],
-    ["r163-03-summer-tram-lifts-tip-1080", 1080, { scenario: "Ash Flat, closed for the summer, a tram open", view: 0, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]' }],
+    ["r163-01-closed-winter-tram-receipt-1080", 1080, { scenario: TRAM, view: 8 }],
+    ["r163-02-closed-winter-tram-lifts-tip-1080", 1080, { scenario: TRAM, view: 8, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]' }],
+    ["r163-03-summer-tram-lifts-tip-1080", 1080, { scenario: "Ash Flat, closed for the summer, a tram open", view: 8, hover: "Lifts", hoverIn: '[class*="sr-infoLabel"]' }],
     // W1: the closing tram: one state word (row and Close row), no In line row
     ["r163-04-tram-closing-riders-1080", 1080, { scenario: "Ash Flat, closed for the summer, the tram closing with riders", view: 2, clickLift: "Summit Tram" }],
   );
 }
 
 // r151 (E2): the band's +N popover rows carry the Show me marker like the band rows. `--list=r151` picks this list.
-const R151 = [["r151-01-popover-marker-1440", 1440, { scenario: BIG, view: 0, problems: 1 }], ["r151-02-popover-marker-fs125-1080", 1080, { scenario: BIG, view: 0, problems: 1, fs: 1.25 }]];
+const R151 = [["r151-01-popover-marker-1440", 1440, { scenario: BIG, view: 8, problems: 1 }], ["r151-02-popover-marker-fs125-1080", 1080, { scenario: BIG, view: 8, problems: 1, fs: 1.25 }]];
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
@@ -2015,7 +2043,7 @@ async function main() {
       await open(b, base, 1920, 1080);
       const docks = await evalAsync(b, "Object.keys(window.SkiScenarios).filter((n) => /^r25 dock/.test(n))", 10000);
       const list = LARGEST.concat(...LARGEST_SIZES.map(([h, fs]) => docks.flatMap((n, i) => ["", "-more"].map((more) =>
-        [`${30 + i}-${n.replace(/^r25 /, "").replace(/[^a-z0-9]+/gi, "-")}${more}-${h}-${Math.round(fs * 100)}`, h, { scenario: n, view: 0, fs, dockMore: more ? 1 : "" }]))));
+        [`${30 + i}-${n.replace(/^r25 /, "").replace(/[^a-z0-9]+/gi, "-")}${more}-${h}-${Math.round(fs * 100)}`, h, { scenario: n, view: 8, fs, dockMore: more ? 1 : "" }]))));
       await shots(b, base, path.resolve(shotsArg), arg("only") ? list.filter(([f]) => new RegExp(arg("only")).test(f)) : list);
       return 0;
     }
@@ -2029,6 +2057,8 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
+    if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
+    if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
     if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
@@ -2101,6 +2131,23 @@ async function main() {
     await open(b, base, sizes[0][0], sizes[0][1]);
     const lists = await evalAsync(b, "({ check: window.SkiLayout.checkScenarios(), tip: window.SkiLayout.tipScenarios(), edge: window.SkiLayout.edgeScenarios(), map: window.SkiLayout.mapScenarios(), tipScales: window.SkiLayout.TIP_SCALES })", 10000);
     let names = lists.check, tipNames = lists.tip, edgeNames = lists.edge, mapNames = lists.map;
+    // the small card while a tool runs (toolCardPass). --card-only: only this
+    if (!filter && !process.argv.includes("--edges-only") && !process.argv.includes("--map-only")) {
+      for (const [w, h] of sizes) {
+        await open(b, base, w, h);
+        const r = await evalAsync(b, "window.SkiLayout.toolCardPass({})", 300000);
+        for (const f of r.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
+        console.log(`test-hub-layout: card ${w}x${h}: ${r.done.length} state(s), ${r.fails.length} failure(s)`);
+        failures += r.fails.length + (r.done.length ? 0 : 1);
+      }
+      // the motion (the option "Animations in the hub"), in one size: it takes real time, 0.9 s per count
+      await open(b, base, sizes[0][0], sizes[0][1]);
+      const m = await evalAsync(b, "window.SkiLayout.motionPass()", 120000);
+      for (const f of m.fails) console.log(`  FAIL motion: ${f}`);
+      console.log(`test-hub-layout: motion: ${m.done.join("; ")}: ${m.fails.length} failure(s)`);
+      failures += m.fails.length;
+      if (process.argv.includes("--card-only")) return failures ? 1 : 0;
+    }
     // --edges-only: only the T284 price edge pass (edgePass), for iteration on the Finances controls
     if (process.argv.includes("--edges-only")) { names = []; tipNames = []; mapNames = []; }
     // --map-only: only the wave-4 trail map case (mapPass)

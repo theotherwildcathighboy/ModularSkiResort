@@ -56,6 +56,14 @@ namespace SkiResortMod.Settings
                     "Shows a Ski Resort button at the top left. The hub is also always in the Universal Mod Panel. Default on."
                 },
                 {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.HubAnimations)),
+                    "Animations in the hub"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.HubAnimations)),
+                    "Numbers count up, signs turn over and pages slide in. Off: every change shows at once. Default on."
+                },
+                {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OpenHubOnSignSelect)),
                     "Open the hub when a Welcome Sign is selected"
                 },

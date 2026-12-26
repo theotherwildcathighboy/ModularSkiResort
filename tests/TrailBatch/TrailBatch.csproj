@@ -57,6 +57,7 @@
     <Compile Include="SnowTones.cs" />
     <Compile Include="ProbeGate.cs" />
     <Compile Include="RatingShown.cs" />
+    <Compile Include="TrailSide.cs" />
     <Compile Include="SummerClear.cs" />
     <Compile Include="GroomerTopUp.cs" />
     <!-- r163 F3: the trail tool's lot warning (TB-LOT*) -->
@@ -175,6 +176,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunNameRules.cs" Link="SkiRunNameRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSideRules.cs" Link="TrailSideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
     <!-- TrailRules' pure dependencies: the fee table, the feature view, the capacity rule and the rater's bands -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />

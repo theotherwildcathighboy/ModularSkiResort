@@ -20,9 +20,15 @@
   a snow, guest or money push (`resortLive$`, `runLive$`, `problems$`) never re-renders the frame, the header or the difficulty bar.
   The leaf components that show those numbers subscribe them.
 - The body is the anchor (`.bodyAnchor`, position relative) of two overlays. The code draws them over the top of the content: the ski-area
-  list of the header (`HubHeader` `AreaList`) and the +N popover of the problems band (`StatusBlock` `ProblemsPopover`). One dimming backdrop
+  list of the header (`AreaList`) and the +N popover of the problems band (`StatusBlock` `ProblemsPopover`). One dimming backdrop
   (`OverlayBackdrop`) closes either. Both close on panel mount and on an area switch. The content of the panel must fit without the bar
   of the Scrollable (`harness/layout-check.js`).
+
+## Sounds
+
+`sounds.ts` is the only file that plays a sound. It maps an event (the hub opens, the hub closes, a trail is built) to a sound of the game and its
+volume. `trigger("audio", "playSound", name, volume)` follows the interface volume of the player. The buttons of `cs2/ui` play their own hover and click
+sounds, so nothing is added to them. `BuiltSound` listens to `toolFacts.built`. The first number it hears makes no sound.
 
 ## Near the layout: fixed panel height
 
@@ -31,6 +37,17 @@ wrapper `uS` `@733600`). So the footer never scrolls. `DraggablePanel` places it
 `index.js@720659`). So a content-sized panel moves its header, X and footer whenever its content changes height. Fix:
 `.panelFixed { height: 72vh; max-height: 780rem }` while a live sign, a run row or a lift row exists. Otherwise `max-height: 72vh` (the
 start card and the mismatch state are short panels, and their one change of height happens at a state change).
+
+## The small card while a tool runs
+
+- `BuildStrip` sets `toolOn$` to the tool that runs. Then `OkPanel` hides the body (`display: none`, still mounted) and draws `ToolCard`.
+- The body stays mounted for two reasons. An unmount of the Lifts view drops the picked lift. The mounted views notice the end of a tool
+  (`useFalling`). The pager is off meanwhile, and its settle key names the card, so the view comes back paged.
+- The panel's box keeps `.panelFixed` and the parts stand at its foot. A shorter box would move: top = y * (viewport - panel height).
+  At the foot, the dock and the families do not move under the mouse.
+- The game's panel box has no background: only its header, content and footer have one (`index.css@56622`). With `pointer-events: none` on
+  the box, a click above the card goes to the map [not tested in the game].
+- The switch "Full panel" / "Small panel" is in the build half's lead row (`cardOff$`). The header's area list opens the full panel.
 
 ## Near the Scrollable gutter
 

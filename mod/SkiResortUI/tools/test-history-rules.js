@@ -153,8 +153,8 @@ function run(srcDir) {
   eq("TH7.1b niceMax with the fine steps of a large chart", [132000, 47000, 1000, 470000, 0].map((v) => R.niceMax(v, true)), [150000, 50000, 1000, 500000, 1]);
   const yearH = (room, fs, scope, finds) => R.yearChartHeight(room, fs, scope, finds, 3);
   eq("TH7.1c the year chart takes the room the first page has left, and never less than its least height",
-    [yearH(533, 1, true, 0) > 160, yearH(2000, 1, false, 0) === R.YEAR_H_MAX, yearH(0, 1, true, 3) === R.YEAR_H_MIN, yearH(450, 1.25, true, 3) === R.YEAR_H_MIN, yearH(533, 1, true, 3) < yearH(533, 1, true, 0)],
-    [true, true, true, true, true]);
+    [yearH(533, 1, true, 0) > 160, yearH(2000, 1, false, 0) === R.YEAR_H_MAX, yearH(0, 1, true, 3) === R.YEAR_H_MIN, yearH(450, 1.25, true, 3) === R.YEAR_H_MIN, yearH(533, 1, true, 3) < yearH(533, 1, true, 0),
+      yearH(533, 1, true, 0) - R.yearChartHeight(533, 1, true, 0, 3, 1) === 31], [true, true, true, true, true, true]);
   eq("TH7.2 bucketAt", [R.bucketAt(0, 12), R.bucketAt(0.999, 12), R.bucketAt(1, 12), R.bucketAt(-0.1, 12), R.bucketAt(0.5, 0), R.bucketAt(0.5, 24)], [0, 11, 11, -1, -1, 12]);
   eq("TH7.3 labelStep", [R.labelStep(12, "month"), R.labelStep(24, "month"), R.labelStep(60, "month"), R.labelStep(8, "season"), R.labelStep(30, "season")], [1, 3, 6, 1, 3]);
 

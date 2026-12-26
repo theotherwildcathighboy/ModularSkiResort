@@ -28,18 +28,18 @@ import { currentResort, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
 const CAPTION: Readonly<Record<HubView, LocEntry>> = {
-  overview: HUB_LOC.tileAttraction,
+  overview: HUB_LOC.tileOverview,
   runs: HUB_LOC.tileRuns,
   lifts: HUB_LOC.tileLifts,
   buildings: HUB_LOC.tileBuildings,
   guests: HUB_LOC.tileGuests,
   money: HUB_LOC.tileMoney,
-  history: HUB_LOC.tileHistory,   // the header's History button names it
+  history: HUB_LOC.tileHistory,   // no tile
   season: HUB_LOC.tileHistory,    // no tile
+  attraction: HUB_LOC.tileOverview,   // no tile
 };
 
 const DASH = <span>{"–"}</span>;
-const HELD = <span>{"…"}</span>;
 
 /** The tile's caption: "Runs open" on a sign's Runs tile, else CAPTION. */
 function captionOf(v: HubView, unlinked: boolean): LocEntry {
@@ -58,9 +58,8 @@ type BuildingsTile = NonNullable<ReturnType<typeof buildingsTileShown>>;
 function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, bt: BuildingsTile | null, off: boolean): JSX.Element {
   switch (v) {
     case "overview":
-      // While the first write after a load is held the game keeps the SAVED provider, not this Result, so the tile shows "…".
-      if (!unlinked && l && l.attractionHeld) return HELD;
-      return !unlinked && l && l.attraction >= 0 ? numArgEl(l.attraction) : DASH;
+      // No number: the page behind it has all of them. A mountain in the text color
+      return <svg className={styles.tileMountain} viewBox="0 0 18 16"><path d="M1 15L7 4L10 9L12 6L17 15Z" fill="#ffffff" /></svg>;
     case "runs": {
       if (unlinked) return numArgEl(row.runs);
       // Open now / all; a trail that a hazard, the player's Close or the dark keeps shut is not open. While the area takes no
@@ -98,7 +97,6 @@ function moneyTone(v: HubView, l: ResortLive | null): number {
 
 function tileMark(v: HubView, l: ResortLive | null, unlinked: boolean): "≈" | "" {
   if (!l || unlinked) return "";
-  // (overview: the held "…" is the value itself, no corner mark)
   if (v === "runs" && l.snowEstimated) return "≈";
   if (v === "money" && l.netEstimated) return "≈";
   return "";
@@ -108,7 +106,8 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
   bt: BuildingsTile | null, off: boolean): JSX.Element {
   switch (v) {
     case "overview":
-      return <TipLines lines={[t(HUB_LOC.tileTipAttraction),
+      return <TipLines lines={[l && l.attraction >= 0 && !l.attractionHeld && { label: t(HUB_LOC.tileAttraction), value: numArg(l.attraction, Unit.Integer) },
+        t(HUB_LOC.tileTipAttraction),
         l && l.efficiencyPct >= 0 && <LocText key="s" entry={HUB_FMT.tileTipStaffing} args={{ PCT: numArg(l.efficiencyPct, Unit.Percentage) }} />,
         l && l.attractionFull >= 0 && <LocText key="f" entry={HUB_FMT.tileTipFull} args={{ N: numArg(l.attractionFull, Unit.Integer) }} />,
         l && l.attractionHeld && t(HUB_LOC.tileTipHeld)]} />;
@@ -179,15 +178,16 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   return (
     <div ref={tilesRef} className={styles.tileRow}>
       {HUB_TILES.map((v) => {
-        const on = v === view;
+        // The attraction's page, the season and the history are behind the Overview: its tile stays lit and leads back
+        const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history"));
         const mark = tileMark(v, l, unlinked);
         return (
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders, bt, off) : undefined}>
             <Button
               focusKey={FOCUS_DISABLED}
-              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide, v === "overview" && styles.tileLong) }}
+              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide) }}
               selected={on}
-              onSelect={() => { if (!on) view$.update(v); }}
+              onSelect={() => { if (v !== view) view$.update(v); }}
             >
               <div className={cx(styles.tileValue, !on && moneyTone(v, l) > 0 && styles.tileValueGood, !on && moneyTone(v, l) < 0 && styles.tileValueBad)}>
                 {row ? tileValue(v, row, l, unlinked, bt, off) : DASH}
