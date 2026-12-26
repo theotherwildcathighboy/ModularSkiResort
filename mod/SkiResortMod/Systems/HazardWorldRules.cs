@@ -32,6 +32,13 @@ namespace SkiResortMod.Systems
     /// <summary>What a slide does to one road edge (HazardWorldRules.EdgeFate).</summary>
     public enum RoadEdgeFate : byte { Miss = 0, Tunnel = 1, Shed = 2, Debris = 3, Bridge = 4 }
 
+    /// <summary>One edge and the snow it may lie in.</summary>
+    internal interface IEdgeSnow
+    {
+        /// <summary>The snow covers the edge at <paramref name="t"/> (0 to 1).</summary>
+        bool Covers(float t);
+    }
+
     public static class HazardWorldRules
     {
         // ---------------------------------------------------------------------------------------------------------------- daytime slides
@@ -327,28 +334,44 @@ namespace SkiResortMod.Systems
             int last = samples.Length - 1;
             for (int k = 0; k <= last; k++)
                 hit[k] = covers(samples[k].xz);
+            var edge = new CalledEdge { At = at, Snow = covers };
             for (int k = 0; k < last; k++)
-            {
-                if (hit[k] || hit[k + 1])
-                    continue;
-                int steps = (int)math.ceil(math.distance(samples[k].xz, samples[k + 1].xz) / CrossStepM), from = 0, to = 0;
-                for (int i = 1; i < steps; i++)
-                    if (covers(at((k + i / (float)steps) / last).xz))
-                    {
-                        from = from == 0 ? i : from;
-                        to = i;
-                    }
-                if (from == 0)
-                    continue;
-                float share = (from + to) / (2f * steps);
-                if (!covers(at((k + share) / last).xz))
-                    share = from / (float)steps;   // two crossings: the first one
-                int move = k + 1 == last || (k > 0 && share < 0.5f) ? k : k + 1;
-                if (move == 0)
-                    continue;   // an edge of one piece has only its ends
-                samples[move] = at((k + share) / last);
-                hit[move] = true;
-            }
+                if (!hit[k] && !hit[k + 1] && Crossing(ref edge, k, last, math.distance(samples[k].xz, samples[k + 1].xz), out float t, out int move))
+                {
+                    samples[move] = at(t);
+                    hit[move] = true;
+                }
+        }
+
+        private struct CalledEdge : IEdgeSnow
+        {
+            public System.Func<float, float3> At;
+            public System.Func<float2, bool> Snow;
+            public bool Covers(float t) => Snow(At(t).xz);
+        }
+
+        /// <summary>Snow that crosses an edge between its samples <paramref name="k"/> and k + 1 (<paramref name="gapM"/> apart), which both lie beside
+        /// it: the middle of the crossing (<paramref name="t"/>, 0 to 1 along the edge) and the sample that moves there. The slide and the
+        /// avalanche map's job both ask here.</summary>
+        internal static bool Crossing<E>(ref E edge, int k, int last, float gapM, out float t, out int move) where E : struct, IEdgeSnow
+        {
+            t = 0f;
+            move = 0;
+            int steps = (int)math.ceil(gapM / CrossStepM), from = 0, to = 0;
+            for (int i = 1; i < steps; i++)
+                if (edge.Covers((k + i / (float)steps) / last))
+                {
+                    from = from == 0 ? i : from;
+                    to = i;
+                }
+            if (from == 0)
+                return false;
+            float share = (from + to) / (2f * steps);
+            if (!edge.Covers((k + share) / last))
+                share = from / (float)steps;   // two crossings: the first one
+            move = k + 1 == last || (k > 0 && share < 0.5f) ? k : k + 1;
+            t = (k + share) / last;
+            return move != 0;   // an edge of one piece has only its ends
         }
 
         /// <summary>Counts a road edge's samples in the snow (<paramref name="hit"/>, HitSamples) and, of those, the bridge samples (more than BridgeClearanceM over
