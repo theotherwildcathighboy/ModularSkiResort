@@ -33,6 +33,7 @@ namespace LiftBatch
             Ms5Carry();
             Ms6Ground();
             Ms7Guests();
+            Ms8Seam();
         }
 
         private static void Check(bool ok, string where, string msg) => s_Check(ok, "mid/" + where, msg);
@@ -133,6 +134,38 @@ namespace LiftBatch
             Check(!MidStationRules.GoesOnUp(false, true, true, true), "guests", "a skier is taken past the trails");
             Check(!MidStationRules.GoesOnUp(true, false, true, true) && !MidStationRules.GoesOnUp(true, true, false, true) && !MidStationRules.GoesOnUp(true, true, true, false),
                   "guests", "up at the end of the day, to a closed lift, or too late");
+        }
+
+        /// <summary>Two loops in step: whenever a cabin of one passes the seam, a cabin of the other does, at any clock.</summary>
+        private static void Ms8Seam()
+        {
+            double worst = 0.0;
+            foreach ((double l1, int n1, double s1, double f1, double l2, int n2, double s2, double f2) in new[]
+                     { (3120.4, 85, 1561.0, 12.3, 2210.7, 60, 2195.2, 0.0), (2400.0, 66, 1203.7, 35.9, 5031.9, 137, 5017.0, 20.0) })
+            {
+                double p1 = l1 / n1, p2 = l2 / n2;
+                Check(MidSeamRules.Meet(5.5, p1, s1, f1, p2, s2, f2, out MidSeamRules.Beat b), "seam", $"pitches {p1:F1} and {p2:F1} m do not meet");
+                Check(Math.Abs(b.UpperFirstM - f2) <= 0.5 * p2 + 1e-9, "seam", $"the upper cabins move {Math.Abs(b.UpperFirstM - f2):F1} m, more than half a pitch");
+                Check(Math.Abs(p1 / b.LowerMps - p2 / b.UpperMps) < 1e-12, "seam", "not the same seconds between cabins");
+                foreach (double clock in new[] { 0.0, 7.3, 86400.0, 4.0e6 })
+                {
+                    // seconds until the next cabin of each loop reaches the seam
+                    double Next(double pitch, double seam, double first, double v)
+                    {
+                        double left = (seam - first - v * clock) / pitch;
+                        return (left - Math.Floor(left)) * pitch / v;
+                    }
+                    double t1 = Next(p1, s1, f1, b.LowerMps), t2 = Next(p2, s2, b.UpperFirstM, b.UpperMps), beat = p1 / b.LowerMps;
+                    double off = Math.Abs(t1 - t2);
+                    worst = Math.Max(worst, Math.Min(off, beat - off));
+                }
+                Check(MidSeamRules.Meet(5.5, p1, s1, f1, p2, s2, b.UpperFirstM, out MidSeamRules.Beat again) && Math.Abs(again.UpperFirstM - b.UpperFirstM) < 1e-9, "seam",
+                      "a second rebuild moves the cabins again");
+            }
+            Check(worst < 1e-5, "seam", $"the loops miss each other by {worst:E1} s");
+            Check(!MidSeamRules.Meet(5.5, 30.0, 0.0, 0.0, 45.0, 0.0, 0.0, out _), "seam", "pitches of 30 and 45 m run in step");
+            Check(!MidSeamRules.Meet(5.5, 0.0, 0.0, 0.0, 45.0, 0.0, 0.0, out _) && !MidSeamRules.Meet(0.0, 30.0, 0.0, 0.0, 30.0, 0.0, 0.0, out _), "seam", "no pitch or no speed runs in step");
+            Report.Add($"seam: two loops meet within {worst:E1} s");
         }
 
         private static void Ms6Ground()

@@ -52,6 +52,18 @@ namespace SkiResortMod.Systems
         /// <summary>The gondola stations of the last pass, with their places.</summary>
         internal IReadOnlyList<MidStationRules.Station<Entity>> Stations => m_Stations;
 
+        internal bool TryGetStation(Entity station, out MidStationRules.Station<Entity> found)
+        {
+            for (int i = 0; i < m_Stations.Count; i++)
+                if (m_Stations[i].Id == station)
+                {
+                    found = m_Stations[i];
+                    return true;
+                }
+            found = default;
+            return false;
+        }
+
         /// <summary>The other half of a mid station.</summary>
         internal bool TryGetPartner(Entity station, out Entity partner) => m_PartnerOf.TryGetValue(station, out partner);
 

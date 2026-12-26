@@ -1040,6 +1040,7 @@ namespace SkiResortMod.Systems
             // one: ReadLiftPower updates the flicker-guard state, may write a Lift [power] line; it reads the census power prefetch (LiftPowerReadBurst),
             // a sync point only for a station the prefetch has not read yet. A transition re-bases or freezes the loop's offsets.
             bool holdChanged = PollHolds(timeS, rebuilt);
+            SeamsAfterPoll();
 
             // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway). Nor is new snow under a
             // T-bar's riders.
@@ -1263,6 +1264,7 @@ namespace SkiResortMod.Systems
                         stationByOwnerIndex[subNets[k].m_SubNet.Index] = i;
             }
             m_LoopCache.Build(lanes, stations, stationPositions, stationByOwnerIndex, stationWheels, stationRoles);
+            OpenSeams();   // developer test (ChairPinSystem.Seam.cs)
 
             // Each loop's speed comes from its lift type. A loop whose lanes span several types moves nothing (no roster below, its chairs
             // static-pin), with one WARN per rebuild signature. The up-lane line is written once per loop per load.
@@ -1524,6 +1526,7 @@ namespace SkiResortMod.Systems
                 for (int rank = 0; rank < n; rank++)
                     loop.m_Offsets[order[rank]] = rank * spacing;
             }
+            SyncSeams();
 
             // The bounds tags: ONE structural change for the riders of every loop that did not carry its slots, plus every newly enrolled
             // rider. A carried loop (identity rebuild: watchdog self-heal, reconnect no-op) moved nothing and gets no tag.

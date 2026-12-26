@@ -90,3 +90,13 @@ graph. It goes from the lower base's node to the node of the upper base's low-vo
 
 A chain of mid stations is fed from below, lift by lift. No power at the lower base means no power at the upper one, unless it has its own.
 `MidStationSystem.IsFed` says whether a base is fed. A change tags the station `Updated`, so `PowerBridgeSystem` reads its supply again.
+
+## Developer test: cabins that run through
+
+`ChairPinSystem.Seam.cs` and `MidSeamRules`. The switch is off in every release. Only the test bridge sets it (op `midseam`).
+
+- The turn at the lower top and the turn at the upper base become two straight runs to the seam between the stations.
+- A cabin jumps at the seam from its way up to its way down. In the same frame a cabin of the other loop jumps the other way.
+- Both loops get the same seconds between cabins. Each speed changes by at most 10 %, else the cabins turn as before.
+- While one of the two lifts stands, the cabins of both turn as before. The change moves every cabin of the two lifts once.
+- Guests still get off and on at the stations.

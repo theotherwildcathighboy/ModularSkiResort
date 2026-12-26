@@ -523,6 +523,78 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The segments of the turn at one station: the run without an owner between the two lanes (top) or after the second one (base).</summary>
+        private static bool TurnOf(Loop loop, bool atTop, out int first, out int last)
+        {
+            List<Segment> segs = loop.m_Segments;
+            first = last = -1;
+            if (atTop)
+            {
+                for (int i = 0; i < segs.Count && first < 0; i++)
+                    if (segs[i].m_Owner == Entity.Null)
+                        first = i;
+                if (first <= 0)
+                    return false;
+                last = first;
+                while (last + 1 < segs.Count && segs[last + 1].m_Owner == Entity.Null)
+                    last++;
+                return last + 1 < segs.Count;
+            }
+            last = first = segs.Count - 1;
+            if (last < 0 || segs[last].m_Owner != Entity.Null)
+                return false;
+            while (first > 0 && segs[first - 1].m_Owner == Entity.Null)
+                first--;
+            return first > 0;
+        }
+
+        /// <summary>Where the turn at one station starts and ends, and the height of its wheel (developer test, ChairPinSystem.Seam.cs).</summary>
+        internal static bool TryTurn(Loop loop, bool atTop, out float3 from, out float3 to, out float wheelY)
+        {
+            from = to = default;
+            wheelY = 0f;
+            if (!TurnOf(loop, atTop, out int first, out int last))
+                return false;
+            List<Segment> segs = loop.m_Segments;
+            Segment before = segs[first - 1], after = segs[(last + 1) % segs.Count];
+            from = before.m_Reversed ? before.m_Bezier.a : before.m_Bezier.d;
+            to = after.m_Reversed ? after.m_Bezier.d : after.m_Bezier.a;
+            wheelY = 0.5f * (from.y + to.y);
+            for (int i = first; i <= last; i++)
+                if (segs[i].m_IsArc)
+                    wheelY = segs[i].m_ArcCenter.y;
+            return true;
+        }
+
+        /// <summary>Replaces the turn by a straight run to <paramref name="seamIn"/> and one back from <paramref name="seamOut"/>. A carrier jumps from one
+        /// to the other at <paramref name="seamS"/> along the loop (developer test, ChairPinSystem.Seam.cs).</summary>
+        internal static bool OpenTurn(Loop loop, bool atTop, float3 seamIn, float3 seamOut, out double seamS)
+        {
+            seamS = 0.0;
+            if (!TryTurn(loop, atTop, out float3 from, out float3 to, out _) || !TurnOf(loop, atTop, out int first, out int last))
+                return false;
+            var old = new List<Segment>(loop.m_Segments);
+            loop.m_Segments.Clear();
+            double cum = 0.0;
+            for (int i = 0; i < old.Count; i++)
+            {
+                if (i == first)
+                {
+                    AppendLine(from, seamIn, loop, ref cum);
+                    seamS = cum;
+                    AppendLine(seamOut, to, loop, ref cum);
+                }
+                if (i >= first && i <= last)
+                    continue;
+                Segment seg = old[i];
+                seg.m_CumStart = cum;
+                loop.m_Segments.Add(seg);
+                cum += seg.m_Length;
+            }
+            loop.m_Length = cum;
+            return true;
+        }
+
         private static string Fmt(float3 v) => $"({v.x:F1},{v.y:F1},{v.z:F1})";
 
 
