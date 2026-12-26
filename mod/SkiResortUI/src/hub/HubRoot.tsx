@@ -18,6 +18,7 @@ import { HubPanel } from "./HubPanel";
 import { useResetAfter } from "./parts";
 import { applyWorldPick, closeHub, setRootMounted, useHubConnectedRoot, useHubOpen } from "./hubState";
 import { flushRegistrarErrors } from "./report";
+import { forgetSeen } from "./seenRules";
 
 /** How long the crash notice stays after the crashed panel closed (ms). */
 const CRASH_NOTICE_MS = 8000;
@@ -45,6 +46,8 @@ export function HubRoot(): JSX.Element | null {
     setRootMounted(true);
     return () => setRootMounted(false);
   }, []);
+
+  useEffect(() => forgetSeen, []);   // the next city has its own numbers
 
   useEffect(() => {
     if (!connected || helloSent.current) return;

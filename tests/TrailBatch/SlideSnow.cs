@@ -2,6 +2,8 @@
 //   AV-SS1 roads, tracks and paths: nothing beside the drawn snow is hit; what crosses the middle of the track and was hit by a corridor of one
 //   width still is, also where the snow is narrower than the gap between two samples; a shed or a bridge over the hit part is enough
 //   AV-SS2 lodges, lifts and skiers: the same, and the slide's targets in its middle are the same as before
+//   AV-SS4 the avalanche map finds the roads and tracks of a slide of the map by the same rule as the slide itself, and what it finds for a
+//   path is all that its largest slide can hit
 //   AV-SS3 the game's code asks the snow for every one of them
 
 using System;
@@ -75,6 +77,8 @@ namespace TrailBatch
             SlideSnowRoads(slides);
             SlideSnowThings(slides);
             SlideSnowCode();
+            foreach ((string map, HostGrid grid) in AvalancheMaps())
+                SlideSnowMap(map, grid);
             TrailSlide big = slides.Where(d => d.Size == 5).OrderByDescending(d => d.LengthM).First();
             SlideSite on = SlideSites().First(s => big.Name.StartsWith($"{s.Map} trail {s.Trail},", StringComparison.Ordinal));
             double make = double.MaxValue, ask = double.MaxValue;
@@ -288,6 +292,101 @@ namespace TrailBatch
                 Check(t.BesideBefore > 0.05f * t.Before, "AV-SS2", $"FAULT FIXTURE: the corridor hits only {t.BesideBefore} of {t.Before} {what} beside the snow");
             }
             Check(targetsLost == 0 && targets > 1000 && spared > 0, "AV-SS2", $"{targetsLost} of {targets} targets in the snow are no targets any more");
+        }
+
+        /// <summary>A road's curve as the game keeps it.</summary>
+        private struct HostEdge : INetEdge
+        {
+            public float2 A, B, C, D;
+            public float UpM;
+
+            public float3 At(float t)
+            {
+                float s = 1f - t;
+                float2 p = s * s * s * A + 3f * s * s * t * B + 3f * s * t * t * C + t * t * t * D;
+                return new float3(p.x, UpM, p.y);
+            }
+
+            public float OverM(float3 p) => UpM;
+        }
+
+        /// <summary>What the map found with nine fixed points on an edge, and no more.</summary>
+        private static byte NinePoints<P>(ref P pts, ref HostRows rows, in AvalancheZone z, in HostEdge e) where P : struct, IZonePoints
+        {
+            const int last = HazardWorldRules.EdgeSamples - 1;
+            SlideToe toe = z.RowCount == 0 ? default : SlideWidthRules.Toe(ref rows, z);
+            var tally = new HazardWorldRules.DeckTally();
+            for (int i = 0; i <= last; i++)
+            {
+                float2 p = e.At(i / (float)last).xz;
+                tally.Add(i == 0 || i == last, z.Size, z.RowCount == 0 ? AvalancheAreaRules.Arrives(ref pts, z, p) : AvalancheAreaRules.Arrives(ref rows, z, toe, p), e.UpM);
+            }
+            return tally.Arrives;
+        }
+
+        private static void SlideSnowMap(string map, HostGrid g)
+        {
+            Scan(ref g);
+            List<AvalancheZone> large = g.Zones.Where(q => q.Size >= 3).ToList();
+            var all = new HostPoints { A = g.Points.ToArray() };
+            int slides = 0, edges = 0, slideHits = 0, mapHits = 0, differ = 0, nine = 0, lost = 0, path = 0, pathNine = 0, pathLost = 0, pathLess = 0, scanMissed = 0;
+            for (int n = 0; n < 60; n++)
+            {
+                AvalancheZone z = large[n * (large.Count - 1) / 59];
+                for (byte size = 3; size <= z.Size; size++)
+                {
+                    AvalancheZone s = MapSlideRules.SlideOn(z, size);
+                    DrawnSlide d = DrawnSlideOf(g, s);
+                    var line = new List<float3>();
+                    AvalancheZone laid = s;
+                    MapSlideRules.Lay(g.At, ref laid, line);
+                    var pts = new HostPoints { A = line.ToArray() };
+                    AvalancheZone zone = d.Zone;
+                    zone.From = 0;
+                    zone.Count = pts.A.Length;
+                    var snow = new SlideSnow(d.Zone, d.Rows.A);
+                    slides++;
+                    for (int k = 0; k < 250; k++)
+                    {
+                        float R(uint salt) => TrailRibbonRules.Hash01((uint)k, salt, d.Look.Seed + size);
+                        float2 mid = d.Frame.Point(SlidePathRules.AboveM + R(1u) * zone.LengthM, 1.5f * zone.HalfM * (2f * R(2u) - 1f));
+                        math.sincos(2f * math.PI * R(3u), out float sin, out float cos);
+                        float2 way = new float2(cos, sin), side = new float2(-sin, cos);
+                        float a = 15f + 170f * R(4u), b = 15f + 170f * R(5u);
+                        var e = new HostEdge { A = mid - a * way, D = mid + b * way };
+                        e.B = math.lerp(e.A, e.D, 0.33f) + 0.35f * a * (2f * R(6u) - 1f) * side;
+                        e.C = math.lerp(e.A, e.D, 0.67f) + 0.35f * b * (2f * R(7u) - 1f) * side;
+                        // the slide itself (SkiHazardSystem.Roads.cs)
+                        const int count = HazardWorldRules.EdgeSamples;
+                        var hit = new bool[count];
+                        float3[] samples = Enumerable.Range(0, count).Select(i => e.At(i / (count - 1f))).ToArray();
+                        HazardWorldRules.HitSamples(samples, e.At, snow.Hits, hit);
+                        bool slide = hit.Any(h => h);
+                        byte asked = AvalancheAreaRules.Arrives(ref pts, ref d.Rows, zone, ref e, e.A, e.B, e.C, e.D), was = NinePoints(ref pts, ref d.Rows, zone, e);
+                        edges++;
+                        slideHits += slide ? 1 : 0;
+                        mapHits += asked != 0 ? 1 : 0;
+                        nine += was != 0 ? 1 : 0;
+                        differ += slide != (asked != 0) ? 1 : 0;
+                        lost += was > asked ? 1 : 0;
+                        if (size != z.Size)
+                            continue;
+                        // the scan's own answer for the path, before a slide is known
+                        HostRows none = default;
+                        byte scan = AvalancheAreaRules.Arrives(ref all, ref none, z, ref e, e.A, e.B, e.C, e.D), scanNine = NinePoints(ref all, ref none, z, e);
+                        path += scan != 0 ? 1 : 0;
+                        pathNine += scanNine != 0 ? 1 : 0;
+                        pathLost += scanNine > scan ? 1 : 0;
+                        pathLess += scan == 0 && slide ? 1 : 0;
+                        scanMissed += scanNine == 0 && slide ? 1 : 0;
+                    }
+                }
+            }
+            Console.WriteLine($"INFO  AV-SS4 {map}: {slides} slides, {edges} edges: the slide hits {slideHits}, the map finds {mapHits} ({nine} with nine fixed points), {differ} differ; " +
+                              $"for the paths alone {path} ({pathNine}), of the slide's hits {pathLess} are missing ({scanMissed})");
+            Check(slideHits > 1000 && differ == 0, "AV-SS4", $"{map}: the slide and the map disagree on {differ} of {edges} edges");
+            Check(lost == 0 && pathLost == 0, "AV-SS4", $"{map}: {lost} edges of a slide and {pathLost} of a path were found by the nine points and are not any more, or with a smaller size");
+            Check(mapHits - nine > 50, "AV-SS4", $"FAULT FIXTURE: {map}: nine fixed points miss only {mapHits - nine} edges");
         }
 
         private static void SlideSnowCode()

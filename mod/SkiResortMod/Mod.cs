@@ -571,19 +571,10 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiRunTooltipSystem, Game.UI.Tooltip.AreaToolTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
 
-            // Run tool helpers (Esc restarts the outline, money icon on the run Temp). Anchor is load-bearing: the icon command
-            // must play back in this frame's IconCommandSystem, before the area tool rebuilds the Temp (a dead owner is skipped).
-            updateSystem.UpdateBefore<SkiRunToolAssistSystem, Game.Notifications.IconCommandSystem>(SystemUpdatePhase.ModificationEnd);
-
             // Glade-tool tooltip. Anchor is load-bearing: it runs after TempCostTooltipSystem (SystemOrder.cs:911), so our lines sit
             // directly below its cost line. The reason is the same as for the grade tooltip above.
             updateSystem.UpdateAfter<SkiGladeTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
-
-            // Contour lines while drawing. Anchor is load-bearing: UndergroundViewSystem derives contourLinesOn from globalContourLinesOn
-            // each frame (UndergroundViewSystem.cs:67, 120), so our write must land BEFORE it. PreCulling runs paused too.
-            updateSystem.UpdateBefore<SkiRunContourSystem, Game.Rendering.UndergroundViewSystem>(
-                SystemUpdatePhase.PreCulling);
 
             // Run outline. Before OverlayRenderSystem (same reason as the piste map below) so the Burst job is scheduled before it clears
             // the lists. ONE registration only: an UpdateAt as well would run it twice a frame (UpdateSystem.cs:158-176).

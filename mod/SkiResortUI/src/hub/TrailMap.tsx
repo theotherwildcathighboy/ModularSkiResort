@@ -856,11 +856,6 @@ export function TrailMapPanel(): JSX.Element | null {
   );
 }
 
-/** The map toggle's tooltip (the header button). */
-export function trailMapTip(t: Translate): JSX.Element {
-  return <TipLines lines={[t(HUB_LOC.mapOpen), t(HUB_LOC.mapOpenTip)]} />;
-}
-
 /** The map's open state for the header button: a panel-file read of trailMap$. */
 export function useTrailMapOpen(): boolean {
   return !!useValue(trailMap$).open;

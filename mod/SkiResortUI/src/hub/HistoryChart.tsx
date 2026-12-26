@@ -27,6 +27,9 @@ export const HISTORY_COLOR = {
   attraction: "#9085e9",
   lastSeason: "#646c7e",
   lastSeasonBar: "rgba(150, 160, 182, 0.38)",   // fainter than this season's bars: a month that has only a gray bar reads as last season's
+  skiMonths: "rgba(120, 180, 230, 0.16)",   // the shade behind the ski months of the Overview's chart, and its swatch in the legend
+  skiMonthsKey: "rgba(120, 180, 230, 0.55)",
+  passSale: "#4bc3f1",   // the months a season pass is on sale, and the frame of the month now: the game's accent
 } as const;
 
 /** The income and costs colors as "r, g, b": the revenue chart shades them per part (HISTORY_COLOR above has one fixed alpha). */
@@ -154,7 +157,7 @@ function scaleLabels(scale: ChartScale, height: number, zeroY: number, topLabel:
   return out;
 }
 
-export function BarChart({ slots, up, down, line, behind, scale, height, hover, onHover, topLabel, bottomLabel, sizers, axis, tip }: {
+export function BarChart({ slots, up, down, line, behind, scale, height, hover, onHover, topLabel, bottomLabel, sizers, axis, tip, shade, focus = -1, foot }: {
   slots: readonly ChartSlot[];
   up: readonly ChartSeries[];
   down: readonly ChartSeries[];
@@ -176,6 +179,12 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
   axis: ReadonlyArray<string>;
   /** The tooltip (the hovered bucket's numbers): on the plot's own div (parts.tsx Tip rule). */
   tip: ReactNode;
+  /** The slots with a shade behind them (the ski months). */
+  shade?: readonly boolean[] | null;
+  /** The slot with a frame (the month now), -1 none. */
+  focus?: number;
+  /** A strip under the axis, one cell per slot. */
+  foot?: ReactNode;
 }): JSX.Element {
   const n = slots.length;
   const span = Math.max(1e-9, scale.top + scale.bottom);
@@ -229,6 +238,7 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
         <Tip tip={tip}>
           <div className={styles.histPlot} onMouseMove={(e) => onHover(pointerBucket(e, n))} onMouseLeave={() => onHover(-1)}>
             <svg className={styles.histSvg} viewBox={`0 0 ${VIEW_W} ${height}`} preserveAspectRatio="none" style={{ height: `${height}rem` }}>
+              {shade && shade.map((on, i) => on && <rect key={`s${i}`} x={i * slotW} y={0} width={slotW} height={height} fill={HISTORY_COLOR.skiMonths} />)}
               {hoverX >= 0 && <rect x={hoverX} y={0} width={slotW} height={height} fill="#ffffff" fillOpacity={0.08} />}
               {gapMarks(slots, slotW, height)}
               <line x1={0} y1={0} x2={VIEW_W} y2={0} stroke="#ffffff" strokeOpacity={0.12} strokeWidth={1} />
@@ -237,10 +247,12 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
               <line x1={0} y1={zeroY} x2={VIEW_W} y2={zeroY} stroke="#ffffff" strokeOpacity={0.45} strokeWidth={1} />
               {backPath !== "" && <path d={backPath} fill="none" stroke={HISTORY_COLOR.lastSeason} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
               {path !== "" && line && <path d={path} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+              {focus >= 0 && <rect x={focus * slotW + 1} y={1} width={slotW - 2} height={height - 2} fill="none" stroke={HISTORY_COLOR.passSale} strokeWidth={1.5} />}
             </svg>
           </div>
         </Tip>
         <AxisRow labels={axis} />
+        {foot}
       </div>
     </div>
   );

@@ -589,9 +589,19 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
+  `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
+  are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.
+- 142 (motion): new binding `hubMotion` (bool), the option `HubAnimations`. The panel adds one class while it is true, and every transition and keyframe
+  of the hub stands under that class. The game has no such option (Game.Settings, index.css and index.js of 1.7.0f1).
+- 141 (small card): the binding `toolFacts` is one object `{ lengthM, heightM, towers, cost, why }` for what the trail tool or the lift tool has
+  drawn (-1 = not known). `why` is a `TrailRules` refusal key, `NO_SIGN` or a `LiftLineInput` plan key. It has the numbers of the two
+  cursor readouts, which hide while the mouse is over the panel.
+- 140 (hidden hints): the binding `hiddenHints` has one row `{ sign, ids }` per ski area with a hint the player hid on the Overview. New triggers:
+  `hideHint` (sign, id) and `showHint` (sign, id). The entries are in the hidden setting `HiddenHubHints` (`HiddenHintRules`).
+- 139 (lifts without power): `SeasonReportArea` has `noPower` after `findings`, rows of `SeasonFinding` with the kind LiftNoPower (5).
 - 138 (skier card): new binding `skierCard`, always observed like `busCard`, for a selected citizen on a ski day (`SkierCardRules`). `worldPick` ends with `top` and has
   the kind Lift (2). New triggers: `openTrail` (trail) and `openLift` (base station, top station). Both take the world pick's way: the ski area, the hub, the row.
-- 139 (lifts without power): `SeasonReportArea` has `noPower` after `findings`, rows of `SeasonFinding` with the kind LiftNoPower (5).
 - 137 (pumps before the purchase): each area of `operations` ends with `gunless`, `gunlessClosed`, `gunsSome`, `gunsHa`, `feedHa`, `feedC` and
   `feedOff`. `drawRun` ends with `gunTrails`, `drawn`, `gunsHa` (-1 = not known), `feedHa`, `feedC` and `feedOff`.
 - 136 (snow guns for all): each area of `operations` has `gunsCost` and `canBuyGuns`. `gunsCost` is what snow guns on the trails of `gunless` cost (0 = paid before), -1 without an offer. New trigger:

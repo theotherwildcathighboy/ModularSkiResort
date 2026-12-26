@@ -87,6 +87,11 @@ namespace SkiResortMod.Systems
         SkiDaysOutOfTime = 38,
         // A bus depot with a road stands and no line serves a lodge of any ski area (SkiDepotRules.NoLineRow). One row per area with such a depot.
         DepotNoLine = 39,
+        // Guests do not ski after an error of the mod. Detail = SkiingOff (1 all, a new try comes; 2 all, until the next load; 3 / 4 the same for
+        // the way down only: they ride and the top sends them home). One row per area, first of its severity 3.
+        SkiingOff = 40,
+        // A lift that takes no guests until the next load after an error of its own (SkiRiderSystem.IsLiftOut). It stands for the lift's other rider rows.
+        LiftOut = 41,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -140,6 +145,7 @@ namespace SkiResortMod.Systems
         public int IfPowered;
         public byte PowerCause;   // LiftPowerCause (the LiftNoPower row's Detail)
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
+        public bool Out;    // SkiRiderSystem.IsLiftOut (the LiftOut row)
         public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
     }
 
@@ -147,6 +153,7 @@ namespace SkiResortMod.Systems
     public struct HubProblemInput
     {
         public bool Unlinked;
+        public byte SkiingOff;                    // SkiRiderSystem.OffState (SkiingOff), 0 = guests ski
         public int Lodges, LodgesActive, FreeLodges;
         public int EfficiencyPct;                 // −1 = no result
         public List<HubProblemFactor> Factors;    // < 100 %, worst first. May be null = none
@@ -1184,6 +1191,10 @@ namespace SkiResortMod.Systems
                 return;
             }
 
+            // 1b. An error of the mod stopped the skiing.
+            if (input.SkiingOff != 0)
+                output.Add(Row(HubProblemCode.SkiingOff, (byte)(input.SkiingOff <= 2 ? 3 : 2), detail: input.SkiingOff));
+
             // 2. Lodges.
             // The resort's own off-season closing is no problem. The player's switched-off lodges still are.
             int resortClosed = input.OffSeason ? Math.Max(0, Math.Min(input.LodgesClosedByResort, input.Lodges - input.LodgesActive)) : 0;
@@ -1264,6 +1275,8 @@ namespace SkiResortMod.Systems
                             output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, detail: l.PowerCause, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
+                        else if (l.Out)
+                            output.Add(Row(HubProblemCode.LiftOut, 2, liftIndex: k));
                         // A running lift no skier can reach (the hub's line 2 said so in the spec-line gray, and "All running"
                         // stood above it). No way in is the cause (2); only from lifts without riders follows from another row (1).
                         else if (l.Feed == HubRules.FeedNoWayIn)

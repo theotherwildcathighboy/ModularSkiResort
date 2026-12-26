@@ -2,7 +2,7 @@
 
 ## Pages and controls
 
-The first page is "Today on the mountain" (TodayCard) while the area has a day to show. The header's History button and the status line
+The first page is "Today on the mountain" (TodayCard) while the area has a day to show. The status line and a row on the season page
 open the view.
 
 The top level shows the chart and the number that matters. The headline is the last whole month against the same month a year earlier.

@@ -708,8 +708,6 @@ type Game.Rendering.RouteBufferSystem class 0610c4b152
 type Game.Rendering.RouteRenderSystem class 09cafeaf5a
 type Game.Rendering.Skeleton struct a66af6d7f6 burst:w:BullwheelBoneSystem,TrainBoneSystem m_BufferAllocation:NativeHeapBlock m_BoneOffset:int m_LayerOffset:int m_CurrentUpdated:bool m_HistoryUpdated:bool m_RequireHistory:bool
 type Game.Rendering.TerrainMaterialSystem class 2b9fe03650
-type Game.Rendering.UndergroundPass class 2eaa51639c
-type Game.Rendering.UndergroundViewSystem class ef72630ff5
 type Game.Rendering.Viewer class 61c2e21eb0
 type Game.Rendering.WindTextureSystem class 36fe2c2ec2
 type Game.Routes.AccessLane struct 7b02834780 m_Lane:Entity m_CurvePos:float
@@ -1070,7 +1068,6 @@ anchor SkiPisteMapSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiPlacementInfoviewSystem before Game.UI.InGame.InfoviewsUISystem UIUpdate
 anchor SkiResortAttractivenessSystem after Game.Simulation.AttractionSystem GameSimulation interval{return 16;}
 anchor SkiRiderComposeSystem after Game.Rendering.RelativeObjectSystem Rendering
-anchor SkiRunContourSystem before Game.Rendering.UndergroundViewSystem PreCulling
 anchor SkiRunDecalSystem after Game.Rendering.AreaBatchSystem PreCulling
 anchor SkiRunDrawFeedbackSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiRunLayerMigrationSystem after Game.Serialization.RequiredComponentSystem Deserialize
@@ -1078,7 +1075,6 @@ anchor SkiRunLayerSystem before Game.Rendering.AreaBatchSystem PreCulling
 anchor SkiRunOutlineSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiRunPropSystem before Game.Objects.SecondaryObjectSystem Modification4B
 anchor SkiRunSurfaceSystem after Game.Simulation.WetnessSystem GameSimulation interval{return 256;}
-anchor SkiRunToolAssistSystem before Game.Notifications.IconCommandSystem ModificationEnd
 anchor SkiRunTooltipSystem after Game.UI.Tooltip.AreaToolTooltipSystem UITooltip
 anchor SkiSnowInjectionSystem after Game.Simulation.SnowSystem GameSimulation interval{return 4;}
 anchor SkiSnowLineOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering

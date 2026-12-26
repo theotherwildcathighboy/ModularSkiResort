@@ -36,8 +36,12 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day
 
         /// <summary>A rider just handed to a ski carrier at the top of the lift at <paramref name="baseStation"/>.</summary>
-        private void NoteOnCarrier(Rider r, Entity baseStation) =>
+        private void NoteOnCarrier(Rider r, Entity baseStation)
+        {
+            if (m_Faults.PersonsOut > 0 && !EntityManager.HasComponent<CurrentVehicle>(r.Body))
+                return;   // its handover threw and it walks (SkiCarrierSystem.OnTopHandoff)
             m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing };
+        }
 
         /// <summary>A skier the carrier system adopted from a save: m_OnCarrier is memory only, so its day is read back as
         /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's

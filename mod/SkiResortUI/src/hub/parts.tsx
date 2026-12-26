@@ -24,6 +24,7 @@ import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
 import { IconKey, iconKeyOf } from "./iconKey";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 /** The resolved unit and slope choices (Options > Lengths and elevation, Weather, Slope; binding displayUnits, units.ts unpackUnits).
@@ -552,6 +553,10 @@ export function SubLine({ children, tip }: { children: string | JSX.Element; tip
   );
 }
 
+/** A row that opens in place has its arrow at the end, down or up. A row that goes to a page has one to the right. */
+export const GLYPH_MORE = "Media/Glyphs/ThickStrokeArrowDown.svg";
+export const GLYPH_LESS = "Media/Glyphs/ThickStrokeArrowUp.svg";
+
 export function Divider(): JSX.Element {
   return <div className={styles.divider} />;
 }
@@ -714,7 +719,7 @@ export function ToggleAct({ label, tip, on, disabled, onSelect }: {
 }): JSX.Element {
   return (
     <Tip tip={tip}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.toggleAct }} disabled={!!disabled} selected={on} onSelect={onSelect}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.toggleAct }} disabled={!!disabled} selected={on} selectSound={CLICK_SOUND.toggle} onSelect={onSelect}>
         <CheckBox on={on} />
         <div className={styles.toggleLabel}>{label}</div>
       </Button>

@@ -11,6 +11,7 @@
 import { useEffect } from "react";
 import { reportUiError } from "./report";
 import { toggledFolds } from "./hubRules";
+import type { DockTool } from "./hubRules";
 import { bindLocalValue, useValue } from "cs2/api";
 import type { Entity } from "cs2/utils";
 import {
@@ -32,14 +33,14 @@ export const editLift$ = bindLocalValue<string>("");
 
 /** The views under the tiles. Buildings joins the object views (Trails, Lifts, Buildings), before the
  *  metric ones. */
-export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season";
+export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season" | "attraction";
 
-export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"];
+export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction"];
 
 /** The views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
- *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx). Both stand last, so a view's
- *  index is the same in both lists. */
-export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season");
+ *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx), the attraction's page from
+ *  the Overview. These stand last, so a view's index is the same in both lists. */
+export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction");
 
 /** The view the History button left. A second click on the lit button goes back there. Local only. */
 export const historyBack$ = bindLocalValue<HubView>("overview");
@@ -83,6 +84,11 @@ export const signLast$ = bindLocalValue<string>("");
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
 
+/** The tool that runs (hubRules.DockTool, set by BuildStrip), "" = none. While one runs the panel is a small card (HubPanel). */
+export const toolOn$ = bindLocalValue<DockTool | "">("");
+/** The player wants the full panel while a tool runs. The choice stays until the player changes it or the UI reloads. */
+export const cardOff$ = bindLocalValue<boolean>(false);
+
 /** The footer's shape ("1" open, "0" closed, set by BuildStrip). When it changes, the view pager re-fits at once, not on its next poll. */
 export const footerShape$ = bindLocalValue<string>("");
 
@@ -104,7 +110,7 @@ export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
 // height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
 // two folds that say why guests stayed away (the trips, the price). Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain", money: "prices", guests: "sent,tickets" };
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */

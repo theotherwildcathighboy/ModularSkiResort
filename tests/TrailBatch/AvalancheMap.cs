@@ -396,6 +396,82 @@ namespace TrailBatch
             }
         }
 
+        /// <summary>The time of the roads' part of a scan, one thread: each path asks the recorded roads in its box, with nine fixed points and by
+        /// the rule. Then the worst case: a 100 m road across the middle of every path.</summary>
+        private static void NetTime(string map, HostGrid g, JsonDocument doc)
+        {
+            var edges = new List<HostEdge>();
+            foreach (JsonElement e in doc.RootElement.GetProperty("roads").EnumerateArray())
+            {
+                float[] v = e.GetProperty("pts").EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                float2[] p = Enumerable.Range(0, v.Length / 2).Select(i => new float2(v[2 * i], v[2 * i + 1])).ToArray();
+                if (p.Length < 2)
+                    continue;
+                int n = p.Length - 1;
+                float third = math.distance(p[0], p[n]) / 3f;
+                edges.Add(new HostEdge { A = p[0], D = p[n], B = p[0] + third * math.normalizesafe(p[1] - p[0]), C = p[n] + third * math.normalizesafe(p[n - 1] - p[n]) });
+            }
+            var pts = new HostPoints { A = g.Points.ToArray() };
+            var asked = new List<(int zone, int edge)>();
+            for (int k = 0; k < g.Zones.Count; k++)
+            {
+                AvalancheZone z = g.Zones[k];
+                float2 lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+                for (int i = z.From; i < z.From + z.Count; i++)
+                {
+                    lo = math.min(lo, pts.A[i].xz);
+                    hi = math.max(hi, pts.A[i].xz);
+                }
+                for (int i = 0; i < edges.Count; i++)
+                {
+                    HostEdge e = edges[i];
+                    if (math.all(math.max(math.max(e.A, e.B), math.max(e.C, e.D)) >= lo - z.ReachM) && math.all(math.min(math.min(e.A, e.B), math.min(e.C, e.D)) <= hi + z.ReachM))
+                        asked.Add((k, i));
+                }
+            }
+            NetTime(map, $"{edges.Count} recorded roads", ref pts, g, edges, asked);
+            edges.Clear();
+            asked.Clear();
+            for (int k = 0; k < g.Zones.Count; k++)
+            {
+                AvalancheZone z = g.Zones[k];
+                int i = z.From + z.Count / 2;
+                if (z.Count < 3)
+                    continue;
+                float2 along = math.normalizesafe(pts.A[i + 1].xz - pts.A[i - 1].xz, new float2(1f, 0f)), across = 50f * new float2(-along.y, along.x);
+                float2 m = pts.A[i].xz;
+                asked.Add((k, edges.Count));
+                edges.Add(new HostEdge { A = m - across, B = m - across / 3f, C = m + across / 3f, D = m + across });
+            }
+            NetTime(map, "a road across every path", ref pts, g, edges, asked);
+        }
+
+        private static void NetTime(string map, string what, ref HostPoints pts, HostGrid g, List<HostEdge> edges, List<(int zone, int edge)> asked)
+        {
+            HostRows none = default;
+            var was = new List<double>();
+            var now = new List<double>();
+            int found = 0, nine = 0;
+            for (int run = 0; run < 15; run++)
+            {
+                found = nine = 0;
+                var t = Stopwatch.StartNew();
+                foreach ((int zone, int edge) in asked)
+                    nine += NinePoints(ref pts, ref none, g.Zones[zone], edges[edge]) != 0 ? 1 : 0;
+                was.Add(t.Elapsed.TotalMilliseconds);
+                t.Restart();
+                foreach ((int zone, int edge) in asked)
+                {
+                    HostEdge e = edges[edge];
+                    found += AvalancheAreaRules.Arrives(ref pts, ref none, g.Zones[zone], ref e, e.A, e.B, e.C, e.D) != 0 ? 1 : 0;
+                }
+                now.Add(t.Elapsed.TotalMilliseconds);
+            }
+            was.Sort();
+            now.Sort();
+            Console.WriteLine($"MAP {map}: {what}, {asked.Count} asked by the paths' boxes: {nine} found in {was[7]:F2} ms with nine fixed points, {found} in {now[7]:F2} ms by the rule (medians of 15)");
+        }
+
         /// <summary>The recorded buildings and main roads of the city in the paths, and the areas for the pictures.</summary>
         private static void Exposed(string dir, string map, HostGrid g)
         {
@@ -444,6 +520,7 @@ namespace TrailBatch
             }
             foreach (int s in byHouse)
                 hit[AvalancheAreaRules.ClassOf((byte)s)]++;
+            NetTime(map, g, doc);
             var t = Stopwatch.StartNew();
             HostArea a = Areas(g);
             double ms = t.Elapsed.TotalMilliseconds;

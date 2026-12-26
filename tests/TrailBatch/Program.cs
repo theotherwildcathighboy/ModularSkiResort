@@ -141,6 +141,7 @@ namespace TrailBatch
             TooltipFlipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TooltipFlip.cs)
             OpenTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (OpenTruth.cs)
             ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (ProbeGate.cs)
+            TrailSideTests();   // TB-SIDE: the side view in the hub's small card (TrailSide.cs)
             RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (RatingShown.cs)
             SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (SummerClear.cs)
             GroomCapacityTests();   // TB-GN, TB-GC: the grooming sheds' night, the tours, the coverage colors (GroomCapacity.cs)

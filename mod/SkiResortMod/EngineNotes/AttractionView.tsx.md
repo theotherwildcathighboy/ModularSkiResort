@@ -1,4 +1,4 @@
-# OverviewView.tsx: the score receipt's layers and the Mountain fact sheet
+# AttractionView.tsx: the score receipt's layers and the Mountain fact sheet
 
 ## The receipt
 

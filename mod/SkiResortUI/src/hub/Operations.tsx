@@ -26,6 +26,7 @@ import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, areaArg, cx, numArg, useResetAfter, useUnits } from "./parts";
 import { gunLineOf, runTitle } from "./RunList";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 const VIEW = "buildings";
@@ -197,7 +198,7 @@ export function SnowOrderFold({ area, runs, live, t }: { area: OperationsArea; r
   return (
     <>
       <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, open && styles.foldRowOpen, last && styles.foldRowLast) }}
-        onSelect={() => toggleFold(VIEW, ORDER_FOLD)}>
+        selectSound={CLICK_SOUND.fold} onSelect={() => toggleFold(VIEW, ORDER_FOLD)}>
         <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
         <div className={cx(styles.glyphCard, styles.bldIcon)}>
           <Glyph src={TRAIL_TOGGLE_GLYPH.guns} className={styles.glyphCardGlyph} />

@@ -477,7 +477,7 @@ export interface PlannerStepInput {
 export function plannerStepIndex(s: PlannerStepInput): number {
   const at = (step: PlannerStep): number => PLANNER_STEPS.indexOf(step);
   if (s.phase === "Scanning") return at("scan");
-  if (s.phase === "Preview" || s.phase === "Emitted" || s.phase === "Retry" || s.phase === "Applying") return at("build");
+  if (s.phase === "Preview" || s.phase === "Emitted" || s.phase === "Retry") return at("build");
   if (s.liftsRunning) return at("lifts");
   if (s.batchRuns > 0 || (s.corners >= 3 && s.liftsStarted)) {
     if (s.treeJob || (!s.treesPlanted && !s.liftsStarted)) return at("trees");
@@ -876,6 +876,12 @@ export function mergeGate(merged: boolean, geometry: boolean, near: boolean): Me
   if (merged) return "open";
   if (!geometry) return "noGeometry";
   return near ? "open" : "far";
+}
+
+/** The tier a first merge starts with: the allowed one with the lowest fee, on a tie the lower monthly cost. -1 = none is allowed. */
+export function firstMergeTier(allowed: readonly number[], charge: readonly number[], monthly: readonly number[]): number {
+  const at = (v: readonly number[], t: number): number => v[t] ?? Infinity;
+  return allowed.reduce((a, t) => (a < 0 || at(charge, t) < at(charge, a) || (at(charge, t) === at(charge, a) && at(monthly, t) < at(monthly, a)) ? t : a), -1);
 }
 
 /** The city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
@@ -1557,7 +1563,7 @@ export function lodgeSpendShown(l: ResortLive | null): boolean {
  *  Options share above 0). They are also drawn when a pass was sold or a holder skied. */
 export function passesShown(l: ResortLive | null, city: CityStats): boolean {
   if (!l) return false;
-  return city.passShare > 0 || l.passesSoldSeason > 0 || l.passHoldersThisMonth > 0 || l.passHoldersLastMonth > 0;
+  return city.passShare > 0 || l.passesInForce > 0 || l.passesSoldSeason > 0 || l.passHoldersThisMonth > 0 || l.passHoldersLastMonth > 0;
 }
 
 /** The Money view's lesson row and the Guests view's "took a lesson" row are drawn once a lesson was taken

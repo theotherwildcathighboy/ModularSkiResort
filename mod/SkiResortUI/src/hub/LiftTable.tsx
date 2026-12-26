@@ -232,10 +232,10 @@ function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, t
   const inner = (
     <>
       {halfDot ? <HalfDot /> : <div className={markCls} />}
-      <div className={styles.rowName}>
+      <div className={cx(styles.rowName, !renaming && styles.liftPlateCell)}>
         {renaming ? (
           <RenameField key="rename" initial={row.name} onCommit={(text) => onRename(row, text)} onClose={onRenameClose} />
-        ) : row.name}
+        ) : <div className={styles.liftPlate}>{row.name}</div>}
       </div>
       {typeWords && (
         <StableWidth samples={typeWords} align="end" className={styles.liftTypeWord}>
