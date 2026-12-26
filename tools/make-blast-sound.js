@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/*
+ * tools/make-blast-sound.js - computes the clips of the avalanche blast, mod/SkiResortMod/Sounds/blast.wav, blast-2.wav and blast-3.wav:
+ * a dull thump far away in the snow, a soft crack, and the echoes of the slopes around it. No recording goes in, and the same script
+ * gives the same clips. It prints the level and the spectrum of every clip in the folder, to compare the blast with the lifts.
+ *
+ * Usage: node tools/make-blast-sound.js [--list] [folder]     (--list: only print, write nothing)
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const RATE = 44100;
+const PEAK = 0.8;   // the mod brings each one shot to this peak anyway (LiftSoundAsset)
+
+// one row per clip. body: the pitch falls from the first to the second Hz. echoes: seconds after the hit, level, and the pitch above which it is dull
+const CLIPS = [
+    { name: 'blast', seed: 11, seconds: 2.9, body: [84, 47], crack: 0.16, echoes: [[0.52, 0.30, 330], [1.08, 0.17, 230], [1.83, 0.09, 170]] },
+    { name: 'blast-2', seed: 23, seconds: 2.6, body: [76, 43], crack: 0.12, echoes: [[0.68, 0.26, 290], [1.42, 0.13, 190]] },
+    { name: 'blast-3', seed: 37, seconds: 3.0, body: [90, 51], crack: 0.14, echoes: [[0.41, 0.24, 350], [0.97, 0.19, 240], [2.02, 0.08, 160]] },
+];
+
+/** Numbers from 0 to 1, the same ones for the same seed (mulberry32). */
+function randomOf(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/** A low pass or high pass of the second order over the samples (the common audio filter formulas, Q 0.707). */
+function filter(x, kind, hz) {
+    const w = 2 * Math.PI * hz / RATE, c = Math.cos(w), alpha = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + alpha;
+    const side = kind === 'low' ? (1 - c) / 2 : (1 + c) / 2, b0 = side / a0, b1 = (kind === 'low' ? 1 - c : -(1 + c)) / a0;
+    const a1 = -2 * c / a0, a2 = (1 - alpha) / a0, y = new Float64Array(x.length);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) {
+        const v = b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+    }
+    return y;
+}
+
+const noise = (n, random) => Float64Array.from({ length: n }, () => random() * 2 - 1);
+const rise = (t, s) => t < s ? 0.5 - 0.5 * Math.cos(Math.PI * t / s) : 1;
+const level = x => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
+
+function scaled(x, peak) {
+    const top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    return x.map(v => v * peak / top);
+}
+
+/** The hit itself, about 0.3 s: the falling tone with a little of its overtones, the air it pushes, and the crack. */
+function hit(clip, random) {
+    const n = Math.round(0.5 * RATE), [from, to] = clip.body, out = new Float64Array(n);
+    const air = scaled(filter(filter(noise(n, random), 'low', 130), 'high', 35), 1);
+    const crack = scaled(filter(filter(noise(n, random), 'low', 1100), 'high', 260), 1);
+    let turn = 0;
+    for (let i = 0; i < n; i++) {
+        const t = i / RATE;
+        turn += (to + (from - to) * Math.exp(-t / 0.07)) / RATE;
+        // the bend adds overtones: a small speaker gives no 50 Hz, and the ear still hears the thump by them
+        const tone = Math.tanh(1.9 * Math.sin(2 * Math.PI * turn) + 0.35) * Math.exp(-t / 0.085);
+        out[i] = rise(t, 0.007) * (0.72 * tone + 0.45 * air[i] * Math.exp(-t / 0.095)) + clip.crack * rise(t, 0.002) * crack[i] * Math.exp(-t / 0.028);
+    }
+    return filter(out, 'low', 900);
+}
+
+/** An echo is the hit from many places of a slope: some hundred copies spread over a short time, and duller. */
+function addEcho(out, dry, [at, gain, dullHz], random) {
+    const copies = 160, spreadS = 0.07 + 0.06 * at, wet = new Float64Array(dry.length + Math.ceil(spreadS * 3 * RATE));
+    for (let k = 0; k < copies; k++) {
+        const late = Math.round(-Math.log(1 - 0.94 * random()) * spreadS * RATE), sign = random() < 0.5 ? -1 : 1;
+        for (let i = 0; i < dry.length; i++)
+            if (late + i < wet.length)
+                wet[late + i] += sign * dry[i];
+    }
+    const dull = scaled(filter(wet, 'low', dullHz), gain), first = Math.round(at * RATE);
+    for (let i = 0; i < dull.length && first + i < out.length; i++)
+        out[first + i] += dull[i];
+}
+
+function make(clip) {
+    const random = randomOf(clip.seed), n = Math.round(clip.seconds * RATE), out = new Float64Array(n), dry = scaled(hit(clip, random), 1);
+    out.set(dry);
+    for (const echo of clip.echoes)
+        addEcho(out, dry, echo, random);
+    // the last echoes run together to a low murmur that dies away
+    const murmur = scaled(filter(filter(noise(n, random), 'low', 110), 'high', 40), 0.16);
+    for (let i = 0; i < n; i++) {
+        const t = i / RATE;
+        out[i] = (out[i] + murmur[i] * rise(t, 0.4) * Math.exp(-t / 0.9)) * rise(clip.seconds - t, 0.5);
+    }
+    return scaled(filter(out, 'high', 28), PEAK);
+}
+
+function wav(samples) {
+    const b = Buffer.alloc(44 + samples.length * 2);
+    b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
+    b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+    b.write('data', 36); b.writeUInt32LE(samples.length * 2, 40);
+    samples.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+    return b;
+}
+
+/** One line: seconds, peak, mean level and loudest 50 ms in dB, and the share of the energy in five bands. Mono 16 bit at 44.1 kHz only. */
+function describe(file) {
+    const b = fs.readFileSync(file), data = b.indexOf('data', 12, 'latin1');
+    if (b.readUInt16LE(22) !== 1 || b.readUInt16LE(34) !== 16 || b.readUInt32LE(24) !== RATE)
+        return path.basename(file).padEnd(20) + 'another format';
+    const x = Float64Array.from({ length: Math.floor((b.length - data - 8) / 2) }, (_, i) => b.readInt16LE(data + 8 + i * 2) / 32768);
+    const db = v => (20 * Math.log10(v || 1e-9)).toFixed(1).padStart(6), step = Math.round(0.05 * RATE);
+    let loud = 0;
+    for (let i = 0; i + step <= x.length; i += step)
+        loud = Math.max(loud, level(x.subarray(i, i + step)));
+    const energy = y => y.reduce((s, v) => s + v * v, 0), edges = [40, 90, 250, 1000], all = energy(x);
+    const steep = (y, hz) => filter(filter(y, 'low', hz), 'low', hz), below = edges.map(hz => energy(steep(x, hz)) / all);
+    const share = [...below, 1].map((v, i) => Math.max(0, 100 * (v - (i ? below[i - 1] : 0))).toFixed(0).padStart(4) + ' %');
+    return `${path.basename(file).padEnd(20)}${(x.length / RATE).toFixed(2)} s  peak ${db(x.reduce((m, v) => Math.max(m, Math.abs(v)), 0))}  mean ${db(level(x))}  loudest ${db(loud)}  ${share.join(' ')}`;
+}
+
+const args = process.argv.slice(2), list = args.includes('--list');
+const folder = args.find(a => a !== '--list') || path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Sounds');
+if (!list)
+    for (const clip of CLIPS)
+        fs.writeFileSync(path.join(folder, clip.name + '.wav'), wav(make(clip)));
+console.log('dB of full scale; energy under 40 Hz, 40-90, 90-250, 250-1000, over 1000 Hz');
+for (const f of fs.readdirSync(folder).filter(f => f.endsWith('.wav')).sort())
+    console.log(describe(path.join(folder, f)));

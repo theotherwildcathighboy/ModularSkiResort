@@ -290,6 +290,7 @@
     <Compile Include="PitchTests.cs" />
     <!-- The lift sounds: the table, the voices, the tower passes, the samples (LS387-*). The rules take pointers: the Burst job calls them. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftSoundRules.cs" Link="LiftSoundRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BlastSoundRules.cs" Link="BlastSoundRules.cs" />
     <Compile Include="LiftSoundTests.cs" />
   </ItemGroup>
   <ItemGroup>

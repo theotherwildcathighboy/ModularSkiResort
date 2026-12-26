@@ -1,4 +1,5 @@
 Sounds of the ski lifts: recordings by other people. Each keeps its own license; the license of the mod does not cover these files.
+The blast at the end of this list is our own work.
 
 "Chair lift at base of Mount Sima" by SoundsLikeYukon
 https://freesound.org/s/819799/
@@ -14,3 +15,6 @@ Used in: drive-tbar.wav (cut, leveled, mixed to mono)
 https://freesound.org/s/519459/
 Creative Commons 0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 Used in: pass-chair.wav, pass-chair-2.wav, pass-chair-3.wav, pass-chair-4.wav, pass-cabin.wav, pass-cabin-2.wav, pass-tbar.wav, pass-tbar-2.wav (cut, leveled, speed changed)
+
+The avalanche blast: our own work, computed by tools/make-blast-sound.js. No recording is in it. The license of the mod covers it.
+Used in: blast.wav, blast-2.wav, blast-3.wav
