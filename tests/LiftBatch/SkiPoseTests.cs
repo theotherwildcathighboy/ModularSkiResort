@@ -4,6 +4,8 @@
 // - SP-2  the lean always points to the middle of the turn, at every level and speed.
 // - SP-3  the poles: at every frame the grips are in the hands and the tips keep their margin over the snow, on slopes and rolls.
 // - SP-4  the hands' table has no step; the boarders' clip time runs and stays inside the loop.
+// - SP-5  a stop at the side of the trail: no jump in the clip's time, the blend or the hands from the last turn to the next one; Idle plays
+//         only while it has all of the body.
 
 using System;
 using System.Collections.Generic;
@@ -25,6 +27,52 @@ namespace LiftBatch
             Runs();
             Poles();
             Tables();
+            Stands();
+        }
+
+        private static void Stands()
+        {
+            const float dt = 1f / 60f;
+            float mostT = 0f, mostW = 0f, mostHand = 0f, most = 0f, least = 9f;
+            for (int k = 0; k < 200; k++)
+            {
+                byte tier = (byte)(k % 4);
+                float own = k / 100f - 1f, v = 4f + 0.05f * k, s = 60f, time = 0f, came = -1f, leave = 0f;
+                SkiLine line = SkiCarrierRules.LineFor(tier, (uint)k * 77u);
+                Check(SkiStopRules.Plan(line, 12f, 0f, 100f, k % 2 == 0 ? 13f : -13f, SkiStopRules.BrakeMps2, out SkiStop at) && at.In >= SkiStopRules.RampMinM, "SP-5", "no room for a stop");
+                SkierLook was = default;
+                float3 handWas = float3.zero;
+                for (; s < 115f && time < 90f; time += dt)
+                {
+                    float speed = SkiStopRules.Speed(at, s, v), next = s + speed * dt;
+                    if (s <= at.S && next >= at.S && came < 0f)
+                    {
+                        came = time;
+                        leave = time + 5f + 0.1f * k;
+                    }
+                    if (s <= at.S && next >= at.S && time < leave)
+                        next = at.S;
+                    s = next;
+                    var path = new SkiPath { SEnd = 1000f };
+                    float frame = SkiPoseRules.Frame(speed, SkiPoseRules.Turn(line, path, s), tier, own);
+                    SkierLook look = SkiPoseRules.Stand(at, s, frame, came < 0f ? 0f : time - came, came < 0f ? 0f : leave - time, own, out float3 hand);
+                    if (was.T > 0f)
+                    {
+                        mostT = math.max(mostT, math.abs(look.T - was.T) / dt);
+                        mostW = math.max(mostW, math.abs(look.W - was.W) / dt);
+                        mostHand = math.max(mostHand, math.distance(hand, handWas) / dt);
+                    }
+                    most = math.max(most, look.T);
+                    least = math.min(least, look.T);
+                    Check(look.W >= 1f || look.T <= SkiPoseRules.FrameMax / SkiPoseRules.Fps + 1e-3f, "SP-5", $"the squat shows at {look.T:F2} s with Idle at {look.W:F2}");
+                    was = look;
+                    handWas = hand;
+                }
+                Check(time < 60f && was.W == 0f, "SP-5", $"skier {k} never leaves");
+            }
+            Check(mostT < 2.5f && mostW < 3f && mostHand < 1.2f, "SP-5", $"the clip runs at {mostT:F2}, the blend changes by {mostW:F1} a second, the hands move {mostHand:F2} m/s");
+            Check(least >= 1.13f && most < 2.1f, "SP-5", $"the clips show {least:F2} to {most:F2} s");
+            Report.Add($"a stop: the clip at most {mostT:F2} times its speed, the blend {mostW:F1} a second, the hands {mostHand:F2} m/s; clip time {least:F2} to {most:F2} s");
         }
 
         internal static UniformSpine Trail(float lengthM, float widthM, uint seed)

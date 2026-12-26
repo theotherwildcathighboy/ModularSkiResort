@@ -98,6 +98,7 @@ namespace SkiResortMod.Systems
             public float EaseM, EaseSlope, EaseS;   // the rest of the line it had before its run's things changed (SkierClear.Shift), from arc EaseS on
             public byte Hidden;          // 1 = skied hidden (a glide or transfer that does not read, SkiCarrierRules.GlideVisible)
             public WorldPickRules.PickTrail Trail;   // its last places, for a click (SkiCarrierSystem.Pick.cs)
+            public SkierRest Rest;       // its stop on this run (SkiCarrierSystem.Rest.cs)
             public SkierLook Look;       // what its body shows (SkiPoseRules), for SkiRiderComposeSystem
         }
 
@@ -214,6 +215,8 @@ namespace SkiResortMod.Systems
                     float s = SkiCarrierRules.Advance(c.S, c.S >= c.Path.Begin ? dts : DtS, here);
                     if (c.Hidden != 0)
                         s = SkiPaceRules.HiddenGlideS(c.S, s, c.Path.SStart);   // shown again at the spine entry, never past it
+                    if (c.Rest.Kind != RestNone)
+                        s = Hold(ref c, s);
                     if (s >= c.Path.Finish)
                     {
                         s = c.Path.Finish;
@@ -234,7 +237,15 @@ namespace SkiResortMod.Systems
                 c.RibbonLift = SkierRibbonRules.Approach(c.RibbonLift, ribbon, RibbonStep);
                 float3 pos = new float3(p.Position.x, 0f, p.Position.y);
                 pos.y = TerrainUtils.SampleHeight(ref Heights, pos) + c.RibbonLift + RiderGearRules.GearClearM;
-                float3 fwd = new float3(p.Heading.x, 0f, p.Heading.y);
+                float2 heading = p.Heading;
+                float across = 0f;   // 1 = it stands at the side of the trail, the skis across the slope
+                bool rests = c.Rest.Kind != RestNone && math.abs(c.S - c.Rest.At.S) < SkiStopRules.TurnInM;
+                if (rests)
+                {
+                    across = SkiStopRules.Across(c.Rest.At, c.S);
+                    heading = SkiStopRules.Turned(heading, across * SkiStopRules.YawRad(c.Rest.At, SkiPoseRules.Own(c.Body.Index, c.Body.Version)));
+                }
+                float3 fwd = new float3(heading.x, 0f, heading.y);
                 float3 behind = pos - fwd * SkiCarrierRules.SlopeProbeM, ahead = pos + fwd * SkiCarrierRules.SlopeProbeM;
                 behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
                 ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
@@ -246,7 +257,7 @@ namespace SkiResortMod.Systems
                 right.y = TerrainUtils.SampleHeight(ref Heights, right);
                 float3 normal = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
                 float crossRad = SkiCarrierRules.CrossSlope(normal, fwd);
-                float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad);
+                float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad) * (1f - across);   // who stands stands upright, on the uphill edges
                 byte board = c.Line.Board;
                 pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // skis or board off the snow along its normal; the rider moves with them
                 float slopeDown = SkiCarrierRules.SlopeDown(behind, ahead);
@@ -259,11 +270,16 @@ namespace SkiResortMod.Systems
                     float frame = SkiPoseRules.Frame(p.SpeedMps, SkiPoseRules.Turn(c.Line, c.Path, c.S), c.Line.Tier, own);
                     c.Look = new SkierLook { T = board == SkiCarrierRules.BoardNone ? frame / SkiPoseRules.Fps : SkiPoseRules.BoardTime(ClockS, own) };
                     tilt = SkiPoseRules.TiltRad(p.SpeedMps, tilt);
-                    hand = SkiPoseRules.Hand(frame);
+                    if (rests && board == SkiCarrierRules.BoardNone)
+                        c.Look = SkiPoseRules.Stand(c.Rest.At, c.S, frame, c.Rest.Arrived > 0f ? ClockS - c.Rest.Arrived : 0f, LeaveS(c.Rest) - ClockS, own, out hand);
+                    else
+                        hand = SkiPoseRules.Hand(frame);
                 }
                 else
                     hand = RiderGearRules.StanceHand(RiderGearRules.StanceVariant(c.Body.Index, c.Body.Version));
-                quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), slopeDown, SlopeShare, tilt,
+                tilt *= 1f - across;
+                float slopeShare = SlopeShare * (1f - across);
+                quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), slopeDown, slopeShare, tilt,
                     SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
                 Write(c.Carrier, pos, rot);
                 if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
@@ -278,7 +294,7 @@ namespace SkiResortMod.Systems
                 {
                     // The poles: the grips in the hands, counter-rotated about the grips by the body's pitch (more where the snow allows), so
                     // the shafts point down and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
-                    float counter = RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM, hand);
+                    float counter = RiderGearRules.PoleCounterRad(rot, normal, slopeShare * slopeDown + tilt, RiderGearRules.TipMarginM, hand);
                     RiderGearRules.CounterPose(pos, rot, counter, hand, out float3 polePos, out quaternion poleRot);
                     Write(c.Poles, polePos, poleRot);   // the grips stay in the hands
                 }
@@ -320,6 +336,28 @@ namespace SkiResortMod.Systems
                 c.Trail.Push(pos, RealS);
             }
 
+            /// <summary>A skier with a stop: it stands there until its time is over. Past the way back to its own line the stop is
+            /// forgotten.</summary>
+            private float Hold(ref CarrierState c, float s)
+            {
+                SkiStop at = c.Rest.At;
+                if (c.S > at.S)
+                {
+                    if (c.S >= at.S + at.Out)
+                        c.Rest = default;
+                    return s;
+                }
+                if (s < at.S)
+                    return s;
+                if (c.Rest.Arrived <= 0f)
+                    c.Rest.Arrived = math.max(1e-3f, ClockS);
+                return ClockS < LeaveS(c.Rest) ? at.S : s;
+            }
+
+            /// <summary>When it goes on, on ClockS.</summary>
+            private static float LeaveS(in SkierRest r) =>
+                r.LeaveAt < 0f ? 0f : math.clamp(r.LeaveAt, r.Arrived + SkiStopRules.MinStandS, r.Arrived + SkiStopRules.MaxStandS);
+
             /// <summary>What the skier keeps clear of around s.</summary>
             private ClearNear Near(in CarrierState c, float s)
             {
@@ -329,6 +367,7 @@ namespace SkiResortMod.Systems
                 near.EaseM = c.EaseM;
                 near.EaseSlope = c.EaseSlope;
                 near.EaseS = c.EaseS;
+                near.Stop = c.Rest.At;
                 return near;
             }
 
@@ -424,6 +463,7 @@ namespace SkiResortMod.Systems
             public float Length, UsableRef;
             public int Slice = -1;
             public ClearTable Clear;     // the things in the way on it (SkierClearSystem); null = none known
+            public RestGroup[] Groups;   // who stands at Clear.Rests (SkiCarrierSystem.Rest.cs)
             // trails (traffic): the spine runs against the points when Reversed; the trail's own length and the segments
             public bool Reversed;
             public float TrailLengthM;
@@ -666,6 +706,7 @@ namespace SkiResortMod.Systems
             m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = m_AreaWorkers = 0;
             ForgetAbility();
             ForgetParty();
+            ForgetRest();
             ForgetBootWalk();
             ForgetAdopt();
             m_Catches.Clear();   // entity indices are reused across loads
@@ -1349,6 +1390,7 @@ namespace SkiResortMod.Systems
             }
             c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
             c.EaseM = c.EaseSlope = 0f;
+            c.Rest = default;
             c.Phase = PhaseSki;
             c.Decided = 0;
             c.Flags = 0;
@@ -1356,6 +1398,8 @@ namespace SkiResortMod.Systems
             if (!chain)
                 KeepPlace(ref c, sp);
             ArmFork(ref c, sp, chain ? s : c.S, chain);
+            if (chain)
+                PlanRest(ref c, sp);
         }
 
         /// <summary>The run a skier skied left (deleted, converted, split): the spine it now stands on, preferring the trails made from its
@@ -1533,6 +1577,7 @@ namespace SkiResortMod.Systems
                 };
                 NoteGlide(ref started, path.GlideFrom, entry, false);   // hidden over a glide that does not read
                 ArmFork(ref started, sp, TopForkFrom(sp, cand.SEntry, list), true);
+                PlanRest(ref started, sp);
                 m_States.Add(started);
                 NoteRun(creature, sp);
                 NoteTopPick(topStation, sp);
@@ -1887,6 +1932,8 @@ namespace SkiResortMod.Systems
                         Remove(i, c);
                         continue;
                     }
+                    if (c.Rest.Kind != RestNone && RestEvents(ref c, sp))
+                        m_States[i] = c;
                     if ((c.Flags & FlagFork) != 0)
                     {
                         DecideFork(ref c, sp);   // the one choice at this fork: stay, or leave the run there for a branch

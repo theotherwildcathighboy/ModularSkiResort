@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         public static readonly bool Posture = true;
 
         /// <summary>The clips a skier can show in place of its squat (SkierLook.Clip).</summary>
-        public const byte ClipNone = 0;
+        public const byte ClipNone = 0, ClipIdle = 1;
 
         /// <summary>The clips' frames a second.</summary>
         public const float Fps = 30f;
@@ -97,6 +97,27 @@ namespace SkiResortMod.Systems
                 case 13: return new float2(1.033f, 0.364f);
                 default: return new float2(1.040f, 0.372f);
             }
+        }
+
+        /// <summary>Standing at the side: the squat's frame while it stands (upright), how much deeper it goes while it brakes, and how far it
+        /// plays into Idle and back. Idle's first two seconds: the arms hang, from frame 68 a hand comes up and would leave the pole.</summary>
+        private const float StandFrame = 36f, BrakeFrames = 5f, IdleS = 0.85f;
+
+        /// <summary>The middle of the hands in Idle, frames 36 to 62, body frame, m.</summary>
+        private static readonly float3 IdleHand = new float3(-0.02f, 0.96f, 0.01f);
+
+        /// <summary>The body of a skier near its stop, <paramref name="frame"/> = its frame on the run. It brakes on bent knees, rises, and
+        /// stands in Idle. The two clips blend at one time, so the squat waits where it stands upright and Idle plays only while it has all of
+        /// the body (<paramref name="stoodS"/> since it came, <paramref name="leaveS"/> until it goes).</summary>
+        public static SkierLook Stand(in SkiStop p, float s, float frame, float stoodS, float leaveS, float own, out float3 hand)
+        {
+            float up = SkiStopRules.Upright(p, s), across = SkiStopRules.Across(p, s);
+            frame = math.clamp(frame + (s < p.S ? BrakeFrames * across : 0f), FrameMin, FrameMax);
+            frame = math.lerp(frame, StandFrame, up);
+            float play = up >= 1f ? SkierClear.Smooth(math.min(stoodS, leaveS) / 2f) : 0f;
+            float t = frame / Fps + play * IdleS * (0.5f - 0.5f * math.cos(2f * math.PI * stoodS / (7f + 1.5f * own)));
+            hand = math.lerp(Hand(frame), IdleHand, up);
+            return new SkierLook { T = t, W = up, Clip = ClipIdle };
         }
 
         /// <summary>The boarders' clip (Vehicle_Scooter01Stopped) is a loop of 122 frames in which hands and feet stand still and the hips and

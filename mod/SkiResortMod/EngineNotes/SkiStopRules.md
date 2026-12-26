@@ -1,0 +1,52 @@
+# SkiStopRules, SkiRestSpots: a break at the side of a trail
+
+Some skiers stop at the edge of a trail for a moment, alone or in a group, and ski on. Three files share the work:
+
+- `SkiRestSpots` finds the places. It runs on the worker of `SkierClearSystem`, after a change on the runs.
+- `SkiCarrierSystem.Rest.cs` decides on the main thread, once per trail and skier, who stops and where.
+- `SkiStopRules` moves the skier inside `MoveJob`: line, speed, the turn of the skis and the body are functions of the arc.
+
+## Places
+
+A place is a stretch of the edge for up to 5 skiers, 2.2 m apart, one above the other. `SkiRestSpots.Of` accepts it when:
+
+- the trail is at least 16 m wide there
+- it is 130 m from the top, 170 m from the end and 200 m from the last place
+- nothing stands within 1.6 m of the skiers, and no road, path, track, waterway or snow shed within 7 m
+- no other run lies closer than 4 m
+- the skiers around it ski their plain lines (no `ClearSection` within 45 m), so a stop never sits at a jump, a halfpipe or a rail
+
+The roads and tracks come from the net search tree through `ThingsJob` (`WantWays`). A new road alone does not start a new reading. The
+hourly one finds it. The main thread adds the rules that change more often: 25 m from a lift station, no fork inside the ramps, no bowl.
+
+## The way
+
+The skier's offset eases to the edge over 32 to 90 m (`Share`, the same curve as the way past a thing). It brakes with 1.8 m/s2 and
+creeps the last bit with 0.5 m/s, so the arc never stands still before the stop. Over the last 4.5 m the skis turn across the slope,
+toward the middle of the trail. Over the last 1.2 m the body rises. A skier stands 0.4 m inside the edge, and the lines of the others
+end 1.5 m inside it. So a stop takes no room from the trail.
+
+The first of a group stands lowest, and each next one stops above the last. So nobody skis through the ones who stand (test TB-RS3).
+
+## Who
+
+- 8 of 100 skiers who start a trail with a free place open a group. 40 of 100 join a group on their way.
+- A party stops as a whole in 15 of 100 cases. Its first member decides, and the others read the answer (`m_PartyRests`). The group
+  waits up to 30 s longer for its last member.
+- A group stands 14 to 22 s of movement, about 5 to 7 game minutes. Then the place is empty for 75 s.
+- No break: a patroller at work, less than a game hour before the end of the ski day, a trail that is closed or dark.
+- When a trail closes or goes dark, `RestEvents` sends everybody on in the same frame.
+
+Nothing is saved. A load puts every skier back on its line from where it stands (`KeepPlace`).
+
+## The body
+
+A skier shows `Male_Idle` or `Female_Idle` through the blend slot (`SkiPoseRules.Stand`). Both clips of a blend play at one clip time. So
+the squat waits at frame 36, where it stands upright, and Idle plays only at weight 1, up to frame 62 and back. From frame 68 on a hand
+comes up and would leave the pole. A boarder keeps its bent stance: its blend slot is in use, and in every other clip the feet stand
+closer than the bindings.
+
+## Traffic and cost
+
+`SampleTraffic` leaves out the skiers who stand, so a break makes no trail crowded. In `MoveJob` a stop adds a few curve evaluations. On
+the main thread a skier without a stop costs one compare a frame.

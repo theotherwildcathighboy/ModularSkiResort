@@ -127,6 +127,9 @@ namespace SkiResortMod.Systems
                         {
                             a.m_MovementSpeed.x = 1f;
                             a.m_Time.x = look.T;
+                            short other = look.Clip == SkiPoseRules.ClipIdle ? sc.Idle : (short)-1;
+                            a.m_ClipIndexBody0I = look.W > 0f ? other : (short)-1;
+                            a.m_Interpolation = look.W > 0f && other >= 0 ? look.W : 0f;
                         }
                         else if (PinT >= 0f)
                         {

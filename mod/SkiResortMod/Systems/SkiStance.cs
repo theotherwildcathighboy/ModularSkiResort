@@ -26,6 +26,7 @@ namespace SkiResortMod.Systems
             public short Board;      // the boarder's Body Idle clip (the boarder activity), -1 = none
             public float BoardLength;
             public short BoardMix;   // the boarders' blend clip, -1 = none
+            public short Idle;       // standing at the side of a trail (SkiPoseRules.Stand), -1 = none
         }
 
         // ---- production values ----
@@ -43,6 +44,7 @@ namespace SkiResortMod.Systems
         internal const float BoardT0 = 0.5f;
         /// <summary>The boarders' look: the blend clip and weight. w 1 = that whole clip.</summary>
         internal const string BoardMixClip = "Vehicle_Scooter01Stopped";
+        internal const string IdleClip = "ale_Idle";   // Male_Idle, Female_Idle: with "ale" no other idle fits
         internal const float BoardMixW0 = 1f;
 
         // ---- the live values (main thread): production, unless the bridge overrides them until the next load ----
@@ -273,7 +275,7 @@ namespace SkiResortMod.Systems
                 float len = clip >= 0 ? clips[clip].m_AnimationLength : 0f;
                 float blen = board >= 0 ? clips[board].m_AnimationLength : 0f;
                 map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix, Board = (short)board, BoardLength = blen,
-                    BoardMix = (short)bmix });
+                    BoardMix = (short)bmix, Idle = (short)FindByName(em, prefabs, s, IdleClip) });
                 if (report != null)
                 {
                     report.Append(first ? "" : ",").Append("{\"style\":\"").Append(prefabs.GetPrefabName(s)).Append("\",\"clip\":").Append(clip)
