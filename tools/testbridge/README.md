@@ -82,6 +82,8 @@ A repeatable check with pass and fail rows is a sheet: `node tools\testbridge\sh
 - **The game vanished?** `node tools\testbridge\game-exit.mjs --pid <pid> --wait 20` before a word about the cause, then archive the logs.
 - **The game lists its saves once, at its start**, and only with an id file. Copy a save with the game closed (`soak-save.mjs` and
   `loadcheck.ps1 -StageOnly` write the id).
+- **While `ui hidden:true` holds, no command gets through**: the bridge talks through the game UI, so `br` times out until the seconds are over.
+  `photo` hides the UI by itself. Hide it only for a film that OBS records.
 - **Real input takes the mouse.** Prefer ops and DOM helpers; screenshot only for what data cannot say. No computer use with the bridge.
 
 ## Where the rest is
