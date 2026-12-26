@@ -573,8 +573,10 @@ namespace BindingBatch
                   cue.Contains("PerfScaleRules.CueAuditDifference("),
                 "perf scan pins", "the power cue edge pass reads the census scope, walks only by PowerCueWalksCity");
             string bind = Src("SkiRunBindTriggerSystem.cs");
-            check(Regex.IsMatch(bind, @"if \(m_Disabled \|\| !m_Armed\)\s*return;\s*RefuseRunReplace\(\);") && bind.Contains("m_AreaTool.mode = AreaToolSystem.Mode.Edit;"),
-                "run replace lock", "a run prefab in the area tool (Find It) never stays in Replace mode: the old run would lose its binding");
+            check(Regex.IsMatch(bind, @"if \(m_Disabled \|\| !m_Armed\)\s*return;\s*SwitchToTrailTool\(\);") && bind.Contains("? m_TrailTool.ActivateCatTrack(source) : m_TrailTool.ActivateStroke(source)"),
+                "run prefab switch", "a run prefab in the area tool (Find It) opens the trail tool: no new 1.0 run, no fee without a text");
+            check(bind.Contains("m_AreaTool.mode = AreaToolSystem.Mode.Edit;"),
+                "run prefab switch", "should the trail tool not open, the area tool never stays in Replace mode: the old run would lose its binding");
             check(bind.Contains("m_Ownership.CopyGates(") && !bind.Contains("m_AllBuildings"), "perf scan pins",
                 "sign naming reads the sign cache, no building query");
             string jobs = Src("MountainJobsSystem.cs");

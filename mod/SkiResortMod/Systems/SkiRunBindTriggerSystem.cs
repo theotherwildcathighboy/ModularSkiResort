@@ -48,8 +48,9 @@ namespace SkiResortMod.Systems
         private AreaToolSystem m_AreaTool;
         private PrefabSystem m_PrefabSystem;
         private AreaPrefab m_CachedToolPrefab;   // the area tool's prefab, looked up once per change
-        private bool m_CachedToolIsRun;
-        private int m_ReplaceRefusals;
+        private int m_CachedToolKind = -1;       // its run kind (SkiRunOwnershipSystem.KindOf), -1 = not a run
+        private TrailStrokeToolSystem m_TrailTool;
+        private int m_ToolSwitches;
         private EntityQuery m_NewRuns;
         private EntityQuery m_ChangedGates;
         private readonly HashSet<string> m_TakenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -90,6 +91,7 @@ namespace SkiResortMod.Systems
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_AreaTool = World.GetOrCreateSystemManaged<AreaToolSystem>();
+            m_TrailTool = World.GetOrCreateSystemManaged<TrailStrokeToolSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_FormatOrdinal = n => FormatOrdinal(m_Template, n);
             // Auto-name: the live signs' names come from the ownership system's sign cache (CollectSignNames), no building query.
@@ -145,8 +147,8 @@ namespace SkiResortMod.Systems
             LastReason = "none";
             Triggers = 0;
             m_CachedToolPrefab = null;
-            m_CachedToolIsRun = false;
-            m_ReplaceRefusals = 0;
+            m_CachedToolKind = -1;
+            m_ToolSwitches = 0;
 
             // This system is the sign watch of SkiRunOwnershipSystem's sign cache (Game mode only; off = every gate read walks).
             m_Ownership.SetGateWatch(mode == GameMode.Game);
@@ -179,7 +181,7 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
 
-                RefuseRunReplace();
+                SwitchToTrailTool();
 
                 // The sign watch, before every other gate: a placed sign invalidates the ownership's sign cache (the next gate read walks
                 // the city once), a moved one (Updated) marks the cached positions stale. Created / Updated live only until Cleanup.
@@ -471,26 +473,30 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A 1.0 run prefab in the area tool (Find It lists it and its picker takes it off the map) never works in Replace mode:
-        /// the hovered run would become a new entity without its binding, name and paid fee (engine notes "Replace mode"). The mode is set
-        /// back to Edit in the same frame's ModificationEnd, or one frame after a click on the mode button.</summary>
-        private void RefuseRunReplace()
+        /// <summary>A 1.0 run prefab in the area tool (Find It lists it and its picker takes it off the map) opens our trail tool instead: a run
+        /// area drawn there would charge a fee that no text shows (engine notes "A run prefab in the area tool"). Should the trail tool not
+        /// open, Replace mode goes back to Edit, or the hovered run would become a new entity without its binding, name and paid fee.</summary>
+        private void SwitchToTrailTool()
         {
-            if (m_AreaTool.mode != AreaToolSystem.Mode.Replace || m_ToolSystem.activeTool != m_AreaTool || !m_Ownership.PrefabSetsReady)
+            if (m_ToolSystem.activeTool != m_AreaTool || !m_Ownership.PrefabSetsReady)
                 return;
             AreaPrefab prefab = m_AreaTool.prefab;
             if (!ReferenceEquals(prefab, m_CachedToolPrefab))
             {
                 m_CachedToolPrefab = prefab;
-                m_CachedToolIsRun = prefab != null && m_PrefabSystem.TryGetEntity(prefab, out Entity e) && m_Ownership.IsRunPrefab(e);
+                m_CachedToolKind = prefab != null && m_PrefabSystem.TryGetEntity(prefab, out Entity e) ? m_Ownership.KindOf(e) : -1;
             }
-            if (!m_CachedToolIsRun)
+            if (m_CachedToolKind < 0)
+                return;
+            string source = "run prefab in the area tool";
+            string r = RunKindRules.IsCatTrackLink(m_CachedToolKind) ? m_TrailTool.ActivateCatTrack(source) : m_TrailTool.ActivateStroke(source);
+            if (++m_ToolSwitches <= 3)
+                Mod.Log.Info($"Ownership: run prefab {prefab.name} in the area tool -> {r} (#{m_ToolSwitches})");
+            if (m_ToolSystem.activeTool != m_AreaTool || m_AreaTool.mode != AreaToolSystem.Mode.Replace)
                 return;
             m_AreaTool.mode = AreaToolSystem.Mode.Edit;
             // The mode buttons re-read the mode only on this event (ToolUISystem.cs:446-481, :515-529).
             m_ToolSystem.EventPrefabChanged?.Invoke(prefab);
-            if (++m_ReplaceRefusals <= 3)
-                Mod.Log.Info($"Ownership: Replace mode refused for run prefab {prefab.name}, back to Edit (#{m_ReplaceRefusals})");
         }
 
         /// <summary>Managed PrefabRef scan of a small result. ToComponentDataArray&lt;PrefabRef&gt;

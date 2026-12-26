@@ -153,6 +153,7 @@ Notes...
 - Undo now also gives back the trees that a trail felled and the ground that a cat track graded.
 - To draw one trail in several strokes, turn off "Build on release" in the dock. The strokes then wait for Create.
 - The key of the trail tool opens and closes it. It no longer switches to the bowl brush.
+- A trail area from version 1.0, picked in the mod Find It, now opens the trail tool. Before, you could draw a new one there and pay without seeing a price.
 
 **Trails and lifts:**
 - The groomed snow of a trail now runs on to the lift stations it connects to, right up to their walls, as if a snowcat had groomed the loading and unloading areas.
