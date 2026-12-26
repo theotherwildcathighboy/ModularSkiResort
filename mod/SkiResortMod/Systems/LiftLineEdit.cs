@@ -756,10 +756,7 @@ namespace SkiResortMod.Systems
                 case "NotEnoughMoney":
                 case "LowElevation":
                 case "NotEnoughClearance":
-                case "InvalidShape":
                     return "REFUSED[" + type + "]";
-                case "TightCurve":
-                    return "REFUSED[InvalidShape]";
                 default:
                     return "REFUSED[Other]";
             }

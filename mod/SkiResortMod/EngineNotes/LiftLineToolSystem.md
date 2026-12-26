@@ -249,8 +249,7 @@ notice follows the error type it flagged most (`LiftLineInput.RefusedKey`, code 
 - LowElevation: the net must be elevated (RequireElevated). The edge and both of its nodes stand lower than twice its elevation limit
   (Game.Net/ValidationHelpers.cs:1551-1566).
 - NotEnoughClearance: the height boxes overlap only in the clearance zone (ValidationHelpers.cs:406-409).
-- InvalidShape and TightCurve: the edge or node geometry folds (ValidationHelpers.cs:1436-1450).
-- Any other type names no cause. The error icons stay on the ghost.
+- Any other type names no cause (InvalidShape and TightCurve too: the edge or node geometry folds). The error icons stay on the ghost.
 
 ## Section delete by the rope (2026-11-03, DECISIONS 591, F1)
 The vanilla bulldozer tests a lift edge only on its sheet: EdgeGeometry + the composition's m_SurfaceHeight.max (Game.Net/

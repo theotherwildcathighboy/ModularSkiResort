@@ -3081,7 +3081,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.SUNK", "The chairs clip the slope between the station and the first tower." },
                 // A ground end whose coming station would stand on the lower ground in front of it (past a crest).
                 { "SkiResort.LiftTool.SUNK_END", "A station on this open end would stand on the lower ground ahead, so its chairs would leave below the ground." },
-                { "SkiResort.LiftTool.BACKWARD", "A station on this line faces away from it, so the line runs back through the building. Turn that station around." },
+                { "SkiResort.LiftTool.BACKWARD", "Cannot build: a station faces away from the line. Turn that station around." },
                 // CROSSES: a lift of the same type (the game joins the two). Another type passes over or under with the box clearance the
                 // game validates, or is refused with the reason (LiftLineInput.CrossKey).
                 { "SkiResort.LiftTool.CROSSES", "This line crosses a lift of the same type. Building it joins the two at the crossing, and the other lift gets a tower there." },
@@ -3115,16 +3115,15 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.SECTION_REFUSED", "The game cannot remove this section right now." },
                 // The game refused the Build: the most common problem it flagged, in words.
                 { "SkiResort.LiftTool.REFUSED[SteepSlope]", "Not built: part of it is too steep. Move the tower next to the red part." },
-                { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear and build again." },
-                { "SkiResort.LiftTool.REFUSED[LongDistance]", "Not built: a span is too long. Add a tower and build again." },
-                { "SkiResort.LiftTool.REFUSED[ShortDistance]", "Not built: two towers stand too close together. Move one and build again." },
-                { "SkiResort.LiftTool.REFUSED[InWater]", "Not built: a tower stands in water. Move it to dry ground." },
+                { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear." },
+                { "SkiResort.LiftTool.REFUSED[LongDistance]", "Not built: a span is too long. Add a tower." },
+                { "SkiResort.LiftTool.REFUSED[ShortDistance]", "Not built: two towers stand too close together. Move one." },
+                { "SkiResort.LiftTool.REFUSED[InWater]", "Not built: a tower stands in water. Move it to dry land." },
                 { "SkiResort.LiftTool.REFUSED[ExceedsCityLimits]", "Not built: part of it is outside the city's land." },
-                { "SkiResort.LiftTool.REFUSED[NotEnoughMoney]", "Not built: the city does not have the money for it. Wait for more money or draw a shorter line." },
-                { "SkiResort.LiftTool.REFUSED[LowElevation]", "Not built: part of the line is too close to the ground. Add a tower there or move one to higher ground." },
-                { "SkiResort.LiftTool.REFUSED[NotEnoughClearance]", "Not built: the line passes too close above or below something. Move the towers next to it or draw the line elsewhere." },
-                { "SkiResort.LiftTool.REFUSED[InvalidShape]", "Not built: the game cannot use a line of this shape. Move one end and draw it again." },
-                { "SkiResort.LiftTool.REFUSED[Other]", "Not built: the game does not accept this line. Its error icons on the line show the place. Change the line there and build again." },
+                { "SkiResort.LiftTool.REFUSED[NotEnoughMoney]", "Not built: the city cannot pay for it. Wait or draw a shorter line." },
+                { "SkiResort.LiftTool.REFUSED[LowElevation]", "Not built: the line is too close to the ground. Add a tower." },
+                { "SkiResort.LiftTool.REFUSED[NotEnoughClearance]", "Not built: it passes too close above or below something. Move a tower." },
+                { "SkiResort.LiftTool.REFUSED[Other]", "Not built: the game refuses this line. The error icons show where." },
                 // --- Cat track grade text (the trail tool's Cat track mode) ------------------------------------
                 // TrailTooltipSystem.Grade.cs through LocalizedString.Id(key, args) (GradeMsg); the log keeps the full
                 // detail. Every text: plain sentences, at most 25 words, no em dash (GradeBatch GR-23). Numbers are whole numbers:

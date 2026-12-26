@@ -442,13 +442,12 @@ namespace LiftBatch
                 foreach (Match m in new Regex("\\bT\\(\"([A-Z_]+(?:\\[[A-Za-z]+\\])?)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
             foreach (string e in new[] { "SteepSlope", "OverlapExisting", "LongDistance", "ShortDistance", "InWater", "ExceedsCityLimits", "NotEnoughMoney",
-                                         "LowElevation", "NotEnoughClearance", "InvalidShape" })
+                                         "LowElevation", "NotEnoughClearance" })
             {
                 Check(LiftLineInput.RefusedKey(e) == "REFUSED[" + e + "]", W, e + " has no text of its own: " + LiftLineInput.RefusedKey(e));
                 used.Add(LiftLineInput.RefusedKey(e));
             }
-            Check(LiftLineInput.RefusedKey("TightCurve") == "REFUSED[InvalidShape]", W, "TightCurve does not read as a shape fault");
-            foreach (string e in new[] { "AlreadyExists", "untyped", "", null })
+            foreach (string e in new[] { "InvalidShape", "TightCurve", "AlreadyExists", "untyped", "", null })
             {
                 Check(LiftLineInput.RefusedKey(e) == "REFUSED[Other]", W, "an unlisted error does not give REFUSED[Other]: " + e);
                 used.Add(LiftLineInput.RefusedKey(e));
