@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
                 end = new LineEnd { Kind = LiftLineEndKind.LooseEnd, Node = node, Pos = NodePos(node) };
                 return true;
             }
-            end = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = m_Hit };
+            end = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = m_GroundEnd };
             return true;
         }
 

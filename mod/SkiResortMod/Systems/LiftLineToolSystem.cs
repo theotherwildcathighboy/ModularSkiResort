@@ -93,6 +93,7 @@ namespace SkiResortMod.Systems
         internal LocalizedString? Notice =>
             m_Notice.HasValue && UnityEngine.Time.unscaledTime - m_NoticeTime < NoticeSeconds ? m_Notice
             : m_LandStanding ? T("OUTSIDE_LAND")
+            : m_LengthStanding && m_State == ToolState.PickTop ? LengthNotice()
             : m_AlongStanding ? T("ALONG")
             : m_CrossRefused ? CrossNotice()
             : m_TBarRefusal != TBarRefusal.None ? TBarNotice()
@@ -1189,6 +1190,7 @@ namespace SkiResortMod.Systems
             RefreshLooseEnds();
             LiftTypeDef want = WantType;
             HoverEnd(want);
+            LimitEnd();
             if (m_State == ToolState.PickBase)
             {
                 m_LandStanding = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && OutsideCity(m_Hit.xz);
@@ -1210,6 +1212,11 @@ namespace SkiResortMod.Systems
             }
             if (!m_HasHit || !applyAction.WasPressedThisFrame())
                 return;
+            if (m_LengthBlocks)
+            {
+                Say($"LiftLine [pick]: refused, longer than a {m_Type.Id} lift can be ({LiftLengthRules.MaxM(m_Type.Id):F0} m)", LengthNotice());
+                return;
+            }
 
             LineEnd end;
             LiftTypeDef def;
@@ -1231,7 +1238,7 @@ namespace SkiResortMod.Systems
             }
             else if (want != null)
             {
-                end = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = m_Hit };
+                end = new LineEnd { Kind = LiftLineEndKind.Ground, Pos = m_GroundEnd };
                 def = want;
             }
             else
@@ -1886,7 +1893,7 @@ namespace SkiResortMod.Systems
                 if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) || !LineEdgesOf(end.Node))
                     continue;
                 for (int i = 0; i < m_NodeEdges.Count; i++)
-                    if (m_Census.TryGetRowOfLine(m_NodeEdges[i], out int row, out float horizontalM) && row != first)
+                    if (m_Census.TryGetRowOfLine(m_NodeEdges[i], out int row, out _, out float horizontalM) && row != first)
                     {
                         first = row;
                         sum += horizontalM;
@@ -1896,13 +1903,23 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
+        /// <summary>The length of the built line at a loose end as the hub shows it, m (0 without one).</summary>
+        private float HubLengthM(LineEnd end)
+        {
+            if (end.Kind == LiftLineEndKind.LooseEnd && EntityManager.Exists(end.Node) && LineEdgesOf(end.Node))
+                for (int i = 0; i < m_NodeEdges.Count; i++)
+                    if (m_Census.TryGetRowOfLine(m_NodeEdges[i], out _, out float lengthM, out _))
+                        return lengthM;
+            return 0f;
+        }
+
         /// <summary>The sentence of m_TBarRefusal (literal keys, so LiftBatch LP-31 sees each one).</summary>
         private LocalizedString TBarNotice()
         {
             switch (m_TBarRefusal)
             {
                 case TBarRefusal.TooShort: return T("TOO_SHORT", ("MIN", M(TBarRules.MinLengthM)));
-                case TBarRefusal.TooLong: return T("TBAR_LONG", ("MAX", M(TBarRules.MaxLengthM)));
+                case TBarRefusal.TooLong: return LengthNotice();
                 case TBarRefusal.Grade: return T("TBAR_GRADE");
                 case TBarRefusal.Downhill: return T("TBAR_DOWN");
                 case TBarRefusal.Tilt: return T("TBAR_TILT");
@@ -2621,14 +2638,14 @@ namespace SkiResortMod.Systems
             DrawSection(buffer);   // the section a click removes (first step only)
             bool onGround = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && !SectionHovered;
             if (onGround)   // open ground takes a fresh end here
-                buffer.DrawCircle(HoverColor, HoverColor, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, m_Hit, 4f);
+                buffer.DrawCircle(HoverColor, HoverColor, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, m_GroundEnd, 4f);
             if (m_State == ToolState.PickTop && (m_HasHit || m_LivePlan))
             {
                 float3 a = EndPos(m_Base);
                 buffer.DrawCircle(HoverColor, HoverColor, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, a, 6f);
                 if (!m_LivePlan)   // too short for a line, or a station that has one
                     buffer.DrawLine(StationColor, StationColor, 0f, OverlayRenderSystem.StyleFlags.Projected,
-                    new Line3.Segment(a, m_Hit), 1.5f, new float2(1f, 1f));
+                    new Line3.Segment(a, m_GroundEnd), 1.5f, new float2(1f, 1f));
             }
         }
 

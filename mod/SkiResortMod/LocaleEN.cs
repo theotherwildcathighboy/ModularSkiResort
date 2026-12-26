@@ -3413,6 +3413,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.SAME_END", "That is the first end: click the other one." },
                 { "SkiResort.LiftTool.SAME_STATION", "That is the first station: click the other one." },
                 { "SkiResort.LiftTool.TOO_SHORT", "These ends are too close together: a lift line needs at least {MIN}." },
+                { "SkiResort.LiftTool.TOO_LONG", "This lift type can be at most {MAX} long." },
                 { "SkiResort.LiftTool.STATION_UNUSABLE", "This station cannot take a lift line." },
                 { "SkiResort.LiftTool.STATION_HAS_LINE", "This station already has its line. Remove a section to redraw it." },
                 { "SkiResort.LiftTool.NO_STUB", "This station has no line stub to start from." },
@@ -3444,7 +3445,6 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TBAR_BASE", "Cannot build: the base station of a T-bar needs flatter ground. Its cut leaves a steep bank." },
                 { "SkiResort.LiftTool.TBAR_ROAD", "Cannot build: a road, track or path crosses the line, and T-bar riders ski on the ground." },
                 { "SkiResort.LiftTool.TBAR_WATER", "Cannot build: the line crosses water, and T-bar riders ski on the ground." },
-                { "SkiResort.LiftTool.TBAR_LONG", "Cannot build: a T-bar can be at most {MAX} long." },
                 // A loose-end joint that turns the line by more than LiftAlignMath.BendWarnDeg: a standing warning, never a refusal.
                 { "SkiResort.LiftTool.BEND", "The rope turns {DEG} where this line joins the built one. Real lift lines turn 5° or less at a tower." },
                 { "SkiResort.LiftTool.OUTSIDE_LAND", "This spot is outside the city's land." },

@@ -81,7 +81,8 @@ namespace SkiResortMod.Systems
         /// <summary>The steepest grade up over GradeWindowM and down over ShortWindowM, and the most tilt across the track over ShortWindowM.</summary>
         public const float MaxGrade = 0.45f, MaxDownGrade = 0.05f, MaxTilt = 0.15f;
         public const float GradeWindowM = 20f, ShortWindowM = 10f;
-        /// <summary>The plan length of a line, m.</summary>
+        /// <summary>The length of a line, m. LineRefusal checks the plan view. The lift tool keeps a new line to the longest length along the slope
+        /// (LiftLengthRules).</summary>
         public const float MinLengthM = 80f, MaxLengthM = 1200f;
         /// <summary>Water deeper than this under the track refuses the line, m.</summary>
         public const float MaxWaterM = 0.1f;
@@ -408,7 +409,7 @@ namespace SkiResortMod.Systems
             switch (r)
             {
                 case TBarRefusal.TooShort: return "TOO_SHORT";
-                case TBarRefusal.TooLong: return "TBAR_LONG";
+                case TBarRefusal.TooLong: return "TOO_LONG";
                 case TBarRefusal.Grade: return "TBAR_GRADE";
                 case TBarRefusal.Downhill: return "TBAR_DOWN";
                 case TBarRefusal.Tilt: return "TBAR_TILT";

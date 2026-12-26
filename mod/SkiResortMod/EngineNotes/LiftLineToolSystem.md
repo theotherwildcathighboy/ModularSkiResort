@@ -114,6 +114,28 @@ The player sees a station from the start. `UpdateStart` runs in both pick steps,
   Clear and the new definitions go in the same frame, as in the game's object tool. So the game takes the old preview over and nothing blinks.
   The section preview (Sections.cs) uses the same definitions, so the station goes first when a rope is under the cursor.
 
+## The longest lift (`LiftLineToolSystem.Length.cs`)
+`LiftLengthRules` has the one table. T-bar 1,200 m. Fixed-grip 3,000 m. Detachable 3,500 m. Gondola 6,000 m per section. Tram 6,000 m.
+- **The measure** is the hub's "Length": along the line from tower to tower. `LiftLineInput.BuiltLengthM` reads it from a plan. So
+  the tooltip shows the number that the hub shows after the build.
+- **Before the plan:** `LimitEnd` asks `LiftLengthRules.FitM` how far the line can go toward the cursor. It reads the ground every 10 m and puts
+  towers where the ground reaches the straight line. Then it adds a small share (0.6 % and more). On 1,000 random rough slopes one built line was
+  longer than its limit, by 5 m. The hub rounds to 0.1 km, so it does not show that.
+- **The second end** on open ground stops at the limit (`m_GroundEnd`). A click there builds that lift. A standing station or a loose end past the
+  limit is not taken: the end stays at the limit and a click does nothing. The notice is TOO_LONG in all cases.
+- **Standing lifts** are not asked. They load, run and take tower edits at any length. A line from a loose end to a second loose end or to a
+  station closes a gap. Only the new part is measured, so an older, longer lift can be mended. A line from a loose end to open ground
+  makes the lift longer: it has what the standing part leaves. So two parts that a player joins at their loose ends can pass the limit together.
+- **A moved station** leaves its line after about 3 m, so a move cannot make a lift much longer. The new line back to it is measured as above.
+- **Scripts** (`RunScript`) and a line that comes back after a refused build keep their ends. The Resort Planner has the same table with 2 % to
+  spare (`MaxLenM`), because it knows only the straight line between the stations.
+
+### Not built: two ways to start from a standing part
+1. **A station on a loose end.** The lift tool gets a third thing to do at a loose end: a click on it, then Enter, puts the missing station there.
+   The act has a station and no line. The join is the one that a station from the Parts tab makes (StationJoinRules).
+2. **A new gondola section from a standing station.** A click at the front of a gondola end station starts a line there. The station
+   becomes a mid station, and the player chooses straight, left or right. The act replaces the station and must keep its rope, its name and its building level.
+
 ## One act (`LiftLineToolSystem.Act.cs`)
 An end on open ground takes its station by itself. One Enter then builds base, top and line, or nothing.
 - **Why not one preview of the game:** the bridge op `liftpreview` put both stations and the line into one preview. The line never joined the

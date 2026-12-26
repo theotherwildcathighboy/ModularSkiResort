@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
         private void AimAtCursor(float3 tip)
         {
             bool picks = TryLiveEnd(out LineEnd end);
-            float3 to = picks ? EndPos(end) : m_Hit;
+            float3 to = picks ? EndPos(end) : m_GroundEnd;
             float2 d = to.xz - tip.xz;
             if (math.length(d) >= LiftStartRules.FaceFromM)
                 m_StartAim = math.normalize(d);
