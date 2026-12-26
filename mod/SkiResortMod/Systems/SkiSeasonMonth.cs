@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
         /// <summary>Of these, closed by the player, or without power and no storm held it. For an area the share of its lifts, all without one.</summary>
         public int m_OffFrames;
 
-        /// <summary>A lift: frames billed at its full price, at any hour.</summary>
+        /// <summary>A lift: frames billed at its full price, at any hour. An area: of m_DayFrames, those without room for one more guest
+        /// (SkiDayRules.AreaState.Full).</summary>
         public int m_FullFrames;
 
         /// <summary>An area: frames in which a bus depot stood and no bus line served a lodge, at any hour.</summary>

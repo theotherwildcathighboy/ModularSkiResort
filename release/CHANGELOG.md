@@ -93,10 +93,13 @@ Notes...
 - With the map's own months, the season pass sells as before.
 
 **Resort stars:**
-- Every ski area now has one to five stars, on the first page of the hub. Under them you see what the next star still needs, each with a bar.
-- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50 and 100 guests in one month.
-- Three stars: 100 and 250 guests, with green, blue and black trails. Four stars: 150 and 500 guests, with a profit over twelve months.
-- Five stars: 200 and 1,000 guests, with lifts open in 80 % of their hours.
+- Every ski area now has one to five stars, on the first page of the hub. Under them you see the three nearest things the next star still needs. A click shows the rest.
+- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50, 100 guests in one month, 5 trails and 2 lifts.
+- Three stars: 100 and 250 guests, 10 trails with a green, a blue and a black one, 3 lifts, 2 lodges, a ski school and a ski patrol.
+- Four stars: 150 and 500 guests, 18 trails, 5 lifts, 3 lodges with one that no road reaches, a terrain park or another extra, 4 good months and a profit over twelve months.
+- Five stars: 200 and 1,000 guests, 30 trails, 8 lifts, 5 lodges, two extras, a hotel near a lodge and 8 good months.
+- A good month has many guests and lifts that run. For five stars, the ski area must also have room for its guests. At most 4 months of one season count.
+- Trails and lifts count from 300 m. A ski area with trails from an older version gets its stars after you convert them.
 - A ski area never loses a star. A bad day, a storm or a closed season changes nothing. A new Welcome Sign on the same lifts gets the stars of the old one.
 - An existing city gets the stars that its records show when you load it.
 - The stars also stand beside the ski area's name in the title bar of the hub, in the list of ski areas and on the saved trail map poster.
@@ -108,7 +111,8 @@ Notes...
 - The hub shows them under the stars, on one line. A click opens a bar for each goal. The season card shows the result.
 - Each goal you reach brings 3 % more skiers in the next season, 9 % at most. With all three, the first morning of the next season brings a crowd.
 - A missed goal costs nothing. You can play without them.
-- An existing city gets its first goals when you load it.
+- The goal to build is often what the next star still needs.
+- An existing city gets its first goals when you load it. After the winter they are for the next season, and what you build in summer counts already.
 
 **What a ski area is known for:**
 - What you build gives a ski area a name for something. Its own guests then come 15 % more often, and nobody comes less often.

@@ -386,6 +386,15 @@ namespace ResortBatch
             half.Complete = false;
             check(!LiftServedRule.AllPowered(new List<LiftServedRule.Lift> { half }, full) && !Served(full), "W-14 an unfinished lift stays out", "");
 
+            // As built, for the resort stars: a lift the player keeps closed for the day serves too, an unfinished one does not
+            LiftServedRule.Lift dayOff = At(LiftPower.NoPower), unfinishedOff = half;
+            dayOff.ClosedForDay = unfinishedOff.ClosedForDay = true;
+            var shut = new List<LiftServedRule.Lift> { dayOff };
+            LiftServedRule.AllPowered(shut, full);
+            check(!Served(full) && LiftServedRule.AsBuilt(shut, full) && Served(full) && shut[0].ClosedForDay, "W-14 a lift closed for the day serves its trail as built", "");
+            check(!LiftServedRule.AsBuilt(new List<LiftServedRule.Lift> { At(LiftPower.Powered) }, full), "W-14 nothing to work out without a lift closed for the day", "");
+            check(!LiftServedRule.AsBuilt(new List<LiftServedRule.Lift> { unfinishedOff }, full) || !Served(full), "W-14 an unfinished lift does not serve as built either", "");
+
             var settings = new SkiResortScore.ScoreSettings { K = 60, BackcountryPercent = 50, SnowGating = false };
             int Attraction(List<SkiResortScore.RunInput> runs, List<SkiResortScore.LiftInput> lifts) => SkiResortScore.Compute(new SkiResortScore.AreaInput
             {

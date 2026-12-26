@@ -11,20 +11,30 @@ namespace SkiResortMod.Systems
     /// <summary>One thing a star needs. The numbers go to the hub (bindings.ts STAR_NEED): append only.</summary>
     internal enum StarNeedKind : byte
     {
-        None = 0, Lift = 1, Lodge = 2, Trail = 3, FirstGuest = 4, Attraction = 5, MonthGuests = 6, Grades = 7, YearProfit = 8,
-        LiftHours = 9,       // in no star's list: GoodMonths asks for the open lifts month by month
+        None = 0,
+        Lift = 1,
+        Lodge = 2,
+        Trail = 3,
+        FirstGuest = 4,
+        Attraction = 5,
+        MonthGuests = 6,
+        YearProfit = 8,
         MountainLodge = 10,  // a lodge that no road reaches
-        School = 11, Patrol = 12,
+        School = 11,
+        Patrol = 12,
         Extra = 13,          // a terrain park, night skiing, a specialty: Goal of them
         Hotel = 14,          // within its walk to a lodge
         GoodMonths = 15,
+        Green = 16,          // a trail of the color, one row each: the hub names the one that is missing
+        Blue = 17,
+        Black = 18,          // black or harder
     }
 
     internal struct StarNeed : IEquatable<StarNeed>
     {
         public StarNeedKind Kind;
         public int Now, Goal;        // YearProfit: Now = the result of the months on record, Goal = 0
-        public int Months;           // YearProfit, LiftHours: the months it counts so far, up to MonthsNeeded, else 0
+        public int Months;           // YearProfit: the months it counts so far, up to MonthsNeeded, else 0
         public int MonthsNeeded;
         public bool Done;
 
@@ -41,7 +51,7 @@ namespace SkiResortMod.Systems
         public int Parks, Lit;              // trails with a terrain park, with lights
         public int Specialties;             // SpecialtyRules.Of
         public int Attraction;              // with everything open
-        public int Bands;                   // SkiResortScore.VarietyBands with everything open
+        public int Bands;                   // SkiResortScore.VarietyGreen, VarietyBlue and VarietyBlack: the colors of its trails
         public int BestMonth;               // guests, the month in progress too
         public StarRecord Record;
     }
@@ -54,8 +64,6 @@ namespace SkiResortMod.Systems
         public long YearNet;         // their result
         public bool YearProfit;      // twelve months in a row with a profit in total, at any time
         public int GoodMonths, GreatMonths;   // the good months of the fourth and of the fifth star, from every season on record
-        public int WatchMonths;      // the months with lift hours in the best (else the newest) twelve
-        public int LiftPct;          // the lifts open in them, percent of their hours, -1 = no month watched
     }
 
     /// <summary>One closed month, oldest first.</summary>
@@ -65,7 +73,15 @@ namespace SkiResortMod.Systems
         public int Guests;
         public int Net;
         public bool Known;           // every cost of it is on record
-        public int FullPct;          // of the hours in which guests set out, those without room for them. 0 also for a month nobody watched
+    }
+
+    /// <summary>What a good month looks at.</summary>
+    internal struct StarMonthLook
+    {
+        public int Key;
+        public int Guests;
+        public int OpenPct;          // the lifts' hours open, percent of those the player did not close, -1 = nobody watched the month
+        public int FullPct;          // the part of these hours without room for one more guest, 0 also for a month nobody watched
     }
 
     internal static class ResortStarRules
@@ -73,7 +89,7 @@ namespace SkiResortMod.Systems
         public const int MaxStars = 5;
         public const int YearMonths = 12;
         public const int LiftOpenPct = 80;
-        /// <summary>The lift hours count from this many months on: one good month is no year.</summary>
+        /// <summary>A season's lift hours count from this many months on: one good month is no season.</summary>
         public const int WatchMonthsNeeded = 3;
 
         /// <summary>Per star (1..5): the attraction with everything open, and the guests of the best month.</summary>
@@ -95,7 +111,7 @@ namespace SkiResortMod.Systems
         /// <summary>Per star (4, 5): a good month has so many guests, its lifts open in LiftOpenPct of their hours and, for the fifth, room for its guests.</summary>
         public static readonly int[] GoodMonthGuests = { 0, 0, 0, 0, 300, 750 };
         public static readonly int[] GoodMonthGoal = { 0, 0, 0, 0, 4, 8 };
-        /// <summary>The fifth star: no room for more guests in at most this part of the hours in which they set out.</summary>
+        /// <summary>The fifth star: no room for one more guest in at most this part of the lift hours.</summary>
         public const int FullMaxPct = 25;
         /// <summary>One season year gives at most so many good months: the fifth star takes two winters on every map and with any season dates.</summary>
         public const int GoodMonthsASeason = 4;
@@ -158,9 +174,11 @@ namespace SkiResortMod.Systems
                 Count(into, StarNeedKind.Lodge, f.Lodges, LodgeGoal[star]);
             if (star == 3)
             {
-                Count(into, StarNeedKind.Grades, Bits(f.Bands & SkiResortScore.VarietyAll), 3);
-                Count(into, StarNeedKind.School, f.School ? 1 : 0, 1);
-                Count(into, StarNeedKind.Patrol, f.Patrol ? 1 : 0, 1);
+                Has(into, StarNeedKind.Green, (f.Bands & SkiResortScore.VarietyGreen) != 0);
+                Has(into, StarNeedKind.Blue, (f.Bands & SkiResortScore.VarietyBlue) != 0);
+                Has(into, StarNeedKind.Black, (f.Bands & SkiResortScore.VarietyBlack) != 0);
+                Has(into, StarNeedKind.School, f.School);
+                Has(into, StarNeedKind.Patrol, f.Patrol);
             }
             if (star < 4)
                 return;
@@ -199,7 +217,7 @@ namespace SkiResortMod.Systems
         // A month without all its costs is no part of a year with a profit: the count starts again after it.
         public static StarRecord Record(List<StarMonth> months, List<SkiSeasonMonthRow> watched, int firstMonth = 1)
         {
-            var r = new StarRecord { LiftPct = -1, GoodMonths = GoodMonths(4, months, watched, firstMonth), GreatMonths = GoodMonths(5, months, watched, firstMonth) };
+            var r = new StarRecord { GoodMonths = GoodMonths(4, months, watched, firstMonth), GreatMonths = GoodMonths(5, months, watched, firstMonth) };
             for (int end = 0; end < months.Count; end++)
             {
                 r.BestMonth = Math.Max(r.BestMonth, months[end].Guests);
@@ -210,31 +228,6 @@ namespace SkiResortMod.Systems
                 r.YearProfit |= n == YearMonths && net > 0;
                 r.YearMonths = n;    // the last pass leaves the newest months
                 r.YearNet = net;
-            }
-            bool full = false;
-            for (int end = 0; end < watched.Count; end++)
-            {
-                long day = 0, shut = 0;
-                int n = 0;
-                for (int i = end; i >= 0 && watched[i].Key > watched[end].Key - YearMonths; i--)
-                {
-                    if (watched[i].Day <= 0)
-                        continue;
-                    n++;
-                    day += watched[i].Day;
-                    shut += (long)watched[i].Snow + watched[i].Storm + watched[i].Off;
-                }
-                if (day <= 0)
-                    continue;
-                int pct = (int)(100L * Math.Max(0L, day - shut) / day);
-                bool enough = n >= WatchMonthsNeeded;
-                // The best twelve months with enough of them watched; without any, the newest ones
-                if (enough ? !full || pct >= r.LiftPct : !full)
-                {
-                    r.WatchMonths = n;
-                    r.LiftPct = pct;
-                    full = enough;
-                }
             }
             return r;
         }
@@ -252,7 +245,7 @@ namespace SkiResortMod.Systems
                     season = s;
                     inSeason = 0;
                 }
-                if (inSeason >= GoodMonthsASeason || !GoodMonth(star, m, OpenPct(m.Key, watched)))
+                if (inSeason >= GoodMonthsASeason || !GoodMonth(star, Look(m, watched)))
                     continue;
                 inSeason++;
                 sum++;
@@ -260,16 +253,29 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
-        /// <summary>One month. <paramref name="openPct"/> = its lifts' hours open in percent, -1 = not watched.</summary>
-        public static bool GoodMonth(int star, in StarMonth m, int openPct) =>
-            m.Guests >= GoodMonthGuests[star] && (openPct < 0 || openPct >= LiftOpenPct) && (star < 5 || m.FullPct <= FullMaxPct);
+        public static bool GoodMonth(int star, in StarMonthLook m) =>
+            m.Guests >= GoodMonthGuests[star] && (m.OpenPct < 0 || m.OpenPct >= LiftOpenPct) && (star < 5 || m.FullPct <= FullMaxPct);
 
-        private static int OpenPct(int key, List<SkiSeasonMonthRow> watched)
+        public static StarMonthLook Look(in StarMonth m, List<SkiSeasonMonthRow> watched)
         {
+            var look = new StarMonthLook { Key = m.Key, Guests = m.Guests, OpenPct = -1 };
             foreach (SkiSeasonMonthRow w in watched)
-                if (w.Key == key && w.Day > 0)
-                    return (int)(100L * Math.Max(0L, w.Day - ((long)w.Snow + w.Storm + w.Off)) / w.Day);
-            return -1;
+                if (w.Key == m.Key && w.Day > 0)
+                {
+                    look.OpenPct = (int)(100L * Math.Max(0L, w.Day - ((long)w.Snow + w.Storm + w.Off)) / w.Day);
+                    look.FullPct = (int)(100L * Math.Min(w.Full, w.Day) / w.Day);
+                }
+            return look;
+        }
+
+        /// <summary>The newest <paramref name="count"/> months with guests, oldest first.</summary>
+        public static List<StarMonthLook> Newest(List<StarMonth> months, List<SkiSeasonMonthRow> watched, int count)
+        {
+            var into = new List<StarMonthLook>(count);
+            for (int i = months.Count - 1; i >= 0 && into.Count < count; i--)
+                if (months[i].Guests > 0)
+                    into.Insert(0, Look(months[i], watched));
+            return into;
         }
 
         private static int BestMonth(in StarFacts f) => Math.Max(f.BestMonth, f.Record.BestMonth);
@@ -277,7 +283,7 @@ namespace SkiResortMod.Systems
         private static void Count(List<StarNeed> into, StarNeedKind kind, int now, int goal) =>
             into.Add(new StarNeed { Kind = kind, Now = Math.Max(0, now), Goal = goal, Done = now >= goal });
 
-        private static int Bits(int mask) => (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1);
+        private static void Has(List<StarNeed> into, StarNeedKind kind, bool there) => Count(into, kind, there ? 1 : 0, 1);
 
         private static int Int(long v) => (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, v));
     }

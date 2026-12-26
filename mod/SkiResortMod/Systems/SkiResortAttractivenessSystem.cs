@@ -138,6 +138,7 @@ namespace SkiResortMod.Systems
             // What the as-if-open score needs beside the live lists: whether a run is served and patrolled with every lift powered and every
             // hut open (per run), the lodges with their summit share on powered lifts, and the closed huts.
             public readonly List<bool> ServedFull = new List<bool>(16), PatrolledFull = new List<bool>(16);
+            public readonly List<bool> ServedBuilt = new List<bool>(16);   // per run: ... and with the lifts that the player keeps closed (RunScoreView.ServedBuilt)
             public readonly List<SkiResortScore.LodgeInput> LodgesFull = new List<SkiResortScore.LodgeInput>(4);
             public readonly List<Entity> PatrolClosed = new List<Entity>(2);
             public readonly List<float2> PatrolFullXz = new List<float2>(2);
@@ -197,6 +198,7 @@ namespace SkiResortMod.Systems
                 PresaleResult = default;
                 PresaleTolerance = 0;
                 ServedFull.Clear();
+                ServedBuilt.Clear();
                 PatrolledFull.Clear();
                 LodgesFull.Clear();
                 PatrolClosed.Clear();
@@ -446,6 +448,7 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_ServedRoot = new List<int>(32);
         private readonly List<int> m_ServedVia = new List<int>(32);
         private readonly List<bool> m_ServedFull = new List<bool>(32);                              // served with every lift powered, empty = as live
+        private readonly List<bool> m_ServedBuilt = new List<bool>(32);                             // ... and none closed by the player, empty = as m_ServedFull
         private readonly List<LiftServedRule.Lift> m_FullLifts = new List<LiftServedRule.Lift>(16);  // m_ServeLifts, every one powered
         private readonly List<LiftServedRule.Lift> m_AreaFullLifts = new List<LiftServedRule.Lift>(8);
         private readonly List<RunRef> m_RunRefs = new List<RunRef>(32);
@@ -660,11 +663,18 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One member run's inputs and part of the last recompute.</summary>
-        internal struct RunScoreView { public Entity Run, Sign; public SkiResortScore.RunInput Input; public SkiResortScore.RunPart Part; }
+        internal struct RunScoreView
+        {
+            public Entity Run, Sign;
+            public SkiResortScore.RunInput Input;
+            public SkiResortScore.RunPart Part;
+            /// <summary>A lift of the area can serve it, with power and open: what stands, not what runs today.</summary>
+            public bool ServedBuilt;
+        }
 
         /// <summary>One census lift as the last recompute counted it. Powered = lift.Power != LiftPower.NoPower
         /// (what the game shows). Counted = Complete && LiftServedRule.IsPowered(lift.Power).</summary>
-        internal struct LiftScoreView { public Entity Id, Base, Top, Sign; public bool Complete, Powered, Counted; }
+        internal struct LiftScoreView { public Entity Id, Base, Top, Sign; public bool Complete, Powered, Counted; public float LengthM; }
 
         /// <summary>The last recompute's result for <paramref name="sign"/> (false: not a live sign at the
         /// last recompute). HoldTicks is the live count while held.</summary>
@@ -903,6 +913,9 @@ namespace SkiResortMod.Systems
             }
             return into.Count;
         }
+
+        /// <summary>The patrol huts and HQs of <paramref name="sign"/>, the ones closed for the season or switched off too. Main thread.</summary>
+        internal int PatrolsBuilt(Entity sign) => m_Cur.TryGetSlot(sign, out AreaSlot slot) ? slot.PatrolEntities.Count + slot.PatrolClosed.Count : 0;
 
         /// <summary>The active bus depots linked to <paramref name="sign"/> (the nearest live sign at any distance, not Inactive, NOT filtered
         /// for Destroyed: CheckDepot does). Clears <paramref name="into"/> and <paramref name="roads"/> (per depot: it has a road). Returns the count
@@ -1505,6 +1518,15 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < m_ServedRoot.Count; i++)
                         m_ServedFull.Add(m_ServedRoot[i] >= 0);
                 }
+                // Once more with the lifts that the player keeps closed: the stars and the goals count what stands. Only while there is one.
+                m_ServedBuilt.Clear();
+                if (LiftServedRule.AsBuilt(m_ServeLifts, m_FullLifts))
+                {
+                    LiftServedRule.AssignLinked(m_RunTops, m_RunLinks, m_FullLifts, m_Chords, m_ServingLift, m_ServingDistance,
+                                                m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
+                    for (int i = 0; i < m_ServedRoot.Count; i++)
+                        m_ServedBuilt.Add(m_ServedRoot[i] >= 0);
+                }
                 LiftServedRule.AssignLinked(m_RunTops, m_RunLinks, m_ServeLifts, m_Chords, m_ServingLift, m_ServingDistance,
                                             m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
             }
@@ -1539,9 +1561,11 @@ namespace SkiResortMod.Systems
                 while (slot.ServedFull.Count <= rr.Index)
                 {
                     slot.ServedFull.Add(false);
+                    slot.ServedBuilt.Add(false);
                     slot.PatrolledFull.Add(false);
                 }
                 slot.ServedFull[rr.Index] = input.Served || (censusArmed && i < m_ServedFull.Count && m_ServedFull[i]);
+                slot.ServedBuilt[rr.Index] = slot.ServedFull[rr.Index] || (censusArmed && i < m_ServedBuilt.Count && m_ServedBuilt[i]);
                 slot.PatrolledFull[rr.Index] = PatrolRule.Patrolled(new float2(m_RunTops[i].x, m_RunTops[i].z), slot.PatrolFullXz);
             }
             next.Chords = m_Chords.Count;
@@ -2884,6 +2908,7 @@ namespace SkiResortMod.Systems
                     Complete = complete,
                     Powered = power != LiftPower.NoPower,
                     Counted = complete && powered && !closedForDay,
+                    LengthM = row.LengthM,
                 };
                 next.LiftCount++;
             }
@@ -2988,6 +3013,7 @@ namespace SkiResortMod.Systems
                         Sign = slot.Sign,
                         Input = slot.Runs[i],
                         Part = slot.Parts[i],
+                        ServedBuilt = i < slot.ServedBuilt.Count && slot.ServedBuilt[i],
                     };
                 }
 

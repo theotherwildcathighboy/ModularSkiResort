@@ -29,6 +29,10 @@ namespace SkiResortMod.Systems
         NoLoss = 13,       // no month with guests makes a loss
         LiftHours = 14,    // percent of the lifts' hours open
         Net = 15,
+        Trails = 16,       // that count for a star (ResortStarRules.TrailCounts)
+        Lodges = 17,
+        MountainLodge = 18,
+        Patrol = 19,
     }
 
     internal struct SeasonGoal
@@ -45,8 +49,9 @@ namespace SkiResortMod.Systems
         public int WithGuns, NoGuns;           // trails with a lift that can carry guns
         public int Green, Blue, Black;
         public int Parks, Lit, Lifts;
-        public int Lodges;                     // SpecialtyRules reads these two
+        public int Lodges;                     // SpecialtyRules reads this and VerticalM too
         public double VerticalM;
+        public int Trails, MountainLodges, Patrols, Attraction;   // ResortStarRules
     }
 
     /// <summary>One season year of an area's record.</summary>
@@ -80,6 +85,8 @@ namespace SkiResortMod.Systems
         /// <summary>More skiers in the next season for each goal reached, in percent. It does not add up over the seasons.</summary>
         public const int PerGoalPct = 3;
         public const int FirstGuests = 200, MaxLiftPct = 90, LiftPctStep = 5, GunsStep = 3, LitEnough = 4, SeasonMonths = 12;
+        /// <summary>One season's goal asks for at most so many more trails, however many the next star misses.</summary>
+        public const int TrailsStep = 3;
         public const int NumberMax = (1 << 25) - 1;
 
         // ---- Saved rows
@@ -101,7 +108,7 @@ namespace SkiResortMod.Systems
         /// <summary>A day as the crowd's row keeps it, 1 to 1,023.</summary>
         public static int DayMark(int dayKey) => (dayKey % 1023 + 1023) % 1023 + 1;
 
-        private static bool Known(SeasonGoalKind k) => k > SeasonGoalKind.None && k <= SeasonGoalKind.Net;
+        private static bool Known(SeasonGoalKind k) => k > SeasonGoalKind.None && k <= SeasonGoalKind.Patrol;
         private static int Clamp(long n) => (int)Math.Max(0L, Math.Min(NumberMax, n));
 
         // ---- The record
@@ -152,10 +159,20 @@ namespace SkiResortMod.Systems
 
         // ---- The goals
 
+        /// <summary>The season year of an area's first goals: the one that runs, after its winter the next one, for the summer is there to build. The winter is the climate's (normalized
+        /// year, SkiClimateCalendar.WinterWindow); one that lasts to the end of the season year or longer never ends in it.</summary>
+        public static int FirstSeason(int monthKey, int firstMonth, float winterStart, float winterEnd)
+        {
+            int season = SeasonReportRules.SeasonOfKey(monthKey, firstMonth), place = monthKey - SeasonReportRules.FirstKey(season, firstMonth);
+            int months = (int)Math.Round((winterEnd - winterStart) * SeasonMonths);
+            return place >= SkiMoneyRules.SeasonMonthsBeforeWinter + Math.Max(1, months) ? season + 1 : season;
+        }
+
         /// <summary>The goals at season year <paramref name="season"/>. Unchanged while it is the one they are for, or an older one (a map with other
         /// winters). <paramref name="ended"/> = the record of the season that they were for, <paramref name="last"/> = of the season before this one,
-        /// <paramref name="now"/> = of this one, <paramref name="bestMonth"/> = the most guests of any month on record.</summary>
-        public static SeasonGoals Next(in SeasonGoals g, int season, in GoalFacts f, in GoalSeason ended, in GoalSeason last, in GoalSeason now, int bestMonth)
+        /// <paramref name="now"/> = of this one, <paramref name="bestMonth"/> = the most guests of any month on record,
+        /// <paramref name="star"/> = what the next resort star needs (ResortStarRules.Needs).</summary>
+        public static SeasonGoals Next(in SeasonGoals g, int season, in GoalFacts f, in GoalSeason ended, in GoalSeason last, in GoalSeason now, int bestMonth, List<StarNeed> star = null)
         {
             if (g.Set && season <= g.Season)
                 return g;
@@ -166,7 +183,7 @@ namespace SkiResortMod.Systems
                 next.LastGuests = Settle(g.Guests, f, ended, true);
                 next.LastRun = Settle(g.Run, f, ended, true);
             }
-            next.Build = BuildGoal(f, next.LastBuild.Kind);
+            next.Build = BuildGoal(f, next.LastBuild.Kind, star);
             next.Guests = GuestGoal(last, now, bestMonth, next.LastGuests.Kind);
             next.Run = RunGoal(last, next.LastRun.Kind);
             return next;
@@ -217,6 +234,10 @@ namespace SkiResortMod.Systems
                 case SeasonGoalKind.Park: return f.Parks;
                 case SeasonGoalKind.Lit: return f.Lit;
                 case SeasonGoalKind.Lifts: return f.Lifts;
+                case SeasonGoalKind.Trails: return f.Trails;
+                case SeasonGoalKind.Lodges: return f.Lodges;
+                case SeasonGoalKind.MountainLodge: return f.MountainLodges;
+                case SeasonGoalKind.Patrol: return f.Patrols;
                 case SeasonGoalKind.Guests: return s.Guests;
                 case SeasonGoalKind.MonthGuests: return s.BestMonth;
                 case SeasonGoalKind.Rides: return s.GuestMonths > 0 ? s.Rides : 0;
@@ -236,9 +257,24 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        public static SeasonGoal BuildGoal(in GoalFacts f, SeasonGoalKind before)
+        /// <summary>What the next resort star still misses, else the next thing a hill of this size has.</summary>
+        public static SeasonGoal BuildGoal(in GoalFacts f, SeasonGoalKind before, List<StarNeed> star = null)
         {
             var g = default(SeasonGoal);
+            bool Misses(StarNeedKind kind) => star != null && star.Exists(n => n.Kind == kind && !n.Done);
+            int Goal(StarNeedKind kind) => star.Find(n => n.Kind == kind).Goal;
+            Take(ref g, before, SeasonGoalKind.Green, Misses(StarNeedKind.Green), 1);
+            Take(ref g, before, SeasonGoalKind.Blue, Misses(StarNeedKind.Blue), 1);
+            Take(ref g, before, SeasonGoalKind.Black, Misses(StarNeedKind.Black), 1);
+            Take(ref g, before, SeasonGoalKind.School, Misses(StarNeedKind.School), 1);
+            Take(ref g, before, SeasonGoalKind.Patrol, Misses(StarNeedKind.Patrol), 1);
+            if (Misses(StarNeedKind.Trail))
+                Take(ref g, before, SeasonGoalKind.Trails, true, Math.Min(f.Trails + TrailsStep, Goal(StarNeedKind.Trail)));
+            Take(ref g, before, SeasonGoalKind.Lifts, Misses(StarNeedKind.Lift), f.Lifts + 1);
+            Take(ref g, before, SeasonGoalKind.MountainLodge, Misses(StarNeedKind.MountainLodge), 1);
+            Take(ref g, before, SeasonGoalKind.Lodges, Misses(StarNeedKind.Lodge), f.Lodges + 1);
+            Take(ref g, before, SeasonGoalKind.Park, Misses(StarNeedKind.Extra) && f.Parks == 0, 1);
+            Take(ref g, before, SeasonGoalKind.Lit, Misses(StarNeedKind.Extra) && f.Lit < ResortStarRules.LitGoal, ResortStarRules.LitGoal);
             SeasonGoalKind fewest = f.Blue <= f.Black && f.Blue <= f.Green ? SeasonGoalKind.Blue : f.Black <= f.Green ? SeasonGoalKind.Black : SeasonGoalKind.Green;
             long least = Now(fewest, f, default);
             Take(ref g, before, SeasonGoalKind.Guns, f.Pump && f.NoGuns > 0, f.WithGuns + Math.Min(GunsStep, f.NoGuns));

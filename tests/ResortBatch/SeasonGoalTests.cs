@@ -56,7 +56,7 @@ namespace ResortBatch
 
         private static void Rows()
         {
-            foreach (K kind in new[] { K.Guns, K.Guests, K.Net })
+            foreach (K kind in new[] { K.Guns, K.Guests, K.Net, K.Patrol })
                 foreach (int number in new[] { 0, 1, 6650, R.NumberMax })
                     foreach (bool reached in new[] { false, true })
                     {
@@ -102,6 +102,25 @@ namespace ResortBatch
             f = Full;
             f.Lit = 1;
             C(Is(R.BuildGoal(f, K.None), K.Lit, 2), "SG-3", "one lit trail: one more");
+            // What the next star misses comes first, one thing in turn; three more trails a season at most
+            List<StarNeed> star = Star(new StarFacts { Attraction = 208, BestMonth = 1133, Trails = 17, Lifts = 9, Lodges = 5, Bands = 6, School = true, Patrol = true }, 3);
+            C(Is(R.BuildGoal(new GoalFacts { Pump = true, NoGuns = 9, Blue = 7, Black = 12, School = true, Lifts = 9 }, K.None, star), K.Green, 1), "SG-3", "a large hill without a green trail: that one, before nine trails without guns");
+            star = Star(new StarFacts { Attraction = 159, BestMonth = 921, Trails = 10, Lifts = 4, Lodges = 6, Parks = 0 }, 4);
+            f = new GoalFacts { Green = 1, Blue = 2, Black = 4, School = true, Trails = 10, Lifts = 4, Lodges = 6 };
+            C(Is(R.BuildGoal(f, K.None, star), K.Trails, 13) && Is(R.BuildGoal(f, K.Trails, star), K.Lifts, 5) && Is(R.BuildGoal(f, K.Lifts, star), K.Trails, 13), "SG-3", "10 of 18 trails and 4 of 5 lifts: three trails, a lift, three trails");
+            f.Trails = 17;
+            C(Is(R.BuildGoal(f, K.None, star), K.Trails, 18), "SG-3", "never more than the star asks for");
+            star = Star(new StarFacts { Attraction = 159, BestMonth = 921, Trails = 18, Lifts = 5, Lodges = 6 }, 4);
+            C(Is(R.BuildGoal(f, K.None, star), K.MountainLodge, 1) && Is(R.BuildGoal(f, K.MountainLodge, star), K.Park, 1), "SG-3", "then the lodge without a road, then a park");
+            star = Star(new StarFacts { Attraction = 159, BestMonth = 921, Trails = 18, Lifts = 5, Lodges = 6, MountainLodges = 1, Parks = 1 }, 4);
+            C(R.BuildGoal(f, K.None, star).Equals(R.BuildGoal(f, K.None)), "SG-3", "only guests and good months are missing: the hill's own next thing");
+        }
+
+        private static List<StarNeed> Star(in StarFacts f, int star)
+        {
+            var needs = new List<StarNeed>();
+            ResortStarRules.Needs(star, f, needs);
+            return needs;
         }
 
         private static void Guests()
@@ -155,6 +174,19 @@ namespace ResortBatch
             SeasonGoals next = R.Next(R.Step(g, later, more), 2028, later, good, good, none, 218);
             C(next.Season == 2028 && next.LastBuild.Reached && next.LastGuests.Reached && next.LastReached == 2 && next.Build.Kind == K.Guns && next.Guests.Kind == K.MonthGuests, "SG-6",
               "the next season year: a new set, the old one kept as last season's");
+            // The first goals: December winter, a season year from July on. January runs, March (the winter is over) is for the season ahead
+            C(R.FirstSeason(First + 6, 7, 11f / 12f, 14f / 12f) == 2027 && R.FirstSeason(First + 7, 7, 11f / 12f, 14f / 12f) == 2027 && R.FirstSeason(First + 8, 7, 11f / 12f, 14f / 12f) == 2028 &&
+              R.FirstSeason(First + 11, 7, 11f / 12f, 14f / 12f) == 2028 && R.FirstSeason(First, 7, 11f / 12f, 14f / 12f) == 2027, "SG-6", "January and February: this season; March to June: the next one; July: the one that begins");
+            bool never = true;
+            for (int m = 0; m < 12; m++)
+                never &= R.FirstSeason(First + m, 7, 11f / 12f, 23f / 12f) == 2027;
+            C(never && R.FirstSeason(2028 * 12 + 8, 1, 5f / 12f, 8f / 12f) == 2029 && R.FirstSeason(2028 * 12 + 7, 1, 5f / 12f, 8f / 12f) == 2028, "SG-6", "a winter that lasts all year is never over; a June winter is over in September");
+            SeasonGoals coming = R.Next(default, 2028, Full, none, good, none, 218);
+            GoalFacts nine = Full;
+            nine.Lifts = coming.Build.Number;
+            coming = R.Step(coming, nine, none);
+            C(coming.Season == 2028 && coming.Build.Reached && !coming.Guests.Reached && !coming.Run.Reached && R.WordOfMouth(coming, 2027) == 1.0, "SG-6", "set in spring: a lift built in summer counts, no guests and no money yet, no reward");
+            C(R.Next(coming, 2028, later, more, more, more, 900).Equals(coming), "SG-6", "its season begins: the same goals, nothing asked twice");
             SeasonGoals skipped = R.Next(g, 2030, later, good, none, none, 218);
             C(skipped.Season == 2030 && skipped.LastBuild.Kind == K.None && skipped.LastReached == 0, "SG-6", "years without a look: nothing is paid for them");
         }
