@@ -84,6 +84,9 @@ namespace SkiResortMod.Systems
             public NativeList<FoundThing> Things;
             public NativeList<float4> Fence;       // from, to
             public NativeList<float> FenceHalf;
+            public bool WantWays;                  // the roads, paths, tracks and snow sheds too (SkierClearSystem)
+            public NativeList<float4> Ways;
+            public NativeList<float> WayHalf;
 
             /// <summary>The job with its lookups, for OnCreate (SkierClearSystem runs it too).</summary>
             public static ThingsJob Of(ref SystemState state) => new ThingsJob
@@ -143,6 +146,8 @@ namespace SkiResortMod.Systems
                 Things = new NativeList<FoundThing>(256, Allocator.Persistent);
                 Fence = new NativeList<float4>(64, Allocator.Persistent);
                 FenceHalf = new NativeList<float>(64, Allocator.Persistent);
+                Ways = new NativeList<float4>(64, Allocator.Persistent);
+                WayHalf = new NativeList<float>(64, Allocator.Persistent);
                 return true;
             }
 
@@ -155,7 +160,13 @@ namespace SkiResortMod.Systems
                 Things.Dispose();
                 Fence.Dispose();
                 FenceHalf.Dispose();
+                Ways.Dispose();
+                WayHalf.Dispose();
             }
+
+            /// <summary>Nets where nobody stands around: roads, paths and every track, on the ground or on a bridge.</summary>
+            private const uint WayLayers = (uint)(Game.Net.Layer.Road | Game.Net.Layer.Pathway | Game.Net.Layer.PublicTransportRoad | Game.Net.Layer.TrainTrack |
+                                                  Game.Net.Layer.TramTrack | Game.Net.Layer.SubwayTrack | Game.Net.Layer.Taxiway | Game.Net.Layer.Waterway);
 
             public static void AddFence(float4 piece, float half, List<SnowcatBox> into)
             {
@@ -216,12 +227,22 @@ namespace SkiResortMod.Systems
             private void Net(Entity e)
             {
                 if (Deleteds.HasComponent(e) || Temps.HasComponent(e) || !Edges.HasComponent(e) || !Curves.TryGetComponent(e, out Game.Net.Curve curve) ||
-                    !Prefabs.TryGetComponent(e, out PrefabRef prefab) || !(NetFences.HasComponent(prefab.m_Prefab) || Fences.HasComponent(prefab.m_Prefab)))
+                    !Prefabs.TryGetComponent(e, out PrefabRef prefab))
                     return;
+                uint layers = NetDatas.TryGetComponent(prefab.m_Prefab, out NetData net) ? (uint)net.m_RequiredLayers : 0u;
+                bool shed = SnowShedRules.IsShedLayers(layers);
+                bool way = shed || (layers & WayLayers) != 0;
+                if (way && WantWays)
+                    Pieces(curve, prefab.m_Prefab, ref Ways, ref WayHalf);
                 // a snow shed is a roof: the way goes under or over it
-                if (NetDatas.TryGetComponent(prefab.m_Prefab, out NetData net) && SnowShedRules.IsShedLayers((uint)net.m_RequiredLayers))
+                if (shed || !(NetFences.HasComponent(prefab.m_Prefab) || Fences.HasComponent(prefab.m_Prefab)))
                     return;
-                float half = NetGeometry.TryGetComponent(prefab.m_Prefab, out NetGeometryData geometry) ? math.max(0.25f, 0.5f * geometry.m_DefaultWidth) : 0.25f;
+                Pieces(curve, prefab.m_Prefab, ref Fence, ref FenceHalf);
+            }
+
+            private void Pieces(in Game.Net.Curve curve, Entity prefab, ref NativeList<float4> into, ref NativeList<float> halves)
+            {
+                float half = NetGeometry.TryGetComponent(prefab, out NetGeometryData geometry) ? math.max(0.25f, 0.5f * geometry.m_DefaultWidth) : 0.25f;
                 int n = math.clamp((int)math.ceil(curve.m_Length / FencePieceM), 1, 256);
                 float2 a = MathUtils.Position(curve.m_Bezier, 0f).xz;
                 for (int k = 1; k <= n; k++)
@@ -229,8 +250,8 @@ namespace SkiResortMod.Systems
                     float2 b = MathUtils.Position(curve.m_Bezier, k / (float)n).xz;
                     if (Mine(0.5f * (a + b)))
                     {
-                        Fence.Add(new float4(a, b));
-                        FenceHalf.Add(half);
+                        into.Add(new float4(a, b));
+                        halves.Add(half);
                     }
                     a = b;
                 }

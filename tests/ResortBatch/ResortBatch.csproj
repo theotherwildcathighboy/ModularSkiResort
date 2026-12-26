@@ -127,10 +127,12 @@
     <Compile Include="SnowReportTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OpeningGuideRules.cs" Link="OpeningGuideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonMonthRow.cs" Link="SkiSeasonMonthRow.cs" />
     <Compile Include="SeasonWindowTests.cs" />
     <Compile Include="PassSeasonTests.cs" />
     <Compile Include="SeasonReportTests.cs" />
+    <Compile Include="OpeningGuideTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HiddenHintRules.cs" Link="HiddenHintRules.cs" />
     <Compile Include="HiddenHintTests.cs" />
     <Compile Include="PassDayTests.cs" />

@@ -432,11 +432,11 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
   );
 }
 
-/** A C# image URL the map shows (the relief, the panorama): shown while open and gate hold and the URL is not the one that failed. A URL
+/** A C# image URL the hub shows (the map's relief and panorama, the Overview's mountain): shown while open and gate hold and the URL is not the one that failed. A URL
  *  that errors, or has not loaded RELIEF_LOAD_MS after it is shown with arm on, fails: report tells C# once and the URL is not tried
  *  again until the map closes (a closed map forgets the failure, so the next open tries again). */
-function useImageWatch(url: string, open: boolean, gate: boolean, arm: boolean, report: () => void): {
-  shown: boolean; ref: RefObject<HTMLImageElement>; onLoad: () => void; onError: () => void;
+export function useImageWatch(url: string, open: boolean, gate: boolean, arm: boolean, report: () => void): {
+  shown: boolean; loaded: boolean; ref: RefObject<HTMLImageElement>; onLoad: () => void; onError: () => void;
 } {
   const [failedUrl, setFailedUrl] = useState("");
   const [loadedUrl, setLoadedUrl] = useState("");
@@ -460,7 +460,7 @@ function useImageWatch(url: string, open: boolean, gate: boolean, arm: boolean, 
     }, RELIEF_LOAD_MS);
     return () => clearTimeout(timer);
   }, [on, url, loadedUrl]);
-  return { shown, ref, onLoad: () => setLoadedUrl(url), onError: () => fail(url) };
+  return { shown, loaded: loadedUrl === url, ref, onLoad: () => setLoadedUrl(url), onError: () => fail(url) };
 }
 
 function screenWidthRem(): number {

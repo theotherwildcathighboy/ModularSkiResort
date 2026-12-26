@@ -389,11 +389,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The game's end: the export stopped, and the threads of the export and of the hub's picture waited for.</summary>
-        private void EndExport(XWork hub)
+        private void EndExport(XWork hub, XWork mountain)
         {
             XWork x = m_XW;
             CancelExport();
-            WaitFor(x, hub);
+            WaitFor(x, hub, mountain);
         }
 
         // ---- the sheet's thread ---------------------------------------------------------------------------------------------------------

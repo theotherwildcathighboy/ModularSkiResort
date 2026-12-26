@@ -36,6 +36,14 @@ export function countFrom(prev: Seen | null, value: number, month: number, open:
   return prev && prev.month === month && prev.open !== open && prev.value !== value ? prev.value : null;
 }
 
+/** The value to count from `ms` after the first value of this opening, and whether that is settled. After SETTLE_MS a change is this month's
+ *  own news and no difference to the last look. */
+export function countStart(prev: Seen | null, value: number, month: number, open: number, ms: number): { start: number | null; done: boolean } {
+  if (!prev || ms > SETTLE_MS) return { start: null, done: true };
+  const start = countFrom(prev, value, month, open);
+  return { start, done: start !== null };
+}
+
 /** The number shown `ms` after the start: fast first, slow at the end, whole steps. */
 export function countAt(from: number, to: number, ms: number): number {
   if (ms >= COUNT_MS) return to;

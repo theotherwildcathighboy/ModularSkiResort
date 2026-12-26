@@ -39,6 +39,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;
+        /// <summary>NoticesClosed: the opening guide. The city had its first skier.</summary>
+        public const int NoticeOpeningGuide = 1 << 1;
 
         public int m_Key;
         public int m_Value;

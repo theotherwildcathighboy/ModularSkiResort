@@ -45,6 +45,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiStopRules.cs" Link="SkiStopRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />

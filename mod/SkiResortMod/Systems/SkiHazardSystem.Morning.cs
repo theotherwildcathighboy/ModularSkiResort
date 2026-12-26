@@ -260,7 +260,7 @@ namespace SkiResortMod.Systems
             {
                 if (t.HeldFrom != 0 || hold)
                     a.Held++;
-                if (t.Waits)
+                if (t.Waits && (t.OpenHour < NotTodayHour || t.HeldFrom != 0 || a.Saved != MorningChoice.Blast))   // "the blasted trails open at" is true for all
                     a.Waiting.Add(trail, m.H, t.OpenHour);
                 if (t.Quiet)
                     a.Quiet.Add(trail, m.H, t.OpenHour);
@@ -368,14 +368,14 @@ namespace SkiResortMod.Systems
                     continue;
                 if (next == MorningChoice.Blast && (t.Gains || t.Quiet) && !PlayerClosedTrail(kv.Key))
                 {
-                    changed |= Release(kv.Key, kv.Value, t, AvalancheMorningRules.BlastUntil(t.HeldFrom != 0 ? t.HeldFrom : t.Hz.m_UntilFrame, hour, now), now);
+                    changed |= OpenAt(kv.Key, kv.Value, t, AvalancheMorningRules.BlastUntil(t.HeldFrom != 0 ? t.HeldFrom : t.Hz.m_UntilFrame, hour, now), now);
                     if (kv.Value.HasRelease)
                         m_BlastDue.Insert(kv.Key == row.Trail ? 0 : m_BlastDue.Count, new BlastDue { Trail = kv.Key, From = from });   // "Watch" looks at the first one
                 }
                 else if (next == MorningChoice.Closed && t.Waits && t.HeldFrom == 0)
                     Hold(kv.Key, t, hour, now);
                 else if (next != MorningChoice.Closed && t.HeldFrom != 0)
-                    changed |= Release(kv.Key, kv.Value, t, AvalancheRules.FrameAfter(t.HeldFrom, now) ? t.HeldFrom : 0, now);
+                    changed |= OpenAt(kv.Key, kv.Value, t, AvalancheRules.FrameAfter(t.HeldFrom, now) ? t.HeldFrom : 0, now);
             }
             EntityManager.SetSetting(sign, SkiSetting.AvalancheMorning, AvalancheMorningRules.Pack(dayKey, next));   // perf-sync-ok: only on the player's click, once a morning
             if (next == MorningChoice.Blast)
@@ -403,7 +403,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trail opens at <paramref name="until"/> (0 = now). The control flag keeps it open for the day after that: the danger
         /// closes a trail once a day at most (AvalancheRules.Step). True: its reason changed.</summary>
-        private bool Release(Entity trail, in TrailMemo m, in MorningTrail t, int until, uint now)
+        private bool OpenAt(Entity trail, in TrailMemo m, in MorningTrail t, int until, uint now)
         {
             EntityManager.DropSetting(trail, SkiSetting.AvalancheMorningOpen);
             HazardState s = t.Hz.State;

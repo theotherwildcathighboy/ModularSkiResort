@@ -286,6 +286,8 @@ namespace SkiResortMod.Systems
             float own = frac * usableHalfM;
             if (near.Any || near.Eases)
                 own = SkierClear.Edge(own + laneTaper * SkierClear.Shift(near, s, SkierClear.Own(line, path.SStart, s, usableHalfM)), usableHalfM);
+            if (near.Stop.Any)
+                own = SkiStopRules.Lateral(near.Stop, s, own, usableHalfM);
             return own;
         }
 
@@ -387,6 +389,8 @@ namespace SkiResortMod.Systems
                 stretch = 1f;
             }
             float v = SpeedAt(line, path, s);
+            if (near.Stop.Any)
+                v = SkiStopRules.Speed(near.Stop, s, v);
             // The curvature vector (the part of d2 across the heading) x v^2: the sideways acceleration, toward the turn's center. The
             // along-track part is dropped (spike Q12).
             float2 a = (d2 - h * math.dot(d2, h)) * (v * v / math.max(stretch * stretch, 1e-4f));

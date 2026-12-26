@@ -124,7 +124,7 @@ namespace ResortBatch
         private static void Sources(Func<bool, string, string, bool> check)
         {
             string morning = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Morning.cs")), look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
-            int pay = morning.IndexOf("!PayBlast(sign, row.Cost)", StringComparison.Ordinal), write = morning.IndexOf("changed |= Release(", StringComparison.Ordinal);
+            int pay = morning.IndexOf("!PayBlast(sign, row.Cost)", StringComparison.Ordinal), write = morning.IndexOf("changed |= OpenAt(", StringComparison.Ordinal);
             check(pay > 0 && write > pay && morning.IndexOf("PayBlast(sign, row.Cost)", pay + 20, StringComparison.Ordinal) < 0, "AV-M6", "a blast is not paid once before the trails change");
             int step = look.IndexOf("private void ControlStep(", StringComparison.Ordinal), own = look.IndexOf("m_Carriers.CarriersOn(trail) != 0", step, StringComparison.Ordinal),
                 crossed = look.IndexOf("PeopleOn(crossed)", step, StringComparison.Ordinal), release = look.IndexOf("m_ControlLook[trail] = new ControlLook", step, StringComparison.Ordinal);
@@ -155,7 +155,7 @@ namespace ResortBatch
             check(AvalancheRules.ReasonOf(s, day + At(5.0)) == HazardReason.None && (s.Flags & AvalancheRules.FlagControlToday) == 0, "AV-M7", "a quiet morning closes a trail");
             s.UntilFrame = (int)(day - At(13.0));   // a closure of yesterday
             HazardState b = s;
-            b.Flags |= AvalancheRules.FlagControlToday;   // SkiHazardSystem.Release
+            b.Flags |= AvalancheRules.FlagControlToday;   // SkiHazardSystem.OpenAt
             b.UntilFrame = AvalancheMorningRules.BlastUntil(b.UntilFrame, 6.0, day + At(6.0));
             for (int h = 6; h < 22; h++)
             {

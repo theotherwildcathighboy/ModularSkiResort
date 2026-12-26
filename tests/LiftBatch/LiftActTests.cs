@@ -1,0 +1,259 @@
+// Tests for one lift as an order (LiftOrder, LiftActRules, LiftLivePace). Where-tags `lift-act/...`, LA-1..LA-14. Pinned:
+// - the price: line and stations, less a station that stands, never below 0, the same sum the planner writes
+// - the station of an open end: the opposite of the other end's station, else the lower end is the base, in either click order
+// - the stations of a drawn line stand with their stubs on its two ends, for every lift type and direction
+// - a failed build in one act leaves nothing it placed, and never takes a station that stood before
+// - the pace of the line under the cursor: a still mouse plans nothing, a slow plan never takes more than its share
+// - the queue plans a drawn line between the same ends. The ghost leaves out the spans beside stations that are not built, and only those
+// - every reason key of the queue gives the player a sentence about the right part, and the player's towers survive a second drawing
+
+using System;
+using System.Collections.Generic;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace LiftBatch
+{
+    public static class LiftActTests
+    {
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                string w = "lift-act/" + type.Id;
+                var order = new LiftOrder("T", type, new float2(0f, 0f), new float2(300f, 400f), LiftActRules.Cost(type, 500f, true, true));
+                check(order.Known, w, "LA-1 the type has both station rows");
+                long line = LiftActRules.Cost(type, 500f, false, false);
+                check(line == (long)Math.Round(type.LinePerKm * 0.5), w, "LA-1 half a kilometer costs half the price per km: " + line);
+                check(order.StillToPay(true, true) == line, w, "LA-1 two stations that stand leave the line's price");
+                check(order.StillToPay(false, true) == line + type.StationCostBase, w, "LA-1 a top that stands leaves the base and the line");
+                check(order.StillToPay(false, false) == order.Cost, w, "LA-1 nothing stands: the whole price");
+                check(new LiftOrder("T", type, 0f, 1f, 5).StillToPay(true, true) == 0, w, "LA-1 never below 0");
+
+                // LA-3: the stubs stand on the drawn ends
+                for (int k = 0; k < 16; k++)
+                {
+                    float ang = k * math.PI / 8f + 0.13f;
+                    float2 a = new float2(-812.5f, 431.25f), b = a + new float2(math.cos(ang), math.sin(ang)) * (90f + 60f * k);
+                    StationAlign.LiftPose p = LiftActRules.PoseFromTips(a, b, order.BaseDef, order.TopDef);
+                    bool on = p.Valid && math.distance(p.BaseTip.xz, a) < 0.01f && math.distance(p.TopTip.xz, b) < 0.01f;
+                    check(on, w, $"LA-3 direction {k}: the stubs stand on the line's ends (off {math.distance(p.BaseTip.xz, a):F3} / {math.distance(p.TopTip.xz, b):F3} m)");
+                    check(math.abs(p.TipDistanceM - math.distance(a, b)) < 0.01f, w, $"LA-3 direction {k}: the line keeps its length");
+                    check(!StationAlign.LineLeavesBackward(StationAlign.Axis(p.BaseRotation), a, b) &&
+                          !StationAlign.LineLeavesBackward(StationAlign.Axis(p.TopRotation), b, a), w, $"LA-3 direction {k}: both stations face the line");
+                }
+                check(!LiftActRules.PoseFromTips(1f, 1f, order.BaseDef, order.TopDef).Valid, w, "LA-3 one point is no line");
+                DrawnLine(check, type, w);
+            }
+            Parts(check);
+            LooseEnds(check);
+            Guards(check);
+            Errors(check);
+            Price(check);
+            check(LiftActRules.Cost(null, 100f, true, true) == -1 && LiftActRules.Cost(SkiCatalog.Lifts[0], float.NaN, true, true) == -1, "lift-act",
+                  "LA-1 no type or no length: no price");
+            check(!new LiftOrder("T", null, 0f, 1f, 5).Known, "lift-act", "LA-1 no type: not known");
+
+            // LA-2
+            const string r = "lift-act/role";
+            check(LiftActRules.RoleOfGroundEnd(StationRole.Base, 5f, 900f, true) == StationRole.Top, r, "LA-2 a base at the other end: a top, also below it");
+            check(LiftActRules.RoleOfGroundEnd(StationRole.Top, 900f, 5f, false) == StationRole.Base, r, "LA-2 a top at the other end: a base, also above it");
+            foreach (float2 y in new[] { new float2(10f, 90f), new float2(90f, 10f), new float2(50f, 50f) })
+                check(LiftActRules.RoleOfGroundEnd(null, y.x, y.y, true) != LiftActRules.RoleOfGroundEnd(null, y.y, y.x, false), r,
+                      $"LA-2 heights {y.x} / {y.y}: one base and one top");
+            check(LiftActRules.RoleOfGroundEnd(null, 10f, 90f, false) == StationRole.Base, r, "LA-2 the lower end is the base, clicked second");
+
+            // LA-4: every case of what stood before and what failed
+            for (int m = 0; m < 16; m++)
+            {
+                bool all = (m & 1) != 0, built = (m & 2) != 0, b = (m & 4) != 0, t = (m & 8) != 0;
+                LiftActRules.Leftovers(all, built, b, t, out bool rb, out bool rt);
+                check((!rb || b) && (!rt || t), "lift-act/leftovers", $"LA-4 case {m}: only what the build placed goes");
+                check(!built || (!rb && !rt), "lift-act/leftovers", $"LA-4 case {m}: a built lift keeps its stations");
+                check(!all || built || (rb == b && rt == t), "lift-act/leftovers", $"LA-4 case {m}: all or nothing leaves no station behind");
+                check(all || (!rb && !rt), "lift-act/leftovers", $"LA-4 case {m}: the planner's lift keeps its base");
+            }
+
+            // LA-5: the pace, case by case
+            const string pw = "lift-act/pace";
+            float inf = float.PositiveInfinity;
+            check(LiftLivePace.PlanNow(inf, 10f, 0f, 0f), pw, "LA-5 a new end plans at once");
+            check(!LiftLivePace.PlanNow(0f, 10f, 0f, 10f), pw, "LA-5 a still mouse plans nothing");
+            check(!LiftLivePace.PlanNow(3f, 10f, 0f, 0f), pw, "LA-5 a short move waits for the rest");
+            check(LiftLivePace.PlanNow(3f, 10f, 0f, 1f), pw, "LA-5 the rest after a short move plans once more");
+            check(!LiftLivePace.PlanNow(50f, 0.1f, 0f, 0f), pw, "LA-5 at most five plans a second");
+            check(!LiftLivePace.PlanNow(50f, 0.5f, 0.1f, 0f) && LiftLivePace.PlanNow(50f, 0.81f, 0.1f, 0f), pw, "LA-5 a slow plan waits eight times as long");
+            check(!LiftLivePace.PlanNow(float.NaN, 10f, 0f, 10f), pw, "LA-5 a bad number plans nothing");
+            check(LiftLivePace.PreviewNow(0f, 1f) && !LiftLivePace.PreviewNow(0f, 0.1f) && !LiftLivePace.PreviewNow(5f, 1f), pw, "LA-5 the game's preview stands only at rest");
+
+            // LA-6: a mouse that travels 10 s at 60 frames a second, then rests: the plan ends on the cursor, the share holds
+            foreach (float cost in new[] { 0.002f, 0.03f, 0.2f })
+            {
+                float t = 0f, planAt = -10f, plannedX = inf, x = 0f, movedAt = 0f, busy = 0f;
+                int plans = 0;
+                for (int f = 0; f < 60 * 15; f++)
+                {
+                    t += 1f / 60f;
+                    if (t < 10f) { x += 1.5f; movedAt = t; }
+                    float moved = float.IsPositiveInfinity(plannedX) ? inf : math.abs(x - plannedX);
+                    if (LiftLivePace.PlanNow(moved, t - planAt, plans == 0 ? 0f : cost, t - movedAt)) { plannedX = x; planAt = t; plans++; busy += cost; }
+                }
+                check(plannedX == x, pw, $"LA-6 a plan of {cost * 1000f:F0} ms: the last plan is the cursor's spot");
+                check(plans > 5 && busy <= 15f / LiftLivePace.PlanShare + cost, pw, $"LA-6 a plan of {cost * 1000f:F0} ms: {plans} plans took {busy:F2} s of 15 s");
+            }
+        }
+
+        // LA-7: a drawn line and the order the queue gets are one lift, on ground that rises, tilts and rolls
+        private static void DrawnLine(Func<bool, string, string, bool> check, LiftTypeDef type, string w)
+        {
+            LiftTowerPlanConstants c = LiftTowerPlanConstants.For(type.Id);
+            float Ground(float3 p) => 600f + 0.18f * p.z + 0.02f * p.x + 2f * math.sin(p.z * 0.02f);
+            foreach (float2 b in new[] { new float2(-1000f, 1700f), new float2(312.5f, -80f) })
+            {
+                float2 t = b + new float2(36f, 420f);
+                LiftOrder order = LiftOrder.FromTips("T", type, b, t, 1);
+                StationAlign.LiftPose drawn = LiftActRules.PoseFromTips(b, t, order.BaseDef, order.TopDef), queued = order.Pose();
+                check(drawn.Valid && queued.Valid && math.distance(drawn.BasePosition.xz, queued.BasePosition.xz) == 0f && math.distance(drawn.TopPosition.xz, queued.TopPosition.xz) == 0f,
+                      w, "LA-7 the queue places the stations where the tool showed them");
+                LiftTowerPlan plan = LiftLineInput.PlanQueueLine(c, order.BaseDef, order.TopDef, order.Bottom, order.Top, Ground, null,
+                                                                 out StationAlign.QueueStation bottom, out StationAlign.QueueStation top, out LiftLineEdit edit);
+                check(plan != null && math.distance(bottom.Tip.xz, b) < 0.01f && math.distance(top.Tip.xz, t) < 0.01f, w, "LA-7 the queue's line runs between the clicked spots");
+                if (plan == null)
+                    continue;
+                check(plan.Spans.Length >= 2, w, "LA-7 the line has a tower");
+
+                // LA-9: the player's towers on a second drawing of the same line, and one step back
+                float at = plan.Nodes[1].AlongM;
+                check(!edit.TakeEdits(null) && !edit.TakeEdits(edit.Edits) && edit.UndoDepth == 0, w, "LA-9 no edits: nothing to take");
+                check(edit.AddPin(at) == LiftLineEditResult.Done, w, "LA-9 the first tower can be pinned at " + at);
+                LiftLineInput.PlanQueueLine(c, order.BaseDef, order.TopDef, order.Bottom, order.Top, Ground, null, out _, out _, out LiftLineEdit again);
+                check(again.TakeEdits(edit.Edits) && again.Pins.Count == 1 && again.Pins[0] == edit.Pins[0], w, "LA-9 the second drawing has the player's tower");
+                check(again.Undo() && again.Pins.Count == 0 && again.UndoDepth == 0, w, "LA-9 one step back takes it off");
+            }
+        }
+
+        // LA-10: a line from a loose end goes to the other station of the built part, whatever the heights say
+        private static void LooseEnds(Func<bool, string, string, bool> check)
+        {
+            const string r = "lift-act/loose";
+            for (int towers = 0; towers < 5; towers++)
+                foreach (StationRole there in new[] { StationRole.Base, StationRole.Top })
+                    foreach (bool first in new[] { true, false })
+                    {
+                        int n = towers + 2;   // node 0 = the station's stub, node n - 1 = the loose end
+                        StationRole? At(int node) => node == 0 ? there : (StationRole?)null;
+                        LiftActRules.FarEnd(n - 1, Chain(n), At, out StationRole? role, out int far);
+                        check(role == there && far == 0, r, $"LA-10 {towers} tower(s): the {there} at the far end is found");
+                        // the crest case: the open ground lies lower than the loose tower, and the mirror case: higher
+                        foreach (float open in new[] { 795f, 805f })
+                            check(LiftActRules.RoleOfGroundEnd(role, open, 800f, first) != there, r, $"LA-10 {there} below or above, open end at {open}: never a second {there}");
+                    }
+            LiftActRules.FarEnd(4, Chain(5), n => null, out StationRole? none, out int end);
+            check(none == null && end == 0, r, "LA-10 no station: the far end's node, for its height");
+            LiftActRules.FarEnd(7, (n, into) => { }, n => StationRole.Base, out none, out end);
+            check(none == null && end == 7, r, "LA-10 a node without a line stays where it is");
+            LiftActRules.FarEnd(0, (n, into) => { into.Add((n + 1) % 6); if (n != 0) into.Add((n + 5) % 6); }, n => null, out none, out end);
+            check(none == null && end == 0, r, "LA-10 a ring ends");
+            LiftActRules.FarEnd(0, (n, into) => { into.Add(n + 1); if (n == 2) into.Add(9); if (n > 0) into.Add(n - 1); }, n => n == 5 ? StationRole.Top : (StationRole?)null, out none, out end);
+            check(none == null && end == 2, r, "LA-10 a branch is not guessed");
+        }
+
+        private static Action<int, List<int>> Chain(int n) => (node, into) =>
+        {
+            if (node > 0)
+                into.Add(node - 1);
+            if (node < n - 1)
+                into.Add(node + 1);
+        };
+
+        private static void Guards(Func<bool, string, string, bool> check)
+        {
+            // LA-11: the planner's build and an act never run together
+            const string b = "lift-act/busy";
+            check(LiftActRules.StartRefusal(true, false) == "Busy" && LiftActRules.StartRefusal(true, true) == "Busy", b, "LA-11 an act runs: busy");
+            check(LiftActRules.StartRefusal(false, true) == "RunsBusy" && LiftActRules.StartRefusal(false, false) == null, b, "LA-11 no act: only the planner's own work stops it");
+            foreach (ActTake step in (ActTake[])Enum.GetValues(typeof(ActTake)))
+            {
+                check(!LiftActRules.MayTake(step, ActTool.Other), b, $"LA-11 {step}: never out of the player's other tool");
+                check(LiftActRules.MayTake(step, ActTool.Free) && LiftActRules.MayTake(step, ActTool.Placer), b, $"LA-11 {step}: goes on with no tool or the placer");
+                check(LiftActRules.MayTake(step, ActTool.LiftTool) == (step != ActTake.Top), b, $"LA-11 {step}: the lift tool");
+            }
+
+            // LA-12: an error in the build system
+            const string e = "lift-act/error";
+            for (int m = 0; m < 32; m++)
+            {
+                bool stood = (m & 1) != 0, built = (m & 2) != 0, taken = (m & 4) != 0, stands = (m & 8) != 0, asked = (m & 16) != 0;
+                ActStation got = LiftActRules.AfterError(stood, built, taken, stands, asked);
+                check(!(stood || built || taken) || got == ActStation.Keep, e, $"LA-12 case {m}: stood before, built or taken already: stays");
+                check(stood || built || taken || !stands || got == ActStation.Take, e, $"LA-12 case {m}: a station of the act that stands goes");
+                check(stood || built || taken || stands || got == (asked ? ActStation.TakeWhenPlaced : ActStation.Keep), e, $"LA-12 case {m}: a pending request goes later, else nothing");
+            }
+        }
+
+        // LA-13: the game's icons on the ghost
+        private static void Errors(Func<bool, string, string, bool> check)
+        {
+            const string g = "lift-act/icons";
+            GhostMark M(string error, int priority, bool own = false, StationRole? on = null) => new GhostMark { Error = error, Priority = priority, OwnPart = own, On = on };
+            GhostMark ownOverlap = M("OverlapExisting", 200, true, StationRole.Base), warning = M("NoRoadAccess", 100, false, StationRole.Base);
+            string Judge(out StationRole? role, params GhostMark[] marks) => LiftActRules.GhostError(marks, out role);
+            check(Judge(out _, ownOverlap) == null, g, "LA-13 two new parts that overlap are no error");
+            check(Judge(out _, ownOverlap, warning) == null && Judge(out _, warning, ownOverlap) == null, g, "LA-13 a warning beside that overlap is no error");
+            check(Judge(out StationRole? on, warning, M("InWater", 200, false, StationRole.Top)) == "InWater" && on == StationRole.Top, g, "LA-13 an error after a warning counts, on its station");
+            check(Judge(out on, M("SteepSlope", 200), M("InWater", 250, false, StationRole.Base)) == "InWater" && on == StationRole.Base, g, "LA-13 a station's error goes first");
+            check(Judge(out on, M("OverlapExisting", 200)) == "OverlapExisting" && on == null, g, "LA-13 an overlap with a thing that stands counts");
+            check(Judge(out _) == "Other" && Judge(out _, warning) == "Other", g, "LA-13 a flagged part without an error icon is an unknown error");
+        }
+
+        // LA-14: the price shown is the price paid. A span with something under it
+        private static void Price(Func<bool, string, string, bool> check)
+        {
+            const string p = "lift-act/price";
+            check(LiftActRules.SpanCost(80f, 0f, 100, 20) == 1000 && LiftActRules.SpanCost(1f, 0f, 100, 20) == 100, p, "LA-14 pieces of 8 m, at least one");
+            check(LiftActRules.SpanCost(80f, 20f, 100, 20) == 1400 && LiftActRules.SpanCost(80f, -30f, 100, 20) == 1000, p, "LA-14 a tall tower makes the span dearer, a low one not cheaper");
+            LiftTypeDef type = SkiCatalog.Lifts[0];
+            for (int m = 0; m < 4; m++)
+            {
+                bool hasBase = (m & 1) != 0, hasTop = (m & 2) != 0;
+                var order = new LiftOrder("T", type, 0f, new float2(0f, 300f), LiftActRules.WholeCost(type, 123456, hasBase, hasTop));
+                check(order.StillToPay(hasBase, hasTop) == 123456, p, $"LA-14 case {m}: the queue asks for the price the preview showed");
+            }
+            float3 a = new float3(0f, 100f, 0f), b = new float3(0f, 110f, 60f);
+            Func<float2, float> At(float x, float z) => s => math.distance(s, new float2(x, z));
+            check(LiftActRules.InSpan(a, b, 5f, 4f, 112f, At(3f, 30f)), p, "LA-14 a roof in the span's box");
+            check(!LiftActRules.InSpan(a, b, 5f, 4f, 105f, At(3f, 30f)), p, "LA-14 a roof under the box");
+            check(!LiftActRules.InSpan(a, b, 5f, 4f, 112f, At(9f, 30f)), p, "LA-14 a roof beside the box");
+        }
+
+        private static void Parts(Func<bool, string, string, bool> check)
+        {
+            // LA-8: the ghost
+            const string g = "lift-act/ghost";
+            for (int spans = 1; spans <= 6; spans++)
+                for (int m = 0; m < 4; m++)
+                {
+                    bool a = (m & 1) != 0, b = (m & 2) != 0;
+                    int left = 0;
+                    for (int i = 0; i < spans; i++)
+                    {
+                        bool gone = LiftActRules.GhostLeavesOut(i, spans, a, b);
+                        left += gone ? 1 : 0;
+                        check(!gone || (i == 0 && a) || (i == spans - 1 && b), g, $"LA-8 span {i} of {spans} beside no coming station stays");
+                    }
+                    check(left == Math.Min(spans, (a ? 1 : 0) + (b ? 1 : 0)), g, $"LA-8 {spans} span(s), case {m}: {left} left out");
+                }
+
+            // LA-8: the queue's keys (ResortLiftBuildSystem.Queue.cs, Act.cs)
+            const string k = "lift-act/reason";
+            foreach ((string key, ActReason want, string error) in new[]
+            {
+                ("BASE[OverlapExisting]", ActReason.Base, "OverlapExisting"), ("TOP[InWater]", ActReason.Top, "InWater"), ("TOP[GONE]", ActReason.Other, "GONE"),
+                ("BASE[GONE]", ActReason.Other, "GONE"), ("GONE", ActReason.Other, null), ("MONEY", ActReason.Money, null), ("POSE", ActReason.Other, null),
+                ("PREFAB", ActReason.Other, null), ("LINE[WAITING]", ActReason.Other, "WAITING"), ("LINE[OPEN]", ActReason.Other, "OPEN"), ("[", ActReason.Other, null),
+                ("", ActReason.Other, null), (null, ActReason.Other, null),
+            })
+                check(LiftActRules.ReasonOf(key, out string got) == want && got == error, k, $"LA-8 '{key}': {want}, error {got ?? "none"}");
+        }
+    }
+}

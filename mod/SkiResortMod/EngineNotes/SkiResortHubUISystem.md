@@ -590,8 +590,18 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 160 (avalanche morning): new binding `avalancheMornings`, one row per ski area whose trails wait for the morning control, or whose dangerous
-  trails no patrol covers (`SkiHazardSystem.Mornings`). It is always observed, because the launcher shows a mark. New trigger
+  trails no patrol covers (`SkiHazardSystem.Mornings`). `quiet` rows are for trails that will close later that day. It is always observed, because the launcher shows a mark. New trigger
   `avalancheMorning(sign, choice)`. `SKI_DAY_EVENT` has `AvalancheBlast` (25).
+- 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
+  `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
+  the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.
+- 146 (opening guide): new binding `guide` (`{ steps, lift }`, `OpeningGuideSystem`). `steps` is true until the city's first skier boards. `lift` is the base
+  station of that ride for one day. `KeyHints` ends with `hub`, the key of the hub, and the hub's button observes the binding for its tooltip.
+- 145 (painted mountain): two new bindings. `mountain` is `{ state, sign, url, lifts: [{ entity, top, pts }], lodges }`, sent when a picture is done or
+  another area is shown. `pts` holds x, y (1/10,000 of the picture) and 1 for seen, for each station and tower from the base up. `mountainMoves` has
+  one bool per lift of `mountain`, read from the hold of its loop or its tram's state. C# paints only while the UI observes `mountain`.
+- 144 (several drawn trails): `toolFacts` ends with `pieces`, the drawn trails that wait for Create. `cost` is for all of them, the other facts are
+  the focus piece's. 0 while a stroke is being drawn and for a lift line. The refused pieces are red on the map (`TrailPending.Blocker`, `refused`).
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

@@ -43,7 +43,7 @@ namespace ResortBatch
             ("Appearance", "Look", A, "ShowTrailNumbers SnowGunPlumes AnimatedLiftCarriers RunOutlineSize"),
             ("Building", "Tools", S, "QuickRunsEnabled ShowSnowLineWhilePlacing ShowSkiAreaRadius LiftBuildAids"),
             ("Building", "Tools", A, "LiftTowerPlanner CatTrackGradeMaxDeg CatTrackGradeCutRun CatTrackGradeFillRun"),
-            ("Support", "Keybindings", S, "ToggleTrailToolBinding ToggleLiftLineToolBinding BuildLiftLineBinding ToggleQuickRunsToolBinding " +
+            ("Support", "Keybindings", S, "ToggleHubBinding ToggleTrailToolBinding ToggleLiftLineToolBinding BuildLiftLineBinding ToggleQuickRunsToolBinding " +
                 "ToggleGladeToolBinding GladeNextVariantBinding GladeNextModeBinding ToggleSlopeOverlayBinding DumpDiagnosticsBinding"),
             ("Support", "Diagnostics", S, "DiagnosticMeasurements CopyDiagnostics ShowTestAvalanche"),
             ("Support", "Reset", S, "ResetToDefaults DeleteAllResortContent"),

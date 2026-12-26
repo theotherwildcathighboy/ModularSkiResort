@@ -19,10 +19,16 @@ namespace SkiResortMod.Systems
         /// <summary>Sections where skiers use the edge of the run; places with no way at all (left out).</summary>
         public int Narrow, Shut;
 
+        /// <summary>Where a few skiers may stand at the side (SkiRestSpots).</summary>
+        public RestSpot[] Rests = Array.Empty<RestSpot>();
+
         public bool Same(ClearTable o)
         {
-            if (o == null || o.Sections.Length != Sections.Length || o.Gaps.Length != Gaps.Length)
+            if (o == null || o.Sections.Length != Sections.Length || o.Gaps.Length != Gaps.Length || o.Rests.Length != Rests.Length)
                 return false;
+            for (int i = 0; i < Rests.Length; i++)
+                if (!Rests[i].Equals(o.Rests[i]))
+                    return false;
             for (int i = 0; i < Sections.Length; i++)
                 if (!Sections[i].Equals(o.Sections[i]))
                     return false;
@@ -57,13 +63,13 @@ namespace SkiResortMod.Systems
             }
         }
 
-        public List<SnowcatBox> Near(UniformSpine spine)
+        public List<SnowcatBox> Near(UniformSpine spine, float beside = 4f)
         {
             var seen = new HashSet<int2>();
             var picked = new SortedSet<int>();   // in the list's order: the same things make the same sections
             for (int k = 0; k < spine.Pos.Length; k++)
             {
-                float r = spine.Half[k] + 4f;
+                float r = spine.Half[k] + beside;
                 int2 lo = (int2)math.floor((spine.Pos[k] - r) / CellM), hi = (int2)math.floor((spine.Pos[k] + r) / CellM);
                 for (int x = lo.x; x <= hi.x; x++)
                     for (int y = lo.y; y <= hi.y; y++)

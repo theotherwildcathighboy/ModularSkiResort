@@ -3,7 +3,7 @@
 // bottleneck: BuildingNotificationJob, ElectricityStatusSystem.cs:131-134). It also strips the consumer cues DispatchElectricitySystem
 // writes (no electricity, building bottleneck: :141-142). On every lift line edge it strips the net bottleneck cue (NetEdgeNotificationJob,
 // :66).
-// Kept: the base station's low-voltage icon (ConnectionWarningSystem, not touched here), and on a wired base whose lift stands for lack of
+// Kept: the base station's low-voltage icon (ConnectionWarningSystem, not touched here), and on a base with a supply whose lift stands for lack of
 // power the game's own no-electricity or bottleneck warning (LiftLineIconRule.NoPowerCue decides, once per dispatch).
 // Both vanilla systems run once every 128 simulation frames: DispatchElectricitySystem at offset 126 and ElectricityStatusSystem at 127
 // (DispatchElectricitySystem.cs:222-230, ElectricityStatusSystem.cs:195-203). They run in GameSimulation (SystemOrder.cs:444, :448). They
@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
             SkiLog.Armed("LiftPowerCue", "LiftPowerCue: ARMED — strips from base and top stations the transformer, not-enough-production, bottleneck, " +
                          "no-electricity and building-bottleneck warnings, from lift lines the bottleneck warning, on the frames " +
                          $"DispatchElectricitySystem ({DispatchOffset}) and ElectricityStatusSystem ({StatusOffset}) of {VanillaInterval} " +
-                         "write them; the base station keeps its low-voltage icon, and a wired one its no-power warning while the lift stands for it");
+                         "write them; the base station keeps its low-voltage icon, and one with a supply its no-power warning while the lift stands for it");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -218,12 +218,12 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The no-power warning this base station shows now (LiftLineIconRule.NoPowerCue). The wire is probed only for a lift that reads
+        /// <summary>The no-power warning this base station shows now (LiftLineIconRule.NoPowerCue). The supply is read only for a lift that reads
         /// NoPower.</summary>
         private VanillaPowerIcon NoPowerCueOf(Entity station)
         {
             m_CueState.TryGetValue(station, out LiftLineIconRule.PowerCueState state);
-            var input = new LiftLineIconRule.PowerCueInput { Wire = LvStubWire.AtNode };
+            var input = new LiftLineIconRule.PowerCueInput { Supply = StationSupply.Wire };
             if (m_Census != null && m_Census.TryGetRowOfStation(station, out LiftCensus.Row row) && row.State == LiftCensus.State.Complete)
             {
                 input.Complete = true;
@@ -233,7 +233,7 @@ namespace SkiResortMod.Systems
                     Entity top = LiftCensusSystem.Ent(row.Top);
                     input.Flags = m_Census.ReadLiftPowerFlags(station);
                     input.Destroyed = EntityManager.HasComponent<Destroyed>(station) || (EntityManager.Exists(top) && EntityManager.HasComponent<Destroyed>(top));
-                    StationLvStubProbe.TryProbe(EntityManager, station, out _, out input.Wire, out _, out _);
+                    StationLvStubProbe.TrySupply(EntityManager, station, out input.Supply);
                     m_Charge ??= World.GetExistingSystemManaged<SkiLiftChargeSystem>();
                     input.Held = m_Charge == null || !m_Charge.TryGetLift(LiftCensusSystem.Ent(row.Id), top, out SkiLiftChargeSystem.LiftCharge charge) ||
                                  charge.Closed || !m_Charge.IsSeasonKnownStation(station) || PlayerClosed(station) || PlayerClosed(top);
@@ -241,7 +241,7 @@ namespace SkiResortMod.Systems
             }
             else
             {
-                input.Wire = LvStubWire.None;   // no whole lift: nothing to remember
+                input.Supply = StationSupply.None;   // no whole lift: nothing to remember
             }
             VanillaPowerIcon shown = LiftLineIconRule.NoPowerCue(input, ref state, m_AtLoad);
             m_CueState[station] = state;
