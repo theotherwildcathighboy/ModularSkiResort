@@ -2467,7 +2467,7 @@ export const SEASON_GOAL = {
 export interface SeasonGoalRow {
   /** SEASON_GOAL. An unknown kind draws nothing. */
   kind: number;
-  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the months at a loss so far. 0 in `last`. */
+  /** What it asks for and what the area has, -1 = not known. Profit: the net so far. NoLoss: the full ski months at a loss so far. 0 in `last`. */
   goal: number;
   now: number;
   /** True as things stand. */

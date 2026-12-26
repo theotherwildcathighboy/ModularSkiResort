@@ -1552,9 +1552,10 @@ function run(srcDir) {
     // page 6040 -> 6620: what the stars 3 to 5 ask for (the counts, the extras, the good months with their reasons); three show, the others in a fold and in tips.
     // page 6620 -> 6760: a row that is put aside says until when, and an avalanche row is put aside for the day only
     // page 6760 -> 6840: the length that a trail and a lift need, in the first star's rows and in the Big mountain tip; what counts as an extra, by name.
+    // page 6840 -> 6880: the tip of the goal "No full ski month at a loss" says which ski months do not count.
     // overview 19434 -> 19460, card 816 -> 1010, buildings 1640 -> 1795, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
     // forms, one shows), its card (six lines, at most four show), why one clears nothing (four lines, one shows), its tile.
-    const HUB_TEXT_BUDGET = { page: 6840, news: 600, overview: 19460, card: 1010, trails: 11430, lifts: 3060, guests: 5650, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    const HUB_TEXT_BUDGET = { page: 6880, news: 600, overview: 19460, card: 1010, trails: 11430, lifts: 3060, guests: 5650, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],

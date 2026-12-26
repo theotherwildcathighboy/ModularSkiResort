@@ -74,6 +74,7 @@ namespace SkiResortMod.Systems
         public int Guests;
         public int Net;
         public bool Known;           // every cost of it is on record
+        public int SkiDays;          // -1 = not known
     }
 
     /// <summary>What a good month looks at.</summary>

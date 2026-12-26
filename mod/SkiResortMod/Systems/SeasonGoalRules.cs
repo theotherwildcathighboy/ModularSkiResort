@@ -26,7 +26,7 @@ namespace SkiResortMod.Systems
         MonthGuests = 10,  // of one month of it
         Rides = 11,
         Profit = 12,       // the season's net is above 0
-        NoLoss = 13,       // no month with guests makes a loss
+        NoLoss = 13,       // no full ski month makes a loss
         LiftHours = 14,    // percent of the lifts' hours open
         Net = 15,
         Trails = 16,       // that count for a star (ResortStarRules.TrailCounts)
@@ -63,7 +63,10 @@ namespace SkiResortMod.Systems
         public int LiftPct, WatchMonths;       // -1 = not watched
         public long Net;
         public bool NetKnown;                  // every month of it has all its costs
-        public int GuestMonths, LossMonths;    // of the months with guests, those with a loss
+        public int GuestMonths;
+        /// <summary>The ski months between the first and the last one so far, and those of them with a loss. The season opens and closes in the edge months, and
+        /// summer guests are no skiers: a loss there is no fault. The newest ski month becomes a full one when a later one begins.</summary>
+        public int FullMonths, LossMonths;
     }
 
     /// <summary>The goals of an area as they are saved.</summary>
@@ -118,7 +121,8 @@ namespace SkiResortMod.Systems
         public static GoalSeason Season(int firstKey, List<StarMonth> months, List<SkiSeasonMonthRow> watched)
         {
             var s = new GoalSeason { Rides = -1, LiftPct = -1, NetKnown = true };
-            int firstGuest = int.MaxValue;
+            int firstGuest = int.MaxValue, ski = 0;
+            bool newestLoses = false;
             foreach (StarMonth m in months)
             {
                 if (m.Key < firstKey || m.Key >= firstKey + SeasonMonths)
@@ -132,8 +136,14 @@ namespace SkiResortMod.Systems
                     continue;
                 firstGuest = Math.Min(firstGuest, m.Key);
                 s.GuestMonths++;
-                if (m.Net < 0)
-                    s.LossMonths++;
+                if (!SkiMonth(m, watched))
+                    continue;
+                if (ski++ >= 2)
+                {
+                    s.FullMonths++;
+                    s.LossMonths += newestLoses ? 1 : 0;
+                }
+                newestLoses = m.Net < 0;
             }
             s.NetKnown &= s.Months > 0;
             long day = 0, shut = 0, rides = 0;
@@ -155,6 +165,16 @@ namespace SkiResortMod.Systems
             if (s.GuestMonths > 0 && fromFirst)
                 s.Rides = Clamp(rides);
             return s;
+        }
+
+        /// <summary>A month with skiers. Where the ski days are not known (months of older releases), its guests count as skiers, unless the watch says that no lift
+        /// had an hour of the ski season in it.</summary>
+        private static bool SkiMonth(in StarMonth m, List<SkiSeasonMonthRow> watched)
+        {
+            if (m.SkiDays >= 0)
+                return m.SkiDays > 0;
+            int key = m.Key, at = watched.FindIndex(w => w.Key == key);
+            return m.Guests > 0 && (at < 0 || watched[at].Day > 0);
         }
 
         // ---- The goals
@@ -214,7 +234,7 @@ namespace SkiResortMod.Systems
             {
                 case SeasonGoalKind.None: return false;
                 case SeasonGoalKind.Profit: return s.NetKnown && s.Net > 0;
-                case SeasonGoalKind.NoLoss: return s.NetKnown && s.GuestMonths > 0 && s.LossMonths == 0;
+                case SeasonGoalKind.NoLoss: return s.NetKnown && s.FullMonths > 0 && s.LossMonths == 0;
                 case SeasonGoalKind.LiftHours: return s.WatchMonths >= ResortStarRules.WatchMonthsNeeded && s.LiftPct >= g.Number;
                 case SeasonGoalKind.Net: return s.NetKnown && s.Net >= g.Number;
                 default: return Now(g.Kind, f, s) >= g.Number;

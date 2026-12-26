@@ -50,8 +50,10 @@ function goalValue(g: SeasonGoalRow): ReactNode {
 function GoalLine({ g, from, t }: { g: SeasonGoalRow; from: number; t: Translate }): JSX.Element {
   const share = Math.round(100 * goalShare(g)), later = from >= 0 && !buildsNow(g);
   const long = g.kind === SEASON_GOAL.Trails || g.kind === SEASON_GOAL.Lifts;
+  const end = g.atEnd && t(HUB_LOC.goalTipEnd);
+  const open = g.kind === SEASON_GOAL.NoLoss ? <TipLines lines={[t(HUB_LOC.goalTipFullMonth), end]} /> : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : end;
   return (
-    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : g.atEnd && t(HUB_LOC.goalTipEnd)}>
+    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : open}>
       <div className={styles.starNeed}>
         <div className={styles.starNeedLine}>
           <div className={styles.starNeedName}>{t(GOAL_TEXT[g.kind])}</div>
