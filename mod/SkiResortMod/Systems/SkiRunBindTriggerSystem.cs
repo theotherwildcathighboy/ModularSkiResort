@@ -76,6 +76,8 @@ namespace SkiResortMod.Systems
         // UIUpdate the same frame. Event-time only. The system never shrinks it.
         private readonly List<Entity> m_PendingNameSigns = new List<Entity>(2);
         private readonly List<string> m_PendingNames = new List<string>(2);
+        private readonly List<string> m_PendingOld = new List<string>(2);   // the default name it replaces, null = the sign has none
+        private bool m_RepeatsChecked;                                       // RenameRepeatedDefaults ran this load
 
         /// <summary>Reason of the last SweepNow call ("none" until one fires this load). Plain
         /// field for the "Ski Runs" developer tab.</summary>
@@ -144,6 +146,8 @@ namespace SkiResortMod.Systems
             m_NameDisabled = false;
             m_PendingNameSigns.Clear();
             m_PendingNames.Clear();
+            m_PendingOld.Clear();
+            m_RepeatsChecked = false;
             LastReason = "none";
             Triggers = 0;
             m_CachedToolPrefab = null;
@@ -207,6 +211,8 @@ namespace SkiResortMod.Systems
                     }
                     if (!m_NameDisabled && gatesCreated && m_Ownership.PrefabSetsReady)
                         AutoNameNewSigns();
+                    if (!m_NameDisabled && !m_RepeatsChecked && m_UpdatesSinceLoad > AutoNameLoadGuardFrames && m_Ownership.PrefabSetsReady)
+                        RenameRepeatedDefaults();
                     if (gatesCreated && m_UpdatesSinceLoad > AutoNameLoadGuardFrames)
                         NotePlacedSigns();
                 }
@@ -333,6 +339,7 @@ namespace SkiResortMod.Systems
                             continue;
                         m_PendingNameSigns.Add(sign);
                         m_PendingNames.Add(name);
+                        m_PendingOld.Add(null);
                         m_TakenNames.Add(name);
                     }
                 }
@@ -343,6 +350,41 @@ namespace SkiResortMod.Systems
                 m_NameError.Fail(nameof(SkiRunBindTriggerSystem), " in the sign auto-name — new Welcome Signs stay unnamed until the next " +
                                                                   "game load (the hub shows its fallback label; bind on draw keeps " +
                                                                   "working)", e);
+            }
+        }
+
+        /// <summary>Once per load: two signs of a save with the same default name. The older sign keeps it, the other gets the next free one. A
+        /// name the player wrote stays, also when two signs have it.</summary>
+        private void RenameRepeatedDefaults()
+        {
+            m_RepeatsChecked = true;
+            try
+            {
+                m_Ownership.CopyGates(m_NameSigns, m_NameSignPos);
+                m_NameSigns.Sort((a, b) => a.Index.CompareTo(b.Index));
+                m_NameTexts.Clear();
+                foreach (Entity sign in m_NameSigns)
+                    m_NameTexts.Add(m_NameSystem.TryGetCustomName(sign, out string name) ? name : null);
+                m_Template = ResortTemplate();
+                SkiResortAggregate.RepeatedDefaults(m_NameTexts, m_FormatOrdinal, AutoNameMaxN, m_NameOrdinals);
+                if (m_NameOrdinals.Count == 0)
+                    return;
+                var signs = new List<KeyValuePair<Entity, string>>();
+                foreach (int i in m_NameOrdinals)
+                    signs.Add(new KeyValuePair<Entity, string>(m_NameSigns[i], m_NameTexts[i]));
+                foreach (KeyValuePair<Entity, string> s in signs)
+                {
+                    string free = PickSignName(s.Key);   // counts the names queued here too
+                    if (free == null || m_PendingNameSigns.Contains(s.Key))
+                        continue;
+                    m_PendingNameSigns.Add(s.Key);
+                    m_PendingNames.Add(free);
+                    m_PendingOld.Add(s.Value);
+                }
+            }
+            catch (Exception e)
+            {
+                m_NameError.Fail(nameof(SkiRunBindTriggerSystem), " looking for two ski areas with one default name — they keep it this load", e);
             }
         }
 
@@ -410,6 +452,14 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A name typed in the hub for <paramref name="sign"/>: a default name that another area shows becomes the next free one. Null =
+        /// the typed name is fine.</summary>
+        internal string FreeForTyped(Entity sign, string typed)
+        {
+            string free = PickSignName(sign);   // fills m_TakenNames and m_Template
+            return free != null && m_TakenNames.Contains(typed) && SkiResortAggregate.IsDefaultName(typed, m_FormatOrdinal, AutoNameMaxN) ? free : null;
+        }
+
         /// <summary>SkiResort.Hub.RESORT_DEFAULT from the ACTIVE dictionary (NameSystem.cs:250
         /// precedent), else the English text.</summary>
         private static string ResortTemplate()
@@ -452,10 +502,11 @@ namespace SkiResortMod.Systems
                                          $"'{name}' was written — skipped");
                             continue;
                         }
-                        if (m_NameSystem.TryGetCustomName(sign, out string existing) && !string.IsNullOrEmpty(existing))
+                        if (m_NameSystem.TryGetCustomName(sign, out string existing) && !string.IsNullOrEmpty(existing) && existing != m_PendingOld[i])
                             continue;   // named meanwhile (same frame): keep the player's name
                         m_NameSystem.SetCustomName(sign, name);   // NameSystem.cs:214-241 (EndFrameBarrier inside)
-                        Mod.Log.Info($"Resort [name] new Welcome Sign {sign.Index}:{sign.Version} named '{name}'");
+                        Mod.Log.Info($"Resort [name] {(m_PendingOld[i] == null ? "new " : "")}Welcome Sign {sign.Index}:{sign.Version} named '{name}'" +
+                                     (m_PendingOld[i] == null ? "" : $": an older one is '{m_PendingOld[i]}' too"));
                     }
                 }
             }
@@ -470,6 +521,7 @@ namespace SkiResortMod.Systems
             {
                 m_PendingNameSigns.Clear();
                 m_PendingNames.Clear();
+                m_PendingOld.Clear();
             }
         }
 

@@ -2530,6 +2530,15 @@ namespace SkiResortMod.Systems
                     note = " (empty name: a fresh default name, written so the sign's panel shows it too)";
                 }
             }
+            else if (what == "sign")
+            {
+                string free = m_BindTrigger.FreeForTyped(entity, name);
+                if (free != null)
+                {
+                    note = $" (another ski area shows the default name '{name}')";
+                    name = free;
+                }
+            }
             else if (what == "station" && name.Length > 0)
             {
                 string stripped = StripSharedBaseSuffix(entity, name);

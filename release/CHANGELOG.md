@@ -140,6 +140,9 @@ Notes...
 - The tooltip of "Close lift" shows what the lift costs while it runs and while it is closed.
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
+**Ski areas:**
+- Two ski areas never share a default name like "Ski area 1". If two in your save do, the newer one gets the next free number when you load it.
+
 **Trail tool:**
 - A trail is built when you let go of the mouse button. The price stands at the cursor while you draw. Esc or right click during the stroke cancels it.
 - A trail that cannot be built is dropped at once. The text at the cursor says why, and nothing is charged.

@@ -119,6 +119,16 @@ equal another sign's auto-name.
 
 The pick counts the shown names of all live signs. An unnamed sign shows the label of `FallbackOrdinals`, so that number is taken too.
 
+### Two areas with one default name
+
+A new sign never takes a used number. Two signs could still have the same one. The player can type "Ski area 1" for the second, in the hub
+or in the sign's own panel. A save can already have the pair.
+
+- The hub gives the next free number when the typed name is a default name that another area shows (`FreeForTyped`).
+- Once per load `RenameRepeatedDefaults` looks for the pair. The older sign (the lower entity index) keeps the name. The other gets the next
+  free number, with one log line. This also covers a name typed in the vanilla panel, at the next load.
+- A name of the player's own stays, also when two areas have it.
+
 ### The trails of a new sign's lifts
 
 A sign placed after the load guard also goes to `SkiResortAttractivenessSystem.NotePlacedSign`. At the next recompute the trails on the lifts it
