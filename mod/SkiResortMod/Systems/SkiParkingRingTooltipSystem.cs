@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
                 m_Cannon.value = ghost.Reached == 0 ? LocalizedString.Id(KeyCannonNone, ("DIST", DisplayText.Length(AvalancheCannonRules.ReachM)))
                     : ghost.Gained == 0 ? LocalizedString.Id(KeyCannonTaken)
                     : ghost.Gained == 1 ? LocalizedString.Id(KeyCannonOne)
-                    : LocalizedString.Id(KeyCannon, ("N", DisplayText.Integer(ghost.Gained)));
+                    : LocalizedString.Id(KeyCannon, ("N", new LocalizedNumber<int>(ghost.Gained, "integer")));
                 m_Cannon.color = ghost.Gained == 0 ? TooltipColor.Warning : TooltipColor.Info;
             }
             m_CannonShown = ghost;

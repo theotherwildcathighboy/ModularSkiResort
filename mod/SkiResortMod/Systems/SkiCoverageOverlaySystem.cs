@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiOperationsSystem m_Operations;
         private readonly Dictionary<Entity, CoverageLook> m_CannonLook = new Dictionary<Entity, CoverageLook>(), m_CannonNext = new Dictionary<Entity, CoverageLook>();
-        private int m_CannonLookVersion;
+        private int m_CannonLookVersion = 1;   // Draw gets it negative: never a look version of the sheds
         private TrailSystem m_Trails;
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
@@ -146,14 +146,15 @@ namespace SkiResortMod.Systems
                     return;
                 m_On = !cannon;
                 IReadOnlyDictionary<Entity, CoverageLook> looks = cannon ? m_CannonLook : m_Operations.Coverage(shed, door, selected);
-                if (looks.Count == 0)
+                if (looks.Count == 0 && !cannon)
                     return;
                 float zoom = m_Camera.activeCameraController != null ? m_Camera.activeCameraController.zoom : 0f;
-                Draw(looks, cannon ? -m_CannonLookVersion : m_Operations.LookVersion, VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom));
+                Draw(looks, cannon ? -m_CannonLookVersion : m_Operations.LookVersion, VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom), cannon, at);
             }
             catch (Exception e)
             {
                 m_Disabled = true;
+                Ghost = default;
                 m_Error.Fail(nameof(SkiCoverageOverlaySystem), " — no coverage colors on the trails until the next game load", e);
             }
         }
@@ -223,7 +224,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private void Draw(IReadOnlyDictionary<Entity, CoverageLook> looks, int version, float scale)
+        private void Draw(IReadOnlyDictionary<Entity, CoverageLook> looks, int version, float scale, bool ring, float3 at)
         {
             // the widths follow the zoom in steps of a tenth
             if (version != m_BuiltLook || m_Trails.Version != m_BuiltTrails || math.abs(scale - m_BuiltScale) > 0.1f * m_BuiltScale)
@@ -240,10 +241,14 @@ namespace SkiResortMod.Systems
                 m_Queue.Clear();
                 foreach (TrailOverlayCmd c in m_Lines)
                     m_Queue.Add(c);
+                if (ring)
+                    m_Queue.Add(default);   // the ring moves with the cursor: set below
             }
             if (m_Queue.Length == 0)
                 return;
             m_DrawJob.Complete();       // last frame's: the renderer waited for it
+            if (ring)
+                m_Queue[m_Queue.Length - 1] = CoverageColors.Reach(at, m_BuiltScale);
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
             var job = new TrailOverlayBurst.DrawJob
             {

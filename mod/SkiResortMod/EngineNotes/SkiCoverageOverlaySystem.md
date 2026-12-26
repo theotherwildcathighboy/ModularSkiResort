@@ -9,6 +9,10 @@ While a grooming shed or a pump house is placed or selected, each trail of its s
 | light blue | covered only with all four |
 | gray, narrower | not covered |
 
+An avalanche cannon colors the trails that have a start zone. Bright blue: this cannon reaches it. Green: another one does, so the cannon in
+the hand gains nothing there. Gray: none does. A ring shows the reach. The numbers come from `SkiHazardSystem.CannonLooks` and are new with
+each frame, without a search. The line at the cursor (`SkiParkingRingTooltipSystem`) reads `Ghost`.
+
 ## What it takes from vanilla (decompile 1.7.0f1)
 
 - `CoveragePreviewSystem.OnUpdate` (:316) returns at once when no service building was updated and the service is the same. So a ghost

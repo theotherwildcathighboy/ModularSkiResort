@@ -27,13 +27,12 @@
 //        repeats the hour's precipitation: the game keeps no 5-minute mean) plus the snow line's base height, lapse and freezing point.
 //        tests/ResortBatch reads columns 2 and 3 only (AV-12, AV-14).
 //   rearm {hours 24}: every SkiTrailHazard's m_ArmFrame = now - hours game hours (only that field), so the written past hours count.
-//   pass: the next update (at most 256 frames) runs a full hazard pass (m_LastHour = int.MinValue), as a switch flip does.
+//   pass: the next update (at most 256 frames) runs a full hazard pass (m_LastHour = int.MinValue), as a switch flip does.   cannons: each one's switch, shots, trails.
 //   slide {trail (a name substring or "index:version"), size 3 (1..5), dry false}: a slide of that size there now, past the dice and window:
 //        the real occupancy check (SkiHazardSystem.Occupancy: skiers on the trail, the first game hour after the load, riders at a building
 //        in the path, riders on a crossing lift's carriers) runs first and an occupied trail does NOT slide (the reply says why); then the
 //        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, the size's count of buildings). `dry` replies the
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
-//   cannons: the avalanche cannons (switch, shots this season, the trails each one fires for).
 //   destroyCheck {id}: the watch record of a destroy (TestBridgeSystem.HazardDestroy.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
 //   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).   map {view, scan, list}: TestBridgeSystem.HazardMap.cs

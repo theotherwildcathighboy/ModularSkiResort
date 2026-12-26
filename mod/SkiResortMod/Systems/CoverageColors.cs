@@ -41,6 +41,13 @@ namespace SkiResortMod.Systems
         public static CoverageLook ForCannon(bool byThis, bool byOther, bool placing) =>
             byThis && !(placing && byOther) ? CoverageLook.ByFirst : byOther ? CoverageLook.Covered : CoverageLook.Not;
 
+        /// <summary>The ring around a cannon at <paramref name="at"/>: it reaches a start zone inside.</summary>
+        public static TrailOverlayCmd Reach(float3 at, float lineScale) => new TrailOverlayCmd
+        {
+            Kind = TrailOverlayCmd.Circle, Style = 2, Outline = Fill(CoverageLook.ByFirst), Fill = new float4(Fill(CoverageLook.ByFirst).xyz, 0f),
+            OutlineWidth = 3f * lineScale, A = at, Width = 2f * AvalancheCannonRules.ReachM, Round = new float2(0f, 1f),
+        };
+
         /// <summary>The bands of all trails as draw calls: the uncovered ones lowest, each color its edges before its bands, so where trails
         /// join the edges do not cut through. Projected lines need no height.</summary>
         public static void Draw(IEnumerable<KeyValuePair<TrailShape, CoverageLook>> trails, float lineScale, List<TrailOverlayCmd> into)
