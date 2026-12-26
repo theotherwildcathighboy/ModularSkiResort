@@ -519,7 +519,7 @@ namespace LiftBatch
             Check(!sys.Contains("ISerializable") && !asset.Contains("ISerializable"), W, "nothing about sound may be saved");
             string code = string.Join("\n", sys.Split('\n').Where(l => !l.TrimStart().StartsWith("//")));
             Check(code.Split(new[] { "EntityManager.CreateEntity(" }, StringSplitOptions.None).Length == 2 && !code.Contains("DestroyEntity"), W, "one structural change: the voices, once per load");
-            Check(File.ReadAllText(dir + "SkiResortMod.csproj").Contains("Sounds\\*.wav;Sounds\\ATTRIBUTION.txt"), W, "the recordings and their credits must ship together");
+            Check(File.ReadAllText(dir + "SkiResortMod.csproj").Contains("Sounds\\*.wav;Sounds\\ATTRIBUTION*.txt"), W, "the recordings and their credits must ship together");
             if (Directory.Exists(dir + "Sounds") && Directory.GetFiles(dir + "Sounds", "*.wav").Length > 0)
             {
                 string credits = File.Exists(dir + "Sounds/ATTRIBUTION.txt") ? File.ReadAllText(dir + "Sounds/ATTRIBUTION.txt") : string.Empty;
