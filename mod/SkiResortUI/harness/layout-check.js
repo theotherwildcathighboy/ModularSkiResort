@@ -621,10 +621,12 @@
         // Walk the pages until the count holds still; the count read after that must not move while paging.
         await goTo(1);
         for (let pass = 0; pass < 4; pass++) {
+          // Every page of the walk must show the same count: a count that went 3, 4, 3 has left the last page undrawn at this size
           const before = pageOfPager()[1];
-          for (let p = 1; p <= before; p++) await goTo(p);
+          let held = true;
+          for (let p = 1; p <= pageOfPager()[1]; p++) { await goTo(p); held = held && pageOfPager()[1] === before; }
           await goTo(1);
-          if (pageOfPager()[1] === before) break;
+          if (held && pageOfPager()[1] === before) break;
         }
         const n0 = pageOfPager()[1];
         const seq = [];
@@ -709,13 +711,14 @@
       if (!scrolls && (!m || m.overPx > 1 || m.slackRem < MIN_SLACK_REM)) fail(`overflow: view ${view} ${state}`, m);
       if (m && !m.headerFits) fail(`header overflows: view ${view} ${state}`, m);
       // A section heading (an InfoLine header that is not a fold) is never the last drawn row of a page that has a next page: the pager keeps it
-      // with its first row (a total line that ends the view is no heading)
+      // with its first row (a total line that ends the view is no heading, and neither is a row whose next row opens another part: Tram rides today)
       const slot = q(cls("viewSlot"), panel());
       if (slot && !scrolls) {
         const kids = Array.from(slot.children).filter((c) => c.style.display !== "none");
         const last = kids.slice().reverse().find((c) => c.getBoundingClientRect().height > 0);
         const more = last && Array.from(slot.children).slice(Array.from(slot.children).indexOf(last) + 1).some((c) => c.style.display === "none");   // rows on the next page
-        if (last && more && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
+        const own = last && last.nextElementSibling && !/sr-(pagePart|divider)_/.test(String(last.nextElementSibling.className));   // the row under it is its own
+        if (last && more && own && String(last.className).includes("sr-infoHeader_") && !String(last.className).includes("sr-foldRow_"))
           fail(`heading ends the page: "${(last.textContent || "").trim()}" view ${view} ${state}`, m);
       }
       // T166 (post-release round 1): the planner's plan has no scroll box of its own. An inner box scrolled here but not in game (the
