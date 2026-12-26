@@ -14,8 +14,7 @@
 // Stacking     = vanilla Relative: y' = y (1 + d) + d (CityModifierUpdateSystem.cs:229, 1.6.0f1).
 //
 // TouristDayMean: the city's tourist count swings about 20 % over a day (tourism-lab 2.2), so the hub shows a rolling mean of the last
-// game day, sampled every SampleFrames simulation frames.
-// Pure file: System only (tests/ResortBatch links it).
+// game day, sampled every SampleFrames simulation frames. Pure file: System only (tests/ResortBatch links it).
 
 using System;
 
