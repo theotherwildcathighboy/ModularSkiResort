@@ -487,7 +487,7 @@ function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element 
   );
 }
 
-/** The tourism group. "Tourist spending drawn" (the area's share of what tourists spend in
+/** The tourism group. "Tourist spending" (the area's share of what tourists spend in
  *  the city, when the Money view's estimate row exists; never added to the resort's net, it is not city money), then the resort tourism bonus as a fold whose rows are the city's tourists (day mean)
  *  and the area's resort hotels (merged buildings, their own row). */
 function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t: Translate }): JSX.Element {
@@ -601,7 +601,7 @@ export function AttractionView(): JSX.Element {
       <BackRow t={t} />
       <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} areaLifts={areaLifts} waiting={waiting} t={t} />
       {/* One rule system. A divider stands above the total (Attraction) and above every uppercase lead
-          (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending drawn" joins the result group above. */}
+          (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending" joins the result group above. */}
       <PagePart name={t(HUB_LOC.pageOverviewTourism)} />
       <TourismGroup l={l} city={city} t={t} />
       <PagePart name={t(HUB_LOC.pageOverviewMountain)} />

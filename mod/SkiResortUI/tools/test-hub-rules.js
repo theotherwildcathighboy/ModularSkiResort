@@ -1037,7 +1037,7 @@ function run(srcDir) {
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
+      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Tourism bonus (T226). Finances: Prices, Season pass, Income, Running costs
     {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
@@ -1562,7 +1562,8 @@ function run(srcDir) {
     // forms, one shows), its card (six lines, at most four show), why one clears nothing (four lines, one shows), its tile.
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
-    const HUB_TEXT_BUDGET = { page: 7010, news: 600, overview: 19600, card: 1010, trails: 11430, lifts: 3060, guests: 5710, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
+    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4070, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -1785,7 +1786,7 @@ function run(srcDir) {
     for (const m of catalogCs.matchAll(/new LodgeDef\(\d+, "\w+", [\w.]+, "(\w+)",[\s\S]*?capacity: (\d+)/g)) cap[m[1]] = Number(m[2]);
     const rulesCs = fs.readFileSync(path.join(csDir, "Systems", "SkiDayRules.cs"), "utf8");
     const boost = /PowderCapacityBoost = ([0-9.]+)/.exec(rulesCs);
-    const tipLodges = (hubTuples.find((s) => /^To raise the skier room, build more or bigger lodges/.test(s)) || "");
+    const tipLodges = (hubTuples.find((s) => /^To fit more skiers, build more or bigger lodges/.test(s)) || "");
     eq("T43 LODGE_SKIER_ROOM = SkiCatalog capacities; the tip's powder share = PowderCapacityBoost",
       [ITEMS.LODGE_SKIER_ROOM.map(([id, n]) => [id, n, cap[id]]).filter(([, n, c]) => n !== c), ITEMS.LODGE_SKIER_ROOM.length === Object.keys(cap).length,
         boost ? tipLodges.includes(Math.round(Number(boost[1]) * 100) + "%") : "no PowderCapacityBoost"],
@@ -3476,7 +3477,7 @@ function run(srcDir) {
       eq("T-r254.2 the texts and their places; C# publishes openSeason, hashes it and passes it to the season hint",
         [/statusLineSnow: \["[^"]+", "Closed: waiting for snow"\]/.test(texts), /schoolClosedNoTrail: \["[^"]+", "Closed: waiting for snow"\]/.test(texts),
           /kind === "snow"\) return live\.topTempKnown\s*\? <LocText entry=\{HUB_FMT\.statusLineSnowTemp\}[^\n]*live\.topTempC, Unit\.Temperature[^\n]*\s*: <>\{t\(HUB_LOC\.statusLineSnow\)\}<\/>/.test(src("StatusBlock.tsx")), src("TodayCard.tsx").includes("HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed"),
-          /todayTipNewSnow: \[.*stands for a whole month/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
+          /todayTipNewSnow: \[.*a whole month of game time/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
           cs254("SkiResortStatsSystem.cs").includes("m_OffSeason.IsOffSeason(sign), live.OpenSeason,") && cs254("SkiResortStatsSystem.cs").includes("h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u)"),
           cs254("SkiResortHubUISystem.cs").includes('writer.PropertyName("openSeason");')],
         [true, true, true, true, true, true, true]);
@@ -3957,7 +3958,7 @@ function run(srcDir) {
           todayCardTsx.includes("closedLiftIds("), runListTsx.includes("(shut ? <LocText key=\"o\" entry={HUB_FMT.runOpenSnow}"),
           /writer\.PropertyName\("runsClosed"\);\s*writer\.Write\(r\.RunsClosed\);\s*writer\.PropertyName\("liftsClosed"\);\s*writer\.Write\(r\.LiftsClosed\);/.test(hubUiCs),
           textOf("tileTipClosed"), textOf("runOpenSnow")],
-        [true, true, true, true, true, "Closed now: {N}", "Snow: {PCT} of it has at least {KEEP} of snow"]);
+        [true, true, true, true, true, "Closed now: {N}", "Snow: at least {KEEP} on {PCT} of it"]);
       const lc = hsc[A + ", hazards lifts closed"];
       eq("T-haz.10 harness: the closures scenario reads 0 / 3 lifts and 2 / 4 trails (its open cat track is no trail); every live row carries both counts",
         [!!lc && R.liftsTile(lc.resorts[0], lc.resortLive[0]).open, !!lc && R.runsTile(lc.resorts[0], lc.resortLive[0]).open,
@@ -4628,7 +4629,7 @@ function run(srcDir) {
         [status.includes("HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }}"),
           status.includes('case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />;'),
           text.includes('"{NAME}: {N} in line"'), text.includes('"To shorten the line, add a lift beside it."'),
-          text.includes('"The line holds more skiers than a quarter of the lift\'s hourly capacity."')],
+          text.includes('"More skiers wait than the lift takes in 15 minutes."')],
         [true, true, true, true, true]);
     }
     // The mod's own errors: every SkiingOff detail and LiftOut has a row, a tip and a cost line, and the click goes to the lift or nowhere
@@ -4850,7 +4851,7 @@ function run(srcDir) {
       [txt("todayLiftsRunningTwo"), txt("statusLimited"), txt("todayNoEventsYet"), txt("todayEventStormEasing"), txt("todayEventRidersReleased"),
         txt("todayEventSweepStart"), txt("liftRunsUntil"), txt("todayReasonStorm")],
       ["{RUN} of {ALL} running · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
-        "Evening sweep under way: {N} trails", "Open until {TIME}", "{N} storm hold"]);
+        "Evening sweep started: {N} trails", "Open until {TIME}", "{N} storm hold"]);
     const read = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const today = read("TodayCard.tsx"), skier = read("SkierFolds.tsx"), lt = read("LiftTable.tsx"), sb = read("StatusBlock.tsx"), hv = read("HistoryView.tsx");
     eq("T-r191.10 sources: TodayCard words the two new events and gates the busiest lift; SkierFolds splits the summer; LiftTable says Open until; StatusBlock filters idle lifts and says Limited; History keeps its headers with the charts and explains the hatch",
@@ -4915,7 +4916,7 @@ function run(srcDir) {
       [[300, 0.54, 0.47, 31, [0, 50, 100, 150, 200, 250, 300]], [800, 0.563, 0, 17, [0, 200, 400, 600, 800]], [300, 0.333, 0.333, 31, [0, 50, 100, 150, 200, 250, 300]]]);
   }
 
-  // The Overview (overviewRules.ts): the list Worth a look, the first steps, the reason of the attraction, the ski months of the chart
+  // The Overview (overviewRules.ts): the list Notices, the first steps, the reason of the attraction, the ski months of the chart
   {
     const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NUL = { index: 0, version: 0 }, L1 = { index: 31, version: 1 }, P = BIND.PROBLEM, F = BIND.SEASON_FINDING;
     const prob = (code, severity, o) => Object.assign({ sign: A, code, severity, subject: NUL, subjectTop: NUL, name: "", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" }, o);
@@ -5128,7 +5129,7 @@ function run(srcDir) {
     eq("T-known.1 the specialties and the numbers in the texts are the C# ones", [Object.entries(BIND.SPECIALTY), ST.SPECIALTY_PCT, ST.EXPERT_VERTICAL_M, ST.BIG_VERTICAL_M],
       [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM")]);
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), has = (s) => text.includes(s);
-    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts from {LENGTH} on`)],
+    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts at least {LENGTH} long`)],
       [true, true, 3, true, 2, true]);
   }
 

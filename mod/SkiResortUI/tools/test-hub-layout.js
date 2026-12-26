@@ -697,17 +697,17 @@ const TO_SCN = "Big resort, notes (runs being checked, Tourism Overhaul, trip pl
 const R2TOURISM = [
   ["r2t-01-overview-group-closed-1080", 1080, { scenario: ASH, view: 8 }],
   ["r2t-02-overview-group-open-1080", 1080, { scenario: ASH, view: 8, fold: 1 }],
-  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending drawn" }],
-  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-03-tip-spending-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourist spending" }],
+  ["r2t-04-tip-bonus-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourism bonus" }],
   ["r2t-05-tip-tourists-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at resort hotels" }],
+  ["r2t-06-tip-hotel-1080", 1080, { scenario: ASH, view: 8, fold: 1, hover: "Staying at nearby hotels" }],
   ["r2t-07-guests-no-estimate-1080", 1080, { scenario: ASH, view: 4 }],
   ["r2t-08-overview-tourism-overhaul-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1 }],
   ["r2t-09-tip-tourists-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourists in the city" }],
-  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Resort tourism bonus" }],
+  ["r2t-10-bonus-off-1080", 1080, { scenario: "Ash Flat, resort tourism bonus off", view: 8, fold: 1, hover: "Tourism bonus" }],
   // the city tourist income row under Tourism Overhaul (shown since the in-game check: the statistic counts under TO)
   ["r2t-11-money-also-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2 }],
-  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending drawn" }],
+  ["r2t-12-tip-spending-to-1080", 1080, { scenario: TO_SCN, view: 8, fold: 1, hover: "Tourist spending" }],
   ["r2t-13-tip-money-spending-to-1080", 1080, { scenario: TO_SCN, view: 5, fold: 2, hover: "Tourist spending" }],
 ];
 
@@ -928,7 +928,7 @@ const SEATS = [
 ];
 const HUBLIFE = [];
 {
-  const SK = "Skiers today|City residents who ski";
+  const SK = "Skiers today|Residents who ski";
   const S = (tag) => `${ASH}, ${tag}`;
   HUBLIFE.push(
     ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 4, tab: "trails", foldText: SK }],
@@ -1726,7 +1726,7 @@ const R214 = [];
     const t = `fs${String(fs).replace(".", "")}`;
     R214.push(
       [`r214-01-trails-loose-marks-1080-${t}`, 1080, { scenario: TEN, view: 1, fs }],
-      [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends stop short", fs }],
+      [`r214-07-overview-loose-ends-1080-${t}`, 1080, { scenario: TEN, view: 0, hover: "10 trail ends not connected", fs }],
       [`r214-02-trail-row-tip-1080-${t}`, 1080, { scenario: TEN, view: 1, hover: "Trail 2", fs }],
       [`r214-03-status-tip-1080-${t}`, 1080, { scenario: ASH, view: 8, hover: "Limited", fs }],
       [`r214-04-stake-labels-1080-${t}`, 1080, { scenario: card, whole: 1, fs }],
@@ -1867,7 +1867,7 @@ async function shots(b, base, dir, list) {
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: button "${want}" not found`);
     }
-    if (hideHint) {   // the x of the first rows of "Worth a look". Prints each row: its text, its height before and after
+    if (hideHint) {   // the x of the first rows of "Notices". Prints each row: its text, its height before and after
       const rows = await evalAsync(b, `(async () => { const xs = Array.from(document.querySelectorAll('.h-panel button[class*="sr-lookClose_"]')).slice(0, ${hideHint});
         const cards = xs.map((x) => x.parentElement), high = cards.map((c) => c.offsetHeight);
         for (const x of xs) { x.click(); await new Promise((r) => setTimeout(r, 200)); }

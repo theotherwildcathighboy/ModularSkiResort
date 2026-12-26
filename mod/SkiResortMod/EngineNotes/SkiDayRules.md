@@ -114,7 +114,7 @@ The measure helpers at the end of the class are measure and text only. They are:
 
 ## Reach causes (T249)
 
-The hub row "Ski-day cars not arriving" (`UpdateCannotReach`) now names a cause. The data was in the measure blocks only.
+The hub row "Guest cars not arriving" (`UpdateCannotReach`) now names a cause. The data was in the measure blocks only.
 
 - `ReachCauseOf` sorts one failed claim, first match:
   1. NoRoute: the walker carried `Divert{PathFailed}` at the start. Vanilla sets that divert when the trip's pathfind returned an

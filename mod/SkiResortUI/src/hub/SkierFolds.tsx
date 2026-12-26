@@ -91,7 +91,7 @@ const NO_RESIDENTS: ResidentSkiersState = {
   known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1,
 };
 
-/** Fold B: "Residents on skis", the whole city. */
+/** Fold B: "Residents who ski", the whole city. */
 function ResidentsOnSkis({ r: r0, t }: { r: ResidentSkiersState | null | undefined; t: Translate }): JSX.Element {
   const r: ResidentSkiersState = r0 ?? NO_RESIDENTS;
   const known = !!r && r.known;
@@ -127,7 +127,7 @@ function WinterFolds({ a, l, t }: { a: SkiDayArea | null; l: ResortLive | null; 
 }
 
 /** The skier folds, flat rows in the view (the pager pages them). `sign` = the shown ski area (never Not linked). In the closed season the
- *  tram rides today replace them (nothing without a ride): "Skiers today 7" and "Residents on skis 83" stood on a July page. */
+ *  tram rides today replace them (nothing without a ride): "Skiers today 7" and "Residents who ski 83" stood on a July page. */
 export function SkierFolds({ sign, l, t }: { sign: Entity; l: ResortLive | null; t: Translate }): JSX.Element {
   const day = useValue(skiDay$);
   const a = skiDayOf(day, sign);
