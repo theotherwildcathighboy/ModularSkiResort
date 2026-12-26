@@ -1,0 +1,56 @@
+{
+  "name": "SkiPumpRiserB",
+  "written_utc": "2026-12-26T17:12:44Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiPumpRiserB.fbx": {
+      "bytes": 55372,
+      "sha1": "c3765e181a5fe480fb89b32fd74e9d406738f749"
+    },
+    "SkiPumpRiserB_BaseColor.png": {
+      "bytes": 161835,
+      "sha1": "eced665dfa30f8af8d8f0433a96eb48baae23fdd"
+    },
+    "SkiPumpRiserB_ControlMask.png": {
+      "bytes": 15936,
+      "sha1": "99a30509aa66326ee54c60edae597dbd9f30e2ad"
+    },
+    "SkiPumpRiserB_LOD1.fbx": {
+      "bytes": 38812,
+      "sha1": "63725fb0108918af987297bc0e9ce380d33f0e96"
+    },
+    "SkiPumpRiserB_LOD2.fbx": {
+      "bytes": 25212,
+      "sha1": "90eb3af6128d033baed6001259f591ffae34694b"
+    },
+    "SkiPumpRiserB_MaskMap.png": {
+      "bytes": 18869,
+      "sha1": "36314d489fb83aa7a13ede84a73ce90c894ce41c"
+    },
+    "SkiPumpRiserB_Normal.png": {
+      "bytes": 48258,
+      "sha1": "222ef7ae81a593c0032ace3f2d9fed7eb0368c66"
+    },
+    "settings.json": {
+      "bytes": 671,
+      "sha1": "abaa0d72edd5c1e7ecc362fad793a7edff81e0d0"
+    }
+  },
+  "shading": {
+    "SkiPumpRiserB.fbx": 0.5675,
+    "SkiPumpRiserB_LOD1.fbx": 0.7015,
+    "SkiPumpRiserB_LOD2.fbx": 0.7413
+  },
+  "generator": "pump_riser.py",
+  "args": {
+    "out": "assets/import/props/B",
+    "no_finish": false,
+    "look": "built",
+    "letter": "B"
+  },
+  "tris": {
+    "0": 548,
+    "1": 246,
+    "2": 109
+  }
+}

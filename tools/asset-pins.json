@@ -123,6 +123,7 @@
     {"for":["SkiDQBaseStation","SkiDQTopStation"],"letters":["I"],"metric":"roof_seam_ppm","reason":"The new roof holds more surface on the same texture: base 119 instead of 130 px/m, top 138 instead of 144. The owner has accepted the stations as on the reviewed sheet","ref":"DECISIONS 1247, 1258"},
     {"for":["SkiGondolaBaseStation","SkiGondolaTopStation"],"letters":["J"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1258, 1279"},
     {"for":["SkiLiftBaseStation"],"letters":["U"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1287"},
-    {"for":["SkiLiftTopStation"],"letters":["V"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1287"}
+    {"for":["SkiLiftTopStation"],"letters":["V"],"metric":"normal_sha1","reason":"New station model with its own texture, so a new normal map. The owner has seen and accepted the look","ref":"DECISIONS 1287"},
+    {"for":["SkiLodgeSwankyBottomResidentialLow"],"letters":["Q"],"metric":"ppm:*","reason":"4 to 8 percent less on the layer that holds only shading (1.9 instead of 2 px/m), because the new model has more surface. The visible materials come from the shared sheet and are as sharp as before","ref":"DECISIONS 1258, 1287"}
   ]
 }
