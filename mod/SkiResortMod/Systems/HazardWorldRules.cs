@@ -319,10 +319,6 @@ namespace SkiResortMod.Systems
         public static bool IsTunnel(bool hasElevation, float2 elevation, bool compositionTunnel) =>
             hasElevation && elevation.x < 0f && elevation.y < 0f && compositionTunnel;
 
-        /// <summary>A point lies in the corridor (the runout polyline widened by <paramref name="halfWidthM"/>).</summary>
-        public static bool InCorridor(float2[] runout, float halfWidthM, float2 p) =>
-            runout != null && runout.Length > 0 && HazardSlideRules.PolylineDist2(runout, p) <= halfWidthM * halfWidthM;
-
         /// <summary>Which of an edge's samples the snow covers (<paramref name="covers"/>, plan). Snow narrower than the gap between two samples
         /// still hits the edge it crosses: a sample between the ends moves along the edge (<paramref name="at"/>, t = 0 to 1) to the middle of
         /// that crossing, so the bridge and the shed tests look at the place that is hit.</summary>

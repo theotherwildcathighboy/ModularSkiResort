@@ -17,7 +17,7 @@ The rules the pure file HazardWorldRules.cs implements (daytime slides that hurt
   Custody    the daytime slide never fires into a building with a rider of ours at it or a lift with riders on its carriers (the
              day occupancy, minus the skiers on the trail: they are the ones it catches). Otherwise the hour passes (no wait: the
              next hour has its own dice).
-  Caught     skiers whose ski carrier stands inside the corridor (the runout widened by its half width), nearest the center line
+  Caught     skiers whose ski carrier stands in the slide's snow (SlideSnow.Hits), nearest the center line
              first (ties by the skier key), at most CatchCap: 2 without an active patrol building in the ski area, 1 with one (the
              patrol digs the others out). Each goes to CatchHost: the patrol building when one is active (the patrol brings them in),
              else the bottom lift's base station; with neither the skier is not caught (never a release mid-slope).

@@ -1,6 +1,6 @@
 # SlideWidthRules: the outline of a slide
 
-The drawn snow and the ground that a map slide hits come from the same numbers. So no house beside the snow is hit.
+The drawn snow and the ground that a slide hits come from the same numbers. So no house beside the snow is hit.
 
 ## The shape
 
@@ -48,12 +48,29 @@ The danger map does not know which slide will come. So it shows each path as wid
 a trail makes them from its saved record, as the look does. Its start zone hurts nothing: a hit is also within the slide's reach
 from the runout (half width plus `AvalancheSizeRules.MarginM`). That reach only cuts at the top, because the snow is never wider.
 
-Roads, tracks and paths ask `SlideSnow.Hits` (SkiHazardSystem.Roads.md).
+The starting line is an arch. So the first rows of a trail's slide keep only their part below that line.
+
+| What | Test | Hit by the full width | Hit by the snow |
+|---|---|---|---|
+| Lodges and stations | footprint, `Hits` with four corners | 16,740, of these 7,637 beside the snow | 8,634 |
+| Lifts | line from station to station, `Under` | 10,973, of these 1,413 beside | 9,469 |
+| Skiers | place of the carrier, `Hits` | 54,423, of these 36,813 beside | 16,026 |
+| Roads, tracks, paths | nine samples, `Hits` | 11,493, of these 1,626 beside | 9,658 |
+
+SkiHazardSystem.Roads.md has the road test. The counts are for made things around 41 slides on 14 real trails (TrailBatch AV-SS1 and AV-SS2). Everything in the middle of the track
+is still hit. The drawing rounds its corners, the test does not. So a hit can lie up to 1 m outside the drawn line. At the two outer
+corners of the end it is up to about 2 m. What a slide spares did not change: `HazardSlideRules.FateOf` decides after this test. The trails that close go by the
+half width (`SlidePathRules.Span`).
+
+No forecast shows the danger to one lift or lodge. The hub names the danger per trail, and the avalanche view leaves ski areas out.
 
 ## Cost
 
 Once per slide on the main thread: about 0.25 ms for 660 m of path, on a fast desktop. An hour that chooses a slide asks up to four sizes.
+`SlideSnow` of a trail's slide takes about 0.3 ms for 700 m of path.
+A test of 1,000 places takes about 1 ms.
+
 A trail's slide keeps its look until a trail or the terrain changes. The pile and the bed take about 10 ms.
 The test against the buildings runs in a worker job. Nothing runs per frame.
 
-Tests: TrailBatch AV-SW1 to AV-SW6, and AV-SS1 and AV-SS2 for slides on trails. `TB_SLIDEWIDTH_DIR` draws the outlines.
+Tests: TrailBatch AV-SW1 to AV-SW6, and AV-SS1 to AV-SS3 for slides on trails. `TB_SLIDEWIDTH_DIR` draws the outlines.

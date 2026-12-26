@@ -90,13 +90,13 @@ namespace SkiResortMod.Systems
             }
             Entity patrol = NearestPatrol(m.Gate, m.Runout[m.Runout.Length - 1], out int patrols);
             int cap = AvalancheSizeRules.Harms(m.Slide.m_Size) ? HazardWorldRules.CatchCap(patrols > 0) : 0;   // a sluff hurts nobody
-            int onRunout = m_Carriers.SkiersInCorridor(trail, m.Runout, m.HalfWidthM);
+            int onRunout = m_Carriers.SkiersInSnow(trail, m.Snow);
             Entity[] crossed = null;
             if (m.Crossed != null)
             {
                 crossed = m.Crossed.ConvertAll(c => c.Trail).ToArray();
                 foreach (Entity t in crossed)
-                    onRunout += m_Carriers.SkiersInCorridor(t, m.Runout, m.HalfWidthM);
+                    onRunout += m_Carriers.SkiersInSnow(t, m.Snow);
             }
             int hurt = math.min(cap, onRunout);
             bool changed;
@@ -114,9 +114,9 @@ namespace SkiResortMod.Systems
             if (hurt > 0)
                 m_Carriers.QueueSlideCatch(new SkiCarrierSystem.SlideCatch
                 {
-                    Trail = trail, Crossed = crossed, Patrol = patrol, Runout = m.Runout, HalfWidthM = m.HalfWidthM, Cap = cap, TrailName = NameOf(trail),
+                    Trail = trail, Crossed = crossed, Patrol = patrol, Snow = m.Snow, Runout = m.Runout, HalfWidthM = m.HalfWidthM, Cap = cap, TrailName = NameOf(trail),
                 });
-            Mod.Log.Info($"Hazard [event] Daytime avalanche on \"{NameOf(trail)}\"{(forced ? " (forced)" : "")}: size {m.Slide.m_Size}, {onRunout} skier(s) on the runout, " +
+            Mod.Log.Info($"Hazard [event] Daytime avalanche on \"{NameOf(trail)}\"{(forced ? " (forced)" : "")}: size {m.Slide.m_Size}, {onRunout} skier(s) in its snow, " +
                          $"up to {hurt} hurt (cap {cap}: {(patrols > 0 ? $"{patrols} patrol building(s) in the area, the hurt go to the nearest" : "no patrol building in the area, the hurt go to the base station")}); " +
                          $"danger {m.H:F2} (forest x {m.Anchor:F2}), {above} skier(s) on or above the start zone (chance x " +
                          $"{HazardWorldRules.SkierWeight(above):F1}), dice {dice:F4} < chance {chance:F4} (an hourly pass in lift hours)");

@@ -424,7 +424,7 @@ namespace ResortBatch
                 {
                     float up = rnd.Next(4) == 0 ? 0f : math.lerp(a, b, k / (n - 1f));
                     line[k] = new float3(x0 + 12f * k, up, 100f);
-                    bool inside = HazardWorldRules.InCorridor(runout, 30f, line[k].xz);
+                    bool inside = In(line, runout, 30f)[k];
                     any |= inside;
                     byte at = (byte)rnd.Next(2, size + 1);
                     clear[k] = HazardWorldRules.ClearanceM(size, at);
@@ -450,7 +450,7 @@ namespace ResortBatch
         {
             var hit = new bool[samples.Length];
             for (int k = 0; k < hit.Length; k++)
-                hit[k] = HazardWorldRules.InCorridor(line, halfM, samples[k].xz);
+                hit[k] = HazardSlideRules.PolylineDist2(line, samples[k].xz) <= halfM * halfM;
             return hit;
         }
 
