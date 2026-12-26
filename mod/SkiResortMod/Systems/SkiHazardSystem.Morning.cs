@@ -329,7 +329,7 @@ namespace SkiResortMod.Systems
             {
                 row.Cost = AvalancheMorningRules.Cost(a.Gaining.Count, a.Quiet.Count);
                 row.BlastMin = (int)Math.Round(a.BlastHour * 60.0);
-                row.CanPay = MorningMoney(out PlayerMoney money) && money.money >= row.Cost;
+                row.CanPay = CityHas(row.Cost);
             }
             return true;
         }
@@ -341,6 +341,8 @@ namespace SkiResortMod.Systems
             return m_MorningCity != null && m_MorningCity.City != Entity.Null &&
                    EntityManager.TryGetComponent(m_MorningCity.City, out money);   // perf-sync-ok: once per update while a blast is on offer, and a click
         }
+
+        private bool CityHas(int cost) => MorningMoney(out PlayerMoney money) && money.money >= cost;
 
         /// <summary>The player's choice for the area of <paramref name="sign"/>. Works while the game is paused. <paramref name="why"/>: what it did, or why not.</summary>
         internal bool ChooseMorning(Entity sign, MorningChoice next, out string why)

@@ -9,7 +9,6 @@
 using System;
 using System.Collections.Generic;
 using Colossal.Entities;
-using Game.City;
 using SkiResortMod.Settings;
 using Unity.Collections;
 using Unity.Entities;
@@ -369,7 +368,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private bool CanPayLoad(in TrailMemo m) => m.Cannon != Entity.Null || (MorningMoney(out PlayerMoney money) && money.money >= AvalancheMorningRules.BlastCostPerTrail);
+        private bool CanPayLoad(in TrailMemo m) => m.Cannon != Entity.Null || CityHas(AvalancheMorningRules.BlastCostPerTrail);
 
         private void RefreshLoads()
         {

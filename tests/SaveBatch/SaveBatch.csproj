@@ -30,6 +30,7 @@
     <Compile Include="PassPlanTests.cs" />
     <Compile Include="CustodyVehicleTests.cs" />
     <Compile Include="LunchSaveTests.cs" />
+    <Compile Include="TrailLoadLayoutTests.cs" />
     <Compile Include="LiftServiceTests.cs" />
     <Compile Include="TrailLayoutTests.cs" />
     <Compile Include="TrailNumberLayoutTests.cs" />

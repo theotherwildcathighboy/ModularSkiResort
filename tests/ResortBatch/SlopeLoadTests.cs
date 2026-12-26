@@ -3,7 +3,7 @@
 //   AV-W2  the size of a blast by the load, what a slide leaves, the size roll and the factor on a natural slide's chance
 //   AV-W3  a zone that is cleared every day can never reach a large blast, on any weather
 //   AV-W4  source gates: no blast without the read of who is in the way, no question left out, the load never touches the danger
-//   AV-W5  years on every climate: slides, blasts and buildings for "always cleared", "one morning in three" and "never", with and without the factor
+//   AV-W5  years on every climate: slides, blasts and buildings for "always cleared", "one morning in three" and "never", with and without the factor, and with the size by the day's snow alone
 
 using System;
 using System.Globalization;
@@ -105,7 +105,7 @@ namespace ResortBatch
         private struct Sum
         {
             public double Small, Large, Buildings, BlastBuildings, MaxM;
-            public double[] Blasts;
+            public double[] Blasts, Natural;
 
             public void Add(in Sum o)
             {
@@ -115,24 +115,29 @@ namespace ResortBatch
                 BlastBuildings += o.BlastBuildings;
                 MaxM = Math.Max(MaxM, o.MaxM);
                 Blasts ??= new double[6];
+                Natural ??= new double[6];
                 for (int i = 0; i < 6; i++)
+                {
                     Blasts[i] += o.Blasts[i];
+                    Natural[i] += o.Natural[i];
+                }
             }
         }
 
         /// <summary>A trail with something to destroy all along its path. <paramref name="works"/>: the share of the mornings on which someone clears it.</summary>
-        private static Sum Trail(float[] air, float[] rain, float y, float terrain, double works, bool factor, int seed)
+        private static Sum Trail(float[] air, float[] rain, float y, float terrain, double works, bool factor, int seed, bool byLoad = true)
         {
             int n = air.Length;
             double scale = AvalancheRules.StormScaleAt(rain, air, y, 0f, 0.01f, 0f, out _, out _);
-            var h = new double[n];
+            double[] h = new double[n], day = new double[n];
             for (int i = 0; i < n; i++)
             {
                 AvalancheRules.Weather(rain, air, i, AvalancheRules.RingHours, y, 0f, 0.01f, 0f, out double cm, out int warm);
                 h[i] = AvalancheRules.DangerOf(terrain, cm, warm, scale, 100);
+                day[i] = AvalancheRules.LoadTerm(cm * scale);
             }
             var rng = new Random(seed);
-            var r = new Sum { Blasts = new double[6] };
+            var r = new Sum { Blasts = new double[6], Natural = new double[6] };
             float load = 0f;
             int debris = 0;
             for (int t = 0; t < n * (Years + 1); t++)
@@ -140,8 +145,8 @@ namespace ResortBatch
                 int hour = t % n;
                 load = SlopeLoadRules.Until(load, (hour + n - 1) % n, hour, rain, air, y, 0f, 0.01f, 0f);
                 debris--;
-                if (t < n)
-                    continue;   // the first year fills the slope
+                if (t == n)
+                    r = new Sum { Blasts = new double[6], Natural = new double[6] };   // the first year fills the slope
                 r.MaxM = Math.Max(r.MaxM, load);
                 if (hour % 24 != 5 || debris > 0)
                     continue;
@@ -156,7 +161,8 @@ namespace ResortBatch
                 }
                 else if (rng.NextDouble() < Math.Min(1.0, HazardSlideRules.Chance(h[hour]) * (factor ? SlopeLoadRules.ChanceFactor(load) : 1.0)))
                 {
-                    byte size = AvalancheSizeRules.Roll(h[hour], SlopeLoadRules.SizeLoad(load), rng.NextDouble());
+                    byte size = AvalancheSizeRules.Roll(h[hour], byLoad ? SlopeLoadRules.SizeLoad(load) : day[hour], rng.NextDouble());
+                    r.Natural[size]++;
                     if (size >= SlopeLoadRules.LargeSize)
                         r.Large++;
                     else
@@ -171,7 +177,8 @@ namespace ResortBatch
 
         private static void Batch(Func<bool, string, string, bool> check)
         {
-            var regimes = new (string Name, double Works, bool Factor)[] { ("always", 1.0, true), ("one in 3", 1.0 / 3.0, true), ("never", 0.0, true), ("never, no factor", 0.0, false) };
+            var regimes = new (string Name, double Works, bool Factor, bool ByLoad)[]
+                { ("always", 1.0, true, true), ("one in 3", 1.0 / 3.0, true, true), ("never", 0.0, true, true), ("never, no factor", 0.0, false, true), ("never, no load", 0.0, false, false) };
             foreach (float terrain in new[] { 1f, 0.85f, 0.7f })
             {
                 var all = new Sum[regimes.Length];
@@ -184,7 +191,7 @@ namespace ResortBatch
                         places++;
                         for (int i = 0; i < regimes.Length; i++)
                         {
-                            Sum s = Trail(air, rain, y, terrain, regimes[i].Works, regimes[i].Factor, 4711 + places);
+                            Sum s = Trail(air, rain, y, terrain, regimes[i].Works, regimes[i].Factor, 4711 + places, regimes[i].ByLoad);
                             all[i].Add(s);
                             string at = $"{name} +{y} m, slope {terrain}, {regimes[i].Name}";
                             if (i == 0)
@@ -207,8 +214,8 @@ namespace ResortBatch
         {
             double y = 1.0 / places / Years;
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "INFO  load/AV-W5 {0,-42} {1,-17} a trail and year: natural size 1-2 {2:F3}, 3-5 {3:F3}, buildings {4:F3} | blasts small {5:F2}, size 3 {6:F3}, 4 {7:F3}, 5 {8:F3}, buildings if all fired {9:F3} | most snow {10:F1} m",
-                where, who, s.Small * y, s.Large * y, s.Buildings * y, s.Blasts[1] * y, s.Blasts[3] * y, s.Blasts[4] * y, s.Blasts[5] * y, s.BlastBuildings * y, s.MaxM));
+                "INFO  load/AV-W5 {0,-42} {1,-17} a trail and year: natural size 1..5 {2:F4} {3:F4} {11:F4} {12:F4} {13:F4}, buildings {4:F3} | blasts small {5:F2}, size 3 {6:F3}, 4 {7:F3}, 5 {8:F3}, buildings if all fired {9:F3} | most snow {10:F1} m",
+                where, who, s.Natural[1] * y, s.Natural[2] * y, s.Buildings * y, s.Blasts[1] * y, s.Blasts[3] * y, s.Blasts[4] * y, s.Blasts[5] * y, s.BlastBuildings * y, s.MaxM, s.Natural[3] * y, s.Natural[4] * y, s.Natural[5] * y));
         }
     }
 }

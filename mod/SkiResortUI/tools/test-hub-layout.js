@@ -1414,6 +1414,14 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`morn-08-tip-${tag}`, h, at("", { hover: "Send the patrol to blast" })]);
 }
 
+// The snow load: the question before a large blast, the order, a kept trail's card. `--list=load`.
+const LOAD = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, snow load${n}`, view: 0, fs }, o);
+  LOAD.push([`load-01-ask-${tag}`, h, at("")], [`load-02-ordered-${tag}`, h, at(", ordered")], [`load-03-whole-${tag}`, h, at("", { whole: 1 })],
+    [`load-04-card-${tag}`, h, { scenario: "Edit, trail with a snow load", fs }]);
+}
+
 // The avalanche cannon: its tile, its dock, its rows, its card. `--list=cannon`.
 const CANNON = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
@@ -2183,6 +2191,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
     if (shotsArg && process.argv.includes("--list=cannon")) { await shots(b, base, path.resolve(shotsArg), CANNON); return 0; }
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
+    if (shotsArg && process.argv.includes("--list=load")) { await shots(b, base, path.resolve(shotsArg), LOAD); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r396")) { await shots(b, base, path.resolve(shotsArg), R396); return 0; }
