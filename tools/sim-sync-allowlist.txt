@@ -36,7 +36,7 @@ SkiSnowInjectionSystem.cs DrainPending 2 | on an exception, load or destroy only
 SkiPrefabCatalogSystem.cs ResolveSlots 1 | a load, a removed prefab or a late slot: the prefab list; PrefabData is enableable, but no city job writes it
 #
 # Player actions and rare events (a click, a merge, a slide, a chirp, a hurt skier)
-SkiMergeSystem.cs MergeCore 4 | a player merge (one click): structural changes on one building
+SkiMergeSystem.cs MergeCore 3 | a player merge (one click): structural changes on one building
 SkiMergeSystem.cs Strip 3 | a player unmerge or a lot that no longer qualifies: structural changes on one building
 SkiMergeSystem.cs TryPay 2 | a player merge or tier change: one money read and write
 SkiMergeSystem.cs ReadFacts 1 | a merge click, and the monthly walk over merged buildings (a handful)

@@ -50,7 +50,7 @@ namespace SkiResortMod.Systems
         CannotWhy = 17,      // A: CardWhy, B: a distance in meters
         Purpose = 18,        // the building's own line, the one of its build tile
         OwnState = 19,       // A: BuildingState, never Open
-        Upkeep = 20,         // A: money a month
+        Upkeep = 20,         // A: money a month without the wages, at the city's service budget
         Seats = 21,          // A of B seats taken now
         CarSpaces = 22,      // A: car spaces near a road lodge
         AreaJobs = 23,       // A: jobs of the ski area that this lodge carries
@@ -64,6 +64,7 @@ namespace SkiResortMod.Systems
         BusLodges = 31,      // A of B lodges at a road have a passenger line
         NeedsBusLine = 32,   // no lodge has one
         TrailsMissed = 33,   // A: trails no patrol covers, or that no groomer gets to tonight
+        NoRestart = 34,      // after Stop this building cannot be used as a lodge again
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -127,7 +128,8 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Does, CardFact.HotelWalk, (int)Math.Round(walkM));
             else
                 card.Add(CardSlot.Does, CardFact.HotelNoWalk, reachM);
-            card.Add(CardSlot.Now, CardFact.HotelRooms, rented, rooms);
+            if (rooms > 0)   // a new hotel has none until the game counts them
+                card.Add(CardSlot.Now, CardFact.HotelRooms, rented, rooms);
             if (people > 0)
                 card.Add(CardSlot.Now, CardFact.HotelSkiing, skiing, people);
         }
@@ -136,17 +138,20 @@ namespace SkiResortMod.Systems
         public static void AddHotelEnd(ResortCard card, int rented, int rooms, int reachM)
         {
             card.Add(CardSlot.Costs, CardFact.HotelFree);
+            if (rooms <= 0)
+                return;
             if (rented >= rooms)
                 card.Add(CardSlot.Helps, CardFact.HotelFull, reachM);
             else
                 card.Add(CardSlot.Helps, CardFact.HotelRoomsFree);
         }
 
-        /// <summary>A building that can be used as a lodge: the offer.</summary>
-        public static void AddOffer(ResortCard card, int tier, int capacity, bool preview, int now, int then, int once, int monthly, bool payable)
+        /// <summary>A building that can be used as a lodge: the offer. hotel: it has guests of its own.</summary>
+        public static void AddOffer(ResortCard card, bool hotel, int tier, int capacity, bool preview, int now, int then, int once, int monthly, bool payable)
         {
             card.Add(CardSlot.Does, CardFact.LodgeSize, tier, capacity);
-            card.Add(CardSlot.Does, CardFact.GuestsElsewhere);
+            if (!hotel)
+                card.Add(CardSlot.Does, CardFact.GuestsElsewhere);
             if (preview)
                 card.Add(CardSlot.Does, CardFact.AttractionThen, now, then);
             card.Add(CardSlot.Costs, CardFact.OncePrice, once);
@@ -157,11 +162,12 @@ namespace SkiResortMod.Systems
             card.Payable = payable;
         }
 
-        /// <summary>A building used as a lodge. restartTier -1: its lot is too small to start again.</summary>
-        public static void AddUsed(ResortCard card, int tier, int capacity, MergeRules.State state, bool lowered, int monthly, int restart, int restartTier)
+        /// <summary>A building used as a lodge. restartTier -1: after Stop it could not be used again (SkiMergeSystem.CanUse).</summary>
+        public static void AddUsed(ResortCard card, bool hotel, int tier, int capacity, MergeRules.State state, bool lowered, int monthly, int restart, int restartTier)
         {
             card.Add(CardSlot.Does, CardFact.LodgeSize, tier, capacity);
-            card.Add(CardSlot.Does, CardFact.GuestsElsewhere);
+            if (!hotel)
+                card.Add(CardSlot.Does, CardFact.GuestsElsewhere);
             card.Add(CardSlot.Now, CardFact.LodgeState, (int)state);
             if (lowered)
                 card.Add(CardSlot.Now, CardFact.SizeLowered);
@@ -171,6 +177,8 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Costs, CardFact.NoFeeNow);
             if (restartTier >= 0)
                 card.Add(CardSlot.Costs, CardFact.Restart, restart, restartTier);
+            else
+                card.Add(CardSlot.Costs, CardFact.NoRestart);
             card.Action = CardAction.Stop;
         }
 
@@ -244,6 +252,9 @@ namespace SkiResortMod.Systems
                     return false;
             }
         }
+
+        /// <summary>The city can pay the price. A price of 0 is payable in debt too: SkiMergeSystem.MergeCore charges nothing then.</summary>
+        public static bool Payable(int once, long money) => once <= 0 || money >= once;
 
         /// <summary>With the hub closed the offer shows only on a building a player may think of as a lodge: a signature building, or a landmark
         /// that draws tourists on a lot of a base lodge. Never on a pocket park.</summary>

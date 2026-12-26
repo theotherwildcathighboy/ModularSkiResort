@@ -14,6 +14,8 @@ using Colossal.UI.Binding;
 using Game.Buildings;
 using Game.Common;
 using Game.Companies;
+using Game.Prefabs;
+using Game.Simulation;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
@@ -25,6 +27,7 @@ namespace SkiResortMod.Systems
         private readonly ArrayPush m_HotelsPush = new ArrayPush("hotels");
         private RawValueBinding m_CardBinding, m_HotelsBinding;
         private SkiHotelSystem m_Hotels;
+        private EntityQuery m_ServiceBudgetQuery;
         private ResortCard m_Card = ResortCard.Hidden;
         private bool m_CardWasActive, m_CardIsHotel;
         private OwnBuilding m_CardOwn;
@@ -54,6 +57,7 @@ namespace SkiResortMod.Systems
         private void InitCard()
         {
             m_Hotels = World.GetOrCreateSystemManaged<SkiHotelSystem>();
+            m_ServiceBudgetQuery = GetEntityQuery(ComponentType.ReadOnly<ServiceBudgetData>());
         }
 
         private void ResetCard()
@@ -84,9 +88,9 @@ namespace SkiResortMod.Systems
                 m_CardSelected = selected;
                 m_CardBuilding = CardBuildingOf(selected);
                 bool own = m_CardBuilding != Entity.Null && TryOwn(PrefabNameOf(m_CardBuilding), out m_CardOwn);
-                m_CardIsHotel = !own && m_CardBuilding != Entity.Null && HasHotelCompany(m_CardBuilding);
                 if (!own)
                     m_CardOwn = default;
+                m_CardIsHotel = !own && m_CardBuilding != Entity.Null && HasHotelCompany(m_CardBuilding);
                 m_CardTicks = 0;
             }
             if (m_CardIsHotel)
@@ -98,6 +102,7 @@ namespace SkiResortMod.Systems
             {
                 m_CardTicks = CardFrames;
                 m_CardAsked = CardAsked;
+                m_CardIsHotel = m_CardOwn.Item == null && HasHotelCompany(m_CardBuilding);   // a company moves in or out while it is selected
                 next = CardNow(m_CardBuilding);
             }
             bool changed = !next.SameAs(m_Card);
@@ -107,8 +112,8 @@ namespace SkiResortMod.Systems
             m_CardWasActive = active;
         }
 
-        /// <summary>What decides whether an offer shows: the hub is open, the outlines are on. A change refreshes the card at once.</summary>
-        private int CardAsked => (IsOpen ? 1 : 0) | (MergeOverlay.Armed ? 2 : 0);
+        /// <summary>What decides whether an offer shows: the hub is open, the outlines are on, the hotels are known. A change refreshes the card at once.</summary>
+        private int CardAsked => (IsOpen ? 1 : 0) | (MergeOverlay.Armed ? 2 : 0) | (m_Hotels.Known ? 4 : 0);
 
         /// <summary>A selected building that is ours, used as a lodge, or in a city with a ski area. Null for anything else.</summary>
         private Entity CardBuildingOf(Entity selected)
@@ -140,7 +145,7 @@ namespace SkiResortMod.Systems
             bool hotel = m_CardIsHotel && m_Hotels.TryGet(b, out h) && h.Sign != Entity.Null;
             if (EntityManager.TryGetComponent(b, out SkiMergedLodge tag))
                 UsedCard(card, b, tag, hotel, h);
-            else
+            else if (!m_CardIsHotel || !m_Hotels.Pending)   // else the offer would show until the hotel's own card replaces it
                 CityCard(card, b, hotel, h);
             return card.Kind == CardKind.None ? ResortCard.Hidden : card;
         }
@@ -228,9 +233,15 @@ namespace SkiResortMod.Systems
                     break;
             }
             if (state != BuildingState.Destroyed)
-                card.Add(CardSlot.Costs, CardFact.Upkeep, (int)Math.Round(own.Upkeep * (on ? 1f : OperationsPrices.OffShare) +
+                card.Add(CardSlot.Costs, CardFact.Upkeep, (int)Math.Round(AtServiceBudget(b, own.Upkeep) * (on ? 1f : OperationsPrices.OffShare) +
                                                                        (operations ? OperationsPrices.UnitUpkeep(own.Kind == BuildingKind.GroomingShed, units, on) : 0f)));
         }
+
+        /// <summary>The upkeep at the city's service budget, as the game's own panel counts it (UpkeepSection.cs CalculateServiceUpkeepDatas, 1.7.0f1). Its
+        /// total has the wages too, so the card's line says "without wages".</summary>
+        private int AtServiceBudget(Entity b, int upkeep) =>
+            !m_ServiceBudgetQuery.IsEmptyIgnoreFilter && EntityManager.TryGetComponent(b, out PrefabRef prefab)
+                ? CityServiceUpkeepSystem.CalculateUpkeep(upkeep, prefab.m_Prefab, m_ServiceBudgetQuery.GetSingletonEntity(), EntityManager) : upkeep;
 
         private void LodgeLines(ResortCard card, Entity b, in OwnBuilding own, in Building data, bool open)
         {
@@ -262,8 +273,8 @@ namespace SkiResortMod.Systems
                 state = view.State;
                 card.Area = AreaNameOf(view.Sign);
             }
-            int again = MergeRules.TierForLot(SkiMergeSystem.ReadFacts(EntityManager, m_PrefabCatalog, b, forTag: true).LotCells);
-            ResortCardRules.AddUsed(card, tag.m_Tier, CapacityOfTier(tag.m_Tier), state, (tag.m_Flags & SkiMergedLodge.FlagTierLowered) != 0,
+            int again = MergeSystem.CanUse(b, out _, out int lotTier, out _) ? lotTier : -1;
+            ResortCardRules.AddUsed(card, m_CardIsHotel, tag.m_Tier, CapacityOfTier(tag.m_Tier), state, (tag.m_Flags & SkiMergedLodge.FlagTierLowered) != 0,
                                     MergeSystem.MonthlyFeeOf(b, tag.m_Tier), MergeSystem.ChargeFor(b, again), again);
             if (hotel)
                 ResortCardRules.AddHotel(card, h.WalkM, h.Rented, h.Rooms, h.Skiing, h.People, (int)HotelWalkRules.WalkM);
@@ -286,7 +297,8 @@ namespace SkiResortMod.Systems
                 card.Area = AreaNameOf(sign);
                 int tier = MergeRules.TierForLot(facts.LotCells), once = MergeSystem.ChargeFor(b, tier);
                 bool preview = m_Attractiveness.TryPreviewLodge(sign, tier, out int now, out int then);
-                ResortCardRules.AddOffer(card, tier, CapacityOfTier(tier), preview, now, then, once, MergeSystem.MonthlyFeeOf(b, tier), MergeSystem.CityMoney() >= once);
+                ResortCardRules.AddOffer(card, m_CardIsHotel, tier, CapacityOfTier(tier), preview, now, then, once, MergeSystem.MonthlyFeeOf(b, tier),
+                                         ResortCardRules.Payable(once, MergeSystem.CityMoney()));
                 return;
             }
             if (hotel)

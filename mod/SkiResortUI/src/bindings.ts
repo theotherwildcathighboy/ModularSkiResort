@@ -718,7 +718,7 @@ export const CARD_FACT = {
   HotelWalk: 0, HotelNoWalk: 1, HotelRooms: 2, HotelSkiing: 3, HotelFree: 4, HotelFull: 5, HotelRoomsFree: 6, LodgeSize: 7, GuestsElsewhere: 8,
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
-  NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33,
+  NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;

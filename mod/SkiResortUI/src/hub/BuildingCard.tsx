@@ -86,7 +86,7 @@ const why: Line = (l, t) => {
   return WHY[l.a] ? t(WHY[l.a]) : null;
 };
 
-/** CARD_FACT -> its line. Restart is the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
+/** CARD_FACT -> its line. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
 const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.HotelWalk]: (l) => <LocText entry={HUB_FMT.cardHotelWalk} args={{ M: meters(l.a) }} />,
   [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
@@ -106,7 +106,7 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.CannotWhy]: why,
   [CARD_FACT.Purpose]: purpose,
   [CARD_FACT.OwnState]: (l, t) => (STATE[l.a] ? t(STATE[l.a]) : null),
-  [CARD_FACT.Upkeep]: (l) => numArg(l.a, Unit.MoneyPerMonth),
+  [CARD_FACT.Upkeep]: row(HUB_LOC.cardUpkeep, (l) => numArg(l.a, Unit.MoneyPerMonth)),
   [CARD_FACT.Seats]: row(HUB_LOC.cardSeats, aOfB),
   [CARD_FACT.CarSpaces]: row(HUB_LOC.cardCars, count),
   [CARD_FACT.AreaJobs]: row(HUB_LOC.staffCardArea, count),
@@ -134,6 +134,7 @@ function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX
   if (card.action === CARD_ACTION.None) return null;
   const stop = card.action === CARD_ACTION.Stop;
   const again = card.lines.find((l) => l.fact === CARD_FACT.Restart);
+  const never = card.lines.some((l) => l.fact === CARD_FACT.NoRestart);
   const button = (
     <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, armed && styles.buttonOn)} disabled={!stop && !card.payable}
       onSelect={() => {
@@ -148,7 +149,8 @@ function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX
     <div className={styles.mergeActions}>
       {!stop ? button : (
         <Tip tip={<TipLines lines={[t(HUB_LOC.cardStopTip),
-          again && <LocText key="again" entry={HUB_FMT.cardRestart} args={{ COST: numArg(again.a, Unit.Money), TIER: tierName(again.b, t) }} />]} />}>
+          again && <LocText key="again" entry={HUB_FMT.cardRestart} args={{ COST: numArg(again.a, Unit.Money), TIER: tierName(again.b, t) }} />,
+          never && t(HUB_LOC.cardNoRestart)]} />}>
           {button}
         </Tip>
       )}

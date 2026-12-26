@@ -43,23 +43,36 @@ namespace BindingBatch
             ResortCardRules.AddHotelEnd(full, 40, 40, 900);
             check(Facts(full) == "Does:HotelWalk(0,0) Now:HotelRooms(40,40) Costs:HotelFree(0,0) Helps:HotelFull(900,0)", W, "a full hotel: " + Facts(full));
 
+            ResortCard empty = Card(CardKind.Hotel);
+            ResortCardRules.AddHotel(empty, 120f, 0, 0, 0, 0, 900);
+            ResortCardRules.AddHotelEnd(empty, 0, 0, 900);
+            check(Facts(empty) == "Does:HotelWalk(120,0) Costs:HotelFree(0,0)", W, "a new hotel without rooms yet: no count and no advice: " + Facts(empty));
+
             ResortCard offer = Card(CardKind.CanBeLodge);
-            ResortCardRules.AddOffer(offer, 2, 720, true, 61, 68, 150000, 4000, true);
+            ResortCardRules.AddOffer(offer, false, 2, 720, true, 61, 68, 150000, 4000, true);
             check(Facts(offer) == "Does:LodgeSize(2,720) Does:GuestsElsewhere(0,0) Does:AttractionThen(61,68) Costs:OncePrice(150000,0) Costs:MonthlyFee(4000,0)" &&
                   offer.Action == CardAction.Use && offer.Payable, W, "an offer: " + Facts(offer));
             ResortCard poor = Card(CardKind.CanBeLodge);
-            ResortCardRules.AddOffer(poor, 1, 200, false, 0, 0, 50000, 1500, false);
+            ResortCardRules.AddOffer(poor, false, 1, 200, false, 0, 0, 50000, 1500, false);
             check(Facts(poor) == "Does:LodgeSize(1,200) Does:GuestsElsewhere(0,0) Costs:OncePrice(50000,0) Costs:MonthlyFee(1500,0) Costs:NoMoney(0,0)" &&
                   poor.Action == CardAction.Use && !poor.Payable, W, "an offer the city cannot pay: " + Facts(poor));
 
+            ResortCard inn = Card(CardKind.CanBeLodge), usedInn = Card(CardKind.UsedAsLodge);
+            ResortCardRules.AddOffer(inn, true, 1, 200, true, 0, 41, 0, 1500, true);
+            ResortCardRules.AddUsed(usedInn, true, 1, 200, MergeRules.State.Counted, false, 1500, 50000, 1);
+            check(Facts(inn) == "Does:LodgeSize(1,200) Does:AttractionThen(0,41) Costs:OncePrice(0,0) Costs:MonthlyFee(1500,0)" &&
+                  Facts(usedInn) == "Does:LodgeSize(1,200) Now:LodgeState(0,0) Costs:MonthlyFee(1500,0) Costs:Restart(50000,1)", W,
+                  "a hotel has guests of its own, so no card of one says that none arrive: " + Facts(inn) + " | " + Facts(usedInn));
+            check(ResortCardRules.Payable(0, -5000) && !ResortCardRules.Payable(1, 0) && ResortCardRules.Payable(1, 1) && !ResortCardRules.Payable(1, -1), W, "a price of 0 is payable in debt");
+
             ResortCard used = Card(CardKind.UsedAsLodge);
-            ResortCardRules.AddUsed(used, 3, 480, MergeRules.State.Counted, false, 8000, 1200000, 4);
+            ResortCardRules.AddUsed(used, false, 3, 480, MergeRules.State.Counted, false, 8000, 1200000, 4);
             check(Facts(used) == "Does:LodgeSize(3,480) Does:GuestsElsewhere(0,0) Now:LodgeState(0,0) Costs:MonthlyFee(8000,0) Costs:Restart(1200000,4)" &&
                   used.Action == CardAction.Stop, W, "an older save's Summit Lodge keeps its size; Stop and start gives the lot's: " + Facts(used));
             ResortCard far = Card(CardKind.UsedAsLodge);
-            ResortCardRules.AddUsed(far, 1, 200, MergeRules.State.TooFar, true, 1500, 0, -1);
-            check(Facts(far) == "Does:LodgeSize(1,200) Does:GuestsElsewhere(0,0) Now:LodgeState(2,0) Now:SizeLowered(0,0) Costs:NoFeeNow(0,0)", W,
-                  "too far, lowered, a lot too small to start again: " + Facts(far));
+            ResortCardRules.AddUsed(far, false, 1, 200, MergeRules.State.TooFar, true, 1500, 0, -1);
+            check(Facts(far) == "Does:LodgeSize(1,200) Does:GuestsElsewhere(0,0) Now:LodgeState(2,0) Now:SizeLowered(0,0) Costs:NoFeeNow(0,0) Costs:NoRestart(0,0)", W,
+                  "too far and lowered, so it cannot be used again after Stop: " + Facts(far));
 
             // our own buildings
             ResortCard lodge = Card(CardKind.Own), full2 = Card(CardKind.Own), hut = Card(CardKind.Own), fresh = Card(CardKind.Own);
@@ -109,7 +122,7 @@ namespace BindingBatch
                   !ResortCardRules.OfferUnasked(MergeRules.Kind.Decor, false, 600), W, "with the hub closed only signature buildings and landmarks get the offer");
 
             // one shape
-            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, offer, poor, used, far, lodge, full2, hut, patrol, pump, depot };
+            var cards = new List<ResortCard> { ResortCard.Hidden, hotel, full, empty, inn, usedInn, offer, poor, used, far, lodge, full2, hut, patrol, pump, depot };
             var shapes = new Dictionary<string, ulong>();
             var slot = new HubWriterSlot();
             foreach (ResortCard card in cards)

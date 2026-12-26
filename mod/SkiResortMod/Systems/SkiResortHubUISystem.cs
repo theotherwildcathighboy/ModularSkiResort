@@ -868,7 +868,7 @@ namespace SkiResortMod.Systems
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // the Run tile's option row (.DrawRun.cs)
             AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // panel binding, no Demand (.KeyHints.cs)
             InitCard();
-            AddBinding(m_CardBinding = new RawValueBinding(Group, "buildingCard", WriteCard));   // always observed: a compare per frame (.Card.cs)
+            AddBinding(m_CardBinding = new RawValueBinding(Group, "buildingCard", GuardWriter("buildingCard", WriteCard)));   // always observed: a compare per frame (.Card.cs)
             m_HotelsPush.Binding = m_HotelsBinding = new RawValueBinding(Group, "hotels", GuardWriter("hotels", WriteHotels));
             AddBinding(m_HotelsBinding);   // panel binding, no Demand
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // panel binding, no Demand
@@ -2681,6 +2681,7 @@ namespace SkiResortMod.Systems
                 case "lodgeSeats": return m_LodgeSeats;
                 case "buildings": return m_Buildings;
                 case "hotels": return m_HotelsBinding;
+                case "buildingCard": return m_CardBinding;
                 case "quickRuns": return m_QuickRuns;
                 case "sync": return m_SyncBinding;
                 case "liftRiders": return m_LiftRidersBinding;
@@ -3339,15 +3340,17 @@ namespace SkiResortMod.Systems
             PushSnowCard();
             PushSkierCard();
             PushAvalancheLegend();
-            bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
-                          liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
+            bool panel = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
+                         liftsActive || problemsActive || cityActive ||      // pisteMap and follow do NOT demand
+                         TrailMapNeedsStats;                                 // the open trail map draws the stats rows
+            bool demand = panel ||
                           CardNeedsStats ||                                  // the building card names the area
-                          SkierCardNeedsStats ||                             // the skier card names a trail or a lift
-                          TrailMapNeedsStats;                                // the open trail map draws the stats rows
+                          SkierCardNeedsStats;                               // the skier card names a trail or a lift
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
             if (demand)
                 m_Attractiveness?.AskLinksForHub();
             m_Stats.Demand = demand;
+            m_Stats.NamesOnly = !panel;
 
             PushArray(m_ResortsPush, resortsActive, m_Stats.ResortsRevision, m_Stats.ResortCount);
             PushArray(m_ResortLivePush, resortLiveActive, m_Stats.ResortLiveRevision, m_Stats.ResortLiveCount);

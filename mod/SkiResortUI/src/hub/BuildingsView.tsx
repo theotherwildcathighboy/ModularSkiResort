@@ -170,6 +170,7 @@ export function BuildingsView(): JSX.Element {
   const unlinked = cur.isUnlinked;
   const sign = cur.row && !unlinked ? cur.row.sign : NULL_ENTITY;
   const rows = buildingsOf(all, sign);
+  const areaHotels = hotels.filter((h) => sameEntity(h.sign, sign));
   const area = operationsAreaOf(ops, sign);
   const gunless = gunlessOffer(area, runs);
   const pump = gunless ? rows.find((r) => r.kind === BUILDING_KIND.PumpHouse && r.state !== BUILDING_STATE.Destroyed) : undefined;
@@ -190,7 +191,7 @@ export function BuildingsView(): JSX.Element {
           </Fragment>
         );
       })}
-      {!unlinked && rows.length > 0 && <HotelsFold hotels={hotels.filter((h) => sameEntity(h.sign, sign))} t={t} />}
+      {!unlinked && areaHotels.length > 0 && <HotelsFold hotels={areaHotels} t={t} />}
       {guestLossShown(area) && <GuestLossLine area={area} runs={runs} t={t} />}
       {snowOrderShown(area) && <SnowOrderFold area={area} runs={runs} live={live} t={t} />}
       {unlinked && (

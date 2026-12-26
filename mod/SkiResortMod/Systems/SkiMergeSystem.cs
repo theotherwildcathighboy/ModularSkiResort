@@ -214,6 +214,35 @@ namespace SkiResortMod.Systems
             return outcome;
         }
 
+        /// <summary>Whether <paramref name="building"/> could be used as a lodge now, and in which size: the test of the click. The card of a building
+        /// in use asks it too, whether starting again after Stop would work. Leaves out the price.</summary>
+        internal bool CanUse(Entity building, out MergeRules.Kind kind, out int tier, out string why)
+        {
+            tier = -1;
+            why = string.Empty;
+            MergeRules.Facts facts = ReadFacts(EntityManager, m_PrefabCatalog, building, forTag: false);
+            kind = MergeRules.Classify(facts, out MergeRules.Refusal refusal);
+            if (kind == MergeRules.Kind.None)
+            {
+                why = $" ({refusal})";
+                return false;
+            }
+            // 617: a trigger that skips the card (bridge, dev) meets the card's rule too
+            bool geometry = m_Attractiveness.TryGetSlopesideBounds(out _, out _);
+            Entity area = Entity.Null;
+            bool near = geometry && EntityManager.TryGetComponent(building, out Game.Objects.Transform transform) &&   // perf-sync-ok: one building, a click or its open card twice a second
+                        m_Attractiveness.WouldCountSlopeside(transform.m_Position.xz, out area);
+            if (MergeRules.FirstMergeTooFar(geometry, near))
+            {
+                why = $" (too far: more than {SkiDayRules.SlopesideMaxM:F0} m from every trail and lift station of the area it joins, sign {SkiLog.Ent(area)})";
+                return false;
+            }
+            tier = MergeRules.TierForLot(facts.LotCells);
+            if (tier < 0)
+                why = $" (lot {facts.LotCells} cells)";
+            return tier >= 0;
+        }
+
         private Outcome MergeCore(Entity building, out string detail)
         {
             if (EntityManager.HasComponent<SkiMergedLodge>(building))
@@ -221,30 +250,8 @@ namespace SkiResortMod.Systems
                 detail = " (used as a lodge already)";
                 return Outcome.None;
             }
-            detail = string.Empty;
-            MergeRules.Facts facts = ReadFacts(EntityManager, m_PrefabCatalog, building, forTag: false);
-            MergeRules.Kind kind = MergeRules.Classify(facts, out MergeRules.Refusal refusal);
-            if (kind == MergeRules.Kind.None)
-            {
-                detail = $" ({refusal})";
+            if (!CanUse(building, out MergeRules.Kind kind, out int tier, out detail))
                 return Outcome.Refused;
-            }
-            // 617: a trigger that skips the card (bridge, dev) meets the card's rule too
-            bool geometry = m_Attractiveness.TryGetSlopesideBounds(out _, out _);
-            Entity area = Entity.Null;
-            bool near = geometry && EntityManager.TryGetComponent(building, out Game.Objects.Transform transform) &&
-                        m_Attractiveness.WouldCountSlopeside(transform.m_Position.xz, out area);
-            if (MergeRules.FirstMergeTooFar(geometry, near))
-            {
-                detail = $" (too far: more than {SkiDayRules.SlopesideMaxM:F0} m from every trail and lift station of the area it joins, sign {SkiLog.Ent(area)})";
-                return Outcome.Refused;
-            }
-            int tier = MergeRules.TierForLot(facts.LotCells);
-            if (tier < 0)
-            {
-                detail = $" (lot {facts.LotCells} cells)";
-                return Outcome.Refused;
-            }
             int fee = ChargeFor(building, tier);
             if (fee > 0 && !TryPay(fee))
             {

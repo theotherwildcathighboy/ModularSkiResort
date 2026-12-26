@@ -398,6 +398,9 @@ namespace SkiResortMod.Systems
             /// unmeasured). The rising edge of Demand and requested rebuilds are immediate.</summary>
             public const float MinRebuildIntervalS = 0.5f;
 
+            /// <summary>The same while only a card asks (NamesOnly).</summary>
+            public const float NamesRebuildIntervalS = 1f;
+
             /// <summary>While the catalog or the lift census revision is still moving (a run drawn, a planner build), a signature rebuild
             /// waits until neither moved for this many seconds (opt pass sim-02: measured 10 rebuilds in 5 s at 108-363 ms while drawing).
             /// </summary>
@@ -751,6 +754,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Set by SkiResortHubUISystem every frame.</summary>
         public bool Demand;
+
+        /// <summary>The hub is closed and only a card beside the game's panel asks (it needs names): at most one rebuild a second.</summary>
+        public bool NamesOnly;
 
         public int ResortsRevision { get; private set; }
 
@@ -1110,7 +1116,7 @@ namespace SkiResortMod.Systems
 
                 // A trail edit (park on / off, Close, signs, features, rename, draw, delete, undo: each one discrete TrailSystem.Version step)
                 // rebuilds at once, not at the heartbeat: the hub row shows what the click did (its park Edit appears) within a frame or two.
-                if (why == null && StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime))
+                if (why == null && !NamesOnly && StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime))
                     why = WhyTrailEdit;
                 if (why == null)
                 {
@@ -1152,7 +1158,7 @@ namespace SkiResortMod.Systems
                         m_LastInputMove = now;
                     }
                     bool quiet = now - m_LastInputMove >= Tuning.QuietS || now - m_PendingSince >= Tuning.MaxDeferS;
-                    if (m_PendingWhy != null && quiet && now - m_LastRebuildTime >= Tuning.MinRebuildIntervalS)
+                    if (m_PendingWhy != null && quiet && now - m_LastRebuildTime >= (NamesOnly ? Tuning.NamesRebuildIntervalS : Tuning.MinRebuildIntervalS))
                         why = m_PendingWhy;
                     else if (now >= m_NextHeartbeat)
                     {

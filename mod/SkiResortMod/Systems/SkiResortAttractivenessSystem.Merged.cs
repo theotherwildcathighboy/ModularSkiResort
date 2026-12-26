@@ -165,14 +165,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The attraction of a ski area now and with one more lodge of <paramref name="tier"/> away from the summits: the ladder over its
-        /// active lodges, as every "if fixed" number of the hub. False: no result yet.</summary>
+        /// active lodges (0 without one), as every "if fixed" number of the hub. False: no result yet.</summary>
         internal bool TryPreviewLodge(Entity sign, int tier, out int now, out int then)
         {
             now = then = 0;
             if (!m_Cur.TryGetSlot(sign, out AreaSlot slot) || tier < 0 || tier >= SkiCatalog.Lodges.Count)
                 return false;
             var lodges = new List<SkiResortScore.LodgeInput>(slot.Lodges);   // one card, twice a second
-            now = HubRules.AttractionWithLadder(slot.Result, lodges);
+            now = lodges.Count == 0 ? 0 : HubRules.AttractionWithLadder(slot.Result, lodges);   // no active lodge: no attraction, whatever the trails
             lodges.Add(new SkiResortScore.LodgeInput { LodgeIndex = tier });
             then = HubRules.AttractionWithLadder(slot.Result, lodges);
             return true;

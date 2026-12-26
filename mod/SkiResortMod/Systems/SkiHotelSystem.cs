@@ -1,6 +1,6 @@
 // The hotels that belong to a ski area (HotelWalkRules): every building with a hotel company whose door is at most a 900 m walk from a road
-// lodge, whoever built it and whatever its zone. The nearer walk decides between two ski areas. A hotel used as a lodge (SkiMergedLodge) belongs
-// to the area it counts for, whatever its walk, as in every release before. Nothing is saved.
+// lodge (not one the player switched off), whoever built it and whatever its zone. The nearer walk decides between two ski areas. A hotel used
+// as a lodge (SkiMergedLodge) belongs to the area it counts for, whatever its walk, as in every release before. Nothing is saved.
 // One Burst job reads the hotel companies, their rooms and guests, and compares a key of the hotels, the lodges and the net with the key of the last
 // search; only another key walks the net again. The main thread hands over a handful of lodges and copies the finished rows: no wait.
 // The job runs only while somebody looks (Watch: the hub, a card, the tile "Use as lodge", a bridge question), at most every PollFrames frames,
@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_Catalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiRiderSystem m_Riders;
+        private OffSeasonStaffSystem m_OffSeason;
         private EntityQuery m_HotelQuery;
         private ComponentLookup<Building> m_BuildingRO;
         private ComponentLookup<PrefabRef> m_PrefabRO;
@@ -86,8 +87,14 @@ namespace SkiResortMod.Systems
         /// <summary>++ when a row changed.</summary>
         internal int Revision { get; private set; }
 
+        /// <summary>++ when a hotel joined, left or changed its ski area. Guests and rooms do not move it (the outlines follow this one).</summary>
+        internal int BelongRevision { get; private set; }
+
         /// <summary>The first rows since the load are in.</summary>
         internal bool Known { get; private set; }
+
+        /// <summary>The first rows are still to come. False when the search is off after an error: nobody waits for it.</summary>
+        internal bool Pending => m_Game && !m_Disabled && !Known;
 
         /// <summary>Every hotel of the city, by entity.</summary>
         internal IReadOnlyList<SkiHotel> Hotels => m_Hotels;
@@ -129,6 +136,7 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
+            m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_HotelQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<LodgingProvider>(), ComponentType.ReadOnly<PropertyRenter>(), ComponentType.ReadOnly<Renter>() },
@@ -184,6 +192,7 @@ namespace SkiResortMod.Systems
             m_Key[0] = m_Key[1] = 0;
             m_LoggedSearches = 0;
             Revision++;
+            BelongRevision++;
         }
 
         protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
@@ -247,7 +256,8 @@ namespace SkiResortMod.Systems
                 Entity lodge = m_Tops[i];
                 if (m_TopSigns[i] == Entity.Null || !m_PrefabRO.TryGetComponent(lodge, out PrefabRef prefab) || !defs.TryGetValue(prefab.m_Prefab, out LodgeDef def) ||
                     m_DestroyedRO.HasComponent(lodge) || !m_BuildingRO.TryGetComponent(lodge, out Building b) ||
-                    !LodgeSupplyRule.IsRoadLodge(def.RoadRule, b.m_RoadEdge != Entity.Null))
+                    !LodgeSupplyRule.IsRoadLodge(def.RoadRule, b.m_RoadEdge != Entity.Null) ||
+                    (BuildingUtils.CheckOption(b, BuildingOption.Inactive) && !m_OffSeason.IsClosedByResort(lodge)))   // switched off by the player; one the season closed opens again
                     continue;
                 m_Lodges.Add(lodge);
                 m_SignOf[lodge] = m_TopSigns[i];
@@ -311,6 +321,8 @@ namespace SkiResortMod.Systems
             Known = true;
             if (!same)
             {
+                if (!SameBelong(m_Next, m_Hotels))
+                    BelongRevision++;
                 (m_Hotels, m_Next) = (m_Next, m_Hotels);
                 Revision++;
             }
@@ -322,6 +334,25 @@ namespace SkiResortMod.Systems
                     belong += m_Hotels[i].Sign != Entity.Null ? 1 : 0;
                 SkiLog.OnChange("Hotels", $"Hotels: {belong} of {m_Hotels.Count} hotel(s) belong to a ski area ({m_Lodges.Length} road lodge(s), " +
                                           $"{m_Nodes.Count().ToString(CultureInfo.InvariantCulture)} net node(s) within the walk)");
+            }
+        }
+
+        /// <summary>The same hotels in the same ski areas. Both lists are in s_Order.</summary>
+        private static bool SameBelong(List<SkiHotel> a, List<SkiHotel> b)
+        {
+            int i = 0, j = 0;
+            while (true)
+            {
+                while (i < a.Count && a[i].Sign == Entity.Null)
+                    i++;
+                while (j < b.Count && b[j].Sign == Entity.Null)
+                    j++;
+                if (i == a.Count || j == b.Count)
+                    return i == a.Count && j == b.Count;
+                if (a[i].Building != b[j].Building || a[i].Sign != b[j].Sign)
+                    return false;
+                i++;
+                j++;
             }
         }
 

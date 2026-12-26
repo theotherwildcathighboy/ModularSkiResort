@@ -621,9 +621,9 @@
     // The building card, one scenario per kind with its longest lines.
     "Ash Flat, building card, cannot pay": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts,
       problems, history, build: buildItems({ built: ["school"] }), buildingCard: cardOf(2, [[0, 7, 4, 1080], [0, 8], [0, 9, 61, 74], [2, 12, 1250000], [2, 13, 11500], [2, 15]], { action: 1, payable: false }) }),
-    "Ash Flat, building card, used as a lodge": Object.assign({}, base, { buildingCard: cardOf(3, [[0, 7, 3, 480], [0, 8], [1, 10, 0], [1, 11], [2, 13, 8000], [2, 16, 1250000, 4],
+    "Ash Flat, building card, used as a lodge": Object.assign({}, base, { buildingCard: cardOf(3, [[0, 7, 3, 480], [1, 10, 0], [1, 11], [2, 13, 8000], [2, 16, 1250000, 4],
       [0, 0, 412], [1, 2, 310, 560], [1, 3, 204, 801]], { action: 2 }) }),
-    "Ash Flat, building card, used, too far": Object.assign({}, base, { buildingCard: cardOf(3, [[0, 7, 1, 200], [0, 8], [1, 10, 2], [2, 14], [2, 16, 0, 1], [0, 1, 900], [1, 2, 0, 90]], { action: 2 }) }),
+    "Ash Flat, building card, used, too far": Object.assign({}, base, { buildingCard: cardOf(3, [[0, 7, 1, 200], [1, 10, 2], [2, 14], [2, 34], [0, 1, 900], [1, 2, 0, 90]], { action: 2 }) }),
     "Ash Flat, building card, hotel": Object.assign({}, base, { buildingCard: cardOf(1, [[0, 0, 412], [1, 2, 96, 96], [1, 3, 88, 230], [2, 4], [3, 5, 900]]) }),
     "Ash Flat, building card, hotel, outlines on": Object.assign({}, base, { displayUnits: 3, buildingCard: cardOf(1, [[0, 0, 870], [1, 2, 76, 373], [1, 3, 0, 209], [1, 17, 0, 800], [2, 4], [3, 6]]) }),
     "Ash Flat, building card, too far": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts,

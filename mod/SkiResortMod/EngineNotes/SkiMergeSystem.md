@@ -124,8 +124,11 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
     A system could take Transform read-write on building chunks with no real move. That shows as a "moved" build every 30 frames
     while the overlay is armed and nothing moves (unverified: none seen).
 
-  A frame only draws the cached corners. The system writes one `Merge [cost] overlay (reason)` line per build (ms, scanned, near, green,
-  gray). The line is a WARN over 20 ms.
+  - after a hotel joined, left or changed its ski area (`SkiHotelSystem.BelongRevision`, at most every 120 frames). Rooms and guests do not count:
+    they change every few seconds, and the list walks every building of the city
+
+  A frame only draws the cached corners. The system writes one `Merge [cost] overlay (reason)` line (ms, scanned, near, green, gray) when it arms
+  and when a count changed. The line is a WARN over 20 ms, once per arming.
 - Disarms (`MergeRules.NextArmed`) happen on these events:
   - the chip again
   - Escape, read from the keyboard (the default tool's cancel action is the right mouse button, DefaultToolSystem.cs:741). A gamepad's B
@@ -156,10 +159,14 @@ Where the numbers of an own building come from. Each read is a value that anothe
 - Patrol: `SkiHazardSystem.PatrolUse`, the area that `PatrolCoverageRules.Assign` gave this building, of 24 ha or 12 ha. Trails missed are the
   trails of the ski area with a start zone and no cover. Nothing is shown with the hazards off.
 - Grooming shed and pump house: `SkiOperationsSystem.TryArea`, one sum for all sheds or pump houses of the ski area.
+- Upkeep: the catalog's number at the city's service budget, as the game counts it. The game's panel adds the wages, so the line says "without
+  wages". City modifiers and district policies are left out.
 - Depot: `SkiDaySystem.CityBusLodges`, the city's road lodges with a passenger line. No line at all
   shows only after two looks at the stops (`SkiDepotRules.NoLinePasses`), as the hub's row does.
 
-`MergeCore` refuses a building out of reach too, so a trigger that skips the card (bridge, dev) cannot bill a merge that never counts. The rule is
+`MergeCore` refuses a building out of reach too, so a trigger that skips the card (bridge, dev) cannot bill a merge that never counts.
+`SkiMergeSystem.CanUse` is the one test. The card of a used building asks it too. Stop names the price of starting again (`Restart`) only when
+the click would work. Else it says that the building cannot be used again (`NoRestart`). The rule is
 `MergeRules.FirstMergeTooFar` over `WouldCountSlopeside` (the test of the overlay, the card and the count). It applies only when some area has
 geometry. Log: `Merge [refused] ... Refused (too far: more than N m from every trail and lift station)`. BuildingBatch MO20-MO22.
 `TryPreviewLodge` gives the attraction before and after for the offer.
@@ -176,5 +183,7 @@ The limit is `SkiDayRules.WalkMaxM` (900 m). Nothing is saved and nothing is pai
 - The search runs again only when the key hash moves: the order version of the net edges, the lodges' doors or the hotels' doors. Otherwise the job only
   counts rooms and guests.
 - A merged hotel belongs to the area of its tag, whatever its walk.
+- A lodge that the player switched off has no hotels. One that the season closed (`OffSeasonStaffSystem.IsClosedByResort`) keeps them.
+- The card waits for the first rows of a load (`Pending`), so a hotel near the trails does not show the offer first.
 - Rented = the parties that rent a room (the hotel company's `Renter` rows), rooms = rented + `LodgingProvider.m_FreeRooms`. Two hotel companies
   in one building are one hotel. Skiing = guests whose `CurrentBuilding` is a road lodge, or who are in the mod's custody.

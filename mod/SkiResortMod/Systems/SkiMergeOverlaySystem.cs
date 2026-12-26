@@ -10,10 +10,10 @@
 // The system builds the candidate list when:
 // - the mode arms,
 // - the slopeside geometry moved,
-// - the building count changed (polled every CountPollFrames), or the hotels did (at most every HotelRebuildFrames),
+// - the building count changed (polled every CountPollFrames), or a hotel joined or left a ski area (at most every HotelRebuildFrames),
 // - an unmerge happened (MergeRules.OverlayRebuild),
 // - a building moved (a Transform changed-version check on the building query, set and reset per call, chunk versions only, at most every MergeRules.MoveRebuildFrames).
-// Drawing reads the cached corners only. One `Merge [cost] overlay` line per build. Armed while paused right after a load, the first build would scan
+// Drawing reads the cached corners only. One `Merge [cost] overlay` line when it arms or a count changed. Armed while paused right after a load, the first build would scan
 // "0 building(s)" until the sim ran, so a build with no published slopeside geometry asks SkiResortAttractivenessSystem for it
 // (AskSlopesideForOverlay); its watcher recomputes while paused at ModificationEnd, and the new revision rebuilds the list ("areas changed").
 // It disarms on the hub button, Escape, a right click in the world, a merge, a load, and when the city has no Welcome Sign
@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
         private const int HotelRebuildFrames = 120;
         private const float LineWidthM = 2f;
         private const float SlowBuildWarnMs = 20f;
+        private const string WhyArmed = "armed";
 
         // sRGB / 255 (OverlayRenderSystem converts with Color.linear).
         private static readonly UnityEngine.Color s_Allowed = new UnityEngine.Color(110f / 255f, 220f / 255f, 120f / 255f, 0.95f);
@@ -66,7 +67,7 @@ namespace SkiResortMod.Systems
         private readonly List<string> m_GrayNames = new List<string>(MergeRules.GrayNamesLogged);
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiHotelSystem m_Hotels;
-        private int m_BuiltHotels;
+        private int m_BuiltHotels;            // SkiHotelSystem.BelongRevision of the last build
         private OverlayRenderSystem m_Overlay;
         private EntityQuery m_BuildingQuery;
         private readonly List<Candidate> m_Candidates = new List<Candidate>(64);
@@ -81,6 +82,7 @@ namespace SkiResortMod.Systems
         private bool m_MovePending;           // 609: a Transform write was seen since the last build
         private int m_FramesSinceBuild;
         private string m_RebuildWhy;
+        private bool m_SlowWarned;            // one warning per arming
         private bool m_RightDown;             // a right press over the world while armed, not released yet
         private UnityEngine.Vector2 m_RightDownAt;
 
@@ -178,7 +180,7 @@ namespace SkiResortMod.Systems
                     m_MovePending = true;
                 m_Hotels.Watch();
                 m_FramesSinceBuild++;
-                if (was && !m_RebuildPending && m_Hotels.Revision != m_BuiltHotels && m_FramesSinceBuild >= HotelRebuildFrames)
+                if (was && !m_RebuildPending && m_Hotels.BelongRevision != m_BuiltHotels && m_FramesSinceBuild >= HotelRebuildFrames)
                 {
                     m_RebuildPending = true;
                     m_RebuildWhy = "hotels changed";
@@ -189,7 +191,7 @@ namespace SkiResortMod.Systems
                     m_RebuildWhy = "moved";
                 }
                 if (MergeRules.OverlayRebuild(m_Armed, !was, m_Attractiveness.SlopesideRevision, m_BuiltGeometry, m_Count, m_BuiltCount, m_RebuildPending))
-                    Build(!was ? "armed" : m_RebuildPending ? m_RebuildWhy ?? "requested" : m_Attractiveness.SlopesideRevision != m_BuiltGeometry ? "areas changed" : "buildings changed");
+                    Build(!was ? WhyArmed : m_RebuildPending ? m_RebuildWhy ?? "requested" : m_Attractiveness.SlopesideRevision != m_BuiltGeometry ? "areas changed" : "buildings changed");
                 Draw();
             }
             catch (Exception e)
@@ -318,15 +320,20 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            bool counts = allowed != AllowedCount || hotels != HotelCount || tooSmall != TooSmallCount;
             AllowedCount = allowed;
             HotelCount = hotels;
             TooSmallCount = tooSmall;
             double ms = sw.Elapsed.TotalMilliseconds;
+            bool armed = reason == WhyArmed, slow = ms > SlowBuildWarnMs && (armed || !m_SlowWarned);
+            m_SlowWarned = slow || (m_SlowWarned && !armed);
+            if (!armed && !counts && !slow)
+                return;   // the same outlines again: no line
             var ci = CultureInfo.InvariantCulture;
             string line = $"Merge [cost] overlay ({reason}): {ms.ToString("F2", ci)} ms; {scanned} building(s) scanned, {near} near a ski area, " +
                           $"{allowed} green (can be a lodge), {hotels} blue (hotels of a ski area), {tooSmall} gray (lot too small)" + MergeRules.GrayNamesText(m_GrayNames, tooSmall) +
                           (geometry ? "" : $"; no slopeside geometry published yet (revision {m_Attractiveness.SlopesideRevision}, no ski area recompute since the load, or no lift station or run): asked for it, the list follows when it comes");
-            if (ms > SlowBuildWarnMs)
+            if (slow)
                 Mod.Log.Warn(line + $" - over {SlowBuildWarnMs.ToString("F0", ci)} ms");
             else
                 Mod.Log.Info(line);
@@ -335,7 +342,7 @@ namespace SkiResortMod.Systems
         /// <summary>The hotels that belong to a ski area, wherever they stand. One that can be used as a lodge near a ski area is green instead.</summary>
         private int AddHotels()
         {
-            m_BuiltHotels = m_Hotels.Revision;
+            m_BuiltHotels = m_Hotels.BelongRevision;
             int n = 0;
             for (int i = 0; i < m_Hotels.Hotels.Count; i++)
             {

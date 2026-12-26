@@ -27,7 +27,8 @@ The system runs at UIUpdate, registered between `SkiRunCatalogSystem` and `SkiRe
 only while Demand is set (the hub sets it every frame) or while a rebuild is requested. It does nothing while the hub is closed. It
 runs in these cases:
 - The change signature moves (catalog, census, ChairPinSystem loop, attractiveness, injection texel / snow, guest counter, lift charge
-  and SkiDaySystem revisions), at most once per `MinRebuildIntervalS`.
+  and SkiDaySystem revisions), at most once per `MinRebuildIntervalS`. With the hub closed and only a card
+  asking (`NamesOnly`) it is once a second.
 - At once on the rising edge of Demand.
 - On a 2 s wall-clock heartbeat. The heartbeat covers renames, jobs, the provider walk, the top temperature, the counted month
   fraction, a moved service budget and the settings.
