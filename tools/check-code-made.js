@@ -171,7 +171,7 @@ function selfTest() {
     for (const f of ['SkiSkierCarrier.cs', 'LiftLineIconAsset.cs', 'SkiChirpRules.cs', 'SkiChirpCatalog.cs', 'AvalancheCloudAsset.cs', 'LiftSoundAsset.cs', 'LiftSoundRules.cs']) put(f, real(f));
     const base = derive(sys);
     t('derives the real source', base.length >= 24 && base.some((e) => e.name === 'SkiSkierCarrierA') && base.some((e) => e.name === 'SkiLiftLineNeeded'));
-    t('22 chirp-family names (20 kinds + 2 accounts)', base.filter((e) => e.maker === 'SkiChirpCatalog.cs').length === 22);
+    t('23 chirp-family names (21 kinds + 2 accounts)', base.filter((e) => e.maker === 'SkiChirpCatalog.cs').length === 23);
     t('chirp types follow AccountOf', base.find((e) => e.name === 'SkiChirpLocalUp').type === 'ChirpPrefab' && base.find((e) => e.name === 'SkiChirpSeasonOpen').type === 'ServiceChirpPrefab');
     const saved = base.filter((e) => e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));
     const unsaved = base.filter((e) => !e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));
