@@ -589,6 +589,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 150 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
+  `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
+  the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

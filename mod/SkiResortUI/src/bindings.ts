@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 143;
+export const HUB_CONTRACT = 150;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2319,8 +2319,10 @@ export interface ToolFacts {
   heightM: number;
   /** The lift's line towers. -1 for a trail. */
   towers: number;
-  /** What Create charges for the trail. -1 for a lift line. */
+  /** What Create charges for the trail. For a lift about what it costs, with the stations its open ends take. */
   cost: number;
+  /** Skiers per hour of the drawn lift, -1 = none. */
+  perHour: number;
   /** A C# TrailRules refusal key, "NO_SIGN" or a LiftLineInput plan key (ToolCard.tsx). "" = nothing is wrong. */
   why: string;
   /** A trail's rating (BAND) and steepest part (%), -1 = none. about: an estimate until the mouse rests or the stroke ends. */
@@ -2589,7 +2591,7 @@ export const FALLBACK = {
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoStyle: 0, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   seasonReport: [] as readonly SeasonReportArea[],
-  toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [] } as ToolFacts,
+  toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, perHour: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [] } as ToolFacts,
   /** Still without C#. */
   hubMotion: false,
   hiddenHints: [] as readonly HiddenHintsArea[],

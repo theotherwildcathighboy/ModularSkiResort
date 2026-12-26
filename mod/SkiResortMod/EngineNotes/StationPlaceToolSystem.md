@@ -105,6 +105,9 @@ Entry points: `BuildAll(why)`, `BuildOne(key, why)`, `Stop(why)`, `ClearSheet(wh
 step runs in a later tick of `ResortLiftBuildSystem` (UIUpdate, every frame, whatever tool is active). No step runs inside the update of
 another tool.
 
+A job is a `LiftOrder` (type, two spots, price) and an `ILiftCaller`. The queue tells the caller the stations, the state and an over-limit
+tower. The planner's caller is a row of the sheet (`SheetCaller`). A new plan replaces the rows, and the old caller then writes nothing.
+
 Per lift, lowest bottom spot first:
 
 1. Money. The city must pay the lift estimate less the stations that the row already has. If not: Refused MONEY, and nothing is placed.

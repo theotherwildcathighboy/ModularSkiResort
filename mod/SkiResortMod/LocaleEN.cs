@@ -2286,7 +2286,10 @@ namespace SkiResortMod
                 // The tiles' visible labels.
                 { "SkiResort.Hub.BUILD_LABEL[Base]", "Base" },
                 { "SkiResort.Hub.BUILD_LABEL[Top]", "Top" },
-                { "SkiResort.Hub.BUILD_LABEL[Line]", "Lift line" },
+                { "SkiResort.Hub.BUILD_LABEL[Line]", "Lift" },
+                { "SkiResort.Hub.BUILD_LABEL[LiftParts]", "Parts" },
+                { "SkiResort.Hub.LIFT_PARTS[Fact]", "One base or top station alone." },
+                { "SkiResort.Hub.TOOL_CARD[About]", "about {COST}" },
                 { "SkiResort.Hub.BUILD_LABEL[Fence]", "Fence" },
                 { "SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only." },
                 { "SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge" },
@@ -3133,6 +3136,8 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TYPE[any]", "Lift" },
                 // The plan line: the whole line at a glance. The colored parts are the overlay's (red, purple).
                 { "SkiResort.LiftTool.PLAN_CLEAR", "Towers: {TOWERS}, length {LENGTH}" },
+                { "SkiResort.LiftTool.FACTS", "Rise {RISE}, {SKIERS} skiers per hour" },
+                { "SkiResort.LiftTool.FACTS_PRICE", "Rise {RISE}, {SKIERS} skiers per hour, about {COST}" },
                 { "SkiResort.LiftTool.PLAN_LOW", "Towers: {TOWERS}, length {LENGTH}. The red part hangs too close to the ground: add a tower or move one." },
                 { "SkiResort.LiftTool.PLAN_HIGH", "Towers: {TOWERS}, length {LENGTH}. The purple part runs too high above the ground: add a tower under it." },
                 { "SkiResort.LiftTool.PLAN_STEEP", "Towers: {TOWERS}, length {LENGTH}. The red part is too steep for this lift: move the tower beside it, or pick flatter ends." },

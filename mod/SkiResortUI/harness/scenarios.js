@@ -497,7 +497,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const NO_FACTS = { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [] };
+  const NO_FACTS = { lengthM: -1, heightM: -1, towers: -1, cost: -1, perHour: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [] };
   /** The side view C# sends (TrailSideRules): `pcts` = the grade of each 60 m, drawn in parts of 12 m. */
   const sideOf = (pcts) => {
     const grades = pcts.flatMap((p) => [p - 1, p, p + 1, p, p - 1]), bandOf = (g) => (g < 6 ? 0 : g < 25 ? 1 : g < 40 ? 2 : g < 60 ? 3 : 4);
@@ -505,7 +505,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 143, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 150, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1630,7 +1630,7 @@
       S["Card, trail drawn"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}) });
       S["Card, trail refused"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1, pendingBlock: "REFUSE_HIGHWAY" }), toolFacts: drawn({ why: "REFUSE_HIGHWAY" }) });
       S["Card, lift line too steep"] = tool({ build: onTile("lift"), liftLine: { available: true, active: true, state: "Edit", type: "fixedGrip" },
-        toolFacts: Object.assign({}, NO_FACTS, { lengthM: 540, heightM: 168, towers: 7, why: "PLAN_STEEP" }) });
+        toolFacts: Object.assign({}, NO_FACTS, { lengthM: 540, heightM: 168, towers: 7, cost: 214000, perHour: 1800, why: "PLAN_STEEP" }) });
       S["Card, trail green and long"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({ cost: 41200 }, [8, 12, 16, 10, 4, 3, 9, 14]) });
       S["Card, trail for experts"] = tool({ build: onTile("runGroomed"), drawRun: dr({}), toolFacts: drawn({ about: true, cost: 9300 }, [30, 64, 71, 44, 26]) });
       S["Card, trail in European grading"] = tool({ gradeScheme: 1, build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}, [8, 12, 16, 28, 46, 30, 22, 9]) });

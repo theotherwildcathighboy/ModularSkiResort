@@ -1,0 +1,97 @@
+// Tests for one lift as an order (LiftOrder, LiftActRules, LiftLivePace). Where-tags `lift-act/...`, LA-1..LA-6. Pinned:
+// - the price: line and stations, less a station that stands, never below 0, the same sum the planner writes
+// - the station of an open end: the opposite of the other end's station, else the lower end is the base, in either click order
+// - the stations of a drawn line stand with their stubs on its two ends, for every lift type and direction
+// - a failed build in one act leaves nothing it placed, and never takes a station that stood before
+// - the pace of the line under the cursor: a still mouse plans nothing, a slow plan never takes more than its share
+
+using System;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace LiftBatch
+{
+    public static class LiftActTests
+    {
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                string w = "lift-act/" + type.Id;
+                var order = new LiftOrder("T", type, new float2(0f, 0f), new float2(300f, 400f), LiftActRules.Cost(type, 500f, true, true));
+                check(order.Known, w, "LA-1 the type has both station rows");
+                long line = LiftActRules.Cost(type, 500f, false, false);
+                check(line == (long)Math.Round(type.LinePerKm * 0.5), w, "LA-1 half a kilometer costs half the price per km: " + line);
+                check(order.StillToPay(true, true) == line, w, "LA-1 two stations that stand leave the line's price");
+                check(order.StillToPay(false, true) == line + type.StationCostBase, w, "LA-1 a top that stands leaves the base and the line");
+                check(order.StillToPay(false, false) == order.Cost, w, "LA-1 nothing stands: the whole price");
+                check(new LiftOrder("T", type, 0f, 1f, 5).StillToPay(true, true) == 0, w, "LA-1 never below 0");
+
+                // LA-3: the stubs stand on the drawn ends
+                for (int k = 0; k < 16; k++)
+                {
+                    float ang = k * math.PI / 8f + 0.13f;
+                    float2 a = new float2(-812.5f, 431.25f), b = a + new float2(math.cos(ang), math.sin(ang)) * (90f + 60f * k);
+                    StationAlign.LiftPose p = LiftActRules.PoseFromTips(a, b, order.BaseDef, order.TopDef);
+                    bool on = p.Valid && math.distance(p.BaseTip.xz, a) < 0.01f && math.distance(p.TopTip.xz, b) < 0.01f;
+                    check(on, w, $"LA-3 direction {k}: the stubs stand on the line's ends (off {math.distance(p.BaseTip.xz, a):F3} / {math.distance(p.TopTip.xz, b):F3} m)");
+                    check(math.abs(p.TipDistanceM - math.distance(a, b)) < 0.01f, w, $"LA-3 direction {k}: the line keeps its length");
+                    check(!StationAlign.LineLeavesBackward(StationAlign.Axis(p.BaseRotation), a, b) &&
+                          !StationAlign.LineLeavesBackward(StationAlign.Axis(p.TopRotation), b, a), w, $"LA-3 direction {k}: both stations face the line");
+                }
+                check(!LiftActRules.PoseFromTips(1f, 1f, order.BaseDef, order.TopDef).Valid, w, "LA-3 one point is no line");
+            }
+            check(LiftActRules.Cost(null, 100f, true, true) == -1 && LiftActRules.Cost(SkiCatalog.Lifts[0], float.NaN, true, true) == -1, "lift-act",
+                  "LA-1 no type or no length: no price");
+            check(!new LiftOrder("T", null, 0f, 1f, 5).Known, "lift-act", "LA-1 no type: not known");
+
+            // LA-2
+            const string r = "lift-act/role";
+            check(LiftActRules.RoleOfGroundEnd(StationRole.Base, 5f, 900f, true) == StationRole.Top, r, "LA-2 a base at the other end: a top, also below it");
+            check(LiftActRules.RoleOfGroundEnd(StationRole.Top, 900f, 5f, false) == StationRole.Base, r, "LA-2 a top at the other end: a base, also above it");
+            foreach (float2 y in new[] { new float2(10f, 90f), new float2(90f, 10f), new float2(50f, 50f) })
+                check(LiftActRules.RoleOfGroundEnd(null, y.x, y.y, true) != LiftActRules.RoleOfGroundEnd(null, y.y, y.x, false), r,
+                      $"LA-2 heights {y.x} / {y.y}: one base and one top");
+            check(LiftActRules.RoleOfGroundEnd(null, 10f, 90f, false) == StationRole.Base, r, "LA-2 the lower end is the base, clicked second");
+
+            // LA-4: every case of what stood before and what failed
+            for (int m = 0; m < 16; m++)
+            {
+                bool all = (m & 1) != 0, built = (m & 2) != 0, b = (m & 4) != 0, t = (m & 8) != 0;
+                LiftActRules.Leftovers(all, built, b, t, out bool rb, out bool rt);
+                check((!rb || b) && (!rt || t), "lift-act/leftovers", $"LA-4 case {m}: only what the build placed goes");
+                check(!built || (!rb && !rt), "lift-act/leftovers", $"LA-4 case {m}: a built lift keeps its stations");
+                check(!all || built || (rb == b && rt == t), "lift-act/leftovers", $"LA-4 case {m}: all or nothing leaves no station behind");
+                check(all || (!rb && !rt), "lift-act/leftovers", $"LA-4 case {m}: the planner's lift keeps its base");
+            }
+
+            // LA-5: the pace, case by case
+            const string pw = "lift-act/pace";
+            float inf = float.PositiveInfinity;
+            check(LiftLivePace.PlanNow(inf, 10f, 0f, 0f), pw, "LA-5 a new end plans at once");
+            check(!LiftLivePace.PlanNow(0f, 10f, 0f, 10f), pw, "LA-5 a still mouse plans nothing");
+            check(!LiftLivePace.PlanNow(3f, 10f, 0f, 0f), pw, "LA-5 a short move waits for the rest");
+            check(LiftLivePace.PlanNow(3f, 10f, 0f, 1f), pw, "LA-5 the rest after a short move plans once more");
+            check(!LiftLivePace.PlanNow(50f, 0.1f, 0f, 0f), pw, "LA-5 at most five plans a second");
+            check(!LiftLivePace.PlanNow(50f, 0.5f, 0.1f, 0f) && LiftLivePace.PlanNow(50f, 0.81f, 0.1f, 0f), pw, "LA-5 a slow plan waits eight times as long");
+            check(!LiftLivePace.PlanNow(float.NaN, 10f, 0f, 10f), pw, "LA-5 a bad number plans nothing");
+            check(LiftLivePace.PreviewNow(0f, 1f) && !LiftLivePace.PreviewNow(0f, 0.1f) && !LiftLivePace.PreviewNow(5f, 1f), pw, "LA-5 the game's preview stands only at rest");
+
+            // LA-6: a mouse that travels 10 s at 60 frames a second, then rests: the plan ends on the cursor, the share holds
+            foreach (float cost in new[] { 0.002f, 0.03f, 0.2f })
+            {
+                float t = 0f, planAt = -10f, plannedX = inf, x = 0f, movedAt = 0f, busy = 0f;
+                int plans = 0;
+                for (int f = 0; f < 60 * 15; f++)
+                {
+                    t += 1f / 60f;
+                    if (t < 10f) { x += 1.5f; movedAt = t; }
+                    float moved = float.IsPositiveInfinity(plannedX) ? inf : math.abs(x - plannedX);
+                    if (LiftLivePace.PlanNow(moved, t - planAt, plans == 0 ? 0f : cost, t - movedAt)) { plannedX = x; planAt = t; plans++; busy += cost; }
+                }
+                check(plannedX == x, pw, $"LA-6 a plan of {cost * 1000f:F0} ms: the last plan is the cursor's spot");
+                check(plans > 5 && busy <= 15f / LiftLivePace.PlanShare + cost, pw, $"LA-6 a plan of {cost * 1000f:F0} ms: {plans} plans took {busy:F2} s of 15 s");
+            }
+        }
+    }
+}

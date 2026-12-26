@@ -1,10 +1,9 @@
 // The lift build queue of the Resort Planner: builds one lift or all kept lifts of the plan sheet,
 // lowest bottom spot first. Per lift:
 // 1. Money: the city must pay the lift's estimate less the stations it already has, else Refused MONEY and nothing is placed.
-// 2. Pose: StationAlign.PoseLift from the two spots and the type's station rows, else Refused POSE.
-// 3. Stations: the missing ones go to the station placer (StationPlaceToolSystem.Enqueue), the base first. The top is asked only after the
-//    base stands (ResortPlanSheet.NextStationStep). A refused base places nothing and charges nothing: Refused BASE[error type]. A refused
-//    top keeps the base: Refused TOP[error type] with the base in the row. The next lift starts. The queue's stations take the height rule
+// 2. Pose: LiftOrder.Pose, else Refused POSE.
+// 3. Stations: the missing ones go to the station placer (StationPlaceToolSystem.Enqueue), the base first
+//    (ResortPlanSheet.NextStationStep). A refused base places nothing and charges nothing: Refused BASE[error type]. A refused top keeps the base: Refused TOP[error type] with the base in the row. The next lift starts. The queue's stations take the height rule
 //    StationHeight (default Fit, StationAlign.StationY: a pad station takes the lowest of three heights and never floats, a slope
 //    station takes its origin).
 // 4. Settle: the lot cut runs after the station is permanent and the CPU heights lag it, so the queue samples the terrain under both stub
@@ -28,6 +27,7 @@
 // writes nothing into the new rows (PlanSerial guard).
 // Ticks from ResortLiftBuildSystem.OnUpdate (UIUpdate: every frame, whatever tool is active). The entry points only queue keys: the first
 // step runs in the next tick, never inside another tool's update.
+// A job is a LiftOrder (type and two spots) and its caller, which gets the results. The planner's caller is a sheet row (SheetCaller).
 // Logs (silence impossible): ResortLifts [queue] per start, stop, lift step, refusal and end, ResortLifts [watch] per watched ticket end.
 // Engine notes: EngineNotes/StationPlaceToolSystem.md (Build queue)
 
@@ -60,20 +60,64 @@ namespace SkiResortMod.Systems
 
         private enum JobStep : byte { Placing, Settling, Line }
 
+        /// <summary>Who asked for a lift: it gets the stations, the state and the over-limit tower of its job, and nothing once it is gone
+        /// (Live false).</summary>
+        private interface ILiftCaller
+        {
+            bool Live { get; }
+            void Stations(Entity baseStation, Entity topStation);
+            void State(SheetLiftState state, string reasonKey);
+            void OverLimit(ScriptTicket t);
+        }
+
+        /// <summary>A row of the plan sheet. A new plan replaces the rows, and the lift in flight then writes nothing.</summary>
+        private sealed class SheetCaller : ILiftCaller
+        {
+            private readonly ResortPlanSheet m_Sheet;
+            private readonly uint m_Key;
+            private readonly int m_Serial;
+
+            public SheetCaller(ResortPlanSheet sheet, uint key)
+            {
+                m_Sheet = sheet;
+                m_Key = key;
+                m_Serial = sheet.PlanSerial;
+            }
+
+            public bool Live => m_Serial == m_Sheet.PlanSerial && m_Sheet.Find(m_Key) != null;
+
+            public void Stations(Entity baseStation, Entity topStation)
+            {
+                if (Live)
+                    m_Sheet.SetStations(m_Key, Ref(baseStation), Ref(topStation));
+            }
+
+            public void State(SheetLiftState state, string reasonKey)
+            {
+                if (Live)
+                    m_Sheet.SetState(m_Key, state, reasonKey);
+            }
+
+            public void OverLimit(ScriptTicket t)
+            {
+                if (Live)
+                    m_Sheet.SetOverLimit(m_Key, t.OverLimitTowers, t.OverLimitTower, t.OverLimitAlongM, t.OverLimitBendDeg, t.OverLimitCapDeg);
+            }
+        }
+
         private sealed class LiftJob
         {
-            public uint Key;
-            public string Name;
-            public int PlanSerial;
-            public LiftTypeDef Type;
+            public uint Key;   // the sheet row's, for the run's bookkeeping
+            public LiftOrder Order;
+            public ILiftCaller Caller;
+            public string Name => Order.Name;
             public JobStep Step;
             public int StepFrame;
             public string BaseTag, TopTag;
             public int BaseSerial, TopSerial;   // 0 = the station was there before the job (or, for the top, not asked yet)
             public bool BaseHad, TopHad, TopAsked;
             public Entity Base, Top;
-            public StationDef TopDef;   // the top's request, made once the base stands
-            public float3 TopPosition;
+            public float3 TopPosition;   // the top's request, made once the base stands
             public quaternion TopRotation;
             public float LastBaseY = float.NaN, LastTopY = float.NaN;
             public int NextSample;
@@ -84,7 +128,7 @@ namespace SkiResortMod.Systems
         {
             public uint Key;
             public string Name;
-            public int PlanSerial;
+            public ILiftCaller Caller;
             public ScriptTicket Ticket;
         }
 
@@ -389,52 +433,59 @@ namespace SkiResortMod.Systems
                 m_QueueRev++;
                 return;
             }
-            LiftTypeDef type = SkiCatalog.LiftByIndex(r.TypeIndex);
-            StationDef baseDef = SkiCatalog.StationOf(r.TypeIndex, StationRole.Base);
-            StationDef topDef = SkiCatalog.StationOf(r.TypeIndex, StationRole.Top);
-            if (type == null || baseDef == null || topDef == null)
+            var order = new LiftOrder(r.Name, SkiCatalog.LiftByIndex(r.TypeIndex), r.Bottom.xz, r.Top.xz, r.Cost);
+            if (order.Known)
             {
-                Refuse(r, "PREFAB", $"lift type index {r.TypeIndex} has no catalog row");
+                DropWatch(key);
+                m_ToolHoldsWaiting = false;   // the next tools drop a waiting line of an earlier row from the lift tool
+            }
+            BeginJob(order, new SheetCaller(m_Sheet, key), key, Alive(r.BaseStation), Alive(r.TopStation));
+        }
+
+        /// <summary>Starts one lift for <paramref name="caller"/>. <paramref name="baseSt"/> / <paramref name="topSt"/>: stations that stand
+        /// already (Null = to place).</summary>
+        private void BeginJob(LiftOrder order, ILiftCaller caller, uint key, Entity baseSt, Entity topSt)
+        {
+            if (!order.Known)
+            {
+                Refuse(order, caller, "PREFAB", "the lift type has no catalog row");
                 return;
             }
-            DropWatch(key);
-            m_ToolHoldsWaiting = false;   // the next tools drop a waiting line of an earlier row from the lift tool
-            Entity baseSt = Alive(r.BaseStation), topSt = Alive(r.TopStation);
-            long need = Math.Max(0L, r.Cost - (baseSt != Entity.Null ? type.StationCostBase : 0) - (topSt != Entity.Null ? type.StationCostTop : 0));
+            long need = order.StillToPay(baseSt != Entity.Null, topSt != Entity.Null);
             long money = CityMoney();
             if (money < need)
             {
-                Refuse(r, "MONEY", $"the lift costs about {need}, the city has {money}; nothing placed");
+                Refuse(order, caller, "MONEY", $"the lift costs about {need}, the city has {money}; nothing placed");
                 return;
             }
-            StationAlign.LiftPose pose = StationAlign.PoseLift(r.Bottom.xz, r.Top.xz, baseDef, topDef);
+            StationAlign.LiftPose pose = order.Pose();
             if (!pose.Valid)
             {
-                Refuse(r, "POSE", string.Format(CultureInfo.InvariantCulture, "no station pose: spots {0:F1} m apart", pose.SpotDistanceM));
+                Refuse(order, caller, "POSE", string.Format(CultureInfo.InvariantCulture, "no station pose: spots {0:F1} m apart", pose.SpotDistanceM));
                 return;
             }
             var job = new LiftJob
             {
-                Key = key, Name = r.Name, PlanSerial = m_Sheet.PlanSerial, Type = type, Step = JobStep.Placing, StepFrame = m_Frame,
-                BaseTag = r.Name + " base", TopTag = r.Name + " top", Base = baseSt, Top = topSt,
+                Key = key, Order = order, Caller = caller, Step = JobStep.Placing, StepFrame = m_Frame,
+                BaseTag = order.Name + " base", TopTag = order.Name + " top", Base = baseSt, Top = topSt,
                 BaseHad = baseSt != Entity.Null, TopHad = topSt != Entity.Null,
-                TopDef = topDef, TopPosition = pose.TopPosition, TopRotation = pose.TopRotation,
+                TopPosition = pose.TopPosition, TopRotation = pose.TopRotation,
             };
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "ResortLifts [queue]: {0} START — {1}, cost about {2} (city {3}); spots {4:F1} m apart, stub tips {5:F1} m; stations already " +
-                "there: base {6}, top {7}; station height rule {8}", r.Name, type.Id, need, money, pose.SpotDistanceM, pose.TipDistanceM,
+                "there: base {6}, top {7}; station height rule {8}", order.Name, order.Type.Id, need, money, pose.SpotDistanceM, pose.TipDistanceM,
                 SkiLog.Ent(baseSt), SkiLog.Ent(topSt), StationHeight));
             // The base first. The top is asked only after the base stands (StepPlacing, ResortPlanSheet.NextStationStep): a refused base
             // places nothing and charges nothing.
-            if (baseSt == Entity.Null && !QueueStation(job, baseDef, pose.BasePosition, pose.BaseRotation, job.BaseTag, out job.BaseSerial))
+            if (baseSt == Entity.Null && !QueueStation(job, order.BaseDef, pose.BasePosition, pose.BaseRotation, job.BaseTag, out job.BaseSerial))
             {
-                Refuse(r, "PREFAB", $"the base station {baseDef.Prefab} could not be queued (see the line above)");
+                Refuse(order, caller, "PREFAB", $"the base station {order.BaseDef.Prefab} could not be queued (see the line above)");
                 return;
             }
             m_Job = job;
             m_QueueRev++;
             if (job.BaseSerial == 0)
-                StepPlacing(job, r);   // the base stands already: ask the top now, or settle when both stand
+                StepPlacing(job);   // the base stands already: ask the top now, or settle when both stand
         }
 
         private bool QueueStation(LiftJob job, StationDef def, float3 position, quaternion rotation, string tag, out int serial)
@@ -471,32 +522,30 @@ namespace SkiResortMod.Systems
 
         private void StepJob(LiftJob job)
         {
-            ResortPlanSheet.Row r = job.PlanSerial == m_Sheet.PlanSerial ? m_Sheet.Find(job.Key) : null;
             switch (job.Step)
             {
                 case JobStep.Placing:
-                    StepPlacing(job, r);
+                    StepPlacing(job);
                     break;
                 case JobStep.Settling:
-                    StepSettling(job, r);
+                    StepSettling(job);
                     break;
                 case JobStep.Line:
-                    StepLine(job, r);
+                    StepLine(job);
                     break;
             }
         }
 
         /// <summary>The stations of one lift, base first (ResortPlanSheet.NextStationStep): the top is asked only once the base stands. So a
         /// refused base places nothing and charges nothing. A refused top leaves the base in the row (plan 3.3).</summary>
-        private void StepPlacing(LiftJob job, ResortPlanSheet.Row r)
+        private void StepPlacing(LiftJob job)
         {
             ResortPlanSheet.StationOutcome bs = OutcomeOf(job.BaseSerial, out StationPlaceToolSystem.PlaceOutcome bo);
             ResortPlanSheet.StationOutcome ts = OutcomeOf(job.TopSerial, out StationPlaceToolSystem.PlaceOutcome to);
             if (!job.BaseHad && job.Base == Entity.Null && bs == ResortPlanSheet.StationOutcome.Placed)
             {
                 job.Base = bo.Placed;
-                if (r != null)
-                    m_Sheet.SetStations(job.Key, Ref(job.Base), Ref(job.Top));
+                job.Caller.Stations(job.Base, job.Top);
             }
             if (job.TopAsked && job.Top == Entity.Null && ts == ResortPlanSheet.StationOutcome.Placed)
                 job.Top = to.Placed;
@@ -506,22 +555,21 @@ namespace SkiResortMod.Systems
                     return;
                 case ResortPlanSheet.StationStep.AskTop:
                     job.TopAsked = true;
-                    if (!QueueStation(job, job.TopDef, job.TopPosition, job.TopRotation, job.TopTag, out job.TopSerial))
+                    if (!QueueStation(job, job.Order.TopDef, job.TopPosition, job.TopRotation, job.TopTag, out job.TopSerial))
                     {
-                        EndJob(job, r, SheetLiftState.Refused, "PREFAB",
-                               $"the top station {job.TopDef.Prefab} could not be queued (see the line above); the base {SkiLog.Ent(job.Base)} stays");
+                        EndJob(job, SheetLiftState.Refused, "PREFAB",
+                               $"the top station {job.Order.TopDef.Prefab} could not be queued (see the line above); the base {SkiLog.Ent(job.Base)} stays");
                         return;
                     }
                     Mod.Log.Info($"ResortLifts [queue]: {job.Name} the base {SkiLog.Ent(job.Base)} stands — top station requested (#{job.TopSerial})");
                     return;
                 case ResortPlanSheet.StationStep.Settle:
-                    if (r != null)
-                        m_Sheet.SetStations(job.Key, Ref(job.Base), Ref(job.Top));
-                    BeginSettle(job, r);
+                    job.Caller.Stations(job.Base, job.Top);
+                    BeginSettle(job);
                     return;
                 case ResortPlanSheet.StationStep.PlayerStop:
                     // A placer cancel the queue did not ask for (the player took another tool) stops the queue.
-                    EndJob(job, r, r != null && (job.Base != Entity.Null || job.Top != Entity.Null) ? SheetLiftState.Refused : SheetLiftState.Proposed,
+                    EndJob(job, job.Caller.Live && (job.Base != Entity.Null || job.Top != Entity.Null) ? SheetLiftState.Refused : SheetLiftState.Proposed,
                            "STOPPED", "the station placer was closed before both stations stood");
                     StopAfterJob("the station placer was closed");
                     return;
@@ -529,7 +577,7 @@ namespace SkiResortMod.Systems
                     bool baseRefused = job.Base == Entity.Null;
                     StationPlaceToolSystem.PlaceOutcome o = baseRefused ? bo : to;
                     string error = o?.FirstError ?? (o == null ? "LOST" : "GAME");
-                    EndJob(job, r, SheetLiftState.Refused, (baseRefused ? "BASE[" : "TOP[") + error + "]",
+                    EndJob(job, SheetLiftState.Refused, (baseRefused ? "BASE[" : "TOP[") + error + "]",
                            $"the game refused the {(baseRefused ? "base" : "top")} station: {o?.Summary ?? "no outcome"}" +
                            (baseRefused ? (job.Top != Entity.Null ? $"; the top {SkiLog.Ent(job.Top)} stays" : "; nothing placed, nothing charged")
                                         : $"; the base {SkiLog.Ent(job.Base)} stays"));
@@ -537,19 +585,18 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void BeginSettle(LiftJob job, ResortPlanSheet.Row r)
+        private void BeginSettle(LiftJob job)
         {
             job.Step = JobStep.Settling;
             job.StepFrame = m_Frame;
             job.NextSample = m_Frame + SettleEveryFrames;
             job.LastBaseY = job.LastTopY = float.NaN;
-            if (r != null)
-                m_Sheet.SetState(job.Key, SheetLiftState.StationsPlaced, null);
+            job.Caller.State(SheetLiftState.StationsPlaced, null);
             Mod.Log.Info($"ResortLifts [queue]: {job.Name} STATIONS PLACED — base {SkiLog.Ent(job.Base)}, top {SkiLog.Ent(job.Top)}; waiting for the ground " +
                          $"under the stubs to settle (every {SettleEveryFrames} frames, {SettleToleranceM} m, at most {SettleMaxFrames} frames)");
         }
 
-        private void StepSettling(LiftJob job, ResortPlanSheet.Row r)
+        private void StepSettling(LiftJob job)
         {
             if (m_Frame < job.NextSample)
                 return;
@@ -557,7 +604,7 @@ namespace SkiResortMod.Systems
             if (!TipGround(job.Base, out float by) || !TipGround(job.Top, out float ty))
             {
                 bool baseGone = Alive(job.Base) == Entity.Null;
-                EndJob(job, r, SheetLiftState.Refused, baseGone ? "BASE[GONE]" : "TOP[GONE]",
+                EndJob(job, SheetLiftState.Refused, baseGone ? "BASE[GONE]" : "TOP[GONE]",
                        $"the {(baseGone ? "base" : "top")} station is gone (bulldozed?) or the terrain is not ready");
                 return;
             }
@@ -585,11 +632,11 @@ namespace SkiResortMod.Systems
         {
             job.Step = JobStep.Line;
             job.StepFrame = m_Frame;
-            job.Ticket = m_LiftTool.TryActivateFor("plan " + job.Name, job.Type, job.Base, job.Top, autoBuild: true);
+            job.Ticket = m_LiftTool.TryActivateFor("plan " + job.Name, job.Order.Type, job.Base, job.Top, autoBuild: true);
             Mod.Log.Info($"ResortLifts [queue]: {job.Name} LINE — scripted line #{job.Ticket.Serial} {job.Ticket.Outcome}");
         }
 
-        private void StepLine(LiftJob job, ResortPlanSheet.Row r)
+        private void StepLine(LiftJob job)
         {
             ScriptTicket t = job.Ticket;
             switch (t.Outcome)
@@ -602,14 +649,13 @@ namespace SkiResortMod.Systems
                         m_QueueFitting--;   // the hand-over built it after all
                     // A line with exactly one tower over its sheave-train limit and no other defect builds (LiftTowerPlan.QueueRule
                     // BuildFlagged). The row stays Built and carries the flag. The BUILT line says FLAGGED.
-                    if (r != null && job.PlanSerial == m_Sheet.PlanSerial)
-                        m_Sheet.SetOverLimit(job.Key, t.OverLimitTowers, t.OverLimitTower, t.OverLimitAlongM, t.OverLimitBendDeg, t.OverLimitCapDeg);
-                    EndJob(job, r, SheetLiftState.Built, null, string.Format(CultureInfo.InvariantCulture,
+                    job.Caller.OverLimit(t);
+                    EndJob(job, SheetLiftState.Built, null, string.Format(CultureInfo.InvariantCulture,
                         "BUILT — {0:F0} m, {1} tower(s), line {2}{3}", t.LengthM, t.Towers, t.Line != null ? "registered" : "not registered",
                         OverLimitText(t)));
                     return;
                 case ScriptOutcome.Refused:
-                    EndJob(job, r, SheetLiftState.Refused, "LINE[PICK]", "the lift tool could not pick the ends: " + t.Reason);
+                    EndJob(job, SheetLiftState.Refused, "LINE[PICK]", "the lift tool could not pick the ends: " + t.Reason);
                     return;
                 case ScriptOutcome.Waiting:
                 {
@@ -619,8 +665,7 @@ namespace SkiResortMod.Systems
                     string key = ResortPlanSheet.WaitingKey(t.Reason);
                     // Task 2d-l: a waiting row keeps its plan's over-limit tower (the tool noted it on the ticket), so the row can name the
                     // tower, its bend and its limit, as a flagged built row does
-                    if (r != null && job.PlanSerial == m_Sheet.PlanSerial)
-                        m_Sheet.SetOverLimit(job.Key, t.OverLimitTowers, t.OverLimitTower, t.OverLimitAlongM, t.OverLimitBendDeg, t.OverLimitCapDeg);
+                    job.Caller.OverLimit(t);
                     if (!handOver)
                     {
                         m_QueueFitting++;
@@ -642,14 +687,14 @@ namespace SkiResortMod.Systems
                             Mod.Log.Info($"ResortLifts [queue]: HAND-OVER — {job.Name} stays in the lift tool for a hand fit ({m_RunWaiting.Count} row(s) wait in this run)");
                         }
                     }
-                    EndJob(job, r, SheetLiftState.NeedsFitting, key, more
+                    EndJob(job, SheetLiftState.NeedsFitting, key, more
                         ? "the line waits for a hand fit on its row; the queue goes on: " + t.Reason
                         : holds ? "the lift tool waits in Edit for the player: " + t.Reason
                         : "the line waits for a hand fit on its row; the hand-over follows: " + t.Reason);
                     return;
                 }
                 case ScriptOutcome.Abandoned:
-                    EndJob(job, r, SheetLiftState.StationsPlaced, "STOPPED", "the lift tool was closed before the line was built: " + t.Reason);
+                    EndJob(job, SheetLiftState.StationsPlaced, "STOPPED", "the lift tool was closed before the line was built: " + t.Reason);
                     StopAfterJob("the lift tool was closed");
                     return;
                 default:
@@ -658,7 +703,7 @@ namespace SkiResortMod.Systems
                         Mod.Log.Warn($"ResortLifts [queue]: {job.Name} the lift tool did not pick the line in {LinePickMaxFrames} frames " +
                                      $"(active tool: {ActiveToolId()})");
                         AddWatch(job, t);
-                        EndJob(job, r, SheetLiftState.StationsPlaced, "STOPPED", "the scripted line was not picked");
+                        EndJob(job, SheetLiftState.StationsPlaced, "STOPPED", "the scripted line was not picked");
                         StopAfterJob("the lift tool did not open");
                     }
                     return;
@@ -667,19 +712,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>The lift's last step: the row's state (when the row still belongs to the job's plan), one log line, the next lift in the
         /// next tick.</summary>
-        private void EndJob(LiftJob job, ResortPlanSheet.Row r, SheetLiftState state, string reasonKey, string text)
+        private void EndJob(LiftJob job, SheetLiftState state, string reasonKey, string text)
         {
             m_Job = null;
             m_QueueDone++;
             m_QueueRev++;
             if (state == SheetLiftState.Refused)
                 m_QueueRefused++;
-            bool written = r != null && job.PlanSerial == m_Sheet.PlanSerial;
-            if (written)
-            {
-                m_Sheet.SetStations(job.Key, Ref(job.Base), Ref(job.Top));
-                m_Sheet.SetState(job.Key, state, reasonKey);
-            }
+            bool written = job.Caller.Live;
+            job.Caller.Stations(job.Base, job.Top);
+            job.Caller.State(state, reasonKey);
             string line = $"ResortLifts [queue]: {job.Name} {state}{(reasonKey != null ? " (" + reasonKey + ")" : string.Empty)} — {text}" +
                           (written ? string.Empty : " (the sheet was replaced: the row is not written)") + $"; queue {KeysText()}";
             if (state == SheetLiftState.Built || state == SheetLiftState.StationsPlaced)
@@ -693,13 +735,13 @@ namespace SkiResortMod.Systems
             "; FLAGGED — {0} tower(s) over the sheave-train limit: tower {1} at {2:F0} m bends {3:F1} deg, its limit is {4:F0} deg " +
             "(OverLimitTowers={0})", t.OverLimitTowers, t.OverLimitTower, t.OverLimitAlongM, t.OverLimitBendDeg, t.OverLimitCapDeg);
 
-        private void Refuse(ResortPlanSheet.Row r, string reasonKey, string text)
+        private void Refuse(LiftOrder order, ILiftCaller caller, string reasonKey, string text)
         {
             m_QueueRefused++;
             m_QueueDone++;
             m_QueueRev++;
-            m_Sheet.SetState(r.Key, SheetLiftState.Refused, reasonKey);
-            Mod.Log.Warn($"ResortLifts [queue]: {r.Name} Refused ({reasonKey}) — {text}; queue {KeysText()}");
+            caller.State(SheetLiftState.Refused, reasonKey);
+            Mod.Log.Warn($"ResortLifts [queue]: {order.Name} Refused ({reasonKey}) — {text}; queue {KeysText()}");
         }
 
         private void StopAfterJob(string why)
@@ -715,7 +757,7 @@ namespace SkiResortMod.Systems
         private void AddWatch(LiftJob job, ScriptTicket t)
         {
             DropWatch(job.Key);
-            m_Watches.Add(new Watch { Key = job.Key, Name = job.Name, PlanSerial = job.PlanSerial, Ticket = t });
+            m_Watches.Add(new Watch { Key = job.Key, Name = job.Name, Caller = job.Caller, Ticket = t });
         }
 
         private void DropWatch(uint key)
@@ -734,22 +776,18 @@ namespace SkiResortMod.Systems
                 if (!t.Final)
                     continue;
                 m_Watches.RemoveAt(i);
-                bool same = w.PlanSerial == m_Sheet.PlanSerial && m_Sheet.Find(w.Key) != null;
+                bool same = w.Caller.Live;
                 if (t.Outcome == ScriptOutcome.Built)
                 {
-                    if (same)
-                    {
-                        m_Sheet.SetState(w.Key, SheetLiftState.Built, null);
-                        m_Sheet.SetOverLimit(w.Key, t.OverLimitTowers, t.OverLimitTower, t.OverLimitAlongM, t.OverLimitBendDeg, t.OverLimitCapDeg);
-                    }
+                    w.Caller.State(SheetLiftState.Built, null);
+                    w.Caller.OverLimit(t);
                     Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                         "ResortLifts [watch]: {0} BUILT by the player — {1:F0} m, {2} tower(s){3}{4}", w.Name, t.LengthM, t.Towers, OverLimitText(t),
                         same ? string.Empty : " (the sheet was replaced: the row is not written)"));
                 }
                 else
                 {
-                    if (same)
-                        m_Sheet.SetState(w.Key, SheetLiftState.StationsPlaced, "LINE[" + t.Outcome.ToString().ToUpperInvariant() + "]");
+                    w.Caller.State(SheetLiftState.StationsPlaced, "LINE[" + t.Outcome.ToString().ToUpperInvariant() + "]");
                     Mod.Log.Info($"ResortLifts [watch]: {w.Name} the line was not built ({t.Outcome}: {t.Reason}); the stations stay");
                 }
             }

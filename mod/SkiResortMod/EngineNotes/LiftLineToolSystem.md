@@ -86,6 +86,17 @@ The "generate, edit, build" pattern. `LiftLineEdit` holds the model. The input r
 - Right click is the tool's Cancel action ONLY. Secondary Apply stays off, because both are the right mouse button by default, and with both live,
   one click removed a tower AND dropped the line.
 
+## Line to the cursor (`LiftLineToolSystem.Live.cs`)
+After the first end is picked, the second end follows the mouse with the real plan (`UpdateLive`, state PickTop). It is the plan that a
+click at that spot opens (`OpenLine`), so nothing changes at the click.
+- `LiftLivePace` (pure, LiftBatch LA-5 and LA-6) decides when the tool plans again: after 4 m of travel, and once more where the mouse
+  rests. A plan never takes more than one part in eight of the time, so a long line plans less often.
+- While the mouse moves, the tool's own overlay shows the plan. After 0.35 s of rest the ghost preview replaces it. The game then shows
+  its own price at the cursor, and the tooltip leaves its estimate out.
+- `TryFacts` gives rise, riders per hour and price to the tooltip and to the hub's card. The price is an estimate
+  (`LiftActRules.Cost`): line, plus the stations that the open ends still need. It leaves out the tower heights, which the game's price has.
+- A mouse over the hub keeps the last plan. A plan to the cursor writes no log line (`PlanLog`).
+
 ## Preview
 The tool draws into `OverlayRenderSystem.Buffer` at `ToolUpdate`. The buffer is cleared every frame (OverlayRenderSystem.cs:738-790).
 - `LiftPlanDraw` colors the planned rope by the lowest carrier's floor margin: green >= 2 m, amber 0-2, red below the floor, violet above
