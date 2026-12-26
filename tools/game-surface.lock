@@ -738,6 +738,7 @@ type Game.Routes.WaitingPassengers struct f391506c5a burst:r:SkiDaySystem m_Coun
 type Game.SafeCommandBufferSystem class 06f3efeef7
 type Game.SceneFlow.AsyncHelpers class b5aa18ef13
 type Game.SceneFlow.GameManager class 1eecd4ac82
+type Game.Serialization.BeginPrefabSerializationSystem class 2b48d1f44e
 type Game.Serialization.ClearSystem class a188a4d32a
 type Game.Serialization.FilterLoadedSystem class 4e1d36fd13
 type Game.Serialization.GroupCreatureSystem class 460edefea3
@@ -746,6 +747,7 @@ type Game.Serialization.LoadGameSystem class cd00dc073f
 type Game.Serialization.PreSerialize class 2a38a3968b
 type Game.Serialization.PrimaryPrefabReferencesSystem class ef29316faf
 type Game.Serialization.RequiredComponentSystem class b646e8d719
+type Game.Serialization.ResidentSystem class 7b62225933
 type Game.Serialization.ResolvePrefabsSystem class 1e24f65729
 type Game.Serialization.SerializerSystem class 3ea2fbaeee
 type Game.Serialization.StudentSystem class 91aeaf4c6f
@@ -1043,6 +1045,9 @@ anchor RefusalTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UIToolti
 anchor ResortParkRulesSystem after Game.Simulation.ParkAISystem GameSimulation interval{return 262144 / kUpdatesPerDay;}
 anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
+anchor SafeSaveLoadSystem after Game.Serialization.ResidentSystem Deserialize
+anchor SafeSaveSystem before Game.Serialization.BeginPrefabSerializationSystem Serialize
+anchor SafeSaveUndoSystem after Game.Serialization.SerializerSystem Serialize
 anchor SkiAreaRingOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiAvalancheCloudWindSystem after Game.Effects.VFXSystem Rendering
 anchor SkiAvalancheMapSystem before Game.Rendering.OverlayRenderSystem Rendering

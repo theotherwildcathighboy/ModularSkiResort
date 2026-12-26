@@ -98,6 +98,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`RunPropDensityRules.md`](RunPropDensityRules.md) -> RunPropDensityRules: what a run may carry, the settle rule, and mast aiming
 - [`RunPropPlacerRules.md`](RunPropPlacerRules.md) -> RunPropPlacerRules: where a run's guns, hydrants and masts stand, walked by distance along its border
 - [`RunsView.tsx.md`](RunsView.tsx.md) -> RunsView.tsx: the context area, the Snow visuals note and the memoized joins
+- [`SafeSaveSystem.md`](SafeSaveSystem.md) -> SafeSaveSystem, SafeSaveBook: guests on the hill are saved as getting off, how the running city gets every value back, and the load
 - [`SaveLayouts.md`](SaveLayouts.md) -> SaveLayouts: how to bump a persisted layout without breaking saves
 - [`SeasonDressRules.md`](SeasonDressRules.md) -> SeasonDressRules: how roof snow drives the winter dress, why patio furniture stays out all year, and the row retrofit match rules
 - [`Settings.LocaleEN.md`](Settings.LocaleEN.md) -> Settings/LocaleEN: which locale keys the options UI and key bindings read
