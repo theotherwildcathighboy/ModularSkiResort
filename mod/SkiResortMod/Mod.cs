@@ -395,6 +395,8 @@ namespace SkiResortMod
             // The hub's news (SkiNews, saved on the city). Not anchored: the events come by calls, its pass looks at closed months and at the trails
             // closed for avalanche danger.
             updateSystem.UpdateAt<SkiNewsSystem>(SystemUpdatePhase.GameSimulation);
+            // The records of each ski area (SkiRecord, saved). Not anchored: it reads the day ledger's counters and the closed months.
+            updateSystem.UpdateAt<SkiRecordSystem>(SystemUpdatePhase.GameSimulation);
             // The opening guide of a city without a skier so far. Its pass only saves the end of the guide; the first ride comes from the rider system.
             updateSystem.UpdateAt<OpeningGuideSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that

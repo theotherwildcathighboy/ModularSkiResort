@@ -133,6 +133,16 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The player closes a record's entry. The other kinds stay: a season's result would come back by itself.</summary>
+        public static bool Close(List<SkiNews> rows, Entity area, int key)
+        {
+            int at = Find(rows, SkiNewsKind.Record, area, key);
+            if (at < 0)
+                return false;
+            rows.RemoveAt(at);
+            return true;
+        }
+
         /// <summary>The player closed the hub after a look at the News page.</summary>
         public static bool MarkRead(List<SkiNews> rows)
         {

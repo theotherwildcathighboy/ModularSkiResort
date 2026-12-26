@@ -55,7 +55,7 @@ function load(srcDir, ts) {
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
     map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
-    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), star: compile(path.join(srcDir, "hub", "starRules.ts")), goal: compile(path.join(srcDir, "hub", "goalRules.ts")), news: compile(path.join(srcDir, "hub", "newsRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
+    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), star: compile(path.join(srcDir, "hub", "starRules.ts")), goal: compile(path.join(srcDir, "hub", "goalRules.ts")), news: compile(path.join(srcDir, "hub", "newsRules.ts")), record: compile(path.join(srcDir, "hub", "recordRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
     mt: compile(path.join(srcDir, "hub", "mountainRules.ts")), mm: compile(path.join(srcDir, "hub", "mountainMotion.ts")) };
 }
 
@@ -64,7 +64,7 @@ const CLOCK = { at: 1000, tick: null, ended: 0, now: () => CLOCK.at, setInterval
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, star: ST, goal: GO, news: NW, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, star: ST, goal: GO, news: NW, record: RC, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -1545,6 +1545,7 @@ function run(srcDir) {
     // page 2690 -> 2780, overview 19790 -> 20200: skiing that an error stopped, for everybody or on the trails, for some hours or until the next load, and a
     // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
+    // news 580 -> 595: a broken record's line and its x. records 400: the names of thirteen records (six show), the folds, the date words.
     // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
     // lifts 2960 -> 3060: the switch that opens the two lifts of a mid station in summer, what it does and what both cost a month (three texts).
     // build 4065 -> 4215, tools 14960 -> 15065 (15090 with "not today" and the plainer names of the avalanche morning): a trail is built when the button comes up (the check and its tip) and a click picks one (its bar, and
@@ -1572,10 +1573,11 @@ function run(srcDir) {
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
-    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    const HUB_TEXT_BUDGET = { page: 6590, news: 595, records: 400, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
+      records: ["Records"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
       card: ["BuildingCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -4018,9 +4020,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; records: 167)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 166, true]);
+      [true, 167, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -5072,6 +5074,35 @@ function run(srcDir) {
     eq("T-news.4 no news text repeats a chirp", [texts.length > 12, texts.filter((x) => words(x).some((p) => chirps.includes(p)))], [true, []]);
   }
 
+  // The records: which rows in what order, the season card's stamp and the news line from the same book
+  {
+    const K = BIND.RECORD, A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NONE = { index: 0, version: 0 }, at = (y, m) => y * 12 + m, now = at(2033, 1);
+    HR.setSeasonFirstMonth0(6);
+    const r = (kind, value, o) => Object.assign({ sign: A, kind, month: at(2032, 0), value, extra: 0, before: 0, name: "" }, o), kinds = (l) => l.map((x) => x.row.kind);
+    const all = Object.values(K).map((k) => r(k, 5, { extra: k === K.NoInjury ? now : 0 }));
+    const full = RC.recordBook(all, A, now), part = RC.recordBook(all.filter((x) => x.kind !== K.Avalanche && x.kind !== K.Rides), A, now);
+    eq("T-record.1 six rows first, every kind once, a kind without a value gives its place to the next",
+      [kinds(full.top), kinds(full.more).length, new Set(kinds(full.top.concat(full.more))).size, kinds(part.top), full.outside],
+      [[K.BusiestDay, K.SeasonGuests, K.Rides, K.Depth, K.Avalanche, K.NoInjury], 7, 13, [K.BusiestDay, K.SeasonGuests, K.Depth, K.NoInjury, K.SeasonNet, K.Line], []]);
+    const run = (o) => RC.recordBook([r(K.NoInjury, 9, o)], A, now).top.map((l) => [l.value, l.now]);
+    eq("T-record.2 months without injuries: the run of now when it is the longest, else the one that is over; none in its first month",
+      [run({ extra: now - 14 }), run({ extra: now - 9 }), run({ extra: now - 3 }), run({ extra: now, value: 0 })], [[[14, true]], [[9, true]], [[9, false]], []]);
+    const two = [r(K.BusiestDay, 5), r(K.BusiestDay, 9, { sign: B }), r(K.Avalanche, 3, { extra: 400 }), r(K.Avalanche, 3, { sign: B, extra: 500 }), r(K.Avalanche, 5, { sign: NONE }), r(77, 5)];
+    const city = RC.recordBook(two, null, now), own = RC.recordBook(two, A, now);
+    eq("T-record.3 the whole city has the best of its areas; an avalanche outside them stands apart in both; a later build's kind nowhere",
+      [city.top.map((l) => [l.row.kind, l.value, l.row.sign.index]), own.top.map((l) => [l.row.kind, l.value]), city.outside.length, own.outside.length], [[[K.BusiestDay, 9, 8], [K.Avalanche, 3, 8]], [[K.BusiestDay, 5], [K.Avalanche, 3]], 1, 1]);
+    const best = [r(K.SeasonGuests, 600, { before: 500 })];
+    eq("T-record.4 the season card's stamp: only the best season of the book, by what it stood above; none in the first season",
+      [RC.seasonAhead(best, A, 2031, 600), RC.seasonAhead(best, A, 2030, 500), RC.seasonAhead(best, A, 2032, 640), RC.seasonAhead(best, B, 2031, 600), RC.seasonAhead([r(K.SeasonGuests, 600)], A, 2031, 600)], [100, 0, 40, 0, 0]);
+    const mod = (p) => fs.readFileSync(path.resolve(__dirname, "..", "..", "SkiResortMod", p), "utf8"), cs = mod("Systems/SkiRecord.cs");
+    const saved = [...cs.slice(cs.indexOf("enum SkiRecordKind"), cs.indexOf("public struct SkiRecord")).matchAll(/^\s+(\w+) = (\d+),/gm)].map((m) => [m[1], Number(m[2])]);
+    const tsx = read(path.join("hub", "Records.tsx")), news = RC.recordOfNews({ kind: BIND.NEWS.Record, sign: A, month: 5, key: 2032 * 32 + K.Line, count: 80, total: 0 });
+    eq("T-record.5 the kinds are C#'s saved numbers, each with a name; a news line names its record by its key",
+      [saved.filter(([k]) => k !== "None"), saved.filter(([k]) => k !== "None" && !tsx.includes("[RECORD." + k + "]: HUB_LOC.")), /\* 32 \+ \(int\)kind/.test(mod("Systems/SkiRecordRules.cs")), [news.kind, news.value]], [Object.entries(K), [], true, [K.Line, 80]]);
+    const page = read(path.join("hub", "NewsView.tsx"));
+    eq("T-record.6 only a record's line has an x", [page.includes("n.kind !== NEWS.Record ? <div className={styles.lookClose} />"), (page.match(/closeRecordNews/g) || []).length], [true, 1]);
+  }
+
   // The avalanche morning: which rows the Overview shows, and when the launcher has its mark
   {
     const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, X = { index: 9, version: 1 }, M = BIND.AVALANCHE_MORNING;
@@ -5118,15 +5149,16 @@ function run(srcDir) {
       ticketIncome: put({ 5: 10000, 6: 20000, 7: 15000, 8: 5000, 17: 12000, 18: 26000, 19: 16000, 20: 6000 }), lodgeIncome: zero, passIncome: zero, lessonIncome: zero, liftCost: put({ 5: 6000, 6: 6000, 7: 6000, 8: 6000, 17: 5000, 18: 5000, 19: 5000, 20: 5000 }),
       runCost: zero, buildingsCost: zero, wagesCost: zero, attraction: zero, snowPct: zero, snowDepthCm: zero };
     const w = (key, rides) => ({ key, dayMin: 1, snowMin: 0, stormMin: 0, offMin: 0, rides }), watch = [w(first + 5, 900), w(first + 11, 50), w(first + 12, 40), w(first + 17, 460), w(first + 18, 700)];
-    const card = ST.seasonCardOf(area, 2027, watch), old = ST.seasonCardOf(area, 2026, []);
+    const best = { sign: A, kind: BIND.RECORD.SeasonGuests, month: first + 20, value: 600, extra: 0, before: 500, name: "" };
+    const card = ST.seasonCardOf(area, 2027, watch, [best]), old = ST.seasonCardOf(area, 2026, [], [best]);
     eq("T-star.3 the card: the season's guests, net, rides and best month, the season before, the record, the months with guests",
       [card.guests, card.net, card.rides, card.best.key, card.before, card.record, card.noLoss, card.months.map((m) => m.guests)], [600, 40000, 1200, first + 18, { guests: 500, net: 26000, rides: 950 }, 100, true, [120, 260, 160, 60]]);
     eq("T-star.4 the first season has nothing to beat: no record; no month watched: no rides; a loss in its last ski month: the note stays; a season without guests has no card",
-      [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, []), ST.seasonCardOf(null, 2027, [])], [0, null, -1, true, null, null]);
+      [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, [], []), ST.seasonCardOf(null, 2027, [], [])], [0, null, -1, true, null, null]);
     // the season before is watched from its second month on: no rides for it. A loss, a missing cost or a gap in a full ski month: no such note
-    const over = (key, i, v) => Object.assign({}, area, { [key]: area[key].map((x, j) => (j === i ? v : x)) }), late = ST.seasonCardOf(area, 2027, watch.slice(1));
+    const over = (key, i, v) => Object.assign({}, area, { [key]: area[key].map((x, j) => (j === i ? v : x)) }), late = ST.seasonCardOf(area, 2027, watch.slice(1), []);
     eq("T-star.4b the rides count only over months watched from the first guest on; the note needs every full ski month, with all its costs; summer and the first ski month do not count",
-      [late.rides, late.before.rides, ST.seasonCardOf(area, 2027, watch.slice(4)).rides, [over("wagesCost", 19, -1), over("buildingsCost", 18, -1), over("flags", 18, BIND.HISTORY_FLAG.Gap), over("liftCost", 18, 90000), over("liftCost", 13, 900), over("liftCost", 17, 90000)].map((a) => ST.seasonCardOf(a, 2027, watch).noLoss)],
+      [late.rides, late.before.rides, ST.seasonCardOf(area, 2027, watch.slice(4), []).rides, [over("wagesCost", 19, -1), over("buildingsCost", 18, -1), over("flags", 18, BIND.HISTORY_FLAG.Gap), over("liftCost", 18, 90000), over("liftCost", 13, 900), over("liftCost", 17, 90000)].map((a) => ST.seasonCardOf(a, 2027, watch, []).noLoss)],
       [1200, -1, -1, [false, false, false, false, true, true]]);
     const rep = (season, card) => ({ sign: A, season, over: card, card, months: 5, net: 0, findings: [], noPower: [], watch: [] });
     const next = Object.assign({}, area, { tourists: area.tourists.slice(0, 15).map((v, i) => (i === 14 ? 30 : v)), firstMonthKey: first });

@@ -38,7 +38,7 @@ namespace SaveBatch
             object[] alias = typeof(SkiNews).GetCustomAttributes(typeof(FormerlySerializedAsAttribute), false);
             check(alias.Length == 1 && ((FormerlySerializedAsAttribute)alias[0]).oldName == "SkiResortMod.Systems.SkiNews, SkiResortMod", "SL-NW2", "the self-alias is missing or not the stripped saved AQN");
             string kinds = string.Join(" ", Enum.GetValues(typeof(SkiNewsKind)).Cast<SkiNewsKind>().Select(k => (int)k + ":" + k));
-            check(kinds == "0:None 1:SeasonResult 2:Star 3:Goals 4:FirstRide 5:Avalanche 6:Danger 7:NoPower 8:BuildingsNeeded 9:TrailsLost", "SL-NW2", "a saved kind moved: " + kinds);
+            check(kinds == "0:None 1:SeasonResult 2:Star 3:Goals 4:FirstRide 5:Avalanche 6:Danger 7:NoPower 8:BuildingsNeeded 9:TrailsLost 10:Record", "SL-NW2", "a saved kind moved: " + kinds);
 
             var rows = new List<SkiNews>();
             bool goal1 = Put(rows, SkiNewsKind.Goals, 100, a, 2032, 1), other = Put(rows, SkiNewsKind.Goals, 100, b, 2032, 1), star = Put(rows, SkiNewsKind.Star, 100, a, 3, 0);

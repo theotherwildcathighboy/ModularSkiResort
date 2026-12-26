@@ -527,7 +527,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 166, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 167, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], records: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "", midStation: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -1824,6 +1824,15 @@
       S["Overview, news, all read"] = day(Object.assign({}, withStars, { news: newsRows.map((n) => Object.assign({}, n, { fresh: false })) }));
       S["Overview, first news"] = day({ news: [entry(4, 0, 0, { fresh: true, sign: NULL, subject: liftAt(0) })] });
       S["Overview, news without a list"] = Object.assign({}, S["Guide, the sign stands"], { news: [entry(2, 14, 1, { sign: S["Guide, the sign stands"].resorts[0].sign }), entry(4, 25, 0, { fresh: true, sign: NULL })] });
+      // The records: a full book beside the avalanches outside the ski areas, a book of a new area, the best of three areas
+      const rec = (kind, back, value, o) => Object.assign({ sign: SIGN, kind, month: newsNow - back, value, extra: 0, before: 0, name: "" }, o);
+      const book = [rec(1, 2, 1240, { before: 1050 }), rec(2, 2, 9870), rec(3, 13, 184, { name: "Silver Fork Express" }), rec(4, 1, 7315), rec(5, 21, 31204, { before: 22010 }), rec(6, 21, 412350), rec(7, 21, 6), rec(8, 1, 212),
+        rec(9, 12, 64), rec(10, 11, 4, { extra: 620, name: "Ash Flat Meadow" }), rec(11, 12, 3), rec(12, 11, 2, { name: "Ash Flat Meadow" }), rec(13, 20, 9, { extra: newsNow - 14 })];
+      const outside = [rec(10, 14, 5, { sign: NULL, extra: 1430, name: "Riverside" }), rec(11, 14, 2, { sign: NULL }), rec(12, 14, 4, { sign: NULL, name: "Riverside" }), rec(77, 14, 4, { sign: NULL })];
+      const brokenNow = [entry(10, 2, thisSeason * 32 + 1, { fresh: true, count: 1240 }), entry(10, 3, thisSeason * 32 + 10, { subject: one.runs[0].entity, count: 4, total: 620 }), entry(10, 4, thisSeason * 32 + 3, { subject: liftAt(0), count: 184 })];
+      S["Overview, records"] = day(Object.assign({}, withStars, { records: book.concat(outside), news: brokenNow.concat(newsRows) }));
+      S["Overview, first records"] = day({ records: [rec(1, 0, 34), rec(2, 0, 120), rec(8, 0, 41)] });
+      S["Overview, records of three areas"] = Object.assign({}, S["Overview, long name with stars"], { records: book.concat(book.filter((r) => r.kind % 2 === 1).map((r) => Object.assign({}, r, { sign: SIGN2, value: r.value + 5 })), outside) });
       S["Overview, news of three areas"] = Object.assign({}, S["Overview, long name with stars"], { news: newsRows.map((n, i) => (n.sign === SIGN && i % 2 ? Object.assign({}, n, { sign: SIGN2 }) : n)) });
       const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
       S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));

@@ -215,7 +215,7 @@ namespace LiftBatch
             book.Ride(1, 150f, sameRide: true);
             book.TryGet(5u, 1, out e);
             Check(e.Rides == 3 && Math.Abs(e.VerticalM - 571f) < 0.01f, "SC-6", "the second half of a ride through a mid station adds its height only");
-            book.Ride(2, 100f);
+            Check(book.Ride(2, 100f) == 0f && Math.Abs(book.Ride(1, 0f, sameRide: true) - 571f) < 0.01f, "SC-6", "a ride answers with the vertical of the day so far");
             Lap(book, 2, 31);
             book.Release(2, 7u);
             Check(!book.TryGet(5u, 2, out _) && book.Count == 1, "SC-6", "a person not in the book stays out (a patroller)");
