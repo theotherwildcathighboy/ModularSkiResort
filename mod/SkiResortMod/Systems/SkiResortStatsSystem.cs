@@ -4049,6 +4049,7 @@ namespace SkiResortMod.Systems
                         Feed = l.HasBase && !(Riders != null && (Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf(l.Entity) : (byte)0,
                         // The LiftLongLine row (the line held long, LongLineOf)
                         LongLine = l.LongLine, Line = l.Line,
+                        Out = l.HasBase && Riders != null && Riders.IsLiftOut(l.Entity),   // the LiftOut row
                     });
                     m_PLiftRows.Add(k);
                 }
@@ -4073,6 +4074,7 @@ namespace SkiResortMod.Systems
                 var input = new HubProblemInput
                 {
                     Unlinked = notLinked,
+                    SkiingOff = !notLinked && Riders != null ? (byte)Riders.OffState : (byte)0,
                     Lodges = row.Lodges, LodgesActive = work.LodgesActive, FreeLodges = row.FreeLodges,
                     EfficiencyPct = hasResult ? work.View.EfficiencyPct : -1,
                     Factors = m_PFactors,
@@ -4132,7 +4134,7 @@ namespace SkiResortMod.Systems
                     // from the runs (lowest entity, SkiDaySystem's view). Else Null.
                     Entity subject = liftRow ? lift.Entity : Entity.Null;
                     if ((code >= 1 && code <= 4) || p.Code == HubProblemCode.SignNoRoad || p.Code == HubProblemCode.SkiDaysNoGuestsNear ||
-                        p.Code == HubProblemCode.SkiDaysOutOfTime)
+                        p.Code == HubProblemCode.SkiDaysOutOfTime || p.Code == HubProblemCode.SkiingOff)
                         subject = sign;
                     else if (p.Code == HubProblemCode.LodgeNoRoad)
                         subject = work.LodgesNoRoad > 0 ? work.LodgeNoRoad : firstSchoolNoRoad; // a school alone

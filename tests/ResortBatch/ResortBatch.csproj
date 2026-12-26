@@ -50,6 +50,8 @@
     <Compile Include="SkiLogTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLog.cs" Link="SkiLog.cs" />
     <Compile Include="ErrorLatchTests.cs" />
+    <Compile Include="SkiFaultTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFaultBook.cs" Link="SkiFaultBook.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ErrorLatch.cs" Link="ErrorLatch.cs" />
     <Compile Include="LogLineTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLogLine.cs" Link="SkiLogLine.cs" />

@@ -4,8 +4,8 @@
 // WorkerSystem and StudentSystem all skip a citizen with that tag). The heal runs at each game load, once more 64 simulation frames later,
 // and every 4096 simulation frames after that. KEEP RULE: a rider on a live carrier of ours (unmarked chair prefab with the cart tag, or
 // marked kinds 1-3) or on a marked anchor / carrier whose m_Host stands is SkiRiderSystem's and stays seated; only riders on placeholders,
-// kind-0 vehicles and anchors whose host is gone are released. A custody system that switches itself off after an exception releases its
-// own riders and calls NoteCustodyOff (a pass runs at once). Release = the vanilla recipe at the composed seat pose, never by hand.
+// kind-0 vehicles and anchors whose host is gone are released, and riders whose own release threw (NoteCustodyOff, NoteStuck: a pass
+// runs at once). Release = the vanilla recipe at the composed seat pose, never by hand.
 // Phase: Modification4B, UpdateBefore AmusementRideDeletedBuildingCleanupSystem (Mod.cs): the slot of vanilla's own ride release, and its
 // barrier (ModificationBarrier4B plays after every 4B system, SystemOrder.cs:83/:91). Game mode only. Burst IJobs over entity lists taken
 // once per pass (4 frames per load; nothing per frame otherwise), structural changes through the barrier's command buffer. The layout guard
@@ -86,8 +86,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public TerrainHeightData Heights;
             public bool HaveHeights;
             public bool RidersOff, SkiersOff;   // a custody system switched itself off; its riders are no longer kept
-            public bool LunchOff;               // a lunch release threw; LunchStuck holds those riders
-            [ReadOnly] public NativeParallelHashSet<Entity> LunchStuck;   // the lunch riders whose release threw
+            public bool AnyStuck;
+            [ReadOnly] public NativeParallelHashSet<Entity> Stuck;   // the riders whose own release threw
             public ComponentTypeSet Grounded;
             public EntityCommandBuffer Commands;
             public NativeArray<int> Stats;
@@ -138,16 +138,13 @@ namespace SkiResortMod.Systems
             /// placeholder is released.</summary>
             private bool Keeps(Entity v, bool marked, Entity c)
             {
+                if (AnyStuck && Stuck.Contains(c))
+                    return false;   // only this rider: the others on its vehicle stay
                 if (!marked)
                     return !RidersOff;
                 SkiCustodyVehicle m = Markers[v];
                 if (m.m_Kind == SkiCustodyRules.KindSkiCarrier ? SkiersOff : RidersOff)
                     return false;   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
-                // only the lunch rider whose own release threw (a double fault). The other lunchers on that seat stay kept: the
-                // lunch drain ends them through the lunch path, at their lift base. The heal releases at the seat, which is the lodge; a
-                // roadless lodge has no walk lanes, so that release may despawn the rider. Accepted for a double fault only.
-                if (m.m_Kind == SkiCustodyRules.KindDeckSeat && LunchOff && LunchStuck.Contains(c))
-                    return false;
                 if (m.m_Kind >= SkiCustodyRules.KindChair && m.m_Kind <= SkiCustodyRules.KindCarriage)
                     return true;
                 return m.m_Kind != 0 && m.m_Host != Entity.Null && Exists.Exists(m.m_Host) && !Deleteds.HasComponent(m.m_Host);
@@ -302,21 +299,29 @@ namespace SkiResortMod.Systems
         private int m_LogPass;           // the pass whose line is owed (0 = none)
         private int m_Skipped;           // periodic passes skipped this load (nothing of ours in the city)
         private readonly int[] m_StatsCopy = new int[SCount];
-        private readonly HashSet<Entity> m_LunchStuck = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_Stuck = new HashSet<Entity>();
 
-        /// <summary>The release of lunch rider <paramref name="rider"/> threw after the lunch break switched itself off (a double
-        /// fault). From now on the keep rule no longer keeps that rider, and a pass runs at the next frame. Only that rider: the other
-        /// lunchers end through the lunch drain. Custody stays on. Cleared at every load.</summary>
-        internal void NoteLunchOff(Entity rider)
+        /// <summary>The release of <paramref name="rider"/> threw after its own code threw (a double fault, SkiFaultBook.Out). The next pass,
+        /// one frame later, does not keep that rider; everybody else stays kept. It is released at its seat: a rider on a lunch seat
+        /// of a roadless lodge may despawn there (no walk lane), which a double fault accepts.</summary>
+        internal void NoteStuck(Entity rider)
         {
-            m_LunchStuck.Add(rider);
+            m_Stuck.Add(rider);
             m_PassNow = true;
+        }
+
+        /// <summary>A custody system that had switched itself off starts again: its riders are kept again.</summary>
+        internal void NoteCustodyOn(bool riders, bool skiers)
+        {
+            m_RidersOff &= !riders;
+            m_SkiersOff &= !skiers;
         }
 
         /// <summary>The backstop: SkiRiderSystem (<paramref name="riders"/>: chairs, cabins, carriages, anchors) or
         /// SkiCarrierSystem (<paramref name="skiers"/>: ski carriers) switched itself off for this load after an exception. It released its
         /// riders through its own release path first; from now on the keep rule no longer keeps that system's riders, and a pass runs at
-        /// the next frame, so a rider whose release threw is not left seated with EngagedInActivity. Cleared at every load.</summary>
+        /// the next frame, so a rider whose release threw is not left seated with EngagedInActivity. Until NoteCustodyOn or the next
+        /// load.</summary>
         internal void NoteCustodyOff(bool riders, bool skiers)
         {
             m_RidersOff |= riders;
@@ -390,7 +395,7 @@ namespace SkiResortMod.Systems
             m_Pass = 0;
             m_TerrainWaits = 0;
             m_RidersOff = m_SkiersOff = m_PassNow = false;
-            m_LunchStuck.Clear();
+            m_Stuck.Clear();
             LastLine = null;
             if (mode != GameMode.Game)
                 return;
@@ -473,14 +478,14 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < SCount; i++)
                 m_Stats[i] = 0;
             var carriers = new NativeParallelHashSet<Entity>(16, Allocator.TempJob);
-            var stuck = new NativeParallelHashSet<Entity>(math.max(1, m_LunchStuck.Count), Allocator.TempJob);
+            var stuck = new NativeParallelHashSet<Entity>(math.max(1, m_Stuck.Count), Allocator.TempJob);
             NativeArray<Entity> riders = m_Riders.ToEntityArray(Allocator.TempJob);
             bool scheduled = false;
             try
             {
                 foreach (Entity p in m_Catalog.CarrierGripTops.Keys)
                     carriers.Add(p);
-                foreach (Entity s in m_LunchStuck)
+                foreach (Entity s in m_Stuck)
                     stuck.Add(s);
                 JobHandle h = new ReleaseJob
                 {
@@ -506,8 +511,8 @@ namespace SkiResortMod.Systems
                     HaveHeights = heights.isCreated,
                     RidersOff = m_RidersOff,
                     SkiersOff = m_SkiersOff,
-                    LunchOff = m_LunchStuck.Count > 0,
-                    LunchStuck = stuck,
+                    AnyStuck = m_Stuck.Count > 0,
+                    Stuck = stuck,
                     Grounded = m_Grounded,
                     Commands = m_Barrier.CreateCommandBuffer(),
                     Stats = m_Stats,
@@ -523,6 +528,7 @@ namespace SkiResortMod.Systems
                 scheduled = true;
                 Dependency = h;
                 m_PassJob = h;
+                m_Stuck.Clear();   // this pass has them
             }
             finally
             {

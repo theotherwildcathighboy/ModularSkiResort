@@ -108,7 +108,9 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                LunchFail(e);
+                LunchPutOut(r, "lunch door", e);
+                LunchWalkLost(creature);
+                return true;
             }
             LunchWalkLost(creature);
             // no lunch: from here as at the end of one (its line, another lift's line, or the way home), never a release on the spot

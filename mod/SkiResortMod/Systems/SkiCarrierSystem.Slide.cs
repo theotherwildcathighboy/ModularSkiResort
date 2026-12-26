@@ -6,6 +6,7 @@
 // ends (the carrier retires next frame once empty, as at a run's end). A boot walker and a top transfer are not on the trail: never caught.
 // The hazard side never calls a custody API (gate HAZARDCUSTODY): it hands this list over. Memory only.
 
+using System;
 using System.Collections.Generic;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -108,9 +109,17 @@ namespace SkiResortMod.Systems
                         noHost++;
                         continue;   // never a release mid-slope: it skis on
                     }
-                    if (!m_Riders.ReleaseHurt(c.Body, c.Carrier, host, bottom))
+                    try
                     {
-                        refused++;
+                        if (!m_Riders.ReleaseHurt(c.Body, c.Carrier, host, bottom))
+                        {
+                            refused++;
+                            continue;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        PutSkierOut(i, c.Body, "slide", e);
                         continue;
                     }
                     caught++;
