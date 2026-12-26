@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 230;
+export const HUB_CONTRACT = 145;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -182,6 +182,9 @@ export const REACH_CAUSE = {
   NeverLeft: 3,  // the guest never left home
   OutOfTime: 4,  // still on the way when the ski day ran out
 } as const;
+
+/** ProblemRow.detail of PROBLEM.LiftNoPower: C# LiftPowerCause, what the base station lacks. Plain = a destroyed station (the plain tip). */
+export const POWER_CAUSE = { Plain: 0, RoadDead: 1, WireDead: 2, NoSupply: 3 } as const;
 
 /** ResortLive.skiDaysState. C# HubRules HubSkiDayState. CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
 export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7, CutOff: 8 } as const;
@@ -1287,7 +1290,7 @@ export interface ResortLive {
   /** Lodge spend income a month, the tickets' month rule. -1 unknown, 0 while the setting is 0. */
   lodgeSpendMonth: number;
   // Season passes: appended in this order, as in C# ResortLiveStats.
-  /** Season passes sold at this area in the current ski season (July to June), counted since the game was loaded. -1 unknown. */
+  /** Season passes sold at this area in the current ski season (July to June). Kept in the save. -1 unknown. */
   passesSoldSeason: number;
   /** What those passes paid. -1 unknown. */
   passIncomeSeason: number;
@@ -2316,7 +2319,7 @@ export interface ToolFacts {
   heightM: number;
   /** The lift's line towers. -1 for a trail. */
   towers: number;
-  /** What Create charges for the trail. -1 for a lift line. */
+  /** What Create charges, for every drawn trail together (`pieces`). -1 for a lift line. */
   cost: number;
   /** A C# TrailRules refusal key, "NO_SIGN" or a LiftLineInput plan key (ToolCard.tsx). "" = nothing is wrong. */
   why: string;
@@ -2331,6 +2334,9 @@ export interface ToolFacts {
   ground: readonly number[];
   grades: readonly number[];
   bands: readonly number[];
+  /** The drawn trails that wait for Create. The cost is for all of them, every other fact is about the one under the mouse or drawn last.
+   *  0 while a stroke is being drawn and for a lift. */
+  pieces: number;
 }
 
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
@@ -2607,7 +2613,7 @@ export const FALLBACK = {
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoStyle: 0, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   seasonReport: [] as readonly SeasonReportArea[],
-  toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [] } as ToolFacts,
+  toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "", band: -1, gradePct: -1, about: false, built: 0, ground: [], grades: [], bands: [], pieces: 0 } as ToolFacts,
   /** Still without C#. */
   hubMotion: false,
   hiddenHints: [] as readonly HiddenHintsArea[],

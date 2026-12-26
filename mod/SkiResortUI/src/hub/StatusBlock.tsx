@@ -14,7 +14,7 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
@@ -165,6 +165,11 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
     case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
     case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }} />;   // detail = the people in line
+    case "liftOut": return <LocText entry={HUB_FMT.problemLiftOut} args={{ NAME }} />;
+    case "skiingOffForNow": return <>{t(HUB_LOC.problemSkiingOffForNow)}</>;
+    case "skiingOff": return <>{t(HUB_LOC.problemSkiingOff)}</>;
+    case "trailsOffForNow": return <>{t(HUB_LOC.problemTrailsOffForNow)}</>;
+    case "trailsOff": return <>{t(HUB_LOC.problemTrailsOff)}</>;
     case "runsUnserved": return <LocText entry={HUB_FMT.problemRunsUnserved} args={{ N }} />;
     case "runsUnrateable": return <LocText entry={HUB_FMT.problemRunsUnrateable} args={{ N }} />;
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
@@ -317,6 +322,16 @@ function reachTip(cause: number): LocEntry {
   }
 }
 
+/** The second line of the no-power tip: what the base station lacks, the row's `detail` (C# LiftPowerCause). 0 or unknown: no line. */
+function powerCause(cause: number): LocEntry | null {
+  switch (cause) {
+    case POWER_CAUSE.RoadDead: return HUB_LOC.problemTipLiftNoPowerRoad;
+    case POWER_CAUSE.WireDead: return HUB_LOC.problemTipLiftNoPowerWire;
+    case POWER_CAUSE.NoSupply: return HUB_LOC.problemTipLiftNoPowerNone;
+    default: return null;
+  }
+}
+
 function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element {
   const PCT = numArg(p.pct, Unit.Percentage);
   // the lift reach (along the line) and its top margin (a height), in the player's units (hubRules RULE_DIST_M)
@@ -328,7 +343,11 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "lodgesAllOff": body = t(HUB_LOC.problemTipLodgesAllOff); break;
     case "lodgesSomeOff": body = t(HUB_LOC.problemTipLodgesSomeOff); break;
     case "efficiency": case "efficiencyMore": case "notRunning": case "notRunningMore": body = t(HUB_LOC.problemTipEfficiency); break;
-    case "liftNoPower": body = t(HUB_LOC.problemTipLiftNoPower); break;
+    case "liftNoPower": {
+      const cause = powerCause(p.detail);
+      body = <TipLines lines={[t(HUB_LOC.problemTipLiftNoPower), cause !== null ? t(cause) : null]} />;
+      break;
+    }
     case "liftSectionMissing": body = t(HUB_LOC.problemTipLiftSectionMissing); break;
     case "liftUnfinished": body = t(HUB_LOC.problemTipLiftUnfinished); break;
     case "noLift": body = <LocText entry={HUB_FMT.problemTipNoLift} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
@@ -336,6 +355,9 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
+    case "liftOut": body = t(HUB_LOC.problemTipLiftOut); break;
+    case "skiingOffForNow": case "skiingOff": body = t(HUB_LOC.problemTipSkiingOff); break;
+    case "trailsOffForNow": case "trailsOff": body = t(HUB_LOC.problemTipTrailsOff); break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;

@@ -17,7 +17,7 @@ import {
   build$, city$, history$, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
 } from "../bindings";
 import type { Entity } from "cs2/utils";
-import type { BuildItem, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
+import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { UnlinkedArea } from "./AttractionView";
@@ -34,7 +34,7 @@ import { buildOpen$, buildShown$, folds$, foldLast$, isFoldOpen, seasonPick$, sy
 import type { HubView } from "./hubState";
 import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING, monthName } from "./hubText";
 import {
-  FIRST_LIFT_KM, FIRST_TRAIL_HA, everRan, firstLift, firstLodge, firstTrail, largestCost, lookRows, otherAreaFaults, scoreWhy, stepsMissing,
+  FIRST_LIFT_KM, FIRST_TRAIL_HA, everRan, firstLift, firstLodge, firstTrail, largestCost, liftComplete, liftDone, lookRows, offSeasonNow, otherAreaFaults, scoreWhy, stepsMissing,
 } from "./overviewRules";
 import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits,
@@ -139,7 +139,7 @@ function Month({ row, l, city, last, loss, t }: {
   row: ResortRow; l: ResortLive | null; city: CityStats; last: HistoryBucket | null; loss: number; t: Translate;
 }): JSX.Element {
   const samples = useNumberSamples().money;
-  const summer = todaySummer(l);
+  const summer = offSeasonNow(l);
   const known = !!l && l.runsOpen >= 0;
   const cost = l && known ? largestCost(l, city) : null;
   const income = l ? netRows(l).filter((r) => r.sign > 0 && netRowShown(r.id, l, city)) : [];
@@ -160,12 +160,12 @@ function Month({ row, l, city, last, loss, t }: {
       </div>
       {summer ? (
         <>
-          <MonthRow id="income" area={row.sign} month={city.month} name={t(HUB_LOC.historyIncome)} why={l && l.passesSoldMonth > 0 ? <LocText entry={HUB_FMT.moneyRowPassesSold} args={{ N: numArg(l.passesSoldMonth, Unit.Integer) }} /> : null}
+          <MonthRow key="income" id="income" area={row.sign} month={city.month} name={t(HUB_LOC.historyIncome)} why={l && l.passesSoldMonth > 0 ? <LocText entry={HUB_FMT.moneyRowPassesSold} args={{ N: numArg(l.passesSoldMonth, Unit.Integer) }} /> : null}
             now={known && l ? Math.round(l.incomeMonth) : null} unit={Unit.Money} good={1} last={past(last?.income, Unit.Money, false)} samples={samples} tip={since}>
             {income.map(moneyLine)}
             {moneyWays}
           </MonthRow>
-          <MonthRow id="costs" area={row.sign} month={city.month} name={t(HUB_LOC.historyCosts)} why={why}
+          <MonthRow key="costs" id="costs" area={row.sign} month={city.month} name={t(HUB_LOC.historyCosts)} why={why}
             now={known && l ? Math.round(l.costsMonth) : null} unit={Unit.Money} good={0} last={past(last?.costs, Unit.Money, false)} samples={samples} tip={since}>
             {costs.map(moneyLine)}
             {moneyWays}
@@ -173,7 +173,7 @@ function Month({ row, l, city, last, loss, t }: {
         </>
       ) : (
         <>
-          <MonthRow id="guests" area={row.sign} month={city.month} name={t(HUB_LOC.historyGuests)} why={l && l.guestsThisMonth > 0 ? guestsWhy(l, loss) : null}
+          <MonthRow key="guests" id="guests" area={row.sign} month={city.month} name={t(HUB_LOC.historyGuests)} why={l && l.guestsThisMonth > 0 ? guestsWhy(l, loss) : null}
             now={l && l.guestsThisMonth >= 0 ? l.guestsThisMonth : null} unit={Unit.Integer} good={1} last={past(last?.guests, Unit.Integer, false)} samples={samples} tip={since}>
             <InfoLine sub label={t(HUB_LOC.guestsRowTourists)} value={numArg(l ? l.touristsThisMonth : -1, Unit.Integer)} />
             <InfoLine sub label={t(HUB_LOC.guestsRowResidents)} value={numArg(l ? l.residentsThisMonth : -1, Unit.Integer)} />
@@ -184,7 +184,7 @@ function Month({ row, l, city, last, loss, t }: {
               <Act next label={t(HUB_LOC.ovPrices)} onSelect={() => goTo("money", "prices")} />
             </Ways>
           </MonthRow>
-          <MonthRow id="net" area={row.sign} month={city.month} name={t(HUB_LOC.historyNet)} why={why} tone={known && l ? Math.sign(l.netMonth) : 0}
+          <MonthRow key="net" id="net" area={row.sign} month={city.month} name={t(HUB_LOC.historyNet)} why={why} tone={known && l ? Math.sign(l.netMonth) : 0}
             now={known && l ? Math.round(l.netMonth) : null} unit={Unit.Money} signed good={1} last={past(last?.net, Unit.Money, true)} samples={samples} tip={since}>
             {[...income, ...costs].map(moneyLine)}
             {moneyWays}
@@ -227,14 +227,15 @@ function openFamily(f: BuildFamily): void {
 }
 
 /** The first steps of an area that never opened. A step that is done has a check mark, an open one its price and the way to the tiles. */
-function FirstSteps({ row, build, t }: { row: ResortRow; build: readonly BuildItem[]; t: Translate }): JSX.Element {
+function FirstSteps({ row, lifts, build, t }: { row: ResortRow; lifts: readonly LiftRow[]; build: readonly BuildItem[]; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial;
+  const dark = liftDone(lifts) ? undefined : lifts.find(liftComplete);   // it stands and only needs power: nothing to buy
   const lift = firstLift(build), trail = firstTrail(build), lodge = firstLodge(build);
   const lodgeName = lodge ? LODGE_BUILDING[lodge.id] : undefined;
   const steps: Array<{ key: string; icon: string; done: boolean; name: JSX.Element | string; what: JSX.Element | string | null; price: number; family?: BuildFamily; button?: LocEntry }> = [
     { key: "sign", icon: BUILD_ITEM_ICON.sign, done: true, name: t(HUB_LOC.ovStepSign), what: row.name, price: 0 },
-    { key: "lift", icon: BUILD_ITEM_ICON.lift, done: row.liftRows > 0, name: t(HUB_LOC.ovStepLift), price: lift ? lift.price : 0, family: "lifts", button: BUILD_FAMILY_NAME.lifts,
-      what: lift ? <LocText entry={HUB_FMT.ovStepLiftWhat} args={{ TYPE: t(LIFT_TYPE[lift.type]), LEN: numArg(FIRST_LIFT_KM * 1000, Unit.Length) }} /> : null },
+    { key: "lift", icon: BUILD_ITEM_ICON.lift, done: liftDone(lifts), name: t(HUB_LOC.ovStepLift), price: lift && !dark ? lift.price : 0, family: dark ? undefined : "lifts", button: BUILD_FAMILY_NAME.lifts,
+      what: dark ? <LocText entry={HUB_FMT.problemLiftNoPower} args={{ NAME: dark.name }} /> : lift ? <LocText entry={HUB_FMT.ovStepLiftWhat} args={{ TYPE: t(LIFT_TYPE[lift.type]), LEN: numArg(FIRST_LIFT_KM * 1000, Unit.Length) }} /> : null },
     { key: "trail", icon: BUILD_ITEM_ICON.runGroomed, done: row.runs > 0, name: t(HUB_LOC.ovStepTrail), price: trail ? trail.price : 0, family: "trails", button: BUILD_FAMILY_NAME.trails,
       what: <LocText entry={HUB_FMT.ovStepTrailWhat} args={{ AREA: areaArg(FIRST_TRAIL_HA, imperial) }} /> },
     { key: "lodge", icon: BUILD_ITEM_ICON.lodge, done: row.lodges > 0, name: <LocText entry={HUB_FMT.ovStepLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />,
@@ -310,7 +311,7 @@ export function OverviewPage(): JSX.Element {
     );
   }
   const counts = riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null;
-  const steps = stepsMissing(row) && !ran;
+  const steps = stepsMissing(row, areaLifts) && !ran;
   const ops = operationsAreaOf(operations, sign);
   const loss = guestLossShown(ops) ? ops.guestLossPct : 0;
   const factors: readonly ProblemRow[] = factorRowsOf(problems, sign);
@@ -325,7 +326,7 @@ export function OverviewPage(): JSX.Element {
   return (
     <>
       <SyncLine sign={sign} />
-      {steps && <FirstSteps row={row} build={build} t={t} />}
+      {steps && <FirstSteps row={row} lifts={areaLifts} build={build} t={t} />}
       {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
       {!steps && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}

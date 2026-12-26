@@ -16,7 +16,7 @@ our test cities. Building in general: [building.md](building.md). How the game w
 Helpers: `power-helpers.js` (`__lvFeed(marker, pts, match)` powers a lift base station), `planner-helpers.js` (next section), and in `build-helpers.js` the
 ones for the hub: `__hubB` (Buildings tab), `__track` (cat track, a stroke like `__trail`), `__placeYaw` (a tile picked in the hub).
 
-- **Lift power.** Start the low-voltage line on the base station's `SkiLiftMarkerLV` node, then leave it sideways (perpendicular to
+- **Lift power.** A base station with its front at a powered road needs no line. Else start the low-voltage line on the base station's `SkiLiftMarkerLV` node, then leave it sideways (perpendicular to
   the lift bearing). Along the bearing the line fails with "Clearance too low" (lift cable). Backward, it fails with "Overlapping
   items" (station). Then run it to a road. High-voltage lines are refused at the marker.
   `__net('Low-voltage Line', [marker, sideways, beside the road, on the road])` does the same and says what refuses it. Check with

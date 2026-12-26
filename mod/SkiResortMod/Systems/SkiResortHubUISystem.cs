@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 230;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 145;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -5518,6 +5518,7 @@ namespace SkiResortMod.Systems
                 sb.Append(" no station carries an ElectricityConsumer");
             sb.Append('\n');
             // The station LV icon state and the mountain jobs on the signs.
+            World.GetExistingSystemManaged<PowerBridgeSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvIconSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<StationLvMarkerSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LiftLineIconSystem>()?.AppendDump(sb);

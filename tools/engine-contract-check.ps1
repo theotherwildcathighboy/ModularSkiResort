@@ -174,7 +174,7 @@ $rows = @(
     # --- electricity: how a station stub, a lift edge and a consumer are wired into the flow graph ---
     @('ELE-1', 'Game.Simulation\ElectricityBuildingGraphSystem.cs',
       'm_ElectricityValveConnections\.HasComponent\(subNet\) \|\| IsOrphan\(subNet\)\) && !m_Deleted\.HasComponent\(subNet\)',
-      'a building''s sub-net node joins its power only if it has a valve connection or is an orphan (ElectricityBuildingGraphSystem.cs:206): PowerBridgeSystem adds the valve'),
+      'a building''s sub-net node joins its power only if it has a valve connection or is an orphan (ElectricityBuildingGraphSystem.cs:206): PowerBridgeSystem adds the valve for a wire'),
     @('ELE-2', 'Game.Simulation\ElectricityBuildingGraphSystem.cs',
       'private bool IsOrphan\(Entity netNode\)\s*\{\s*if \(m_NetOrphans\.HasComponent\(netNode\)\)\s*\{\s*return true;\s*\}[\s\S]{0,300}?if \(m_Owners\.HasComponent\(item\.m_Edge\)\)\s*\{\s*return false;',
       'an OWNED edge makes the stub non-orphan (:220-237): why an owned stub needs the valve'),

@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, hubMotion$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$, toolFacts$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, hubMotion$, isNullEntity, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$, toolFacts$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
@@ -25,7 +25,7 @@ import { AttractionView } from "./AttractionView";
 import { AreaList } from "./AreaList";
 import { HubHeader } from "./HubHeader";
 import { BuildingsView } from "./BuildingsView";
-import { NO_FOCUS, areaListOpen$, cardOff$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, toolOn$, useHubConnection, view$ } from "./hubState";
+import { NO_FOCUS, areaListOpen$, cardOff$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, reshapeRun$, runToolSeen, sendHoverRun, syncCardOpen$, toolOn$, useHubConnection, view$ } from "./hubState";
 import { FitContext, Pager, useViewPager } from "./fit";
 import type { HubConnection } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
@@ -133,7 +133,9 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const tool = useValue(toolOn$);
   const cardOff = useValue(cardOff$);
   const areasOpen = useValue(areaListOpen$);
-  const cardMay = hasSign && !convertShown;
+  // Edit of a built trail keeps the full panel: the trail's own rows stand there.
+  const editing = !isNullEntity(useValue(reshapeRun$));
+  const cardMay = hasSign && !convertShown && !editing;
   const card = cardMay && tool !== "" && !cardOff && !areasOpen;
   const fixed = hasSign || (runs?.length ?? 0) > 0 || (lifts?.length ?? 0) > 0;
   const rows = view === "runs" ? runsOf(runs, shownSign).length : view === "lifts" ? liftsOf(lifts, shownSign).length : 0;
