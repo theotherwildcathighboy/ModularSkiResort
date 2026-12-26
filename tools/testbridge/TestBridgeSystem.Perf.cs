@@ -185,6 +185,8 @@ namespace SkiTestBridge
                 case "modSystems":
                     return ModSystems(args);
                 case "systemCost":
+                    if (!args.Value<bool>("sure"))
+                        throw new ArgumentException("perf systemCost runs each system at a wrong moment, so one that makes a command buffer (the chairs) stops until the next load. Use perf action=mod, or sure=true on a throwaway city");
                     return SystemCostStart(args);
                 case "systemCostRead":
                     return SystemCostRead();
