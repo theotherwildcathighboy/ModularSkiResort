@@ -371,7 +371,10 @@ namespace SkiResortMod.Systems
                     if (made != Entity.Null)
                         FellTreesIn(made, r.Shape, null, "create " + r.Source, m_Undo[m_Undo.Count - 1]);   // as the planner's build (TrailSystem.Trees.cs)
                     if (made != Entity.Null)
-                        SayClimb(TrackClimbRules.Msg(ClimbOnGround(r.Shape, r.Kind)));   // a stroke built on release shows its readout no longer
+                    {
+                        ClimbOnGround(r.Shape, r.Kind, ClimbHelpNow(), out GradeMsg climb);
+                        SayClimb(TrackClimbRules.Built(climb));   // a stroke built on release shows its readout no longer
+                    }
                     ApplyCreateJoins(made, r.Joins, r.Source);
                     break;
                 }

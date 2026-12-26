@@ -1,9 +1,9 @@
 // GR-34: how far skiers climb on foot on a cat track (TrackClimbRules), on the solved profile of tracks over made-up ground.
-//   (a) warns: down 15 m and up 10 m, a long climb at the end, a hump after a flat start, many rolls
-//   (b) does not: a steady descent, rolls the momentum carries, a flat traverse, terrain noise, a gentle rise the skater manages
+//   (a) a hike-out: down 20 m and up 15 m, a long climb at the end, a hump after a flat start, many rolls
+//   (b) none: a short hike out of a valley, a steady descent, rolls the momentum carries, a flat traverse, terrain noise, a gentle rise the skater manages
 //   (c) both drawing directions give one answer; level ends take the better direction
 //   (d) heights that are not numbers, very short tracks, null
-//   (e) the text names Even slope only where it solves it
+//   (e) the text, empty without a climb (the remedies: SmoothRolls.cs)
 //   (f) cost on a 5 km track
 //   (g) a trail on the ground as it is: the higher speed carries skiers over rolls and benches
 
@@ -37,12 +37,12 @@ namespace GradeBatch
         private static void TrackClimbTests()
         {
             const string W = "GR-34";
-            Func<float2, float> valley = Knots(0, 1000, 100, 985, 200, 995);          // 15 % down, 10 % up
+            Func<float2, float> valley = Knots(0, 1000, 100, 980, 200, 995);          // 20 % down, 15 % up
             Func<float2, float> toLift = Knots(0, 1000, 400, 960, 700, 978);          // a 6 % climb of 18 m at the end
-            Func<float2, float> hump = Knots(0, 1000, 100, 1000, 180, 1008, 400, 980);  // over a hill first
+            Func<float2, float> hump = Knots(0, 1000, 100, 1000, 220, 1014, 400, 980);  // over a hill first
             Func<float2, float> rolls = x => 1000f - 0.02f * x.x + 4f * math.sin(x.x * 2f * math.PI / 100f);   // 8 m rolls, 100 m apart
             foreach (var (name, len, ground, least, most) in new[]
-                     { ("valley 15 m down, 10 m up", 200f, valley, 6f, 9.5f), ("18 m up to a lift", 700f, toLift, 12f, 18f), ("a hump of 8 m", 400f, hump, 6f, 8.5f), ("rolls of 8 m", 600f, rolls, 6f, 40f) })
+                     { ("valley 20 m down, 15 m up", 200f, valley, 10f, 14.5f), ("18 m up to a lift", 700f, toLift, 12f, 18f), ("a hump of 14 m", 400f, hump, 11f, 14.5f), ("rolls of 8 m", 600f, rolls, 10f, 40f) })
             {
                 TrackClimb c = ClimbOf(len, ground), r = ClimbOf(len, ground, true);
                 Console.WriteLine($"INFO  {W} {name}: {c.ClimbM:F1} m on foot in {c.Stretches.Count}, worst {(c.Worst < 0 ? "none" : $"{c.Stretches[c.Worst].FromM:F0} to {c.Stretches[c.Worst].ToM:F0} m")}; drawn the other way {r.ClimbM:F1} m");
@@ -67,6 +67,7 @@ namespace GradeBatch
             float Noise(float2 p) => noise[math.clamp((int)(p.x / 3.5f), 0, 1999)];
             foreach (var (name, len, ground) in new (string, float, Func<float2, float>)[]
                      {
+                         ("a valley 15 m down, 10 m up: a short hike", 200f, Knots(0, 1000, 100, 985, 200, 995)),
                          ("a steady 8 % descent", 800f, p => 1000f - 0.08f * p.x),
                          ("2 m rolls on a 6 % descent", 800f, p => 1000f - 0.06f * p.x + math.sin(p.x * 2f * math.PI / 80f)),
                          ("one 3 m roll after a drop", 400f, Knots(0, 1000, 200, 980, 230, 983, 400, 970)),
@@ -125,19 +126,16 @@ namespace GradeBatch
                     Solved s = Solve(Line(float2.zero, new float2(len, 0f)), ground, p, false);
                     return TrackClimbRules.Msg(s.Path, s.Prof, p, TrackClimbRules.Of(s.Path, s.Prof));
                 }
-                Check(Text(200f, valley, new GradeParams()).Key == "UPHILL_EVEN", W + " text", "5 m between the ends: Even slope helps");
-                Check(Text(200f, Knots(0, 1000, 100, 985, 200, 999), new GradeParams()).Key == "UPHILL", W + " text", "level ends");
-                Check(Text(200f, valley, GradeParams.SkiWay(new GradeParams())).Key == "UPHILL", W + " text", "Dig only fills no valley");
-                Check(Text(700f, Knots(0, 1000, 350, 940, 700, 990), new GradeParams()).Key == "UPHILL", W + " text", "a dam of 55 m is no help");
                 Check(Text(200f, valley, new GradeParams { Mode = GradeProfileMode.ConstantGrade }).IsEmpty, W + " text", "Even slope on: no climb");
                 Check(Text(800f, p => 1000f - 0.08f * p.x, new GradeParams()).IsEmpty, W + " text", "nothing to say");
                 GradeMsg m = Text(200f, valley, new GradeParams());
                 Check(m.Args.Length == 1 && m.Args[0].Name == "CLIMB" && m.Args[0].Value >= TrackClimbRules.WarnClimbM && TrackClimbRules.IsClimb(m) && !TrackClimbRules.IsClimb(GradeMsg.Empty),
                       W + " text", m.Signature);
-                // held ground at a lot in the valley: the ramp cannot pass over it
+                // held ground at a lot in the valley: no check helps
                 Solved v = Solve(Line(float2.zero, new float2(200f, 0f)), valley, new GradeParams(), false);
                 GradeLots lots = GradeLots.Of(Map, new List<GradeObstacles.Lot> { LotAt(new float2(100f, 0f), new float2(12f, 12f)) });
-                Check(TrackClimbRules.Msg(v.Path, v.Prof, new GradeParams(), TrackClimbRules.Of(v.Path, v.Prof), lots.Pins(v.Path, v.Prof.Ground, new GradeParams())).Key == "UPHILL",
+                Check(TrackClimbRules.Msg(v.Path, v.Prof, new GradeParams(), TrackClimbRules.Of(v.Path, v.Prof), null,
+                          q => GradeProfile.Solve(v.Path, v.Prof.Ground, q, null, lots.Pins(v.Path, v.Prof.Ground, q))).Remedy == "REMEDY_AROUND",
                       W + " text", "a lot holds the ground in the valley");
             }
 
@@ -166,10 +164,10 @@ namespace GradeBatch
                     Check(c.Warn == warn && r.Warn == warn && math.abs(c.ClimbM - r.ClimbM) < 0.05f, W + " trail", $"{name}: {c.ClimbM:F1} m on foot, the other way {r.ClimbM:F1} m, want {(warn ? "a warning" : "none")}");
                 }
                 Check(On(500f, bigRoll, TrackClimbRules.SpeedCap(true)).ClimbM > On(500f, bigRoll, trail).ClimbM, W + " trail", "the same roll costs more on a cat track");
-                Check(TrackClimbRules.Msg(On(700f, toLift, trail)).Key == "UPHILL" && TrackClimbRules.Msg(On(500f, bigRoll, trail)).IsEmpty && TrackClimbRules.Msg(null).IsEmpty, W + " trail", "the text never names Even slope");
+                Check(TrackClimbRules.Msg(On(700f, toLift, trail)).Remedy == "REMEDY_AROUND" && TrackClimbRules.Msg(On(500f, bigRoll, trail)).IsEmpty && TrackClimbRules.Msg(null).IsEmpty, W + " trail", "the text names no check");
             }
 
-            // cost: a 5 km track, the walk alone and with the Even slope test
+            // cost: a 5 km track, the walk alone and with the checks solved
             {
                 Solved s = Solve(Line(float2.zero, new float2(5000f, 0f)), p => 1000f - 0.02f * p.x + 6f * math.sin(p.x * 2f * math.PI / 150f), new GradeParams(), false);
                 TrackClimb c = null;
@@ -186,7 +184,7 @@ namespace GradeBatch
                 }
                 double rule = Best(() => c = TrackClimbRules.Of(s.Path, s.Prof));
                 double text = Best(() => TrackClimbRules.Msg(s.Path, s.Prof, new GradeParams(), c));
-                Console.WriteLine($"INFO  {W} cost on 5 km ({s.Path.Count} samples): rule {rule:F3} ms, text with the Even slope test {text:F3} ms, {c.ClimbM:F0} m on foot in {c.Stretches.Count} climbs");
+                Console.WriteLine($"INFO  {W} cost on 5 km ({s.Path.Count} samples): rule {rule:F3} ms, text with the checks solved {text:F3} ms, {c.ClimbM:F0} m on foot in {c.Stretches.Count} climbs");
                 Check(c.Warn && rule < 2.0 && text < 10.0, W + " cost", $"rule {rule:F3} ms, text {text:F3} ms");
             }
         }
