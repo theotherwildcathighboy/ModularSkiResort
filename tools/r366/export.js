@@ -45,7 +45,7 @@ function lodge(id, asset, letter, tris, more, extra) {
         args: [...words(more), "--letter", letter, "--out", scratch, "--signset-out", path.join(X, "signs", "B"), ...LODGE] };
 }
 const detach = (kind, more, letter, family, asset, tris) => ({ id: asset, script: "lift_terminal_detach.py", asset, dir: into("stations", family, letter), tris,
-    args: [...words(`--kind ${kind} --letter ${letter} --look shell --finish --lods --thin-rope --no-preview --texpass v1 --emblem mark --sign-plate pictogram ${more} --out`),
+    args: [...words(`--kind ${kind} --letter ${letter} --look shell --finish --lods --thin-rope --no-preview --texpass v1 --emblem mark --sign-plate pictogram ${more} --export --out`),
         into("stations", family, letter)] });
 const fixed = (kind, asset, letter, more, tris) => ({ id: asset, script: "lift_terminal.py", asset, dir: into("stations", "fixedgrip", letter), tris,
     args: [...words(`--gen M --kind ${kind} --name ${asset} --finish --lods --texpass v1 --identity built --wheels v2 --emblem mark --sign-plate pictogram`), ...more, "--out",
@@ -71,8 +71,8 @@ const GROUPS = {
         head("DQ12Hold", [4424, 1798, 400]), head("DQ12Combo", [4406, 1798, 400]), head("DQ16Hold", [4548, 1798, 400]), head("DQ20Hold", [4858, 1798, 400]),
     ],
     buildings: (on) => [
-        fixed("drive", "SkiLiftBaseStationU", "U", words("--thin-rope --no-hosted-tower --rig --comm-arm"), [9936, 3182, 499]),
-        fixed("return", "SkiLiftTopStationV", "V", ["--rig", "--rig-hosted", into("towers", "Q", "SkiLiftTowerET62Q"), "--runout", "r147"], [3578, 1344, 120]),
+        fixed("drive", "SkiLiftBaseStationU", "U", words("--thin-rope --no-hosted-tower --rig --comm-arm"), [9936, 3182, 500]),
+        fixed("return", "SkiLiftTopStationV", "V", ["--rig", "--rig-hosted", into("towers", "Q", "SkiLiftTowerET62Q"), "--runout", "r147"], [3578, 1344, 153]),
         detach("base", "--no-hosted-tower", "I", "detachable", "SkiDQBaseStationI", [10906, 2085, 489]),
         detach("top", "", "I", "detachable", "SkiDQTopStationI", [9812, 2141, 489]),
         ...(on.includes("gondola") ? [
@@ -194,7 +194,7 @@ function check(step, started, code, log) {
             fs.rmSync(to, { recursive: true, force: true });
             fs.cpSync(path.join(s.scratch, s.asset), to, { recursive: true });
         }
-        console.log(`      PASS  ${s.tris.join(" / ")}  ${((Date.now() - started) / 60000).toFixed(1)} min${s.dir ? "  " + path.relative(repo, path.join(s.dir, s.asset)) : ""}`);
+        console.log(`      PASS  ${((Date.now() - started) / 60000).toFixed(1)} min${s.dir ? "  " + path.relative(repo, path.join(s.dir, s.asset)) : ""}`);
     }
     console.log(`${steps.length} steps, all checks held`);
 })();
