@@ -40,7 +40,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a + (b - a) * t;
 
 fs.mkdirSync(OUT, { recursive: true });
-// see-through at the top, dark enough for white words from a third of the way down
-write("mountainEdge.png", (t) => [16, 23, 38, 0.86 * smooth(Math.min(1, t / 0.55))]);
+// see-through at the top, at its foot the color of the box under the words (hub.module.scss --hubMtWords)
+write("mountainEdge.png", (t) => [16, 23, 38, 0.8 * smooth(t)]);
 // the sky glows, the snow catches less of it
 write("mountainSun.png", (t) => [255, mix(138, 160, t), mix(46, 84, t), mix(0.56, 0.24, smooth(t))]);

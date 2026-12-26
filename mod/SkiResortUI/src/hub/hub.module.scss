@@ -59,6 +59,7 @@ $tabH: calc(24rem * var(--fontScale));
   // 1.1 T6: the trail map (TrailMap.tsx). An SVG attribute cannot read a variable, so trailMapRules.ts MAP_COLOR repeats these and the
   // run ratings above; test-hub-rules T-map.1 checks the copies.
   --hubMtSky: rgba(150, 178, 206, 1);       // the painted mountain's box until its picture is there (the painter's sky)
+  --hubMtWords: rgba(16, 23, 38, 0.8);      // the box under the words; make-mountain-images.js ends the soft edge in it
   --hubMtNight: rgba(18, 32, 78, 0.56);
   --hubMtStorm: rgba(186, 195, 206, 0.6);
   --hubMtChair: rgba(238, 158, 22, 1);      // a chair of a lift that runs
@@ -7778,9 +7779,11 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
 }
 
-// The words lie over the dark edge
+// The words stand on a plain dark box as tall as they are; the soft edge lies above it. Never a height in % here: the game's engine
+// takes it from the first line only
 .mtOver {
   position: relative;
+  background-color: var(--hubMtWords);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -7906,15 +7909,12 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding-top: 26rem;
 }
 
 .mtEdge {
-  position: absolute;
-  left: 0rem;
-  top: 0rem;
+  flex-shrink: 0;
   width: 100%;
-  height: 100%;
+  height: 34rem;
   pointer-events: none;
 }
 
