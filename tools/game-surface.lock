@@ -1044,6 +1044,7 @@ anchor BullwheelBoneSystem after Game.Rendering.InitializeBonesSystem Rendering
 anchor LeftoverClearSystem before Game.Serialization.ClearSystem Deserialize
 anchor LeftoverRepairSystem after Game.Serialization.RequiredComponentSystem Deserialize
 anchor LiftActUndoSystem before Game.Objects.SubElementDeleteSystem PostTool
+anchor LiftGhostPriceSystem before Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor LiftLineIconSystem after Game.Net.ConnectionWarningSystem ModificationEnd
 anchor LiftLineTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor LiftPowerCueSystem after Game.Simulation.ElectricityStatusSystem GameSimulation interval{return 128;} offset{return 127;}

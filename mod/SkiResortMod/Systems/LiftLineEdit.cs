@@ -1022,6 +1022,22 @@ namespace SkiResortMod.Systems
         public static bool KnownType(string typeId) =>
             typeId == "fixedGrip" || typeId == "detachable" || typeId == "gondola" || typeId == "tram" || typeId == "tbar";
 
+        /// <summary>The length of the line once it is built, m: from node to node along the slope, as the game measures the edges and the hub adds
+        /// them up (LiftCensus.Row.LengthM). The plan's own LengthM is the plan view.</summary>
+        public static float BuiltLengthM(LiftTowerPlan plan)
+        {
+            float sum = 0f, before = 0f;
+            for (int i = 0; i < plan.Nodes.Length; i++)
+            {
+                LiftPlanNode n = plan.Nodes[i];
+                float y = n.IsStation ? n.GroundM : n.GroundM + LiftTowerEdit.ElevationM(plan.Constants, n.Member, n.Head) + n.FloatM;
+                if (i > 0)
+                    sum += math.distance(new float2(plan.Nodes[i - 1].AlongM, before), new float2(n.AlongM, y));
+                before = y;
+            }
+            return sum;
+        }
+
         /// <summary>The plan line's key: the first thing wrong, else PLAN_CLEAR. PLAN_CLEAR is only ever the key of a Sound plan. The
         /// things that can be wrong are:
         ///   * a span below the floor
@@ -1030,18 +1046,17 @@ namespace SkiResortMod.Systems
         ///   * a tower whose rope bends past its sheave train's cap (PLAN_TRAIN) or past the tram saddle's cap (PLAN_SADDLE)
         ///   * a tower whose rope runs through it steeper than the type's pitch cap (PLAN_PITCH)
         ///   * a tower whose rope half is past its carrier clearance (PLAN_CLEARANCE)
-        /// <paramref name="lengthM"/> = the line's length (sum of the spans).</summary>
+        /// <paramref name="lengthM"/> = the length the hub will show for the built lift (BuiltLengthM).</summary>
         public static string PlanKey(LiftTowerPlan plan, out float lengthM)
         {
             bool low = false, steep = false, high = false;
-            lengthM = 0f;
             for (int i = 0; i < plan.Spans.Length; i++)
             {
                 low |= plan.Spans[i].FloorViolated;
                 steep |= plan.Spans[i].SlopeViolated;
                 high |= plan.Spans[i].HeightViolated;
-                lengthM += plan.Spans[i].LengthM;
             }
+            lengthM = BuiltLengthM(plan);
             if (plan.Constants.FollowsGround && (low || high))
                 return "PLAN_BAND";   // too low or too high is one thing for a T-bar, and Build is refused (TBarLine)
             return low ? "PLAN_LOW" : steep ? "PLAN_STEEP" : high ? "PLAN_HIGH" : plan.OverCapTowers > 0 ? (plan.Constants.HasTrains ? "PLAN_TRAIN" : "PLAN_SADDLE")

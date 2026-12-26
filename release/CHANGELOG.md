@@ -239,10 +239,12 @@ Notes...
 - The tooltip of a lift without power now says what is missing: power in its road, enough power from its wire, or any road or wire.
 - A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
 - You can now build a whole lift in one go: click the bottom, click the top, press Enter. The lift tool places both stations and the line. If a part cannot be built, nothing is, and the city keeps its money.
+- The lift tool now shows a real station at the cursor from the start. After the first click it stays there and turns toward the cursor, and the second station follows the cursor.
 - The lift tool now shows the whole lift while you move the mouse to its second end: stations, towers, rise, skiers per hour, price and what is wrong.
 - The lift tool now says so when a lift would stand outside the city limits.
 - Single base and top stations are now behind the Parts tile of the Lifts family.
 - Snow now builds up on the roofs of your lift stations, lodges and other resort buildings. It follows the snow on the ground beside each building and melts with it. Until now the roofs stayed bare unless it was freezing and snowing in the city.
+- Each lift type now has a longest length, as real lifts do: T-bar 1,200 m, fixed-grip chairlift 3,000 m, detachable chairlift 3,500 m, aerial tram and each gondola section 6,000 m. Lifts you already have stay as they are.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.

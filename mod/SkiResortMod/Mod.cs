@@ -781,9 +781,11 @@ namespace SkiResortMod
 
             // Lift-line tool. ToolUpdate is load-bearing: its CreationDefinition + NetCourse entities must exist before PostTool's
             // CourseSplitSystem (CourseSplitSystem.cs:4034) and Modification1/2 of the same frame. The hotkey poller runs at UIUpdate (an
-            // inactive tool never ticks). The tooltip runs after the vanilla cost tooltip. Order between the three is not load-bearing.
+            // inactive tool never ticks). The tooltip runs after the vanilla cost tooltip. Order between these three is not load-bearing. The ghost price
+            // comes before that tooltip: the game adds the prices up there.
             updateSystem.UpdateAt<LiftLineToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<LiftLineHotkeySystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateBefore<LiftGhostPriceSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAfter<LiftLineTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
             // Quick runs tool (experimental): the lift tool's three phases for the same reasons. ToolUpdate is load-bearing twice. Its

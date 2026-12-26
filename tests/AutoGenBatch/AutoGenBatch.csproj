@@ -26,6 +26,7 @@
     <Compile Include="V2Metrics.cs" />
     <Compile Include="WorkerTests.cs" />
     <Compile Include="RunsFirst.Host.cs" />
+    <Compile Include="RunsFirst.Longest.cs" />
     <Compile Include="RunsFirst.Render.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.cs" Link="RunsFirstPlanner.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.Lifts.cs" Link="RunsFirstPlanner.Lifts.cs" />
@@ -115,6 +116,7 @@
     <!-- The queue station height rule and the queue line the tower checks plan (LiftLineInput.PlanQueueLine, task 2b-l) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationAlign.cs" Link="StationAlign.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftActRules.cs" Link="LiftActRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLengthRules.cs" Link="LiftLengthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationJoinRules.cs" Link="StationJoinRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLineEdit.cs" Link="LiftLineEdit.cs" />
     <!-- the planner's phase (d) rope angles (LiftAlignMath.RopeAngles, the train kinds) -->

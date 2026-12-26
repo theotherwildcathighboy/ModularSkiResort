@@ -225,7 +225,7 @@ namespace SkiResortMod.Systems
             int foot = Foot(s, y);
             float2 a = path.Xz[foot], b = path.Xz[foot == s.From ? s.To : s.From];
             float length = math.distance(a, b);
-            if (!(length >= TBarRules.MinLengthM && length <= TBarRules.MaxLengthM))
+            if (!(length >= TBarRules.MinLengthM && math.length(new float2(length, y[s.To] - y[s.From])) <= TBarRules.MaxLengthM))
                 return false;
             float2 along = (b - a) / length, right = new float2(along.y, -along.x);   // the riders' track lies right of the line, seen uphill
             int n = (int)math.ceil(4f * length / TBarRules.ShortWindowM);
