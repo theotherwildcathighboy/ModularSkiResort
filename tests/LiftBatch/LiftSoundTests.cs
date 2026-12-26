@@ -1,0 +1,465 @@
+// The lift sounds (LiftSoundRules, LS387-*).
+// - LS387-1 the table: one row per kind in order, sane volume, reach and pitch, weaker than the game's own sounds, few voices.
+// - LS387-2 every lift type of the catalog has its drive, its roll and its pass.
+// - LS387-3 a carrier passes a tower exactly when its place crosses it: the search against a plain walk over all carriers.
+// - LS387-4 a whole round of a loop gives one pass per carrier and tower, whatever the frame step.
+// - LS387-5 the voices: the nearest running lifts sound, 20 lifts in reach never take more than the pool, no flutter at the edge.
+// - LS387-6 a lift that stops, or leaves the list, stops its voice once, and the voice fades before it is used again.
+// - LS387-7 a much nearer lift takes the farthest voice.
+// - LS387-8 the passes: out of reach, a standing rope and a kind without a clip are silent, the gap and the budget hold at speed 8.
+// - LS387-9 towers from the segments: one per net node, none in the stations.
+// - LS387-10 the samples: the cut starts at the hit, the loop has no seam, WAV files are read, broken ones refused.
+// - LS387-11 the source: registered once, on the World slider, no serializer, no structural change per frame.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+using R = SkiResortMod.Systems.LiftSoundRules;
+
+namespace LiftBatch
+{
+    public static unsafe class LiftSoundTests
+    {
+        public static readonly List<string> Report = new List<string>();
+        private static Func<bool, string, string, bool> s_Check;
+
+        private static bool Check(bool ok, string where, string msg) => s_Check(ok, "sound/" + where, msg);
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Table();
+            Types();
+            PassesAgainstWalk();
+            OneRound();
+            Voices();
+            StopAndFade();
+            Steal();
+            PassLimits();
+            Towers();
+            Samples();
+            Wav();
+            Source();
+        }
+
+        private static void Table()
+        {
+            const string W = "LS387-1";
+            var kinds = Enum.GetValues(typeof(LiftSoundKind)).Cast<LiftSoundKind>().Where(k => k != LiftSoundKind.None).ToArray();
+            Check(R.Table.Length == kinds.Length, W, $"{R.Table.Length} rows for {kinds.Length} kinds");
+            for (int i = 0; i < R.Table.Length; i++)
+            {
+                LiftSoundDef d = R.Table[i];
+                Check((int)d.Kind == i, W, $"row {i} is {d.Kind}: the job reads a row by its kind");
+                Check(d.Volume > 0f && d.Volume <= 0.4f, W, $"{d.Kind} volume {d.Volume}: a lift is a quiet sound");
+                Check(d.Pitch >= 0.3f && d.Pitch <= 1.5f && d.MinM >= 1f && d.MaxM > d.MinM && d.MaxM <= 120f, W, $"{d.Kind} pitch or reach");
+                Check(d.Priority > 128, W, $"{d.Kind} priority {d.Priority}: the game's own effects use up to 128, ours must lose first");
+                Check(d.Loop == (d.Kind < LiftSoundKind.PassChair), W, $"{d.Kind} loops: {d.Loop}");
+                Check(!d.Loop || d.FadeInS >= 0.5f && d.FadeOutS >= 0.5f, W, $"{d.Kind} starts or stops hard");
+                Check(!string.IsNullOrEmpty(d.Vanilla) && d.Id.All(c => c == '-' || c >= 'a' && c <= 'z'), W, $"{d.Kind} names");
+            }
+            Check(R.Table.Select(d => d.Id).Distinct().Count() == R.Table.Length, W, "two kinds share one file name");
+            Check(R.Table[(int)LiftSoundKind.DriveTBar].Volume < R.Table[(int)LiftSoundKind.DriveChair].Volume &&
+                  R.Table[(int)LiftSoundKind.PassTBar].Volume < R.Table[(int)LiftSoundKind.PassChair].Volume, W, "the T-bar is not the softer one");
+            // Unity mixes 32 sources at once in this game: the city must keep most of them
+            Check(R.VoiceCount <= 14, W, $"{R.VoiceCount} voices");
+            Check(R.PassSource == R.Table[(int)LiftSoundKind.PassChair].Vanilla, W, "the pass kinds name another source than the one that is cut");
+            Report.Add($"{R.Table.Length} kinds, {R.VoiceCount} looping voices, reach {R.MaxReachM} m");
+        }
+
+        private static void Types()
+        {
+            const string W = "LS387-2";
+            foreach (LiftTypeDef t in SkiCatalog.Lifts)
+            {
+                R.KindsOf(t.Id, out LiftSoundKind drive, out LiftSoundKind roll, out LiftSoundKind pass);
+                Check(drive <= LiftSoundKind.DriveTram, W, $"{t.Id} has no motor sound");
+                if (t.Mover == MoverKind.Shuttle)
+                    Check(drive == LiftSoundKind.DriveTram, W, $"{t.Id} is a shuttle and hums like {drive}");
+                else
+                    Check(pass != LiftSoundKind.None && pass >= LiftSoundKind.PassChair && drive != LiftSoundKind.DriveTram, W, $"{t.Id}: {drive}, {roll}, {pass}");
+            }
+            R.KindsOf("tbar", out LiftSoundKind td, out LiftSoundKind tr, out LiftSoundKind tp);
+            Check(td == LiftSoundKind.DriveTBar && tr == LiftSoundKind.None && tp == LiftSoundKind.PassTBar, W, "the T-bar's own kinds");
+            R.KindsOf("gondola", out LiftSoundKind gd, out _, out LiftSoundKind gp);
+            Check(gd == LiftSoundKind.DriveGondola && gp == LiftSoundKind.PassCabin, W, "the gondola's own kinds");
+        }
+
+        private static bool Pass(double[] offsets, double length, double phase, double step, double s)
+        {
+            fixed (double* o = offsets)
+                return R.Passes(o, offsets.Length, length, phase, step, s);
+        }
+
+        private static void PassesAgainstWalk()
+        {
+            const string W = "LS387-3";
+            var rnd = new System.Random(387);
+            int hits = 0, wrong = 0;
+            for (int run = 0; run < 4000; run++)
+            {
+                double length = 50 + rnd.NextDouble() * 3000;
+                var offsets = new double[rnd.Next(1, 40)];
+                for (int i = 0; i < offsets.Length; i++)
+                    offsets[i] = rnd.NextDouble() * length;
+                Array.Sort(offsets);
+                double phase = rnd.NextDouble() * length, step = 0.01 + rnd.NextDouble() * 3.0, s = rnd.NextDouble() * length;
+                if (run % 3 == 0)
+                    s = R.Wrap(offsets[rnd.Next(offsets.Length)] + phase + step * (rnd.NextDouble() * 2 - 0.5), length);   // near a carrier
+                bool want = false;
+                foreach (double o in offsets)
+                {
+                    double ahead = R.Wrap(s - (o + phase), length);   // how far the tower is in front of the carrier before the step
+                    want |= ahead > 1e-9 && ahead <= step - 1e-9;
+                }
+                bool edge = offsets.Any(o => { double a = R.Wrap(s - (o + phase), length); return a < 1e-6 || a > length - 1e-6 || math.abs(a - step) < 1e-6; });
+                if (edge)
+                    continue;
+                bool got = Pass(offsets, length, phase, step, s);
+                hits += got ? 1 : 0;
+                wrong += got != want ? 1 : 0;
+            }
+            Check(wrong == 0 && hits > 200, W, $"{wrong} of 4000 passes differ from the walk ({hits} hits)");
+            Check(!Pass(new double[0], 100, 0, 1, 5) && !Pass(new[] { 5.0 }, 100, 0, 0, 5) && !Pass(new[] { 5.0 }, 0, 0, 1, 5), W, "no carrier, no travel or no loop passes a tower");
+            Check(Pass(new[] { 5.0 }, 100, 0, 100, 77), W, "a step of a whole round passes every tower");
+        }
+
+        private static void OneRound()
+        {
+            const string W = "LS387-4";
+            foreach (double step in new[] { 0.021, 0.0417, 0.3333, 0.77 })
+            {
+                const double Length = 641.3;
+                var offsets = Enumerable.Range(0, 36).Select(i => i * Length / 36).ToArray();
+                double phase = 11.7;
+                int n = 0;
+                for (double moved = 0; moved < Length - 1e-9; moved += step)
+                {
+                    double d = math.min(step, Length - moved);
+                    n += Pass(offsets, Length, phase, d, 317.77) ? 1 : 0;
+                    phase = R.Wrap(phase + d, Length);
+                }
+                Check(n == 36, W, $"step {step}: {n} passes of 36 carriers in one round");
+            }
+        }
+
+        /// <summary>A small world: lifts with one drive each on a line, all of the chair kind.</summary>
+        private sealed class World
+        {
+            public R.Row[] Rows = new R.Row[R.Table.Length];
+            public R.Voice[] Voices = new R.Voice[R.VoiceCount];
+            public R.Source[] Sources;
+            public R.LoopStep[] Loops;
+            public float Now;
+            public int Busy;
+
+            public World(int lifts, float gapM)
+            {
+                int first = 0;
+                for (int k = 0; k < Rows.Length; k++)
+                {
+                    LiftSoundDef d = R.Table[k];
+                    Rows[k] = new R.Row { MaxM = d.MaxM, FadeOutS = d.FadeOutS, First = first, Count = d.Voices, Ready = 1 };
+                    first += d.Voices;
+                }
+                Sources = new R.Source[lifts];
+                Loops = new R.LoopStep[lifts];
+                for (int i = 0; i < lifts; i++)
+                {
+                    Sources[i] = new R.Source { Position = new float3(i * gapM, 0f, 0f), Key = 8 * (i + 1) + 1, Loop = i, Kind = LiftSoundKind.DriveChair };
+                    Loops[i] = new R.LoopStep { On = 1, Near = 1, Length = 100, Pass = LiftSoundKind.PassChair };
+                }
+            }
+
+            public void Step(float3 camera, float dt = 0.1f)
+            {
+                Now += dt;
+                fixed (R.Voice* v = Voices) fixed (R.Source* s = Sources) fixed (R.LoopStep* l = Loops) fixed (R.Row* r = Rows)
+                    Busy = R.Assign(v, Voices.Length, s, Sources.Length, l, r, Rows.Length, camera, Now);
+            }
+
+            public long[] Playing => Voices.Where(v => v.Key != 0).Select(v => v.Key).OrderBy(k => k).ToArray();
+        }
+
+        private static void Voices()
+        {
+            const string W = "LS387-5";
+            int pool = R.Table[(int)LiftSoundKind.DriveChair].Voices;
+            var w = new World(20, 4f);
+            for (int i = 0; i < 40; i++)
+                w.Step(float3.zero);
+            Check(w.Playing.Length == pool, W, $"{w.Playing.Length} lifts sound at once, the pool has {pool}");
+            Check(w.Playing.SequenceEqual(Enumerable.Range(1, pool).Select(i => 8L * i + 1)), W, "the nearest lifts do not have the voices: " + string.Join(",", w.Playing));
+            Check(w.Voices.Where(v => v.Key != 0).All(v => v.Act == R.VoiceAct.Play), W, "a voice in use does not repeat Play");
+            for (int i = 0; i < w.Loops.Length; i++)
+                w.Loops[i].On = 0;
+            w.Step(float3.zero);
+            Check(w.Playing.Length == 0, W, "standing lifts sound");
+            for (int i = 0; i < 60; i++)
+                w.Step(float3.zero);
+            Check(w.Busy == 0, W, "the voices never come to rest");
+
+            // the camera trembles at the edge of the reach: no on and off
+            var e = new World(1, 1f);
+            float max = R.Table[(int)LiftSoundKind.DriveChair].MaxM;
+            int changes = 0;
+            bool was = false;
+            for (int i = 0; i < 200; i++)
+            {
+                e.Step(new float3(0f, max + (i % 2 == 0 ? -1f : 1f), 0f));
+                bool on = e.Playing.Length > 0;
+                changes += on != was ? 1 : 0;
+                was = on;
+            }
+            Check(changes == 1 && was, W, $"{changes} changes at the edge of the reach");
+            e.Step(new float3(0f, max * 1.2f, 0f));
+            Check(e.Playing.Length == 0, W, "a lift out of reach sounds");
+            var n = new World(1, 1f);
+            n.Rows[(int)LiftSoundKind.DriveChair].Ready = 0;
+            n.Step(float3.zero);
+            Check(n.Playing.Length == 0, W, "a kind without a clip gets a voice: AudioManager would throw");
+            n.Rows[(int)LiftSoundKind.DriveChair].Ready = 1;
+            n.Step(new float3(float.NaN));
+            Check(n.Playing.Length == 0, W, "a camera without a place gets a voice");
+        }
+
+        private static void StopAndFade()
+        {
+            const string W = "LS387-6";
+            var w = new World(1, 1f);
+            w.Step(float3.zero);
+            int v = Array.FindIndex(w.Voices, x => x.Key != 0);
+            Check(v >= 0, W, "no voice for the only lift");
+            w.Loops[0].On = 0;
+            w.Step(float3.zero);
+            Check(w.Voices[v].Act == R.VoiceAct.Stop && w.Voices[v].Key == 0, W, "a lift that stands keeps its voice");
+            w.Step(float3.zero);
+            Check(w.Voices[v].Act == R.VoiceAct.None, W, "Stop is said twice");
+            w.Loops[0].On = 1;
+            w.Step(float3.zero);
+            Check(w.Voices[v].Key == 0, W, "a voice is used again while it still fades: the sound would jump to another place");
+            w.Now += 10f;
+            w.Step(float3.zero);
+            Check(w.Playing.Length == 1, W, "the voice does not come back");
+            w.Sources = new R.Source[0];
+            w.Voices[0].Act = R.VoiceAct.None;
+            w.Step(float3.zero);
+            Check(w.Playing.Length == 0, W, "a removed lift keeps its voice");
+        }
+
+        private static void Steal()
+        {
+            const string W = "LS387-7";
+            int pool = R.Table[(int)LiftSoundKind.DriveChair].Voices;
+            var w = new World(pool + 1, 0f);
+            for (int i = 0; i <= pool; i++)
+                w.Sources[i].Position = new float3(i == pool ? 500f : 60f + i, 0f, 0f);
+            for (int i = 0; i < 20; i++)
+                w.Step(float3.zero);
+            Check(w.Playing.Length == pool, W, "the pool is not full");
+            w.Sources[pool].Position = new float3(5f, 0f, 0f);
+            int most = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                w.Step(float3.zero);
+                most = math.max(most, pool - w.Playing.Length);
+            }
+            Check(w.Playing.Contains(w.Sources[pool].Key) && w.Playing.Length == pool, W, "the near lift gets no voice");
+            Check(!w.Playing.Contains(w.Sources[pool - 1].Key), W, "it did not take the farthest one's");
+            Check(most == 1, W, $"{most} voices were given up for one lift");
+        }
+
+        private static void PassLimits()
+        {
+            const string W = "LS387-8";
+            var w = new World(1, 1f);
+            var offsets = Enumerable.Range(0, 20).Select(i => i * 5.0).ToArray();
+            w.Loops[0].Count = offsets.Length;
+            var towers = Enumerable.Range(0, 30).Select(i => new R.Tower { Position = new float3(i, 0f, 0f), S = i * 3.1, LastS = -99f }).ToArray();
+            int Frame(float3 camera, float now, float dt, ref float budget)
+            {
+                int* into = stackalloc int[3];
+                fixed (R.Tower* t = towers) fixed (R.LoopStep* l = w.Loops) fixed (double* o = offsets) fixed (R.Row* r = w.Rows)
+                    return R.CollectPasses(t, towers.Length, l, o, r, camera, now, dt, ref budget, into, 3);
+            }
+            float b = 0f, time = 0f;
+            int n = 0;
+            const float Dt = 1f / 60f, Seconds = 20f;
+            for (; time < Seconds; time += Dt)
+            {
+                w.Loops[0].Step = 5.0 * 8 * Dt;   // speed 8
+                n += Frame(float3.zero, time, Dt, ref b);
+                w.Loops[0].Phase = R.Wrap(w.Loops[0].Phase + w.Loops[0].Step, 100);
+            }
+            Check(n > Seconds * R.PassesPerS * 0.5f && n <= Seconds * R.PassesPerS + R.PassBurst, W, $"{n} passes in {Seconds} s at speed 8");
+            Report.Add($"30 towers beside the camera, a chair each 5 m, speed 8: {n / Seconds:F1} passes a second");
+
+            var one = new[] { towers[0] };
+            towers = one;
+            towers[0].LastS = -99f;
+            towers[0].S = 50.0;
+            float last = -99f, least = 99f;
+            for (int i = 0; i < 1200; i++)
+            {
+                if (Frame(float3.zero, time, Dt, ref b) > 0)
+                {
+                    least = math.min(least, time - last);
+                    last = time;
+                }
+                w.Loops[0].Phase = R.Wrap(w.Loops[0].Phase + w.Loops[0].Step, 100);
+                time += Dt;
+            }
+            Check(least >= R.TowerGapS - 1e-3f && least < 1f, W, $"one tower sounds again after {least:F2} s");
+
+            int Quiet(Action change, float3 camera)
+            {
+                change();
+                int c = 0;
+                for (int i = 0; i < 300; i++)
+                {
+                    c += Frame(camera, time, Dt, ref b);
+                    w.Loops[0].Phase = R.Wrap(w.Loops[0].Phase + w.Loops[0].Step, 100);
+                    time += Dt;
+                }
+                return c;
+            }
+            Check(Quiet(() => { }, float3.zero) > 0, W, "the control case is silent");
+            Check(Quiet(() => { }, new float3(0f, 200f, 0f)) == 0, W, "a tower out of reach sounds");
+            Check(Quiet(() => w.Loops[0].Near = 0, float3.zero) == 0, W, "a loop out of reach sounds");
+            Check(Quiet(() => { w.Loops[0].Near = 1; w.Loops[0].On = 0; }, float3.zero) == 0, W, "a standing lift clacks");
+            Check(Quiet(() => { w.Loops[0].On = 1; w.Rows[(int)LiftSoundKind.PassChair].Ready = 0; }, float3.zero) == 0, W, "a pass without a clip is asked for");
+            Check(Quiet(() => { w.Rows[(int)LiftSoundKind.PassChair].Ready = 1; w.Loops[0].Pass = LiftSoundKind.None; }, float3.zero) == 0, W, "a loop without a pass kind clacks");
+        }
+
+        private static void Towers()
+        {
+            const string W = "LS387-9";
+            var into = new List<double>();
+            // station arc, edge 1, node 2 (3 m), edge 3, node 4 (no lane of its own), edge 5, station arc, and the same down
+            long[] owner = { 0, 1, 2, 3, 5, 0, 5, 3, 2, 1 };
+            double[] length = { 6, 80, 3, 90, 70, 6, 70, 90, 3, 80 };
+            var start = new double[owner.Length];
+            for (int i = 1; i < start.Length; i++)
+                start[i] = start[i - 1] + length[i - 1];
+            double total = length.Sum();
+            R.TowersOf(owner, start, total, into);
+            Check(into.Count == 4, W, $"{into.Count} tower places, want 4 (two towers, two sides): {string.Join(" ", into)}");
+            Check(into.Count == 4 && math.abs(into[0] - 87.5) < 1e-9 && math.abs(into[1] - 179.0) < 1e-9, W, "the places: " + string.Join(" ", into));
+            R.TowersOf(new long[] { 0, 1, 0, 1 }, new double[] { 0, 6, 100, 106 }, 200, into);
+            Check(into.Count == 0, W, "a lift without a middle tower has one");
+        }
+
+        private static void Samples()
+        {
+            const string W = "LS387-10";
+            const int Rate = 44100;
+            var rnd = new System.Random(5);
+            var loop = new float[Rate * 3 * 2];
+            for (int i = 0; i < loop.Length; i++)
+                loop[i] = (float)(rnd.NextDouble() - 0.5) * 0.1f;
+            int hit = (int)(1.7 * Rate);
+            for (int f = 0; f < Rate / 10; f++)
+                for (int c = 0; c < 2; c++)
+                    loop[(hit + f) * 2 + c] += (float)math.exp(-f / 900.0) * 0.6f * (f % 2 == 0 ? 1 : -1);
+            int found = R.FindHit(loop, 2, Rate, (int)(R.PassClipS * Rate));
+            Check(math.abs(found - hit) <= Rate / 100, W, $"the hit is at {hit}, found {found}");
+            float[] cut = R.CutHit(loop, 2, Rate, R.PassClipS);
+            Check(cut != null && cut.Length == (int)(R.PassClipS * Rate) * 2, W, "the length of the cut");
+            Check(math.abs(cut.Max(x => math.abs(x)) - 0.8f) < 1e-4f && math.abs(cut[0]) < 0.01f && math.abs(cut[cut.Length - 1]) < 0.001f, W, "the cut's level or its ends");
+            Check(R.CutHit(new float[Rate], 1, Rate, R.PassClipS) == null, W, "a silent source gives a sound");
+            Check(R.CutHit(new float[] { 0.5f, -0.5f, 0.2f }, 1, Rate, R.PassClipS) != null, W, "a tiny source throws or is refused");
+
+            // a steady tone whose ends do not meet: after MakeLoop the step over the seam is no larger than inside the tone
+            var tone = new float[Rate * 2];
+            for (int i = 0; i < tone.Length; i++)
+                tone[i] = math.sin(i * 0.0613f);
+            float[] endless = R.MakeLoop(tone, 1, Rate, 0.5f);
+            float inside = 0f;
+            for (int i = 1; i < endless.Length; i++)
+                inside = math.max(inside, math.abs(endless[i] - endless[i - 1]));
+            Check(endless.Length == tone.Length - Rate / 2, W, "the loop's length");
+            Check(math.abs(endless[0] - endless[endless.Length - 1]) <= inside * 1.05f, W, "a click at the seam of the loop");
+            Check(R.Loudness(endless, 0.12f, 0.9f) && math.abs(math.sqrt(endless.Average(x => x * x)) - 0.12f) < 1e-3f, W, "the loudness");
+            Check(!R.Loudness(new float[100], 0.12f, 0.9f) && !R.Peak(new float[100], 0.8f), W, "silence is scaled");
+        }
+
+        private static byte[] WavOf(int format, int bits, int channels, byte[] data, bool extra)
+        {
+            var m = new MemoryStream();
+            var w = new BinaryWriter(m);
+            w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(0); w.Write(Encoding.ASCII.GetBytes("WAVE"));
+            if (extra)
+            {
+                w.Write(Encoding.ASCII.GetBytes("LIST")); w.Write(3); w.Write(new byte[4]);   // an odd block and its pad byte
+            }
+            w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((ushort)format); w.Write((ushort)channels); w.Write(48000);
+            w.Write(48000 * channels * bits / 8); w.Write((ushort)(channels * bits / 8)); w.Write((ushort)bits);
+            w.Write(Encoding.ASCII.GetBytes("data")); w.Write(data.Length); w.Write(data);
+            return m.ToArray();
+        }
+
+        private static void Wav()
+        {
+            const string W = "LS387-10";
+            float[] want = { 0f, 0.5f, -0.5f, 0.25f };
+            foreach ((int format, int bits) in new[] { (1, 8), (1, 16), (1, 24), (1, 32), (3, 32) })
+            {
+                var data = new List<byte>();
+                foreach (float x in want)
+                    data.AddRange(format == 3 ? BitConverter.GetBytes(x)
+                        : bits == 8 ? new[] { (byte)(x * 128 + 128) }
+                        : BitConverter.GetBytes((int)(x * int.MaxValue)).Skip(4 - bits / 8));
+                float[] got = R.ReadWav(WavOf(format, bits, 2, data.ToArray(), bits == 16), out int channels, out int rate, out string problem);
+                Check(got != null && channels == 2 && rate == 48000 && got.Length == 4 && got.Zip(want, (a, x) => math.abs(a - x)).Max() < 0.01f, W,
+                    $"WAV format {format}, {bits} bit: {problem ?? string.Join(" ", got ?? new float[0])}");
+            }
+            float[] nan = R.ReadWav(WavOf(3, 32, 1, BitConverter.GetBytes(float.NaN), false), out _, out _, out _);
+            Check(nan != null && nan[0] == 0f, W, "a broken number reaches the mixer");
+            byte[] good = WavOf(1, 16, 1, new byte[64], false);
+            foreach (byte[] bad in new[] { null, new byte[10], new byte[100], good.Take(50).ToArray(), WavOf(85, 16, 1, new byte[64], false), WavOf(1, 16, 6, new byte[64], false), WavOf(1, 16, 1, new byte[0], false) })
+            {
+                float[] got = null;
+                string problem = null;
+                try
+                {
+                    got = R.ReadWav(bad, out _, out _, out problem);
+                }
+                catch (Exception e)
+                {
+                    problem = null;
+                    Check(false, W, "a broken file throws " + e.GetType().Name);
+                }
+                Check(got != null || !string.IsNullOrEmpty(problem), W, "a refused file has no reason");
+            }
+        }
+
+        private static void Source()
+        {
+            const string W = "LS387-11";
+            string dir = "mod/SkiResortMod/", sys = File.ReadAllText(dir + "Systems/LiftSoundSystem.cs"), asset = File.ReadAllText(dir + "Systems/LiftSoundAsset.cs");
+            string mod = File.ReadAllText(dir + "Mod.cs");
+            Check(mod.Split(new[] { "<LiftSoundSystem" }, StringSplitOptions.None).Length == 2, W, "LiftSoundSystem must be registered exactly once (each anchor line runs it again)");
+            Check(asset.Contains("m_MixerGroup = MixerGroup.World"), W, "the lifts must follow the game's World slider and its fade on pause");
+            Check(!sys.Contains("ISerializable") && !asset.Contains("ISerializable"), W, "nothing about sound may be saved");
+            string code = string.Join("\n", sys.Split('\n').Where(l => !l.TrimStart().StartsWith("//")));
+            Check(code.Split(new[] { "EntityManager.CreateEntity(" }, StringSplitOptions.None).Length == 2 && !code.Contains("DestroyEntity"), W, "one structural change: the voices, once per load");
+            Check(File.ReadAllText(dir + "SkiResortMod.csproj").Contains("Sounds\\*.wav;Sounds\\ATTRIBUTION.txt"), W, "the recordings and their credits must ship together");
+            if (Directory.Exists(dir + "Sounds") && Directory.GetFiles(dir + "Sounds", "*.wav").Length > 0)
+            {
+                string credits = File.Exists(dir + "Sounds/ATTRIBUTION.txt") ? File.ReadAllText(dir + "Sounds/ATTRIBUTION.txt") : string.Empty;
+                foreach (string f in Directory.GetFiles(dir + "Sounds", "*.wav"))
+                {
+                    string name = Path.GetFileName(f), id = Path.GetFileNameWithoutExtension(f);
+                    if (id.Length > 2 && id[id.Length - 2] == '-' && char.IsDigit(id[id.Length - 1]))
+                        id = id.Substring(0, id.Length - 2);
+                    Check(R.Table.Any(d => d.Id == id), W, name + " is no kind of the table: it would never play");
+                    Check(credits.Contains(name), W, name + " has no line in Sounds/ATTRIBUTION.txt");
+                }
+            }
+        }
+    }
+}

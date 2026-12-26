@@ -635,6 +635,11 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<BullwheelSpinSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateAfter<BullwheelBoneSystem, Game.Rendering.InitializeBonesSystem>(SystemUpdatePhase.Rendering);
 
+            // The lift sounds. AFTER ChairPinSystem at 4B: it reads the loop cache and the hold state of this frame, and its passes follow
+            // the carriers' places on the mover's clock. AudioManager empties its queue at Cleanup, later in the same frame. One line only:
+            // a second UpdateAfter would run it twice a frame. The phase must stay Modification4B or the anchor is skipped and lifts are silent.
+            updateSystem.UpdateAfter<LiftSoundSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
+
             // Custody heal: releases riders a newer build left in custody and deletes its marked placeholder vehicles, at load
             // and 64 frames later. Load-bearing: Modification4B, BEFORE vanilla's own ride release (AmusementRideDeletedBuildingCleanupSystem,
             // SystemOrder.cs:668), writing to the same ModificationBarrier4B, so the release lands in the frame's barrier before

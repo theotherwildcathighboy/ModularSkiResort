@@ -168,6 +168,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "sound")
+            {
+                LiftSoundTests.Run(Check);
+                foreach (string line in LiftSoundTests.Report)
+                    Console.WriteLine("SOUND " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (LS387 only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             CensusStraightLift();
             CensusMiddleSectionDeletedAndRedrawn();
             CensusApproachSectionDeleted();
@@ -224,6 +233,7 @@ namespace LiftBatch
 
             CatalogTests.Run(Check);
             PitchTests.Run(Check);   // The ride pitch, capacity per type, hub = day model = wait (RP-1..RP-7)
+            LiftSoundTests.Run(Check);   // the lift sounds: table, voices, tower passes, samples (LS387-*)
             LiftTypeTests.Run(Check);
             LoopCacheTests.Run(Check);
             ShuttleTests.Run(Check);

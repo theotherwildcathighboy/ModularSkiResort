@@ -51,6 +51,7 @@ namespace SkiTestBridge
                 case "hook": return HookCommand(args);
                 case "rider": return RiderCommand(args);
                 case "chirp": return ChirpCommand(args);   // TestBridgeSystem.Chirp.cs
+                case "sound": return SoundCommand(args);   // the lift sounds: what plays, tune, mute (TestBridgeSystem.Sound.cs)
                 case "patrol": return PatrolCommand(args);   // TestBridgeSystem.Patrol.cs
                 case "skier": return SkierCommand(args);
                 case "tbar": return TBarCommand(args);   // the T-bar look test: start, read, stop (TestBridgeSystem.TBar.cs)
