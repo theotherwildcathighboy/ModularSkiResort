@@ -126,11 +126,21 @@ namespace AutoGenBatch
                     passes = (x, i, atStart) => SkiLinkRules.Passes(x, i, atStart, t);
                 return TrailJoinRules.LooseEnds(all, allKinds, null, tops, bases, true, new List<float2[]>(), passes).Count;
             }
-            int near = Loose(false), before = Loose(true);
+            int near = Loose(false), stopped = Loose(true);
             int joined = PlannerTrailRules.JoinEnds(shapes, kinds, live, liveKinds, link, null, p => QuickRunsScanJob.Blocked(input, p), out int left);
+            string raw = CornerLine(shapes, kinds, live, out _);
+            var before = new List<TrailShape>(shapes);
+            int rounded = PlannerTrailRules.RoundCorners(shapes, kinds, live, liveKinds, link, null, p => QuickRunsScanJob.Blocked(input, p));
+            Console.WriteLine($"REPORT {where} -> before the rounding, {raw}; {rounded} trail(s) rounded");
+            SlopeBand Band(TrailShape s) => TrailRules.Profile(s, link.GroundY).Band;
+            List<byte> own = kinds;
+            int rerated = Enumerable.Range(0, shapes.Count).Count(i => shapes[i] != null && !ReferenceEquals(shapes[i], before[i]) && own[i] != TrailRules.TrailCatTrack
+                                                                       && Band(shapes[i]) > Band(before[i]));
+            Check(rerated == 0, where + " -> corners", $"{rerated} rounded trail(s) with a harder rating");
             int after = Loose(true);
-            Console.WriteLine($"REPORT {w}: {shapes.Count(s => s != null)} trails beside {live.Count}, {snapped} end(s) snapped; {near} stop short of another trail, skiers do not pass at {before}; {joined} joined, {after} loose");
+            Console.WriteLine($"REPORT {w}: {shapes.Count(s => s != null)} trails beside {live.Count}, {snapped} end(s) snapped; {near} stop short of another trail, skiers do not pass at {stopped}; {joined} joined, {after} loose");
             Check(after == 0 && left == 0, w, $"{after} loose end(s) after a build, {left} the planner could not join");
+            CornerGate(where, shapes, kinds, live, before);
             return shapes;
         }
 

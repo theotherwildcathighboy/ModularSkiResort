@@ -55,6 +55,7 @@ namespace AutoGenBatch
             RunsFirstScoreTests();
             RealizerTests();
             RailTests();
+            SmoothLineTests();
             PlanFieldTests();
             Console.WriteLine($"SUMMARY AutoGenBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
