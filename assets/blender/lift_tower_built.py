@@ -1,5 +1,5 @@
 """
-The built look of the fixed-grip chair towers (lift_tower.py --look built, FG line members).
+The built look of the chair towers (lift_tower.py --look built, FG and DQ members).
 
 The shape that the game relies on stays: mast, axle, lanes, bounds, foundation size, crash pad, number plates, bones. The
 look changes these things:
@@ -11,6 +11,9 @@ look changes these things:
 - Hangers, beams and rockers of the sheave trains are galvanized steel, as on the fixed-grip stations. The mast, the
   crossarm and the lifting frame keep the paint, so a player's color still covers the tower.
 - The pins between beam and wheel rocker hang in straps. On the old towers they float in the gap.
+
+A detachable tower has another head (an outside model or its rebuild): it takes the foundation, base plate, joints, hand box and
+galvanized trains, and its head keeps its shape.
 
 All parts keep the known name prefixes, so the LOD tables and the skin table need no new rows.
 """
@@ -28,7 +31,7 @@ CHAMFER = 0.05              # foundation top edge
 JOINT_W, JOINT_T = 0.075, 0.09
 JOINT_BOLTS = 8
 CLAMP_STEP = 1.9            # conduit clamps along the mast
-TRAIN = ("hanger_", "yoke_", "rocker_main_", "rocker_sub_", "sheave_arm_")
+TRAIN = ("hanger_", "yoke_", "rocker_main_", "rocker_sub_", "rocker_link_", "sheave_arm_")
 
 
 def _prism_uv(o, axis):
@@ -59,10 +62,11 @@ def _foundation(parts):
     me.update()
 
 
-def _base_plate(T, parts):
+def _base_plate(T, parts, spec):
     _remove(parts, lambda n: n.startswith(("flange_mastbase", "bolt_mastbase_")))
     h, c = PLATE_HALF, PLATE_CLIP
-    z0, z1 = T.FG_FLANGE_Z - T.FG_FLANGE_T / 2.0, T.FG_FLANGE_Z + T.FG_FLANGE_T / 2.0
+    zc, t = (T.FG_FLANGE_Z, T.FG_FLANGE_T) if spec.family == "FG" else (T.DQ_FLANGE_Z, T.DQ_FLANGE_T)
+    z0, z1 = zc - t / 2.0, zc + t / 2.0
     ring = [(h, -h + c), (h, h - c), (h - c, h), (-h + c, h), (-h, h - c), (-h, -h + c), (-h + c, -h), (h - c, -h)]
     bm = bmesh.new()
     bm.loops.layers.uv.new("UVMap")
@@ -88,7 +92,7 @@ def _joints(T, parts, spec, info):
     _remove(parts, lambda n: n.startswith("stiff_mastjoint_"))
     for j, z in enumerate(info["joints"], start=1):
         parts += [(o, "paint") for o, _q in K.stiffener_ring(f"mastjoint_{j}", spec.mast_r, w=JOINT_W, t=JOINT_T,
-                                                             loc=(0.0, 0.0, z), segs=16)]
+                                                             loc=(0.0, 0.0, z), segs=info.get("ring_segs", 16))]
         r = spec.mast_r + JOINT_W * 0.58
         for k in range(JOINT_BOLTS):
             a = 2.0 * math.pi * (k + 0.5) / JOINT_BOLTS
@@ -154,15 +158,16 @@ def _pin_lugs(parts):
 
 
 def rebuild(T, parts, spec, info):
-    """Turn the parts of lift_tower.fg_parts into the built look. `T` is the lift_tower module that runs."""
+    """Turn the parts of lift_tower.fg_parts or dq_parts into the built look. `T` is the lift_tower module that runs."""
     _foundation(parts)
     if "mastbase" in " ".join(o.name for o, _k in parts):
-        _base_plate(T, parts)
+        _base_plate(T, parts, spec)
     _joints(T, parts, spec, info)
     if "conduit" in info:
         _conduit(T, parts, spec, info)
-    _crossarm(T, parts, spec)
-    if not T.SKINNED:
-        _pin_lugs(parts)
+    if spec.family == "FG":
+        _crossarm(T, parts, spec)
+        if not T.SKINNED:
+            _pin_lugs(parts)
     parts[:] = [(o, "galv" if o.name.startswith(TRAIN) else k) for o, k in parts]
     return parts

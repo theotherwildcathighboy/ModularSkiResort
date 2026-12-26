@@ -1062,6 +1062,7 @@ MARK_WHITE = _lin((0.85, 0.86, 0.88))  # lift_terminal.py:240 white, as written 
 # sub-object rows stay.
 # --------------------------------------------------------------------------------------
 TEXPASS = None                 # "v1" under --texpass v1, None = off. main() sets it from its own args on every run
+LOOK = "classic"               # --look: "built" = lift_detach_built.py (DQ, previews)
 LIVERY = "off"                 # DQ: this run's livery proposal (main, --livery; needs a pass)
 TEX_SIDECAR = None             # DQ dev (--tex-sidecar DIR): the weathering ladder's map sets + the part map, outside the asset
 # ---- gondola (r4/tex-gd) ------------------------------------------------------------------
@@ -1256,7 +1257,7 @@ def texpass_table(p):
 
 def texpass_parts(parts, p):
     """[(obj, material key)] with the pass's remap applied by part-name prefix (unchanged when off)."""
-    remap = texpass_table(p).get("remap", ())
+    remap = () if LOOK == "built" else texpass_table(p).get("remap", ())       # the built look names its own wall boards
     if remap:
         remap = tuple(LIVERY_REMAP.get(LIVERY, ())) + tuple(remap)
     if not remap:
@@ -2010,6 +2011,9 @@ def expected_room_ids(p):
 def window_centres(p):
     """Revision 1 (f): two housing windows per side at x_mid +- WIN_DX, on the sign line."""
     xm = (p.x_nose + p.x_back) / 2.0
+    if LOOK == "built" and not p.gondola:
+        import lift_detach_built
+        return [(xm + dx, sign_z_centre(p)) for dx in lift_detach_built.window_offsets()]
     return [(xm - WIN_DX, sign_z_centre(p)), (xm + WIN_DX, sign_z_centre(p))]
 
 
@@ -4940,7 +4944,11 @@ def build_station(p):
         parts += build_housing_windows(p)
         for which in ("nose", "back"):
             parts.append((build_endglass(p, which, p.w_half), "glass"))
-            parts += build_endmullions(p, which, (-2.25, 0.0, 2.25), p.z_top,
+            ys = (-2.25, 0.0, 2.25)
+            if LOOK == "built":
+                import lift_detach_built
+                ys = lift_detach_built.MULLIONS
+            parts += build_endmullions(p, which, ys, p.z_top,
                                        p.z_top + 0.45 * p.roof_rise, p.w_half)
         parts += build_gutters(p, DECK_H)
         parts += build_soffit(p)
@@ -4953,6 +4961,9 @@ def build_station(p):
         parts += build_comm(p)
         parts += build_wx(p)
         parts += build_detail(p)             # detail pass 1: dressing + labels (DQ)
+        if LOOK == "built":
+            import lift_detach_built
+            parts = lift_detach_built.rebuild(sys.modules[__name__], parts, p)
     else:
         # revision 1 (the long glazed hall): plinth + curtain walls + portal wall + entries + signs,
         # the shallow roof on deep eaves, its outriggers / lights / snow guards / gutters
@@ -5491,9 +5502,10 @@ def assert_revision1(me, table, fparts, co, p):
                 raise ContractError(f"R1f hsgwin_{tag}{k} z {v[:, 2].min():.2f}..{v[:, 2].max():.2f}"
                                     f" off the band's flat face")
     n_win = sum(1 for n in table if n.startswith("hsgwin_"))
-    if n_win != 4:
-        raise ContractError(f"R1f {n_win} housing windows, want 2 per side")
-    res["R1f"] = (f"2 windows per side {WIN_W} x {WIN_H} m (ratio {WIN_W / WIN_H:.2f}), centers "
+    want = len(window_centres(p))
+    if n_win != 2 * want:
+        raise ContractError(f"R1f {n_win} housing windows, want {want} per side")
+    res["R1f"] = (f"{want} windows per side {WIN_W} x {WIN_H} m (ratio {WIN_W / WIN_H:.2f}), centers "
                   f"x {[round(c[0], 2) for c in window_centres(p)]}, z {sign_z_centre(p):.3f}")
     return res
 
@@ -10211,6 +10223,9 @@ def parse_args(argv=None):
     ap.add_argument("--wx-mast", dest="wx_mast", default="shipped", choices=("shipped", "flange"),
                     help="r147 (previews): flange = a base plate and a sleeve at the crown wind mast's foot; "
                          "shipped = byte for byte")
+    ap.add_argument("--look", default="classic", choices=("classic", "built"),
+                    help="DQ, with --texpass v1: built = the second look (lift_detach_built.py): tapered legs, window groups, "
+                         "battens, roof hoops, plank huts; classic = the shipped station")
     args = ap.parse_args(argv)
     args.argv = list(argv)                  # T316: the manifest records the run's own arguments (MANIFESTARGS)
     args.kind = {"drive": "base", "return": "top"}.get(args.kind, args.kind)
@@ -10329,6 +10344,15 @@ def main(argv=None):
     GD_IDENTITY = args.gd_identity
     LIVERY = args.livery
     TEX_SIDECAR = os.path.abspath(args.tex_sidecar) if args.tex_sidecar else None
+    global LOOK
+    LOOK = args.look
+    import lift_detach_built
+    if LOOK == "built":
+        if args.gondola or TEXPASS != "v1":
+            raise SystemExit("--look built is a DQ station option and needs --texpass v1")
+        lift_detach_built.install(sys.modules[__name__])
+    else:
+        lift_detach_built.uninstall(sys.modules[__name__])
     if GD_IDENTITY and not (TEXPASS and args.gondola):
         raise SystemExit("--gd-identity needs --gondola --texpass v1")
     if LIVERY != "off" and not TEXPASS:
@@ -10484,7 +10508,9 @@ def main(argv=None):
             # in reserved rects (restored 1:1). compose_contact off
             import cs2_sheaves as S
             tp = texpass_table(p)                # --texpass: its roles and its ladder ({} when off)
-            roles = LD.lift_mat_roles(t.data, {**LD.DQ_MAT_ROLES, **S.wheel_roles(), **tp.get("roles", {})})
+            import lift_detach_built
+            roles = LD.lift_mat_roles(t.data, {**LD.DQ_MAT_ROLES, **S.wheel_roles(), **tp.get("roles", {}),
+                                                     **(lift_detach_built.ROLES if LOOK == "built" else {})})
             hook = SteppedWeather(dq_hook, lambda s: dq_weather_spec(name, s),
                                   tp.get("weather_steps", LD.INTENSITY_STEPS),
                                   mat_roles=roles, detail_specs=specs_for(p)(), reserved=rects,
