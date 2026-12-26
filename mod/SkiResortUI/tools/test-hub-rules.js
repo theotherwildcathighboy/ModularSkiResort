@@ -1571,8 +1571,8 @@ function run(srcDir) {
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
-    // build 4070 -> 4082: the three ways of a mid station (Straight, Left, Right).
-    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4082, tools: 14750 };
+    // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
+    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -2708,9 +2708,10 @@ function run(srcDir) {
     }
     eq("T246.14 fixed height: no span list of up to 8 cells shows more than DOCK_ROWS rows, folded or not", [worst, R.DOCK_ROWS, R.DOCK_COLUMNS], [2, 2, 2]);
     {
-      const van = dockSrc.slice(dockSrc.indexOf("function vanillaCells("), dockSrc.indexOf("export function dockCells("));
+      const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+      const van = dock.slice(dock.indexOf("function vanillaCells("), dock.indexOf("export function dockCells("));
       eq("T246.14b dock: a gondola station with an angle to choose shows its Type and Mid station rows, no fold; the fact row drops; the row is in no trail or road dock",
-        [R.dockLayout([2, 2, 2], false, [true, true, false]), van.indexOf("typeCell(") < van.indexOf('key: "mid"') && van.includes("directCell(") === false, (dockSrc.match(/key: "mid"/g) ?? []).length],
+        [R.dockLayout([2, 2, 2], false, [true, true, false]), van.indexOf("typeCell(") < van.indexOf('key: "mid"') && van.includes("directCell(") === false, (dock.match(/key: "mid"/g) ?? []).length],
         [{ rows: [[0], [1]], fold: false, hidden: 0, dropped: 1 }, true, 1]);
     }
     eq("T246.15 dock: no cells -> no rows, no fold; junk spans read 1", [R.dockLayout([], false), R.dockLayout([0, NaN, 5], false)],
