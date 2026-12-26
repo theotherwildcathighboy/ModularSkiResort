@@ -731,13 +731,13 @@ namespace SkiResortMod.Systems
                          $"ClosedMinRebuildIntervalS={Tuning.ClosedMinRebuildIntervalS:0.##} HeartbeatS={Tuning.HeartbeatS:0.##} " +
                          $"ClosedHeartbeatS={Tuning.ClosedHeartbeatS:0.##} RebuildLinesPerWindow={Tuning.RebuildLinesPerWindow} " +
                          $"RebuildLineWindowS={Tuning.RebuildLineWindowS:0.##} WarmupFrames={Tuning.WarmupFrames} " +
-                         $"MinHeightmapResolution={SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution} " +
+                         $"MinHeightmapResolution={TerrainHeightSampler.MinHeightmapResolution} " +
                          $"DutyFactorOpen={SkiRunRatingRules.DutyFactorOpen:0.##} DutyFactorClosed={SkiRunRatingRules.DutyFactorClosed:0.##} " +
                          $"ClosedMinGapS={SkiRunRatingRules.ClosedMinGapS:0.##} BackstopS={Tuning.BackstopS:0.##} " +
                          $"ClosedBackstopS={Tuning.ClosedBackstopS:0.##} WarmupDeadlineS={SkiRunRatingRules.WarmupDeadlineS:0.##} " +
                          $"TerrainEpochDelayFrames={Tuning.TerrainEpochDelayFrames} ShrinkCells={Tuning.ShrinkCells} " +
                          $"RateLinesPerWindow={Tuning.RateLinesPerWindow} RateLineWindowS={Tuning.RateLineWindowS:0.##} " +
-                         $"SlowRecomputeWarnMs={SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs:0.##} DumpRowsMax={Tuning.DumpRowsMax}");
+                         $"SlowRecomputeWarnMs={TerrainHeightSampler.SlowRecomputeWarnMs:0.##} DumpRowsMax={Tuning.DumpRowsMax}");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -1376,7 +1376,7 @@ namespace SkiResortMod.Systems
                     {
                         m_HeightsLogged = true;
                         Mod.Log.Info($"Catalog [rate] terrain heights not usable yet (created {hd0.isCreated}, resolution " +
-                                     $"{hd0.resolution.x}, need {SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution}) — runs " +
+                                     $"{hd0.resolution.x}, need {TerrainHeightSampler.MinHeightmapResolution}) — runs " +
                                      "stay 'being rated' until they are; retried every frame, hub open or closed (logged once per load)");
                     }
                     return;
@@ -1457,7 +1457,7 @@ namespace SkiResortMod.Systems
         private bool HeightsReady(out TerrainHeightData hd)
         {
             hd = m_TerrainSystem.GetHeightData();   // fresh, never cached (feedback system engine notes, Terrain read)
-            return hd.isCreated && hd.resolution.x >= SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution;
+            return hd.isCreated && hd.resolution.x >= TerrainHeightSampler.MinHeightmapResolution;
         }
 
         /// <summary>Rates one run, stores the result, patches its row, logs (bind / edit) or counts (warm-up / terrain / backstop). The
@@ -1566,7 +1566,7 @@ namespace SkiResortMod.Systems
             }
 
             // Once per load, with the numbers. Read before the shrink below
-            if (ms > SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs && !m_SlowRateWarned)
+            if (ms > TerrainHeightSampler.SlowRecomputeWarnMs && !m_SlowRateWarned)
             {
                 m_SlowRateWarned = true;
                 string reasonName = entry.Reason < ReasonNames.Length ? ReasonNames[entry.Reason] : "?";
@@ -1574,7 +1574,7 @@ namespace SkiResortMod.Systems
                     ? $"lattice {m_RateGrid.Nx}×{m_RateGrid.Nz} = {(long)m_RateGrid.Nx * m_RateGrid.Nz} cells"
                     : $"no lattice (plan {detail.PlanStatus})";
                 Mod.Log.Warn($"Catalog [rate] slow rating {ms:F1} ms (above the drawing tooltip's " +
-                             $"SlowRecomputeWarnMs={SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs} ms): run '{row.Name}' " +
+                             $"SlowRecomputeWarnMs={TerrainHeightSampler.SlowRecomputeWarnMs} ms): run '{row.Name}' " +
                              $"{entry.Run.Index}:{entry.Run.Version} ({reasonName}{(background ? ", background" : "")}), " +
                              $"{n} node(s), {detail.AreaM2:F0} m², step {detail.StepM:F1} m (m={m}), {lattice}, " +
                              $"plan {detail.PlanMs:F2} ms, {detail.Sampled} height(s) sampled, status {detail.Status} — " +

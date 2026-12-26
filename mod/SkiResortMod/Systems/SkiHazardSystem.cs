@@ -86,14 +86,15 @@ namespace SkiResortMod.Systems
             public double H, PrevH, StormScale, Load;   // Load: the new snow term of H (0..1), the size roll reads it
             public bool Covered;
             // The slide this memo was aimed for (SkiHazardSystem.Path.cs Aimed; empty in the facts): its path down the slope, the
-            // corridor's line and half width, the debris span on this trail's spine (cm), the other trails it reaches, its record
+            // runout's line and the most it reaches beside it, the debris span on this trail's spine (cm), the other trails it reaches, its record
             public float2[] Path, Runout;
             public int DebrisFromCm, DebrisToCm;
             public List<CrossedTrail> Crossed;
             public SkiTrailSlide Slide;
             public int TopXCm, TopZCm;    // the top in cm (the dice seed)
             public float TopM, BottomM;   // The trail's highest and lowest height (the storm holds' area vertical)
-            public float HalfWidthM;
+            public float HalfWidthM;   // what is hit within it, Snow says
+            public SlideSnow Snow;
             public float2 Release;     // The start zone's first end on the spine (SteepFromM); the slide starts at the higher end
             public bool HasRelease;
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's

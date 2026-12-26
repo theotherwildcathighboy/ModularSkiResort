@@ -154,6 +154,17 @@ namespace SkiResortMod.Systems
             public SlideRow this[int i] => A[i];
         }
 
+        private struct NetEdge : INetEdge
+        {
+            public Bezier4x3 Curve;
+            public Grid Ground;
+            public bool Raised;
+
+            public float3 At(float t) => MathUtils.Position(Curve, t);
+
+            public float OverM(float3 p) => Raised ? p.y - AvalancheZoneRules.HeightAt(ref Ground, p.xz) : 0f;
+        }
+
         /// <summary>Marks the paths From..To with a building's footprint, a road or a rail line in the corridor, and the size that arrives there. A tunnel does not
         /// count, and a bridge only when the slide reaches its deck (HazardWorldRules.ClearanceM, as for a trail's slide).</summary>
         [BurstCompile]
@@ -317,24 +328,11 @@ namespace SkiResortMod.Systems
                         return 0;
                     raised = (data.m_Flags.m_General & CompositionFlags.General.Elevated) != 0 || ((data.m_Flags.m_Left | data.m_Flags.m_Right) & CompositionFlags.Side.Raised) != 0;
                 }
-                const int last = HazardWorldRules.EdgeSamples - 1;
                 var rows = new SnowRows { A = Rows };
-                SlideToe toe = SlideWidthRules.Toe(ref rows, z);
-                var tally = new HazardWorldRules.DeckTally();
-                for (int i = 0; i <= last; i++)
-                {
-                    float3 p = MathUtils.Position(c.m_Bezier, i / (float)last);
-                    byte arrives = z.RowCount == 0 ? AvalancheAreaRules.Arrives(ref pts, z, p.xz) : AvalancheAreaRules.Arrives(ref rows, z, toe, p.xz);
-                    // the height only of a road on pillars or walls: the grid is too coarse for a road cut into a slope
-                    tally.Add(i == 0 || i == last, z.Size, arrives, raised && arrives != 0 ? p.y - GroundAt(p.xz) : 0f);
-                }
-                return tally.Arrives;
-            }
-
-            private float GroundAt(float2 p)
-            {
-                var ground = new Grid { H = Heights };
-                return AvalancheZoneRules.HeightAt(ref ground, p);
+                Bezier4x3 b = c.m_Bezier;
+                // the height only of a road on pillars or walls: the grid is too coarse for a road cut into a slope
+                var edge = new NetEdge { Curve = b, Raised = raised, Ground = new Grid { H = Heights } };
+                return AvalancheAreaRules.Arrives(ref pts, ref rows, z, ref edge, b.a.xz, b.b.xz, b.c.xz, b.d.xz);
             }
         }
 

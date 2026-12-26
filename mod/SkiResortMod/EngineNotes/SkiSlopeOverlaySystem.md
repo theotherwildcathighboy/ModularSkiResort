@@ -110,7 +110,7 @@ Test with the smoothing of the shown colors: 2026-11-19 11:25, the same site and
 The base frame was 3.4 ms faster than in the first test, so the frame was less GPU-bound. The added 1.0 ms at zoom 450 then includes
 the managed cost of about 0.63 ms (the [cost] line). The run heat-map with its strip boxes added 0.08 ms for a run of about 2,750 cells.
 
-The overlay and the run heat-map use the same alpha per strip key (`SkiRunDrawFeedbackSystem.Tuning.KeyAlpha`). The overlay
+The overlay and the run heat-map use the same alpha per strip key (`SlopeBandColors.KeyAlpha`). The overlay
 multiplies it by the fade level at the disk edge.
 
 ## Cursor

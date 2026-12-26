@@ -314,12 +314,6 @@ Hint / unbound / complete / counts while the glade tool is active ("the glade to
 TempCostTooltipSystem.cs:57). So anchoring after it keeps our lines directly below that line. A plain `UpdateAt` would sort after
 every vanilla UITooltip system (UpdateSystem.cs:39-47). The UITooltip phase is already suppressed over UI (TooltipUISystem.cs:48-55).
 
-## Near SkiRunContourSystem
-
-`UndergroundViewSystem` (PreCulling, SystemOrder.cs:632, 1.6.2 :633) derives `contourLinesOn` from the public `globalContourLinesOn`
-each frame (UndergroundViewSystem.cs:67, 120). So our write must land BEFORE it to take effect the same frame. PreCulling runs every
-frame, paused included. The restore path needs this.
-
 ## Near SkiRunOutlineSystem
 
 The setting changes thickness only (the 0.75 snapping of the game is untouched). The system draws its own outline and corner dots for

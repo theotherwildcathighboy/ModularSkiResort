@@ -762,6 +762,52 @@ namespace LiftBatch
                     "the party deadline drives InLine");
         }
 
+        // PT-S: a family with a pet or with a member without a ski day. Every group of 1 to 5 members is split and the result walked through:
+        // no skier keeps a group record, no pet and no staying follower loses its leader unless it can walk alone, nobody is in two places.
+        private static void PtSSplit()
+        {
+            const string W = "party/PT-S";
+            var skiers = new List<int>();
+            PartySplit Of(params (bool IsPet, bool Skis)[] g) => SkiPartyRules.PlanSplit(g, skiers);
+            (bool, bool) S = (false, true), N = (false, false), P = (true, false);
+            s_Check(Of(S, S, S) == PartySplit.All && skiers.Count == 3, W, "all with a ski day: the whole group, as before");
+            s_Check(Of(S, S, S, P) == PartySplit.Cut && skiers.Count == 2 && !skiers.Contains(0), W, "three and a dog: the leader goes in with the dog, two ski");
+            s_Check(Of(S, P) == PartySplit.None && skiers.Count == 0, W, "one with a dog: nobody can hold the dog, both go in");
+            s_Check(Of(S, S, N) == PartySplit.Dissolve && skiers.Count == 2 && skiers.Contains(0), W, "one without a ski day: the other two ski");
+            s_Check(Of(N, S, N) == PartySplit.Cut && skiers.Count == 1 && skiers[0] == 1, W, "a leader without a ski day keeps the rest of its group");
+            s_Check(Of(N, N, P) == PartySplit.None && Of(N, N) == PartySplit.None && Of() == PartySplit.None, W, "nobody with a ski day: nothing");
+            int cases = 0, bad = 0;
+            for (int n = 1; n <= 5; n++)
+                for (int code = 0; code < (int)Math.Pow(3, n); code++)
+                {
+                    var g = new (bool IsPet, bool Skis)[n];
+                    for (int i = 0, c = code; i < n; i++, c /= 3)
+                        g[i] = c % 3 == 0 ? S : c % 3 == 1 ? N : P;
+                    if (g[0].IsPet)
+                        continue;   // GroupSystem.FindBestLeader: a human always leads
+                    cases++;
+                    PartySplit how = SkiPartyRules.PlanSplit(g, skiers);
+                    for (int i = 0; i < n; i++)
+                    {
+                        bool skis = skiers.Contains(i);
+                        bool grouped = how == PartySplit.None || (how == PartySplit.Cut && !skis);   // still in the game's group after the take
+                        bool ok = !skis || (g[i].Skis && !g[i].IsPet && !grouped);
+                        if (g[i].IsPet)
+                            ok &= grouped && !skiers.Contains(0);   // the pet keeps a walking leader
+                        if (how == PartySplit.Cut && i == 0)
+                            ok &= !skis;
+                        if (how == PartySplit.Dissolve)
+                            ok &= skiers.Contains(0) && !g[i].IsPet;
+                        if (!ok)
+                            bad++;
+                    }
+                }
+            s_Check(bad == 0 && cases == 242, W, $"{cases} groups of 1 to 5: nobody stranded ({bad} wrong)");
+            string party = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiRiderSystem.Party.cs");
+            s_Check(party.Contains("if (m_GroupSplit == PartySplit.Cut)") && party.Contains("CutFromGroups(m_SplitCuts);") && party.Contains("foreach (Entity m in m_SplitSkiers)\n            {") &&
+                    party.Contains("if (!CanSeat(m))"), W, "TakeParty cuts, then seats only the skiers, each through CanSeat");
+        }
+
         private static GroupMemberFacts Good(bool leader) => new GroupMemberFacts
         {
             Exists = true, Resident = true, HasGroupMember = !leader, FollowsLeader = !leader, HasTripSource = false, HasBuffer = leader,
@@ -769,6 +815,7 @@ namespace LiftBatch
 
         private static void PtDDissolve()
         {
+            PtSSplit();
             const string W = "party/PT-D";
             var ops = new List<(int, DissolveOp)>();
             var family = new List<GroupMemberFacts> { Good(true), Good(false), Good(false), Good(false) };

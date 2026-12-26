@@ -166,7 +166,12 @@ export const PROBLEM = {
   TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
   DepotNoLine: 39,  // a bus depot with a road stands and no line serves a lodge of any ski area (sev 1). `subject` = the first such depot
+  SkiingOff: 40,  // guests do not ski after an error of the mod. `detail` = SKIING_OFF. sev 3 (all) or 2 (the way down only). `subject` = the sign
+  LiftOut: 41,  // a lift takes no guests until the next load after an error of its own (sev 2). `subject` = its base station
 } as const;
+
+/** ProblemRow.detail of PROBLEM.SkiingOff. C# SkiFaultBook SkiingOff. ForNow = the mod tries once more; ThisLoad = off until the next load. */
+export const SKIING_OFF = { On: 0, AllForNow: 1, AllThisLoad: 2, TrailsForNow: 3, TrailsThisLoad: 4 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach: C# SkiDayRules.ReachCause, the cause that holds at least half of
  *  the recent failed car ski days. None = no clear cause (the plain tip). */

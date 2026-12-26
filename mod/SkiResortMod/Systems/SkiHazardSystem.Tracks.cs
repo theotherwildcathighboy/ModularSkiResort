@@ -1,7 +1,7 @@
 // Mountain hazards, debris on tracks and paths. The pure rules are HazardWorldRules.cs ("Tracks", "Paths"); this
 // partial applies them from the road scan (RoadDebrisFor: one scan per slide) and the expiry check.
 //   Tracks     every train or tram edge (Edge + Curve + SubLane + Composition, TrainTrack or TramTrack, not a road) whose curve samples
-//              touch the corridor, with the road rule's tunnel, snow-shed and bridge tests; and the tram lanes of a road edge that gets debris.
+//              lie in the slide's snow, with the road rule's tunnel, snow-shed and bridge tests; and the tram lanes of a road edge that gets debris.
 //              Each edge track lane (TrackLane) runs at HazardWorldRules.TrackSpeedAfterSlide: half the composition speed
 //              (TrackComposition, RoadComposition on a tram road). Nothing else: no Updated, no PathfindUpdated (no reroute, no line
 //              warning, no train stuck; trains read TrackLane.m_SpeedLimit each step, VehicleUtils.cs:708-717). Node lanes untouched.
@@ -11,9 +11,9 @@
 //              after a load puts every edge track lane at exactly half its composition speed back to full (TrackSweep), retried while
 //              compositions are not resolved yet (Composition is not saved, IEmptySerializable). One "Hazard [load]" line.
 //              Residue: a player who removes the mod keeps the half speed on those lanes until the edge is rebuilt.
-//   Paths      a pedestrian path edge (composition with PathwayComposition) in the corridor (tunnels, sheds and bridges spared, as above):
+//   Paths      a pedestrian path edge (composition with PathwayComposition) in the snow (tunnels, sheds and bridges spared, as above):
 //              logged and counted only. No vanilla lever slows
-//              walkers (HumanNavigationSystem.cs:700-781); the debris look is the slide's own deposit on the corridor.
+//              walkers (HumanNavigationSystem.cs:700-781); the debris look is the slide's own deposit.
 // Saved: nothing of ours (the speed is vanilla's TrackLane field; the list and the timers are memory only).
 
 using System.Collections.Generic;
@@ -101,8 +101,8 @@ namespace SkiResortMod.Systems
             return speed > 0f;
         }
 
-        /// <summary>Slide: the train / tram edges and the path edges in the corridor (the road scan's sample, tunnel and shed tests).</summary>
-        private void TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, float[] ground,
+        /// <summary>Slide: the train / tram edges and the path edges in the snow (the road scan's sample, tunnel and shed tests).</summary>
+        private void TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, bool[] inSnow, float[] ground,
                                     List<ShedBand> sheds, List<int> onGround, DeckReach decks, BridgeTally bridges)
         {
             using (NativeArray<Entity> edges = EdgesIn(m_TrackQuery, out NativeArray<Curve> curves))
@@ -110,7 +110,7 @@ namespace SkiResortMod.Systems
             {
                 for (int i = 0; i < edges.Length; i++)
                 {
-                    RoadEdgeFate fate = FateOf(edges[i], curves[i].m_Bezier, m, lo, hi, samples, ground, sheds, onGround, decks, out float deck, out bool deckHit);
+                    RoadEdgeFate fate = FateOf(edges[i], curves[i].m_Bezier, m, lo, hi, samples, inSnow, ground, sheds, onGround, decks, out float deck, out bool deckHit);
                     if (fate == RoadEdgeFate.Miss)
                         continue;
                     Entity edge = edges[i];
@@ -135,7 +135,7 @@ namespace SkiResortMod.Systems
                     if (deckHit)
                     {
                         bridges.NoteHit(edge, SnowShedRules.HostTrack);
-                        FindDeck(edge, SnowShedRules.HostTrack, samples, onGround, m);
+                        FindDeck(edge, SnowShedRules.HostTrack, samples, inSnow, onGround);
                     }
                     SlowTrackLanes(edge, trail, fallback, "track");
                 }
@@ -151,7 +151,7 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.TryGetComponent(edge, out Composition comp) || comp.m_Edge == Entity.Null ||
                         !EntityManager.HasComponent<PathwayComposition>(comp.m_Edge))
                         continue;   // not a pedestrian path (a fence, a shed net, a power line ...)
-                    RoadEdgeFate fate = FateOf(edge, curves[i].m_Bezier, m, lo, hi, samples, ground, sheds, onGround, decks, out float deck, out bool deckHit);
+                    RoadEdgeFate fate = FateOf(edge, curves[i].m_Bezier, m, lo, hi, samples, inSnow, ground, sheds, onGround, decks, out float deck, out bool deckHit);
                     if (fate == RoadEdgeFate.Miss || fate == RoadEdgeFate.Tunnel)
                         continue;
                     if (fate == RoadEdgeFate.Bridge)
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
                     if (deckHit)
                     {
                         bridges.NoteHit(edge, SnowShedRules.HostPath);
-                        FindDeck(edge, SnowShedRules.HostPath, samples, onGround, m);
+                        FindDeck(edge, SnowShedRules.HostPath, samples, inSnow, onGround);
                     }
                     m_PathsHit++;
                     if (pathEdges++ == 0)
@@ -180,10 +180,10 @@ namespace SkiResortMod.Systems
                              $"{firstPath.Index}:{firstPath.Version} (a look only: walkers keep their speed)");
         }
 
-        /// <summary>The road rule's edge test: the control-point box against the corridor box, the samples in the corridor, the bridge
+        /// <summary>The road rule's edge test: the control-point box against the slide's box, the samples in the snow, the bridge
         /// samples (the terrain under them), the sheds over them, the tunnel. <paramref name="deck"/>: the lowest bridge sample's height
         /// over the terrain (NaN: none). <paramref name="deckHit"/>: a large slide reaches the edge's bridge deck.</summary>
-        private RoadEdgeFate FateOf(Entity edge, Bezier4x3 b, in TrailMemo m, float2 lo, float2 hi, float3[] samples, float[] ground,
+        private RoadEdgeFate FateOf(Entity edge, Bezier4x3 b, in TrailMemo m, float2 lo, float2 hi, float3[] samples, bool[] inSnow, float[] ground,
                                     List<ShedBand> sheds, List<int> onGround, DeckReach decks, out float deck, out bool deckHit)
         {
             deckHit = false;
@@ -194,17 +194,18 @@ namespace SkiResortMod.Systems
                 return RoadEdgeFate.Miss;
             for (int k = 0; k < samples.Length; k++)
                 samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));
-            HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, null, out int inside, out _, out _);
+            HazardWorldRules.HitSamples(samples, t => MathUtils.Position(b, t), m.Snow.Hits, inSnow);
+            HazardWorldRules.CountSamples(samples, inSnow, null, null, out int inside, out _, out _);
             int underShed = 0, bridged = 0;
             if (inside > 0)
             {
                 ShedsOver(edge, b, sheds);
                 GroundUnder(samples, ground);
                 decks.At(samples, ground);
-                HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged, out _, onGround, decks.ClearM);
+                HazardWorldRules.CountSamples(samples, inSnow, sheds, ground, out inside, out underShed, out bridged, out _, onGround, decks.ClearM);
                 deckHit = HazardWorldRules.DeckHit(samples, ground, onGround);
                 if (bridged > 0)
-                    deck = HazardWorldRules.LowestDeckM(samples, m.Runout, m.HalfWidthM, ground, decks.ClearM);
+                    deck = HazardWorldRules.LowestDeckM(samples, inSnow, ground, decks.ClearM);
             }
             return HazardWorldRules.EdgeFate(inside > 0 && TunnelEdge(edge), inside, underShed, bridged);
         }

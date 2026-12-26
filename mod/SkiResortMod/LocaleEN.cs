@@ -420,10 +420,10 @@ namespace SkiResortMod
                 },
 
                 // --- Run drawing feedback -------------------------------------------------------------------
-                // Mouse tooltip of SkiRunTooltipSystem while the area tool draws or edits a run, read through LocalizedString.Id(key); the
+                // Mouse tooltip of SkiRunTooltipSystem while the area tool reshapes a 1.0 run, read through LocalizedString.Id(key); the
                 // bracketed band suffix is the SlopeBand member name. Pitch / drop / patch labels precede IntTooltip values whose units the
                 // UI formats, so they carry no number. CRUX_PITCH replaces STEEPEST_PITCH; APPROX_PITCH replaces CRUX_PITCH when the outline
-                // is broken. RUN_FEE labels the one-time fee row. Details: EngineNotes/LocaleEN.md
+                // is broken. Details: EngineNotes/LocaleEN.md
                 { "SkiResort.SlopeBand[Flat]", "Flat (too gentle to rate)" },
                 { "SkiResort.SlopeBand[Green]", "Green circle" },
                 { "SkiResort.SlopeBand[Blue]", "Blue square" },
@@ -448,13 +448,6 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX_WIDE", "Avg {AD} · steepest {SD} · wide {W} at the crux" },
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX_SHARE", "Avg {AD} · steepest {SD} · only {SS} of the trail is steeper than {ST}" },
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX_GENTLE", "Avg {AD} · steepest {SD} · gentle trail, short steep pitch" },
-                { "SkiResort.Tooltip.RUN_FEE", "Trail fee (one-time)" },
-                { "SkiResort.Tooltip.RATING_SO_FAR", "{BAND} (so far)" },
-                {
-                    "SkiResort.Tooltip.NO_GATE_IN_RANGE",
-                    "No Ski Area Welcome Sign within {RADIUS}: this trail will not count until " +
-                    "one is placed nearby"
-                },
                 // The run's horizontal length, an IntTooltip label in front of a "length" unit value
                 // (SkiRunTooltipSystem.KeyLength).
                 { "SkiResort.Tooltip.RUN_LENGTH", "Length" },
@@ -1732,6 +1725,15 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "This depot has no road, so its buses cannot leave." },
+                // C# HubProblemCode SkiingOff (Detail = SkiingOff) and LiftOut.
+                { "SkiResort.Hub.PROBLEM[SkiingOffForNow]", "Skiing is off. It starts again in a few hours" },
+                { "SkiResort.Hub.PROBLEM[SkiingOff]", "Skiing is off until you load the city again" },
+                { "SkiResort.Hub.PROBLEM[TrailsOffForNow]", "No guest skis down. This starts again in a few hours" },
+                { "SkiResort.Hub.PROBLEM[TrailsOff]", "No guest skis down until you load the city again" },
+                { "SkiResort.Hub.PROBLEM[LiftOut]", "{NAME}: no guests until you load the city again" },
+                { "SkiResort.Hub.PROBLEM_TIP[SkiingOff]", "The mod had an error and sent all skiers home. Guests still visit the lodges. The mod log shows the error." },
+                { "SkiResort.Hub.PROBLEM_TIP[TrailsOff]", "The mod had an error. Guests ride the lifts and go home from the top. The mod log shows the error." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftOut]", "The mod had an error at this lift. The other lifts take guests. The mod log shows the error." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "A line serves a lodge when it is complete, has buses, operates by day and stops near the lodge." },
                 // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },

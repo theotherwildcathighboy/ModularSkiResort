@@ -5,8 +5,8 @@
 //        forced = true, chance 1, dice 0): past the dice and the DayGate (the bridge skips the lift hours, coverage, the injury option and
 //        the city's Natural disasters), but NOT past custody: the occupancy check without the trail's skiers runs first, and an occupied
 //        trail does not slide (the reply says why). Then Slide (debris, lifts, buildings, roads) and the catch request (at most 2 skiers, 1
-//        with an active patrol building in the area; SkiCarrierSystem applies it in its next frame). `dry` replies the skiers in the corridor
-//        and the path without the slide. A slide on a trail without skiers in the corridor hurts nobody (start a ski day first).
+//        with an active patrol building in the area; SkiCarrierSystem applies it in its next frame). `dry` replies the skiers in the slide's snow
+//        and the path without the slide. A slide on a trail without skiers in its snow hurts nobody (start a ski day first).
 //   world: read only. The injury counters (SkiHurtSystem, SkiRiderSystem.ReleaseHurt, SkiCarrierSystem's catches), the citizens injured last
 //        with their vanilla HealthProblem (flags, the healthcare request and its Dispatched handler = the ambulance, whether the creature sits
 //        in a vehicle), the road edges with debris (per car lane: the wear now, the wear before the slide, vanilla's speed factor) and the
@@ -48,10 +48,10 @@ namespace SkiTestBridge
                 throw new InvalidOperationException($"trail {HazardTrailName(trail)} has no slide path (no start zone, no slope or no height data yet)");
             object hz = HazardComp(trail) ?? throw new InvalidOperationException("the trail has no SkiTrailHazard yet (wait for the first pass)");
             object carriers = HzField("m_Carriers");
-            int onRunout = (int)carriers.GetType().GetMethod("SkiersInCorridor", kAny).Invoke(carriers, new object[] { trail, runout, (float)F(m, "HalfWidthM") });
+            int onRunout = (int)carriers.GetType().GetMethod("SkiersInSnow", kAny).Invoke(carriers, new object[] { trail, F(m, "Snow") });
             var reply = new JObject
             {
-                ["trail"] = EntityId(trail), ["name"] = HazardTrailName(trail), ["skiersInCorridor"] = onRunout, ["covered"] = (bool)F(m, "Covered"),
+                ["trail"] = EntityId(trail), ["name"] = HazardTrailName(trail), ["skiersInSnow"] = onRunout, ["covered"] = (bool)F(m, "Covered"),
                 ["danger"] = Math.Round((double)F(m, "H"), 3), ["halfWidthM"] = Math.Round((float)F(m, "HalfWidthM"), 1),
                 ["terrain"] = Math.Round((float)F(m, "Terrain"), 3), ["forestAnchor"] = Math.Round((float)F(m, "Anchor"), 3),
             };

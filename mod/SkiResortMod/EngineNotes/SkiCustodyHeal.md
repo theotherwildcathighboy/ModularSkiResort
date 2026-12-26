@@ -14,7 +14,9 @@ One is a rider on the marked kinds 1-3. One is a rider on a marked anchor or car
 Only riders on placeholders, on kind-0 vehicles and on anchors whose host is gone are released.
 
 A custody system that switches itself off after an exception releases its own riders and calls `NoteCustodyOff`. Its riders are no longer
-kept, and a pass runs at once. This is the backstop for a release that threw. `NoteLunchOff` does the same for one lunch rider.
+kept, and a pass runs at once. This is the backstop for a release that threw. When the
+system starts again it calls `NoteCustodyOn`. `NoteStuck` does the same for one rider whose own release threw, on any vehicle: the next pass
+does not keep that rider, all others stay kept.
 
 ## A pass takes two frames
 

@@ -32,6 +32,13 @@ namespace SkiResortMod.Systems
     /// <summary>What a slide does to one road edge (HazardWorldRules.EdgeFate).</summary>
     public enum RoadEdgeFate : byte { Miss = 0, Tunnel = 1, Shed = 2, Debris = 3, Bridge = 4 }
 
+    /// <summary>One edge and the snow it may lie in.</summary>
+    internal interface IEdgeSnow
+    {
+        /// <summary>The snow covers the edge at <paramref name="t"/> (0 to 1).</summary>
+        bool Covers(float t);
+    }
+
     public static class HazardWorldRules
     {
         // ---------------------------------------------------------------------------------------------------------------- daytime slides
@@ -203,6 +210,7 @@ namespace SkiResortMod.Systems
         public const float ClearedWear = 2.5f;     // under it vanilla's slowdown is 0 (VehicleUtils.cs:646)
         public const double RoadFallbackHours = 24.0;
         public const int EdgeSamples = 9;          // curve samples per road edge (t = 0, 1/8, ..., 1)
+        public const float CrossStepM = 3f;        // the search between two samples; the narrowest snow is 8 m wide
         /// <summary>Vanilla's drive-speed factor of a lane at this wear (VehicleUtils.ModifyDriveSpeed, 1.7.0f1 :644-648): 1 - s^2 x 0.5,
         /// s = saturate((wear - 2.5) x 2 / 15). Mirrored for the host test and the log.</summary>
         public static float SpeedFactor(float wear)
@@ -221,8 +229,8 @@ namespace SkiResortMod.Systems
         public static float WearAfterFallback(float wearNow, float wearBefore) =>
             math.isfinite(wearBefore) ? math.min(math.isfinite(wearNow) ? wearNow : wearBefore, math.max(0f, wearBefore)) : 0f;
 
-        /// <summary>A road edge in a slide: a tunnel is never hit; with no curve sample in the corridor it is a miss; when every sample in the
-        /// corridor is either under a snow shed or a bridge sample (Bridged) it is spared: by the shed when any sample needed the shed,
+        /// <summary>A road edge in a slide: a tunnel is never hit; with no curve sample in the snow it is a miss; when every sample in the
+        /// snow is either under a snow shed or a bridge sample (Bridged) it is spared: by the shed when any sample needed the shed,
         /// else as a bridge; any sample left on the ground: debris.</summary>
         public static RoadEdgeFate EdgeFate(bool tunnel, int samplesIn, int samplesUnderShed, int samplesBridged)
         {
@@ -238,7 +246,7 @@ namespace SkiResortMod.Systems
         // ---- bridges (debris and sheds use height honestly) ---------------------
         /// <summary>A host sample (road, track, path) more than this over the terrain under it is a bridge deck: a slide of size 1 to 3 runs under
         /// it and leaves no debris there (sizes 4 and 5: ClearanceM). The deposit is at most AvalancheLookRules.PileMaxM 3.5 m of mound plus BlockMaxHeightM 1.0 m of block on
-        /// top (4.5 m, at the toe's middle of the largest slide only), under the clearance. 5 m stays: two logged decks with low corridor
+        /// top (4.5 m, at the toe's middle of the largest slide only), under the clearance. 5 m stays: two logged decks with low
         /// samples at 5.1 m are spared, and a deeper pile is a look, not a reason to put debris on more bridges. Vanilla puts a road on retaining walls from its ElevationLimit 4 m and on pillars from 8 m
         /// (NetCompositionHelpers.GetElevationFlags; NetInitializeSystem.cs:934), so a 4 m wall road still gets debris and a small slide spares every
         /// pillar bridge. ResortBatch AV-D6 reads the two look constants from AvalancheLookRules.cs and keeps this over their sum.</summary>
@@ -318,33 +326,77 @@ namespace SkiResortMod.Systems
         public static bool IsTunnel(bool hasElevation, float2 elevation, bool compositionTunnel) =>
             hasElevation && elevation.x < 0f && elevation.y < 0f && compositionTunnel;
 
-        /// <summary>A point lies in the corridor (the runout polyline widened by <paramref name="halfWidthM"/>).</summary>
-        public static bool InCorridor(float2[] runout, float halfWidthM, float2 p) =>
-            runout != null && runout.Length > 0 && HazardSlideRules.PolylineDist2(runout, p) <= halfWidthM * halfWidthM;
+        /// <summary>Which of an edge's samples the snow covers (<paramref name="covers"/>, plan). Snow narrower than the gap between two samples
+        /// still hits the edge it crosses: a sample between the ends moves along the edge (<paramref name="at"/>, t = 0 to 1) to the middle of
+        /// that crossing, so the bridge and the shed tests look at the place that is hit.</summary>
+        public static void HitSamples(float3[] samples, System.Func<float, float3> at, System.Func<float2, bool> covers, bool[] hit)
+        {
+            int last = samples.Length - 1;
+            for (int k = 0; k <= last; k++)
+                hit[k] = covers(samples[k].xz);
+            var edge = new CalledEdge { At = at, Snow = covers };
+            for (int k = 0; k < last; k++)
+                if (!hit[k] && !hit[k + 1] && Crossing(ref edge, k, last, math.distance(samples[k].xz, samples[k + 1].xz), out float t, out int move))
+                {
+                    samples[move] = at(t);
+                    hit[move] = true;
+                }
+        }
 
-        /// <summary>Counts a road edge's samples in the corridor (plan) and, of those, the bridge samples (more than BridgeClearanceM over
+        private struct CalledEdge : IEdgeSnow
+        {
+            public System.Func<float, float3> At;
+            public System.Func<float2, bool> Snow;
+            public bool Covers(float t) => Snow(At(t).xz);
+        }
+
+        /// <summary>Snow that crosses an edge between its samples <paramref name="k"/> and k + 1 (<paramref name="gapM"/> apart), which both lie beside
+        /// it: the middle of the crossing (<paramref name="t"/>, 0 to 1 along the edge) and the sample that moves there. The slide and the
+        /// avalanche map's job both ask here.</summary>
+        internal static bool Crossing<E>(ref E edge, int k, int last, float gapM, out float t, out int move) where E : struct, IEdgeSnow
+        {
+            t = 0f;
+            move = 0;
+            int steps = (int)math.ceil(gapM / CrossStepM), from = 0, to = 0;
+            for (int i = 1; i < steps; i++)
+                if (edge.Covers((k + i / (float)steps) / last))
+                {
+                    from = from == 0 ? i : from;
+                    to = i;
+                }
+            if (from == 0)
+                return false;
+            float share = (from + to) / (2f * steps);
+            if (!edge.Covers((k + share) / last))
+                share = from / (float)steps;   // two crossings: the first one
+            move = k + 1 == last || (k > 0 && share < 0.5f) ? k : k + 1;
+            t = (k + share) / last;
+            return move != 0;   // an edge of one piece has only its ends
+        }
+
+        /// <summary>Counts a road edge's samples in the snow (<paramref name="hit"/>, HitSamples) and, of those, the bridge samples (more than BridgeClearanceM over
         /// the terrain under them, <paramref name="groundY"/>[k]; null: no bridge test) and the ones under a snow shed (the shed net's
         /// band, SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM of the spine's height there).
         /// A bridge sample counts as a bridge only, never also under a shed. An end sample on the ground (t = 0 or 1: the node the edge
-        /// shares with its neighbors) of an edge with a bridge sample between its ends in the corridor does not count (JoinsOnGround).</summary>
-        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
+        /// shares with its neighbors) of an edge with a bridge sample between its ends in the snow does not count (JoinsOnGround).</summary>
+        public static void CountSamples(float3[] samples, bool[] hit, IReadOnlyList<ShedBand> sheds, float[] groundY,
                                         out int inside, out int underShed, out int bridged) =>
-            CountSamples(samples, runout, halfWidthM, sheds, groundY, out inside, out underShed, out bridged, out _);
+            CountSamples(samples, hit, sheds, groundY, out inside, out underShed, out bridged, out _);
 
         /// <summary>CountSamples, with <paramref name="joints"/>: the end samples on the ground left out because the edge has a bridge
-        /// sample between its ends in the corridor. Why: an edge's two end samples lie on its nodes, where the bridge meets the road on the ground (an
+        /// sample between its ends in the snow. Why: an edge's two end samples lie on its nodes, where the bridge meets the road on the ground (an
         /// abutment, a junction); the terrain there is honestly at deck height, but that point is the neighbor edge's too, and the neighbor on
         /// the ground takes the debris through its own samples. A bridge edge is judged by its body: debris only when a sample between its
-        /// ends lies on the ground in the corridor (the abutment rule), never for its joint alone. An edge with no bridge sample between
-        /// its ends keeps every sample (a ground road whose node alone lies in the corridor still gets debris).</summary>
-        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
+        /// ends lies on the ground in the snow (the abutment rule), never for its joint alone. An edge with no bridge sample between
+        /// its ends keeps every sample (a ground road whose node alone lies in the snow still gets debris).</summary>
+        public static void CountSamples(float3[] samples, bool[] hit, IReadOnlyList<ShedBand> sheds, float[] groundY,
                                         out int inside, out int underShed, out int bridged, out int joints) =>
-            CountSamples(samples, runout, halfWidthM, sheds, groundY, out inside, out underShed, out bridged, out joints, null);
+            CountSamples(samples, hit, sheds, groundY, out inside, out underShed, out bridged, out joints, null);
 
         /// <summary>CountSamples, with <paramref name="onGround"/> (may be null): the indices of the samples that decide debris (in the
-        /// corridor, neither a bridge sample nor under a shed, joints left out), for the [raised] line. <paramref name="clearM"/>: the
+        /// snow, neither a bridge sample nor under a shed, joints left out), for the [raised] line. <paramref name="clearM"/>: the
         /// clearance at each sample (ClearanceM); null: BridgeClearanceM. A deck within it counts like a road on the ground, a shed on it included.</summary>
-        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
+        public static void CountSamples(float3[] samples, bool[] hit, IReadOnlyList<ShedBand> sheds, float[] groundY,
                                         out int inside, out int underShed, out int bridged, out int joints, List<int> onGround, float[] clearM = null)
         {
             inside = underShed = bridged = joints = 0;
@@ -355,7 +407,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < samples.Length; k++)
             {
                 float3 p = samples[k];
-                if (!InCorridor(runout, halfWidthM, p.xz))
+                if (!hit[k])
                     continue;
                 inside++;
                 bool end = k == 0 || k == last;
@@ -402,13 +454,13 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
-        /// <summary>The edge's end samples on the ground in the corridor are joints, left out of its fate: it has a bridge sample between
-        /// its ends in the corridor.</summary>
+        /// <summary>The edge's end samples on the ground in the snow are joints, left out of its fate: it has a bridge sample between
+        /// its ends in the snow.</summary>
         public static bool JoinsOnGround(int bodySamplesBridged, int endSamplesOnGround) => bodySamplesBridged > 0 && endSamplesOnGround > 0;
 
-        /// <summary>The debris line's height list: each sample's height over the terrain (m, one decimal), "*" after one in the corridor,
+        /// <summary>The debris line's height list: each sample's height over the terrain (m, one decimal), "*" after one in the snow,
         /// "-" without terrain. For an edge with any sample more than BridgeClearanceM up, so the next session reads which part was low.</summary>
-        public static string HeightsText(float3[] samples, float[] groundY, float2[] runout, float halfWidthM)
+        public static string HeightsText(float3[] samples, float[] groundY, bool[] hit)
         {
             if (samples == null || groundY == null)
                 return "-";
@@ -419,13 +471,13 @@ namespace SkiResortMod.Systems
                     sb.Append(' ');
                 float g = k < groundY.Length ? groundY[k] : float.NaN;
                 sb.Append(math.isfinite(g) ? (samples[k].y - g).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "-");
-                if (InCorridor(runout, halfWidthM, samples[k].xz))
+                if (hit[k])
                     sb.Append('*');
             }
             return sb.ToString();
         }
 
-        /// <summary>Any sample of the edge stands more than BridgeClearanceM over the terrain (in the corridor or not).</summary>
+        /// <summary>Any sample of the edge stands more than BridgeClearanceM over the terrain (in the snow or not).</summary>
         public static bool AnyRaised(float3[] samples, float[] groundY)
         {
             if (samples == null || groundY == null)
@@ -445,16 +497,16 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The lowest height over the terrain among the corridor samples that are bridge samples (the log's "deck N m up"); NaN when
+        /// <summary>The lowest height over the terrain among the samples in the snow that are bridge samples (the log's "deck N m up"); NaN when
         /// there is none.</summary>
-        public static float LowestDeckM(float3[] samples, float2[] runout, float halfWidthM, float[] groundY, float[] clearM = null)
+        public static float LowestDeckM(float3[] samples, bool[] hit, float[] groundY, float[] clearM = null)
         {
             float low = float.NaN;
             if (samples == null || groundY == null)
                 return low;
             for (int k = 0; k < samples.Length && k < groundY.Length; k++)
             {
-                if (!InCorridor(runout, halfWidthM, samples[k].xz) || !Bridged(samples[k].y, groundY[k], clearM != null ? clearM[k] : BridgeClearanceM))
+                if (!hit[k] || !Bridged(samples[k].y, groundY[k], clearM != null ? clearM[k] : BridgeClearanceM))
                     continue;
                 float h = samples[k].y - groundY[k];
                 low = float.IsNaN(low) ? h : math.min(low, h);

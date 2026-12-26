@@ -72,12 +72,12 @@ namespace SkiResortMod.Systems
             return Smooth(math.saturate((share - 0.25f) / 0.5f));
         }
 
-        /// <summary>A sample outside the corridor says nothing about the height: it counts as reached, the corridor itself cuts there.</summary>
-        public static bool[] ReachedOf(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<int> deciding)
+        /// <summary>A sample beside the snow says nothing about the height: it counts as reached, the snow's own edge cuts there.</summary>
+        public static bool[] ReachedOf(bool[] hit, IReadOnlyList<int> deciding)
         {
-            var r = new bool[samples.Length];
+            var r = new bool[hit.Length];
             for (int k = 0; k < r.Length; k++)
-                r[k] = HazardSlideRules.PolylineDist2(runout, samples[k].xz) > halfWidthM * halfWidthM;
+                r[k] = !hit[k];
             for (int i = 0; i < deciding.Count; i++)
                 r[deciding[i]] = true;
             return r;

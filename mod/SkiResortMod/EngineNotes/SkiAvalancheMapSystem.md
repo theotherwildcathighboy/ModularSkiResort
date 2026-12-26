@@ -26,7 +26,8 @@ new one is ready.
 
 - Buildings: the static object tree, only branches with `BoundsMask.HasLot`. The footprint must touch the corridor (the half width of the
   largest slide there, the most its snow can cover). Ruins that belong to the map count too, because the game gives them the same component.
-- Roads, train and tram tracks: the net tree, 9 points on each edge. An edge with the composition flag Tunnel does not count.
+- Roads, train and tram tracks: the net tree, 9 points on each edge. A narrow track can pass between two points. The job then looks along
+  the edge for the crossing, with the slide's own search (`HazardWorldRules.Crossing`). An edge with the composition flag Tunnel does not count.
   A raised edge (pillars or walls) counts where the slide reaches it, by the rule of a trail's slide (`HazardWorldRules.ClearanceM`). The
   ground under it comes from the scan's 14 m grid. The slide reads the exact terrain, so a deck near the limit can differ.
 - A road under a snow shed still counts. The shed saves the road, and the path is still there.

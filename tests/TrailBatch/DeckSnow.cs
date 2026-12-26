@@ -119,9 +119,9 @@ namespace TrailBatch
             Check(all > 100 && open <= 0.03f * all, "AV-K2", $"{open} of {all} points of the deck under the slide are bare");
             // the height rule: samples the slide does not reach stay clear
             DeckStrip low = DeckEdge(b, -95f, 0f);
-            low.Reached = DeckSnowRules.ReachedOf(low.Samples, runout, half, new List<int>());
+            low.Reached = DeckSnowRules.ReachedOf(low.Samples.Select(p => HazardSlideRules.PolylineDist2(runout, p.xz) <= half * half).ToArray(), new List<int>());
             Check(DeckSnowRules.Lay(low, At(half), 4000, 7u) == null, "AV-K3", "a deck over the slide's reach has snow");
-            Check(low.Reached[0] && !low.Reached[8], "AV-K3", "a sample outside the corridor says nothing about the height");
+            Check(low.Reached[0] && !low.Reached[8], "AV-K3", "a sample beside the snow says nothing about the height");
             Check(DeckSnowRules.Lay(e0, q => half - math.distance(q, 900f), 4000, 7u) == null, "AV-K3", "a deck far from the slide has snow");
             // the joint of two edges: the last row of one is the first of the other
             float step = 0f;
