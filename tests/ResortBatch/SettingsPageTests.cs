@@ -27,8 +27,8 @@ namespace ResortBatch
         // tab / group / level: the rows in page order
         private static readonly (string Tab, string Group, string Level, string Rows)[] Page =
         {
-            ("General", "Hub", S, "ShowHubButton HubAnimations SkiAreaChirps RunGradeScheme"),
-            ("General", "Hub", A, "OpenHubOnSignSelect"),
+            ("General", "Hub", S, "ShowHubButton SkiAreaChirps RunGradeScheme"),
+            ("General", "Hub", A, "HubAnimations OpenHubOnSignSelect"),
             ("General", "Units", S, "UnitLengths UnitWeather SlopeUnit"),
             ("Guests", "Guests", S, "SkiDayLocalsPct SkiDayTouristsPct SkiDayReachKm ResortTourismBonusPct"),
             ("Guests", "Guests", A, "LunchBreak SkiDayPowderPct PowderRush MorningTilt SightseeingSki ColdTourismThresholdC"),
@@ -141,7 +141,7 @@ namespace ResortBatch
             Check(Page.GroupBy(x => x.Group).All(g => g.Select(x => x.Tab).Distinct().Count() == 1), "OP-1", "one group name is on two tabs");
 
             int Values(string level) => props.Count(p => want.TryGetValue(p.Name, out var w) && w.Level == level && p.PropertyType != typeof(ProxyBinding) && !Has<SettingsUIButtonAttribute>(p));
-            Check(Values(S) == 30 && Values(A) == 23, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 23 (the owner asked for few: think twice before one more)");
+            Check(Values(S) == 30 && Values(A) == 24, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 24 (the owner asked for few: think twice before one more)");
         }
 
         private static void Texts(PropertyInfo[] props)
