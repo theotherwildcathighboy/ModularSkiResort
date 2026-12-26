@@ -939,7 +939,7 @@ export const HUB_LOC = {
   cardLast: ["SkiResort.Hub.SEASON_CARD[Last]", "Last season's result"],
   cardRecord: ["SkiResort.Hub.SEASON_CARD[Record]", "Best season yet"],
   cardRides: ["SkiResort.Hub.SEASON_CARD[Rides]", "Lift rides"],
-  cardNoLoss: ["SkiResort.Hub.SEASON_CARD[NoLoss]", "No month of this season lost money."],
+  cardNoLoss: ["SkiResort.Hub.SEASON_CARD[NoLoss]", "No full ski month of this season lost money."],
   cardClose: ["SkiResort.Hub.SEASON_CARD[Close]", "Close"],
   ovLook: ["SkiResort.Hub.OVERVIEW[Look]", "Worth a look"],
   ovHide: ["SkiResort.Hub.OVERVIEW[Hide]", "Put aside until the next ski season"],

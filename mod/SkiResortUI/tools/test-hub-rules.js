@@ -5089,20 +5089,20 @@ function run(srcDir) {
       [need(N.Attraction, 75, 150), need(N.MonthGuests, -1, 100), need(N.YearProfit, -5000, 0, { months: 9, monthsNeeded: 12 }), need(N.YearProfit, -5000, 0, { months: 12, monthsNeeded: 12 }), need(N.GoodMonths, 2, 8), need(N.Lift, 1, 1, { done: true })].map(ST.needShare), [0.5, 0, 0.75, 0, 0.25, 1]);
     // two seasons from July 2026: guests from December to March, the months between are 0
     const first = 2026 * 12 + 6, zero = Array(24).fill(0), put = (o) => zero.map((_, i) => o[i] || 0);
-    const area = { sign: A, firstMonthKey: first, seasonFirstMonth0: 6, flags: zero, tourists: put({ 5: 100, 6: 200, 7: 150, 8: 50, 17: 120, 18: 260, 19: 160, 20: 60 }), residents: zero, skiDays: zero, ticketsPaid: zero,
+    const area = { sign: A, firstMonthKey: first, seasonFirstMonth0: 6, flags: zero, tourists: put({ 5: 100, 6: 200, 7: 150, 8: 50, 17: 120, 18: 260, 19: 160, 20: 60 }), residents: zero, skiDays: put({ 5: 1, 6: 1, 7: 1, 8: 1, 17: 1, 18: 1, 19: 1, 20: 1 }), ticketsPaid: zero,
       ticketIncome: put({ 5: 10000, 6: 20000, 7: 15000, 8: 5000, 17: 12000, 18: 26000, 19: 16000, 20: 6000 }), lodgeIncome: zero, passIncome: zero, lessonIncome: zero, liftCost: put({ 5: 6000, 6: 6000, 7: 6000, 8: 6000, 17: 5000, 18: 5000, 19: 5000, 20: 5000 }),
       runCost: zero, buildingsCost: zero, wagesCost: zero, attraction: zero, snowPct: zero, snowDepthCm: zero };
     const w = (key, rides) => ({ key, dayMin: 1, snowMin: 0, stormMin: 0, offMin: 0, rides }), watch = [w(first + 5, 900), w(first + 11, 50), w(first + 12, 40), w(first + 17, 460), w(first + 18, 700)];
     const card = ST.seasonCardOf(area, 2027, watch), old = ST.seasonCardOf(area, 2026, []);
     eq("T-star.3 the card: the season's guests, net, rides and best month, the season before, the record, the months with guests",
       [card.guests, card.net, card.rides, card.best.key, card.before, card.record, card.noLoss, card.months.map((m) => m.guests)], [600, 40000, 1200, first + 18, { guests: 500, net: 26000, rides: 950 }, 100, true, [120, 260, 160, 60]]);
-    eq("T-star.4 the first season has nothing to beat: no record; no month watched: no rides; a loss month: no note; a season without guests has no card",
-      [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, []), ST.seasonCardOf(null, 2027, [])], [0, null, -1, false, null, null]);
-    // the season before is watched from its second month on: no rides for it. A month without its wages, a gap or a summer month with a loss: no such note
+    eq("T-star.4 the first season has nothing to beat: no record; no month watched: no rides; a loss in its last ski month: the note stays; a season without guests has no card",
+      [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, []), ST.seasonCardOf(null, 2027, [])], [0, null, -1, true, null, null]);
+    // the season before is watched from its second month on: no rides for it. A loss, a missing cost or a gap in a full ski month: no such note
     const over = (key, i, v) => Object.assign({}, area, { [key]: area[key].map((x, j) => (j === i ? v : x)) }), late = ST.seasonCardOf(area, 2027, watch.slice(1));
-    eq("T-star.4b the rides count only over months watched from the first guest on; the note needs every month of the net, with all its costs",
-      [late.rides, late.before.rides, ST.seasonCardOf(area, 2027, watch.slice(4)).rides, [over("wagesCost", 14, -1), over("buildingsCost", 18, -1), over("flags", 15, BIND.HISTORY_FLAG.Gap), over("liftCost", 13, 900)].map((a) => ST.seasonCardOf(a, 2027, watch).noLoss)],
-      [1200, -1, -1, [false, false, false, false]]);
+    eq("T-star.4b the rides count only over months watched from the first guest on; the note needs every full ski month, with all its costs; summer and the first ski month do not count",
+      [late.rides, late.before.rides, ST.seasonCardOf(area, 2027, watch.slice(4)).rides, [over("wagesCost", 19, -1), over("buildingsCost", 18, -1), over("flags", 18, BIND.HISTORY_FLAG.Gap), over("liftCost", 18, 90000), over("liftCost", 13, 900), over("liftCost", 17, 90000)].map((a) => ST.seasonCardOf(a, 2027, watch).noLoss)],
+      [1200, -1, -1, [false, false, false, false, true, true]]);
     const rep = (season, card) => ({ sign: A, season, over: card, card, months: 5, net: 0, findings: [], noPower: [], watch: [] });
     const next = Object.assign({}, area, { tourists: area.tourists.slice(0, 15).map((v, i) => (i === 14 ? 30 : v)), firstMonthKey: first });
     const moneyRules = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiMoneyRules.cs"), "utf8"), moneyView = fs.readFileSync(path.join(__dirname, "..", "src/hub/MoneyView.tsx"), "utf8");
