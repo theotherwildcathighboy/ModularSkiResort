@@ -1305,6 +1305,17 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
     [`r393-3-winter-${tag}`, h, { scenario: "Overview, winter day", view: 0, fs, hideHint: 3 }], [`r393-4-list-${tag}`, h, { scenario: "Overview, hidden hints", view: 0, fs, click: "2 put aside" }]);
 }
 
+// Trails counted without the cat tracks (tiles, list, area card), and the plan sheet after the build. `--list=r396`.
+const R396 = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R396.push([`r396-1-trails-list-${tag}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 1, fs }], [`r396-1-overview-${tag}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 0, fs }],
+    [`r396-1-area-${tag}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 8, fs }],
+    [`r396-4-next-3-${tag}`, h, { scenario: "Resort Planner lifts, all built, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", fs }],
+    [`r396-4-next-8-${tag}`, h, { scenario: "Resort Planner lifts, all built, 8 bases without power", view: 1, tab: "runs", fs }],
+    [`r396-4-done-${tag}`, h, { scenario: "Resort Planner lifts, all built with power", view: 1, tab: "runs", fs }]);
+}
+
 // What the next star needs: the nearest three, the fold, the good months with their tip, old runs that wait, the goals of a coming season. `--list=r392`.
 const R392 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
@@ -2156,6 +2167,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
+    if (shotsArg && process.argv.includes("--list=r396")) { await shots(b, base, path.resolve(shotsArg), R396); return 0; }
     if (shotsArg && process.argv.includes("--list=r393")) { await shots(b, base, path.resolve(shotsArg), R393); return 0; }
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }

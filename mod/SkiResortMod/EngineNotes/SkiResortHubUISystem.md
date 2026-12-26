@@ -593,6 +593,10 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 280 (trails without cat tracks, what comes after the build): `resorts` rows have `catTracks` (of `runs`), and `rated` and the bands
+  leave them out. `resortLive` has `catTracksOpen`, `catTracksPartly` and `catTracksClosed` (of the three run counts). Each text that
+  counts trails shows runs minus cat tracks (hubRules.ts `trailsOf`, `trailsBySnow`). The rules still read the run counts. A plan sheet row
+  has `need` (`SHEET_NEED`) and `station`: what the base station of a built lift lacks.
 - 156 (hints for today): `hiddenHints` rows have `until` (month key, -1 = the next day) and `counts` (-1 = none), one number per id. `hideHint` is
   (sign, id, count). The hub shows a hint again when it counts more than at the click. The ids `p33` and `p34` are put aside for the ski day only.
 - 155 (what the stars need): `resortStars` rows have `waits` and `months`. With `waits` old runs wait for their conversion, so there are no needs.

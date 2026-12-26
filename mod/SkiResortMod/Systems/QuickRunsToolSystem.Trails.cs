@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
             return m_PlanFees;
         }
 
-        /// <summary>The planned run is long enough to become a trail. One that is not counts nowhere and is not built.</summary>
+        /// <summary>The planned run becomes a trail of its own. One that is too short, or part of another run's trail, counts nowhere.</summary>
         internal bool MakesTrail(int run)
         {
             EnsurePlanTrails();
@@ -79,10 +79,15 @@ namespace SkiResortMod.Systems
             m_PlanFlags = new int[n];
             m_PlanFees = new int[n];
             m_PlanNoShape = 0;
+            int parts = 0;
             for (int i = 0; i < n; i++)
             {
                 shapes[i] = QuickRunsRules.TrailOf(r.Runs[i], out m_PlanKinds[i], out m_PlanFlags[i]);
-                if (shapes[i] == null)
+                if (shapes[i] != null)
+                    continue;
+                if (r.Runs[i].PartOf >= 0)
+                    parts++;
+                else
                     m_PlanNoShape++;
             }
             var live = new List<TrailShape>();
@@ -105,8 +110,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
                 m_PlanFees[i] = m_PlanShapes[i] == null ? -1 : PlannerTrailRules.FeeOf(m_PlanShapes[i], m_PlanKinds[i], m_PlanFlags[i]);
             if (n > 0)
-                Mod.Log.Info($"QuickRuns [trails]: {n - m_PlanNoShape} of {n} planned run(s) as trails ({m_PlanNoShape} too short or without " +
-                             $"a centerline: not built), {m_PlanSnapped} end(s) snapped onto a trail or lift station ({live.Count} live trail(s), " +
+                Mod.Log.Info($"QuickRuns [trails]: {n - m_PlanNoShape - parts} of {n} planned run(s) as trails ({parts} short piece(s) in a neighbor's trail, " +
+                             $"{m_PlanNoShape} too short or without a centerline: not built), {m_PlanSnapped} end(s) snapped onto a trail or lift station ({live.Count} live trail(s), " +
                              $"{tops.Count} lift top(s))");
         }
 
@@ -121,6 +126,8 @@ namespace SkiResortMod.Systems
             {
                 if (!IsEnabled(i))
                     continue;
+                if (r.Runs[i].PartOf >= 0)
+                    continue;   // the run it is part of carries it
                 if (i >= m_PlanShapes.Length || m_PlanShapes[i] == null)
                 {
                     noShape++;

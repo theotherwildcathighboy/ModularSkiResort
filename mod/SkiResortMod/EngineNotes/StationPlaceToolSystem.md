@@ -86,6 +86,8 @@ What the game does with the lot when y is below the terrain under part of it (1.
 - The rows are the proposed lifts of the last published plan (not the pinned lifts). `QuickRunsToolSystem.FinishScan` loads them
   (`PublishSheet`). A failed scan or a plan without lifts empties the sheet.
 - `TogglePlanKey` keeps the `On` flag of each row in step with the planner (`SyncToggles`). A toggle of another plan has no effect.
+- A built row asks for a road or a wire with power until its base station has it once (`SheetNeed`, `ResortLiftBuildSystem.TickNeeds`, every 30
+  frames). The first power sets `Fed`, and a later power cut belongs to the hub's problem rows.
 - The sheet outlives the run build and the planner tool. A new published plan replaces it. `ClearSheet` empties it. Session only.
 - Load sorts the rows by the height of the bottom spot, lowest first. Ties go by key. A NaN height sorts last. A repeated key keeps its
   first row.

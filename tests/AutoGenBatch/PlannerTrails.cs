@@ -31,7 +31,7 @@ namespace AutoGenBatch
                 if (f.IsCatTrack)
                     f = RunFeatures.FromKind((int)run.Kind, false);
                 byte kind = PlannerTrailRules.KindOf(f);
-                TrailShape s = kind == TrailRules.TrailUnknown ? null : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
+                TrailShape s = kind == TrailRules.TrailUnknown || run.PartOf >= 0 ? null : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
                 if (s != null && TrailRules.Refusal(s) != null)
                 {
                     refused++;
@@ -102,6 +102,49 @@ namespace AutoGenBatch
             Check(same, w, "the same result gives the same trails");
             Console.WriteLine($"REPORT {w}: {made}/{known} trails ({refused} refused short), plan area {areaTrail / 1e4:F1} ha vs {area / 1e4:F1} ha, spine inside " +
                               $"{100.0 * inside / Math.Max(1, points):F1} %, {moved} end(s) snapped, {js.Count} junction(s) at {pts} point(s), merges {merged}/{merges}");
+        }
+
+        /// <summary>REPORT: the plan's trails under 100 m (cat tracks left out) and what each end lies on.</summary>
+        internal static void ShortTrailsReport(string id, AutoPlanResult res, RunsFirstResult plan)
+        {
+            List<TrailShape> shapes = PlannerShapes(res, out List<byte> kinds, out _);
+            var tops = plan.Lifts.Select(l => l.Top.xz).ToList();
+            var bottoms = plan.Lifts.Select(l => l.Bottom.xz).ToList();
+            PlannerTrailRules.SnapEnds(shapes, null, tops, bottoms);
+            int trails = 0, brief = 0;
+            for (int i = 0; i < shapes.Count; i++)
+            {
+                TrailShape s = shapes[i];
+                if (s == null || kinds[i] == TrailRules.TrailCatTrack)
+                    continue;
+                trails++;
+                float len = TrailRules.LengthM(s);
+                if (len >= 100f)
+                    continue;
+                brief++;
+                string End(float2 p, List<float2> stations)
+                {
+                    var on = new List<string>();
+                    for (int k = 0; k < stations.Count; k++)
+                        if (math.distance(stations[k], p) <= TrailEditRules.SnapLiftM)
+                            on.Add("lift " + plan.Lifts[k].Id);
+                    for (int j = 0; j < shapes.Count; j++)
+                    {
+                        if (j == i || shapes[j] == null)
+                            continue;
+                        float d = TrailRules.DistanceToSpine(shapes[j], p, out float at, out _);
+                        if (d > TrailEditRules.HoldM)
+                            continue;
+                        float lj = TrailRules.LengthM(shapes[j]);
+                        on.Add((kinds[j] == TrailRules.TrailCatTrack ? "track " : "trail ") + res.Runs[j].Source + "." + res.Runs[j].Segment +
+                               (at < 1.5f ? " start" : at > lj - 1.5f ? " end" : $" at {at:F0}/{lj:F0}"));
+                    }
+                    return on.Count == 0 ? "free" : string.Join(" + ", on);
+                }
+                AutoRun r = res.Runs[i];
+                Console.WriteLine($"SHORT {id}: {r.Source}.{r.Segment} {r.Band} {len:F0} m, drop {r.DropM:F0}: {End(s.Pos[0], tops)} -> {End(s.Pos[s.Count - 1], bottoms)}");
+            }
+            Console.WriteLine($"SHORT {id}: {brief} of {trails} trails are under 100 m");
         }
 
         private static bool InRing(float2[] ring, float2 p)

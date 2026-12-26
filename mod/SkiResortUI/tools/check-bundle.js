@@ -216,6 +216,7 @@ const PANEL_FILES = new Set([
   "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
   "hub/Operations.tsx",
   "hub/ToolCard.tsx",   // the small card while a tool runs
+  "hub/SheetNext.tsx",   // in the plan sheet's block, which only the Trails and Lifts views draw
   "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/MorningRow.tsx", "hub/SeasonNet.tsx", "hub/Mountain.tsx", "hub/ResortStars.tsx", "hub/SeasonGoals.tsx", "hub/SeasonCard.tsx",   // the first page
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */

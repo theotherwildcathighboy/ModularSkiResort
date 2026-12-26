@@ -32,13 +32,17 @@ namespace SkiResortMod.Systems
         /// <summary>The half diagonal of a lift type's station lot.</summary>
         private static float LotR(string type) => PlanGeometry.StationHalfDiagonalOf(TowerTypeOf(type));
 
-        /// <summary>A station lot of half diagonal r at p keeps LotGapM from every station the game already has, and
-        /// RailClearanceM from every at-grade rail track (PlanGeometry.LotClearOfRail).</summary>
+        /// <summary>A station lot of half diagonal r at p keeps LotGapM from every station the game already has, LotLineClearanceM from every
+        /// line it has, and RailClearanceM from every at-grade rail track (PlanGeometry.LotClearOfRail).</summary>
         private static bool PadFree(Grid g, float2 p, float r)
         {
             if (g.Stations != null)
                 foreach (RunsFirstInputs.Station s in g.Stations)
                     if (math.distance(s.Xz, p) < s.RadiusM + r + LotGapM)
+                        return false;
+            if (g.Ropes != null)
+                foreach (float2[] rope in g.Ropes)
+                    if (SegDist(p, rope[0], rope[1]) < r + PlanGeometry.LotLineClearanceM)
                         return false;
             return PlanGeometry.LotClearOfRail(p, r, g.Rail);
         }
@@ -81,18 +85,58 @@ namespace SkiResortMod.Systems
             return n;
         }
 
+        /// <summary>The station lots closer than LotLineClearanceM to another lift's line: planned stations beside planned lines, then beside the
+        /// lines the game already has.</summary>
+        private static int LineClashes(Grid g, List<Lift> lifts)
+        {
+            int n = 0;
+            for (int i = 0; i < lifts.Count; i++)
+                n += LinesBeside(g, lifts[i], lifts.GetRange(0, i), lifts[i].Bottom.xz, lifts[i].Top.xz);
+            return n;
+        }
+
+        /// <summary>LineClashes of one lift with its stations at b and t: its lots beside the others' lines and the lines the game has, and the
+        /// others' lots beside its line.</summary>
+        private static int LinesBeside(Grid g, Lift lf, List<Lift> others, float2 b, float2 t)
+        {
+            int n = 0, type = TowerTypeOf(lf.Type);
+            bool Near(int ty, float2 p, float2 toward, float2 from, float2 to) => PlanGeometry.LotToLineM(ty, p, toward, from, to) < PlanGeometry.LotLineClearanceM;
+            foreach (Lift o in others)
+            {
+                float2 ob = o.Bottom.xz, ot = o.Top.xz;
+                int ty = TowerTypeOf(o.Type);
+                n += (Near(type, b, t, ob, ot) ? 1 : 0) + (Near(type, t, b, ob, ot) ? 1 : 0) + (Near(ty, ob, ot, b, t) ? 1 : 0) + (Near(ty, ot, ob, b, t) ? 1 : 0);
+            }
+            if (g.Ropes != null)
+                foreach (float2[] r in g.Ropes)
+                    n += (Near(type, b, t, r[0], r[1]) ? 1 : 0) + (Near(type, t, b, r[0], r[1]) ? 1 : 0);
+            return n;
+        }
+
+        /// <summary>The lot of a lift's bottom (end 0) or top is closer than LotLineClearanceM to the line a-b.</summary>
+        private static bool LotNearLine(Lift lf, int end, float2 a, float2 b) => LotToLine(lf, end, a, b) < PlanGeometry.LotLineClearanceM;
+
+        private static float LotToLine(Lift lf, int end, float2 a, float2 b) =>
+            PlanGeometry.LotToLineM(TowerTypeOf(lf.Type), end == 0 ? lf.Bottom.xz : lf.Top.xz, end == 0 ? lf.Top.xz : lf.Bottom.xz, a, b);
+
         /// <summary>The last word on station lots, after the passes that add, retype and shift lifts: a station whose lot still
-        /// overlaps another lot moves to a pad of its own (SpreadTerminals, lots only: its tower plan gets no worse). What cannot move
-        /// stays and is named in the log.</summary>
+        /// overlaps another lot, or lies beside another lift's line, moves to a pad of its own (SpreadTerminals, lots only: its tower plan
+        /// gets no worse). What cannot move stays and is named in the log.</summary>
         private void ClearLots(Grid g, PlanDraft plan, List<Lift> lifts)
         {
-            int before = LotClashes(g, lifts);
-            if (before == 0)
+            int before = LotClashes(g, lifts), lines = LineClashes(g, lifts);
+            if (before + lines == 0)
                 return;
             int moved = O.Spread ? SpreadTerminals(g, lifts, plan, null, false, true) : 0;
-            int after = LotClashes(g, lifts);
-            plan.Log.Add($"station lots: {before} overlap(s), {moved} station(s) moved, {after} left" + (after > 0 ? " (place those stations by hand)" : ""));
+            int after = LotClashes(g, lifts), linesAfter = LineClashes(g, lifts);
+            plan.Log.Add($"station lots: {before} overlap(s) and {lines} beside another line, {moved} station(s) moved, {after} and {linesAfter} left" +
+                (after > 0 ? " (place those stations by hand)" : "") + (linesAfter > 0 ? ": " + LineClashText(lifts) : ""));
         }
+
+        /// <summary>"L3's bottom 11 m from L1's line, ...", for the plan's log.</summary>
+        private static string LineClashText(List<Lift> lifts) =>
+            string.Join(", ", from lf in lifts from end in new[] { 0, 1 } from o in lifts where o != lf && LotNearLine(lf, end, o.Bottom.xz, o.Top.xz)
+                select $"L{lf.Id}'s {(end == 0 ? "bottom" : "top")} {LotToLine(lf, end, o.Bottom.xz, o.Top.xz):F0} m from L{o.Id}'s line");
 
         /// <summary>Scorecard v4's parallel test: the two lines climb the same way within 20 degrees, overlap 40 % of the longer one
         /// along it, and lie under 250 m apart at the overlap's middle.</summary>
@@ -304,9 +348,15 @@ namespace SkiResortMod.Systems
                         moves.Add((r + (end == 0 ? Math.Max(0f, dh - 8f) * 4f : Math.Max(0f, -dh - 15f) * 3f), c));
                     }
                 }
-                SortStable(moves, (x, y) => x.Cost.CompareTo(y.Cost));
                 var others = lifts.Where(o => o != lf).ToList();
-                int parBefore = ParallelsOf(lifts, lf, lf.Bottom.xz, lf.Top.xz), hubBefore = HubExcess(g, lifts), lotBefore = LotClashes(g, lifts);
+                // a spot with every lot clear of every line first, whatever the way there
+                for (int i = 0; i < moves.Count; i++)
+                    if (LinesBeside(g, lf, others, end == 0 ? g.World(moves[i].C) : lf.Bottom.xz, end == 0 ? lf.Top.xz : g.World(moves[i].C)) > 0)
+                        moves[i] = (moves[i].Cost + 1000f, moves[i].C);
+                SortStable(moves, (x, y) => x.Cost.CompareTo(y.Cost));
+                // the lines count in the last pass only: before it the lines themselves still move
+                int Clashes() => LotClashes(g, lifts) + (lotsOnly ? LineClashes(g, lifts) : 0);
+                int parBefore = ParallelsOf(lifts, lf, lf.Bottom.xz, lf.Top.xz), hubBefore = HubExcess(g, lifts), lotBefore = Clashes();
                 float lotR = LotR(lf.Type);
                 // lots only (after the tower pass): the move may not cost the lift its tower plan
                 bool towers = lotsOnly && O.Towers;
@@ -368,7 +418,7 @@ namespace SkiResortMod.Systems
                     lf.Rise = lf.Top.y - lf.Bottom.y;
                     lf.Length = math.distance(lf.Top, lf.Bottom);
                     // the move must pay: fewer crowded terminals (and no new lot overlap), or fewer lot overlaps (and no more crowding)
-                    int hubNow = HubExcess(g, lifts), lotNow = LotClashes(g, lifts);
+                    int hubNow = HubExcess(g, lifts), lotNow = Clashes();
                     bool pays = (!lot && hubNow < hubBefore && lotNow <= lotBefore) || (lotNow < lotBefore && hubNow <= hubBefore);
                     if (!pays || (els != null && ChordShareV3(lf, els, out _) > Math.Max(ChordShareMax, shareBefore)))
                     {
@@ -399,7 +449,7 @@ namespace SkiResortMod.Systems
                     return true;
                 }
                 if (O.Debug)
-                    Trace($"DEBUG spread L{lf.Id} {(end == 0 ? "bottom" : "top")}{(plan == null ? " (before the plan)" : "")}: {moves.Count} spot(s), tries {tries}; near {why[0]}, pad {why[1]}, " +
+                    Trace($"DEBUG spread{(lotsOnly ? " last" : "")} L{lf.Id} {(end == 0 ? "bottom" : "top")}{(plan == null ? " (before the plan)" : "")}: {moves.Count} spot(s), tries {tries}; near {why[0]}, pad {why[1]}, " +
                         $"fits {why[2]}, rope/cross {why[3]}, parallel {why[4]}, runs {why[5]}, hub/chord {why[6]}, skiing {why[7]}");
                 return false;
             }
@@ -426,6 +476,13 @@ namespace SkiResortMod.Systems
                             }
                     if ((o >= 0 || !PadFree(g, at, r)) && !TryMove(lifts[L], end, true) && o >= 0)
                         TryMove(lifts[o], oEnd, true);
+                    // the lot beside another lift's line: this station moves, else an end of that line
+                    if (!lotsOnly)
+                        continue;
+                    int Beside() => FirstOr(Enumerable.Range(0, lifts.Count), M => M != L && LotNearLine(lifts[L], end, lifts[M].Bottom.xz, lifts[M].Top.xz), -1);
+                    int m = Beside();
+                    if (m >= 0 && !TryMove(lifts[L], end, true) && !TryMove(lifts[m], 0, true))
+                        TryMove(lifts[m], 1, true);
                 }
             return moved;
         }

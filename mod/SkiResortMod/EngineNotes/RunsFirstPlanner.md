@@ -156,6 +156,7 @@ It has a list of blocked shapes, a water flag and the access points.
 - The open area of the region does not include the blocked cells. The density caps use the open area.
 - The way to the bottom reads the access points (landing class 2). No other pass reads them.
 - The planner has no fixed lift. The tool blocks the stations and the line of each existing lift.
+- `Lines` holds the line of each existing lift. See "Stations beside a line".
 - `Stations` holds the lot of each existing station: its center and the radius of the disc that holds the lot. See "Station lots".
 
 Null inputs or empty inputs change nothing. Access points alone can change only the landing of the way to the bottom. The golden hashes stay the same (`tests/AutoGenBatch/WorkerTests.cs` checks it).
@@ -182,6 +183,25 @@ moves keeps 4 m more (`LotGapM`).
 
 With no existing station, the plans of the golden regions and of the real sets are the same as before. None of them had two lots
 that overlap.
+
+## Stations beside a line
+
+A player met a planned base 11 m beside the rope of another lift. `UnderRope` did not see it: it let a station pass within 60 m of a
+station of the other lift.
+
+The rule: the lot of a planned station keeps 30 m (`PlanGeometry.LotLineClearanceM`) from the line of every other lift, planned or
+built. The distance is from the rectangle of the lot to the chord (`PlanGeometry.LotToLineM`). The disc of the half diagonal is too
+large here: two bases side by side at 46 m would break the rule.
+
+- `UnderRope` now lets a station pass only within 44 m of a station of the other lift (`SharedStationM`). Two stations this near are
+  one spot, and `SpreadTerminals` gives each a pad of its own.
+- `SpreadTerminals` tries the pads that are clear of every line first.
+- `FitTowers` keeps a move only when it puts no more lots beside lines (`LineClashes`).
+- `ClearLots` moves the stations that are still beside a line, or an end of that line. The log names what is left, with the distance.
+- For the existing lines, `PadFree` uses the disc of the lot. No candidate spot near such a line passes.
+
+On 10 real regions and 2 more, 28 lots were beside a line. Now there are 3, all tops. The planner found no other pad for them. The mean score
+did not fall. The plans of 8 of the 10 real regions and of 1 of the 3 golden regions changed.
 
 ## The golden
 

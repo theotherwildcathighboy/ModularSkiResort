@@ -98,6 +98,9 @@ waits at most 30 frames for it, then tests the pairs itself. Both caches give th
   ("-") and is left out of the area total (`HubRules.LiftCapacityShown`). `powered` is the one reading of the base station by the census
   (the top station is fed through the modeled lift line). It is the `LiftScoreView.Powered` of the score, else `CopyServeLifts`, both
   through `LiftCensusSystem.ReadLiftPower` and its flicker guard. Power never lowers the bill (`SkiMoneyRules.LiftUpkeepBillingOf`).
+- A number of trails leaves the cat tracks out: `Rated`, the bands, `Unrateable`, the lift rows, `RunsServed` and the numbers of the problem
+  rows. `Runs` and `RunsOpen` still hold them, with `CatTracks` and `CatTracksOpen` beside, because the score, the status and the hub's
+  "no trails" rules read them. The UI subtracts (`hubRules.trailsOf`, `trailsBySnow`).
 
 ## Logs
 

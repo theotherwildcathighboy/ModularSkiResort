@@ -1095,6 +1095,9 @@ export const HUB_LOC = {
   quickLiftBuilding: ["SkiResort.Tooltip.QUICK_LIFT_STATE[Building]", "Building now: stations, then the line"],
   quickLiftPlaced: ["SkiResort.Tooltip.QUICK_LIFT_STATE[StationsPlaced]", "Stations placed, no line yet"],
   quickLiftBuilt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[Built]", "Built"],
+  quickLiftsNextOne: ["SkiResort.Hub.QUICK_LIFTS_NEXT[One]", "Next: a road or a wire with power for the base station"],
+  quickLiftNeedSupply: ["SkiResort.Hub.QUICK_LIFT_NEED[Supply]", "Its base station has no road and no wire."],
+  quickLiftNeedPower: ["SkiResort.Hub.QUICK_LIFT_NEED[Power]", "Its base station gets no power."],
   quickLiftFlagged: ["SkiResort.Tooltip.QUICK_LIFT_FIT[Flagged]", "Builds, with one tower over its limit"],
   quickLiftWaits: ["SkiResort.Tooltip.QUICK_LIFT_FIT[Waits]", "Towers need fitting by hand"],
   /* Old-run conversion: the conversion card and its notice line */
@@ -2004,7 +2007,7 @@ export const HUB_FMT = {
   quickRemoveProgress: ["SkiResort.Tooltip.QUICK_REMOVING_PROGRESS", "Removing trees {N} / {M}"],
   // the plan sheet's lifts total, progress, row line and the state formats ({WHY} = a QUICK_LIFT_WHY text from SENT_KEYS)
   quickLiftsTotal: ["SkiResort.Hub.QUICK_LIFTS_TOTAL", "{N} of {M} lifts to build · about {COST}"],
-  quickLiftsAllBuilt: ["SkiResort.Hub.QUICK_LIFTS_ALL_BUILT", "All {N} lifts built."],
+  quickLiftsNext: ["SkiResort.Hub.QUICK_LIFTS_NEXT[Many]", "Next: a road or a wire with power for {N} base stations"],
   quickBuildingLift: ["SkiResort.Tooltip.QUICK_BUILDING_LIFT", "Building lift {N} / {M}"],
   quickStoppingLift: ["SkiResort.Tooltip.QUICK_STOPPING_LIFT", "Stopping after lift {N} / {M}"],
   quickSheetLine: ["SkiResort.Tooltip.QUICK_SHEET_LINE", "{ID} · {TYPE} · {LENGTH} · {RISE} up · {COST}"],

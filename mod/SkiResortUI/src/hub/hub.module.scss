@@ -6351,6 +6351,21 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
 }
 
+// What comes after the build (QuickRunsControls.tsx SheetNext): one button per base station without power, under its line.
+.sheetNext {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 0rem 6rem 2rem 10rem;
+}
+
+.sheetNext > * {
+  margin-right: 4rem;
+  margin-bottom: 4rem;
+}
+
 // The plan sheet's lift row (QuickRunsControls.tsx SheetRow, R1-d): the text block and, while the lift can be built, its Build button on the right.
 .sheetRow {
   display: flex;

@@ -1575,7 +1575,7 @@
     const num = (s) => { const m = String(s || "").replace(/,/g, "").match(/-?[0-9]+([.][0-9]+)?/); return m ? parseFloat(m[0]) : NaN; };
     if (!card && row && row.runs > 0) {
       const tr = cellOf("trails"), lf = cellOf("lifts");
-      if (tr === null || num(tr) !== row.runs) fail(`the Trails cell reads "${tr}", the hub's Runs total is ${row.runs}`);
+      if (tr === null || num(tr) !== row.runs - (row.catTracks | 0)) fail(`the Trails cell reads "${tr}", the hub counts ${row.runs - (row.catTracks | 0)} trails`);
       const lifts = Math.max(row.liftRows | 0, lv && lv.liftsComplete >= 0 ? lv.liftsComplete : 0);
       if (lf === null || num(lf) !== lifts) fail(`the Lifts cell reads "${lf}", the hub's lift total is ${lifts}`);
       const s = num(cellOf("summit")), b = num(cellOf("base")), v = num(cellOf("vertical"));
