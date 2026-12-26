@@ -24,9 +24,11 @@ namespace PanoramaBatch
             var wk = Parity.Work(s);
             Parity.Print = true;
             Parity.Bottom = PrintRules.MountainBottom;
+            Parity.Sky = PrintRules.MountainSky;
             st = Parity.Run(ref wk, float.NaN, MountainW, MountainH, 1);
             Parity.Print = false;
             Parity.Bottom = 0f;
+            Parity.Sky = 0f;
             var canvas = HItems<uint>.New();
             canvas.Resize(MountainW * MountainH);
             for (int i = 0; i < MountainW * MountainH; i++)

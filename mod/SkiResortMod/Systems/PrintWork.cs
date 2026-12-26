@@ -1129,10 +1129,10 @@ namespace SkiResortMod.Systems
                     {
                         int m = InkOf(r, hidden == 1, (hidden == 1 ? 0.75f : 1f) * L.LiftW, g.x, g.y);
                         float add = pass == 0 ? 2f * L.CasingW : 0f, on = hidden == 1 ? PrintRules.HiddenDash * L.LiftW : 0f, period = hidden == 1 ? PrintRules.HiddenPeriod * L.LiftW : 0f;
-                        PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, pass == 0 ? 0.85f : 1f, pass == 0 ? 0.85f : 1f, add, pass == 0 ? 0f : on, pass == 0 ? 0f : period, ref box);
+                        PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, pass == 0 ? L.LiftEdge : 1f, pass == 0 ? L.LiftEdge : 1f, add, pass == 0 ? 0f : on, pass == 0 ? 0f : period, ref box);
                     }
                 }
-                Blend(box, pass == 0 ? PrintRules.Halo : PrintRules.LiftInk);
+                Blend(box, pass == 0 ? PrintRules.Halo : L.LiftInk);
             }
             for (int k = 0; k + 3 < Dots.Count; k += DotStride)
             {
@@ -1144,12 +1144,12 @@ namespace SkiResortMod.Systems
                         float r = 1.5f * L.DotR + (pass == 0 ? 1.8f * L.CasingW : 0f);
                         Segs.Clear();
                         PosterText.AddPoly(ref Segs, c + 1.1f * r * d, c - 0.7f * r * d + 0.85f * r * n, c - 0.7f * r * d, c - 0.7f * r * d - 0.85f * r * n);
-                        Paint(pass == 0 ? PrintRules.Halo : PrintRules.LiftInk, 0f, 0f);
+                        Paint(pass == 0 ? PrintRules.Halo : L.LiftInk, 0f, 0f);
                     }
                     continue;
                 }
                 Disc(c, L.DotR + L.CasingW, PrintRules.Halo);
-                Disc(c, L.DotR, PrintRules.LiftInk);
+                Disc(c, L.DotR, L.LiftInk);
             }
         }
 

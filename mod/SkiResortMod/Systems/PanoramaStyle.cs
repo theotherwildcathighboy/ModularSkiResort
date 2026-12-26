@@ -43,10 +43,14 @@ namespace SkiResortMod.Systems
         /// <summary>The paper of the poster's band, plates and small frames, its rules, its bars and its quiet type.</summary>
         public float3 Paper, Rule, Track, Dim;
 
+        /// <summary>The ground, the leaves and the hills where no snow lies (PanoramaSummer).</summary>
+        public SummerLook Summer;
+
         public static PanoramaStyle Of(int id)
         {
             var s = new PanoramaStyle
             {
+                Summer = SummerLook.Of(id),
                 SnowLit = PanoramaRules.SnowLit, SnowBright = PanoramaRules.SnowBright, SnowToned = PanoramaRules.SnowToned, SnowMid = PanoramaRules.SnowMid,
                 SnowShade = PanoramaRules.SnowShade, SnowShadow = PanoramaRules.SnowShadow, SnowReflect = PanoramaRules.SnowReflect, GroomWhite = PanoramaRules.GroomWhite,
                 IceEdge = PanoramaRules.IceEdge, IceCore = PanoramaRules.IceCore,
