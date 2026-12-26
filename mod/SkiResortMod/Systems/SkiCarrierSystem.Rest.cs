@@ -24,6 +24,7 @@ namespace SkiResortMod.Systems
             public float LeaveAt;      // on the same clock; below 0 = go on now
             public int Group;          // RestGroup.Seq
             public byte Kind, Spot, Slot;
+            public bool Cheers;        // its group cheers before it goes on
 
             public bool Stands(float s) => Kind != RestNone && Arrived > 0f && s <= At.S;
         }
@@ -33,6 +34,7 @@ namespace SkiResortMod.Systems
         {
             public int Seq, Party, Taken;
             public byte Kind;
+            public bool Cheers;        // when there are two or more of them
             public float FirstLeave, LeaveAt, FreeAt, LastEta;
         }
 
@@ -50,6 +52,9 @@ namespace SkiResortMod.Systems
         /// <summary>A group stands 14 to 22 s of movement (about 5 to 7 game minutes) after its first skier came. A place rests after a group. A
         /// party waits at most this much longer for its last member. The skiers of a group leave one after another (s).</summary>
         private const float RestHoldS = 14f, RestHoldMoreS = 8f, RestFreeS = 75f, RestPartyWaitS = 30f, RestApartS = 0.7f;
+
+        /// <summary>Of the groups, this many cheer before they go on. A party always does when the one who fell is up.</summary>
+        private const float RestCheerShare = 0.5f;
 
         /// <summary>No break within a game hour of the end of the ski day (frames).</summary>
         private const uint RestLastFrames = 262144u / 24u;
@@ -144,6 +149,7 @@ namespace SkiResortMod.Systems
                     continue;
                 float leave = eta + (kind == RestFall ? SkiStopRules.FallS(1f) : RestHoldS + RestHoldMoreS * roll.NextFloat());
                 sp.Groups[i] = g = new RestGroup { Seq = ++m_RestSeq, Party = party, Kind = kind, FirstLeave = leave, LeaveAt = leave, FreeAt = leave + RestFreeS };
+                g.Cheers = SkiStopRules.Cheers && (kind == RestFall || m_DevMoments || roll.NextFloat() < RestCheerShare);
                 Take(ref c, g, i, at, eta);
                 m_RestGroups++;
                 m_RestFalls += kind == RestFall ? 1 : 0;
@@ -162,7 +168,8 @@ namespace SkiResortMod.Systems
                 return false;
             if (family)
             {
-                g.LeaveAt = math.min(math.max(g.LeaveAt, eta + 0.5f * RestHoldS), g.FirstLeave + RestPartyWaitS);
+                if (g.LeaveAt - m_ClockS > SkiStopRules.CheerStandS)   // later the others are about to go
+                    g.LeaveAt = math.min(math.max(g.LeaveAt, eta + 0.5f * RestHoldS), g.FirstLeave + RestPartyWaitS);
                 g.FreeAt = math.max(g.FreeAt, g.LeaveAt + RestFreeS);
             }
             else if (eta > g.LeaveAt - SkiStopRules.MinStandS || eta < g.LastEta + 1f)
@@ -224,9 +231,11 @@ namespace SkiResortMod.Systems
             if (g == null || g.Seq != c.Rest.Group)
                 return false;   // the places changed: it stands as long as it planned
             float leave = g.LeaveAt + c.Rest.Slot * RestApartS;
-            if (leave == c.Rest.LeaveAt)
+            bool cheers = g.Cheers && g.Taken > 1;
+            if (leave == c.Rest.LeaveAt && (cheers == c.Rest.Cheers || leave - m_ClockS < SkiStopRules.CheerStandS))
                 return false;
             c.Rest.LeaveAt = leave;
+            c.Rest.Cheers = cheers;
             return true;
         }
 
@@ -254,7 +263,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Bridge (skier, moments): <paramref name="often"/> = every skier who can stops, every third one with a fall; the counts and who stands where now.</summary>
+        /// <summary>Bridge (skier, moments): <paramref name="often"/> = every skier who can stops, every third one with a fall, and every group cheers; the counts and who stands where now.</summary>
         public string DevMoments(bool? often)
         {
             m_Job.Complete();
@@ -273,7 +282,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (stand++ < 40)
                     at.Append(at.Length > 0 ? "," : "").Append(System.FormattableString.Invariant(
-                        $"{{\"kind\":{c.Rest.Kind},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{c.Rest.LeaveAt - m_ClockS:F1}}}"));
+                        $"{{\"kind\":{c.Rest.Kind},\"cheers\":{(c.Rest.Cheers ? 1 : 0)},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{c.Rest.LeaveAt - m_ClockS:F1}}}"));
             }
             sb.Append(",\"places\":").Append(places).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops).Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":")
               .Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("]}");

@@ -26,6 +26,12 @@ namespace SkiResortMod.Systems
         /// <summary>Off switch: false = nobody falls.</summary>
         public static readonly bool Falls = true;
 
+        /// <summary>Off switch: false = nobody cheers.</summary>
+        public static readonly bool Cheers = true;
+
+        /// <summary>The last part of a group's stop, when it cheers before it goes on (s), and how long a skier stands at least to join in.</summary>
+        public const float CheerS = 4f, CheerStandS = CheerS + 1.5f;
+
         /// <summary>A fall: the skier brakes hard and goes down over the last meters.</summary>
         public const float FallBrakeMps2 = 5f, FallInM = 5f;
 

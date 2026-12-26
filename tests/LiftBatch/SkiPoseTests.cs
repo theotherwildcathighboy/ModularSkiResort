@@ -6,6 +6,7 @@
 // - SP-4  the hands' table has no step; the boarders' clip time runs and stays inside the loop.
 // - SP-5  a stop at the side of the trail: no jump in the clip's time, the blend or the hands from the last turn to the next one; Idle plays
 //         only while it has all of the body.
+//         A cheer: the same, and the arms come down before the skier goes on.
 // - SP-6  a fall: the same, and the second clip changes only while it has no weight; the crouch never uses the frames where the feet leave the
 //         skis; it always gets up before it goes on; the poles lie flat on the snow. How often: rarer on an easy trail than on a hard one.
 
@@ -88,10 +89,12 @@ namespace LiftBatch
         {
             const float dt = 1f / 60f;
             float mostT = 0f, mostW = 0f, mostHand = 0f, most = 0f, least = 9f;
-            for (int k = 0; k < 200; k++)
+            int cheered = 0;
+            for (int k = 0; k < 400; k++)
             {
                 byte tier = (byte)(k % 4);
-                float own = k / 100f - 1f, v = 4f + 0.05f * k, s = 60f, time = 0f, came = -1f, leave = 0f;
+                bool cheers = k >= 200;
+                float own = k / 200f - 1f, v = 4f + 0.025f * k, s = 60f, time = 0f, came = -1f, leave = 0f, armsUp = 0f;
                 SkiLine line = SkiCarrierRules.LineFor(tier, (uint)k * 77u);
                 Check(SkiStopRules.Plan(line, 12f, 0f, 100f, k % 2 == 0 ? 13f : -13f, SkiStopRules.BrakeMps2, out SkiStop at) && at.In >= SkiStopRules.RampMinM, "SP-5", "no room for a stop");
                 SkierLook was = default;
@@ -102,16 +105,18 @@ namespace LiftBatch
                     if (s <= at.S && next >= at.S && came < 0f)
                     {
                         came = time;
-                        leave = time + 5f + 0.1f * k;
+                        leave = time + SkiStopRules.CheerStandS + 0.05f * k;
                     }
                     if (s <= at.S && next >= at.S && time < leave)
                         next = at.S;
                     s = next;
                     var path = new SkiPath { SEnd = 1000f };
                     float frame = SkiPoseRules.Frame(speed, SkiPoseRules.Turn(line, path, s), tier, own);
-                    SkierLook look = SkiPoseRules.Stand(at, s, frame, came < 0f ? 0f : time - came, came < 0f ? 0f : leave - time, own, out float3 hand);
+                    SkierLook look = SkiPoseRules.Stand(at, s, frame, came < 0f ? 0f : time - came, came < 0f ? 0f : leave - time, own, cheers && came >= 0f, out float3 hand);
+                    armsUp += look.Clip == SkiPoseRules.ClipCheer && look.W > 0.9f && look.T >= 27f / SkiPoseRules.Fps && look.T <= 44f / SkiPoseRules.Fps ? dt : 0f;
                     if (was.T > 0f)
                     {
+                        Check(look.Clip == was.Clip || math.min(look.W, was.W) < 0.02f, "SP-5", $"the clip changes from {was.Clip} at {was.W:F2} to {look.Clip} at {look.W:F2}");
                         mostT = math.max(mostT, math.abs(look.T - was.T) / dt);
                         mostW = math.max(mostW, math.abs(look.W - was.W) / dt);
                         mostHand = math.max(mostHand, math.distance(hand, handWas) / dt);
@@ -123,8 +128,10 @@ namespace LiftBatch
                     handWas = hand;
                 }
                 Check(time < 60f && was.W == 0f, "SP-5", $"skier {k} never leaves");
+                Check(armsUp > 1.5f == cheers, "SP-5", $"skier {k} has its arms up for {armsUp:F1} s");
+                cheered += armsUp > 1.5f ? 1 : 0;
             }
-            Check(mostT < 2.5f && mostW < 3f && mostHand < 1.2f, "SP-5", $"the clip runs at {mostT:F2}, the blend changes by {mostW:F1} a second, the hands move {mostHand:F2} m/s");
+            Check(cheered == 200 && mostT < 2.5f && mostW < 4f && mostHand < 1.2f, "SP-5", $"the clip runs at {mostT:F2}, the blend changes by {mostW:F1} a second, the hands move {mostHand:F2} m/s");
             Check(least >= 1.13f && most < 2.1f, "SP-5", $"the clips show {least:F2} to {most:F2} s");
             Report.Add($"a stop: the clip at most {mostT:F2} times its speed, the blend {mostW:F1} a second, the hands {mostHand:F2} m/s; clip time {least:F2} to {most:F2} s");
         }

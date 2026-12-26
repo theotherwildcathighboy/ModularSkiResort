@@ -280,7 +280,11 @@ namespace SkiResortMod.Systems
                     if (fall)
                         c.Look = SkiPoseRules.Fall(c.Rest.At, c.S, frame, stoodS, LeaveS(c) - ClockS, own, out hand, out lie);
                     else if (rests && board == SkiCarrierRules.BoardNone)
-                        c.Look = SkiPoseRules.Stand(c.Rest.At, c.S, frame, stoodS, LeaveS(c) - ClockS, own, out hand);
+                    {
+                        float leave = LeaveS(c);
+                        bool cheers = c.Rest.Cheers && c.Rest.Arrived > 0f && leave - c.Rest.Arrived >= SkiStopRules.CheerStandS;
+                        c.Look = SkiPoseRules.Stand(c.Rest.At, c.S, frame, stoodS, leave - ClockS, own, cheers, out hand);
+                    }
                     else
                         hand = SkiPoseRules.Hand(frame);
                 }

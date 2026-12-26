@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         public static readonly bool Posture = true;
 
         /// <summary>The clips a skier can show in place of its squat (SkierLook.Clip).</summary>
-        public const byte ClipNone = 0, ClipIdle = 1, ClipSit = 2;
+        public const byte ClipNone = 0, ClipIdle = 1, ClipSit = 2, ClipCheer = 3;
 
         /// <summary>The clips' frames a second.</summary>
         public const float Fps = 30f;
@@ -108,16 +108,41 @@ namespace SkiResortMod.Systems
 
         /// <summary>The body of a skier near its stop, <paramref name="frame"/> = its frame on the run. It brakes on bent knees, rises, and
         /// stands in Idle. The two clips blend at one time, so the squat waits where it stands upright and Idle plays only while it has all of
-        /// the body (<paramref name="stoodS"/> since it came, <paramref name="leaveS"/> until it goes).</summary>
-        public static SkierLook Stand(in SkiStop p, float s, float frame, float stoodS, float leaveS, float own, out float3 hand)
+        /// the body (<paramref name="stoodS"/> since it came, <paramref name="leaveS"/> until it goes). <paramref name="cheers"/>: it cheers
+        /// before it goes, the poles stand in the snow meanwhile.</summary>
+        public static SkierLook Stand(in SkiStop p, float s, float frame, float stoodS, float leaveS, float own, bool cheers, out float3 hand)
         {
             float up = SkiStopRules.Upright(p, s), across = SkiStopRules.Across(p, s);
             frame = math.clamp(frame + (s < p.S ? BrakeFrames * across : 0f), FrameMin, FrameMax);
             frame = math.lerp(frame, StandFrame, up);
+            if (cheers && s >= p.S)
+            {
+                hand = math.lerp(Hand(frame), IdleHand, up);
+                if (s > p.S)
+                    return new SkierLook { T = frame / Fps };
+                if (leaveS < SkiStopRules.CheerS)
+                    return Cheer(SkiStopRules.CheerS - leaveS);
+                leaveS -= SkiStopRules.CheerS;
+            }
             float play = up >= 1f ? SkierClear.Smooth(math.min(stoodS, leaveS) / 2f) : 0f;
             float t = frame / Fps + play * IdleS * (0.5f - 0.5f * math.cos(2f * math.PI * stoodS / (7f + 1.5f * own)));
             hand = math.lerp(Hand(frame), IdleHand, up);
             return new SkierLook { T = t, W = up, Clip = ClipIdle };
+        }
+
+        /// <summary>Mood_Celebration has both arms up from frame 28 to 44, the feet on the ground. The arms come up while the clip gets its weight,
+        /// go down and up twice with the knees, and come down again.</summary>
+        private const float ArmsUpFrame = 40f, PumpFrames = 12f, ArmsS = 0.5f, PumpsS = 1.8f;
+
+        /// <summary><paramref name="t"/>: s since the cheer began. Idle leaves first: the second clip changes only while it has no weight.</summary>
+        private static SkierLook Cheer(float t)
+        {
+            if (t < ArmsS)
+                return new SkierLook { T = StandFrame / Fps, W = 1f - SkierClear.Smooth(t / ArmsS), Clip = ClipIdle };
+            t -= ArmsS;
+            float up = SkierClear.Smooth(math.min(t, 2f * ArmsS + PumpsS - t) / ArmsS), pump = math.saturate((t - ArmsS) / PumpsS);
+            float frame = math.lerp(StandFrame, ArmsUpFrame, up) - PumpFrames * (0.5f - 0.5f * math.cos(4f * math.PI * pump));
+            return new SkierLook { T = frame / Fps, W = up, Clip = ClipCheer };
         }
 
         /// <summary>Ground_SitDown goes from standing (frame 0) to a deep crouch with one hand on the ground. From frame 20 on the feet leave the

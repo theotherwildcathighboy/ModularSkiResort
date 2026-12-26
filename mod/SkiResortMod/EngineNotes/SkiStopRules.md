@@ -59,6 +59,15 @@ backward. The poles lie flat on the downhill side (`RiderGearRules.LyingPoles`).
 
 A boarder never falls: in this clip its feet would stand between the bindings.
 
+## Cheers
+
+Half of the groups of two or more cheer in the last 4 s of their stop. A party always does when the one who fell is up. Both arms go up
+with `Mood_Celebration`, frames 28 to 44, twice down and up, while the poles stand in the snow. The second clip of a blend changes only at
+weight 0, so Idle fades first. The skiers of a group cheer one after another, because each leaves 0.7 s after the last.
+
+The game has no clip that waves, and the arms cannot move alone. A cheer at the end of a trail would need a halt at the lift line, so there
+is none. A boarder stands by and does not cheer.
+
 ## Traffic and cost
 
 `SampleTraffic` leaves out the skiers who stand, so a break makes no trail crowded. In `MoveJob` a stop adds a few curve evaluations. On
