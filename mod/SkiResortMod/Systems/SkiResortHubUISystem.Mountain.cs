@@ -24,6 +24,8 @@ namespace SkiResortMod.Systems
         private const int MountainMoveFrames = 6, MountainRebuildFrames = 60;
         /// <summary>Frames between two looks at the snow: a picture for a new snow line comes at most this often.</summary>
         private const int MountainGroundFrames = 1200;
+        /// <summary>The same while the snow map was not read yet (a city loaded paused): the date's guess stands in.</summary>
+        private const int MountainGuessFrames = 120;
 
         private RawValueBinding m_MountainBinding, m_MountainMovesBinding;
         private bool m_MountainActive, m_MountainOpened;
@@ -79,7 +81,7 @@ namespace SkiResortMod.Systems
                 m_MountainCost = new PanoramaSystem.MountainCollect { LongestAt = "" };
                 pano.BeginMountain(m_MountainArea);
             }
-            else if (m_MountainPart == MountainPart.Idle && frame - m_GroundFrame >= MountainGroundFrames && m_GroundSize > 0f)
+            else if (m_MountainPart == MountainPart.Idle && frame - m_GroundFrame >= (m_GroundSamples.Count > 0 ? MountainGroundFrames : MountainGuessFrames) && m_GroundSize > 0f)
             {
                 m_MountainPart = MountainPart.Ground;
                 m_GroundOnly = true;

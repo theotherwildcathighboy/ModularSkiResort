@@ -221,10 +221,15 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                m_Error.Fail(nameof(SkiResortHistorySystem), " — the hub history stops recording until the next game load (months closed " +
-                                                             "meanwhile are not sampled). Please report this stack", e);
+                Fail(e);
             }
+        }
+
+        private void Fail(Exception e)
+        {
+            m_Disabled = true;
+            m_Error.Fail(nameof(SkiResortHistorySystem), " — the hub history stops recording until the next game load (months closed " +
+                                                         "meanwhile are not sampled). Please report this stack", e);
         }
 
 
@@ -256,9 +261,16 @@ namespace SkiResortMod.Systems
         {
             if (m_Disabled || !m_Armed || !m_Counter.IsArmed || m_Counter.Ledger.MonthKey != SkiResortLedger.NoMonth)
                 return;
-            m_Counter.StartMonthNow();
-            if (TakeStep())
-                ProgressRevision++;
+            try
+            {
+                m_Counter.StartMonthNow();
+                if (TakeStep())
+                    ProgressRevision++;
+            }
+            catch (Exception e)
+            {
+                Fail(e);   // the hub goes on without the saved month
+            }
         }
 
         private void SeedFromSave()
