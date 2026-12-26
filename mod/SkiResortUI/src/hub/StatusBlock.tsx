@@ -14,7 +14,7 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, SNOW_NOW, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
@@ -578,7 +578,7 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
   );
 
   return (
-    <Mountain on={reason && !card && mountainOn(l, row ? row.runs : 0, areaLiftRows.length)} sign={sign} lifts={areaLiftRows} whys={counts} storm={mountainStorm(l, counts ?? [])}>
+    <Mountain on={reason && !card && mountainOn(l, row ? row.runs : 0, areaLiftRows.length)} sign={sign} lifts={areaLiftRows} whys={counts} storm={mountainStorm(l, counts ?? [])} snow={l && l.snowReport ? l.snowReport.summitSnowNow : SNOW_NOW.None}>
       <Tip tip={statusTip(row, l, city, t, inches)}>
         <div ref={statusRef} className={cx(styles.statusRow, todayOk && styles.statusRowButton)}>
           {todayOk ? (

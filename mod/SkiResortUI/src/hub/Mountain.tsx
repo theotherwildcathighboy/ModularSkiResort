@@ -1,6 +1,6 @@
 /*
  * src/hub/Mountain.tsx - the painted mountain at the top of the Overview: the C# picture of the whole ski area, the light of the hour and the storm
- * over it, a chair or cabin row on every rope in the color of its lift's state, and on its lowest edge the words of the status block (`children`).
+ * over it, falling snow, a chair or cabin row on every rope (a red rope for a lift with a fault), and on its lowest edge the words of the status block (`children`).
  * Without the picture (`on` false, nothing to paint, a failure) the words stand as on every other page. The words keep their place in the tree.
  * Panel file (gate R11): subscribes mountain$, mountainMoves$, hubMotion$ and the game's light and pause, all only while `on`.
  */
@@ -14,9 +14,9 @@ import type { LiftRow, MountainState } from "../bindings";
 import { textScale } from "./iconKey";
 import edge from "./images/mountainEdge.png";
 import sun from "./images/mountainSun.png";
-import { moveChairs } from "./mountainMotion";
+import { fallSnow, moveChairs } from "./mountainMotion";
 import type { MovingLift } from "./mountainMotion";
-import { chairAt, chairCounts, chairStyle, lampsOf, liftFaulty, mountainBox, mountainLight, ropeLength, ropeOf, sideOf, wayS } from "./mountainRules";
+import { chairAt, chairCounts, chairStyle, flakeAt, flakesOf, lampsOf, liftFaulty, mountainBox, mountainLight, ropeLength, ropeLines, ropeOf, sideOf, wayS } from "./mountainRules";
 import type { Rope } from "./mountainRules";
 import { cx } from "./parts";
 import { reportUiError } from "./report";
@@ -31,15 +31,15 @@ const FINE_PX = 1400;
 /** The clocks of the ropes, kept over a page change, by lift and area. */
 const clocks = new Map<string, { turned: number; runs: boolean }>();
 
-export function Mountain({ on, sign, lifts, whys, storm, children }: {
-  on: boolean; sign: Entity | null; lifts: readonly LiftRow[]; whys: LiftWhys; storm: boolean; children: ReactNode;
+export function Mountain({ on, sign, lifts, whys, storm, snow, children }: {
+  on: boolean; sign: Entity | null; lifts: readonly LiftRow[]; whys: LiftWhys; storm: boolean; snow: number; children: ReactNode;
 }): JSX.Element {
   const [plain, setPlain] = useState(false);   // C# has no picture for this area
   const shown = on && !plain;
   const box = mountainBox(textScale());
   return (
     <div className={shown ? styles.mountain : styles.mtPlain} style={{ height: shown ? `${box.h.toFixed(1)}rem` : "auto" }}>
-      {on && sign && <Picture sign={sign} lifts={lifts} whys={whys} storm={storm} zoom={box.zoom} up={box.up} plain={plain} setPlain={setPlain} />}
+      {on && sign && <Picture sign={sign} lifts={lifts} whys={whys} storm={storm} snow={snow} zoom={box.zoom} up={box.up} plain={plain} setPlain={setPlain} />}
       <div className={shown ? styles.mtWords : styles.mtPlain}>
         {shown && <img src={edge} className={styles.mtEdge} />}
         <div className={styles.mtOver}>{children}</div>
@@ -48,8 +48,8 @@ export function Mountain({ on, sign, lifts, whys, storm, children }: {
   );
 }
 
-function Picture({ sign, lifts, whys, storm, zoom, up, plain, setPlain }: {
-  sign: Entity; lifts: readonly LiftRow[]; whys: LiftWhys; storm: boolean; zoom: number; up: number; plain: boolean; setPlain: (v: boolean) => void;
+function Picture({ sign, lifts, whys, storm, snow, zoom, up, plain, setPlain }: {
+  sign: Entity; lifts: readonly LiftRow[]; whys: LiftWhys; storm: boolean; snow: number; zoom: number; up: number; plain: boolean; setPlain: (v: boolean) => void;
 }): JSX.Element | null {
   const m = useValue(mountain$);
   const light = mountainLight(useValue(time.lightingState$));
@@ -72,9 +72,29 @@ function Picture({ sign, lifts, whys, storm, zoom, up, plain, setPlain }: {
         </div>
       )}
       {ready && img.loaded && <Ropes m={m} lifts={lifts} whys={whys} />}
+      {ready && img.loaded && <Snow now={snow} />}
     </div>
   );
 }
+
+/** Snow that falls while it snows at the top. Only with the option "Animations in the hub": flakes that stand look like dust. */
+const Snow = memo(function Snow({ now }: { now: number }): JSX.Element | null {
+  const motion = useValue(hubMotion$);
+  const paused = useValue(time.simulationPaused$);
+  const flakes = useMemo(() => flakesOf(now), [now]);
+  const els = useRef<(HTMLElement | null)[]>([]);
+  const clock = useRef({ s: 0 });
+  useLayoutEffect(() => (motion && !paused && flakes.length > 0 ? fallSnow(flakes, els.current, clock.current) : undefined), [motion, paused, flakes]);
+  if (!motion || flakes.length === 0) return null;
+  return (
+    <div className={styles.mtLayer}>
+      {flakes.map((f, i) => {
+        const p = flakeAt(f, f.at + clock.current.s / f.s), d = `${f.size.toFixed(1)}rem`;
+        return <div key={i} ref={(e) => { els.current[i] = e; }} className={styles.mtFlake} style={{ width: d, height: d, transform: chairStyle(p.x, p.y) }} />;
+      })}
+    </div>
+  );
+});
 
 interface RopeLift { key: string; base: Entity; rope: Rope; index: number; count: number }
 
@@ -117,6 +137,9 @@ const Ropes = memo(function Ropes({ m, lifts, whys }: { m: MountainState; lifts:
         const foot = r.rope.seen[0] ? 0 : r.rope.x.length - 1;
         return (
           <div key={r.key} className={styles.mtRope}>
+            {faulty && ropeLines(r.rope).map((l, i) => (
+              <div key={`r${i}`} className={styles.mtRed} style={{ left: `${l.x.toFixed(2)}rem`, top: `${l.y.toFixed(2)}rem`, width: `${l.w.toFixed(2)}rem`, transform: `rotate(${l.deg.toFixed(2)}deg)` }} />
+            ))}
             {Array.from({ length: r.count }, (_, k) => {
               const p = chairAt(r.rope, 2 * k / r.count + 0.25 / r.count, sideOf(tramAt(r.index), k));
               return (

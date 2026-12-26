@@ -42,5 +42,10 @@ const mix = (a, b, t) => a + (b - a) * t;
 fs.mkdirSync(OUT, { recursive: true });
 // see-through at the top, from .mtWords' padding-top on (34 of the 240 rem of .mtEdge) one even dark for white words
 write("mountainEdge.png", (t) => [16, 23, 38, 0.82 * smooth(Math.min(1, t * 240 / 34))], EDGE_H);
-// the sky glows, the snow catches less of it
-write("mountainSun.png", (t) => [255, mix(138, 160, t), mix(46, 84, t), mix(0.56, 0.24, smooth(t))], H);
+// a low sun: blue at the top of the sky, bright gold over the hills, warm summits, and a valley in blue shade. Bright colors only: orange over
+// the blue sky turns brown
+const SUN = [[0, 120, 130, 205, 0.12], [0.2, 255, 200, 120, 0.62], [0.32, 255, 190, 118, 0.42], [0.48, 255, 176, 120, 0.14], [0.62, 130, 130, 170, 0.06], [1, 44, 66, 150, 0.3]];
+write("mountainSun.png", (t) => {
+  const i = Math.max(1, SUN.findIndex((k) => k[0] >= t)), a = SUN[i - 1], b = SUN[i], u = smooth((t - a[0]) / (b[0] - a[0]));
+  return [1, 2, 3, 4].map((k) => mix(a[k], b[k], u));
+}, H);
