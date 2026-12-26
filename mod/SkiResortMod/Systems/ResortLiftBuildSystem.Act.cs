@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
             {
                 if (job != null)
                 {
-                    bool built = job.Ticket != null && job.Ticket.Outcome == ScriptOutcome.Built;
+                    bool built = job.Ticket != null && (job.Ticket.Outcome == ScriptOutcome.Built || m_LiftTool.LineApplied(job.Ticket));
                     AbortStation(job.BaseHad, built, job.Step == JobStep.Undoing, job.Base, job.BaseSerial);
                     AbortStation(job.TopHad, built, job.Step == JobStep.Undoing, job.Top, job.TopSerial);
                     if (!built)
