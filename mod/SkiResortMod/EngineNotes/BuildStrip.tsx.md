@@ -75,8 +75,8 @@ The contract-mismatch footer is never collapsed and has no dock data, no tool ti
 - The status line priority: empty, follow notice, key hints of the running tool, hovered tile, locked reason, merge legend, next step.
   The key hints come from the `keyHints` binding. C# KeyHintRules reads the live binding of each ProxyAction, so a rebind shows.
   The line ends in `ViewToggles` in every state on the ok panel.
-- Park mode: `setDrawRun("park", 1)` arms ParkPick in TrailStrokeToolSystem. A click on a groomed trail picks it (`parkTrail`).
-  The Park chip in the trail rows of the Trails view stays as a second way in.
+- Park features: the Park button of the picked trail's bar (`setDrawRun("park", 1)`), for a groomed trail only.
+  The Terrain park row in the trail's rows of the Trails view is the second way in.
 - The safety fence is hub-only. Its UIObject has no group, and it has no UIObjectOverrideGroup. Name and CID are the shipped ones.
 - The three snow sheds (kind `shed`) are one tile in Safety. `hubRules.shedTileId` picks the id it launches: the running shed, then
   the last shed started (`hubState.shedLast$`), then 16 m. The dock's Width row has one chip for each shed that C# sends. A chip click

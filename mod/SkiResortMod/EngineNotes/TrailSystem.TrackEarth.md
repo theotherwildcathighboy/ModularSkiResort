@@ -1,6 +1,6 @@
 # TrailSystem.TrackEarth: the cat track grade's apply (engine door)
 
-The trail tool's Cat track mode (EngineNotes/TrailStrokeToolSystem.Grade.md) queues ONE `Op.CatTracks` request on Create. The request
+The trail tool's graded road (EngineNotes/TrailStrokeToolSystem.Grade.md) queues ONE `Op.CatTracks` request on Create. The request
 holds every pending piece in join order, with its grade path, its profile, its params and its previewed joins. `ApplyCatTracks` runs at
 PostTool, as every other TrailSystem request.
 
@@ -32,7 +32,8 @@ No Trail* file names `HeightmapWriter`. A door file names its own writer only. T
 Every path sets `LastCatTracks` (`CatTracksResult`: the request's sequence, the pieces built, the join index of the refused or
 failed piece). The first line of the apply sets "nothing built", so an exception also reports. The tool keeps the pieces not built.
 
-The ground stays graded after the undo or the delete of a created track. Only Connect takes its ground back.
+The ground stays graded after the delete of a track. The undo of a create or of a Connect takes its ground back.
+The step holds one `GroundPatch` per written piece (see the end of this page).
 
 ## JoinTrackEnds (Connect)
 
@@ -62,6 +63,21 @@ does not own. The player buys the tile first.
 
 A trail built beside a loose cat track end does not move it (`TrailJoinRules.JoinsAtBuild`). That would grade another track unasked. The
 hub lists the end, and Connect joins it. Nothing runs on load.
+
+## The Ground option of a built trail
+
+`TrailSystem.Ground.cs` makes a groomed or natural trail a graded road and back (`Op.Ground`, the hub's `setTrailGround`).
+
+1. To a road: the trail's own spine at one width. That is its mean width, held to 8 to 32 m, or 8 to 12 m for Dig only
+   (`CatTrackModeRules.RoadWidth`).
+   `WriteRoad` solves it (`SolvePlan`, the solve of Connect), runs the guards of `TrackBed.PlanOn` and writes. The trail itself is no obstacle of
+   its own bed. A trail steeper than the limit (14 degrees) is refused with the missing length.
+2. The charge is the fee of a cat track less what the trail has paid (`TrailRules.EditCharge`). It is taken after the write, so a refusal costs nothing.
+3. The trail's glade trees and the trees on the new bed fall. The undo step has the snapshot with its snow, the trees and the ground.
+4. Back to "As it is" writes the kind only (`SetFeatures`). The ground stays graded. Snow guns and lights stay only when their step is
+   paid (`TrailRules.OffRoadBits`), because a road carries them free.
+
+A refusal goes the way of Connect: `JoinRefusal` with `Ground`, shown in the trail's row.
 
 ## Preview vs. Create
 

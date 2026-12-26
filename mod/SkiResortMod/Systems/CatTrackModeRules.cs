@@ -20,6 +20,14 @@ namespace SkiResortMod.Systems
         public static float ClampWidth(float widthM) =>
             math.clamp(float.IsNaN(widthM) ? GradeParams.DefaultTopWidthM : widthM, GradeParams.MinTopWidthM, GradeParams.MaxTopWidthM);
 
+        /// <summary>The one width of the road a built trail becomes: its mean width in the road's range, 8-12 m for Dig only.</summary>
+        public static float RoadWidth(TrailShape s, bool digOnly)
+        {
+            float len = s == null ? 0f : TrailRules.LengthM(s);
+            float w = ClampWidth(len > 0f ? TrailRules.AreaM2(s) / len : float.NaN);
+            return digOnly ? math.min(w, GradeParams.NarrowMaxTopWidthM) : w;
+        }
+
         /// <summary>The points the grade path runs through: the spine points, in order (GradePath.Build drops duplicates).</summary>
         public static List<float2> PathPoints(TrailShape s)
         {

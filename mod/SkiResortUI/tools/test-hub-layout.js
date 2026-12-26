@@ -1023,7 +1023,7 @@ const R23HUB = [];
 // `--list=r25dock` picks this list.
 const R25DOCK = [];
 {
-  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
+  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["picked", "trail picked"], ["park-on", "park on a trail"],
     ["cat-track", "cat track"], ["cat-skiway", "cat track, ski way"], ["cat-pending", "cat track, pending"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
@@ -1252,10 +1252,10 @@ const LEGEND_BOXES = `(() => { const r = parseFloat(getComputedStyle(document.do
   return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / r * 10) / 10); };
   const head = document.querySelector('[class*="sr-avaHead"]');
   return { panel: box(document.querySelector("#h-infoview .active-infoview-panel_aTq")), legend: box(head && head.parentElement), toolbar: Math.round(innerHeight / r) - 100 }; })()`;
-// The Cat track dock's fold page: Dig only and Even slope, off and on, with pieces waiting, and the check's tooltip. `--list=r304`.
+// The graded road's fold page: Snapping, Signs, Even slope and Build on release, off and on, with pieces waiting, and a check's tooltip. `--list=r304`.
 const R304 = [];
 for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
-  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (2)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
+  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (4)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="evenSlope"] button' })]);
 }

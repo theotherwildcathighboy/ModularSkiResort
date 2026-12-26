@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 150;
+export const HUB_CONTRACT = 151;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -393,11 +393,12 @@ export interface RunReplaced {
   to: Entity;
 }
 
-/** Why Connect left a trail's or cat track's end as it was. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
+/** Why Connect left a trail's or cat track's end as it was, or (`ground`) why a trail was not graded to a road. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
  *  length in meters. `partly` = the other end was connected. */
 export interface JoinRefused {
   trail: Entity;
   partly: boolean;
+  ground: boolean;
   why: string;
   shortM: number;
 }
@@ -438,9 +439,7 @@ export interface DrawRun {
   parkPick: number;
   /** A new trail gets its signs (FlagSignsOff clear). */
   signs: boolean;
-  /** Park mode before a trail is chosen (the dock's Park mode waits for a click on a groomed trail). park is true too. */
-  parkPicking: boolean;
-  /** The park mode's trail and its name (NULL_ENTITY and "" while picking or off). */
+  /** The park mode's trail and its name (NULL_ENTITY and "": off). */
   parkTrail: Entity;
   parkTrailName: string;
   /** A drawn trail waits for Create (the dock shows Create and Cancel). */
@@ -448,11 +447,11 @@ export interface DrawRun {
   /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY",
    *  "REFUSE_LAND"); "" = it may go. */
   pendingBlock: string;
-  /** The tool is in Cat track mode (graded tracks, one width, several pieces graded on Create). */
+  /** New trails are graded roads (the tool's Cat track mode: one width, cut and filled). */
   catTrack: boolean;
-  /** Cat track mode's Dig only check (narrow, cut only; off at each load). */
+  /** A graded road only digs (narrow; off at each load). */
   skiWay: boolean;
-  /** Cat track mode's Even slope check: one straight ramp (C# option CatTrackGradeConstant, saved). */
+  /** A graded road's Even slope check: one straight ramp (C# option CatTrackGradeConstant, saved). */
   evenSlope: boolean;
   /** A new cat track gets snowmaking (on at each load). */
   trackGuns: boolean;
@@ -467,7 +466,21 @@ export interface DrawRun {
   feedHa: number;
   feedC: number;
   feedOff: boolean;
+  /** A stroke is built when the button comes up (on at start, kept for the session). Off: strokes wait for Create. */
+  direct: boolean;
+  /** The picked trail, which alone shows its handles (NULL_ENTITY: none), its name and its TRAIL_KIND. */
+  picked: Entity;
+  pickedName: string;
+  pickedKind: number;
+  /** The bar's act that waits for a press on it (TRAIL_OP). */
+  op: number;
 }
+
+/** DrawRun.op and setDrawRun("op", ...) (C# TrailOp). */
+export const TRAIL_OP = { None: 0, Split: 1, Cut: 2, Point: 3 } as const;
+
+/** The Ground option: setTrailGround on a built trail, setDrawRun("ground") for new ones (C# TrailGround). */
+export const TRAIL_GROUND = { AsIs: 0, Graded: 1, DigOnly: 2 } as const;
 
 /** The player's current key for each of our actions ("Ctrl+Shift+T"; "" = unbound). Keys can be rebound, so the
  *  build dock's status line prints these, never a default (C# SkiResortHubUISystem.KeyHints.cs, KeyHintRules). */
@@ -1595,6 +1608,11 @@ export interface RunRow {
    *  row's Join loose end (joinLooseEnd). Null when none. */
   joinTop: Entity;
   joinBottom: Entity;
+  /** What making it a graded road costs now, plain and dig only (setTrailGround). -1 = it is one, or a bowl or a run area. */
+  roadCost: number;
+  digCost: number;
+  /** The trail tool's last undo step changed this trail (undoTrail takes it back). */
+  undo: boolean;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -2561,6 +2579,8 @@ export const TRIGGER = {
   trailMapStyle: "trailMapStyle",  // paint the ski area's map in another art style (TrailMapState.panoStyle)
   editLift: "editLift",  // a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
   setTrailClosed: "setTrailClosed",  // a trail row's Closed check (trail, closed)
+  setTrailGround: "setTrailGround",  // a trail row's Ground option (trail, TRAIL_GROUND)
+  undoTrail: "undoTrail",  // a trail row's Undo (trail): the last undo step, when it is this trail's
   joinLooseEnd: "joinLooseEnd",  // a trail row's Join loose end (trail): its loose ends bend onto the trails they stop short of
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
@@ -2645,10 +2665,10 @@ export const FALLBACK = {
   lodgeParking: EMPTY_LODGE_PARKING,
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
-  joinRefused: { trail: NULL_ENTITY, partly: false, why: "", shortM: 0 } as JoinRefused,
+  joinRefused: { trail: NULL_ENTITY, partly: false, ground: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY, top: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0 } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } as KeyHints,
   buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,
@@ -2831,7 +2851,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "catTrack" | "skiWay" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */
@@ -2942,6 +2962,8 @@ export const hubTriggers = {
   /** A trail's Join loose end. C# queues TrailSystem.RequestJoinLooseEnds (free, one undo step) and answers by pushing the new
    *  RunRow.joinTop / joinBottom. */
   joinLooseEnd: (trail: Entity): void => fire(TRIGGER.joinLooseEnd, wire(trail)),
+  setTrailGround: (trail: Entity, ground: number): void => fire(TRIGGER.setTrailGround, wire(trail), ground),
+  undoTrail: (trail: Entity): void => fire(TRIGGER.undoTrail, wire(trail)),
   /** Arm the vanilla object tool with a sign kind (SignToolState.kinds). The active kind again or "" stops (the
    *  default tool). C# answers through signTool$.active. */
   placeSign: (id: string): void => fire(TRIGGER.placeSign, id),

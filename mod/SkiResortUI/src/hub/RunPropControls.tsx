@@ -9,13 +9,14 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_KIND, hubTriggers } from "../bindings";
+import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_GROUND, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { DrawRun, JoinRefused, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
 import { HUB_FMT, HUB_LOC, JOIN_WHY, TRAIL_JOIN_WHY } from "./hubText";
 import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
+import type { TipLine } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
 import { TrailStats, runTitle } from "./RunList";
@@ -147,17 +148,35 @@ function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): 
   );
 }
 
-/* Why Connect left the picked trail's or cat track's end as it was. */
+/* Why Connect left the picked trail's or cat track's end as it was, or why the trail was not graded. */
 function JoinRefusedNote({ r, catTrack }: { r: JoinRefused; catTrack: boolean }): JSX.Element {
   const t = useT();
-  const why = (catTrack ? undefined : TRAIL_JOIN_WHY[r.why]) ?? JOIN_WHY[r.why];
-  const title = catTrack ? (r.partly ? HUB_LOC.joinPartly : HUB_LOC.joinRefused) : r.partly ? HUB_LOC.trailJoinPartly : HUB_LOC.trailJoinRefused;
+  const why = (catTrack || r.ground ? undefined : TRAIL_JOIN_WHY[r.why]) ?? JOIN_WHY[r.why];
+  const title = r.ground ? HUB_LOC.trailGroundRefused : catTrack ? (r.partly ? HUB_LOC.joinPartly : HUB_LOC.joinRefused) : r.partly ? HUB_LOC.trailJoinPartly : HUB_LOC.trailJoinRefused;
   return (
     <div className={styles.noteArea}>
       <div className={styles.note1}>{t(title)}</div>
       <div className={styles.note1}>
         {why ? t(why) : <LocText entry={HUB_FMT.joinWhyTooSteep} args={{ SHORT: numArg(r.shortM, Unit.Length) }} />}
       </div>
+    </div>
+  );
+}
+
+/* The Ground option of a built trail: as it is, a graded road, or one that only digs. A road does not say which of the two it is. */
+function GroundRow({ row }: { row: RunRow }): JSX.Element {
+  const t = useT();
+  const road = row.trailKind === TRAIL_KIND.CatTrack;
+  const cost = (n: number): TipLine => (road ? null : n > 0
+    ? <LocText key="cost" entry={HUB_FMT.trailGroundCost} args={{ COST: numArg(n, Unit.Money) }} /> : t(HUB_LOC.trailJoinEndTip));
+  const set = (g: number) => () => hubTriggers.setTrailGround(row.entity, g);
+  return (
+    <div className={styles.quickRow}>
+      <Caption text={t(HUB_LOC.trailGround)} />
+      <Act label={t(HUB_LOC.trailGroundAsIs)} tip={road ? t(HUB_LOC.trailGroundAsIsTip) : undefined} on={!road} onSelect={set(TRAIL_GROUND.AsIs)} />
+      <Act label={t(HUB_LOC.dockRoad)} tip={<TipLines lines={[t(HUB_LOC.dockRoadTip), cost(row.roadCost)]} />} next on={road} onSelect={set(TRAIL_GROUND.Graded)} />
+      <Act label={t(HUB_LOC.catTrackSkiWay)} tip={<TipLines lines={[t(HUB_LOC.catTrackSkiWayTip), cost(row.digCost)]} />} next disabled={road}
+        onSelect={set(TRAIL_GROUND.DigOnly)} />
     </div>
   );
 }
@@ -191,15 +210,17 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
               t(catTrack ? HUB_LOC.trailJoinEndTrackTip : HUB_LOC.trailJoinEndTip),
             ]} />} />
         )}
+        {row.undo && <Act label={t(HUB_LOC.trailUndo)} next onSelect={() => hubTriggers.undoTrail(row.entity)} />}
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
       </DetailTitle>
-      {joins.refused && (joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
+      {joins.refused && (joins.refused.ground || joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
       <div className={styles.quickRow}>
         <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
           onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
       </div>
       {/* The stats; Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
       <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />
+      {!bowl && <GroundRow row={row} />}
       <OnOffRow caption={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)}
         on={bowl ? null : !row.signsOff} onSet={(on) => hubTriggers.setTrailSigns(row.entity, on)} />
       {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} why={parkWhy} />}

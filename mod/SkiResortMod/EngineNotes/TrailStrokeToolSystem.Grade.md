@@ -1,7 +1,7 @@
 # TrailStrokeToolSystem.Grade: the trail tool's Cat track mode
 
-r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track is a mode next to Trail, Bowl and Park
-(the hub's Mode row, `setDrawRun("catTrack")`). The pure solve is `CatTrackGrade.cs` and `CatTrackGradeSolve.cs`
+r247 (DESIGN option A) folded the cat track tool into the trail tool. The player sees it as the shapes Graded road
+and Dig only (the hub's Shape row, `setDrawRun("ground")`). The pure solve is `CatTrackGrade.cs` and `CatTrackGradeSolve.cs`
 (EngineNotes/CatTrackGrade.md). The mode rules are in `CatTrackModeRules.cs` (TrailBatch TB-CT). The engine half is
 `TrailSystem.TrackEarth.cs` and `TrackBed.cs` (EngineNotes/TrailSystem.TrackEarth.md, EngineNotes/TrackBed.md).
 
@@ -17,8 +17,8 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 - Hard corners stay. `CatTrackModeRules.SmoothCornered` cuts the stroke at each turn of 60 degrees or more and smooths each
   part alone. The corner point gets `PointControl | PointCorner`.
 - No edge handles in this mode. The control nodes move as in Trail mode.
-- The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's groomed and lights do not apply. The guns have a check of their own (`CatGuns`).
-- Dig only (code name Ski way) is a check of the mode (`setDrawRun("skiWay")`). It stays on until the next load.
+- The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's Groomed does not apply, its lights and signs do. The guns have a check of their own (`CatGuns`).
+- Dig only (code name Ski way) is `setDrawRun("ground", 2)`. The next load starts without it.
 
 ## Switch between Trail and Cat track
 
@@ -32,7 +32,7 @@ The pending pieces and their undo steps survive the switch (`SetCatTrackMode`, `
 - The undo steps stay valid. A step is an array of pieces, and the switch converts each one the same way. An undo after the switch
   brings back a piece of the new mode.
 - A create in flight keeps its report. Its sent pieces are not converted before the report, because the report matches them by object.
-- Bowl and Park still drop the pending trail (`SetAreaMode`, `BeginParkPick` and `ActivatePark` run `Closed()`).
+- Bowl and Park still drop the pending trail (`SetAreaMode` and `ActivatePark` run `Closed()`).
 
 ## Solve split: quick on every revision, full debounced on a worker
 
@@ -43,7 +43,7 @@ re-solves every piece (TB-CT10).
 1. `UpdateGrade` runs each update in the mode. When the pending revision or the params change, `Sync` makes new entries.
 2. `SolveQuick` runs on each new entry on the main thread. It finds the grade path from the spine points, the ground, the rect,
    the obstacles and the quick profile. Then it draws the overlay lines. It never builds a raster (GradeBatch GR-31 gate).
-3. After `GradeDebounceMs` (150 ms), with no drag in progress, `LaunchFull` starts `GradeSolver.Run` on a worker. The input is a
+3. After `GradeDebounceMs` (150 ms, or at once with "Build on release"), with no drag in progress, `LaunchFull` starts `GradeSolver.Run` on a worker. The input is a
    `HeightSnapshot` of the rect and the wet layer (`TrackBed.TryInput`). One job runs at a time.
 4. `PollGrade` takes a finished job. A result for an entry that left the book is dropped (`Take`).
 

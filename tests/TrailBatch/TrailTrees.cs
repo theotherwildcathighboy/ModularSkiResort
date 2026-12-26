@@ -258,7 +258,7 @@ namespace TrailBatch
             Check(planner.Contains("felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, \"planner build\");") &&
                   !planner.Contains("RunAreaEmit.DeleteLikeBulldozer") && !planner.Contains("private int FellTreesIn("), "TB-TF4e",
                 "the planner's build fells through the same TrailSystem.FellTreesIn (no felling of its own)");
-            Check(cat.Contains("FellTreesIn(made, t.Shape, null, \"cat track \" + source);") && !cat.Contains("ClearTrees"), "TB-TF4f",
+            Check(cat.Contains("FellTreesIn(made, t.Shape, null, \"cat track \" + source, step);") && !cat.Contains("ClearTrees"), "TB-TF4f",
                 "a graded cat track fells through the trail's FellTreesIn (r247: one tree rule, no ClearTrees of its own)");
             Check(trees.Contains("!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Owner>(e)") &&
                   trees.Contains("EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e)") &&

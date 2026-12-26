@@ -1803,6 +1803,12 @@ $tabH: calc(24rem * var(--fontScale));
   margin-left: 2rem;
 }
 
+// The one act beside a trail's name: a long name gives way to it.
+.dockChipKeep {
+  flex-shrink: 0;
+  margin-left: 6rem;
+}
+
 // An on / off option: the check box alone (the cell's label names it; DECISIONS 668, a state is never color alone). T46: 22 rem.
 .dockCheck {
   display: flex;

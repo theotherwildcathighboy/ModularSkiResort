@@ -649,6 +649,12 @@ namespace ResortBatch
                 unique &= shown.Add(label);
             }
             Check(unique, W, "two resorts show the same name");
+            // a save with one default name on two signs: the later one changes; an own name given twice stays
+            var twice = new List<string> { "Ski area 1", null, "Copper", "Ski area 1", "Copper", "Ski area 2", "Ski area 1", null };
+            SkiResortAggregate.RepeatedDefaults(twice, fmt, 100, ordinals);
+            Check(ordinals.Count == 2 && ordinals[0] == 3 && ordinals[1] == 6, W, "the repeated default names are found, own names and unnamed signs are left");
+            Check(SkiResortAggregate.IsDefaultName("Ski area 100", fmt, 100) && !SkiResortAggregate.IsDefaultName("Ski area 101", fmt, 100) &&
+                  !SkiResortAggregate.IsDefaultName("ski area 1", fmt, 100) && !SkiResortAggregate.IsDefaultName(null, fmt, 100), W, "what a default name is");
         }
 
         private static int Get(List<int> list, int i)
