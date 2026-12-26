@@ -3,9 +3,9 @@
 // MS-2 what counts as a pair: the snapped pair, small errors by hand, and what is too far off
 // MS-3 pairs among many stations: one partner each, the nearer one, never two lifts of another type
 // MS-4 the snap: in reach only, the other role only, the nearest free front
-// MS-5 carrying a station's parts to the snapped place keeps them where they are in the station
-// MS-6 the ground behind an upper base: level and normal hills fit, a wall does not, and a steeper hill never fits better
+// MS-5 a station's parts keep their place in it; MS-6 the ground behind an upper base: normal hills fit, a wall does not
 // MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open; MS-10 its wiring; MS-8, MS-11, MS-12 cabins that run through
+// MS-13 the place at an angle, whichever half is held; MS-14 what counts as a pair at an angle; MS-15 turning the held station; MS-16 the snap; MS-17 the piece
 
 using System;
 using System.Collections.Generic;
@@ -40,6 +40,150 @@ namespace LiftBatch
             Ms10Source();
             Ms11States();
             Ms12Rides();
+            Ms13Bend();
+            Ms14BentPair();
+            Ms15Turn();
+            Ms16BentSnap();
+            Ms17Piece();
+        }
+
+        private static readonly MidBend[] s_LeftRight = { MidBend.Left, MidBend.Right };
+
+        private static float3 Corner(MidStationRules.Pose at, float x, float z) => at.Position + math.mul(at.Rotation, new float3(x, 0f, z));
+
+        /// <summary>How far two lots (24 by 32 m) are apart along the best axis; below 0 they overlap.</summary>
+        private static float LotGap(MidStationRules.Pose a, MidStationRules.Pose b)
+        {
+            float best = float.MinValue;
+            foreach (MidStationRules.Pose p in new[] { a, b })
+                foreach (float3 axis in new[] { math.mul(p.Rotation, new float3(1f, 0f, 0f)), math.mul(p.Rotation, new float3(0f, 0f, 1f)) })
+                {
+                    (float Low, float High) Span(MidStationRules.Pose q)
+                    {
+                        float low = float.MaxValue, high = float.MinValue;
+                        foreach (float x in new[] { -12f, 12f })
+                            foreach (float z in new[] { -16f, 16f })
+                            {
+                                float d = math.dot(Corner(q, x, z), axis);
+                                (low, high) = (math.min(low, d), math.max(high, d));
+                            }
+                        return (low, high);
+                    }
+                    (float Low, float High) i = Span(a), k = Span(b);
+                    best = math.max(best, math.max(k.Low - i.High, i.Low - k.High));
+                }
+            return best;
+        }
+
+        /// <summary>Left stays left as seen riding up, whether the player holds the base of the upper lift or the top of the lower one.</summary>
+        private static void Ms13Bend()
+        {
+            float nearest = float.MaxValue;
+            foreach (MidBend bend in s_LeftRight)
+                for (int yaw = 0; yaw < 360; yaw += 35)
+                    foreach (bool holdsBase in new[] { true, false })
+                    {
+                        MidStationRules.Pose stands = At(1200f, 640f, -900f, yaw);
+                        MidStationRules.Pose held = holdsBase ? MidStationRules.MatePose(stands, s_Top, s_Base, bend) : MidStationRules.MatePose(stands, s_Base, s_Top, bend);
+                        MidStationRules.Pose top = holdsBase ? stands : held, bas = holdsBase ? held : stands;
+                        string who = $"{bend}, yaw {yaw}, holds the {(holdsBase ? "base of the upper" : "top of the lower")} lift: ";
+                        float2 lowerUp = -StationAlign.Axis(top.Rotation), upperUp = StationAlign.Axis(bas.Rotation), right = new float2(lowerUp.y, -lowerUp.x);
+                        float angle = math.degrees(math.atan2(math.dot(upperUp, right), math.dot(upperUp, lowerUp)));
+                        Check(math.abs(angle - (bend == MidBend.Right ? 30f : -30f)) < 0.01f, "bend", who + $"the upper lift leaves at {angle:F2} degrees to the right");
+                        Check(math.dot(bas.Position.xz - top.Position.xz, lowerUp) > 30f, "bend", who + "the upper base does not stand up the hill");
+                        Check(math.abs(math.distance(top.Position, bas.Position) - 37.2f) < 0.05f, "bend", who + $"centers {math.distance(top.Position, bas.Position):F2} m apart");
+                        Check(top.Position.y == bas.Position.y, "bend", who + "another level");
+                        float gap = LotGap(top, bas);
+                        nearest = math.min(nearest, gap);
+                        Check(gap > 0.04f && gap < 0.06f, "bend", who + $"the lots are {gap:F3} m apart");
+                        Check(MidStationRules.IsPair(top, s_Top, bas, s_Base, out MidBend read) && read == bend, "bend", who + $"reads as {read}");
+                        MidStationRules.Pose back = holdsBase ? MidStationRules.MatePose(bas, s_Base, s_Top, bend) : MidStationRules.MatePose(top, s_Top, s_Base, bend);
+                        Check(math.distance(back.Position, stands.Position) < 0.01f, "bend", who + "the mate's mate stands somewhere else");
+                    }
+            Report.Add($"bend: the lots of a pair at an angle are {nearest * 100f:F1} cm apart");
+        }
+
+        private static void Ms14BentPair()
+        {
+            MidStationRules.Pose top = At(0f, 500f, 0f, 25f);
+            foreach (MidBend bend in s_LeftRight)
+            {
+                MidStationRules.Pose bas = MidStationRules.MatePose(top, s_Top, s_Base, bend);
+                bool Moved(float x, float z, float up, float yaw) => MidStationRules.IsPair(top, s_Top, new MidStationRules.Pose
+                    { Position = bas.Position + new float3(x, up, z), Rotation = math.mul(bas.Rotation, quaternion.RotateY(math.radians(yaw))) }, s_Base, out MidBend read) && read == bend;
+                Check(Moved(1.4f, 0f, 0f, 0f) && Moved(0f, -1.4f, 0f, 0f) && Moved(0f, 0f, 1.4f, 0f) && Moved(0f, 0f, 0f, 4.5f) && Moved(0f, 0f, 0f, -4.5f), "bend", $"{bend}: a small error by hand breaks the pair");
+                Check(!Moved(1.6f, 0f, 0f, 0f) && !Moved(0f, -1.6f, 0f, 0f) && !Moved(0f, 0f, 1.6f, 0f) && !Moved(0f, 0f, 0f, 6f) && !Moved(0f, 0f, 0f, -6f), "bend", $"{bend}: no limit");
+                Check(!Moved(0f, 0f, 0f, bend == MidBend.Left ? 60f : -60f), "bend", $"{bend}: the other angle at this place is a pair");
+                var pairs = new List<MidStationRules.Pair<int>>();
+                MidStationRules.FindPairs(new[] { S(2, false, top), S(4, true, bas) }, pairs);
+                Check(pairs.Count == 1 && pairs[0].Bend == bend, "bend", $"{bend}: a load does not find the angle again");
+            }
+            Check(MidStationRules.IsPair(top, s_Top, MidStationRules.MatePose(top, s_Top, s_Base), s_Base, out MidBend straight) && straight == MidBend.Straight, "bend", "a straight pair reads as " + straight);
+            for (int yaw = 6; yaw < 25; yaw++)
+            {
+                MidStationRules.Pose bas = MidStationRules.MatePose(top, s_Top, s_Base);
+                bas.Rotation = math.mul(bas.Rotation, quaternion.RotateY(math.radians(yaw)));
+                Check(!MidStationRules.IsPair(top, s_Top, bas, s_Base), "bend", $"a base turned by {yaw} degrees on the straight place is a pair");
+            }
+        }
+
+        private static void Ms15Turn()
+        {
+            string Clicks(float deg, int n)
+            {
+                MidBend b = MidBend.Straight;
+                float left = 0f;
+                string seen = "";
+                for (int i = 0; i < n; i++)
+                {
+                    left += deg;
+                    b = MidStationRules.Turned(b, ref left);
+                    seen += b.ToString()[0];
+                }
+                return seen;
+            }
+            Check(Clicks(45f, 6) == "RLSRLS" && Clicks(-45f, 6) == "LRSLRS", "turn", $"clicks of 45 degrees give {Clicks(45f, 6)} and {Clicks(-45f, 6)}");
+            Check(Clicks(2f, 45) == new string('S', 14) + new string('R', 15) + new string('L', 15) + "S", "turn", "a slow turn gives " + Clicks(2f, 45));
+            Check(Clicks(0.4f, 40) == new string('S', 40), "turn", "a turn of 16 degrees is a step");
+        }
+
+        private static void Ms16BentSnap()
+        {
+            MidStationRules.Pose top = At(0f, 500f, 0f, 60f), bas = At(900f, 700f, 40f, 200f);
+            foreach (MidBend bend in s_LeftRight)
+                foreach (bool holdsBase in new[] { true, false })
+                {
+                    StationDef own = holdsBase ? s_Base : s_Top, other = holdsBase ? s_Top : s_Base;
+                    MidStationRules.Pose stands = holdsBase ? top : bas, straight = MidStationRules.MatePose(stands, other, own), bent = MidStationRules.MatePose(stands, other, own, bend);
+                    var one = new[] { S(2, !holdsBase, stands) };
+                    foreach (float2 cursor in new[] { straight.Position.xz, bent.Position.xz, straight.Position.xz + new float2(6f, 6f), bent.Position.xz + new float2(6f, -6f) })
+                        Check(MidStationRules.TrySnap(own, cursor, one, id => false, out MidStationRules.Pose at, out int partner, bend) && partner == 2 && math.distance(at.Position, bent.Position) < 1e-3f,
+                              "snap", $"{bend}, holds base {holdsBase}: no snap to the angle");
+                    Check(MidStationRules.TrySnap(own, straight.Position.xz, one, id => false, out MidStationRules.Pose plain, out _) && math.distance(plain.Position, straight.Position) < 1e-3f,
+                          "snap", "no angle: not straight");
+                    Check(!MidStationRules.TrySnap(own, straight.Position.xz + new float2(40f, 40f), one, id => false, out _, out _, bend), "snap", "snaps from too far at an angle");
+                }
+        }
+
+        /// <summary>The piece between the halves: both fronts are the same way from it, and it stands only where it fits.</summary>
+        private static void Ms17Piece()
+        {
+            MidStationRules.Pose top = At(300f, 500f, -40f, 110f);
+            foreach (MidBend bend in s_LeftRight)
+            {
+                MidStationRules.Pose bas = MidStationRules.MatePose(top, s_Top, s_Base, bend), piece = MidStationRules.BendPose(top, s_Top, bend);
+                float3 frontA = Corner(top, 0f, 16f), frontB = Corner(bas, 0f, 16f), away = math.mul(piece.Rotation, new float3(0f, 0f, 1f));
+                Check(math.abs(math.distance(piece.Position, frontA) - math.distance(piece.Position, frontB)) < 1e-3f, "piece", $"{bend}: not in the middle of the two fronts");
+                Check(math.distance(piece.Position, frontA) < 3.3f, "piece", $"{bend}: {math.distance(piece.Position, frontA):F2} m from a front");
+                float3 pivot = piece.Position - 12.1f * away;
+                Check(math.abs(math.distance(pivot, frontA) - 12.1f) < 1e-3f && math.abs(math.distance(pivot, frontB) - 12.1f) < 1e-3f, "piece", $"{bend}: the fronts do not turn around its point");
+                // the open side: the outer corners lie on its +z side
+                float outer = bend == MidBend.Right ? -12f : 12f;
+                Check(math.dot(Corner(top, outer, 16f) - piece.Position, away) > 0f && math.dot(Corner(bas, -outer, 16f) - piece.Position, away) > 0f, "piece", $"{bend}: it looks to the narrow side");
+                Check(MidStationRules.BendFits(top, s_Top, bas, s_Base, bend) && !MidStationRules.BendFits(top, s_Top, bas, s_Base, MidBend.Straight), "piece", $"{bend}: a snapped pair has no piece");
+                bas.Position += new float3(0.7f, 0f, 0f);
+                Check(!MidStationRules.BendFits(top, s_Top, bas, s_Base, bend), "piece", $"{bend}: the piece stands in a gap of 0.7 m");
+            }
         }
 
         private static void Check(bool ok, string where, string msg) => s_Check(ok, "mid/" + where, msg);
@@ -185,6 +329,9 @@ namespace LiftBatch
             Has("SkiRiderSystem.cs", "&& !ComesOverSeam(r))", "a long stop behind the seam puts the guests off at the base");
             Before("SkiRiderSystem.cs", "DropMissedSeams();", "bool synced = false;", "a guest whose seam is gone rides around for ever");
             Has("SkiSetting.cs", "RideThrough = 21", "the key of the saved choice changed");
+            Has("ChairPinSystem.Seam.cs", "pair.Bend, math.mul(top.At.Rotation, math.forward()), math.mul(bas.At.Rotation, math.back())", "the seam does not know the angle");
+            Has("MidStationSystem.Bend.cs", "PrefabLookup.SpawnLiveProp(", "the piece between the halves gets into the save");
+            Has("MidStationSnapSystem.cs", "Bend = m_Mid.BendOf(moved);", "a half that moves loses its angle at once");
         }
 
         /// <summary>Two loops in step: whenever a cabin of one passes the seam, a cabin of the other does, at any clock.</summary>

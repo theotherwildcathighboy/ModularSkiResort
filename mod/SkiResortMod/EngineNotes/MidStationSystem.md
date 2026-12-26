@@ -1,6 +1,6 @@
 # MidStationSystem and MidStationSnapSystem: a gondola with a mid station
 
-Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-12 tests them (`LIFTBATCH_ONLY=mid`).
+Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-17 tests them (`LIFTBATCH_ONLY=mid`).
 
 ## The pair
 
@@ -18,7 +18,37 @@ stations, at each census build and every 32 frames.
 A snapped pair has a gap of 5 cm and no offset, turn or step. The limits are for stations that a player set by hand. Those are never moved. A
 station is in one pair at most. Of two candidates it takes the nearer one.
 
-So these cases need no code of their own:
+## At an angle
+
+The upper lift goes straight on, or leaves 30 degrees to the left or right as seen riding up (`MidBend`). `Pair.Bend` is read from the places
+at each search, never saved.
+
+- Both fronts turn around one point, 12.10 m beside the center line (`PivotSideM`). It lies 10 cm outside the corners of the two lots. So the inner corners are
+  5 cm apart, as at a straight pair. Both lanes run in arcs around it (radius 9.1 and 15.1 m). The station centers are 37.2 m apart.
+- `MatePose` turns the held station around that point. A base looks down its hill and a top looks up, so the side changes its sign with the role. Left stays left,
+  whichever half stands. The standing half never moves.
+- The limits are tighter than those of a straight pair: 1.5 m off the exact place, 5 degrees, 1.5 m in height.
+
+**The choice.** The hub's row sets `MidStationSnapSystem.Bend`. So does the game's own turn of the held station: every 30 degrees while it is snapped is one step
+(Straight, Right, Left). One right click of the game is 45 degrees and one step. A half that is moved starts with the angle it has. The choice goes back
+to Straight when no gondola station is on the tool. At an angle the straight place is in reach of the cursor too, so a step does not end the snap.
+
+**The piece between the halves** (`MidStationSystem.Bend.cs`) is the prefab `SkiGondolaMidBend`: one live prop per pair at an angle, never saved. It stands only when
+the halves are within 0.5 m, 2 degrees and 0.25 m in height of the exact place. Its origin is on the center line in the middle of the turn. Its +z looks away from the
+turning point. It carries the game's `Lot`, and its prefab gets `BuildingTerraformData` by code. Without that the game levels nothing under an object that is no
+building (`BuildingUtils.CalculateLotInfo`).
+
+The ground under it, from the decompile (not seen in the game yet):
+
+| What happens | The ground |
+|---|---|
+| one half is deleted or moved | the prop goes, `TerrainSystem` draws the area again without the lot, the raw hill is back |
+| a save is loaded | the prop is made again in the first pass |
+| a save is loaded without the mod | the raw hill. The saved heightmap never holds a lot (`TerrainSystem.Serialize`), and the prop is not saved |
+
+## What needs no code
+
+These cases need no code of their own:
 
 - One half is deleted or moved. The other one is a normal gondola.
 - One half is closed or held by a storm. It stops alone.
@@ -123,6 +153,9 @@ its way down. In the same frame a cabin of the upper loop jumps the other way ro
 
 - **Same beat.** Both loops get the same seconds between cabins. Each speed is at most 15 % off the type's, else the cabins turn. The speed is in
   `Loop.m_SpeedMps`. `m_NominalMps` is the speed without the short catch-up. Ride time and capacity in the hub, the lines and the sounds read it.
+- **At an angle** the seam is the plane in the middle of the turn. Each loop runs straight to the front of its station and then half of the curve
+  (`LiftLoopSeam.Bent`, a `Bezier4x3` per half). The curve is no arc segment: the wheels and the T-bars look for those. The way behind the wheel is longer, so
+  `LiftLoopSampler.ArcAngle` has a second, flatter form from `FlatArcEase` on. A cabin keeps at least 5 % of its speed there.
 - **One length.** A loop has two forms of the turn: around the wheel, and straight to the seam and back. Both have the same length. So a change
   of form moves no cabin outside the turn. Around the wheel the way is stretched (`ArcEase`): the cabins are slower there.
 - **States.** Turning, Syncing (the upper loop runs 12 % faster or slower until both are in step), InStep, Open. The form changes only while no cabin of

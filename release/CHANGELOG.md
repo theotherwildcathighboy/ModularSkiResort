@@ -43,6 +43,7 @@ Notes...
 
 **Gondola with a mid station:**
 - Two gondolas now join at a mid station. Place the base station of the second gondola near the front of the first one's top station: it snaps into place, front to front and on one level. It also works the other way around.
+- The upper gondola can go straight on or turn left or right. Choose it in the Lifts tab, or rotate the station while it is snapped.
 - The cabins run through the mid station, and guests who go on stay in their seats. Others get off and on there. Trails can start there.
 - You can close each gondola alone. Then the cabins of both turn around at the mid station, and guests change there.
 - The upper gondola gets its power from the lower one. It needs no power line of its own.

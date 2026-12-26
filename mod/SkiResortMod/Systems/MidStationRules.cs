@@ -1,4 +1,5 @@
-// A mid station: the top station of a lower gondola and the base station of an upper gondola, front to front on one level.
+// A mid station: the top station of a lower gondola and the base station of an upper gondola, front to front on one level. The upper lift
+// goes straight on or leaves at an angle to the left or right (MidBend).
 // The two stay two lifts, in the save as well. Of the pair only the choice for the summer is saved: every reader asks these rules again, by where the two
 // stations stand. So deleting or moving one half leaves a normal gondola, and two stations that stood right before count at once.
 // Pure (LiftBatch, MidStationTests). Station frame: the line leaves along local -z, the lot's front edge is at +FrontLocalZ.
@@ -10,7 +11,15 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    public static class MidStationRules
+    /// <summary>Which way the upper lift leaves a mid station, as seen riding up.</summary>
+    public enum MidBend : sbyte
+    {
+        Left = -1,
+        Straight = 0,
+        Right = 1,
+    }
+
+    public static partial class MidStationRules
     {
         /// <summary>The lift type that can have a mid station.</summary>
         public const string LiftTypeId = "gondola";
@@ -20,6 +29,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>A station on the cursor snaps when its center is this near to the mate's place, m on the map.</summary>
         public const float SnapM = 12f;
+
+        /// <summary>The angle of a pair to the left or right.</summary>
+        public const float BendDeg = 30f;
+
+        /// <summary>At an angle both fronts turn around one point, this far beside the center line: just outside the corners of the two lots (24 m
+        /// wide). So the corners keep the gap of a straight pair, and both lanes run in arcs around it.</summary>
+        public const float PivotSideM = 12.1f;
+
+        /// <summary>How far a player turns the held station for the next choice.</summary>
+        public const float TurnStepDeg = 30f;
+
+        // At an angle the halves have to stand near the exact place. The piece between them stands only where it fits.
+        public const float MaxBendOffM = 1.5f, FitsOffM = 0.5f, FitsYawDeg = 2f;
 
         // What still counts as a pair. Stations that a player set by hand stand a little off.
         public const float MinGapM = -1f, MaxGapM = 4f, MaxLateralM = 2f, MaxYawDeg = 5f, MaxStepM = 1.5f;
@@ -43,6 +65,7 @@ namespace SkiResortMod.Systems
         public struct Pair<T>
         {
             public T Top, Base;
+            public MidBend Bend;
         }
 
         /// <summary>The station can be half of a mid station.</summary>
@@ -55,6 +78,45 @@ namespace SkiResortMod.Systems
             Position = partner.Position + math.mul(partner.Rotation, new float3(0f, 0f, partnerDef.FrontLocalZ + ownDef.FrontLocalZ + GapM)),
             Rotation = math.normalize(math.mul(partner.Rotation, quaternion.RotateY(math.PI))),
         };
+
+        /// <summary>The other half at an angle: the straight place, turned around the point beside the two inner corners. Left stays left as seen riding
+        /// up, whichever half stands already.</summary>
+        public static Pose MatePose(in Pose partner, StationDef partnerDef, StationDef ownDef, MidBend bend)
+        {
+            Pose straight = MatePose(partner, partnerDef, ownDef);
+            if (bend == MidBend.Straight)
+                return straight;
+            float side = partnerDef.Role == StationRole.Top ? (float)bend : -(float)bend;   // the upper half looks down the hill
+            float3 pivot = partner.Position + math.mul(partner.Rotation, new float3(PivotSideM * side, 0f, partnerDef.FrontLocalZ));
+            // Without the gap: the pivot keeps the corners apart
+            float3 mate = partner.Position + math.mul(partner.Rotation, new float3(0f, 0f, partnerDef.FrontLocalZ + ownDef.FrontLocalZ));
+            quaternion turn = quaternion.RotateY(math.radians(BendDeg * side));
+            return new Pose { Position = pivot + math.mul(turn, mate - pivot), Rotation = math.normalize(math.mul(turn, straight.Rotation)) };
+        }
+
+        /// <summary>Where the piece between two halves at an angle stands: on the center line in the middle of the turn, its +z away from the
+        /// point both fronts turn around.</summary>
+        public static Pose BendPose(in Pose top, StationDef topDef, MidBend bend)
+        {
+            float side = (float)bend;
+            float3 pivot = top.Position + math.mul(top.Rotation, new float3(PivotSideM * side, 0f, topDef.FrontLocalZ));
+            float3 away = math.mul(quaternion.RotateY(math.radians(0.5f * BendDeg * side)), math.mul(top.Rotation, new float3(-side, 0f, 0f)));
+            return new Pose { Position = pivot + PivotSideM * away, Rotation = quaternion.LookRotationSafe(away, math.up()) };
+        }
+
+        /// <summary>The choice after the player turned the held station by <paramref name="turnedDeg"/> (clockwise from above): each TurnStepDeg goes from
+        /// Straight to Right to Left and back to Straight. The rest of the turn stays for the next call.</summary>
+        public static MidBend Turned(MidBend bend, ref float turnedDeg)
+        {
+            int steps = (int)(turnedDeg / TurnStepDeg);
+            if (steps == 0)
+                return bend;
+            turnedDeg -= steps * TurnStepDeg;
+            if (math.abs(turnedDeg) < 0.5f * TurnStepDeg + 0.1f)
+                turnedDeg = 0f;   // one click of the game is 45 degrees and one step
+            int at = (((int)bend + steps) % 3 + 3) % 3;
+            return at == 2 ? MidBend.Left : (MidBend)at;
+        }
 
         /// <summary>How the two fronts lie to each other: the gap between them along the line, the offset across it, the turn away from
         /// straight and the step in height.</summary>
@@ -93,13 +155,43 @@ namespace SkiResortMod.Systems
             openInSummer && lowerComplete && upperComplete && !lowerClosed && !upperClosed;
 
         /// <summary>The two stations stand as a mid station.</summary>
-        public static bool IsPair(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef)
+        public static bool IsPair(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef) => IsPair(top, topDef, bas, baseDef, out _);
+
+        /// <summary>The two stations stand as a mid station, and which way it turns.</summary>
+        public static bool IsPair(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef, out MidBend bend)
         {
+            bend = MidBend.Straight;
             if (!CanBeHalf(topDef) || !CanBeHalf(baseDef) || topDef.Role != StationRole.Top || baseDef.Role != StationRole.Base)
                 return false;
             Measure(top, topDef, bas, baseDef, out float gap, out float lateral, out float yaw, out float step);
-            return gap >= MinGapM && gap <= MaxGapM && lateral <= MaxLateralM && yaw <= MaxYawDeg && step <= MaxStepM;
+            if (gap >= MinGapM && gap <= MaxGapM && lateral <= MaxLateralM && yaw <= MaxYawDeg && step <= MaxStepM)
+                return true;
+            if (step > MaxStepM || math.abs(yaw - BendDeg) > MaxYawDeg)
+                return false;
+            foreach (MidBend b in s_Bends)
+                if (Off(top, topDef, bas, baseDef, b, out float off, out float turned) && off <= MaxBendOffM && turned <= MaxYawDeg)
+                {
+                    bend = b;
+                    return true;
+                }
+            return false;
         }
+
+        private static readonly MidBend[] s_Bends = { MidBend.Left, MidBend.Right };
+
+        /// <summary>How far the base station stands from its exact place at this angle: on the map, and turned.</summary>
+        private static bool Off(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef, MidBend bend, out float offM, out float yawDeg)
+        {
+            Pose exact = MatePose(top, topDef, baseDef, bend);
+            offM = math.distance(exact.Position.xz, bas.Position.xz);
+            yawDeg = math.abs(StationAlign.SignedAngleDeg(StationAlign.Axis(exact.Rotation), StationAlign.Axis(bas.Rotation)));
+            return math.isfinite(offM + yawDeg);
+        }
+
+        /// <summary>The piece between two halves at an angle fits: they stand where the snap puts them, or very near.</summary>
+        public static bool BendFits(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef, MidBend bend) =>
+            bend != MidBend.Straight && Off(top, topDef, bas, baseDef, bend, out float off, out float yaw) && off <= FitsOffM && yaw <= FitsYawDeg &&
+            math.abs(bas.Position.y - top.Position.y) <= 0.5f * FitsOffM;
 
         /// <summary>Every pair among the stations. A station is in one pair at most: two stations that both fit take the nearer one.</summary>
         public static void FindPairs<T>(IReadOnlyList<Station<T>> stations, List<Pair<T>> into)
@@ -110,8 +202,8 @@ namespace SkiResortMod.Systems
                 if (!stations[b].IsBase)
                     continue;
                 int t = Nearest(stations, b);
-                if (t >= 0 && Nearest(stations, t) == b)
-                    into.Add(new Pair<T> { Top = stations[t].Id, Base = stations[b].Id });
+                if (t >= 0 && Nearest(stations, t) == b && IsPair(stations[t].At, stations[t].Def, stations[b].At, stations[b].Def, out MidBend bend))
+                    into.Add(new Pair<T> { Top = stations[t].Id, Base = stations[b].Id, Bend = bend });
             }
         }
 
@@ -135,8 +227,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The place a station on the cursor snaps to: the nearest free front of a station of the other role. <paramref name="taken"/>
-        /// = the stations that cannot be the partner (in a pair already, the one being moved, the other end of its own lift).</summary>
-        public static bool TrySnap<T>(StationDef own, float2 cursorXz, IReadOnlyList<Station<T>> stations, Predicate<T> taken, out Pose mate, out T partner)
+        /// = the stations that cannot be the partner (in a pair already, the one being moved, the other end of its own lift). At an angle the straight place
+        /// is in reach too: a change of the angle under a resting cursor must not end the snap.</summary>
+        public static bool TrySnap<T>(StationDef own, float2 cursorXz, IReadOnlyList<Station<T>> stations, Predicate<T> taken, out Pose mate, out T partner,
+                                      MidBend bend = MidBend.Straight)
         {
             mate = default;
             partner = default;
@@ -149,8 +243,8 @@ namespace SkiResortMod.Systems
                 Station<T> s = stations[i];
                 if (s.IsBase == (own.Role == StationRole.Base) || !CanBeHalf(s.Def) || taken(s.Id))
                     continue;
-                Pose at = MatePose(s.At, s.Def, own);
-                float sq = math.distancesq(at.Position.xz, cursorXz);
+                Pose at = MatePose(s.At, s.Def, own, bend);
+                float sq = math.min(math.distancesq(at.Position.xz, cursorXz), math.distancesq(MatePose(s.At, s.Def, own).Position.xz, cursorXz));
                 if (sq > bestSq)
                     continue;
                 bestSq = sq;
@@ -167,36 +261,5 @@ namespace SkiResortMod.Systems
 
         public static quaternion Carry(quaternion r, in Pose from, in Pose to) =>
             math.normalize(math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), r)));
-
-        // The test line over the hill behind an upper base: its length, how far the real ground counts, and the part near the station.
-        private const float TestLineM = 260f, TestGroundM = 160f, TestLevelM = 40f, NearM = 90f;
-
-        /// <summary>A gondola can leave an upper base station that stands here: a test line up its axis has no span near the station that is
-        /// too low or too steep for the game. <paramref name="groundAt"/> reads the bare terrain by the station's local z and x,
-        /// <paramref name="stationY"/> = the station's height. The station cuts its level pad first (LiftLineInput.PadGround).</summary>
-        public static bool BaseFits(StationDef station, float stationY, Func<float, float, float> groundAt, LiftTowerPlanner planner = null)
-        {
-            float zTip = station.StubTipLocalZ;
-            float far = groundAt(zTip - TestGroundM, 0f);
-            float climb = math.clamp((far - groundAt(zTip - TestGroundM + 20f, 0f)) / 20f, 0f, 0.4f);
-            float Ground(float s, float right)
-            {
-                float raw = s <= TestGroundM ? groundAt(zTip - s, -right) : far + climb * (math.min(s, TestLineM - TestLevelM) - TestGroundM);
-                return LiftLineInput.PadGround(raw, s, station, stationY);
-            }
-            LiftTowerPlanConstants c = LiftTowerPlanConstants.For(station.LiftTypeId);
-            float top = Ground(TestLineM, 0f);
-            var edit = new LiftLineEdit(c, new float3(0f, stationY, 0f), new float3(0f, top, TestLineM), stationY + station.RopeAnchorLocalY,
-                                        top + station.RopeAnchorLocalY, planner: planner)
-                { AnchorRunA = station.RopeAnchorRunM, AnchorRunB = station.RopeAnchorRunM, BaseIsB = false };
-            LiftTowerPlan plan = edit.Replan((s, l) => { float3 p = edit.PointAt(s, l); return Ground(p.z, p.x); },
-                                             (s, l) => { float3 p = edit.PointFromB(s, l); return Ground(p.z, p.x); });
-            if (plan == null)
-                return true;
-            for (int i = 0; i < plan.Spans.Length && plan.Nodes[i].AlongM < NearM; i++)
-                if (plan.Spans[i].FloorViolated || plan.Spans[i].SlopeViolated)
-                    return false;
-            return true;
-        }
     }
 }

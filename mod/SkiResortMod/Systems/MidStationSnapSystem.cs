@@ -2,7 +2,7 @@
 // The game's tool knows no such snap. So this system turns the tool's definitions of this frame from the cursor's place to the mate's place,
 // before anything reads them. The preview, its check and the building all come from these definitions, so what is red is refused and what is
 // shown is built. A loose line end in reach of the station wins, and the player's own snap button for existing geometry turns this off.
-// An upper base that no gondola could leave is refused with a reason (StationFacingRefusalSystem reads RefusesHere).
+// The hub's row or a turn of the held station chooses the angle (Bend). An upper base that no gondola could leave is refused (RefusesHere).
 // Phase (load-bearing): PostTool, before StationJoinSystem (Mod.cs), which places the stubs by the station's definition.
 // Writes the tool's definitions of this frame only, so nothing is saved.
 // Engine notes: EngineNotes/MidStationSystem.md
@@ -39,6 +39,9 @@ namespace SkiResortMod.Systems
         private Entity m_Moved, m_OwnOther;  // the station being moved, and the other end of its lift
         private MidStationRules.Pose m_JudgedAt;
         private bool m_Judged;
+        private MidBend m_LoggedBend;
+        private MidStationRules.Pose m_Raw;  // where the tool itself had the station at the last snap
+        private float m_TurnedDeg;           // how far the player turned it since the last step of the angle
         private ErrorLatch m_Error;
         private int m_PerfSlot;              // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
@@ -50,6 +53,12 @@ namespace SkiResortMod.Systems
         /// <summary>The station on the tool stands front to front with <see cref="Partner"/> now.</summary>
         internal bool Snapped { get; private set; }
         internal Entity Partner { get; private set; }
+
+        /// <summary>The angle of the next mid station, as seen riding up. Straight again when the station is put away.</summary>
+        internal MidBend Bend { get; set; }
+
+        /// <summary>A gondola station is on the tool, and a station in the city could be its other half: the hub offers the angle.</summary>
+        internal bool Offers { get; private set; }
 
         /// <summary>The snapped place is an upper base that no gondola can leave.</summary>
         internal bool TooSteep { get; private set; }
@@ -80,12 +89,21 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             Forget();
+            PutAway();
         }
 
         private void Forget()
         {
             Snapped = TooSteep = m_Judged = false;
             Partner = Entity.Null;
+        }
+
+        private void PutAway()
+        {
+            Bend = MidBend.Straight;
+            Offers = false;
+            m_TurnedDeg = 0f;
+            m_Moved = m_OwnOther = Entity.Null;
         }
 
         protected override void OnUpdate()
@@ -105,8 +123,10 @@ namespace SkiResortMod.Systems
                 {
                     if (Snapped)
                         Forget();
+                    PutAway();
                     return;
                 }
+                Offers = HasFreeHalf(def);
                 // The tool makes new definitions only when something changed. In between the preview stands as it is, and so does the answer.
                 if (!m_ObjectQuery.IsEmptyIgnoreFilter)
                     SnapStation(prefab, def);
@@ -114,6 +134,7 @@ namespace SkiResortMod.Systems
             catch (Exception ex)
             {
                 Forget();
+                PutAway();
                 m_Error.Fail(nameof(MidStationSnapSystem), " — a gondola station does not snap to a mid station until the next game load", ex);
             }
         }
@@ -129,6 +150,36 @@ namespace SkiResortMod.Systems
                 return false;
             m_ObjectTool.GetAvailableSnapMask(out Snap on, out Snap off);
             return (ToolBaseSystem.GetActualSnap(m_ObjectTool.selectedSnap, on, off) & Snap.ExistingGeometry) != 0;
+        }
+
+        private bool HasFreeHalf(StationDef own)
+        {
+            for (int i = 0; i < m_Mid.Stations.Count; i++)
+                if (m_Mid.Stations[i].IsBase != (own.Role == StationRole.Base) && !m_Taken(m_Mid.Stations[i].Id))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The game's own turn of the held station: while it is snapped, it steps the angle. A move of the cursor that turns it (a road's edge) does
+        /// not count.</summary>
+        private void ReadTurn(in MidStationRules.Pose from)
+        {
+            if (Snapped && math.distancesq(from.Position.xz, m_Raw.Position.xz) < 1f)
+            {
+                m_TurnedDeg += YawDeg(math.mul(math.inverse(m_Raw.Rotation), from.Rotation));
+                Bend = MidStationRules.Turned(Bend, ref m_TurnedDeg);
+            }
+            else
+            {
+                m_TurnedDeg = 0f;
+            }
+            m_Raw = from;
+        }
+
+        private static float YawDeg(quaternion r)
+        {
+            float3 f = math.mul(r, new float3(0f, 0f, 1f));
+            return math.degrees(math.atan2(f.x, f.z));
         }
 
         private void SnapStation(Entity prefab, StationDef def)
@@ -154,22 +205,26 @@ namespace SkiResortMod.Systems
                 Forget();
                 return;
             }
+            if (moved != Entity.Null && moved != m_Moved)
+                Bend = m_Mid.BendOf(moved);   // a half that moves starts with the angle it has
             m_Moved = moved;
             m_OwnOther = moved != Entity.Null && m_Census.TryGetOppositeStation(moved, out Entity other) ? other : Entity.Null;
             var from = new MidStationRules.Pose { Position = at.m_Position, Rotation = at.m_Rotation };
+            ReadTurn(from);
             if (m_Join.HasEndInReach(def, from.Position, from.Rotation) ||
-                !MidStationRules.TrySnap(def, from.Position.xz, m_Mid.Stations, m_Taken, out MidStationRules.Pose to, out Entity partner))
+                !MidStationRules.TrySnap(def, from.Position.xz, m_Mid.Stations, m_Taken, out MidStationRules.Pose to, out Entity partner, Bend))
             {
                 Forget();
                 return;
             }
             Place(main, at, from, to);
             Judge(def, to);
-            if (!Snapped || Partner != partner)
-                Mod.Log.Info($"MidStation [snap]: {def.Prefab} front to front with station {SkiLog.Ent(partner)} at ({to.Position.x:F1}, {to.Position.y:F1}, {to.Position.z:F1})" +
+            if (!Snapped || Partner != partner || m_LoggedBend != Bend)
+                Mod.Log.Info($"MidStation [snap]: {def.Prefab} front to front ({Bend}) with station {SkiLog.Ent(partner)} at ({to.Position.x:F1}, {to.Position.y:F1}, {to.Position.z:F1})" +
                              (TooSteep ? ", REFUSED: no gondola can leave the bank of its cut" : ""));
             Snapped = true;
             Partner = partner;
+            m_LoggedBend = Bend;
         }
 
         /// <summary>The definition of a building on the tool and all of its parts go to the new place together (CannonAimSystem too).</summary>

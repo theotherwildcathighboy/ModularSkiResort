@@ -593,6 +593,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 162 (mid station at an angle): `liftLine` has `midStation`: "left", "straight" or "right", or "" for no offer. The offer needs a gondola
+  station on the game's tool and a station in the city that could be its other half. The trigger `liftMidStation` sets it (`MidStationSnapSystem.Bend`).
 - 161 (what fills a month): a month of `resortStars` has `fullBy` (`SkiDayLimit`): what set the room when the area was full last. `full` counts
   daylight only (`DaylightRules.FullWeight`).
 - 160 (avalanche cannons): `buildings` rows have `idle` (`CannonIdle`): why a cannon fires for no trail. `units` of a cannon is the number of trails it
