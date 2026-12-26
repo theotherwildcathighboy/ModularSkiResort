@@ -243,7 +243,7 @@ Notes...
 - When the game refuses a lift line, the tooltip now names the real cause, for example a line too close to the ground. Until now it often told you to move the towers away from something.
 - The lift tool plans a line faster in a large city.
 - The patrol hut and the patrol headquarters now say how much they cover: 12 ha (30 acres) and 24 ha (59 acres) of trails.
-- The text about uninstalling the mod now names every guest who is lost: on lifts and trails, in lift lines, at lunch and on the walk to a lift.
+- A city that you save in 1.2 and load without the mod no longer loses its guests on the mountain. They get off, or are back at home.
 - Several texts in the mod's options were wrong or hard to understand. They are corrected and shorter.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
