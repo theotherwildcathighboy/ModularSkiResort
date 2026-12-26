@@ -118,11 +118,11 @@ namespace SkiResortMod.Systems
 
         private static readonly Plate[] s_None = new Plate[0];
 
-        // The backrest's own plate, the front of the mast (the seat cushion hides the clamp block's front)
+        // The plate at the top of the loop, the back of its clamp block
         private static readonly Plate[] s_FixedGrip =
         {
-            new Plate(-0.550f, 0.326f, -0.482f, 0f, 0f, -1f, 0.20f, 0.13f),
-            new Plate(0f, 0.880f, -0.475f, 0f, 0f, 1f, 0.15f, 0.11f),
+            new Plate(0f, 1.200f, -0.228f, 0f, 0f, 1f, 0.20f, 0.13f),
+            new Plate(0f, 1.200f, -0.360f, 0f, 0f, -1f, 0.20f, 0.13f),
         };
 
         // The clamp block's own plate, the back of the block
