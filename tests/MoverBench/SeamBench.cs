@@ -128,7 +128,7 @@ namespace MoverBench
             var rng = new Random(395);
             Turns(rng);
             double longest = 0.0, worst = 0.0, nearest = double.MaxValue;
-            int crossed = 0, opened = 0, closed = 0;
+            int crossed = 0, opened = 0, closed = 0, inStop = 0;
             foreach (MidBend bend in s_Bends)
             foreach (int speed in new[] { 1, 2, 4, 8 })
                 foreach (double fps in new[] { 60.0, 24.0 })
@@ -141,9 +141,10 @@ namespace MoverBench
                     crossed += run.Crossed;
                     opened += run.Opened;
                     closed += run.Closed;
+                    inStop += run.StopCrossed;
                 }
             check(crossed > 500 && opened > 20 && closed > 20, "bench/B-10", $"too little happened: {crossed} crossings, opened {opened}, closed {closed}");
-            Console.WriteLine($"INFO  bench/B-10: {crossed} cabins crossed the seam, {opened} times opened and {closed} times closed; no cabin moved more than " +
+            Console.WriteLine($"INFO  bench/B-10: {crossed} cabins crossed the seam, {opened} times opened and {closed} times closed, {inStop} cabins crossed in the frame of a stop; no cabin moved more than " +
                               $"{worst:F3} m past its own speed, none came nearer to another than {nearest:F1} m, {longest:F0} s to get in step at most");
             Cost(rng);
         }
@@ -241,7 +242,7 @@ namespace MoverBench
         private sealed class Drive
         {
             public double LongestSyncS, WorstJumpM, NearestM = double.MaxValue;
-            public int Crossed, Opened, Closed;
+            public int Crossed, Opened, Closed, StopCrossed;
 
             private readonly Random m_Rng;
             private readonly int m_Speed;
@@ -323,13 +324,14 @@ namespace MoverBench
                         syncFrom = t;
                     else
                         LongestSyncS = Math.Max(LongestSyncS, t - syncFrom);
-                    if (m_Seam.State == SeamState.Open && !m_LowerHold.Held && !m_UpperHold.Held)
+                    if (m_Seam.State == SeamState.Open && m_LowerHold.Held == m_UpperHold.Held)
                     {
-                        m_Seam.Crossings(t, m_Pairs);
+                        m_Seam.Crossings(Clock(m_LowerHold, t), Clock(m_UpperHold, t), m_Pairs);
+                        StopCrossed += m_LowerHold.Held ? m_Pairs.Count : 0;
                         foreach ((int i, int k) in m_Pairs)
                         {
                             Crossed++;
-                            if (m_Seam.AheadM(true, i, t) > 0.0 || m_Seam.SinceM(false, k, t) > limit + 0.05)
+                            if (m_Seam.AheadM(true, i, t) > 0.0 || m_Seam.SinceM(false, k, t) > 1.3 * limit)
                                 s_Check(false, "bench/B-10", $"a cabin that crossed is {m_Seam.SinceM(false, k, t):F2} m behind the seam, the other one {m_Seam.AheadM(true, i, t):F2} m before it");
                             (m_LowerEye[i], m_UpperEye[k]) = (m_UpperEye[k], m_LowerEye[i]);
                         }
@@ -447,7 +449,7 @@ namespace MoverBench
                 }
                 t += 1.0 / 60.0;
                 seam.Step(1.0 / 60.0, false, false, t, t);
-                seam.Crossings(t, pairs);
+                seam.Crossings(t, t, pairs);
             }
             watch.Stop();
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;

@@ -228,9 +228,9 @@ namespace SkiResortMod.Systems
                     HoldRiders()?.SeamClosed(seam.LowerBase, seam.Base);
                 }
             }
-            if (loops.State != SeamState.Open || lowerHeld || upperHeld)
+            if (loops.State != SeamState.Open || lowerHeld != upperHeld)
                 return;
-            loops.Crossings(timeS, m_CrossedCabins);
+            loops.Crossings(ClockOf(lower, timeS), ClockOf(upper, timeS), m_CrossedCabins);
             for (int i = 0; i < m_CrossedCabins.Count; i++)
             {
                 (int a, int b) = m_CrossedCabins[i];

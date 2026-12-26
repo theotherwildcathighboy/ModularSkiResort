@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
         private CannonAimSystem m_CannonAim;
         private StringTooltip m_CannonSteepLine, m_CannonFlatLine, m_CannonTurnedLine;
         private MidStationSnapSystem m_MidSnap;
-        private StringTooltip m_MidRefusedLine, m_MidSnappedLine;
+        private StringTooltip m_MidRefusedLine, m_MidSnappedLine, m_MidLeftLine, m_MidRightLine;
         private PowerJoinRefusalSystem m_PowerJoin;
         private StationFacingRefusalSystem m_StationFacing;
         private StringTooltip m_PowerJoinLine;

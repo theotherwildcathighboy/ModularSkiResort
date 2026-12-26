@@ -166,6 +166,7 @@ namespace SkiResortMod.Systems
         {
             Gain(BehindM(lowerClock, upperClock));
             Turn(true);
+            Crossings(lowerClock, upperClock, new List<(int, int)>());   // none yet: from here on they count, the next pass's too
         }
 
         /// <summary>The seam of the last build, whose loops kept every cabin where it was.</summary>
@@ -301,8 +302,9 @@ namespace SkiResortMod.Systems
             MidSeamRules.LastPast(loop.m_Offsets[order[0]] + loop.m_SpeedMps * timeS, loop.m_Length / order.Length, seamS, order.Length, earlyM);
 
         /// <summary>The cabins that crossed the seam since the last pass, oldest first: one of the lower loop with the one of the upper loop that takes its
-        /// place, as places in the loops' lists. Asked once in every pass while the seam is open and nothing stands.</summary>
-        public void Crossings(double timeS, List<(int Lower, int Upper)> into)
+        /// place, as places in the loops' lists. Asked once in every pass while the seam is open, and in the pass in which both lifts stop too: their
+        /// cabins still moved in it. The clocks as in Step.</summary>
+        public void Crossings(double lowerClock, double upperClock, List<(int Lower, int Upper)> into)
         {
             into.Clear();
             if (m_OrderDirty)
@@ -312,12 +314,12 @@ namespace SkiResortMod.Systems
                 m_UpperOrder = OrderOf(Upper);
                 m_LastRank = m_LastChair >= 0 ? Array.IndexOf(m_LowerOrder, m_LastChair) : -1;
             }
-            int n = m_LowerOrder.Length, now = LastPast(Lower, m_LowerOrder, LowerTurn.SeamS, timeS, 0.0);
+            int n = m_LowerOrder.Length, now = LastPast(Lower, m_LowerOrder, LowerTurn.SeamS, lowerClock, 0.0);
             int passed = m_LastRank < 0 ? 0 : MidSeamRules.Passed(m_LastRank, now, n);
             if (m_LastRank >= 0 && passed == 0)
                 return;
             // The lower cabin crossed in this frame. The upper one did too, but for the rounding of a clock of days
-            int upperNow = LastPast(Upper, m_UpperOrder, UpperTurn.SeamS, timeS, 0.05);
+            int upperNow = LastPast(Upper, m_UpperOrder, UpperTurn.SeamS, upperClock, 0.05);
             for (int k = passed - 1; k >= 0; k--)
                 into.Add((m_LowerOrder[(now + k) % n], m_UpperOrder[(upperNow + k) % m_UpperOrder.Length]));
             m_LastRank = now;
