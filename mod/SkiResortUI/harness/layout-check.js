@@ -713,6 +713,9 @@
     const nViews = tiles().length;
     const touching = new Set();   // each pair of colliding texts once per scenario and scale
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
+    // An element the game cannot turn into text prints "[name/]" ("about [Pf/]" in the build card, round 39); the mock prints it so too.
+    const unprinted = /\S*\s?\[[A-Za-z_$][\w$]*\/\]\S*/.exec(document.body.textContent || "");
+    if (unprinted) fail(`the game cannot print this argument: "${unprinted[0]}"`);
     // r36 (docs critic 2026-12-09: the header read "Not linked to a s..."): the header's area name shows text of ours whole at text scale 1.
     // Only a name the player chose may cut there (PLAYER_NAMES: the area list and the tooltip have it whole). At 1.25 a cut is allowed: the
     // area list and the name's tooltip show the whole text. The harness drew the long text whole, Gameface did not (raw frame u4-start-c,

@@ -101,7 +101,7 @@ namespace ResortBatch
             C(R.Holding(5, 200) == 5 && R.Holding(5, 199) == 4 && R.Holding(5, 149) == 3 && R.Holding(4, 60) == 2 && R.Holding(4, 49) == 1 && R.Holding(1, 0) == 1 && R.Holding(2, 300) == 2 && R.Holding(0, 300) == 0,
               W6, "of the saved stars the highest whose attraction stands today");
             bool good = true;
-            for (int stars = 1; stars <= R.Max; stars++)
+            for (int stars = 1; stars <= R.MaxStars; stars++)
                 foreach (uint frame in new[] { 0u, 1u, 512u, 4000000000u })
                     foreach (int sign in new[] { 1, 7, 900000 })
                         good &= R.KeptStars(R.KeptRow(stars, frame, sign)) == stars && R.KeptRow(stars, frame, sign) > 0 && R.SameKept(R.KeptRow(stars, frame, sign), R.KeptRow(1, frame, sign));

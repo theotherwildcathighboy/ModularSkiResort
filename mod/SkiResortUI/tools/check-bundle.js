@@ -1629,6 +1629,10 @@ function lintFixerRules(ts, parsed, entryMaps, errors) {
       if (ts.isConditionalExpression(v)) return [...argElements(v.whenTrue, depth), ...argElements(v.whenFalse, depth)];
       if (ts.isBinaryExpression(v) && shortCircuit.has(v.operatorToken.kind)) return [...argElements(v.left, depth), ...argElements(v.right, depth)];
       if (ts.isIdentifier(v) && depth < 1) return declsOf(v.text).flatMap((init) => argElements(init, depth + 1));
+      // a helper of this file, "const num = (v) => <Num .../>": the element it returns is the argument
+      if (ts.isCallExpression(v) && ts.isIdentifier(v.expression) && depth < 2) {
+        return declsOf(v.expression.text).filter((init) => ts.isArrowFunction(init) && !ts.isBlock(init.body)).flatMap((init) => argElements(init.body, depth + 1));
+      }
       return [];
     };
 
