@@ -1,7 +1,7 @@
 // SkiResortHubUISystem, the numbers of the hub's small card while the trail tool or the lift tool draws.
 //   `toolFacts` (bindings.ts ToolFacts): length, height, towers, price and what is wrong. The same sources as the two cursor readouts
 //            (TrailTooltipSystem, LiftLineTooltipSystem), which hide while the mouse is over the panel. Panel binding, no Demand.
-// Whole meters, so a still mouse pushes nothing. One struct and constant keys: no allocation per frame.
+// Whole meters, so a still mouse pushes nothing. The side view's arrays are kept by the tool (SideOf): no allocation per frame.
 
 using System;
 using Colossal.UI.Binding;
@@ -16,8 +16,16 @@ namespace SkiResortMod.Systems
         {
             public int LengthM, HeightM, Towers, Cost;
             public string Why;
+            /// <summary>A trail's rating (SlopeBand, -1 = none) and steepest part (%), as the cursor readout says them. About: an estimate
+            /// until the mouse rests or the stroke ends.</summary>
+            public int Band, GradePct;
+            public bool About;
+            /// <summary>+ 1 per Create of drawn trails this load, whatever tool runs now.</summary>
+            public int Built;
+            public TrailSide Side;
 
-            public static HubToolFacts None => new HubToolFacts { LengthM = -1, HeightM = -1, Towers = -1, Cost = -1, Why = "" };
+            public static HubToolFacts None => new HubToolFacts
+                { LengthM = -1, HeightM = -1, Towers = -1, Cost = -1, Why = "", Band = -1, GradePct = -1, Side = TrailSide.None };
 
             public void Write(IJsonWriter writer)
             {
@@ -32,11 +40,35 @@ namespace SkiResortMod.Systems
                 writer.Write(Cost);
                 writer.PropertyName("why");
                 writer.Write(Why ?? "");
+                writer.PropertyName("band");
+                writer.Write(Band);
+                writer.PropertyName("gradePct");
+                writer.Write(GradePct);
+                writer.PropertyName("about");
+                writer.Write(About);
+                writer.PropertyName("built");
+                writer.Write(Built);
+                TrailSide side = Side ?? TrailSide.None;
+                writer.PropertyName("ground");
+                WriteInts(writer, side.GroundDm);
+                writer.PropertyName("grades");
+                WriteInts(writer, side.Grades);
+                writer.PropertyName("bands");
+                WriteInts(writer, side.Bands);
                 writer.TypeEnd();
             }
 
+            private static void WriteInts(IJsonWriter writer, int[] v)
+            {
+                writer.ArrayBegin((uint)v.Length);
+                for (int i = 0; i < v.Length; i++)
+                    writer.Write(v[i]);
+                writer.ArrayEnd();
+            }
+
             public bool Equals(HubToolFacts o) =>
-                LengthM == o.LengthM && HeightM == o.HeightM && Towers == o.Towers && Cost == o.Cost && string.Equals(Why, o.Why, StringComparison.Ordinal);
+                LengthM == o.LengthM && HeightM == o.HeightM && Towers == o.Towers && Cost == o.Cost && string.Equals(Why, o.Why, StringComparison.Ordinal) &&
+                Band == o.Band && GradePct == o.GradePct && About == o.About && Built == o.Built && (Side ?? TrailSide.None).Equals(o.Side ?? TrailSide.None);
             public override bool Equals(object obj) => obj is HubToolFacts o && Equals(o);
             public override int GetHashCode() => (LengthM * 397) ^ Cost;
         }
@@ -46,7 +78,11 @@ namespace SkiResortMod.Systems
         private void PushToolFacts()
         {
             if (m_ToolFactsBinding.active)
-                m_ToolFactsBinding.Update(ToolFactsNow());   // ValueBinding dedups (IEquatable)
+            {
+                HubToolFacts facts = ToolFactsNow();
+                facts.Built = m_TrailTool != null ? m_TrailTool.PendingCreated : 0;
+                m_ToolFactsBinding.Update(facts);   // ValueBinding dedups (IEquatable)
+            }
         }
 
         private HubToolFacts ToolFactsNow()
@@ -68,7 +104,7 @@ namespace SkiResortMod.Systems
             };
         }
 
-        private static HubToolFacts TrailFacts(TrailStrokeToolSystem.Live live)
+        private HubToolFacts TrailFacts(TrailStrokeToolSystem.Live live)
         {
             if (live == null)
                 return HubToolFacts.None;
@@ -80,6 +116,10 @@ namespace SkiResortMod.Systems
                 Towers = -1,
                 Cost = TrailRules.ReadoutPrices(live.Refusal) ? live.Fee : -1,
                 Why = live.Refusal ?? (!live.CanPay ? "REFUSE_MONEY" : live.HasGate ? "" : "NO_SIGN"),
+                Band = (int)live.Band,
+                GradePct = Whole(live.Grade * 100f),
+                About = live.Estimate,
+                Side = m_TrailTool.CatTrackMode ? TrailSide.None : m_TrailTool.SideOf(live),   // a cat track is dug, so the ground of today is not its slope
             };
         }
 

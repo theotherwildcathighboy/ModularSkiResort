@@ -25,8 +25,18 @@
   - Every number sits in a fixed slot.
   - Every sentence is ONE text node with nowrap + ellipsis and its full text in a tooltip.
   - Every fixed-height text box sets its own `line-height`.
-  - The stylesheet has no `flex-wrap: wrap`, no `position: sticky`, no dashed borders, no gradients, no transforms other than the
-    diamond `rotate(45deg)`, no fractional `flex-grow` and no non-ASCII characters.
+  - The stylesheet has no `flex-wrap: wrap`, no `position: sticky`, no dashed borders, no gradients, no fractional
+    `flex-grow` and no non-ASCII characters. Its only transforms are the diamond `rotate(45deg)` and the ones in `.motion`.
+
+## Motion
+
+One block, `.motion { ... }`, holds every transition and animation. `HubPanel` puts the class on the panel while the option Animations in the hub is on.
+So the option turns off all of them. The `@keyframes` stand after the block, and their names start with `sr-` because the page of the game has one
+name space for them. A motion lasts at most 0.7 s and never repeats. `test-hub-rules` T-motion.1 and T-motion.2 check these rules.
+
+The game has no option for reduced motion (`Game.Settings`, `index.css` and `index.js` of 1.7.0f1).
+
+A motion changes only `transform`, `opacity` or a color, so no row moves. The difficulty sign turns with `scaleX`, not with a 3D rotation.
 
 ## Near the dim text colors
 

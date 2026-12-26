@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, hubMotion$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, hubMotion$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$, toolFacts$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
@@ -79,6 +79,17 @@ function RunsTabFollow(): null {
     if (step.select && view$.value !== step.select) view$.update(step.select);
   }, [key, hold]);
   useEffect(() => () => { runToolSeen.value = ""; }, []);
+  return null;
+}
+
+/** One sound when the drawn trails are built (ToolFacts.built rises). It hears the first number only. Renders nothing. */
+function BuiltSound(): null {
+  const built = useValue(toolFacts$).built;
+  const heard = useRef(built);
+  useEffect(() => {
+    if (built > heard.current) playEvent("trailBuilt");
+    heard.current = built;
+  }, [built]);
   return null;
 }
 
@@ -284,6 +295,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
           {stampNote && <div className={styles.stampNote}>{stampNote}</div>}
           <OverlayBackdrop />
           <RunsTabFollow />
+          <BuiltSound />
           <ErrorBoundary where="panel.areas" fallback={failed}>
             <AreaList />
           </ErrorBoundary>

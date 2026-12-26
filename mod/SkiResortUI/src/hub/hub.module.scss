@@ -189,6 +189,72 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 6rem 0rem 6rem 0rem;
 }
 
+// A trail being drawn: its sign, its rating, three numbers and the slope from the side
+.toolHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 2rem 10rem 6rem 6rem;
+}
+
+.toolSign {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(60rem * var(--fontScale));
+  height: calc(42rem * var(--fontScale));
+  margin-right: 8rem;
+  font-size: calc(36rem * var(--fontScale));   // the marker's shapes are in em
+}
+
+.toolTitle {
+  font-size: var(--fontSizeM);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.toolFactRow {
+  display: flex;
+  flex-direction: row;
+  padding: 0rem 10rem 8rem 10rem;
+}
+
+.toolFact {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.toolFactValue {
+  font-size: var(--fontSizeM);
+  line-height: 125%;
+  color: var(--normalTextColor);
+  white-space: nowrap;
+}
+
+.toolFactLabel {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.toolSide {
+  height: calc(76rem * var(--fontScale));   // sideRules.ts SIDE_H
+  margin: 0rem 10rem 4rem 10rem;
+  overflow: hidden;
+  background-color: var(--hubCardBg);
+  border-radius: 3rem;
+}
+
+.toolSideSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .toolWhy {
   display: flex;
   flex-direction: row;
@@ -7758,6 +7824,15 @@ $tabH: calc(24rem * var(--fontScale));
     animation: sr-appear 0.2s ease-out;
   }
 
+  // The sign turns over: the old one goes edge-on, the new one comes a little too wide and settles. 0.32 s together (ToolCard TURN_MS)
+  .signOut {
+    animation: sr-sign-out 0.12s ease-in forwards;
+  }
+
+  .signIn {
+    animation: sr-sign-in 0.2s ease-out;
+  }
+
   .pageInA {
     animation: sr-page-a 0.2s ease-out;
   }
@@ -7774,6 +7849,30 @@ $tabH: calc(24rem * var(--fontScale));
 
   to {
     opacity: 1;
+  }
+}
+
+@keyframes sr-sign-out {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0.04);
+  }
+}
+
+@keyframes sr-sign-in {
+  0% {
+    transform: scaleX(0.04);
+  }
+
+  70% {
+    transform: scaleX(1.12);
+  }
+
+  100% {
+    transform: scaleX(1);
   }
 }
 

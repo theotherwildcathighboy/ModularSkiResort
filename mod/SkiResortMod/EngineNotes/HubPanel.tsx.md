@@ -24,6 +24,12 @@
   (`OverlayBackdrop`) closes either. Both close on panel mount and on an area switch. The content of the panel must fit without the bar
   of the Scrollable (`harness/layout-check.js`).
 
+## Sounds
+
+`sounds.ts` is the only file that plays a sound. It maps an event (the hub opens, the hub closes, a trail is built) to a sound of the game and its
+volume. `trigger("audio", "playSound", name, volume)` follows the interface volume of the player. The buttons of `cs2/ui` play their own hover and click
+sounds, so nothing is added to them. `BuiltSound` listens to `toolFacts.built`. The first number it hears makes no sound.
+
 ## Near the layout: fixed panel height
 
 `cs2/ui` Panel renders header, content and footer as three divs, the content div holding the Scrollable (`index.js@684600`, Panel

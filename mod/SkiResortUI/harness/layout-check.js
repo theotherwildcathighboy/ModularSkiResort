@@ -417,6 +417,35 @@
       if (typeof drop === "function") drop();
       done.push(`${tag}: ${before} to ${before + 169}, ${kinds} value(s), ${short}`);
     }
+    // The trail being drawn: the sign turns once per rating and ends on the last one, the card keeps its height, one sound per Create
+    for (const on of [true, false]) {
+      const tag = `sign, motion ${on ? "on" : "off"}`, high = () => Math.round(q(cls("toolCard"), panel()).getBoundingClientRect().height);
+      H().set("hubMotion", on);
+      await applyScenario("Card, trail not started");
+      H().set("hubMotion", on);
+      const empty = high(), sounds = [], drop = H().onLog((x) => { if (x && x.group === "audio") sounds.push(x.args[0]); });
+      const S = window.SkiScenarios, facts = (name, o) => H().set("toolFacts", Object.assign({}, S[name].toolFacts, o));
+      const sign = () => q(cls("toolSign"), panel()), mark = () => sign().innerHTML;
+      facts("Card, trail drawn");
+      await wait(400);
+      const black = mark();
+      if (high() !== empty) say(`${tag}: the card grows from ${empty} to ${high()} px`);
+      facts("Card, trail for experts");
+      await wait(30);
+      facts("Card, trail green and long");
+      let turns = 0, was = false;
+      for (const t0 = performance.now(); performance.now() - t0 < 500;) { await frames(1); const out = sign().className.includes("signOut"); if (out && !was) turns++; was = out; }
+      const green = mark();
+      if (turns > (on ? 1 : 0)) say(`${tag}: ${turns} turns for one stroke`);
+      if (green === black || sign().className.includes("signOut")) say(`${tag}: the sign stays on the old rating`);
+      if (sounds.length) say(`${tag}: ${sounds.join(" ")} while drawing`);
+      facts("Card, trail not started", { built: 1 });
+      await wait(200);
+      if (sounds.join(" ") !== "purchase") say(`${tag}: sounds ${sounds.join(" ") || "none"} for one Create`);
+      if (high() !== empty) say(`${tag}: the card does not go back to its height`);
+      if (typeof drop === "function") drop();
+      done.push(`${tag}: ${turns} turn(s), ${empty} px, ${sounds.join(" ")}`);
+    }
     H().set("hubMotion", false);
     return { fails, done };
   }

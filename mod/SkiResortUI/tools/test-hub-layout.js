@@ -95,6 +95,7 @@ const CUT_DECIDED = {
   infoLabelText: "a data row's label beside its value (fixed row height, pager math)",
   flagText: "a short flag word after a row label",
   liftLine2: "a lift row's second line (names, state) in a list of fixed rows",
+  liftPlate: "a lift's name on its plate, one line in a list of fixed rows; the player chose the name (as rowName had it)",
   liftLine2Main: "the left part of a lift row's second line (liftLine2's text) beside the right-aligned last ride time, fixed rows (T6)",
   mapTitle: "the trail map panel's one-line title, \"Trail map: \" and an area name the player chose (T6)",
   mapAreaLabel: "a row label of the card that changes a trail map area; over the list it is the picked lift's name, which the player chose",
@@ -1333,7 +1334,9 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
   JOY.push([`joy-01-back-${tag}`, h, { scenario: "Overview, winter day", view: 0, back: 1, fs }], [`joy-02-back-summer-${tag}`, h, { scenario: "Overview, summer", view: 0, back: 1, fs }],
     [`joy-10-lifts-${tag}`, h, { scenario: ASH, view: 2, fs }], [`joy-11-trails-${tag}`, h, { scenario: ASH, view: 1, fs }], [`joy-12-lift-picked-${tag}`, h, { scenario: ASH, view: 2, clickLift: "Lift 2", fs }],
-    [`joy-13-trails-eu-${tag}`, h, { scenario: `${ASH}, European grading, imperial, °F, percent slopes`, view: 1, fs }]);
+    [`joy-13-trails-eu-${tag}`, h, { scenario: `${ASH}, European grading, imperial, °F, percent slopes`, view: 1, fs }],
+    ...[["trail not started", "empty"], ["trail drawn", "drawn"], ["trail refused", "refused"], ["trail green and long", "green"], ["trail for experts", "expert"], ["trail in European grading", "eu"], ["cat track", "cat"]]
+      .map(([s, n]) => [`joy-20-card-${n}-${tag}`, h, { scenario: `Card, ${s}`, fs }]));
 }
 
 const R277 = [];

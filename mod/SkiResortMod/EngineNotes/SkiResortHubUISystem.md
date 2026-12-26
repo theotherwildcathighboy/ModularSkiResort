@@ -589,6 +589,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 142 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
+  `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
+  are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.
 - 141 (motion): new binding `hubMotion` (bool), the option `HubAnimations`. The panel adds one class while it is true, and every transition and keyframe
   of the hub stands under that class. The game has no such option (Game.Settings, index.css and index.js of 1.7.0f1).
 - 140 (small card): the binding `toolFacts` is one object `{ lengthM, heightM, towers, cost, why }` for what the trail tool or the lift tool has
