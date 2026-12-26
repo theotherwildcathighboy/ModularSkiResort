@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         /// (SkiSnowLineTooltipSystem) then adds nothing, the readout's snow line says it for this trail. The same test as Lines.</summary>
         internal static bool ReadoutShown(TrailStrokeToolSystem tool)
         {
-            if (tool == null || !tool.Active || tool.AreaMode || tool.ParkPicking || tool.ParkMode)
+            if (tool == null || !tool.Active || tool.AreaMode || tool.ParkMode)
                 return false;
             if (tool.Drawing)
                 return tool.Current != null;
@@ -183,15 +183,6 @@ namespace SkiResortMod.Systems
                 NoticeLine();
                 return;
             }
-            if (m_Tool.ParkPicking)
-            {
-                // The dock's Park mode before a trail is picked. A hovered trail that cannot be a park says why at once.
-                bool other = m_Tool.PickHover != Entity.Null && !m_Tool.PickHoverGroomed;
-                m_Prompt.value = LocalizedString.Id(Prefix + (other ? "PROMPT_PARK_PICK_OTHER" : "PROMPT_PARK_PICK"));
-                AddMouseTooltip(m_Prompt);
-                NoticeLine();
-                return;
-            }
             if (m_Tool.ParkMode)
             {
                 ParkLines();   // terrain park features (TrailTooltipSystem.Park.cs)
@@ -210,7 +201,7 @@ namespace SkiResortMod.Systems
             bool readout = (drawing || pending) && live != null;
             string promptKey = PromptKey(mode, hover);
             // over a readout, no "Draw a trail" / "New trail, not built yet": the readout is the trail
-            if (promptKey != null && !(readout && (promptKey == "PROMPT" || promptKey == "PROMPT_PENDING")))
+            if (promptKey != null && !(readout && (promptKey == "PROMPT" || promptKey == "PROMPT_DIRECT" || promptKey == "PROMPT_PENDING")))
             {
                 m_Prompt.value = LocalizedString.Id(Prefix + promptKey);
                 AddMouseTooltip(m_Prompt);
@@ -399,8 +390,12 @@ namespace SkiResortMod.Systems
                         return "PROMPT_PENDING";
                 }
             }
+            if (m_Tool.Op != TrailOp.None)
+                return m_Tool.Op == TrailOp.Split ? "PROMPT_OP_SPLIT" : m_Tool.Op == TrailOp.Cut ? "PROMPT_OP_CUT" : "PROMPT_OP_POINT";
             if (hover == Entity.Null)
-                return "PROMPT";
+                return m_Tool.BuildOnRelease ? "PROMPT_DIRECT" : "PROMPT";
+            if (hover != m_Tool.Picked)
+                return "PROMPT_PICK";
             switch (m_Tool.HoverHandle)
             {
                 case TrailStrokeToolSystem.HandleKind.Node:

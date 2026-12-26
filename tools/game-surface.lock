@@ -804,6 +804,7 @@ type Game.Simulation.ElectricityBuildingGraphSystem class 17f76155b9
 type Game.Simulation.ElectricityFlowEdge struct 95453311ca m_Index:int m_Start:Entity m_End:Entity m_Capacity:int m_Flow:int m_Flags:ElectricityFlowEdgeFlags
 type Game.Simulation.ElectricityFlowEdgeFlags enum e78281a405 None=0 Forward=1 Backward=2 Bottleneck=4 BeyondBottleneck=8 Disconnected=16 ForwardBackward=3
 type Game.Simulation.ElectricityFlowSystem class f6194a731a
+type Game.Simulation.ElectricityGraphUtils class 629691e7e0
 type Game.Simulation.ElectricityNodeConnection struct 3c2c21af40 m_ElectricityNode:Entity
 type Game.Simulation.ElectricityRoadConnectionGraphSystem class 2f94e7b81d
 type Game.Simulation.ElectricityStatusSystem class 2e276212ee

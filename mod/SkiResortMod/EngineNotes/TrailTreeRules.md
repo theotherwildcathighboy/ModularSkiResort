@@ -38,5 +38,5 @@ an older trail's stand. A widen or a moved node fells only in the swath the trai
 
 ## Cost and undo
 
-Felling is never billed. The planner's fee is `TrailRules.Fee` by plan area, and the bulldozer bills nothing for a tree. Felled trees stay
-felled on Undo and on a delete, which is the bulldozer's rule.
+Felling is never billed. The planner's fee is `TrailRules.Fee` by plan area, and the bulldozer bills nothing for a tree. The undo of the
+step stands its trees up again (EngineNotes/TrailSystem.Trees.md). A delete does not.

@@ -104,9 +104,7 @@ namespace SkiResortMod.Systems
             int before = m_Pending.Count;
             if (!m_Pending.AddStroke(shape, joinStart, joinEnd, out int focus))
             {
-                if (!had)
-                    m_Trails.ToolNotice("REFUSE_SHORT");   // as before: a click is not a trail
-                Mod.Log.Info($"{Tag} [pending] {src}: no shape (a click){(had ? ", the pending trail stays" : "")}");
+                Mod.Log.Info($"{Tag} [pending] {src}: no shape (a click), the pending trail stays");
                 return;
             }
             m_StepsMade++;
@@ -116,7 +114,7 @@ namespace SkiResortMod.Systems
                   $"({TrailRules.LengthM(m_Pending[m_FocusPiece]):F0} m now)"
                 : had ? $"one more piece ({before} before)" : "the first piece";
             Mod.Log.Info($"{Tag} [pending] {src}: {shape.Count} points, {TrailRules.LengthM(shape):F0} m; {how}; {m_Pending.Count} piece(s), " +
-                         "Ctrl+Z takes this stroke back; waits for Create");
+                         (BuildOnRelease ? "built on release" : "Ctrl+Z takes this stroke back; waits for Create"));
         }
 
         private static string Joined(StrokeJoin j) => j.Joined ? $"{j.Piece + 1} at its {(j.AtPieceEnd ? "end" : "start")} ({j.DistanceM:F0} m)" : "";
@@ -341,7 +339,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The dev trigger's right click at the present cursor (the tool's own routing, TrailRightClick.Decide).</summary>
         internal string RightClickFromDev(bool shift) =>
-            !Active || CatCreateInFlight || ParkMode || ParkPicking || AreaMode ? "not in a stroke mode" : RightClick(false, false, shift, "dev right click").ToString();
+            !Active || CatCreateInFlight || ParkMode || AreaMode ? "not in a stroke mode" : RightClick(false, false, shift, "dev right click").ToString();
 
         internal string PendingStatus() =>
             HasPending
@@ -369,7 +367,7 @@ namespace SkiResortMod.Systems
             }
             if (best < 0)
                 return false;
-            PickHandle(m_Pending[best]);
+            PickHandle(m_Pending[best], !CatTrackMode);   // one width in Cat track mode: no edge handles
             if (HoverHandle == HandleKind.None)
                 return false;
             Hover = Entity.Null;
@@ -611,7 +609,7 @@ namespace SkiResortMod.Systems
             if (m_Mode == Mode.Idle && PendingLive != null && m_DragPiece < 0 && !CatTrackMode)
                 DrawSteepest(buffer, ref hd, m_Pending[math.clamp(m_FocusPiece, 0, m_Pending.Count - 1)], PendingLive.Profile);
             if (m_Mode == Mode.Idle && HoverPiece >= 0 && HoverPiece < m_Pending.Count)
-                DrawHandles(buffer, ref hd, m_Pending[HoverPiece]);
+                DrawHandles(buffer, ref hd, m_Pending[HoverPiece], true, !CatTrackMode);
         }
 
         /// <summary>The error tint for a piece Create refuses, and for all of them while the block is about the whole (the money). -1 = no

@@ -1023,7 +1023,7 @@ const R23HUB = [];
 // `--list=r25dock` picks this list.
 const R25DOCK = [];
 {
-  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
+  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["picked", "trail picked"], ["park-on", "park on a trail"],
     ["cat-track", "cat track"], ["cat-skiway", "cat track, ski way"], ["cat-pending", "cat track, pending"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
@@ -1252,10 +1252,10 @@ const LEGEND_BOXES = `(() => { const r = parseFloat(getComputedStyle(document.do
   return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / r * 10) / 10); };
   const head = document.querySelector('[class*="sr-avaHead"]');
   return { panel: box(document.querySelector("#h-infoview .active-infoview-panel_aTq")), legend: box(head && head.parentElement), toolbar: Math.round(innerHeight / r) - 100 }; })()`;
-// The Cat track dock's fold page: Dig only and Even slope, off and on, with pieces waiting, and the check's tooltip. `--list=r304`.
+// The graded road's fold page: Snapping, Signs, Even slope and Build on release, off and on, with pieces waiting, and a check's tooltip. `--list=r304`.
 const R304 = [];
 for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
-  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (2)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
+  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (4)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="evenSlope"] button' })]);
 }
@@ -1286,7 +1286,26 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
     [`r359-6-one-area-${tag}`, h, { scenario: "Ash Flat, one ski area in April, season report", view: 7, chevron: 1, fs }]);
 }
 
+// The resort stars on the Overview, the row of the season card and the card. `--list=r381`.
+const R381 = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
+  R381.push([`r381-1-three-${tag}`, h, { scenario: "Overview, three stars", view: 0, fs }], [`r381-2-four-${tag}`, h, { scenario: "Overview, four stars, a loss", view: 0, fs }],
+    [`r381-3-five-${tag}`, h, { scenario: "Overview, five stars", view: 0, fs }], [`r381-4-waits-${tag}`, h, { scenario: "Overview, season card waits", view: 0, fs }],
+    [`r381-5-card-${tag}`, h, { scenario: "Overview, season card waits", view: 7, fs }], [`r381-6-record-${tag}`, h, { scenario: "Season card, a record", view: 7, fs }],
+    [`r381-7-long-${tag}`, h, { scenario: "Season card, long name, season report", view: 7, fs }], [`r381-8-score-${tag}`, h, { scenario: ASH, view: 8, fs }],
+    [`r381-11-waits-${tag}`, h, { scenario: "Finances, automatic ticket waits", view: 5, fs }], [`r381-12-passes-${tag}`, h, { scenario: "Finances, two pass prices", view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }],
+    [`r381-13-allyear-${tag}`, h, { scenario: "Overview, season card of a resort open all year", view: 0, fs }],
+    [`r381-9-auto-${tag}`, h, { scenario: "Finances, automatic ticket", view: 5, fs, hover: "Automatic ticket" }], [`r381-10-own-${tag}`, h, { scenario: "Finances, own ticket", view: 5, fs }]);
+}
+
 // Fold headings with their result: Finances with every fold closed, as it opens, with the season pass open, and Guests. `--list=r362`.
+const R386 = [];
+// A gondola with a mid station in the Lifts view, winter and summer, and the lower lift's card with its summer switch. `--list=r386`.
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 2160]]) for (const [s, tag] of [["", "winter"], [", summer", "summer"]])
+  R386.push([`r386-${tag}-${h}-fs${fs * 100}`, h, { scenario: "Ash Flat (runs, lifts, problems), a gondola with a mid station" + s, view: 2, fs }],
+    [`r386-${tag}-card-${h}-fs${fs * 100}`, h, { scenario: "Ash Flat (runs, lifts, problems), a gondola with a mid station" + s, view: 2, clickLift: "Valley Gondola", fs }]);
+
 const R362 = [];
 for (const [fs, h] of [[1, 1440], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
@@ -2101,6 +2120,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
+    if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
     if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
     if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }
@@ -2112,7 +2132,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=r390") ? R390 : process.argv.includes("--list=r370") ? R370 : process.argv.includes("--list=r210") ? R210 : process.argv.includes("--list=r163") ? R163 : process.argv.includes("--list=r160") ? R160 : process.argv.includes("--list=r151") ? R151 : process.argv.includes("--list=r146") ? R146 : process.argv.includes("--list=r143") ? R143 : process.argv.includes("--list=r141") ? R141 : process.argv.includes("--list=r133") ? R133 : process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=r390") ? R390 : process.argv.includes("--list=r386") ? R386 : process.argv.includes("--list=r370") ? R370 : process.argv.includes("--list=r210") ? R210 : process.argv.includes("--list=r163") ? R163 : process.argv.includes("--list=r160") ? R160 : process.argv.includes("--list=r151") ? R151 : process.argv.includes("--list=r146") ? R146 : process.argv.includes("--list=r143") ? R143 : process.argv.includes("--list=r141") ? R141 : process.argv.includes("--list=r133") ? R133 : process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     // --pager-trace traces the pager through the top row path (the top row opens the Today card) and its neighbors

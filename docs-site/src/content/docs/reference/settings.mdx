@@ -52,7 +52,8 @@ How many people go skiing and when: [Passes and Lessons](/guides/passes-and-less
 
 | Option | Range | Default | What it does |
 |---|---|---|---|
-| Default lift ticket price | 0 to 500, step 5 | 100 | What each guest pays on arrival at every ski area without a price of its own. A ski area's Finances view can set its own. Above 40 fewer guests come (60 with a Chalet Lodge, 80 with a Swanky Summit or Grand Lodge). From an attraction of 100 up, guests accept higher prices, the highest at 300. 0 turns tickets off. |
+| Automatic lift ticket price | on / off | on | Every ski area without a price of its own asks its attraction with everything open, at least 100. See [Lift Ticket](/guides/passes-and-lessons/#lift-ticket). Off: these areas use the default lift ticket price. |
+| Default lift ticket price | 0 to 500, step 5 | 100 | Shows only while the automatic price is off. What each guest pays on arrival at every ski area without a price of its own. A ski area's Finances view can set its own. Above 40 fewer guests come (60 with a Chalet Lodge, 80 with a Swanky Summit or Grand Lodge). From an attraction of 100 up, guests accept higher prices, the highest at 300. 0 turns tickets off. |
 | Lodge spend per guest (*advanced*) | 0 to 200, step 5 | 80 | What each paying guest also spends at the lodges when the lift ticket is 100. 40 % of it is lunch, spent at the lodge where the guest eats. It follows the ticket price, but slower: about 30 % less at 50, about 40 % more at 200. Bigger lodges get more: ×1 at a hut or A-frame, ×1.25 at a chalet, ×1.75 at a summit or grand lodge. 0 turns it off. |
 | Season pass share (*advanced*) | 0 to 100 %, step 5 | 50 % | The share of resident households that buy a season pass. The same share sets how many tourist groups come on a [multi-day pass](/guides/passes-and-lessons/#destination-pass). 0 turns passes off. |
 | Default season pass price (*advanced*) | 0 to 3,000, step 20 | 0 | The early price of a season pass at every ski area without a pass plan of its own. At 0 it is automatic: 6 day tickets of the ski area, 1,200 at most. A ski area's Finances view can set one. A pass costs the price of its sale. After the first pass of a season is sold, a change applies from the next season. Above 4 times the lift ticket price fewer households buy one. Gray while the season pass share is 0. |
@@ -130,7 +131,7 @@ The hub's status line shows the keys of the tool in use.
 | Action | Default |
 |---|---|
 | Hub: toggle | Ctrl+Shift+J. Works with the Ski Resort button hidden too. |
-| Trail tool: toggle | Ctrl+Shift+T. Opens the trail tool, then the bowl brush, then closes. Ctrl + mouse wheel sets the width or brush size. |
+| Trail tool: toggle | Ctrl+Shift+T. Opens and closes the trail tool. Ctrl + mouse wheel sets the width or brush size. |
 | Lift tool: toggle | Ctrl+Shift+L |
 | Build (lift, trail and planner tools) | Enter. Builds what the open tool shows: the lift line, the drawn trail or cat track, or the plan. |
 | Resort Planner: toggle | Ctrl+Shift+Q. Does nothing while the Resort Planner option is off. |
@@ -162,6 +163,6 @@ Version 1.2 takes these 4 options off the page. Each has its control in the hub 
 | Option | Now |
 |---|---|
 | Slope colors around the cursor | The hub's **Slope colors** button or its key. |
-| Cat track: constant grade | The **Even slope** check in the trail tool, under **Mode** > **Cat track** > **More options**. |
+| Cat track: constant grade | The **Even slope** check in the trail tool, under **Shape** > **Graded road** > **More options**. |
 | Cat track: width | Ctrl + mouse wheel while you draw, from 8 to 32 m. A new track starts at 20 m. |
 | Lesson price | The lesson slider in the [Finances view](/guides/passes-and-lessons/#lessons) of a ski area with a Ski School. Until you set it, a lesson costs 1.5 lift tickets, or your old value. |

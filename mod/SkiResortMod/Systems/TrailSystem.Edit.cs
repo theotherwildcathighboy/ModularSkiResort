@@ -61,6 +61,10 @@ namespace SkiResortMod.Systems
         public void RequestSplit(Entity trail, int node, string source) =>
             m_Requests.Add(new Request { Op = Op.Split, Target = trail, Index = node, Source = source });
 
+        /// <summary>Queues a split at the place <paramref name="atM"/> m along the trail (the bar's Split): a control node is set there.</summary>
+        internal void RequestSplitAt(Entity trail, float atM, string source) =>
+            m_Requests.Add(new Request { Op = Op.Split, Target = trail, Index = -1, At = atM, Source = source });
+
         /// <summary>Queues a join of two trails whose end and start meet (either order).</summary>
         public void RequestJoin(Entity a, Entity b, string source) =>
             m_Requests.Add(new Request { Op = Op.Join, Target = a, Other = b, Source = source });
@@ -137,7 +141,8 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[{what}] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
+            t = snap.Trail;                  // its open bit as Take read it
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, newPaid, fs, 0, false).Unpinned());
             int dropRefund = fs?.DroppedRefund ?? 0;
@@ -151,9 +156,9 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             // the new ground the edit gave the trail loses its trees (TrailTreeRules; a glade trail keeps its trees, the glade tool
-            // sets them). Felled trees stay on this step's undo (the bulldozer's rule).
+            // sets them). This step's undo stands them up again.
             if (TrailTreeRules.EditFells(IsGladeTrail(e)))
-                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
+                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source, step);
             SlopeBand band = RateRing(shape, out SlopeBand b, out float g) ? b : SlopeBand.Flat;
             Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band, band == SlopeBand.Flat ? float.NaN : g);
             DropNotice(fs);
@@ -162,7 +167,7 @@ namespace SkiResortMod.Systems
                          $"{SpreadLine(fs)} ({source})");
         }
 
-        private void SplitAt(Entity e, int k, string source)
+        private void SplitAt(Entity e, int k, float atM, string source)
         {
             if (!IsLiveTrail(e))
             {
@@ -172,6 +177,8 @@ namespace SkiResortMod.Systems
             if (RefuseBowl(e, "split", source))
                 return;
             TrailShape shape = ShapeOf(e);
+            if (k < 0)
+                shape = TrailEditRules.InsertNode(shape, atM, out k);   // the snapshot below keeps the points as they were
             if (!TrailEditRules.Split(shape, k, out TrailShape head, out TrailShape tail))
             {
                 Refuse("REFUSE_SPLIT", 0, $"[split] {SkiLog.Ent(e)} at point {k} of {shape.Count}: not an inner node, or a piece under " +
@@ -183,6 +190,7 @@ namespace SkiResortMod.Systems
             int[] paid = TrailEditRules.SplitPaid(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0),
                 new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
             Snapshot snap = Take(e, true);
+            t = snap.Trail;
             WritePoints(e, head, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, paid[0], fs, 0, false).Unpinned());
             ClipKeptHazard(e, snap, head, 0);
@@ -262,6 +270,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             Snapshot snapA = Take(a, true), snapB = Take(b, true);
+            ta = snapA.Trail;
             ReleaseOne(b, "join, " + source);
             int trees = MoveTrees(b, a, null, null);
             var old = new SkiTrailPoint[snapA.Points.Length + snapB.Points.Length];
@@ -324,10 +333,12 @@ namespace SkiResortMod.Systems
             int[] paid = TrailEditRules.SplitPaid(geo, new[] { aH, aT, rest });
             int refund = TrailRules.Refund(geo - (head != null ? paid[0] : 0) - (tail != null ? paid[1] : 0)) + (fs?.DroppedRefund ?? 0);
             Snapshot snap = Take(e, true);
+            t = snap.Trail;
+            var felledTrees = new List<FelledTree>();
             float2[] ringHead = head != null ? RunSourceRules.TrailRing(head) : null;
             float2[] ringTail = tail != null ? RunSourceRules.TrailRing(tail) : null;
             ReleaseOne(e, "cut, " + source);
-            int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail);
+            int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail, felledTrees);
             WritePoints(e, head ?? tail, snap.Points);
             int keptK = head != null ? 0 : 1;
             EntityManager.SetComponentData(e, PieceValue(t, paid[keptK], fs, keptK, false).Unpinned());
@@ -353,6 +364,7 @@ namespace SkiResortMod.Systems
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             if (f != Entity.Null)
                 step.Created.Add(f);
+            step.Felled.AddRange(felledTrees);
             PushUndo(step);
             Version++;
             Notice("CUT", refund);
@@ -371,9 +383,9 @@ namespace SkiResortMod.Systems
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             byte k2 = kind == KeepKind ? t.m_Kind : kind;
-            if (k2 != t.m_Kind && (!Switchable(t.m_Kind) || !Switchable(k2)))
+            if (k2 != t.m_Kind && !Switchable(t.m_Kind, k2))
             {
-                Refuse("REFUSE_KIND", 0, $"[features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2} is not a Groomed toggle", source);
+                Refuse("REFUSE_KIND", 0, $"[features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2} is no kind switch", source);
                 return;
             }
             if ((mask & TrailRules.FeatureMask) != 0 && RefuseBowl(e, "features", source))
@@ -415,7 +427,8 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[features] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, k2 != t.m_Kind);   // another kind: with its snow
+            t = snap.Trail;
             const int unparkRefund = 0;
             if (unpark)
                 Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
@@ -501,7 +514,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [guns] snow guns on {on.Count} trail(s), charged {sum} ({source})");
         }
 
-        private static bool Switchable(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural;
+        /// <summary>Groomed and natural into each other, and a graded road back to one of them (TrailSystem.Ground.cs grades the way there).</summary>
+        private static bool Switchable(byte from, byte to) =>
+            (to == TrailRules.TrailGroomed || to == TrailRules.TrailNatural) &&
+            (from == TrailRules.TrailGroomed || from == TrailRules.TrailNatural || from == TrailRules.TrailCatTrack);
 
         /// <summary>The corridor edits refuse a bowl (a bowl changes by its brush, TrailSystem.Bowls.cs). True when refused.</summary>
         private bool RefuseBowl(Entity e, string what, string source)
@@ -690,8 +706,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Deletes the glade trees of <paramref name="run"/> inside <paramref name="ring"/> and outside the keep rings (a cut
-        /// section's trees: as a deleted trail's). Plain Deleted (the bulldozer's end state).</summary>
-        private int DeleteTreesIn(Entity run, float2[] ring, float2[] keepA, float2[] keepB)
+        /// section's trees: as a deleted trail's). Plain Deleted (the bulldozer's end state). <paramref name="felled"/> notes them for the undo.</summary>
+        private int DeleteTreesIn(Entity run, float2[] ring, float2[] keepA, float2[] keepB, List<FelledTree> felled)
         {
             EnsureEditQueries();
             if (ring == null || m_TreeMembers.IsEmptyIgnoreFilter)
@@ -712,7 +728,11 @@ namespace SkiResortMod.Systems
                 }
             }
             foreach (Entity t in doomed)
+            {
+                if (EntityManager.HasComponent<Game.Objects.Tree>(t))
+                    felled.Add(FelledOf(t));
                 RunAreaEmit.DeleteLikeBulldozer(EntityManager, t);
+            }
             return doomed.Count;
         }
 

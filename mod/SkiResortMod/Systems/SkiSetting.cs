@@ -1,6 +1,6 @@
-// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a trail's on the trail, a city's on the CITY
-// entity. A new setting is a new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a new saved type. No row = the
-// default, as in every older save. A key that this build does not know is kept as read; an older build skips the whole type.
+// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a lift's on its base station, a trail's on the trail,
+// a city's on the CITY entity. A new setting is a new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a
+// new saved type. No row = the default, as in every older save. A key that this build does not know is kept as read; an older build skips the whole type.
 // Layout v1 (9 bytes): frozen once released. A key's meaning is frozen too: a new meaning is a new key.
 // The city entity has no PrefabRef: LeftoverRecords.Query leaves entities with Game.City.City out.
 // Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-ST.
@@ -36,6 +36,13 @@ namespace SkiResortMod.Systems
         /// <summary>Trail: the frame at which a trail that stays closed by that choice would open without it (AvalancheMorningRules.HeldFrom).
         /// It counts on the morning it was written.</summary>
         public const int AvalancheMorningOpen = 10;
+        /// <summary>Sign: the stars the ski area has earned, 1 to 5 (ResortStarSystem). It only goes up. No row = none yet, or a save from before them.</summary>
+        public const int Stars = 8;
+        /// <summary>Base station of a lift: the stars of its Welcome Sign that was bulldozed (ResortStarRules.KeptRow), until a new sign takes them.</summary>
+        public const int StarsKept = 11;
+        /// <summary>Base station of the lower gondola of a mid station: 1 = the pair runs for sightseers off-season, 0 = it stands. No row = not
+        /// chosen yet (MidStationRules.OpensInSummer).</summary>
+        public const int SummerOpen = 9;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

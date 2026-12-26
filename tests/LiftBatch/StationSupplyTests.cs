@@ -274,6 +274,8 @@ namespace LiftBatch
             Eq(LiftPowerCause.RoadDead, StationLvRule.Cause(false, StationSupply.Wire, true), w, "a dead street that touches the stub is a road, no wire");
             Eq(LiftPowerCause.NoSupply, StationLvRule.Cause(false, StationSupply.None, true), w, "no supply stays no supply");
             Eq(LiftPowerCause.Plain, StationLvRule.Cause(true, StationSupply.Wire, true), w, "a ruin names no supply");
+            Eq(LiftPowerCause.LowerLift, StationLvRule.Cause(false, StationSupply.Wire, false, true), w, "a fed upper base without power: the lower lift has none");
+            Eq(LiftPowerCause.Plain, StationLvRule.Cause(true, StationSupply.Wire, false, true), w, "a fed ruin names no supply");
         }
 
         private static void Su5Ruin()

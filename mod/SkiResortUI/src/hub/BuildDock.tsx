@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, clampGladeLevel, hubTriggers } from "../bindings";
+import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, TRAIL_GROUND, TRAIL_KIND, TRAIL_OP, clampGladeLevel, hubTriggers, sameEntity, NULL_ENTITY } from "../bindings";
 import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, SignToolState } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { buildMeta } from "./buildItems";
@@ -113,29 +113,77 @@ function Steps({ steps, now }: { steps: ReadonlyArray<{ key: string; label: stri
 
 /* ---- the cells of each tool ---------------------------------------------------------------------------------------------------- */
 
-/** The trail tool's Mode chips (Trail | Cat track | Bowl | Park): one tool, four modes. */
-function modeCell(draw: DrawRun, t: Translate): DockCell {
-  const mode = draw.park ? "park" : draw.bowl ? "bowl" : draw.catTrack ? "catTrack" : "trail";
+/** What the next trail is: a trail on the ground as it is, a graded road, one that only digs, or a bowl. One tool draws them all. */
+function shapeCell(draw: DrawRun, t: Translate): DockCell {
+  const mode = draw.bowl ? "bowl" : draw.catTrack ? (draw.skiWay ? "dig" : "road") : "trail";
+  const ground = (key: string, text: LocEntry, tip: LocEntry, id: number) =>
+    ({ key, label: t(text), on: mode === key, tip: t(tip), onSelect: () => hubTriggers.setDrawRun("ground", id) });
   return {
-    key: "mode",
-    label: t(HUB_LOC.dockMode),
+    key: "shape",
+    label: t(HUB_LOC.dockShape),
     wide: true,
     control: (
       <Seg items={[
-        { key: "trail", label: t(HUB_LOC.drawShapeTrail), on: mode === "trail", tip: t(HUB_LOC.drawShapeTrailTip),
-          onSelect: () => (draw.park ? hubTriggers.setDrawRun("park", 0) : draw.catTrack ? hubTriggers.setDrawRun("catTrack", 0) : hubTriggers.setDrawRun("bowl", 0)) },
-        { key: "catTrack", label: t(HUB_LOC.dockCatTrack), on: mode === "catTrack", tip: t(HUB_LOC.dockCatTrackTip),
-          onSelect: () => hubTriggers.setDrawRun("catTrack", 1) },
+        ground("trail", HUB_LOC.drawShapeTrail, HUB_LOC.drawShapeTrailTip, TRAIL_GROUND.AsIs),
+        ground("road", HUB_LOC.dockRoad, HUB_LOC.dockRoadTip, TRAIL_GROUND.Graded),
+        ground("dig", HUB_LOC.catTrackSkiWay, HUB_LOC.catTrackSkiWayTip, TRAIL_GROUND.DigOnly),
         { key: "bowl", label: t(HUB_LOC.drawShapeBowl), on: mode === "bowl", tip: t(HUB_LOC.trailBowlNote),
           onSelect: () => hubTriggers.setDrawRun("bowl", 1) },
-        { key: "park", label: t(HUB_LOC.dockPark), on: mode === "park", tip: t(HUB_LOC.dockParkTip),
-          onSelect: () => hubTriggers.setDrawRun("park", 1) },
       ]} />
     ),
   };
 }
 
-/* A drawn trail waits for Create. Create and Cancel take the Mode cell's place (a mode change would drop the trail);
+/** A trail's name with one act beside it. */
+function nameCell(name: string, act: { label: string; tip?: ReactNode; onSelect: () => void }): DockCell {
+  return {
+    key: "name", label: "", wide: true,
+    control: (
+      <>
+        <Fact>{name}</Fact>
+        <Tip tip={act.tip}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockChip, styles.dockChipKeep) }} onSelect={act.onSelect}>{act.label}</Button>
+        </Tip>
+      </>
+    ),
+  };
+}
+
+/** The picked trail: its name and what can be done to it. It takes the whole dock until a click on the ground. */
+function pickedCells(draw: DrawRun, t: Translate): DockCell[] {
+  const bowl = draw.pickedKind === TRAIL_KIND.Bowl;
+  // no tooltip: the lit act says beside the cursor what to click
+  const op = (key: string, text: LocEntry, id: number) =>
+    ({ key, label: t(text), on: draw.op === id, disabled: bowl, onSelect: () => hubTriggers.setDrawRun("op", id) });
+  return [nameCell(draw.pickedName, { label: t(HUB_LOC.dockDelete), tip: t(HUB_LOC.trailDeleteTip), onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) }), {
+    key: "picked",
+    label: "",
+    wide: true,
+    control: (
+      <Seg items={[
+        op("split", HUB_LOC.dockSplit, TRAIL_OP.Split),
+        op("cut", HUB_LOC.dockCut, TRAIL_OP.Cut),
+        op("point", HUB_LOC.dockPoint, TRAIL_OP.Point),
+        { key: "park", label: t(HUB_LOC.dockPark), on: false, tip: t(HUB_LOC.dockParkTip), disabled: draw.pickedKind !== TRAIL_KIND.Groomed,
+          onSelect: () => hubTriggers.setDrawRun("park", 1) },
+        { key: "trees", label: t(HUB_LOC.sectionTrees), on: false, tip: t(HUB_LOC.treesApplyTo), onSelect: () => hubTriggers.gladeToggle() },
+      ]} />
+    ),
+  }];
+}
+
+/** The first row while drawing: what waits, else the shapes. */
+function headCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
+  return draw.pending && !draw.direct ? pendingCells(draw, buildKey, t) : [shapeCell(draw, t)];
+}
+
+/** Build on release: off, strokes wait for Create. */
+function directCell(draw: DrawRun, t: Translate): DockCell {
+  return { key: "direct", label: t(HUB_LOC.dockDirect), room: true,
+    control: <Check on={draw.pending && !draw.direct ? null : draw.direct} tip={t(HUB_LOC.dockDirectTip)} onSet={(on) => hubTriggers.setDrawRun("direct", on ? 1 : 0)} /> };
+}
+
+/* A drawn trail waits for Create. Create and Cancel take the Shape cell's place (a mode change would drop the trail);
  * each button carries its key as the vanilla key cap: the player's Build key (keys.build, no cap when unbound) and Esc (the frontend's Back
  * closes the tool, which discards the trail). A blocked Create is off and its tooltip says why (C# pendingBlock: too short, no money; a
  * stroke too long or not finite, which a brush stroke hardly makes, has no tip: the cursor tooltip names every refusal). */
@@ -164,10 +212,20 @@ function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[]
   ];
 }
 
-/** The Snapping check of the Trail and Cat track modes (one state for both, kept for the session). */
+/** The options every line has, one state for a trail and a graded road (kept for the session). */
 function snapCell(draw: DrawRun, t: Translate): DockCell {
   return { key: "snap", label: t(HUB_LOC.dockSnapping),
     control: <Check on={draw.snap} tip={t(HUB_LOC.dockSnappingTip)} onSet={(on) => hubTriggers.setDrawRun("snap", on ? 1 : 0)} /> };
+}
+
+function lightsCell(draw: DrawRun, t: Translate, tip: ReactNode, off?: boolean): DockCell {
+  return { key: "lights", label: t(HUB_LOC.runPropsLights),
+    control: <Check on={off ? null : draw.lights} tip={tip} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> };
+}
+
+function signsCell(draw: DrawRun, t: Translate): DockCell {
+  return { key: "signs", label: t(HUB_LOC.trailSigns),
+    control: <Check on={draw.signs} tip={t(HUB_LOC.dockSigns)} onSet={(on) => hubTriggers.setDrawRun("signs", on ? 1 : 0)} /> };
 }
 
 /** Why the Snowmaking check stands as it does, and what the snow guns ask of the pump house. */
@@ -184,24 +242,23 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: Order
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
   const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
   return [
-    ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
+    ...headCells(draw, t, buildKey),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
     { key: "guns", label: t(HUB_LOC.runPropsGuns), room: true, control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? tip("guns") : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
     snapCell(draw, t),
-    { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? tip("lights") : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
-    { key: "signs", label: t(HUB_LOC.trailSigns), control: <Check on={draw.signs} tip={t(HUB_LOC.dockSigns)} onSet={(on) => hubTriggers.setDrawRun("signs", on ? 1 : 0)} /> },
+    lightsCell(draw, t, draw.groomed ? tip("lights") : needs, !draw.groomed),
+    signsCell(draw, t),
+    directCell(draw, t),
   ];
 }
 
 function bowlCells(draw: DrawRun, t: Translate): DockCell[] {
-  return [modeCell(draw, t), { key: "note", label: "", wide: true, info: true, control: <Fact dim>{t(HUB_LOC.trailBowlNote)}</Fact> }];
+  return [shapeCell(draw, t), { key: "note", label: "", wide: true, info: true, control: <Fact dim>{t(HUB_LOC.trailBowlNote)}</Fact> }];
 }
 
 function parkCells(draw: DrawRun, t: Translate): DockCell[] {
-  const picking = draw.parkPicking || draw.parkTrailName === "";
   return [
-    modeCell(draw, t),
-    { key: "trail", label: t(HUB_LOC.dockTrail), info: true, control: <Fact dim={picking}>{picking ? t(HUB_LOC.dockNoTrail) : draw.parkTrailName}</Fact> },
+    nameCell(draw.parkTrailName, { label: t(HUB_LOC.mapAreaDone), onSelect: () => hubTriggers.setDrawRun("park", 0) }),
     {
       key: "feature", label: t(HUB_LOC.dockFeature), wide: true,
       control: (
@@ -211,7 +268,7 @@ function parkCells(draw: DrawRun, t: Translate): DockCell[] {
             return (
               <Tip key={p} tip={t(PARK_FEATURE_TEXT[p])}>
                 <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, on && styles.dockGlyphButtonOn, i > 0 && styles.dockChipNext) }}
-                  selected={on} disabled={picking} onSelect={() => hubTriggers.setDrawRun("parkPick", i)}>
+                  selected={on} onSelect={() => hubTriggers.setDrawRun("parkPick", i)}>
                   <Glyph src={PARK_GLYPH[i]} className={styles.dockGlyph} />
                 </Button>
               </Tip>
@@ -255,18 +312,18 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
     .filter((c): c is DockCell => c !== null);
 }
 
-/** Cat track mode: the Mode chips (or Create and Cancel while pieces wait), snowmaking on new tracks, snapping, then Dig only and Even slope behind the
- *  fold (the first page has no free cell; Dig only is wide, so its label fits at every text scale). One width over every piece. */
-function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
+/** A graded road: the same options as a trail, without Groomed (its snow guns groom it) and with Even slope. */
+function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
-    ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
+    ...headCells(draw, t, buildKey),
     { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
       control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
+    signsCell(draw, t),
+    lightsCell(draw, t, featureTip(t, "lights", true)),
     snapCell(draw, t),
-    { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), wide: true,
-      control: <Check on={draw.skiWay} tip={t(HUB_LOC.catTrackSkiWayTip)} onSet={(on) => hubTriggers.setDrawRun("skiWay", on ? 1 : 0)} /> },
     { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope),
       control: <Check on={draw.evenSlope} tip={t(HUB_LOC.catTrackEvenSlopeTip)} onSet={(on) => hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)} /> },
+    directCell(draw, t),
   ];
 }
 
@@ -376,11 +433,13 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
 /** The cells of the engaged tool. `active` = the lit build tile (null for the tree tool and the planner), `siblings` = its alternatives:
  *  the shed widths, or a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
 export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBuildItem | null, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
+  const draw = d && (tool === "trail" || tool === "catTrack") ? d.draw : null;
+  if (draw && !(draw.pending && !draw.direct) && !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);
   switch (tool) {
     case "trail": return d ? trailCells(d.draw, t, d.keys.build, active) : [];
     case "bowl": return d ? bowlCells(d.draw, t) : [];
     case "park": return d ? parkCells(d.draw, t) : [];
-    case "catTrack": return d ? catTrackCells(d.draw, t, d.keys.build) : [];
+    case "catTrack": return d ? roadCells(d.draw, t, d.keys.build) : [];
     case "trees": return d ? treeCells(d.glade, t) : [];
     case "planner": return d ? plannerCells(d.quick, t) : [];
     case "liftLine": return d ? liftCells(d.liftLine, active, siblings, t) : active ? vanillaCells(active, [], t) : [];

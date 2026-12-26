@@ -55,6 +55,7 @@ binding problems : readonly ProblemRow[]
 binding quickRuns : QuickRunsState
 binding residentSkiers : ResidentSkiersState
 binding resortLive : readonly ResortLive[]
+binding resortStars : readonly ResortStarsArea[]
 binding resorts : readonly ResortRow[]
 binding runLive : readonly RunLive[]
 binding runReplaced : RunReplaced
@@ -118,9 +119,10 @@ trigger setAreaPassRise (Entity, number)
 trigger setAreaSeason (Entity, number)
 trigger setAreaTicket (Entity, number)
 trigger setAreaUseDefault (Entity, 1 | 2 | 3)
-trigger setDrawRun ("bowl" | "catTrack" | "skiWay" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", number)
+trigger setDrawRun ("bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
+trigger setLiftSummer (Entity, boolean)
 trigger setPassPrice (number)
 trigger setPisteMap (boolean)
 trigger setRunGroomed (Entity, boolean)
@@ -129,6 +131,7 @@ trigger setRunLightSpacing (Entity, number)
 trigger setSlopeOverlay (boolean)
 trigger setTicketPrice (number)
 trigger setTrailClosed (Entity, boolean)
+trigger setTrailGround (Entity, number)
 trigger setTrailGuns (Entity, boolean)
 trigger setTrailLights (Entity, boolean)
 trigger setTrailPark (Entity, boolean)
@@ -156,6 +159,7 @@ trigger trailMapView (number)
 trigger uiError (string)
 trigger uiHello (number, string)
 trigger uiLayout (string)
+trigger undoTrail (Entity)
 shape AvalancheLegendState.computing : boolean
 shape AvalancheLegendState.large : string
 shape AvalancheLegendState.shown : boolean
@@ -233,6 +237,7 @@ shape CityStats.seasonFirstMonth : number
 shape CityStats.snowGating : boolean
 shape CityStats.snowVisualsOff : boolean
 shape CityStats.snowmakingMarginC : number
+shape CityStats.ticketAuto : boolean
 shape CityStats.ticketPrice : number
 shape CityStats.tourismBonusCapPct : number
 shape CityStats.tourismBonusPct : number
@@ -269,6 +274,7 @@ shape ConvertState.undone : boolean
 shape DrawRun.active : boolean
 shape DrawRun.bowl : boolean
 shape DrawRun.catTrack : boolean
+shape DrawRun.direct : boolean
 shape DrawRun.drawn : number
 shape DrawRun.evenSlope : boolean
 shape DrawRun.feedC : number
@@ -279,13 +285,16 @@ shape DrawRun.gunTrails : number
 shape DrawRun.guns : boolean
 shape DrawRun.gunsHa : number
 shape DrawRun.lights : boolean
+shape DrawRun.op : number
 shape DrawRun.park : boolean
 shape DrawRun.parkPick : number
-shape DrawRun.parkPicking : boolean
 shape DrawRun.parkTrail : Entity
 shape DrawRun.parkTrailName : string
 shape DrawRun.pending : boolean
 shape DrawRun.pendingBlock : string
+shape DrawRun.picked : Entity
+shape DrawRun.pickedKind : number
+shape DrawRun.pickedName : string
 shape DrawRun.signs : boolean
 shape DrawRun.skiWay : boolean
 shape DrawRun.snap : boolean
@@ -323,6 +332,7 @@ shape HotelRow.rented : number
 shape HotelRow.rooms : number
 shape HotelRow.sign : Entity
 shape HotelRow.skiing : number
+shape JoinRefused.ground : boolean
 shape JoinRefused.partly : boolean
 shape JoinRefused.shortM : number
 shape JoinRefused.trail : Entity
@@ -363,6 +373,7 @@ shape LiftRidersState.sign : Entity
 shape LiftRow.alignKnown : boolean
 shape LiftRow.alignOffsetM : number
 shape LiftRow.alignYawDeg : number
+shape LiftRow.below : Entity
 shape LiftRow.billedClosed : boolean
 shape LiftRow.billedReduced : boolean
 shape LiftRow.capacityPerHour : number
@@ -387,10 +398,12 @@ shape LiftRow.riseM : number
 shape LiftRow.runsServed : number
 shape LiftRow.seats : number
 shape LiftRow.sections : number
+shape LiftRow.sights : boolean
 shape LiftRow.sign : Entity
 shape LiftRow.speedMps : number
 shape LiftRow.state : number
 shape LiftRow.status : number
+shape LiftRow.summer : number
 shape LiftRow.top : Entity
 shape LiftRow.towers : number
 shape LiftRow.towersRemoved : number
@@ -643,6 +656,7 @@ shape ResortLive.bonusLiftLines : number
 shape ResortLive.bonusOpenSharePct : number
 shape ResortLive.bonusPct : number
 shape ResortLive.bonusSizePct : number
+shape ResortLive.bonusStars : number
 shape ResortLive.bonusTierPoints : number
 shape ResortLive.budgets : number[]
 shape ResortLive.buildingsMonth : number
@@ -798,6 +812,7 @@ shape ResortLive.ticketIncomeEstimated : boolean
 shape ResortLive.ticketIncomeMonth : number
 shape ResortLive.ticketOwn : boolean
 shape ResortLive.ticketPaidMonth : number
+shape ResortLive.ticketWaits : boolean
 shape ResortLive.ticketsLastMonth : number
 shape ResortLive.ticketsThisMonth : number
 shape ResortLive.topTempC : number
@@ -839,6 +854,9 @@ shape ResortRow.runs : number
 shape ResortRow.sign : Entity
 shape ResortRow.verticalApprox : boolean
 shape ResortRow.verticalM : number
+shape ResortStarsArea.needs : StarNeed[]
+shape ResortStarsArea.sign : Entity
+shape ResortStarsArea.stars : number
 shape RiderRow.entity : Entity
 shape RiderRow.flags : number
 shape RiderRow.level : number
@@ -875,6 +893,7 @@ shape RunRow.bandValue : number
 shape RunRow.bound : boolean
 shape RunRow.closed : boolean
 shape RunRow.customName : boolean
+shape RunRow.digCost : number
 shape RunRow.dropM : number
 shape RunRow.entity : Entity
 shape RunRow.gradePct : number
@@ -897,6 +916,7 @@ shape RunRow.parkUpkeep : number
 shape RunRow.parkWait : number
 shape RunRow.parkWaitNeedCm : number
 shape RunRow.parkWaitNowCm : number
+shape RunRow.roadCost : number
 shape RunRow.served : boolean
 shape RunRow.servedBy : Entity
 shape RunRow.servedFactor : number
@@ -906,6 +926,7 @@ shape RunRow.sizeFactor : number
 shape RunRow.steepestPct : number
 shape RunRow.trailKind : number
 shape RunRow.typeFactor : number
+shape RunRow.undo : boolean
 shape RunRow.valueFull : number
 shape SeasonFinding.cost : number
 shape SeasonFinding.guests : number
@@ -914,6 +935,7 @@ shape SeasonFinding.lift : Entity
 shape SeasonFinding.month : number
 shape SeasonFinding.monthMask : number
 shape SeasonFinding.worth : number
+shape SeasonReportArea.card : number
 shape SeasonReportArea.findings : SeasonFinding[]
 shape SeasonReportArea.months : number
 shape SeasonReportArea.net : number
@@ -925,6 +947,7 @@ shape SeasonReportArea.watch : SeasonWatchMonth[]
 shape SeasonWatchMonth.dayMin : number
 shape SeasonWatchMonth.key : number
 shape SeasonWatchMonth.offMin : number
+shape SeasonWatchMonth.rides : number
 shape SeasonWatchMonth.snowMin : number
 shape SeasonWatchMonth.stormMin : number
 shape SignFactorRow.factor : string
@@ -1022,6 +1045,12 @@ shape SnowReport.summitSeasonCm : number
 shape SnowReport.summitSnowNow : number
 shape SnowReport.summitTempC : number
 shape SnowReport.tempKnown : boolean
+shape StarNeed.done : boolean
+shape StarNeed.goal : number
+shape StarNeed.kind : number
+shape StarNeed.months : number
+shape StarNeed.monthsNeeded : number
+shape StarNeed.now : number
 shape SyncArea.n : number
 shape SyncArea.sign : Entity
 shape SyncRow.entity : Entity

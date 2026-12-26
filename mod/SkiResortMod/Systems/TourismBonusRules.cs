@@ -1,9 +1,9 @@
 // Resort city tourism bonus: the pure rules. ResortTourismBonusSystem applies the result as ONE relative city
 // Attractiveness modifier (the vanilla airport pattern); the hub shows it.
-//
 //   size  = BasePct + PerLiftLinePct x lift lines + PerTierPointPct x lodge tier points     (an area needs >= 1 running lift and >= 1 lodge)
 //   bonus = size x open share                                                              (per ski area)
-//   city  = min(cap, sum of the areas' bonuses)                                            (cap = the "Resort tourism bonus" option, 0 = off)
+//   stars = PerStarPct x the stars that count now (ResortStarRules.Holding) x open share    (per ski area)
+//   city  = min(cap, sum of the bonuses) + min(StarsMaxPct, sum of the stars)               (cap = the "Resort tourism bonus" option, 0 = all off)
 //
 // Lift lines   = the area's complete, powered census rows (Result.LiftsCounted): one lift line, not its sections.
 // Tier points  = Hut 1, Mid 2, Summit 3, Grand 3, a merged lodge 2, the A-frame 1 (smallest tier beside the hut; the
@@ -14,8 +14,7 @@
 // Stacking     = vanilla Relative: y' = y (1 + d) + d (CityModifierUpdateSystem.cs:229, 1.6.0f1).
 //
 // TouristDayMean: the city's tourist count swings about 20 % over a day (tourism-lab 2.2), so the hub shows a rolling mean of the last
-// game day, sampled every SampleFrames simulation frames.
-// Pure file: System only (tests/ResortBatch links it).
+// game day, sampled every SampleFrames simulation frames. Pure file: System only (tests/ResortBatch links it).
 
 using System;
 
@@ -26,6 +25,8 @@ namespace SkiResortMod.Systems
         public const double BasePct = 2.0;
         public const double PerLiftLinePct = 0.25;
         public const double PerTierPointPct = 0.25;
+        /// <summary>What a star adds, and the most the stars of all areas add. They stand above the option's cap, so a star pays in every city.</summary>
+        public const double PerStarPct = 1.0, StarsMaxPct = 5.0;
 
         // The option "Resort tourism bonus" (the city-wide cap), percent: 0-20, step 1, default 10, 0 = off.
         public const int CapMinPct = 0;
@@ -90,14 +91,18 @@ namespace SkiResortMod.Systems
             return sizePct * Math.Min(1.0, openShare);
         }
 
-        /// <summary>The city's bonus in percent: min(cap, sum of the areas). 0 when the cap is 0 (off).</summary>
-        public static double CityBonusPct(double sumAreasPct, int capPct)
+        /// <summary>What the stars of one area add in percent.</summary>
+        public static double AreaStarsPct(int stars, double openShare) => AreaBonusPct(PerStarPct * ResortStarRules.Clamp(stars), openShare);
+
+        /// <summary>The city's bonus in percent: the sum of the areas up to the cap, and above it the sum of their stars up to StarsMaxPct. 0 when the
+        /// cap is 0 (off).</summary>
+        public static double CityBonusPct(double sumAreasPct, double sumStarsPct, int capPct)
         {
             int cap = ClampCapPct(capPct);
-            if (cap <= 0 || !(sumAreasPct > 0.0) || double.IsInfinity(sumAreasPct))
-                return 0.0;
-            return Math.Min(cap, sumAreasPct);
+            return cap <= 0 ? 0.0 : UpTo(cap, sumAreasPct) + UpTo(StarsMaxPct, sumStarsPct);
         }
+
+        private static double UpTo(double max, double sum) => sum > 0.0 && !double.IsInfinity(sum) ? Math.Min(max, sum) : 0.0;
 
         /// <summary>Vanilla's Relative stacking of one more modifier d (a fraction, 0.05 = 5 %) onto the y the buffer holds.</summary>
         public static float StackRelative(float vanillaY, float d) => vanillaY * (1f + d) + d;

@@ -9,11 +9,14 @@ import Icon from '../../../components/Icon.astro'
 
 ## Drawing
 
-Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail waits as a preview. **Enter** builds it, **Esc** drops it.
+Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail is built and paid. The tooltip shows the price while you draw. **Esc** or a right click during the stroke cancels it.
 
-- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back one stroke of the preview. It never deletes a finished trail: the trash button in the trail's hub rows does, and refunds everything it paid. **Ctrl+Z** undoes the last stroke, create, delete or edit.
-- **Snow stays:** a deleted trail comes back with its snow and grooming when you undo. Splitting, cutting and joining trails also keeps the snow where it lies.
-- **Several strokes:** a stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
+- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back the last thing you built or changed with the tool since you opened it. **Ctrl+Z** undoes the last create, delete or edit, also an older one or one made in the hub.
+- **Refused:** a trail that cannot be built is dropped, and the tooltip says why. Nothing is charged.
+- **Change a trail:** click it. Its points show, and the dock shows **Split**, **Cut**, **Add point**, **Trees** and **Delete**. Drag a point to move it, or a side to change the width. Click the ground to let go.
+- **Undo** gives back the money, the snow, the felled trees and the ground of a cat track.
+- **Snow stays:** a deleted trail comes back with its snow and grooming when you undo within 6 hours of game time. Later it starts with today's natural snow. Splitting, cutting and joining trails also keeps the snow where it lies.
+- **Several strokes:** turn off **Build on release** in the dock. The strokes then wait as a preview, **Enter** builds them and **Esc** drops them. A stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
 - **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target. The **Snapping** check in the dock turns this off.
 - **Linking:** the trail links to the nearest Welcome Sign within the ski area radius (**5 km** by default), measured from the middle of the trail. It stays linked if the radius changes later. With no sign in range, the tooltip warns that the trail will not count. It links once you place a sign in range.
@@ -36,7 +39,7 @@ Skiers change trails only where trails meet. Two trails meet when their edges co
 - the junction signs and the paths skiers take
 
 - **Loose end:** a trail end that nothing holds. It is not at a lift station of its role, and not within **1 m** of another trail. A trail top belongs at a top station, a bottom at a base station.
-- **When you build:** a new trail or cat track bends the loose ends of existing trails that lie within reach of it onto itself. The preview shows each join before you build, and **Ctrl+Z** takes the trail and its joins back in one step. A join is free. The trail keeps what it paid and its rating.
+- **When you build:** a new trail or cat track bends the loose ends of existing trails that lie within reach of it onto itself. **Ctrl+Z** takes the trail and its joins back in one step. A join is free. The trail keeps what it paid and its rating.
 - **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The tooltip of the triangle names the end and the trail it could join.
 - **Connect:** on the selected trail, joins every loose end that has a trail in reach. It is free and one undo step, and it works on trails from older saves and after later edits.
 - **Cat tracks:** a new trail does not bend an existing cat track. **Connect** does: it joins a loose end to the trail or cat track in reach and grades only the new stretch. It is refused where that stretch would be too steep, cross a highway or reach a building's lot, and the trail's row gives the reason. An end beside a lift station, a lodge or another building of the resort is not loose.
@@ -173,15 +176,16 @@ Temperature, season and depth: [Snow Conditions](#snow-conditions).
 
 ## Cat Track Tool
 
-Draw the track and press **Enter**. The tool cuts and fills the ground so the track never climbs steeper than **14°** (25 %). Then it builds the cat track on the graded strip.
+A cat track is a trail on a graded road. Draw it and let go. The tool cuts and fills the ground so the track never climbs steeper than **14°** (25 %). Then it builds the cat track on the graded strip.
 
-- **Open:** hub **Trails** family > **Cat track**, or **Mode** > **Cat track** in the trail tool. It draws in strokes like a trail, with one width for all of them. **Ctrl** + mouse wheel sets the width.
+- **Open:** the trail tool, then **Shape** > **Graded road** or **Dig only**.
+- **A trail you already built:** select it in the Trails list. Its **Ground** row makes it a graded road, for the price in the tooltip. A trail that is too steep is refused, with the missing length. **As it is** turns the road back into a trail. The ground stays graded, and snow guns and lights it never paid for go off. **Undo** in the same row takes back the last change with its money, ground, trees and snow.
 - **Branch:** a stroke that starts on an existing cat track starts a new track there.
 - **Stations:** either end of a track snaps to either station of a lift.
 - **Buildings:** a track can pass a building. The ground under the building stays, and the track blends in around it.
 - **Snow guns:** a new track gets snow guns. A check in the dock turns this off.
 - **Delete:** the trash button on its row in the Trails list, clicked twice. Everything it paid is refunded and the ground stays graded. A cat track from a 1.0 save that is not converted refunds nothing.
-- **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. The 14° limit still applies. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
+- **Dig only:** for steep slopes, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. The 14° limit still applies. The normal track and Dig only each keep their own width.
 - **Width:** **20 m** at the start of a new track. **Ctrl** + mouse wheel sets it from **8** to **32 m**.
 - **Banks:** a cut goes 1.5 m out for each meter down. A fill goes 2 m out for each meter up.
 
@@ -251,7 +255,7 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 - **Units:** the docs are metric. The hub shows snow depth and temperature in the units of option **Units: temperature and snow depth** (Auto follows the game's setting).
 - **Trail text:** *Open · 100 %*, *Patchy: 45 % of it has enough snow to ski*, or *Closed: 40 % of it has 50 cm of snow. It opens at 60%*. Once the depth is reached: *It opens in the morning*.
 - **Estimated snow:** after a save load, or for a new sign, snow is estimated from the day's temperature until the first measurement. Marked **≈**, and the trail line says *estimated from the day's temperature*.
-- **No open trail:** the ski area counts as summer sightseeing. Lodges and lifts count at a reduced share. After one game hour with no open trail, T-bars, chairlifts and gondolas stop. The aerial tram keeps running as sightseeing.
+- **No open trail:** the ski area counts as summer sightseeing. Lodges and lifts count at a reduced share. After one game hour with no open trail, T-bars, chairlifts and gondolas stop. The aerial tram keeps running as sightseeing. So do two gondolas with a [mid station](/guides/lifts/#mid-station) that you have open in summer.
 
 <Shot src="snow-guns.jpg" label="Early season: snow guns build a base on the lower trails while natural snow covers only the summit." />
 

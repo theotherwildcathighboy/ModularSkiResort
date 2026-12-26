@@ -125,7 +125,9 @@ UNDONE when there is no scan. The obstacles are again those of the scan before t
 plan cache usually gives that plan back. The scan replaces the lift sheet (`PublishSheet`), as a scan by hand does. While Undo is possible, the
 lift queue has not run, because the queue closes the tool, and the close ends the Undo. Thus no sheet row of this build is Built.
 The picked plan and the player's changes come back with the scan (ResortPlanner.md, Plans to pick from).
-The trees that the build felled do not stand up again.
+The trees that the build felled stand up again (`BatchRun.Felled`, `TrailSystem.RequestStandTrees`). The request is in the same queue after the
+deletes, thus the undone trails do not hold their ground. A tree stays away when a trail, a road, a building or another object took its place.
+The trees of a trail that the player deleted before the Undo stay felled.
 
 ## Tree filler
 - The filler uses the compose path of the glade tool with a fill mask. It calls `SkiGladeCompose.Compose` with

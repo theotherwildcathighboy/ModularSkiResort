@@ -66,7 +66,7 @@ namespace SkiResortMod.Systems
         {
             public EntityRef Sign;
             public int Type, Now, ClosedNow, Held, PlayerClosed, LowerFrames;   // Now, ClosedNow: this read; Held, PlayerClosed: with a lift under repair
-            public bool TramIntake;
+            public bool TramIntake, Sights;
         }
 
         private readonly List<SkiLiftChargeSystem.LiftStaffRow> m_LiftRows = new List<SkiLiftChargeSystem.LiftStaffRow>(16);
@@ -349,6 +349,7 @@ namespace SkiResortMod.Systems
                 s.Now += jobs;
                 s.ClosedNow += r.PlayerClosed ? jobs : 0;
                 s.TramIntake = r.TramIntake;
+                s.Sights = r.Sights;
                 m_Lifts[r.Base] = s;
             }
             for (int i = 0; i < m_LiftKeys.Count; i++)
@@ -371,7 +372,7 @@ namespace SkiResortMod.Systems
                 Entity sign = s.Sign.IsNull ? Entity.Null : LiftCensusSystem.Ent(s.Sign);
                 Entity carrier = sign == Entity.Null ? Entity.Null : m_Attractiveness.CarrierOf(sign);
                 bool onLodge = carrier != Entity.Null && carrier != sign;
-                bool staffed = MountainJobsRules.LiftStaffed(m_OffSeason.IsOffSeason(sign), SkiCatalog.Lifts[s.Type].Mover == MoverKind.Shuttle, s.TramIntake);
+                bool staffed = MountainJobsRules.LiftStaffed(m_OffSeason.IsOffSeason(sign), s.Sights || SkiCatalog.Lifts[s.Type].Mover == MoverKind.Shuttle, s.TramIntake);
                 int jobs = MountainJobsRules.LiftJobsFor(s.Held, s.PlayerClosed, staffed);
                 m_SignRefs.Add(s.Sign);
                 m_Jobs.Add(onLodge ? 0 : jobs);

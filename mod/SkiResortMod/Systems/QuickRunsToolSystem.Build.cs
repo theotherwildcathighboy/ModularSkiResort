@@ -24,6 +24,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Run;
             public int Id, Fee;
+            public List<TrailSystem.FelledTree> Felled;   // the trees this trail's build felled: Undo stands them up again
         }
 
         private readonly List<int> m_EmitIdx = new List<int>();            // result indices of this emission
@@ -186,17 +187,20 @@ namespace SkiResortMod.Systems
                 return;
             }
             long trailRefund = 0;
+            var felled = new List<TrailSystem.FelledTree>();
             int deleted = 0, skipped = 0;
             foreach (BatchRun b in m_Batch)
             {
                 if (UndoTrail(b, out int trailPaid))
                 {
                     trailRefund += trailPaid;
+                    felled.AddRange(b.Felled);
                     deleted++;
                 }
                 else
                     skipped++;   // deleted meanwhile: nothing comes back, as for a bulldozed trail
             }
+            TrailSys.RequestStandTrees(felled, "planner undo");   // after the deletes, in the same queue
             int count = m_Batch.Count;
             m_Batch.Clear();
             m_BindCheck.Clear();
@@ -209,7 +213,7 @@ namespace SkiResortMod.Systems
             if (rescan)
                 m_ScanAfterUndoFrame = m_Frame + ScanAfterUndoFrames;
             Say($"QuickRuns [undo]: UNDONE ({why}) — {deleted} of {count} trail(s) deleted, {skipped} already gone; refund {trailRefund} by " +
-                "TrailSystem with the trail deletes; " +
+                $"TrailSystem with the trail deletes, {felled.Count} felled tree(s) to stand again; " +
                 (rescan ? $"the region is scanned again in {ScanAfterUndoFrames} frame(s)" : "no scan: " + noScan),
                 NoticeKey(rescan ? "UNDONE_RESCAN" : "UNDONE"));
             Bump();

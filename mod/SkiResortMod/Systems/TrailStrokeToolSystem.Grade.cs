@@ -63,9 +63,9 @@ namespace SkiResortMod.Systems
         internal float CatWidthM => WheelNow.Shown;
         /// <summary>The one width of every piece: the profile's in use, once its wheel has rested.</summary>
         private float CatPieceWidthM => WheelNow.Applied;
-        /// <summary>The kind and flags Create builds: the dock's, or a two-way cat track.</summary>
+        /// <summary>The kind and flags Create builds: the dock's, or a two-way cat track with the dock's lights and signs.</summary>
         internal byte BuildKind => CatTrackMode ? TrailRules.TrailCatTrack : Kind;
-        internal int BuildFlags => CatTrackMode ? TrailRules.FlagTwoWay : Flags;
+        internal int BuildFlags => CatTrackMode ? TrailRules.FlagTwoWay | (Flags & (TrailRules.FlagLights | TrailRules.FlagSignsOff)) : Flags;
 
         private readonly TrackSolveBook m_Book = new TrackSolveBook();
         private GradeParams m_BookParams;
@@ -75,6 +75,8 @@ namespace SkiResortMod.Systems
         private List<TrailShape> m_CatSent;             // its pending pieces, in join order
         /// <summary>A graded create waits for its report: the pending pieces take no edit (input, width, Dig only) until then.</summary>
         internal bool CatCreateInFlight => m_CatSeq >= 0;
+        /// <summary>Its report stands: TrailSystem applied the request at the PostTool of the last frame.</summary>
+        private bool CatReportIsIn => CatCreateInFlight && m_Trails.LastCatTracks.Seq == m_CatSeq;
         private Task<GradeSolveResult> m_GradeTask;
         private TrackPieceGrade m_GradeTaskOf;
         private GradeSnapshotProbe m_GradeProbe;
@@ -105,6 +107,7 @@ namespace SkiResortMod.Systems
         {
             if (CatTrackMode == on)
                 return;
+            BuildReleasedNow("mode switch");
             Closed(true);
             GradeBookClear();   // every solve canceled; a create in flight still gets its report (CatCreateReported)
             CatTrackMode = on;
@@ -254,7 +257,7 @@ namespace SkiResortMod.Systems
                 EditTicks = System.Diagnostics.Stopwatch.GetTimestamp(),
             };
             e.Checking = true;
-            e.DueTicks = ((SolveCtx)e.Ctx).EditTicks + (long)(GradeDebounceMs * System.Diagnostics.Stopwatch.Frequency / 1000.0);
+            e.DueTicks = ((SolveCtx)e.Ctx).EditTicks + (BuildOnRelease ? 0L : (long)(GradeDebounceMs * System.Diagnostics.Stopwatch.Frequency / 1000.0));
         }
 
         private bool SolveInput(TrackPieceGrade e, SolveCtx c, bool snapshot, out GradeSolveInput input, out GradeSnapshotProbe probe) =>
@@ -460,6 +463,8 @@ namespace SkiResortMod.Systems
                     Mod.Log.Warn($"{Tag} [pending] create {m_CatSeq} got no report in 120 updates: the pieces stay pending");
                     m_CatSeq = -1;
                     m_CatSent = null;
+                    if (BuildOnRelease)
+                        DropPending();   // no second try on its own
                 }
                 return;
             }
@@ -471,6 +476,12 @@ namespace SkiResortMod.Systems
             {
                 Mod.Log.Info($"{Tag} [pending] create reported: {r.Built}/{n} piece(s) built");
                 DropPending();
+                return;
+            }
+            if (BuildOnRelease)
+            {
+                Mod.Log.Info($"{Tag} [pending] create reported: {r.Built}/{n} piece(s) built, the rest is dropped");
+                DropPending();   // the stroke that failed goes, its reason stands at the cursor
                 return;
             }
             m_FocusPiece = focus;

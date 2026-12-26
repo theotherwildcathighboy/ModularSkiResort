@@ -6,6 +6,9 @@ The rows are the census rows whose `sign` is the shown area (Entity.Null is Not 
 (LiftTable.tsx). One total follows. "Capacity, running lifts" is the sum of the lifts that take riders now
 (C# `HubRules.RunningCapacity`). It reads "–" while no lift runs. The rated sum of every complete lift is in its tooltip. Each lift's geometry facts (`hubRules.liftFactsOf` over problems$) go into its tooltip.
 
+The lifts of a gondola with a mid station stand together (`hubRules.liftGroups` over `LiftRow.below`). The lower one comes first, then a line that
+says "Mid station", then the upper one. Each keeps its own row, status, name and block. The totals count both, as before.
+
 A row click sets focused$ and sends `focusLift`. While a section is missing, C# flies the camera to the gap. The pen sends
 `rename(row.entity, text)`, and C# renames the base station, else the top station.
 

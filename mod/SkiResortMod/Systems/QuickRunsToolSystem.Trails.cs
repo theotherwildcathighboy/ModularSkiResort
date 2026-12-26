@@ -11,11 +11,11 @@
 //     planner's own checks (obstacles, region, crossings) stand, as with the game checks off for areas.
 //   * Trees: the wild trees inside each built trail's ring are felled (plain Deleted, the bulldozer's end state, the cat track tool's
 //     ClearTrees idiom), and Quick runs filler trees with them. Glade and belt members of a run (SkiRunTreeMember) stay: they belong to a
-//     glade. Owned trees (sub-objects) stay. The felled trees do not come back with the hub's Undo (the bulldozer's rule).
+//     glade. Owned trees (sub-objects) stay.
 //     The felling is TrailSystem.FellTreesIn (TrailSystem.Trees.cs, rule TrailTreeRules), the one the trail tool and the dev command
 //     use too; inside another live glade trail's ring nothing falls.
-//   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then the
-//     scan again as before. The batch ends with the tool session.
+//   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then
+//     RequestStandTrees for the trees those trails felled, then the scan again as before. The batch ends with the tool session.
 
 using System.Collections.Generic;
 using System.Globalization;
@@ -219,8 +219,9 @@ namespace SkiResortMod.Systems
                     m_Refused.Add(run.Id);
                     continue;
                 }
-                m_Batch.Add(new BatchRun { Run = o.Trail, Id = run.Id, Fee = o.Fee });
-                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build");   // the shared rule (TrailTreeRules)
+                var fell = new List<TrailSystem.FelledTree>();
+                m_Batch.Add(new BatchRun { Run = o.Trail, Id = run.Id, Fee = o.Fee, Felled = fell });
+                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build", fell);   // the shared rule (TrailTreeRules)
             }
             m_TrailRefused += refused;
             m_TrailMissing += missing;

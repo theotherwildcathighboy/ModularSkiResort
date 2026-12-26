@@ -236,6 +236,25 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
+        /// <summary><paramref name="name"/> is a default name (format(n) for an n up to maxN), not the player's own.</summary>
+        public static bool IsDefaultName(string name, Func<int, string> format, int maxN)
+        {
+            for (int n = 1; n <= maxN && !string.IsNullOrEmpty(name) && format != null; n++)
+                if (format(n) == name)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The entries of <paramref name="names"/> that repeat the default name of an earlier one. An own name given twice stays: the
+        /// player wrote it.</summary>
+        public static void RepeatedDefaults(List<string> names, Func<int, string> format, int maxN, List<int> into)
+        {
+            into.Clear();
+            for (int i = 1; i < names.Count; i++)
+                if (!string.IsNullOrEmpty(names[i]) && names.IndexOf(names[i]) < i && IsDefaultName(names[i], format, maxN))
+                    into.Add(i);
+        }
+
         /// <summary><paramref name="customNames"/>[i] is sign i's custom name (null or empty = unnamed), <paramref name="xz"/>[i] where it
         /// stands: the unnamed ones are numbered from west to east (null = in list order), because a load can change the order of the
         /// entities, not their places. ordinals[i] = the N of its display-only

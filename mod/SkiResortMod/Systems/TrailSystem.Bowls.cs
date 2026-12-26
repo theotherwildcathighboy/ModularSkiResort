@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
             EntityManager.AddComponentData(e, new SkiRulesStamp(SkiRulesLevel.Current));
             int nameIndex = PickName(spine, band, TrailRules.TrailBowl, out byte form);
             EntityManager.AddComponentData(e, new SkiRunName(nameIndex, form));
-            var step = new UndoStep { What = "bowl", Charged = TrailRules.ChargedForCost(fee) };   // undo gives the fee back (TrailRules.UndoMoney)
+            var step = new UndoStep { What = "bowl", Charged = TrailRules.ChargedForCost(fee), CreatedFee = TrailRules.ChargedForCost(fee) };   // undo gives the fee back (TrailRules.UndoMoney)
             step.Created.Add(e);
             PushUndo(step);
             LastCreated = e;

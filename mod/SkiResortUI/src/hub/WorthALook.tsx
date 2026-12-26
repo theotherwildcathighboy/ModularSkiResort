@@ -15,12 +15,13 @@ import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
-import { folds$, historyBack$, isFoldOpen, seasonPick$, toggleFold, view$ } from "./hubState";
+import { folds$, historyBack$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { MorningAway, MorningRow } from "./MorningRow";
 import { lookLayout } from "./overviewRules";
 import type { LookRow, LookWorth } from "./overviewRules";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg } from "./parts";
+import { STAR_GLYPH } from "./ResortStars";
 import { FINDING_ICON, findingFact, findingLever } from "./SeasonView";
 import { BandText, ProblemIconEl, ProblemText, bandClick, bandTip, runClick } from "./StatusBlock";
 import styles from "./hub.module.scss";
@@ -110,6 +111,12 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
         title: findingFact(r.finding, c.lifts, t), detail: findingLever(r.finding, t), tip: null,
         open: () => { seasonPick$.update(-1); view$.update("season"); },
       };
+    case "card":
+      return {
+        icon: <Glyph src={STAR_GLYPH} className={cx(styles.lookIcon, styles.starMarkOn)} />,
+        title: t(r.running ? HUB_LOC.cardLast : HUB_LOC.cardOver), detail: <LocText entry={HUB_FMT.cardHint} args={{ N: numArg(r.guests, Unit.Integer) }} />, tip: null,
+        open: () => { seasonPick$.update(r.season); seasonCard$.update(r.season); view$.update("season"); },
+      };
     case "grooming":
       return {
         icon: <AssetIcon src={BUILD_ITEM_ICON.groomingShed} className={styles.lookIcon} />,
@@ -147,7 +154,7 @@ function Row({ r, c, hidden }: { r: LookRow; c: LookContext; hidden?: boolean })
     </>
   );
   return (
-    <div className={cx(styles.lookRow, r.fault && styles.lookFault, hidden && styles.lookHidden)}>
+    <div className={cx(styles.lookRow, r.fault && styles.lookFault, r.kind === "card" && styles.lookGold, hidden && styles.lookHidden)}>
       <Tip tip={tip}>
         {open && !hidden
           ? <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookMain }} onSelect={open}>{inner}</Button>

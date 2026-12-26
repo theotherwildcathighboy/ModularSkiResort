@@ -1,7 +1,8 @@
 # TrailStrokeToolSystem.Pending: the trail tool's pending trail
 
-A stroke of the trail tool is never built on release. `TrailStrokeToolSystem.Pending.cs` is the partial of `TrailStrokeToolSystem` that
-holds the stroke as a pending trail until the player presses Create.
+`TrailStrokeToolSystem.Pending.cs` is the partial of `TrailStrokeToolSystem` that holds a released stroke as a pending trail. With "Build on
+release" on, that lasts until the same update builds it (EngineNotes/TrailStrokeToolSystem.Direct.md). With it off, this file applies in
+full: the trail waits until the player presses Create.
 
 ## The pending trail
 

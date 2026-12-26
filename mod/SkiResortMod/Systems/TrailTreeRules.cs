@@ -98,6 +98,24 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The plan boxes of <paramref name="rings"/> (min in xy, max in zw); a null ring gets an empty box.</summary>
+        public static float4[] Boxes(IReadOnlyList<float2[]> rings)
+        {
+            var r = new float4[rings.Count];
+            for (int i = 0; i < r.Length; i++)
+                r[i] = Bounds(rings[i], out float2 min, out float2 max) ? new float4(min, max) : new float4(1f, 1f, 0f, 0f);
+            return r;
+        }
+
+        /// <summary>A trail lies on the ground of a felled tree: an undone step does not stand it up there.</summary>
+        public static bool Taken(float2 trunk, IReadOnlyList<float2[]> rings, float4[] boxes)
+        {
+            for (int i = 0; i < rings.Count; i++)
+                if (math.all(trunk >= boxes[i].xy) && math.all(trunk <= boxes[i].zw) && Inside(rings[i], trunk))
+                    return true;
+            return false;
+        }
+
         /// <summary>True when rings <paramref name="a"/> and <paramref name="b"/> share ground (the glade log counts the glades a trail
         /// crosses): their bounds meet and a corner of one lies inside the other or two edges cross. False for a ring under 3 points.</summary>
         public static bool Overlaps(float2[] a, float2[] b)

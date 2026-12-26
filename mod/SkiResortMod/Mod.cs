@@ -59,7 +59,8 @@ namespace SkiResortMod
         /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier; automatic when he never changed it), once
         /// (SeasonPassPriceMigrated).
         /// the cold tourism on / off option becomes the threshold slider (on = -30, off = -10), once (ColdThresholdMigrated).
-        /// A lodge spend the player had set gets the default's raise, once (SkiMoneyRules.LodgeSpendFromOldScale, LodgeSpendMigrated).</summary>
+        /// A lodge spend the player had set gets the default's raise, once (SkiMoneyRules.LodgeSpendFromOldScale, LodgeSpendMigrated).
+        /// A default ticket the player had set stays: the automatic ticket starts only at the untouched default, once (LiftTicketMigrated).</summary>
         private static void MigrateSettings()
         {
             try
@@ -95,6 +96,13 @@ namespace SkiResortMod
                     Settings.LodgeSpendMigrated = true;
                     Settings.ApplyAndSave();
                     Log.Info($"Options: lodge spend per guest {was} moved to {Settings.LodgeSpendPerGuest} (default {SkiMoneyRules.LodgeSpendDefault}, 0 = off)");
+                }
+                if (!Settings.LiftTicketMigrated)
+                {
+                    Settings.LiftTicketAutomatic = SkiMoneyRules.AutoTicketFromOld(Settings.LiftTicketPrice);
+                    Settings.LiftTicketMigrated = true;
+                    Settings.ApplyAndSave();
+                    Log.Info($"Options: default lift ticket {(Settings.LiftTicketAutomatic ? "is automatic now" : $"stays at {Settings.LiftTicketPrice}, set by the player")}");
                 }
             }
             catch (Exception e)
@@ -250,6 +258,9 @@ namespace SkiResortMod
             // adds to a wired station stub or takes from one without a wire then count on the same frame.
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(
                 SystemUpdatePhase.Modification4B);
+            // Mid stations: which gondola stations stand front to front, and the power of an upper base from the lower lift. BEFORE
+            // PowerBridgeSystem, which reads the supply of a station that gained or lost that power this frame.
+            updateSystem.UpdateBefore<MidStationSystem, PowerBridgeSystem>(SystemUpdatePhase.Modification4B);
 
             // Line-first reconnection: marks the stub's net entities Updated on station events. It runs directly before LaneSystem inside
             // Modification4 (the SubNet buffer is filled there). LaneSystem consumes the tags later in that phase.
@@ -377,6 +388,8 @@ namespace SkiResortMod
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
             // The season report's own counters (SkiSeasonMonth, saved). Not anchored: it counts the frames since its last pass.
             updateSystem.UpdateAt<SkiSeasonReportSystem>(SystemUpdatePhase.GameSimulation);
+            // The resort stars (SkiSetting.Stars, saved). Not anchored: it reads closed months, the ledger's month and the last score.
+            updateSystem.UpdateAt<ResortStarSystem>(SystemUpdatePhase.GameSimulation);
             // The opening guide of a city without a skier so far. Its pass only saves the end of the guide; the first ride comes from the rider system.
             updateSystem.UpdateAt<OpeningGuideSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
@@ -558,6 +571,9 @@ namespace SkiResortMod
             // reason as PowerJoinRefusalSystem's. The error map must be written after ValidationSystem fills it and before Components reads
             // it.
             updateSystem.UpdateBefore<StationFacingRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
+            // A gondola station snaps front to front with another one. Anchor is load-bearing: it moves the tool's definitions of this frame, and
+            // StationJoinSystem and CourseSplitSystem must read the new place.
+            updateSystem.UpdateBefore<MidStationSnapSystem, StationJoinSystem>(SystemUpdatePhase.PostTool);
             // A station joins the end of a lift line in its reach, and nothing else. Anchor is load-bearing: the tool's definitions exist since
             // ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides the game's own joins.
             updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);

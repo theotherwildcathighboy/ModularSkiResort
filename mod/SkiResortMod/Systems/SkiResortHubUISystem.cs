@@ -205,12 +205,12 @@ namespace SkiResortMod.Systems
             public override int GetHashCode() => Seq;
         }
 
-        /// <summary>Why Connect left a trail's or cat track's end as it was (TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
+        /// <summary>Why Connect left a trail's or cat track's end as it was, or why a trail was not graded (Ground; TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
         /// its {SHORT} in meters.</summary>
         public struct HubJoinRefused : IJsonWritable, IEquatable<HubJoinRefused>
         {
             public Entity Trail;
-            public bool Partly;
+            public bool Partly, Ground;
             public string Why;
             public float ShortM;
 
@@ -221,6 +221,8 @@ namespace SkiResortMod.Systems
                 UnityWriters.Write(writer, Trail);
                 writer.PropertyName("partly");
                 writer.Write(Partly);
+                writer.PropertyName("ground");
+                writer.Write(Ground);
                 writer.PropertyName("why");
                 writer.Write(Why ?? "");
                 writer.PropertyName("shortM");
@@ -228,7 +230,7 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
 
-            public bool Equals(HubJoinRefused other) => Trail == other.Trail && Partly == other.Partly && (Why ?? "") == (other.Why ?? "") && ShortM == other.ShortM;
+            public bool Equals(HubJoinRefused other) => Trail == other.Trail && Partly == other.Partly && Ground == other.Ground && (Why ?? "") == (other.Why ?? "") && ShortM == other.ShortM;
             public override bool Equals(object obj) => obj is HubJoinRefused o && Equals(o);
             public override int GetHashCode() => Trail.GetHashCode();
         }
@@ -356,6 +358,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(value.BackcountryPct));
                 writer.PropertyName("ticketPrice");
                 writer.Write(Fin(value.TicketPrice));
+                writer.PropertyName("ticketAuto");
+                writer.Write(value.TicketAuto);
                 writer.PropertyName("snowGating");
                 writer.Write(value.SnowGating);
                 writer.PropertyName("snowmakingMarginC");
@@ -406,7 +410,7 @@ namespace SkiResortMod.Systems
             public override bool Equals(CityStats a, CityStats b)
             {
                 return a.Known == b.Known && a.DaysPerYear == b.DaysPerYear && a.ScaleK == b.ScaleK &&
-                       a.BackcountryPct == b.BackcountryPct && a.TicketPrice == b.TicketPrice && a.SnowGating == b.SnowGating &&
+                       a.BackcountryPct == b.BackcountryPct && a.TicketPrice == b.TicketPrice && a.TicketAuto == b.TicketAuto && a.SnowGating == b.SnowGating &&
                        a.SnowmakingMarginC.Equals(b.SnowmakingMarginC) && a.SnowVisualsOff == b.SnowVisualsOff &&
                        a.TourismOverhaul == b.TourismOverhaul && a.RealisticWorkplaces == b.RealisticWorkplaces &&
                        a.TripPlanner == b.TripPlanner && a.TripPlannerBlocksSkiDays == b.TripPlannerBlocksSkiDays &&
@@ -426,6 +430,7 @@ namespace SkiResortMod.Systems
                     h = h * 31 + c.ScaleK;
                     h = h * 31 + c.BackcountryPct;
                     h = h * 31 + c.TicketPrice;
+                    h = h * 31 + (c.TicketAuto ? 1 : 0);
                     h = h * 31 + (c.SnowGating ? 1 : 0);
                     h = h * 31 + c.SnowmakingMarginC.GetHashCode();
                     h = h * 31 + (c.SnowVisualsOff ? 1 : 0);
@@ -524,7 +529,7 @@ namespace SkiResortMod.Systems
             SetPassPrice,                    // the Money view's season pass slider (Int = the price in money)
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4)
-            RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
+            RidersOpen, SelectRider, FollowSkier, SetLiftClosed, SetLiftSummer,   // the lift riders (SkiResortHubUISystem.Riders.cs)
             OpenTrail, OpenLift,             // the skier card's name buttons (SkiResortHubUISystem.SkierCard.cs; Entity2 = the lift's top)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
@@ -537,6 +542,7 @@ namespace SkiResortMod.Systems
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
+            SetTrailGround, UndoTrail,       // the trail row's Ground (Int = TrailGround) and Undo
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
@@ -919,6 +925,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
             AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
+            AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
@@ -963,6 +970,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "openTrail", OnOpenTrail));
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "openLift", OnOpenLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftSummer", OnSetLiftSummer));
             // The trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailGuns", OnSetTrailGuns));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailLights", OnSetTrailLights));
@@ -996,6 +1004,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
             // The trail row's Connect button: its loose ends bend onto the trails they stop short of, one undo step.
             AddBinding(new TriggerBinding<Entity>(Group, "joinLooseEnd", OnJoinLooseEnd));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "setTrailGround", OnSetTrailGround));
+            AddBinding(new TriggerBinding<Entity>(Group, "undoTrail", OnUndoTrail));
             // The Signs dock arms the vanilla object tool with a sign prefab (SkiResortHubUISystem.Signs.cs).
             AddBinding(new TriggerBinding<string>(Group, "placeSign", OnPlaceSign));
 
@@ -1212,7 +1222,7 @@ namespace SkiResortMod.Systems
                 TrailSystem.EndJoinRefusal refused = Trails?.JoinRefusal ?? default;
                 m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
                 {
-                    Trail = refused.Trail, Partly = refused.Partly, Why = refused.Why.Key,
+                    Trail = refused.Trail, Partly = refused.Partly, Ground = refused.Ground, Why = refused.Why.Key,
                     ShortM = refused.Why.Args != null && refused.Why.Args.Length > 0 ? refused.Why.Args[0].Value : 0f,   // TOO_STEEP's {SHORT}, the only one
                 });
                 m_SlopeOverlayBinding.Update(SkiSlopeOverlaySystem.IsOn);   // the key and the Options page change it too
@@ -1436,6 +1446,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.OpenLift:        // its second argument may be Null
                 case RequestKind.SelectRider:     // a rider gone since the push is refused here
                 case RequestKind.SetLiftClosed:
+                case RequestKind.SetLiftSummer:
                 case RequestKind.FollowSkier:     // the picked lift's base station
                 case RequestKind.SetTrailFeature: // a trail gone since the push is refused here
                 case RequestKind.SetTrailSigns:
@@ -1447,6 +1458,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.EditTrail:
                 case RequestKind.EditLift:        // the row id (its second argument may be Null, checked in Apply)
                 case RequestKind.SetTrailClosed:
+                case RequestKind.SetTrailGround:
+                case RequestKind.UndoTrail:
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.OperationsUnits:
                 case RequestKind.SnowOrderMove:
@@ -1654,6 +1667,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.SelectRider:
                 case RequestKind.FollowSkier:
                 case RequestKind.SetLiftClosed:
+                case RequestKind.SetLiftSummer:
                     ApplyRiders(r);
                     break;
                 case RequestKind.OpenTrail:
@@ -1667,6 +1681,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.ParkAutoLine:
                 case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
+                case RequestKind.SetTrailGround:
+                case RequestKind.UndoTrail:
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.EditTrail:
                 case RequestKind.SetTrailClosed:
@@ -1748,7 +1764,8 @@ namespace SkiResortMod.Systems
         private SkiLiftTicketSystem m_LiftTicket;
 
         /// <summary>Trigger setTicketPrice writes the Options setting LiftTicketPrice (one price for every ski
-        /// area) and saves the options file, as the Options page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
+        /// area without its own) and turns LiftTicketAutomatic off, or on with a price below 0. It saves the options file, as the Options
+        /// page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
         /// SkiLiftTicketSystem and the stats read the setting live, so the city binding shows the new price at the next stats pass.</summary>
         private void ApplyTicketPrice(int price, string source)
         {
@@ -1760,13 +1777,15 @@ namespace SkiResortMod.Systems
                 return;
             }
             int was = settings.LiftTicketPrice;
-            int now = SkiMoneyRules.SnapTicketPrice(price);
-            LastTriggerText = $"setTicketPrice({price}) -> {now}";
-            if (now == was)
+            bool wasAuto = settings.LiftTicketAutomatic, auto = price < 0;
+            int now = auto ? was : SkiMoneyRules.SnapTicketPrice(price);
+            LastTriggerText = $"setTicketPrice({price}) -> {(auto ? "automatic" : now.ToString())}";
+            if (now == was && auto == wasAuto)
                 return;
+            settings.LiftTicketAutomatic = auto;
             settings.LiftTicketPrice = now;
             settings.ApplyAndSave();
-            Mod.Log.Info($"Hub: lift ticket price {was} -> {now} (Options LiftTicketPrice saved, every ski area){SourceSuffix(source)}");
+            Mod.Log.Info($"Hub: default lift ticket {(wasAuto ? "automatic" : was.ToString())} -> {(auto ? "automatic" : now.ToString())} (Options saved, every ski area without its own){SourceSuffix(source)}");
         }
 
         /// <summary>The Money view's season pass slider writes the Options setting SeasonPassPrice (money,
@@ -2470,6 +2489,15 @@ namespace SkiResortMod.Systems
                     note = " (empty name: a fresh default name, written so the sign's panel shows it too)";
                 }
             }
+            else if (what == "sign")
+            {
+                string free = m_BindTrigger.FreeForTyped(entity, name);
+                if (free != null)
+                {
+                    note = $" (another ski area shows the default name '{name}')";
+                    name = free;
+                }
+            }
             else if (what == "station" && name.Length > 0)
             {
                 string stripped = StripSharedBaseSuffix(entity, name);
@@ -2703,6 +2731,7 @@ namespace SkiResortMod.Systems
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
                 case "avalancheMornings": return m_MorningsBinding;
+                case "resortStars": return m_StarsBinding;
                 case "mountain": return m_MountainBinding;
                 case "mountainMoves": return m_MountainMovesBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
@@ -3396,6 +3425,7 @@ namespace SkiResortMod.Systems
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
             PushMornings();     // the avalanche mornings
+            PushStars();        // the resort stars, while observed
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
@@ -4177,6 +4207,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.BonusLiftLines));
                 writer.PropertyName("bonusTierPoints");
                 writer.Write(Fin(r.BonusTierPoints));
+                writer.PropertyName("bonusStars");
+                writer.Write(Fin(r.BonusStars));
                 writer.PropertyName("bonusOpenSharePct");
                 writer.Write(Fin(r.BonusOpenSharePct));
                 writer.PropertyName("hotelGuests");
@@ -4197,6 +4229,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.AreaTicket));
                 writer.PropertyName("ticketOwn");
                 writer.Write(r.TicketOwn);
+                writer.PropertyName("ticketWaits");
+                writer.Write(r.TicketWaits);
                 writer.PropertyName("areaLesson");
                 writer.Write(Fin(r.AreaLesson));
                 writer.PropertyName("lessonDefault");
@@ -4463,6 +4497,13 @@ namespace SkiResortMod.Systems
                 UnityWriters.Write(writer, r.JoinTop);
                 writer.PropertyName("joinBottom");
                 UnityWriters.Write(writer, r.JoinBottom);
+                // what a graded road would cost now, plain and dig only (-1: it is one, or it cannot be); the last undo step is this trail's
+                writer.PropertyName("roadCost");
+                writer.Write(r.RoadCost);
+                writer.PropertyName("digCost");
+                writer.Write(r.DigCost);
+                writer.PropertyName("undo");
+                writer.Write(r.Undo);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4605,6 +4646,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.CostClosed);
                 writer.PropertyName("billedClosed");
                 writer.Write(r.BilledClosed);
+                writer.PropertyName("below");   // the lower lift of a mid station (its row's entity), Null = none
+                writer.Write(r.Below);
+                writer.PropertyName("sights");   // a gondola that runs for sightseers off-season
+                writer.Write(r.Sights);
+                writer.PropertyName("summer");   // the lower lift of a mid station: 1 = open in summer, 0 = closed, -1 = any other lift
+                writer.Write(r.Summer);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

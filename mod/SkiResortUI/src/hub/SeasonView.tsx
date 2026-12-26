@@ -2,16 +2,17 @@
  * src/hub/SeasonView.tsx - one ski season of a ski area: its result, its year as a chart, what to improve (C# SeasonReportRules), its totals
  * against the season before, the skiing, and the money. The arrows in the head step through the seasons on record.
  * The totals come from the history rows, the findings and the lift hours from seasonReport. The rows are flat, so the pager may split them.
- * Panel file (gate R11): subscribes history$, seasonReport$, resorts$, selectedResort$, lifts$.
+ * After its end the season's card stands in place of all that until the player closes it (SeasonCard.tsx).
+ * Panel file (gate R11): subscribes history$, seasonReport$, resorts$, selectedResort$, lifts$, hiddenHints$.
  * Engine notes: EngineNotes/SeasonView.tsx.md
  */
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { SEASON_FINDING, history$, lifts$, resorts$, sameEntity, seasonReport$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, SEASON_FINDING, hiddenHints$, history$, hubTriggers, lifts$, resorts$, sameEntity, seasonReport$, selectedResort$ } from "../bindings";
 import type { LiftRow, SeasonFinding } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -26,13 +27,15 @@ import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
 import { ICON_NO_POWER } from "./hubRules";
 import { textScale } from "./iconKey";
-import { historyBack$, seasonPick$, view$, viewRoom$ } from "./hubState";
+import { historyBack$, seasonCard$, seasonPick$, view$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { RevenueChart } from "./RevenueChart";
+import { SeasonCard } from "./SeasonCard";
 import { SeasonName, seasonReportOf } from "./SeasonLink";
+import { CARD_HINT, cardSeason, seasonCardOf } from "./starRules";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
@@ -266,6 +269,16 @@ function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow
   );
 }
 
+/** The season on one card (SeasonCard.tsx). */
+function CardLink({ season, t }: { season: number; t: Translate }): JSX.Element {
+  return (
+    <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink) }} onSelect={() => seasonCard$.update(season)}>
+      <div className={styles.infoLabel}>{t(HUB_LOC.cardTitle)}</div>
+      <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.seasonLinkMark} />
+    </Button>
+  );
+}
+
 /** The months of all seasons are one page further. */
 function HistoryLink({ t }: { t: Translate }): JSX.Element {
   return (
@@ -291,6 +304,9 @@ export function SeasonView(): JSX.Element {
   const pick = useValue(seasonPick$);
   const room = useValue(viewRoom$);
   const [city, setCity] = useState(false);
+  const [closed, setClosed] = useState(-1);
+  const asked = useValue(seasonCard$);
+  useEffect(() => () => seasonCard$.update(-1), []);   // a view switch closes the card
   const cur = currentResort(resortEntries(resorts), selected);
   const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
   const report = seasonReportOf(reports, sign);
@@ -301,6 +317,10 @@ export function SeasonView(): JSX.Element {
   const year = useMemo(() => (area ? monthBuckets(area, seasonFirstKey(season), seasonFirstKey(season) + 11) : []), [area, season]);
   const before = useMemo(() => compareSeason(area, season), [area, season]);
   const hours = !city && report ? liftHours(report.watch, season) : null;
+  const card = useMemo(() => (!city && report && season >= 0 && season <= report.over ? seasonCardOf(area, season, report.watch) : null), [area, city, report, season]);
+  const hidden = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, sign ?? NULL_ENTITY));
+  const news = city ? null : cardSeason(area, report), isNews = !!news && news.season === season;
+  const waits = isNews && pick < 0 && !(hidden && hidden.ids.indexOf(CARD_HINT) >= 0) && closed !== season;
   const findings = !city && report && report.over === season ? [...report.noPower, ...report.findings] : [];
 
   const scope = history.length > 1 && (
@@ -314,6 +334,13 @@ export function SeasonView(): JSX.Element {
       />
     </div>
   );
+  if (card && sign && cur.row && (asked === season || waits)) {
+    return <SeasonCard sign={sign} name={cur.row.name} card={card} t={t} onClose={() => {
+      seasonCard$.update(-1);
+      setClosed(season);
+      if (isNews) hubTriggers.hideHint(sign, CARD_HINT);
+    }} />;
+  }
   return (
     <>
       <PagePart name={t(HUB_LOC.pageSeasonYear)} />
@@ -322,8 +349,9 @@ export function SeasonView(): JSX.Element {
       {scope}
       {!totals ? <div className={styles.histNote}>{t(!sign && !city ? HUB_LOC.historyUnlinked : HUB_LOC.historyEmpty)}</div> : (
         <>
-          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2, 1)}
+          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2, card ? 2 : 1)}
             samples={samples} t={t} />
+          {card && <CardLink season={season} t={t} />}
           <HistoryLink t={t} />
           {/* No keep block: at a large text scale the first lines stay under the chart, on the first page */}
           {findings.length > 0 && (

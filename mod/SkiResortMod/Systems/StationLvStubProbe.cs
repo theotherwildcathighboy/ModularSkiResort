@@ -110,6 +110,7 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            mid += MidStationSystem.IsFed(em, station) ? 1 : 0;   // the lower lift of a mid station feeds the stub as a wire does
             wire = StationLvRule.Classify(atNode, mid);
             return found;
         }

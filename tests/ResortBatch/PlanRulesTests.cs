@@ -24,6 +24,7 @@ namespace ResortBatch
             DemandTable(check);
             Resolution(check);
             Validity(check);
+            AutomaticTicket(check);
             Automatic(check);
             PoolPrices(check);
             OwnRise(check);
@@ -241,6 +242,32 @@ namespace ResortBatch
                   "T284.7 ... and not next season (the area's own plan then)", "");
         }
 
+        /// <summary>The automatic day ticket: the attraction, at least 100. The attractions 86, 159 and 208 are those of real cities.</summary>
+        private static void AutomaticTicket(Func<bool, string, string, bool> check)
+        {
+            foreach ((int attraction, int want) in new[] { (0, 100), (-5, 100), (40, 100), (86, 100), (104, 100), (105, 105), (159, 155), (208, 205), (300, 300), (9999, 500) })
+                check(SkiMoneyRules.AutoTicket(attraction) == want, "R381 the automatic ticket", $"at {attraction}: {SkiMoneyRules.AutoTicket(attraction)}, want {want}");
+            string bad = null;
+            for (int a = 0; a <= SkiResortScore.MaxAttraction; a++)
+            {
+                int ticket = SkiMoneyRules.AutoTicket(a);
+                double worth = SkiWorthRules.DayWorth(a);
+                if (SkiMoneyRules.SnapTicketPrice(ticket) != ticket) bad = a + ": not a slider price";
+                if (SkiDayRules.PartyPriceFactor(ticket, 0, worth) < 1.0 - 1e-9) bad = a + ": a tourist group walks away";
+                if (SkiDayRules.PriceFactor(ticket, 0, worth) < 0.699) bad = a + ": more than 30 % of the guests stay away without a better lodge";
+                if (ticket > SkiWorthRules.BestTicket(0, worth)) bad = a + ": above the ticket that earns the most";
+            }
+            check(bad == null, "R381 the automatic ticket never costs guests like a mistake", bad ?? "");
+            // the area's own ticket stays, without it the automatic one is used, and the pass follows
+            check(SkiPassPlanRules.TicketOf(true, SkiPassPlanRules.FlagOwnTicket, 130, SkiMoneyRules.AutoTicket(208)) == 130 &&
+                  SkiPassPlanRules.TicketOf(true, SkiPassPlanRules.FlagOwnTicket, 0, SkiMoneyRules.AutoTicket(208)) == 0 &&
+                  SkiPassPlanRules.TicketOf(true, 0, 130, SkiMoneyRules.AutoTicket(208)) == 205 && SkiPassPlanRules.TicketOf(false, 0, 0, SkiMoneyRules.AutoTicket(159)) == 155,
+                  "R381 an own ticket stays, two areas have two automatic ones", "");
+            check(SkiPassPlanRules.DefaultEarly(SkiMoneyRules.PassPriceAuto, SkiMoneyRules.AutoTicket(86)) == 600 &&
+                  SkiPassPlanRules.DefaultEarly(SkiMoneyRules.PassPriceAuto, SkiMoneyRules.AutoTicket(159)) == 940 &&
+                  SkiPassPlanRules.DefaultEarly(SkiMoneyRules.PassPriceAuto, SkiMoneyRules.AutoTicket(208)) == 1200, "R381 the pass follows the automatic ticket", "");
+        }
+
         /// <summary>The automatic early price: 6 day tickets, at most 1,200. The rooms are those of four real cities.</summary>
         private static void Automatic(Func<bool, string, string, bool> check)
         {
@@ -299,6 +326,12 @@ namespace ResortBatch
         /// <summary>An area with a rise or months of its own keeps the default early price until the player sets the price. Another area does not notice.</summary>
         private static void OwnRise(Func<bool, string, string, bool> check)
         {
+            // the automatic ticket beside a plan that was locked before there was one: it waits for the next season
+            const int now = 2027;
+            check(SkiPassPlanRules.TicketWaits(true, SkiPassPlanRules.FlagLockedDefault, now, now) && !SkiPassPlanRules.TicketWaits(true, SkiPassPlanRules.FlagLockedDefault, now, now + 1) &&
+                  !SkiPassPlanRules.TicketWaits(true, SkiPassPlanRules.FlagLockedDefault | SkiPassPlanRules.FlagLockedTicket, now, now) && !SkiPassPlanRules.TicketWaits(false, 0, now, now) &&
+                  !SkiPassPlanRules.TicketWaits(true, 0, SkiPassPlanRules.NoLock, now) && !SkiPassPlanRules.TicketWaits(true, 0, SkiPassPlanRules.NoLock, SkiPassPlanRules.NoLock),
+                  "R381 the automatic ticket waits only while a plan of an older build runs", "");
             const byte Own = SkiPassPlanRules.FlagOwnPlan, Follow = SkiPassPlanRules.FlagDefaultEarly, Ticket = SkiPassPlanRules.FlagOwnTicket, LockedDef = SkiPassPlanRules.FlagLockedDefault;
             check(SkiPassPlanRules.EditFlags(0, false) == (Own | Follow) && SkiPassPlanRules.EditFlags(Own | Follow, false) == (Own | Follow) && SkiPassPlanRules.EditFlags(Own | Follow, true) == Own &&
                   SkiPassPlanRules.EditFlags(0, true) == Own && SkiPassPlanRules.EditFlags(Own, false) == Own && SkiPassPlanRules.EditFlags(Ticket | LockedDef, false) == (Ticket | LockedDef | Own | Follow),
