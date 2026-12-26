@@ -10629,7 +10629,9 @@ def main(argv=None):
     if args.lods:
         t1, t2 = lod_targets(t, table, n0, p)
         import cs2_sheaves as S
-        cs2_asset.lod_close.reset(LOOK != "classic", panes=(win,), clear=(gls,), protect=tuple(p.engine_base) + ("lfoot_",))
+        import far_shell
+        cs2_asset.lod_close.reset(LOOK != "classic", panes=(win,), clear=(gls,), protect=tuple(p.engine_base) + ("lfoot_",),
+                                  far={2: far_shell.gondola if p.gondola else far_shell.detachable})
         lods = cs2_asset.make_lod_chain(t, name, targets=(t1, t2),
                                         delete_prefixes=lod_lists(p),
                                         shade_angle=SHADE_ANGLE, fixed=S.lod_fixed())   # T62 round 2: WHEEL_LOD

@@ -312,6 +312,21 @@ def run():
         check("ground" in codes(f_float), "floating prop not caught")
         print("[test] engine-base rule: closed BLOCKED, open OK, skirt BLOCKED; prop ground rule")
 
+        # -- 3b. loose pieces of a far level: a cloth whose pole is gone ------------------
+        import numpy as np
+        import lod_loose
+
+        def quad(a, b, c, d):
+            return [[a, b, c], [a, c, d]]
+        ground = quad((0, 0, 0), (9, 0, 0), (9, 9, 0), (0, 9, 0))
+        pole = quad((3, 3, 0), (3.1, 3, 0), (3.1, 3, 5), (3, 3, 5))
+        cloth = quad((3.1, 3, 4), (4.1, 3, 4), (4.1, 3, 5), (3.1, 3, 5))
+        full, bare = np.array(ground + pole + cloth, float), np.array(ground + cloth, float)
+        check(len(lod_loose.loose(full, bare, 2)) == 1, "a cloth without its pole not caught")
+        check(not lod_loose.loose(full, full, 2), "a cloth on its pole reported")
+        check(not lod_loose.loose(bare, bare, 2), "a cloth that floats on the full mesh too reported")
+        print("[test] loose pieces ok")
+
         # -- 4. uv rasterizer sanity ---------------------------------------------------
         cov = cs2_validate.uv_coverage(opened.data, 64)
         check(cov.max() >= 1 and cov.shape == (64, 64), "coverage raster empty")

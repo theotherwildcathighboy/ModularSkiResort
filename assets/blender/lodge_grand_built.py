@@ -170,7 +170,7 @@ def _tower(L):
 
 _PARTS = []
 BANNER_FOOT = 1.45
-LOD2_TRIS = 780                     # the merged far panes (far_panes.py) pay for a body that keeps its chimneys
+LOD2_TRIS = 796                     # the merged far panes (far_panes.py) pay for a body that keeps its chimneys
 
 
 def _bounds_of(L, name):

@@ -83,7 +83,7 @@ def gutters(L):
     z = L.roof_top(x - 0.06) - 0.05
     ya, yb, ta, tb = L.GF[2], L.GF[3], L.TW[2], L.TW[3]
     P = []
-    for tag, y0, y1, y in (("S", ya - L.OV_RAKE, ta - 0.02, ya + 0.70), ("N", tb + 0.02, yb + L.OV_RAKE, yb - 0.70)):
+    for tag, y0, y1, y in (("S", ya - L.OV_RAKE, ta - 0.02, ya + 0.60), ("N", tb + 0.02, yb + L.OV_RAKE, yb - 0.60)):
         P += K.gutter(f"uf{tag}", (x, y0), (x, y1), z)
         P += K.downspout(f"uf{tag}", L.UF[1] + 0.10, y, z, "+X", wall_gap=L.OV_FRONT + 0.06 - 0.10, z_bottom=L.ROOF_GF_Z + 0.05, ledge_drain=True)
     return [(o, "trim_white") for o, _ in P]

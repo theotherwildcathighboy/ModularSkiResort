@@ -27,7 +27,7 @@ VENT_Y = (-1.9, 1.9)                                                    # ridge 
 LOD0_CAP = 3050
 GROUND = ("wall_pump", "block_main")
 LOD1_GONE = ("main_wheel", "main_bolt", "flange_main")
-LOD2_GONE = ("main_", "flange_main", "ridgevent_")
+LOD2_GONE = ("main_stem", "main_wheel", "flange_main", "ridgevent_slats")
 
 
 def front(L, wall):

@@ -1469,6 +1469,12 @@ def part_weights(parts, recipe=None):
     return w
 
 
+def far_levels():
+    """lod_close.FAR of a lodge: the parts that both lower levels draw in a simple form."""
+    import far_lodge
+    return {k: far_lodge.far(k) for k in (1, 2)}
+
+
 def delete_lists(recipe, table, plates=False):
     """(LOD1, LOD2) delete prefix tuples. lod2_keep re-protects stamped faces (their delete prefix is replaced by the exact
     names of the other parts it matched). Ground parts are never deleted (asserted). plates (T85 --glass gls): the backing
@@ -2197,7 +2203,7 @@ def run(recipe, args):
     # 12 cull (after the rooms so panes are not occluders). T85: the backing plates sit out of the mesh during the cull (a
     # surface plate 1-3 cm in front of a wall would hide that wall, and LOD2 drops the plates)
     pobj = _lift_plates(obj, table) if glass == "gls" else None
-    K.lod_close.reset(getattr(args, "look", None) == "built", panes=(win,))
+    K.lod_close.reset(getattr(args, "look", None) == "built", panes=(win,), far=far_levels())
     with K.cull_kit(cull_v):
         cull = K.cull_hidden(obj, protect=tuple(recipe.ground_prefixes) + K.LABEL_PREFIXES
                              + (K.KIT2_RECESSED if wk else ()) + (door2["protect"] if door2 else ()),
@@ -2424,7 +2430,9 @@ def run(recipe, args):
         result["window_kit"]["panes"] = len(win.data.polygons)
         result["hashes"]["WinFar"] = mesh_hash(win_far)
         far_win = getattr(args, "far_win", "lod12")
-        if far_win == "lod1" and subsfx == "Win" and args.lods:
+        # clear glass leaves at LOD2: with the built look its panes stay visible there as dark texels
+        clear_far = subsfx == "Gls" and args.far_glass == "lod1" and getattr(args, "look", "off") == "built"
+        if ((far_win == "lod1" and subsfx == "Win") or clear_far) and args.lods:
             result["far_win"] = paint_far_panes(far, win_far, asset_dir, name)
         if args.lods:                     # the export takes each file stem as the object name
             keep = win.name
@@ -2434,8 +2442,11 @@ def run(recipe, args):
                 far_lods = (1,)
             try:
                 if getattr(args, "look", "off") == "built" and subsfx == "Win" and 2 in far_lods:
+                    import far_lodge
                     import far_panes
                     last = far_panes.merged(win_far, _merge_rects)
+                    far_panes.drop_unbacked(last, far, table, delete_lists(recipe, table)[1], far_lodge.KEEP)
+                    far_panes.forward(last)
                     cs2_submesh.export_submeshes(last, name, subsfx, asset_dir, lods=(2,))
                     result["tris_win2"] = cs2_asset.tri_count(last)
                     bpy.data.objects.remove(last, do_unlink=True)
@@ -2451,7 +2462,7 @@ def run(recipe, args):
     if args.lods:
         src = far if tiled else obj
         dark = (win_far if win_far is not None else win) if subsfx == "Win" else None
-        K.lod_close.reset(getattr(args, "look", None) == "built", panes=(dark,))
+        K.lod_close.reset(getattr(args, "look", None) == "built", panes=(dark,), far=far_levels())
         (t1, t2), plan = plan_lod_targets(src, table, recipe, plates=glass == "gls")
         d1, d2 = delete_lists(recipe, table, plates=glass == "gls")
         lods, infos = K.lod_chain(src, name, (t1, t2), (d1, d2), recipe.ground_prefixes)

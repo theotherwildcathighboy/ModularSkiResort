@@ -4,6 +4,7 @@
  *   node tools/r366/export.js --group towers|buildings|cannon [--with gondola,pump,riser,tram]          prints the commands, builds nothing
  *   ... --go [--from <step>] [--only <step,...>]    builds into assets/import. A folder that is there already stops the run, --again replaces it
  * Checks of each step: exit code 0, the PASS line, no validation error, the triangles of the reviewed build, the hash of the shared sheet.
+ * --counts: other triangle counts are printed and do not stop the run (after a change of a generator; then correct the list below).
  * One Blender at a time at BelowNormal, started only with 6 GB of free RAM. A step over its time limit is stopped (--minutes <n>: another limit).
  */
 "use strict";
@@ -144,7 +145,10 @@ function check(step, started, code, log) {
     if (!fs.existsSync(mf)) return bad.concat(`${path.relative(repo, mf)} was not written`);
     if (fs.statSync(mf).mtimeMs < started) bad.push("the manifest is older than this run");
     const man = JSON.parse(fs.readFileSync(mf, "utf8")), tris = [0, 1, 2].map((k) => man.tris[k] !== undefined ? man.tris[k] : man.tris["LOD" + k]);
-    if (tris.join() !== step.tris.join()) bad.push(`triangles ${tris.join(" / ")}, the reviewed build has ${step.tris.join(" / ")}`);
+    if (tris.join() !== step.tris.join()) {
+        const m = `triangles ${tris.join(" / ")}, the reviewed build has ${step.tris.join(" / ")}`;
+        if (has("--counts")) console.log("      NEW   " + m); else bad.push(m);
+    }
     const hash = step.hash && (((man.tiled || {}).sheet || {}).hash);
     if (step.hash && hash !== step.hash) bad.push(`sheet hash ${hash}, not ${step.hash}`);
     for (const [f, rec] of Object.entries(man.files)) {

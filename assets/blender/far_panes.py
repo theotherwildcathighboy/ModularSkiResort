@@ -7,6 +7,7 @@ rectangle, so nothing but the bars between them gets covered.
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 GAP = 0.45      # lights closer than this belong to one window
 GRID = 5        # the room atlas: the cell of a pane's UV picks its room
@@ -62,3 +63,48 @@ def merged(win, merge_rects, gap=GAP):
     print(f"[far-panes] {win.name}: {len(win.data.polygons)} panes -> {len(cp.data.polygons)} on the last level "
           f"({len(gone)} merged, {before - len(cp.data.polygons)} lost)", flush=True)
     return cp
+
+
+OUT = 0.12                      # m: the last level's panes lie in front of walls that have no openings there (far_lodge.py)
+
+
+def forward(win):
+    """Move each pane out by OUT along its own direction."""
+    for p in win.data.polygons:
+        p.use_smooth = False
+    bm = bmesh.new()
+    bm.from_mesh(win.data)
+    bmesh.ops.split_edges(bm, edges=bm.edges[:])
+    bm.normal_update()
+    for f in bm.faces:
+        for v in f.verts:
+            v.co += f.normal * OUT
+    bm.to_mesh(win.data)
+    bm.free()
+    win.data.update()
+
+
+def drop_unbacked(win, body, table, gone, kept=(), reach=0.6):
+    """Delete the panes of `win` whose wall leaves the body on this level (part-name prefixes `gone`, without `kept`): a pane needs
+    a face of a part that stays close behind it, or it hangs in the air."""
+    left = [not n.startswith(tuple(gone)) or n.startswith(tuple(kept) or ("//",)) for n in table]
+    pid = body.data.attributes["part"].data
+    stay = [tuple(p.vertices) for p in body.data.polygons
+            if not 0 < pid[p.index].value <= len(table) or left[pid[p.index].value - 1]]
+    tree = BVHTree.FromPolygons([body.matrix_world @ v.co for v in body.data.vertices], stay)
+    bm = bmesh.new()
+    bm.from_mesh(win.data)
+    bm.transform(win.matrix_world)
+    lost = []
+    for f in bm.faces:
+        _co, n, i, _d = tree.ray_cast(f.calc_center_median() + f.normal * 0.3, -f.normal, reach)
+        if i is None or abs(n.dot(f.normal)) < 0.7:
+            lost.append(f)
+    n_lost = len(lost)
+    bmesh.ops.delete(bm, geom=lost, context="FACES")
+    bm.transform(win.matrix_world.inverted())
+    bm.to_mesh(win.data)
+    bm.free()
+    win.data.update()
+    print(f"[far-panes] {win.name}: {n_lost} panes without a wall behind them are gone", flush=True)
+    return n_lost

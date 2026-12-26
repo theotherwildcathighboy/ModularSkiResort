@@ -20,22 +20,28 @@ ON = False
 PANES = []                       # dark glass closes the shell on every level; clear glass (CLEAR) only on the last
 CLEAR = []
 PROTECT = []                     # part-name prefixes that no level changes, on top of the caller's
+FAR = {}                         # per level a callable(object, table, delete prefixes) that draws parts itself. It returns the names of
+                                 # these parts (KEPT: no list, no collapse touches them), or None when it built the whole level
+KEPT = []
 MIN_HOLE = {1: 0.04, 2: 0.15}    # m2 of one part's holes seen from one side (3 pixels where the level starts): less stays open
 BIG = 2.0                        # m2: a part that shows this much leaves only when it is
 FINE = 0.5                       # ... a row of small pieces (posts, rails, treads): less m2 per triangle than this
 THIN = ("flagpanel_",)           # two faces back to back: level 1 leaves them alone
-STAY = ("_leaf", "signband_")    # door leaves and lettering never leave as "small parts"
+STAY = ("_leaf", "signband_", "pstripe_m")      # door leaves, lettering, the platform's yellow edge: never "small parts"
 CARRY = ("leg_", "ped_", "beam_back", "beam_front", "cwmast", "chim_", "chimcap_")   # what carries a station or makes a roofline: never small
-AIRY = ("glassrail_", "post_", "rail_", "kick_")     # see-through rows: once deleted, never put back to hide what is behind
+AIRY = ("glassrail_", "post_", "rail_", "trail_", "kick_")     # see-through rows: once deleted, never put back to hide what is behind
 GRID = 230                       # rays along the longest side of a view
 PASSES = 9
 _cache = {}
 
 
-def reset(on, panes=(), clear=(), protect=()):
+def reset(on, panes=(), clear=(), protect=(), far=None):
     """Before a chain is built: on or off, the glass and the protected parts of this asset, nothing left of the one before."""
     global ON
     ON = bool(on)
+    FAR.clear()
+    FAR.update(far if on and far else {})
+    KEPT[:] = []
     PANES[:] = [o for o in panes if o is not None]
     CLEAR[:] = [o for o in clear if o is not None]
     PROTECT[:] = protect
@@ -185,15 +191,24 @@ def _cut(ob, alive, protect, planar_deg=1.0):
 def prune(ob, table, prefixes, target, level, protect_prefixes=(), fixed_ids=()):
     """Edit the copy `ob` in place: the level before its collapse. Returns the number of deleted faces. `fixed_ids`: parts that
     the caller rebuilds itself. They stay whole and do not count toward `target`, but the name lists still remove them."""
+    own = FAR[level](ob, table, tuple(prefixes or ())) if level in FAR else ()
+    built = own is None
+    KEPT[:] = own or ()
+    if built:
+        prefixes, protect_prefixes = (), ()
     pid = np.empty(len(ob.data.polygons), np.int32)
     ob.data.attributes["part"].data.foreach_get("value", pid)
     names = ["" if i < 1 or i > len(table) else table[i - 1] for i in pid.tolist()]
     gone = tuple(prefixes or ())                # a part of PROTECT that the caller's own list names goes with it
-    whole = tuple(protect_prefixes) + tuple(q for q in PROTECT if not (gone and q.startswith(gone)))
+    whole = () if built else tuple(protect_prefixes) + tuple(q for q in PROTECT if not (gone and q.startswith(gone)))
     free = _spare_ground(ob, names, protect_prefixes, level) if level > 1 else ()
     protect = np.array([bool(whole) and n.startswith(whole) and n not in free for n in names])
     if level < 2:
         protect |= np.array([n.startswith(THIN) and not (prefixes and n.startswith(tuple(prefixes))) for n in names])
+    kept = set(KEPT)
+    protect |= np.array([n in kept for n in names])
+    if built:                                   # a ceiling shows from the valley, no view of _dirs() looks up
+        protect |= np.array([p.normal.z < -0.7 for p in ob.data.polygons])
     if fixed_ids:
         own = np.isin(pid, list(fixed_ids)) & np.array([not (prefixes and n.startswith(tuple(prefixes))) for n in names])
         protect |= own

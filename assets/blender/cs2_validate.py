@@ -1280,6 +1280,16 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
                     rep.warn("lod-bounds", f"LOD{lvl} bounds drift {drift / RAW_UNITS_PER_M:.3f} m "
                                            f"vs LOD0 (LOD prefabs carry their own m_Bounds)")
 
+        # what hangs in the air on a lower level: a flag without its pole, a pane without its dormer
+        if kind == "building" and 0 in tris:
+            import lod_loose
+            full = lod_loose.triangles([v["obj"] for k, v in imported.items() if k[1] == 0], _import_matrix())
+            for lvl in sorted(tris):
+                if lvl:
+                    T = lod_loose.triangles([v["obj"] for k, v in imported.items() if k[1] == lvl], _import_matrix())
+                    for at, size in lod_loose.loose(full, T, lvl):
+                        rep.error("lod-loose", f"LOD{lvl}: a piece of {size} m at {at} touches nothing, LOD0 holds it")
+
         # engine base on buildings (re-imported LOD0, mapped back to meters / Z up)
         main0 = imported.get(("lod", 0))
         if main0 is not None and kind == "building":

@@ -6363,7 +6363,7 @@ def lod_level(obj, table, name, target, delete_prefixes, protect_prefixes=(), pl
     closed = 0
     if lod_close.ON:
         closed = lod_close.prune(lod, table, delete_prefixes, target, level, protect_prefixes)
-        delete_prefixes = ()
+        delete_prefixes, protect_prefixes = (), tuple(protect_prefixes) + tuple(lod_close.KEPT)
     bm = bmesh.new()
     bm.from_mesh(lod.data)
     layer = bm.faces.layers.int.get("part")

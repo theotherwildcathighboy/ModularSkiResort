@@ -6563,7 +6563,8 @@ def main_m(args):
             t1 = int(round(LOD1_RATIO_M * n0)) - rope_tris
         else:
             fx, t1 = S.lod_fixed(), int(round(LOD1_RATIO_M * n0))
-        cs2_asset.lod_close.reset(IDENTITY_M == "built", panes=(win,), protect=M_ENGINE_BASE[kind])
+        import far_shell
+        cs2_asset.lod_close.reset(IDENTITY_M == "built", panes=(win,), protect=M_ENGINE_BASE[kind], far={2: far_shell.fixed_grip})
         lods = cs2_asset.make_lod_chain(t, name, targets=(t1, LOD2_TARGET_M[kind]),
                                         delete_prefixes=(lod1_drop_m(table), lod2_drop_m(table)),
                                         shade_angle=M_SHADE, fixed=fx)   # T62 round 2: WHEEL_LOD
