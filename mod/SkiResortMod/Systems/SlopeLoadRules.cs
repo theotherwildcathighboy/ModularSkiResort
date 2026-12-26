@@ -22,6 +22,25 @@ namespace SkiResortMod.Systems
         Closed = 5,    // the player closed the trail: no blast while it is closed
     }
 
+    /// <summary>What the player approved with an order: the things in the way, the size and the price that the hub showed. Later counts never change it, so
+    /// a slide that gets smaller and then larger again asks no second time. The default is no order (also after a load: the save has only the choice).</summary>
+    public readonly struct LoadOrder<TPath> where TPath : class
+    {
+        public readonly TPath Path;
+        public readonly int Size, Cost;
+
+        public LoadOrder(TPath path, int size, int cost)
+        {
+            Path = path;
+            Size = size;
+            Cost = cost;
+        }
+
+        /// <summary>The blast now does more, or costs more, than the player approved. <paramref name="hasNew"/>: something is in the way that is not in the
+        /// approved path.</summary>
+        public bool Exceeded(System.Func<TPath, bool> hasNew, int size, int cost) => Path == null || SlopeLoadRules.MoreThanShown(hasNew(Path), size, Size, cost, Cost);
+    }
+
     public static class SlopeLoadRules
     {
         public const float RoutineM = 1f, HighM = 9f, Size4M = 10.5f, Size5M = 12f, MostM = 16f;

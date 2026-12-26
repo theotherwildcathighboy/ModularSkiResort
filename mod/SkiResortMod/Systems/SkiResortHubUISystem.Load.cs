@@ -31,6 +31,7 @@ namespace SkiResortMod.Systems
         private void PushLoads()
         {
             SkiHazardSystem from = SkiHazardSystem.Current;
+            from?.EndLoadsWhenOff();
             int revision = from != null ? from.LoadRevision : 0;
             if (!m_LoadsBinding.active || (ReferenceEquals(from, m_LoadsFrom) && revision == m_LoadsRevision))
                 return;

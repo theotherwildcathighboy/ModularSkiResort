@@ -127,8 +127,8 @@ namespace ResortBatch
             int first = blast.IndexOf("if (PeopleAt(trail, l.Path, now)", StringComparison.Ordinal), seen = blast.IndexOf("CountReach(", StringComparison.Ordinal), people = blast.IndexOf("Occupancy(trail, aimed", StringComparison.Ordinal), pay = blast.IndexOf("PayBlast(", StringComparison.Ordinal),
                 slide = blast.IndexOf("Slide(trail, aimed", StringComparison.Ordinal);
             check(first > 0 && seen > first && people > seen && pay > people && slide > pay, "AV-W4", "a large blast does not read the known people, then what it reaches, then all people, then the money, before the slide");
-            check(load.Split(new[] { "Slide(trail, aimed" }, StringSplitOptions.None).Length == 2 && load.Split(new[] { "SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size," }, StringSplitOptions.None).Length == 4 &&
-                  blast.Contains("ordered ? CostOf(m) : 0, ordered ? l.Cost : 0)") && blast.Contains("hits.RemoveAll(b => !shown.Buildings.Contains(b.Entity))"), "AV-W4", "a second place starts a large blast, or it reaches more than the player saw");
+            check(load.Split(new[] { "Slide(trail, aimed" }, StringSplitOptions.None).Length == 2 && load.Split(new[] { "SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size," }, StringSplitOptions.None).Length == 2 &&
+                  blast.Contains("if (ordered ? l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)) : l.Path.HasNew(before))") && blast.Contains("hits.RemoveAll(b => !shown.Buildings.Contains(b.Entity))"), "AV-W4", "a second place starts a large blast, or it reaches more than the player saw");
             check(load.Contains("l.State == LoadHold.Ordered || (l.State == LoadHold.Auto && AvalancheMorningRules.QuietWindow(hour))"), "AV-W4", "a blast without an order can come while the lifts run, or with a question open");
             foreach (string kind in new[] { "Buildings", "Streets", "Lifts", "Trails" })
                 check(load.Contains($"SlopeLoadRules.AnyNew({kind}, seen.{kind})"), "AV-W4", "the player is not asked again about new " + kind);
@@ -139,6 +139,17 @@ namespace ResortBatch
                   "one building in the place of another is not new, or a building less is");
             check(!SlopeLoadRules.MoreThanShown(false, 4, 4, 1500, 1500) && !SlopeLoadRules.MoreThanShown(false, 3, 4, 150, 1500) && SlopeLoadRules.MoreThanShown(true, 4, 4, 1500, 1500) &&
                   SlopeLoadRules.MoreThanShown(false, 5, 4, 1500, 1500) && SlopeLoadRules.MoreThanShown(false, 4, 4, 1500, 150), "AV-W4", "a new thing, a larger avalanche or a higher price does not ask again, or less does");
+            Orders(check);
+            int choose = load.IndexOf("internal bool ChooseLoad(", StringComparison.Ordinal), given = load.IndexOf(".Order = ", StringComparison.Ordinal);
+            check(choose > 0 && given > choose && load.IndexOf("if (more || !CanPayLoad(m))", choose, StringComparison.Ordinal) < given && load.Split(new[] { ".Order = " }, StringSplitOptions.None).Length == 2 &&
+                  load.Contains("if (l.State == LoadHold.Ordered && l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)))"), "AV-W4", "a new count changes what the player approved, or is not compared with it");
+            int off = load.IndexOf("internal void EndLoadsWhenOff()", StringComparison.Ordinal), tick = load.IndexOf("private void LoadTick(", StringComparison.Ordinal);
+            string ends = off < 0 ? "" : load.Substring(off, load.IndexOf("Published();", off, StringComparison.Ordinal) - off), ticks = tick < 0 ? "" : load.Substring(tick, load.IndexOf("CountNext();", tick, StringComparison.Ordinal) - tick);
+            check(ends.Contains("|| LargeOn)") && ends.Contains("SetChoice(trail, 0);") && ends.Contains("m_High.Clear();") && ends.Contains("ClearLoads();") && ticks.Contains("EndLoadsWhenOff();"), "AV-W4",
+                  "with the large slides switched off an order or a row waits for the next pass");
+            string hub = File.ReadAllText(Path.Combine(SystemsDir, "SkiResortHubUISystem.Load.cs"));
+            int ask = hub.IndexOf("from?.EndLoadsWhenOff();", StringComparison.Ordinal);
+            check(ask > 0 && ask < hub.IndexOf("from.LoadRevision", StringComparison.Ordinal), "AV-W4", "the hub shows a blast that was switched off while the game is paused");
             string slides = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"));
             int own = blast.IndexOf("m_OwnBlast = true;", StringComparison.Ordinal), over = blast.IndexOf("m_OwnBlast = false;", StringComparison.Ordinal), last = blast.IndexOf("finally", StringComparison.Ordinal);
             check(own > 0 && slide > own && last > slide && over > last && load.Split(new[] { "m_OwnBlast = " }, StringSplitOptions.None).Length == 3 &&
@@ -155,9 +166,19 @@ namespace ResortBatch
             check(clear.Contains("!m_High.ContainsKey(trail)") && !clear.Contains("PlayerClosedTrail"), "AV-W4", "the patrol does not clear a trail that the player closed, or takes a high load with a small release");
             string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
             check(look.Contains("if (!m.HasRelease || m_High.ContainsKey(trail))") && look.Contains("LoadSkipped(trail);"), "AV-W4", "a small release takes a high load, or a morning that the player let go by is not remembered");
-            int stop = blast.IndexOf("if (!LargeOn || PlayerClosedTrail(trail))", StringComparison.Ordinal);
-            check(stop > 0 && stop < first, "AV-W4", "a blast does not first ask for the switches and for the player's closed trail");
+            int stop = blast.IndexOf("if (PlayerClosedTrail(trail))", StringComparison.Ordinal);
+            check(stop > 0 && stop < first, "AV-W4", "a blast does not first ask for the player's closed trail, or the reason for it is given in another case too");
             check(!rules.Contains("SlopeLoadRules"), "AV-W4", "the danger reads the snow load: the closures and the avalanche mornings would move");
+        }
+
+        /// <summary>The player approved size 4 with the things 1 and 2, for 1,500. Then the counts of the next days.</summary>
+        private static void Orders(Func<bool, string, string, bool> check)
+        {
+            var order = new LoadOrder<int[]>(new[] { 1, 2 }, 4, 1500);
+            bool More(int size, int cost, params int[] now) => order.Exceeded(seen => SlopeLoadRules.AnyNew(now, seen), size, cost);
+            check(!More(4, 1500, 1, 2) && !More(3, 1500) && !More(4, 1500, 2, 1) && !More(3, 150, 1) && !More(4, 1500, 1), "AV-W4", "a slide that settled and grew back to what the player approved asks a second time");
+            check(More(5, 1500, 1, 2) && More(4, 1500, 1, 3) && More(3, 1500, 3) && More(4, 1501, 1, 2) && !More(4, 1500, 1, 2), "AV-W4", "a slide that does or costs more than the player approved does not ask, or the approved order moved");
+            check(default(LoadOrder<int[]>).Exceeded(seen => false, 1, 0), "AV-W4", "an order that is not known after a load fires without a question");
         }
 
         // ------------------------------------------------------------------------------------------------ the years
