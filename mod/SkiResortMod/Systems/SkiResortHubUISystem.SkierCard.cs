@@ -1,7 +1,7 @@
 // The skier card beside the game's selected-info panel for a citizen on a ski day, the Ski Bus card's box: what the person does now, its
 // rides, its ticket and its favorite trail. The game's panel keeps the citizen selected when its body changes or goes, and
 // SkiRiderSystem.CardFacts finds the citizen in whatever table holds it, so the card follows the person all day (SkierCardRules).
-// Always observed like busCard: a compare per frame, one read every SkierCardFrames while a citizen is selected. Trail and lift names come
+// Always observed: a compare per frame, one read every SkierCardFrames while a citizen is selected. Trail and lift names come
 // from the stats rows, as they are while the hub is closed: only a name they do not hold asks for new rows (Demand).
 // Triggers openTrail (trail) and openLift (base station, top station): the name buttons, through the world pick's path.
 

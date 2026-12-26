@@ -1,4 +1,4 @@
-# SkiMergeSystem: merging an existing building into a ski area as a lodge
+# SkiMergeSystem: a city building used as a lodge (the code says merge)
 
 A player can merge a building the mod did not make into a ski area as one of our lodge tiers. The building can be a park, a landmark, a residential, commercial, mixed or office signature, or a decor building. The building keeps its prefab, its renters, its own jobs and its own tourism. The
 tier adds its score, skier room, staff and attraction share. The pure rules are in `MergeRules` (tests/BuildingBatch
@@ -72,8 +72,8 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
 
 ## Money
 - Merge: `MergeRules.MergeFee` once, at once, through `PlayerMoney.Subtract`. The system refuses the merge when the city cannot pay
-  (unlimited money reads 2e9). A tier change charges `TierChangeCharge` (the difference to what was paid, never a refund). Unmerge
-  refunds nothing.
+  (unlimited money reads 2e9). `MergeRules.TierForLot` picks the tier from the lot, so there is no tier change by the player. Unmerge
+  refunds nothing. A tag of an older version keeps the tier the player chose, while the lot still fits it.
 - Monthly: `MergeRules.MonthlyFee` per billed building (`MergeRules.Billed`: counted and switched on). The fee accrues per elapsed
   frame, every 1,024 frames like SkiRunUpkeepSystem, with a fractional carry. There is no ledger line: like our lodges' upkeep, it is a
   city cost. `Merge [fee]` logs the rate on each change and every 64th debit. It logs "billing stops" when no building is billed any
@@ -87,18 +87,17 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
 - Delete all (Options): every merged building is unmerged. The buildings stay.
 
 ## Overlay (P2.6, contract 36; SkiMergeOverlaySystem)
-- The control that arms the overlay is the Merge tile of the Lodges family (r28, a tool tile). It fires `armMergeOverlay`. While the
-  overlay is armed, the build status line shows the green / gray legend with its counts. `mergeOverlay` {armed, allowed, tooSmall} drives
-  the tile and the legend.
-- History of the control: the Buildings tab's Mergeable buildings toggle (contract 37), then the build status line (r25), then the Merge
-  tile (r28). The Overview's Merged buildings fold had a second chip. r30 removed that fold. The Buildings view lists merged buildings.
-- Disarm: the tile, Escape, a right click in the world (r31), a merge or tier change, a load, no Welcome Sign (`MergeRules.NextArmed`).
+- The control that arms the overlay is the tile "Use as lodge" of the Lodges family (a tool tile). It fires `armMergeOverlay`. While the
+  overlay is armed, the build status line shows the green / blue / gray legend with its counts. `mergeOverlay` {armed, allowed, tooSmall,
+  hotels} drives the tile and the legend.
+- Disarm: the tile, Escape, a right click in the world (r31), a merge, a load, no Welcome Sign (`MergeRules.NextArmed`).
   The overlay is no tool. The default tool runs and owns the right button (its cancel action, DefaultToolSystem.cs:743, 1.7.0f1). So the
   system reads the mouse. The press must start over the world (`InputManager.controlOverWorld`). The release must come within
   `MergeRules.RightClickPixels` (6 px, as TrailStrokeToolSystem). A right drag turns the camera and keeps the overlay.
-- Tint: `MergeRules.TintOf` over the card's own classification (`ReadFacts`, `Classify`, `AllowedMask`):
+- Tint: `MergeRules.TintOf` over the card's own classification (`ReadFacts`, `Classify`, `TierForLot`):
   - green = a tier fits.
-  - gray = the kind qualifies but no tier fits (AllowedMask 0).
+  - gray = the kind qualifies but no tier fits.
+  - blue = a hotel that belongs to a ski area by its walk (`SkiHotelSystem`, below), wherever it stands.
   - nothing for a wrong kind, a transient state, or an already merged building (the Buildings view lists those).
 
   Near = within `SkiDayRules.SlopesideMaxM` of a lift station or run outline of the area the building joins (the nearest sign within the
@@ -125,26 +124,66 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
     A system could take Transform read-write on building chunks with no real move. That shows as a "moved" build every 30 frames
     while the overlay is armed and nothing moves (unverified: none seen).
 
-  A frame only draws the cached corners. The system writes one `Merge [cost] overlay (reason)` line per build (ms, scanned, near, green,
-  gray). The line is a WARN over 20 ms.
+  - after a hotel joined, left or changed its ski area (`SkiHotelSystem.BelongRevision`, at most every 120 frames). Rooms and guests do not count:
+    they change every few seconds, and the list walks every building of the city
+
+  A frame only draws the cached corners. The system writes one `Merge [cost] overlay (reason)` line (ms, scanned, near, green, gray) when it arms
+  and when a count changed. The line is a WARN over 20 ms, once per arming.
 - Disarms (`MergeRules.NextArmed`) happen on these events:
   - the chip again
   - Escape, read from the keyboard (the default tool's cancel action is the right mouse button, DefaultToolSystem.cs:741). A gamepad's B
     button disarms the same way.
-  - a merge or tier change (`SkiMergeSystem.Merge`)
+  - a merge (`SkiMergeSystem.Merge`)
   - a load
   - a city with no Welcome Sign
 
   Each logs `Merge [overlay] armed` / `disarmed (reason)`.
-- A click is vanilla selection. The merge card follows the selection as before. Tests: BuildingBatch MO1-MO19 (MO18-MO19: the move rebuild, 609).
+- A click is vanilla selection. The building card follows the selection. Tests: BuildingBatch MO1-MO19 (MO18-MO19: the move rebuild, 609).
 
-## Hub (contract 35)
-The hub has these items: `mergeCard` (always observed, like `busCard`), the triggers `mergeBuilding (entity, tier)` /
-`unmergeBuilding (entity)`, and `mergedLodges` for the Overview's "Merged buildings" fold. The card shows for a merged building, or one
-that could be merged, while the city has a sign. A lot too small is included, to say why. Contract 37: `near` (WouldCountSlopeside on the building's
-position) gives an unmerged building's status line. The line reads "Near the runs and lifts" or "Too far from the runs and lifts to count". Contract
-39 (`hubRules.mergeGate`) turned the card's Merge off for a far building. 617 (r70): `MergeCore` refuses it too. So a trigger that skips the
-card (bridge, dev) cannot bill a merge that never counts. The rule is `MergeRules.FirstMergeTooFar` over `WouldCountSlopeside` (the test of the overlay,
-the card and the count). It applies only when some area has geometry, and only to a first merge. A tier change stays open, like the card.
-Log: `Merge [refused] ... Refused (too far: more than N m from every trail and lift station)`. BuildingBatch MO20-MO22. A visible note says what merging does. The title's
-tooltip gives the fee rule.
+## Hub: the building card
+`buildingCard` (always observed, RawValueBinding) is the card beside the game's panel. `ResortCardRules` (tests/BindingBatch ResortCardTests)
+turns facts into lines. A line is {slot, fact, a, b, c}. The slot is Does, Now, Costs or Better. The fact is a `CardFact`, with the
+numbers a, b and c. The hub holds the words. The kinds:
+- Hotel: a hotel that belongs by its walk. It is shown always.
+- UsedAsLodge: a merged building. It is shown always. The button is `stopLodge (entity)` and takes a second click.
+- CanBeLodge: the offer, with the button `makeLodge (entity)`. It is shown while the hub is open or the outlines are on. With the hub closed,
+  only a signature shows it, or a building that draws tourists on 16 cells or more (`OfferUnasked`).
+- CannotBeLodge: the one reason. It is shown only while the outlines are on.
+- Own: a building of the mod, with its build item in `item`. It is shown always, also without a ski area. The title is the asset's name, the Does line
+  is the hint of its build tile, a lodge's is its size. A closed, switched-off or destroyed one shows that state and no work.
+
+Where the numbers of an own building come from. Each read is a value that another system already holds:
+- Lodge: seats from `SkiDayLunchShareSystem.TryGetSeat`, car spaces from the parking census (road lodges only), the ski area's jobs from
+  `MountainJobsSystem.CarriedBy`.
+- School: `ResortLive.LessonsThisMonth` of its ski area.
+- Patrol: `SkiHazardSystem.PatrolUse`, the area that `PatrolCoverageRules.Assign` gave this building, of 24 ha or 12 ha. Trails missed are the
+  trails of the ski area with a start zone and no cover. Nothing is shown with the hazards off.
+- Grooming shed and pump house: `SkiOperationsSystem.TryArea`, one sum for all sheds or pump houses of the ski area.
+- Upkeep: the catalog's number at the city's service budget, as the game counts it. The game's panel adds the wages, so the line says "without
+  wages". City modifiers and district policies are left out.
+- Depot: `SkiDaySystem.CityBusLodges`, the city's road lodges with a passenger line. No line at all
+  shows only after two looks at the stops (`SkiDepotRules.NoLinePasses`), as the hub's row does.
+
+`MergeCore` refuses a building out of reach too, so a trigger that skips the card (bridge, dev) cannot bill a merge that never counts.
+`SkiMergeSystem.CanUse` is the one test. The card of a used building asks it too. Stop names the price of starting again (`Restart`) only when
+the click would work. Else it says that the building cannot be used again (`NoRestart`). The rule is
+`MergeRules.FirstMergeTooFar` over `WouldCountSlopeside` (the test of the overlay, the card and the count). It applies only when some area has
+geometry. Log: `Merge [refused] ... Refused (too far: more than N m from every trail and lift station)`. BuildingBatch MO20-MO22.
+`TryPreviewLodge` gives the attraction before and after for the offer.
+
+## Hotels on foot (SkiHotelSystem, HotelWalkRules)
+A hotel is a building with a `LodgingProvider` company among its renters. It belongs to the ski area whose road lodge has the shortest walk.
+The limit is `SkiDayRules.WalkMaxM` (900 m). Nothing is saved and nothing is paid.
+- The walk is a Dijkstra search over net nodes and edges from all road lodges at once, bounded at 900 m. A piece is open when it has a
+  `PedestrianLane`. A door is the point of the building's road edge (`Building.m_RoadEdge`, `m_CurvePosition`), plus the way from the building to
+  it. The side of the street and the wait at a crossing are left out. The first label that reaches a node names its lodge, so a hotel between two
+  areas gets the nearer one.
+- One Burst `IJob` does all of it. It starts at most every 64 frames, and only while somebody reads the result (`Watch()`: the open Buildings view, a
+  selected building, the outlines, the stats). The main thread collects the lodges and schedules.
+- The search runs again only when the key hash moves: the order version of the net edges, the lodges' doors or the hotels' doors. Otherwise the job only
+  counts rooms and guests.
+- A merged hotel belongs to the area of its tag, whatever its walk.
+- A lodge that the player switched off has no hotels. One that the season closed (`OffSeasonStaffSystem.IsClosedByResort`) keeps them.
+- The card waits for the first rows of a load (`Pending`), so a hotel near the trails does not show the offer first.
+- Rented = the parties that rent a room (the hotel company's `Renter` rows), rooms = rented + `LodgingProvider.m_FreeRooms`. Two hotel companies
+  in one building are one hotel. Skiing = guests whose `CurrentBuilding` is a road lodge, or who are in the mod's custody.

@@ -31,7 +31,7 @@ import type { BuildFamily, DockTool, KeyHint, NextVariant } from "./hubRules";
 import { buildOpen$, buildShown$, cardOff$, dockMore$, fenceLast$, footerShape$, liftParts$, liftTypeLast$, reshapeRun$, shedLast$, signLast$, toolOn$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
-import { MergeLegend } from "./MergedFold";
+import { MergeLegend } from "./BuildingCard";
 import { currentResort, resortEntries } from "./resortData";
 import { Dock, KeyHintsView, ViewToggles, dockCells } from "./BuildDock";
 import type { DockInfo } from "./BuildDock";
@@ -252,7 +252,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       launch(e);
     }
   };
-  // The Merge tile: arms the merge overlay (ending the tool that runs: one tool at a time), a click while armed disarms it.
+  // The tile "Use as lodge": arms the merge overlay (ending the tool that runs: one tool at a time), a click while armed disarms it.
   const mergeClick = (): void => {
     if (!d) return;
     if (mergeOn) { hubTriggers.armMergeOverlay(false); return; }

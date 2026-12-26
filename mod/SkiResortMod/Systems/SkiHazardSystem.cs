@@ -138,7 +138,9 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_CoverRunEntities = new List<Entity>(64);
         private readonly Dictionary<Entity, List<int>> m_GateRuns = new Dictionary<Entity, List<int>>();
         private readonly Dictionary<Entity, List<PatrolCoverageRules.Patrol>> m_GatePatrols = new Dictionary<Entity, List<PatrolCoverageRules.Patrol>>();
-        private double[] m_Assigned = new double[64];
+        private double[] m_Assigned = new double[64], m_PatrolUsed = new double[8];
+        private readonly Dictionary<int, double> m_UsedM2Of = new Dictionary<int, double>();   // per working patrol (entity index): the area it covers
+        private readonly Dictionary<Entity, int> m_OpenSteep = new Dictionary<Entity, int>();   // per ski area: trails with a start zone that no patrol covers
         private bool[] m_CoveredScratch = new bool[64];
 
         // counters and cost (this load)
@@ -228,6 +230,8 @@ namespace SkiResortMod.Systems
             m_AreaDanger.Clear();
             m_AreaCause.Clear();
             m_AreaCoverage.Clear();
+            m_UsedM2Of.Clear();
+            m_OpenSteep.Clear();
             m_CoverageLine.Clear();
             m_HqOf.Clear();
             m_Covered.Clear();
@@ -673,6 +677,8 @@ namespace SkiResortMod.Systems
 
             var wasCovered = new HashSet<Entity>(m_Covered);
             m_Covered.Clear();
+            m_UsedM2Of.Clear();
+            m_OpenSteep.Clear();
             var areaRuns = new List<PatrolCoverageRules.Run>();
             var areaIdx = new List<int>();
             foreach (KeyValuePair<Entity, List<int>> pair in m_GateRuns)
@@ -700,16 +706,24 @@ namespace SkiResortMod.Systems
                     m_Assigned = new double[areaRuns.Count * 2];
                     m_CoveredScratch = new bool[areaRuns.Count * 2];
                 }
-                double share = PatrolCoverageRules.Assign(areaRuns, patrols, m_Assigned, m_CoveredScratch);
+                if (m_PatrolUsed.Length < patrols.Count)
+                    m_PatrolUsed = new double[patrols.Count * 2];
+                double share = PatrolCoverageRules.Assign(areaRuns, patrols, m_Assigned, m_CoveredScratch, m_PatrolUsed);
                 m_AreaCoverage[pair.Key] = share;
-                int coveredRuns = 0;
+                for (int p = 0; p < patrols.Count; p++)
+                    m_UsedM2Of[patrols[p].Id] = m_PatrolUsed[p];
+                int coveredRuns = 0, openSteep = 0;
                 for (int i = 0; i < areaRuns.Count; i++)
                 {
                     if (!m_CoveredScratch[i])
+                    {
+                        openSteep += areaRuns[i].Terrain > 0f ? 1 : 0;
                         continue;
+                    }
                     coveredRuns++;
                     m_Covered.Add(m_CoverRunEntities[areaIdx[i]]);
                 }
+                m_OpenSteep[pair.Key] = openSteep;
                 string line = $"{PatrolCoverageRules.Pct(share)} % ({coveredRuns} of {areaRuns.Count} runs covered; {huts} hut(s), {hqs} HQ(s) active)";
                 if (!m_CoverageLine.TryGetValue(pair.Key, out string was) || was != line)
                 {
@@ -948,6 +962,19 @@ namespace SkiResortMod.Systems
                 dangerCause = cause;
             if (m_AreaCoverage.TryGetValue(sign, out double c))
                 coveragePct = PatrolCoverageRules.Pct(c);
+        }
+
+        /// <summary>What a working patrol building covers (ha), and the ski area's trails with an avalanche start zone that no patrol covers. False while
+        /// it is not known: hazards off, or the building does not work.</summary>
+        internal static bool PatrolUse(Entity patrol, Entity sign, out double usedHa, out int openSteep)
+        {
+            usedHa = 0.0;
+            openSteep = 0;
+            if (!Live || !Current.m_SeenOn || !Current.m_UsedM2Of.TryGetValue(patrol.Index, out double m2))
+                return false;
+            usedHa = m2 / PatrolCoverageRules.M2PerHa;
+            Current.m_OpenSteep.TryGetValue(sign, out openSteep);
+            return true;
         }
 
         /// <summary>The area's danger word (DangerLevel) at the last hourly pass, -1 as AreaHub gives it. A ski patrol that the resort closed

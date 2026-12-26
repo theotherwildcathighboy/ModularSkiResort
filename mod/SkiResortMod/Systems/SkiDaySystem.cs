@@ -313,6 +313,9 @@ namespace SkiResortMod.Systems
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
         private bool m_LineDue;   // LineStopJob runs in the next pass with an area
         private int m_LinePasses;
+        /// <summary>The city's lodges at a road, open or closed, and those of them that a passenger line serves. Lodges -1 = not known yet.</summary>
+        internal (int Lodges, int Served) CityBusLodges { get; private set; } = (-1, 0);
+
         private int m_NoLinePasses;   // passes in a row with no line at any lodge of the city (SkiDepotRules.NextNoLine)
         // A developer switch for a comparison in one build (bridge op `market`, `lineTrust`): false = no line stop counts, a depot in reach always
         // wins and its coach takes no time. Not an option, not saved, and a load keeps it.
@@ -1198,6 +1201,7 @@ namespace SkiResortMod.Systems
             m_LineDue = false;
             m_LinePasses = 0;
             m_NoLinePasses = 0;
+            CityBusLodges = (-1, 0);
             m_CensusDue = true; // the first pass after a load
             m_SnapGeneration = m_SnapLodgeRevision = m_SnapLiftRevision = 0;
             m_SnapHourKey = -1;
@@ -1710,6 +1714,8 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < m_ClosedNeedsRoad.Count; k++)
                 cityLodges.Add(m_ClosedNeedsRoad[k], k < m_ClosedLineStops.Length && m_ClosedLineStops[k] != 0);
             m_NoLinePasses = SkiDepotRules.NextNoLine(m_NoLinePasses, cityLodges.AnyLine);
+            // no line anywhere is known only after as many looks as the hub row waits for
+            CityBusLodges = (cityLodges.AnyLine || m_NoLinePasses >= SkiDepotRules.NoLinePasses ? cityLodges.AtRoad : -1, cityLodges.Served);
 
             m_DumpSigns.Clear();
             bool knobsOn = m_Knobs.LocalsPct > 0 || m_Knobs.TouristsPct > 0;

@@ -400,6 +400,9 @@ namespace SkiResortMod.Systems
             /// unmeasured). The rising edge of Demand and requested rebuilds are immediate.</summary>
             public const float MinRebuildIntervalS = 0.5f;
 
+            /// <summary>The same while only a card asks (NamesOnly).</summary>
+            public const float NamesRebuildIntervalS = 1f;
+
             /// <summary>While the catalog or the lift census revision is still moving (a run drawn, a planner build), a signature rebuild
             /// waits until neither moved for this many seconds (opt pass sim-02: measured 10 rebuilds in 5 s at 108-363 ms while drawing).
             /// </summary>
@@ -491,6 +494,7 @@ namespace SkiResortMod.Systems
         private SkiOperationsSystem m_Operations;
         private readonly List<SkiOperationsSystem.UnitAnswer> m_OpsUnits = new List<SkiOperationsSystem.UnitAnswer>(4);
         private SkiMergeSystem m_Merge;                    // the merged buildings' monthly fee (BuildingsCost)
+        private SkiHotelSystem m_Hotels;
         private LeisureDistrictCheckSystem m_DistrictCheck;   // the hub note
         private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean
         private SkiLiftTicketSystem m_LiftTicket;            // DUMP and the paused heartbeat's signature (AreaEditCount)
@@ -753,6 +757,9 @@ namespace SkiResortMod.Systems
         /// <summary>Set by SkiResortHubUISystem every frame.</summary>
         public bool Demand;
 
+        /// <summary>The hub is closed and only a card beside the game's panel asks (it needs names): at most one rebuild a second.</summary>
+        public bool NamesOnly;
+
         public int ResortsRevision { get; private set; }
 
         /// <summary>the signs by position, as this pass resolved every lift's area (the hub's plan sheet area, HubRules.PlanSheetShown).</summary>
@@ -871,6 +878,7 @@ namespace SkiResortMod.Systems
             m_LiftCharge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
             m_BusCharge = World.GetOrCreateSystemManaged<SkiBusChargeSystem>();
             m_Merge = World.GetOrCreateSystemManaged<SkiMergeSystem>();
+            m_Hotels = World.GetOrCreateSystemManaged<SkiHotelSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Bonus = World.GetOrCreateSystemManaged<ResortTourismBonusSystem>();
             m_DistrictCheck = World.GetOrCreateSystemManaged<LeisureDistrictCheckSystem>();
@@ -1110,7 +1118,7 @@ namespace SkiResortMod.Systems
 
                 // A trail edit (park on / off, Close, signs, features, rename, draw, delete, undo: each one discrete TrailSystem.Version step)
                 // rebuilds at once, not at the heartbeat: the hub row shows what the click did (its park Edit appears) within a frame or two.
-                if (why == null && StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime))
+                if (why == null && !NamesOnly && StatsWarmRules.TrailEditNow(m_FrozenTrails.Version, m_SigTrails, now, m_LastRebuildTime))
                     why = WhyTrailEdit;
                 if (why == null)
                 {
@@ -1152,7 +1160,7 @@ namespace SkiResortMod.Systems
                         m_LastInputMove = now;
                     }
                     bool quiet = now - m_LastInputMove >= Tuning.QuietS || now - m_PendingSince >= Tuning.MaxDeferS;
-                    if (m_PendingWhy != null && quiet && now - m_LastRebuildTime >= Tuning.MinRebuildIntervalS)
+                    if (m_PendingWhy != null && quiet && now - m_LastRebuildTime >= (NamesOnly ? Tuning.NamesRebuildIntervalS : Tuning.MinRebuildIntervalS))
                         why = m_PendingWhy;
                     else if (now >= m_NextHeartbeat)
                     {
@@ -2148,44 +2156,13 @@ namespace SkiResortMod.Systems
             return fees;
         }
 
-        /// <summary>the tourist households renting rooms in the merged buildings counted in <paramref name="sign"/>'s
-        /// area (MergeRules.InArea, this rebuild's views). people = their citizens, rented = rooms rented (one per household), rooms = rented +
-        /// free (LodgingProvider of each lodging company renting the building). All -1 when the area has no merged building with a lodging
-        /// company. Main thread, a handful of entities: the building's Renter buffer, each company's Renter buffer and each household's
-        /// HouseholdCitizen buffer. Never throws.</summary>
+        /// <summary>The hotels of <paramref name="sign"/>'s area together (SkiHotelSystem): the people of the tourist households renting there, the rooms
+        /// rented (one per household) and all their rooms. All -1 when the area has none.</summary>
         private void HotelRentersOf(Entity sign, out int people, out int rented, out int rooms)
         {
-            people = rented = rooms = -1;
-            try
-            {
-                for (int i = 0; i < m_MergedViews.Count; i++)
-                {
-                    SkiResortAttractivenessSystem.MergedView view = m_MergedViews[i];
-                    if (view.Sign != sign || !MergeRules.InArea(view.State) || !EntityManager.Exists(view.Building) ||
-                        !EntityManager.TryGetBuffer(view.Building, isReadOnly: true, out DynamicBuffer<Renter> tenants))
-                        continue;
-                    for (int t = 0; t < tenants.Length; t++)
-                    {
-                        Entity company = tenants[t].m_Renter;
-                        if (!EntityManager.TryGetComponent(company, out LodgingProvider lodging) ||
-                            !EntityManager.TryGetBuffer(company, isReadOnly: true, out DynamicBuffer<Renter> guests))
-                            continue;
-                        if (rented < 0)
-                            people = rented = rooms = 0;
-                        rented += guests.Length;
-                        rooms += guests.Length + Math.Max(0, lodging.m_FreeRooms);
-                        for (int g = 0; g < guests.Length; g++)
-                        {
-                            if (EntityManager.TryGetBuffer(guests[g].m_Renter, isReadOnly: true, out DynamicBuffer<Game.Citizens.HouseholdCitizen> members))
-                                people += members.Length;
-                        }
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                people = rented = rooms = -1;   // a hub number only: never take the hub down for it
-            }
+            m_Hotels.Watch();
+            if (!m_Hotels.Totals(sign, out _, out rooms, out rented, out people))
+                people = rented = rooms = -1;
         }
 
         /// <summary>The top-level ski schools linked to <paramref name="sign"/> (Entity.Null = linked to none) in the last
@@ -3394,7 +3371,7 @@ namespace SkiResortMod.Systems
                         live.EstTourists = tNow - tWithout;
                     }
                 }
-                // the area's part of the resort tourism bonus. the merged hotels' renters (their own row).
+                // the area's part of the resort tourism bonus. the hotels' renters (their own row).
                 if (m_Bonus != null && m_Bonus.TryGetArea(sign, out ResortTourismBonusSystem.AreaView bonus))
                 {
                     live.BonusPct = bonus.BonusPct;

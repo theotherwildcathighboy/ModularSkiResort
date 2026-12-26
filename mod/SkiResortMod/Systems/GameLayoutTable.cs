@@ -34,6 +34,7 @@ namespace SkiResortMod.Systems
             "SkiDaySystem",
             "SkiGroomerSystem",
             "SkiGuestCounterSystem",
+            "SkiHotelSystem",
             "SkiLiftTicketSystem",
             "SkiLodgeParkingSystem",
             "SkiOutingSnapSystem",
@@ -254,24 +255,24 @@ namespace SkiResortMod.Systems
             0x8ul,   // Game.Areas.CurrentOverlayDistrict: LeisureDistrictCheckSystem
             0x4000ul,   // Game.Areas.Geometry: SkiDaySystem
             0x8ul,   // Game.Areas.LeisureDistrict: LeisureDistrictCheckSystem
-            0x8004000ul,   // Game.Areas.Node: SkiDaySystem, SkiRunOutlineSystem
+            0x10004000ul,   // Game.Areas.Node: SkiDaySystem, SkiRunOutlineSystem
             0x1000ul,   // Game.Buildings.AmusementRideBuilding: SkiCustodyHeal
-            0x480000ul,   // Game.Buildings.AttractivenessProvider: SkiOutingSnapSystem, SkiResortAttractivenessSystem, StatsProviderSumBurst
-            0x3004dc720ul,   // Game.Buildings.Building: PanoramaSystem, SkiAvalancheMapSystem, SkiBuildingLightsSystem, SkiCarrierSystem, SkiDaySystem, SkiGroomerSystem, SkiGuestCounterSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiResortAttractivenessSystem, StaffBurst, TrailRibbonSystem, TrailSignSystem
-            0x40000ul,   // Game.Buildings.CarParkingFacility: SkiLodgeParkingSystem
+            0x900000ul,   // Game.Buildings.AttractivenessProvider: SkiOutingSnapSystem, SkiResortAttractivenessSystem, StatsProviderSumBurst
+            0x6009bc720ul,   // Game.Buildings.Building: PanoramaSystem, SkiAvalancheMapSystem, SkiBuildingLightsSystem, SkiCarrierSystem, SkiDaySystem, SkiGroomerSystem, SkiGuestCounterSystem, SkiHotelSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiResortAttractivenessSystem, StaffBurst, TrailRibbonSystem, TrailSignSystem
+            0x80000ul,   // Game.Buildings.CarParkingFacility: SkiLodgeParkingSystem
             0x200ul,   // Game.Buildings.CitizenPresence: SkiBuildingLightsSystem
-            0x424040ul,   // Game.Buildings.Efficiency: ResortParkRulesSystem, SkiDaySystem, SkiLiftTicketSystem, SkiResortAttractivenessSystem, StaffBurst
+            0x844040ul,   // Game.Buildings.Efficiency: ResortParkRulesSystem, SkiDaySystem, SkiLiftTicketSystem, SkiResortAttractivenessSystem, StaffBurst
             0x0ul,   // Game.Buildings.ElectricityConsumer: LiftPowerReadBurst
-            0x100008400ul,   // Game.Buildings.Extension: SkiCarrierSystem, SkiGroomerSystem, TrailRibbonSystem
+            0x200008400ul,   // Game.Buildings.Extension: SkiCarrierSystem, SkiGroomerSystem, TrailRibbonSystem
             0x20ul,   // Game.Buildings.Hospital: PanoramaSystem
             0x2000ul,   // Game.Buildings.InstalledUpgrade: SkiDayLunchShareSystem
-            0x44040ul,   // Game.Buildings.LeisureProvider: ResortParkRulesSystem, SkiDaySystem, SkiLodgeParkingSystem
+            0x84040ul,   // Game.Buildings.LeisureProvider: ResortParkRulesSystem, SkiDaySystem, SkiLodgeParkingSystem
             0x2000ul,   // Game.Buildings.LocationVisitor: SkiDayLunchShareSystem
             0x40ul,   // Game.Buildings.Park: ResortParkRulesSystem
             0x40ul,   // Game.Buildings.ParkNotifications: ResortParkRulesSystem
             0x2000ul,   // Game.Buildings.ParkVisitorCounter: SkiDayLunchShareSystem
-            0x2a5000ul,   // Game.Buildings.PropertyRenter: SkiCustodyHeal, SkiDaySystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
-            0x80020ul,   // Game.Buildings.Renter: PanoramaSystem, SkiOutingSnapSystem
+            0x565000ul,   // Game.Buildings.PropertyRenter: SkiCustodyHeal, SkiDaySystem, SkiHotelSystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
+            0x120020ul,   // Game.Buildings.Renter: PanoramaSystem, SkiHotelSystem, SkiOutingSnapSystem
             0x40ul,   // Game.Buildings.VisitorNotifications: ResortParkRulesSystem
             0x4000ul,   // Game.Citizens.AttendingMeeting: SkiDaySystem
             0x4000ul,   // Game.Citizens.BicycleOwner: SkiDaySystem
@@ -279,123 +280,123 @@ namespace SkiResortMod.Systems
             0x4000ul,   // Game.Citizens.Child: SkiDaySystem
             0x16000ul,   // Game.Citizens.Citizen: SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem
             0x4000ul,   // Game.Citizens.CommuterHousehold: SkiDaySystem
-            0x94000ul,   // Game.Citizens.CoordinatedMeeting: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
-            0x90000ul,   // Game.Citizens.CoordinatedMeetingAttendee: SkiGuestCounterSystem, SkiOutingSnapSystem
-            0x97100ul,   // Game.Citizens.CurrentBuilding: SkiAvalancheMapSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
-            0x85000ul,   // Game.Citizens.CurrentTransport: SkiCustodyHeal, SkiDaySystem, SkiOutingSnapSystem
+            0x114000ul,   // Game.Citizens.CoordinatedMeeting: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
+            0x110000ul,   // Game.Citizens.CoordinatedMeetingAttendee: SkiGuestCounterSystem, SkiOutingSnapSystem
+            0x137100ul,   // Game.Citizens.CurrentBuilding: SkiAvalancheMapSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem, SkiHotelSystem, SkiOutingSnapSystem
+            0x105000ul,   // Game.Citizens.CurrentTransport: SkiCustodyHeal, SkiDaySystem, SkiOutingSnapSystem
             0x1000ul,   // Game.Citizens.EngagedInActivity: SkiCustodyHeal
             0x1000ul,   // Game.Citizens.ExpectedRidePassenger: SkiCustodyHeal
             0x4000ul,   // Game.Citizens.HealthProblem: SkiDaySystem
             0x4000ul,   // Game.Citizens.HomelessHousehold: SkiDaySystem
-            0x2b4000ul,   // Game.Citizens.Household: SkiDaySystem, SkiGuestCounterSystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
-            0xa4000ul,   // Game.Citizens.HouseholdCitizen: SkiDaySystem, SkiLiftTicketSystem, SkiOutingSnapSystem
-            0x94000ul,   // Game.Citizens.HouseholdMember: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
+            0x554000ul,   // Game.Citizens.Household: SkiDaySystem, SkiGuestCounterSystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
+            0x164000ul,   // Game.Citizens.HouseholdCitizen: SkiDaySystem, SkiHotelSystem, SkiLiftTicketSystem, SkiOutingSnapSystem
+            0x114000ul,   // Game.Citizens.HouseholdMember: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
             0x4000ul,   // Game.Citizens.HouseholdNeed: SkiDaySystem
             0x14000ul,   // Game.Citizens.Leisure: SkiDaySystem, SkiGuestCounterSystem
             0x4000ul,   // Game.Citizens.LodgingSeeker: SkiDaySystem
             0x4000ul,   // Game.Citizens.Student: SkiDaySystem
-            0x294000ul,   // Game.Citizens.TouristHousehold: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem, SkiReachCensusSystem
+            0x514000ul,   // Game.Citizens.TouristHousehold: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem, SkiReachCensusSystem
             0x4000ul,   // Game.Citizens.TravelPurpose: SkiDaySystem
             0x4000ul,   // Game.Citizens.TripNeeded: SkiDaySystem
             0x4000ul,   // Game.Citizens.Worker: SkiDaySystem
             0x80ul,   // Game.City.CityModifier: ResortTourismBonusSystem
-            0x20000ul,   // Game.City.PlayerMoney: AccrualDebitBurst, SkiLiftTicketSystem
+            0x40000ul,   // Game.City.PlayerMoney: AccrualDebitBurst, SkiLiftTicketSystem
             0x4000ul,   // Game.City.Population: SkiDaySystem
             0x1000ul,   // Game.Common.BatchesUpdated: SkiCustodyHeal
-            0x30004dc06ul,   // Game.Common.Deleted: ChairNumberSystem, ChairPinSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailRibbonSystem, TrailSignSystem
-            0x44000ul,   // Game.Common.Destroyed: SkiDaySystem, SkiLodgeParkingSystem
-            0x20045c00ul,   // Game.Common.Owner: SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiLodgeParkingSystem, SkiSnowInjectionSystem
-            0x380048520ul,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
-            0x80000ul,   // Game.Common.Target: SkiOutingSnapSystem
+            0x60008dc06ul,   // Game.Common.Deleted: ChairNumberSystem, ChairPinSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailRibbonSystem, TrailSignSystem
+            0x84000ul,   // Game.Common.Destroyed: SkiDaySystem, SkiLodgeParkingSystem
+            0x40085c00ul,   // Game.Common.Owner: SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiLodgeParkingSystem, SkiSnowInjectionSystem
+            0x700088520ul,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
+            0x100000ul,   // Game.Common.Target: SkiOutingSnapSystem
             0x100ul,   // Game.Common.Terrain: SkiAvalancheMapSystem
             0x4000ul,   // Game.Common.TimeData: SkiDaySystem
             0x1000ul,   // Game.Common.Updated: SkiCustodyHeal
             0x0ul,   // Game.Companies.Employee: StaffBurst
-            0x84020ul,   // Game.Companies.LodgingProvider: PanoramaSystem, SkiDaySystem, SkiOutingSnapSystem
+            0x124020ul,   // Game.Companies.LodgingProvider: PanoramaSystem, SkiDaySystem, SkiHotelSystem, SkiOutingSnapSystem
             0x4000ul,   // Game.Companies.ResourceBuyer: SkiDaySystem
             0x0ul,   // Game.Companies.WorkProvider: StaffBurst
-            0x85400ul,   // Game.Creatures.CurrentVehicle: SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroupCutBurst, SkiOutingSnapSystem, SkiSeatScanBurst
+            0x105400ul,   // Game.Creatures.CurrentVehicle: SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroupCutBurst, SkiOutingSnapSystem, SkiSeatScanBurst
             0x4000ul,   // Game.Creatures.Divert: SkiDaySystem
             0x0ul,   // Game.Creatures.GroupCreature: SkiSeatScanBurst
             0x0ul,   // Game.Creatures.GroupMember: SkiGroupCutBurst, SkiSeatScanBurst
             0x1000ul,   // Game.Creatures.HumanCurrentLane: SkiCustodyHeal
             0x5000ul,   // Game.Creatures.Resident: SkiCustodyHeal, SkiDaySystem, SkiSeatScanBurst
-            0x801000ul,   // Game.Creatures.RidePassengerAnimation: SkiCustodyHeal, SkiRiderComposeSystem
-            0xa4000ul,   // Game.Economy.Resources: SkiDaySystem, SkiLiftTicketSystem, SkiOutingSnapSystem
+            0x1001000ul,   // Game.Creatures.RidePassengerAnimation: SkiCustodyHeal, SkiRiderComposeSystem
+            0x144000ul,   // Game.Economy.Resources: SkiDaySystem, SkiLiftTicketSystem, SkiOutingSnapSystem
             0x10ul,   // Game.Effects.EffectInstance: LiftSoundSystem
             0x10ul,   // Game.Effects.SourceUpdateData: LiftSoundSystem
             0x4000ul,   // Game.Events.AttendingEvent: SkiDaySystem
             0x4000ul,   // Game.Events.InDanger: SkiDaySystem
             0x20ul,   // Game.Net.Aggregated: PanoramaSystem
-            0x100000100ul,   // Game.Net.Composition: SkiAvalancheMapSystem, TrackSweepBurst, TrailRibbonSystem
-            0x40000ul,   // Game.Net.ConnectionLane: SkiLodgeParkingSystem
-            0x300048020ul,   // Game.Net.Curve: PanoramaSystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailRibbonSystem, TrailSignSystem
-            0x200008000ul,   // Game.Net.Edge: SkiGroomerSystem, TrailSignSystem
-            0x40000ul,   // Game.Net.EdgeLane: SkiLodgeParkingSystem
-            0x40000ul,   // Game.Net.GarageLane: SkiLodgeParkingSystem
-            0x40000ul,   // Game.Net.LaneConnection: SkiLodgeParkingSystem
-            0x40000ul,   // Game.Net.LaneObject: SkiLodgeParkingSystem
+            0x200000100ul,   // Game.Net.Composition: SkiAvalancheMapSystem, TrackSweepBurst, TrailRibbonSystem
+            0x80000ul,   // Game.Net.ConnectionLane: SkiLodgeParkingSystem
+            0x600088020ul,   // Game.Net.Curve: PanoramaSystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailRibbonSystem, TrailSignSystem
+            0x400008000ul,   // Game.Net.Edge: SkiGroomerSystem, TrailSignSystem
+            0x80000ul,   // Game.Net.EdgeLane: SkiLodgeParkingSystem
+            0x80000ul,   // Game.Net.GarageLane: SkiLodgeParkingSystem
+            0x80000ul,   // Game.Net.LaneConnection: SkiLodgeParkingSystem
+            0x80000ul,   // Game.Net.LaneObject: SkiLodgeParkingSystem
             0x400ul,   // Game.Net.Node: SkiCarrierSystem
-            0x40000ul,   // Game.Net.ParkingLane: SkiLodgeParkingSystem
-            0x100000120ul,   // Game.Net.Road: PanoramaSystem, SkiAvalancheMapSystem, TrailRibbonSystem
-            0x40000ul,   // Game.Net.SubLane: SkiLodgeParkingSystem, TrackSweepBurst
-            0x40000ul,   // Game.Net.SubNet: SkiLodgeParkingSystem
+            0x80000ul,   // Game.Net.ParkingLane: SkiLodgeParkingSystem
+            0x200000120ul,   // Game.Net.Road: PanoramaSystem, SkiAvalancheMapSystem, TrailRibbonSystem
+            0x80000ul,   // Game.Net.SubLane: SkiLodgeParkingSystem, TrackSweepBurst
+            0x80000ul,   // Game.Net.SubNet: SkiLodgeParkingSystem
             0x0ul,   // Game.Net.TrackLane: TrackSweepBurst
             0x100ul,   // Game.Net.TrainTrack: SkiAvalancheMapSystem
             0x100ul,   // Game.Net.TramTrack: SkiAvalancheMapSystem
             0x40ul,   // Game.Notifications.IconCommandBuffer: ResortParkRulesSystem
             0x8000ul,   // Game.Objects.Object: SkiGroomerSystem
             0x4000ul,   // Game.Objects.OutsideConnection: SkiDaySystem
-            0x1801000ul,   // Game.Objects.Relative: SkiCustodyHeal, SkiRiderComposeSystem, SkiRiderGearSystem, SkiSeatScanBurst
-            0x40000ul,   // Game.Objects.SubObject: SkiLodgeParkingSystem
-            0x2000000ul,   // Game.Objects.Surface: SkiRoofSnowSystem
-            0xb03aed536ul,   // Game.Objects.Transform: ChairNumberSystem, ChairPinSystem, LiftSoundSystem, PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiReachCensusSystem, SkiRiderComposeSystem, SkiRiderGearSystem, SkiRoofSnowSystem, TrailRibbonSystem, TrailSignSystem, TramShuttleSystem
-            0x100000420ul,   // Game.Objects.Tree: PanoramaSystem, SkiCarrierSystem, TrailRibbonSystem
+            0x3001000ul,   // Game.Objects.Relative: SkiCustodyHeal, SkiRiderComposeSystem, SkiRiderGearSystem, SkiSeatScanBurst
+            0x80000ul,   // Game.Objects.SubObject: SkiLodgeParkingSystem
+            0x4000000ul,   // Game.Objects.Surface: SkiRoofSnowSystem
+            0x16075ed536ul,   // Game.Objects.Transform: ChairNumberSystem, ChairPinSystem, LiftSoundSystem, PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiHotelSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiReachCensusSystem, SkiRiderComposeSystem, SkiRiderGearSystem, SkiRoofSnowSystem, TrailRibbonSystem, TrailSignSystem, TramShuttleSystem
+            0x200000420ul,   // Game.Objects.Tree: PanoramaSystem, SkiCarrierSystem, TrailRibbonSystem
             0x5000ul,   // Game.Objects.Unspawned: SkiCustodyHeal, SkiDaySystem
             0x1000ul,   // Game.Pathfind.PathElement: SkiCustodyHeal
-            0x40000ul,   // Game.Pathfind.PathNode: SkiLodgeParkingSystem
+            0x80000ul,   // Game.Pathfind.PathNode: SkiLodgeParkingSystem
             0x5800ul,   // Game.Pathfind.PathOwner: SkiCoachSystem, SkiCustodyHeal, SkiDaySystem
             0x0ul,   // Game.Policies.Modify: StaffBurst
             0x0ul,   // Game.Policies.Policy: StaffBurst
             0x2000ul,   // Game.Prefabs.AmusementRideData: SkiDayLunchShareSystem
-            0x8000000ul,   // Game.Prefabs.AreaGeometryData: SkiRunOutlineSystem
-            0x100000000ul,   // Game.Prefabs.BuildingData: TrailRibbonSystem
-            0x800000ul,   // Game.Prefabs.CharacterElement: SkiRiderComposeSystem
-            0x100000100ul,   // Game.Prefabs.CompositionFlags: SkiAvalancheMapSystem, TrailRibbonSystem
+            0x10000000ul,   // Game.Prefabs.AreaGeometryData: SkiRunOutlineSystem
+            0x200020000ul,   // Game.Prefabs.BuildingData: SkiHotelSystem, TrailRibbonSystem
+            0x1000000ul,   // Game.Prefabs.CharacterElement: SkiRiderComposeSystem
+            0x200000100ul,   // Game.Prefabs.CompositionFlags: SkiAvalancheMapSystem, TrailRibbonSystem
             0x4000ul,   // Game.Prefabs.EconomyParameterData: SkiDaySystem
             0x8000ul,   // Game.Prefabs.FenceData: SkiGroomerSystem
-            0x80000ul,   // Game.Prefabs.HaveCoordinatedMeetingData: SkiOutingSnapSystem
-            0x100000100ul,   // Game.Prefabs.NetCompositionData: SkiAvalancheMapSystem, TrailRibbonSystem
+            0x100000ul,   // Game.Prefabs.HaveCoordinatedMeetingData: SkiOutingSnapSystem
+            0x200000100ul,   // Game.Prefabs.NetCompositionData: SkiAvalancheMapSystem, TrailRibbonSystem
             0x8000ul,   // Game.Prefabs.NetData: SkiGroomerSystem
             0x8000ul,   // Game.Prefabs.NetFenceData: SkiGroomerSystem
-            0x200008020ul,   // Game.Prefabs.NetGeometryData: PanoramaSystem, SkiGroomerSystem, TrailSignSystem
-            0x300000520ul,   // Game.Prefabs.ObjectGeometryData: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, TrailRibbonSystem, TrailSignSystem
+            0x400008020ul,   // Game.Prefabs.NetGeometryData: PanoramaSystem, SkiGroomerSystem, TrailSignSystem
+            0x600000520ul,   // Game.Prefabs.ObjectGeometryData: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, TrailRibbonSystem, TrailSignSystem
             0x40ul,   // Game.Prefabs.ParkData: ResortParkRulesSystem
-            0x40000ul,   // Game.Prefabs.ParkingLaneData: SkiLodgeParkingSystem
-            0x200000000ul,   // Game.Prefabs.PowerLineData: TrailSignSystem
+            0x80000ul,   // Game.Prefabs.ParkingLaneData: SkiLodgeParkingSystem
+            0x400000000ul,   // Game.Prefabs.PowerLineData: TrailSignSystem
             0x1000ul,   // Game.Prefabs.PrefabData: SkiCustodyHeal
-            0x30a8cfd68ul,   // Game.Prefabs.PrefabRef: LeisureDistrictCheckSystem, PanoramaSystem, ResortParkRulesSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiRiderComposeSystem, SkiRoofSnowSystem, SkiRunOutlineSystem, TrailRibbonSystem, TrailSignSystem
+            0x6151afd68ul,   // Game.Prefabs.PrefabRef: LeisureDistrictCheckSystem, PanoramaSystem, ResortParkRulesSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGroomerSystem, SkiHotelSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiRiderComposeSystem, SkiRoofSnowSystem, SkiRunOutlineSystem, TrailRibbonSystem, TrailSignSystem
             0x4000ul,   // Game.Prefabs.PublicTransportVehicleData: SkiDaySystem
             0x0ul,   // Game.Prefabs.RoadComposition: TrackSweepBurst
             0x20ul,   // Game.Prefabs.RoadData: PanoramaSystem
             0x0ul,   // Game.Prefabs.TrackComposition: TrackSweepBurst
             0x20ul,   // Game.Prefabs.TransportStopData: PanoramaSystem
             0x2000ul,   // Game.Prefabs.VisitLocationData: SkiDayLunchShareSystem
-            0x800000ul,   // Game.Rendering.Animated: SkiRiderComposeSystem
-            0x400000001ul,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
-            0x1808400ul,   // Game.Rendering.CullingInfo: SkiCarrierSystem, SkiGroomerSystem, SkiRiderComposeSystem, SkiRiderGearSystem
-            0x1800400ul,   // Game.Rendering.InterpolatedTransform: SkiCarrierSystem, SkiRiderComposeSystem, SkiRiderGearSystem
-            0x800000ul,   // Game.Rendering.MeshGroup: SkiRiderComposeSystem
-            0x1c100100ul,   // Game.Rendering.OverlayRenderSystem.BoundsData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
-            0x1c100100ul,   // Game.Rendering.OverlayRenderSystem.Buffer: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
-            0x1c100100ul,   // Game.Rendering.OverlayRenderSystem.CurveData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
-            0x1c100100ul,   // Game.Rendering.OverlayRenderSystem.CustomMeshdData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
-            0x1c100100ul,   // Game.Rendering.OverlayRenderSystem.TextMeshData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
-            0x400000001ul,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
-            0x40000ul,   // Game.Routes.CarParking: SkiLodgeParkingSystem
+            0x1000000ul,   // Game.Rendering.Animated: SkiRiderComposeSystem
+            0x800000001ul,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
+            0x3008400ul,   // Game.Rendering.CullingInfo: SkiCarrierSystem, SkiGroomerSystem, SkiRiderComposeSystem, SkiRiderGearSystem
+            0x3000400ul,   // Game.Rendering.InterpolatedTransform: SkiCarrierSystem, SkiRiderComposeSystem, SkiRiderGearSystem
+            0x1000000ul,   // Game.Rendering.MeshGroup: SkiRiderComposeSystem
+            0x38200100ul,   // Game.Rendering.OverlayRenderSystem.BoundsData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
+            0x38200100ul,   // Game.Rendering.OverlayRenderSystem.Buffer: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
+            0x38200100ul,   // Game.Rendering.OverlayRenderSystem.CurveData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
+            0x38200100ul,   // Game.Rendering.OverlayRenderSystem.CustomMeshdData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
+            0x38200100ul,   // Game.Rendering.OverlayRenderSystem.TextMeshData: BaseOutlineBurst, SkiAvalancheMapSystem, SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder, TrailOverlayBurst
+            0x800000001ul,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
+            0x80000ul,   // Game.Routes.CarParking: SkiLodgeParkingSystem
             0x4000ul,   // Game.Routes.Connected: SkiDaySystem
             0x4000ul,   // Game.Routes.CurrentRoute: SkiDaySystem
-            0x200000000ul,   // Game.Routes.LivePath: TrailSignSystem
+            0x400000000ul,   // Game.Routes.LivePath: TrailSignSystem
             0x4000ul,   // Game.Routes.Position: SkiDaySystem
             0x4000ul,   // Game.Routes.RouteInfo: SkiDaySystem
             0x4000ul,   // Game.Routes.RouteSegment: SkiDaySystem
@@ -403,21 +404,21 @@ namespace SkiResortMod.Systems
             0x4000ul,   // Game.Routes.TransportLine: SkiDaySystem
             0x4000ul,   // Game.Routes.TransportStop: SkiDaySystem
             0x4000ul,   // Game.Routes.WaitingPassengers: SkiDaySystem
-            0x180000120ul,   // Game.Simulation.SurfaceWater: PanoramaSystem, SkiAvalancheMapSystem, TrailMapReliefSystem, TrailRibbonSystem
-            0x3e1009524ul,   // Game.Simulation.TerrainHeightData: ChairPinSystem, PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCustodyHeal, SkiGroomerSystem, SkiRiderGearSystem, SkiSnowInjectionSystem, TBarTrackSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
+            0x300000120ul,   // Game.Simulation.SurfaceWater: PanoramaSystem, SkiAvalancheMapSystem, TrailMapReliefSystem, TrailRibbonSystem
+            0x7c2009524ul,   // Game.Simulation.TerrainHeightData: ChairPinSystem, PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCustodyHeal, SkiGroomerSystem, SkiRiderGearSystem, SkiSnowInjectionSystem, TBarTrackSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
             0x4000ul,   // Game.Simulation.UpdateFrame: SkiDaySystem
-            0x180000120ul,   // Game.Simulation.WaterSurfaceData: PanoramaSystem, SkiAvalancheMapSystem, TrailMapReliefSystem, TrailRibbonSystem
-            0x8000000ul,   // Game.Tools.Error: SkiRunOutlineSystem
+            0x300000120ul,   // Game.Simulation.WaterSurfaceData: PanoramaSystem, SkiAvalancheMapSystem, TrailMapReliefSystem, TrailRibbonSystem
+            0x10000000ul,   // Game.Tools.Error: SkiRunOutlineSystem
             0x2ul,   // Game.Tools.Hidden: ChairNumberSystem
-            0x8008400ul,   // Game.Tools.Temp: SkiCarrierSystem, SkiGroomerSystem, SkiRunOutlineSystem
-            0x8000000ul,   // Game.Tools.Warning: SkiRunOutlineSystem
+            0x10008400ul,   // Game.Tools.Temp: SkiCarrierSystem, SkiGroomerSystem, SkiRunOutlineSystem
+            0x10000000ul,   // Game.Tools.Warning: SkiRunOutlineSystem
             0x1000ul,   // Game.Vehicles.AmusementRideCart: SkiCustodyHeal
             0x4000ul,   // Game.Vehicles.Bicycle: SkiDaySystem
             0x1000ul,   // Game.Vehicles.Blocker: SkiCustodyHeal
             0x800ul,   // Game.Vehicles.CarCurrentLane: SkiCoachSystem
             0x4000ul,   // Game.Vehicles.Controller: SkiDaySystem, SkiGroupCutBurst
-            0x24000ul,   // Game.Vehicles.OwnedVehicle: SkiDaySystem, SkiLiftTicketSystem
-            0x44000ul,   // Game.Vehicles.ParkedCar: SkiDaySystem, SkiLodgeParkingSystem
+            0x44000ul,   // Game.Vehicles.OwnedVehicle: SkiDaySystem, SkiLiftTicketSystem
+            0x84000ul,   // Game.Vehicles.ParkedCar: SkiDaySystem, SkiLodgeParkingSystem
             0x0ul,   // Game.Vehicles.Passenger: SkiGroupCutBurst
             0x4000ul,   // Game.Vehicles.PersonalCar: SkiDaySystem
             0x4800ul,   // Game.Vehicles.PublicTransport: SkiCoachSystem, SkiDaySystem

@@ -88,6 +88,7 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapLabelDim: rgba(82, 90, 104, 1);          // P3a (T347): a stats label on the paper (dim by color, never by opacity)
   --hubMapTrack: rgba(200, 207, 215, 1);           // P3a: the share bar's empty track on the paper
   --hubMergeFits: rgb(110, 220, 120);
+  --hubMergeHotel: rgb(96, 178, 255);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
   --hubTick: rgba(255, 255, 255, 0.5);
@@ -213,7 +214,7 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: calc(60rem * var(--fontScale));
+  width: calc(56rem * var(--fontScale));
   height: calc(42rem * var(--fontScale));
   margin-right: 8rem;
   font-size: calc(36rem * var(--fontScale));   // the marker's shapes are in em
@@ -2708,50 +2709,67 @@ $tabH: calc(24rem * var(--fontScale));
   line-height: 1.2;
 }
 
-// -- the merge card (contract 35): the Ski Bus card's box, but it takes clicks (tier chips, Merge, Unmerge) ------------------
+// -- the building card: the side card's box, but it takes clicks (its button) ------------------
 .mergeCard {
   pointer-events: auto;
-  width: calc(340rem + 260rem * var(--fontScaleChange));   // wider than the plain card at large text: "State" beside "Near the trails and lifts"
+  width: calc(340rem + 260rem * var(--fontScaleChange));   // wider than the plain card at large text: a line keeps its words together
 }
 
-// The tier picker is a list, one tier per row (DECISIONS 621): the role names ("Mountain restaurant") do not fit five to a row of
-// the 340rem card (at text scale 1.0), and a chip row would cut or shrink them. Five rows at most.
-.mergeTiers {
+// One of the four parts (Does, Now, Costs, Better): its name at the left, its lines beside it.
+.cardSlot {
   display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
+  flex-direction: row;
+  align-items: flex-start;
+  padding-top: 5rem;
   padding-left: 10rem;
   padding-right: 10rem;
-  padding-bottom: 4rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
 }
 
-.mergeTierCell {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 2rem;
-}
-
-.mergeTiers .pickerLabel {
-  text-align: left;
-}
-
-// The one-time fee at the right end of a tier row. Fixed share, never shrinks, so the name shrinks first.
-.mergeTierFee {
+.cardSlotName {
   flex-grow: 0;
   flex-shrink: 0;
-  padding-left: 6rem;
-  line-height: calc(20rem * var(--fontScale));
-  text-align: right;
-  white-space: nowrap;
+  width: calc(56rem * var(--fontScale));
+  color: var(--hubTextDim);
 }
 
-// Contract 53 (T231): a tier fee the city cannot pay now.
-.mergeTierFeeShort {
+.cardSlotLines {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.cardLine {
+  padding-bottom: 2rem;
+  white-space: normal;
+}
+
+.cardRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;   // a long value goes under its name at large text
+  justify-content: space-between;
+}
+
+.cardRowName {
+  flex-shrink: 1;
+  padding-right: 10rem;
+}
+
+.cardRowValue {
+  flex-shrink: 1;
+}
+
+.cardLineWarn {
   color: var(--hubCaution);
 }
 
-// Contract 37: the merge overlay's legend (MergedFold.MergeLegend): beside the fold's chip and in the Build strip's first status line.
-// Swatch colors = SkiMergeOverlaySystem s_Allowed / s_TooSmall (sRGB).
+// Contract 37: the merge overlay's legend (BuildingCard.MergeLegend): beside the fold's chip and in the Build strip's first status line.
+// Swatch colors = SkiMergeOverlaySystem s_Allowed / s_Hotel / s_TooSmall (sRGB).
 .mergeLegend {
   display: flex;
   flex-direction: row;
@@ -2796,6 +2814,10 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubMergeFits);
 }
 
+.mergeSwatchHotel {
+  background-color: var(--hubMergeHotel);
+}
+
 .mergeSwatchTooSmall {
   background-color: var(--hubMergeTooSmall);
 }
@@ -2807,20 +2829,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mergeLegendLabel {
   color: var(--hubTextDim);
-}
-
-// The merge card's Merge / Change / Unmerge: the hub's action buttons, 6 rem apart.
-.mergeAction {
-  margin-left: 6rem;
-}
-
-// Contract 39: the merge card's no-geometry warning. A wrapped line in the warning color, like .reasonLine.
-.mergeWarn {
-  padding: 4rem 10rem 2rem 10rem;
-  color: var(--hubCaution);
-  font-size: var(--fontSizeXS);
-  line-height: 130%;
-  white-space: normal;
 }
 
 .mergeActions {

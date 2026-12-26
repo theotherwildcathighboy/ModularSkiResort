@@ -3,8 +3,8 @@
  * view), in C#'s order (BuildingRow, buildings$).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * A grooming shed or pump house folds into its panel; under a pump house stands the button for trails without snow guns. Below the rows: the guest loss and the snowmaking order (Operations.tsx).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, lodgeSeats$, lodgeParking$, operations$ (no Demand: the joins are by
+ * A grooming shed or pump house folds into its panel; under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, hotels$, lodgeSeats$, lodgeParking$, operations$ (no Demand: the joins are by
  * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
@@ -13,22 +13,21 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, selectedResort$ } from "../bindings";
-import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import type { BuildItemId, BuildingRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
-import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
+import { Fold, GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
-import { staffOf } from "./StaffCard";
-import { MERGE_STATE, MERGE_TIER_ITEM } from "./MergeCard";
-import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
+import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
+import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, ofTotal } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
@@ -44,6 +43,11 @@ const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   groomingShed: BUILD_LABEL.groomingShed,
   pumpHouse: BUILD_LABEL.pumpHouse,
 };
+
+/** The people employed of the jobs ("–" while the staff are not known). */
+function staffOf(r: { staff: number; jobs: number }): JSX.Element {
+  return ofTotal(numArg(r.staff, Unit.Integer), numArg(r.jobs, Unit.Integer));
+}
 
 /** An own building's word, numbered while its area has two or more of it ("Chalet 2", "Patrol hut 2"). */
 export function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
@@ -132,11 +136,30 @@ function BuildingLine({ r, seat, parking, ops, area, words, t }: {
   );
 }
 
+/** The hotels of this ski area, closed to one line: their taken rooms of all. A click on a hotel flies there. */
+function HotelsFold({ hotels, t }: { hotels: readonly HotelRow[]; t: Translate }): JSX.Element {
+  const rooms = (n: number, total: number): JSX.Element => <LocText entry={HUB_FMT.hotelsRooms} args={{ N: numArg(n, Unit.Integer), TOTAL: numArg(total, Unit.Integer) }} />;
+  const walk = { M: numArg(RULE_DIST_M.walk, Unit.Length) };
+  const sum = (f: (h: HotelRow) => number): number => hotels.reduce((n, h) => n + f(h), 0);
+  return (
+    <Fold view={VIEW} id="hotels" label={t(HUB_LOC.hotelsFold)} value={rooms(sum((h) => h.rented), sum((h) => h.rooms))}
+      tip={<LocText entry={HUB_FMT.hotelsTip} args={walk} />}>
+      {hotels.map((h) => (
+          <Button key={entityId(h.building)} focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.lodgeRow) }} onSelect={() => hubTriggers.focusBuilding(h.building)}>
+            <div className={styles.lodgeNameLabel}>{h.name}</div>
+            <div className={styles.infoValue}>{rooms(h.rented, h.rooms)}</div>
+          </Button>
+      ))}
+    </Fold>
+  );
+}
+
 export function BuildingsView(): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
   const all = useValue(buildings$);
+  const hotels = useValue(hotels$);
   const seatRows = useValue(lodgeSeats$);
   const parkingRows = useValue(lodgeParking$);
   const ops = useValue(operations$);
@@ -147,6 +170,7 @@ export function BuildingsView(): JSX.Element {
   const unlinked = cur.isUnlinked;
   const sign = cur.row && !unlinked ? cur.row.sign : NULL_ENTITY;
   const rows = buildingsOf(all, sign);
+  const areaHotels = hotels.filter((h) => sameEntity(h.sign, sign));
   const area = operationsAreaOf(ops, sign);
   const gunless = gunlessOffer(area, runs);
   const pump = gunless ? rows.find((r) => r.kind === BUILDING_KIND.PumpHouse && r.state !== BUILDING_STATE.Destroyed) : undefined;
@@ -167,6 +191,7 @@ export function BuildingsView(): JSX.Element {
           </Fragment>
         );
       })}
+      {!unlinked && areaHotels.length > 0 && <HotelsFold hotels={areaHotels} t={t} />}
       {guestLossShown(area) && <GuestLossLine area={area} runs={runs} t={t} />}
       {snowOrderShown(area) && <SnowOrderFold area={area} runs={runs} live={live} t={t} />}
       {unlinked && (

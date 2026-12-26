@@ -16,7 +16,7 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  RULE_DIST_M, bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
 } from "./hubRules";
@@ -530,7 +530,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
           <InfoLine sub
             label={t(HUB_LOC.hotelRow)}
             value={numArg(l.hotelGuests, Unit.Integer)}
-            tip={<LocText entry={HUB_FMT.hotelTip} args={{ RENTED: numArg(l.hotelRented, Unit.Integer), ROOMS: numArg(l.hotelRooms, Unit.Integer) }} />}
+            tip={<LocText entry={HUB_FMT.hotelTip} args={{ M: numArg(RULE_DIST_M.walk, Unit.Length), RENTED: numArg(l.hotelRented, Unit.Integer), ROOMS: numArg(l.hotelRooms, Unit.Integer) }} />}
           />
         )}
       </Fold>
