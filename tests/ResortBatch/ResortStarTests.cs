@@ -182,6 +182,11 @@ namespace ResortBatch
             SkiResortScore.Result farm = Farm(30, 9000, 120), mountain = Farm(30, 45000, 800);
             C(farm.RunsCounted == 30 && farm.VarietyBands == 7 && farm.Attraction < R.AttractionGoal[4], W4, "thirty stubs on one slope: attraction " + farm.Attraction + ", the fourth star asks for 150");
             C(mountain.Attraction >= R.AttractionGoal[4], W4, "thirty real trails of 1.5 km: attraction " + mountain.Attraction);
+            SkiResortScore.Result spread = Farm(30, 9000, 600);   // the same stubs from the foot to the top of a tall hill
+            C(spread.Attraction < R.AttractionGoal[5] && spread.RunsCapacity < R.GuestGoal[5] && mountain.RunsCapacity > R.GuestGoal[5], W4,
+              "stubs on a tall hill: attraction " + spread.Attraction + ", room for " + (int)spread.RunsCapacity + " skiers a day, real trails " + (int)mountain.RunsCapacity);
+            Console.WriteLine($"STARS  thirty 300 m stubs: attraction {farm.Attraction} on 120 m, {spread.Attraction} on 600 m of vertical, room for {farm.RunsCapacity:F0} skiers a day; " +
+                              $"thirty 1.5 km trails on 800 m: {mountain.Attraction}, {mountain.RunsCapacity:F0}");
             StarFacts stubs = Facts(farm.Attraction, 5000, profit: true, good: 4, great: 8);
             stubs.Trails = 30;
             C(Stars(stubs) == 3 && Missing(4, stubs) == "Attraction", W4, "with everything else there the farm has three stars: the count is all it gains");
