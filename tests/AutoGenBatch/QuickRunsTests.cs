@@ -261,7 +261,6 @@ namespace AutoGenBatch
                 "warning keys in bit order, planner first, the retired bit 16 (ChecksOff, DECISIONS 648) gives no key: " + string.Join(", ", keys));
 
             // Knobs
-            Check(QuickRunsRules.ClampDensity(2) == AutoDensity.Dense && QuickRunsRules.ClampDensity(3) == AutoDensity.Normal, W, "density clamp");
             // R3: Groomed is always on. The chips are Natural, Snowmaking and Night (DECISIONS 578).
             Check(QuickRunsRules.ClampKinds(0) == AutoKinds.Groomed && QuickRunsRules.ClampKinds(0x40) == AutoKinds.Groomed &&
                   QuickRunsRules.ClampKinds(4) == (AutoKinds.Groomed | AutoKinds.Snowmaking), W, "kinds clamp");

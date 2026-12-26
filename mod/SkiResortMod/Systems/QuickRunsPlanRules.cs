@@ -119,6 +119,11 @@ namespace SkiResortMod.Systems
             return seeded >= 0 && seeded < plan.Lifts.Length && offLifts.Contains(plan.Lifts[seeded].Key);
         }
 
+        /// <summary>The run is on: the player did not leave it out (<paramref name="offIds"/>), and its lift and pod are on or the picked plan
+        /// needs it anyway (<paramref name="keepIds"/>, PlanChoiceRules.Toggles). The ids are AutoRun.Id.</summary>
+        public static bool RunOn(AutoPlanResult r, int run, HashSet<uint> offPods, HashSet<uint> offLifts, HashSet<int> offIds, HashSet<int> keepIds) =>
+            !offIds.Contains(r.Runs[run].Id) && (keepIds.Contains(r.Runs[run].Id) || !LeftOut(r.Resort, run, offPods, offLifts));
+
         /// <summary>One row per pod: totals over the pod's runs (enabled[i] for result.Runs[i]. A null or short array counts a run as
         /// enabled).</summary>
         public static QuickPodRow[] PodRows(AutoPlanResult result, bool[] enabled, HashSet<uint> offPods, HashSet<uint> offLifts, int[] fees = null)
