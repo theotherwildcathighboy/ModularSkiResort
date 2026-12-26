@@ -468,7 +468,7 @@ namespace LiftBatch
             check(!Regex.IsMatch(Body(down, "private void BoardDown("), @"Deadline|DayBoardingOpen|IsLiftClosed|DarkNow|ClosedBy"), W, "the ride down asks no hour, deadline, close or light");
             check(prox.Contains("(comingDown || DownAboard(v))") && Body(core, "private void UnloadAtBase(").Contains("RideDownRules.OffAtBase(r.Down, comingDown,"), W,
                   "a rider on its way down leaves at the base in every case");
-            check(top.Contains("&& !r.RideOn && !r.Down)") && Order(top, "TryLunch(", "handoff(r.Body, loop.Top)", "RideDown(loop, r, exit)", "DayAtTop(loop, r, exit)"), W,
+            check(top.Contains("&& !r.RideOn && !r.Down && !r.Through)") && Order(top, "TryLunch(", "handoff(r.Body, loop.Top)", "RideDown(loop, r, exit)", "DayAtTop(loop, r, exit)"), W,
                   "the top: lunch, skiing, the ride down, then the hidden trip");
             check(lunch.Contains("if (RideDown(loop, r, TopExit.Lap) || DayAtTop(loop, r, TopExit.Lap))"), W, "a lunch at the top ends the same way");
             check(Order(off, "r.Down = r.DownHome = false;", "Hide(r);", "HomeAfterRide(r, now);") && !Body(down, "private bool RideDown(").Contains("r.Host = loop.Top"), W,
