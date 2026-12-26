@@ -69,6 +69,16 @@ namespace SkiResortMod.Systems
             stepM = math.abs(bas.Position.y - top.Position.y);
         }
 
+        /// <summary>A guest who comes down to the mid station goes on down with the lower lift: on the way home
+        /// (<paramref name="leaving"/>), and always while the ski season is closed (<paramref name="seasonClosed"/>: a sightseer was at the
+        /// summit). Not when its lodge is nearer to the mid station than to the valley.</summary>
+        public static bool GoesOnDown(bool leaving, bool seasonClosed, float lodgeToMidM, float lodgeToValleyM) =>
+            (leaving || seasonClosed) && lodgeToValleyM <= lodgeToMidM;
+
+        /// <summary>A sightseer at the top of the lower lift changes to the upper one: the ski season is closed, its day is not over
+        /// (<paramref name="staysOut"/>), and the upper lift takes guests and brings it up in time.</summary>
+        public static bool GoesOnUp(bool seasonClosed, bool staysOut, bool upperTakes, bool inTime) => seasonClosed && staysOut && upperTakes && inTime;
+
         /// <summary>The two stations stand as a mid station.</summary>
         public static bool IsPair(in Pose top, StationDef topDef, in Pose bas, StationDef baseDef)
         {

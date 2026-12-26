@@ -46,6 +46,8 @@ Notes...
 - Guests change gondolas there, trails can start there, and you can close each gondola alone.
 - The upper gondola gets its power from the lower one. It needs no power line of its own.
 - The hub shows the two gondolas together.
+- Guests who ride down change to the lower gondola at the mid station. Skiers whose day ends there ride down to their lodge.
+- With a mid station, both gondolas run in summer too. They take sightseers from a lodge near the lower base station to the summit and back, and their upkeep is then full.
 - When the hill behind the mid station is too steep for a gondola, the preview is red and says so.
 - Two gondolas that already stand front to front in your city count as well.
 

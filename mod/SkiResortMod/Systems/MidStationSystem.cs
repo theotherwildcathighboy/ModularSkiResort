@@ -46,6 +46,9 @@ namespace SkiResortMod.Systems
         /// <summary>Counts up when a pair appears or goes.</summary>
         internal int Revision { get; private set; }
 
+        /// <summary>The pairs of this load are known (or will not be: the pass failed or this is no city).</summary>
+        internal bool Known => !m_Armed || m_Error.Tripped || m_SeenRevision >= 0;
+
         /// <summary>The gondola stations of the last pass, with their places.</summary>
         internal IReadOnlyList<MidStationRules.Station<Entity>> Stations => m_Stations;
 
@@ -56,6 +59,9 @@ namespace SkiResortMod.Systems
         internal Entity LowerBaseOf(Entity upperBase) =>
             m_Census != null && m_PartnerOf.TryGetValue(upperBase, out Entity top) && m_Census.TryGetOppositeStation(top, out Entity low) && low != upperBase
                 ? low : Entity.Null;
+
+        /// <summary>The lift between these two stations is one half of a mid station.</summary>
+        internal bool HasMid(Entity baseStation, Entity top) => m_PartnerOf.ContainsKey(baseStation) || m_PartnerOf.ContainsKey(top);
 
         /// <summary>This base station gets its power from the lower lift of its mid station.</summary>
         internal static bool IsFed(EntityManager em, Entity baseStation)

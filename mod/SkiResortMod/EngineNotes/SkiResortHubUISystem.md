@@ -414,7 +414,7 @@ Bump the contract number here and in bindings.ts (`HUB_CONTRACT`) together whene
 Appended fields and bindings by contract:
 
 - 220: LiftRow appends `below` (Entity: the row of the lift that ends at this lift's base station, front to front. Null = none). The Lifts view
-  shows the two together, with "Mid station" between them.
+  shows the two together, with "Mid station" between them. It also appends `sights` (a gondola that runs for sightseers off-season).
 - 5: `CityStats.tripPlanner` and `tripPlannerBlocksSkiDays`.
 - 6: the 25-row `SkiCatalog` build table, PROBLEM 23-25, LiftRow type / seats / speedMps, the ResortLive lodge-ladder fields.
 - 7: ResortLive `passesSoldSeason`, `passIncomeSeason`, `passHoldersThisMonth`, `passHoldersLastMonth` and CityStats

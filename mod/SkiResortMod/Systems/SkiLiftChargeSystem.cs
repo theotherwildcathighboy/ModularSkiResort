@@ -2,7 +2,8 @@
 // upkeep's too) and is debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
 // A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished or has had no
 // power past the debounce (LiftClosedRule.NoPowerHeld), and 10 % while the player's Close holds it (LiftClosedRule.PlayerHeld, StepPlayerClose) or the
-// season does (no counted run in its ski area; a tram runs off-season only with a summer lodge: SkiLiftSpreadRules.SummerLodge). The night
+// season does (no counted run in its ski area; a tram, and a gondola with a mid station, run off-season only with a summer lodge:
+// SkiLiftSpreadRules.SummerLodge). The night
 // hold changes no bill. Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the
 // upkeep's slot, self-gated cadence. A snapshot is a Transform sync point: once per snapshot, never per frame.
 // Engine notes: EngineNotes/SkiLiftChargeSystem.md
@@ -62,7 +63,8 @@ namespace SkiResortMod.Systems
             // Never saved. NoPowerHeld: complete and without power past the debounce (LiftClosedRule.NoPowerHeld): it cannot run, bills
             // NoPower (25 %), takes no new line and its line leaves (SkiRiderSystem.ClosedForRiders). TramIntake: a tram with a summer lodge
             // (SkiLiftSpreadRules.SummerLodge, its sightseers' source off-season); true for every other row.
-            public bool NoPowerHeld, TramIntake;
+            // Sights: a gondola with a mid station that runs for sightseers off-season, like such a tram.
+            public bool NoPowerHeld, TramIntake, Sights;
             // Never saved. PlayerHeld: the player's Close holds it (LiftClosedRule.PlayerHeld). It bills ClosedByPlayer (10 %) while
             // PlayerCloseState.Low says so. ClosedForDay: PlayerCloseState.WholeDay (IsClosedForDay).
             public bool PlayerHeld, ClosedForDay;
@@ -163,6 +165,10 @@ namespace SkiResortMod.Systems
         /// The boot walk to and from such a lift carries no skis (a summer sightseer). False for an unknown pair. Main thread.</summary>
         internal bool IsSeasonClosedAt(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairSeasonClosed);
 
+        /// <summary>A gondola with a mid station carries sightseers now: its ski area is closed for the season and guests come to it
+        /// (LiftCharge.Sights). Its riders are the tram's: no trail blocks its top. Main thread.</summary>
+        internal bool CarriesSights(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairSights);
+
         /// <summary>The lift is outside its lift hours now (LiftCharge.OutOfHours): the hub's "closed for the night". Main thread.</summary>
         internal bool IsOutOfHours(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairOutOfHours);
 
@@ -182,7 +188,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ski area of the lift <paramref name="station"/> belongs to, of the last snapshot; Entity.Null without one. Main thread.</summary>
         internal Entity AreaOfStation(Entity station) => m_StationAreas.TryGetValue(station, out Entity sign) ? sign : Entity.Null;
 
-        private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4, PairNoPower = 8, PairClosedForDay = 16;
+        private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4, PairNoPower = 8, PairClosedForDay = 16, PairSights = 32;
 
         /// <summary>The player closed the lift through one whole lift day and did not open it for a game hour since (PlayerCloseState.WholeDay): it
         /// adds nothing to the attraction and to the pass limit, and serves no trail. Never in the off-season. Before the first snapshot of a load
@@ -537,7 +543,8 @@ namespace SkiResortMod.Systems
             m_TramLodgesNext.Clear();
             m_SightseeingLodgesNext.Clear();
             m_LodgeSpotsBuilt = false;
-            bool tramKnown = m_Census.IsArmed && m_Census.Builds > 0 && m_Attractiveness.HasSnapshot;   // read before the lodge spots
+            m_Mid ??= World.GetOrCreateSystemManaged<MidStationSystem>();
+            bool tramKnown = m_Census.IsArmed && m_Census.Builds > 0 && m_Attractiveness.HasSnapshot && m_Mid.Known;   // read before the lodge spots
             double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);   // The lift hours of this snapshot
             double dayClose = (m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>()).DayClose;
             float total = 0f, fullKm = 0f, reducedKm = 0f;
@@ -579,6 +586,8 @@ namespace SkiResortMod.Systems
                 // A tram runs off-season only with a lodge in reach of its base (its sightseers); without one it holds like a chairlift
                 bool tramIntake = !complete || def.Mover != MoverKind.Shuttle || TramLodgeNear(baseStation);
                 areaClosed = LiftClosedRule.ClosedForLift(areaClosed, def, tramIntake);
+                bool sights = complete && MidIntake(baseStation, top);   // a gondola with a mid station: as a tram with a lodge in reach
+                areaClosed &= !sights;
                 bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, areaClosed);   // AreaClosed: the lift's own hold
                 // A lift that cannot run bills the held share: no power past the debounce (a blip keeps the full rate)
                 bool noPowerHeld = NoPowerHeldNow(new LiftKey(id, top), complete, powered, frame);
@@ -615,6 +624,7 @@ namespace SkiResortMod.Systems
                     SeasonClosed = seasonClosed,
                     NoPowerHeld = noPowerHeld,
                     TramIntake = tramIntake,
+                    Sights = sights,
                     PlayerHeld = playerHeld,
                     ClosedForDay = playerClose.WholeDay,
                     NightElsewhere = LiftClosedRule.NightOf(false, elsewhere),
@@ -626,13 +636,14 @@ namespace SkiResortMod.Systems
                 }
                 // The sightseeing fare (TakesSightseers): only while this tram carries sightseers now, inside its hours and not closed
                 // by the player at either station (a closed or sleeping tram sells no ride)
-                if (SkiMoneyRules.TramSellsRides(complete, def.Mover == MoverKind.Shuttle, tramIntake, noPowerHeld, lc.OutOfHours,
+                if (SkiMoneyRules.TramSellsRides(complete, def.Mover == MoverKind.Shuttle || sights, tramIntake, noPowerHeld, lc.OutOfHours,
                                                  PlayerClosed(baseStation) || PlayerClosed(top)))
                     AddSightseeingLodges(baseStation);
                 if (areaClosed && !r.Base.IsNull && !r.Top.IsNull)
                     m_ClosedPairsNext.Add(PairKey(baseStation, top));
                 byte pairFlags = (byte)((lc.SeasonClosed ? PairSeasonClosed : 0) | (lc.OutOfHours ? PairOutOfHours : 0) | (lc.Rests ? PairRests : 0) |
-                                        (lc.NoPowerHeld ? PairNoPower : 0) | (lc.ClosedForDay ? PairClosedForDay : 0));
+                                        (lc.NoPowerHeld ? PairNoPower : 0) | (lc.ClosedForDay ? PairClosedForDay : 0) |
+                                        (lc.Sights && lc.SeasonClosed ? PairSights : 0));
                 if (lc.ClosedForDay)
                     closedDaySignature = unchecked(closedDaySignature + 1 + 17 * PairHash(baseStation, top));
                 if (pairFlags != 0 && !r.Base.IsNull && !r.Top.IsNull)
@@ -805,7 +816,7 @@ namespace SkiResortMod.Systems
             return a.Id == b.Id && a.Top == b.Top && a.Sign == b.Sign && a.State == b.State && a.Powered == b.Powered &&
                    a.Billing == b.Billing && a.LengthM.Equals(b.LengthM) && a.RatePerMonth.Equals(b.RatePerMonth) &&
                    a.Type == b.Type && a.Closed == b.Closed && a.SeasonClosed == b.SeasonClosed && a.OutOfHours == b.OutOfHours &&
-                   a.Rests == b.Rests && a.NoPowerHeld == b.NoPowerHeld && a.TramIntake == b.TramIntake && a.PlayerHeld == b.PlayerHeld && a.ClosedForDay == b.ClosedForDay &&
+                   a.Rests == b.Rests && a.NoPowerHeld == b.NoPowerHeld && a.TramIntake == b.TramIntake && a.Sights == b.Sights && a.PlayerHeld == b.PlayerHeld && a.ClosedForDay == b.ClosedForDay &&
                    a.NightElsewhere == b.NightElsewhere;
         }
 
@@ -855,6 +866,27 @@ namespace SkiResortMod.Systems
             return any;
         }
 
+        private MidStationSystem m_Mid;
+
+        /// <summary>This lift is half of a mid station and sightseers come to it: from a lodge at its base station, or up the lift below while
+        /// the player has that one open.</summary>
+        private bool MidIntake(Entity baseStation, Entity top)
+        {
+            if (!m_Mid.HasMid(baseStation, top))
+                return false;
+            bool any = false, open = true;
+            // down the chain; more lifts than there are mid stations would be a ring
+            for (int i = m_Mid.Pairs.Count; baseStation != Entity.Null && i >= 0; i--)
+            {
+                any |= open && TramLodgeNear(baseStation);
+                if (!m_Mid.TryGetPartner(baseStation, out Entity lowerTop))
+                    break;
+                baseStation = m_Mid.LowerBaseOf(baseStation);
+                open &= !PlayerClosed(baseStation) && !PlayerClosed(lowerTop);
+            }
+            return any;
+        }
+
         /// <summary>The station lights' read (SkiBuildingLightsSystem): per complete lift of the last snapshot its base, top, ski
         /// area sign, whether it runs now (its area not closed, the tram's sightseeing exemption included; not held for power; not
         /// closed by the player at either station) and its NightElsewhere. Main thread.</summary>
@@ -876,7 +908,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Base, Sign; // Sign Null = Not linked
             public int Type; // SkiCatalog.Lifts index
-            public bool TramIntake, PlayerClosed;
+            public bool TramIntake, Sights, PlayerClosed;
         }
 
         /// <summary>The job carrier's read (MountainJobsSystem): every complete lift of the last snapshot. Main thread.</summary>
@@ -891,7 +923,7 @@ namespace SkiResortMod.Systems
                     continue;
                 into.Add(new LiftStaffRow
                 {
-                    Base = b, Sign = lc.Sign, Type = lc.Type, TramIntake = lc.TramIntake, PlayerClosed = PlayerClosed(b) || PlayerClosed(lc.Top),
+                    Base = b, Sign = lc.Sign, Type = lc.Type, TramIntake = lc.TramIntake, Sights = lc.Sights, PlayerClosed = PlayerClosed(b) || PlayerClosed(lc.Top),
                 });
             }
         }

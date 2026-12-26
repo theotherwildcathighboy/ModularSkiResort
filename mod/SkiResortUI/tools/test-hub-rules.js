@@ -407,6 +407,11 @@ function run(srcDir) {
     eq("T-mid.2 liftGroups: a lower lift of another area, a row without a base, a ring and two uppers on one top lose no row",
       [ids([at(1, 9), at(2, 0)]), ids([at(1, 2, { hasBase: false }), at(2, 0)]), ids([at(1, 2), at(2, 1)]), ids([at(1, 0), at(2, 1), at(3, 1)])],
       [[[1], [2]], [[1], [2]], [[1, 2]], [[1, 2], [3]]]);
+    const summer = { type: "gondola", sights: true, capacityPerHour: 2400 }, plain = { type: "gondola", sights: false, capacityPerHour: 2400 };
+    eq("T-mid.3 a gondola with a mid station runs for sightseers in summer, like a tram; another gondola does not",
+      [R.runsInSummer(summer), R.runsInSummer(plain), R.runsInSummer(null), R.liftRidersSightseeing(true, summer), R.liftRidersSightseeing(false, summer),
+        R.capacityInRiders([summer], true), R.capacityInRiders([summer, plain], true)],
+      [true, false, false, true, false, true, false]);
   }
   const lone = (rows) => R.loneStations(rows);
   eq("T8.9 loneStations", [lone([lift(4, 4, { hasTop: false }), lift(4, 4, { hasBase: false })]), lone([lift(4, 4, { hasTop: false }), lift(0, 0)]),
@@ -4649,7 +4654,7 @@ function run(srcDir) {
     eq("T-r160.1 liftStillOnWay / liftRidersSightseeing: walkers to a closed lift (any close) read still on the way; a tram in summer only is sightseeing",
       [R.liftStillOnWay({ service: BIND.LIFT_SERVICE.Closed, closed: false, closedWhy: 0, way: 41 }), R.liftStillOnWay({ service: 0, closed: true, closedWhy: 0, way: 3 }),
         R.liftStillOnWay({ service: 0, closed: false, closedWhy: 0, way: 41 }), R.liftStillOnWay({ service: BIND.LIFT_SERVICE.Closed, closed: true, closedWhy: 0, way: 0 }),
-        R.liftStillOnWay(null), R.liftRidersSightseeing(true, "tram"), R.liftRidersSightseeing(false, "tram"), R.liftRidersSightseeing(true, "gondola"),
+        R.liftStillOnWay(null), R.liftRidersSightseeing(true, { type: "tram" }), R.liftRidersSightseeing(false, { type: "tram" }), R.liftRidersSightseeing(true, { type: "gondola" }),
         R.liftRidersSightseeing(true, null)],
       [true, true, false, false, false, true, false, false, false]);
     eq("T-r146.7 monthShortCut: the vanilla English 'June', 'July', 'Sept' read three letters; 'Aug' and names in other languages stay",

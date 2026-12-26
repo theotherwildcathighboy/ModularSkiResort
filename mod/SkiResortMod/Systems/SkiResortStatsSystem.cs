@@ -308,6 +308,8 @@ namespace SkiResortMod.Systems
         public bool LongLine; public int Line;
         // The base station of the lift that ends at this lift's base station, front to front (MidStationSystem). Null = no mid station here.
         public Entity Below;
+        // It runs for sightseers while its area is closed for the season (SkiLiftChargeSystem.LiftCharge.Sights).
+        public bool Sights;
     }
 
     /// <summary>bindings.ts ProblemRow. Grouped by area in resorts order (ch5 §5.6).</summary>
@@ -2748,7 +2750,7 @@ namespace SkiResortMod.Systems
                 // carriers agree. Read before Carries.
                 int costMonth = -1, costRunning = -1, costClosed = -1;
                 bool reduced = false, billedClosed = false;
-                bool closed = false, seasonClosed = false, nightElsewhere = false;
+                bool closed = false, seasonClosed = false, nightElsewhere = false, sights = false;
                 if (m_LiftCharge.TryGetLift(id, topStation, out SkiLiftChargeSystem.LiftCharge lc))
                 {
                     costMonth = RoundToInt(lc.RatePerMonth);
@@ -2762,6 +2764,7 @@ namespace SkiResortMod.Systems
                     }
                     closed = lc.Closed;
                     nightElsewhere = lc.NightElsewhere;
+                    sights = lc.Sights;
                     seasonClosed = lc.SeasonClosed;   // its area is closed for the season (the summer tram included)
                 }
                 bool carries = LiftServedRule.Carries(complete, powered, closed);
@@ -2813,6 +2816,7 @@ namespace SkiResortMod.Systems
                     Entity = id,
                     Top = topStation,
                     Below = baseStation != Entity.Null ? m_Mid.LowerBaseOf(baseStation) : Entity.Null,
+                    Sights = sights,
                     Sign = resort >= 0 ? m_SignEntities[resort] : Entity.Null,
                     State = state,
                     Sections = c.Sections,
@@ -4714,6 +4718,7 @@ namespace SkiResortMod.Systems
                 h = MixE(h, r.Entity);
                 h = MixE(h, r.Top);
                 h = MixE(h, r.Below);
+                h = Mix(h, r.Sights ? 1u : 0u);
                 h = MixE(h, r.Sign);
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.State | (r.CustomName ? 1u << 8 : 0u) | (r.AlignKnown ? 1u << 9 : 0u) | (r.HasBase ? 1u << 10 : 0u) |

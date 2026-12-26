@@ -489,8 +489,14 @@ namespace LiftBatch
             check(Order(Body(core, "private void TopBlockPass("), "HazardRules.DownloadsRiders(", "bool ridesDown = RidesDown(loop);", "!(ridesDown && (r.Down || RideDownRules.Fits(r.Day, PartyOfRider(r.Body) == null)))"), W,
                   "a gondola's riders who can ride down are not taken out of their cabins");
             check(Order(Body(core, "private void Sweep()"), "!m_Bases.Contains(r.Host)", "LeaveNow(r, now);"), W, "a line at a station of no known lift ends at the lodge");
-            check(Body(down, "private bool RideDown(").Contains("PartyOfRider(r.Body) == null") && Read("SkiRiderSystem.PartyLine.cs").Contains("|| o.Down)") &&
+            check(Body(down, "private bool RideDown(").Contains("!TakesDown(loop, r.Body)") && Body(down, "private bool TakesDown(").Contains("PartyOfRider(body) == null") && Read("SkiRiderSystem.PartyLine.cs").Contains("|| o.Down)") &&
                   Read("SkiRiderSystem.PartyLine.cs").Contains("if (!r.Day || r.Down || PartyOf(r.Body) != 0)"), W, "nobody on its way down is in a family's line");
+            string on = Body(down, "private bool RideOnDown("), up = Body(down, "private bool RideOnUp("), leave = Body(day, "private void StartLeaving(");
+            check(Order(off, "rodeDown = r.Down;", "r.Down = r.DownHome = false;", "if (rodeDown && RideOnDown(r, loop.Base, goesHome))", "Hand(r, line.Entity") &&
+                  Order(leave, "if (standing && RideOnDown(r, from, true))", "r.Leaving = true;") && on.Contains("RideDown(lower, r, leaving ? TopExit.Leave : TopExit.Lap)"), W,
+                  "at a mid station the ride down goes on with the lower lift, also from the line");
+            check(Order(top, "RideOnUp(loop, r, exit)", "RideDown(loop, r, exit)") && Order(up, "SeasonClosedAt(loop)", "TakesTransfer(upper)", "r.Host = upper;"), W,
+                  "off-season a sightseer changes up at a mid station before it would ride down");
             check(day.Contains("ForgetDown();") && Body(down, "private void ForgetDown()").Contains("m_TopLoop.Clear();"), W, "a load forgets the tops");
             string publish = Body(Read("SkiCarrierSystem.Graph.cs"), "private void PublishTopBlocked()");
             check(Order(publish, "if (reach.Open > reach.Unlit)", "m_TopLitScratch.Add(m_GraphLiftBase[l]);", "m_Riders.SetTopOpen(m_TopOpenScratch, m_TopLitScratch);"), W,

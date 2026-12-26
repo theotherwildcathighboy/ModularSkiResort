@@ -1696,6 +1696,8 @@ export interface LiftRow {
   /** The row entity of the lift that ends at this lift's base station, front to front: the two are one gondola with a mid station.
    *  Entity.Null = none. */
   below: Entity;
+  /** A gondola with a mid station and a lodge at its base: it runs for sightseers while its area is closed for the season, like a tram. */
+  sights: boolean;
 }
 
 /** The riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */

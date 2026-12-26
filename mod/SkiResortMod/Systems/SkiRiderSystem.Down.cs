@@ -27,6 +27,7 @@ namespace SkiResortMod.Systems
         private int m_DownAboard;   // riders in a cabin on their way down (CountCarrierRiders)
         private readonly HashSet<Entity> m_DownCabins = new HashSet<Entity>();   // the cabins with a rider on its way down (CountCarrierRiders)
         private int m_DownBoarded, m_RodeDown, m_DownEnded;   // this load: boardings at a top, riders off at a base, fallbacks
+        private int m_MidDown, m_MidUp;   // this load: riders that changed to the lower / the upper lift at a mid station
 
         private void ForgetDown()
         {
@@ -36,7 +37,7 @@ namespace SkiResortMod.Systems
             m_TopWaiting.Clear();
             m_DownBoardedAt.Clear();
             m_DownCabins.Clear();
-            m_DownAboard = m_DownBoarded = m_RodeDown = m_DownEnded = 0;
+            m_DownAboard = m_DownBoarded = m_RodeDown = m_DownEnded = m_MidDown = m_MidUp = 0;
         }
 
         /// <summary>Custody is off and nothing counts until it starts again: no lift is kept running for riders that are gone.</summary>
@@ -142,14 +143,16 @@ namespace SkiResortMod.Systems
             RideDownRules.OpenWay(m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop), m_TopLit.Contains(loop.Base), m_DarkPhase,
                                   m_Charge != null && m_Charge.IsOutOfHours(loop.Base, loop.Top));
 
-        /// <summary>A day rider at the top that no ski carrier took goes into the top line (RideDownRules.Rides). False: the caller goes on
-        /// with the hidden trip (DayAtTop).</summary>
+        /// <summary>The top line of this lift takes this day rider down (RideDownRules.Rides).</summary>
+        private bool TakesDown(in RideLoop loop, Entity body) =>
+            BringsDown(loop) && RideDownRules.Rides(RideDownRules.Carries(KindOf(loop)), loop.Shuttle || loop.TopLoadKnown, DownStopOf(loop.Base, loop.Top),
+                                                    PartyOfRider(body) == null);
+
+        /// <summary>A day rider at the top that no ski carrier took goes into the top line. False: the caller goes on with the hidden trip
+        /// (DayAtTop).</summary>
         private bool RideDown(in RideLoop loop, Rider r, TopExit exit)
         {
-            if (!r.Day || !BringsDown(loop))
-                return false;
-            if (!RideDownRules.Rides(RideDownRules.Carries(KindOf(loop)), loop.Shuttle || loop.TopLoadKnown, DownStopOf(loop.Base, loop.Top),
-                                     PartyOfRider(r.Body) == null))
+            if (!r.Day || !TakesDown(loop, r.Body))
                 return false;
             Anchor line = AnchorAt(loop.Top, SkiCustodyRules.KindLineAnchor);
             if (line == null)
@@ -165,6 +168,76 @@ namespace SkiResortMod.Systems
             r.HeldSince = r.ReadyAt = now;
             Hide(r);   // LayOutLine places and shows it
             m_DirtyLines.Add(loop.Top);
+            return true;
+        }
+
+        // ================================================================ the mid station (MidStationRules)
+
+        private MidStationSystem m_Mid;
+
+        /// <summary>The lift that ends at the front of this base station (a mid station), as one that brings riders down.</summary>
+        private bool LiftBelow(Entity upperBase, out RideLoop lower)
+        {
+            lower = default;
+            m_Mid ??= World.GetExistingSystemManaged<MidStationSystem>();
+            if (m_Mid == null || !m_Mid.TryGetPartner(upperBase, out Entity top) || !m_TopLoop.TryGetValue(top, out int l))
+                return false;
+            lower = m_Loops[l];
+            return true;
+        }
+
+        /// <summary>A day rider of this lodge at a mid station goes on down with the lift below (MidStationRules.GoesOnDown), and that lift
+        /// takes it now.</summary>
+        private bool GoesOnDown(Entity body, Entity lodge, Entity upperBase, bool leaving, out RideLoop lower) =>
+            LiftBelow(upperBase, out lower) &&
+            MidStationRules.GoesOnDown(leaving, SeasonClosedStation(upperBase), DistanceTo(upperBase, lodge), DistanceTo(lower.Base, lodge)) &&
+            TakesDown(lower, body);
+
+        /// <summary>Off at the upper base of a mid station: into the top line of the lift below. False: no mid station here, the rider stays,
+        /// or that lift takes nobody down (the caller goes on as at any base).</summary>
+        private bool RideOnDown(Rider r, Entity upperBase, bool leaving)
+        {
+            if (!r.Day || !GoesOnDown(r.Body, r.Lodge, upperBase, leaving, out RideLoop lower) || !RideDown(lower, r, leaving ? TopExit.Leave : TopExit.Lap))
+                return false;
+            m_DirtyLines.Add(upperBase);
+            m_MidDown++;
+            return true;
+        }
+
+        /// <summary>A reroute from a mid station to the lift below is a ride down: the rider stands in the upper base's line.</summary>
+        private bool ToLowerBase(Rider r, Entity from, Entity to, uint now)
+        {
+            if (!r.Day || r.State != CustodyState.Line || to == Entity.Null || !SkiLiftDayRules.AtOrAfter(now, r.ReadyAt) || !LiftBelow(from, out RideLoop lower) ||
+                lower.Base != to || !RideDown(lower, r, TopExit.Lap))
+                return false;
+            r.WalkPlanned = false;
+            m_DirtyLines.Add(from);
+            m_MidDown++;
+            return true;
+        }
+
+        /// <summary>Off-season a sightseer at the top of the lower lift walks across the mid station into the upper lift's line
+        /// (MidStationRules.GoesOnUp). A family stays with the lower lift, as on the ride down.</summary>
+        private bool RideOnUp(in RideLoop loop, Rider r, TopExit exit)
+        {
+            m_Mid ??= World.GetExistingSystemManaged<MidStationSystem>();
+            if (m_Mid == null || PartyOfRider(r.Body) != null || !m_Mid.TryGetPartner(loop.Top, out Entity upper))
+                return false;
+            uint now = m_Simulation.frameIndex, ready = now + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Top, upper));
+            if (!MidStationRules.GoesOnUp(SeasonClosedAt(loop), exit == TopExit.Lap, TakesTransfer(upper),
+                                          SkiLiftDayRules.InLine(now, LiftDeadlineAt(upper, r.Deadline), ready, RideFramesAt(upper)) == LineExit.Stay))
+                return false;
+            Anchor line = AnchorAt(upper, SkiCustodyRules.KindLineAnchor);
+            if (line == null)
+                return false;
+            Hand(r, line.Entity, float3.zero, ActivityType.Standing);
+            r.State = CustodyState.Line;
+            r.Host = upper;
+            r.HeldSince = now;
+            r.ReadyAt = ready;
+            Hide(r);   // LayOutLine places and shows it
+            m_DirtyLines.Add(upper);
+            m_MidUp++;
             return true;
         }
 

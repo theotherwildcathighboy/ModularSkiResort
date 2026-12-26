@@ -109,7 +109,7 @@ export function LiftRiderRows({ row, riders, edit, summer }: { row: LiftRow; rid
     ? <LocText entry={HUB_FMT.liftServiceWhy} args={{ WORD: serviceWord, REASON: whyWords[whyIndex] }} /> : serviceWord;
   // A ruin has no Close toggle (it is no complete lift): its row holds the word alone
   const ruin = c.closedWhy === LIFT_CLOSED_WHY.Destroyed && !complete;
-  const sightseeing = liftRidersSightseeing(summer, row.type);   // a summer tram: sightseers, nobody skis from it
+  const sightseeing = liftRidersSightseeing(summer, row);   // sightseers: nobody skis from it
   const stillWay = liftStillOnWay(c);
   const slots: Array<RiderRow | undefined> = [];
   for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);

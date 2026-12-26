@@ -4725,6 +4725,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.BilledClosed);
                 writer.PropertyName("below");   // the lower lift of a mid station (its row's entity), Null = none
                 writer.Write(r.Below);
+                writer.PropertyName("sights");   // a gondola that runs for sightseers off-season
+                writer.Write(r.Sights);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

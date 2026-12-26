@@ -268,7 +268,8 @@ namespace SkiResortMod.Systems
         private readonly List<bool> m_LiftLeadsOn = new List<bool>();   // each graph lift at the last open pass (PublishTopBlocked)
         private int m_LiftServiceRev = int.MinValue, m_LiftServiceFrame;
 
-        /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, the tram flag.</summary>
+        /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, and which run for
+        /// sightseers: the tram, off-season also a gondola with a mid station.</summary>
         private void CollectLifts(List<GraphLift> lifts, List<Entity> bases, List<Entity> tops, List<bool> shuttles)
         {
             EntityManager em = EntityManager;
@@ -286,7 +287,7 @@ namespace SkiResortMod.Systems
                 lifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y, NoTop = !hasTop });
                 bases.Add(loop.Base);
                 tops.Add(hasTop ? loop.Top : Entity.Null);
-                shuttles.Add(loop.Shuttle);
+                shuttles.Add(m_Riders.RunsForSights(loop));
             }
         }
 

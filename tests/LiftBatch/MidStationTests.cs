@@ -32,6 +32,7 @@ namespace LiftBatch
             Ms4Snap();
             Ms5Carry();
             Ms6Ground();
+            Ms7Guests();
         }
 
         private static void Check(bool ok, string where, string msg) => s_Check(ok, "mid/" + where, msg);
@@ -119,6 +120,19 @@ namespace LiftBatch
             float3 before = from.Position + math.mul(from.Rotation, local), after = to.Position + math.mul(to.Rotation, local);
             Check(math.distance(MidStationRules.Carry(before, from, to), after) < 1e-3f, "carry", "a part moves inside its station");
             Check(math.abs(math.dot(MidStationRules.Carry(from.Rotation, from, to).value, to.Rotation.value)) > 0.99999f, "carry", "the turn is lost");
+        }
+
+        private static void Ms7Guests()
+        {
+            // lodge in the valley: 100 m from the lower base, 1,500 m from the mid station
+            Check(MidStationRules.GoesOnDown(true, false, 1500f, 100f), "guests", "a skier on the way home stays at the mid station");
+            Check(!MidStationRules.GoesOnDown(false, false, 1500f, 100f), "guests", "a skier with day left leaves the upper half");
+            Check(MidStationRules.GoesOnDown(false, true, 1500f, 100f), "guests", "a sightseer who saw the summit rides up again");
+            Check(!MidStationRules.GoesOnDown(true, false, 80f, 1500f) && !MidStationRules.GoesOnDown(false, true, 80f, 1500f), "guests", "a guest of a lodge at the mid station rides past it");
+            Check(MidStationRules.GoesOnUp(true, true, true, true), "guests", "a sightseer does not change up");
+            Check(!MidStationRules.GoesOnUp(false, true, true, true), "guests", "a skier is taken past the trails");
+            Check(!MidStationRules.GoesOnUp(true, false, true, true) && !MidStationRules.GoesOnUp(true, true, false, true) && !MidStationRules.GoesOnUp(true, true, true, false),
+                  "guests", "up at the end of the day, to a closed lift, or too late");
         }
 
         private static void Ms6Ground()

@@ -53,6 +53,27 @@ Chair and gondola stations cut a level pad and never fill. An upper base cuts it
 leaves a bank that no rope can clear. `MidStationRules.BaseFits` plans a test line of 260 m up the station's axis with the lift tool's own planner. A
 span in the first 90 m that is too low or too steep refuses the place. `StationFacingRefusalSystem` marks the preview red. The tooltip says why. On an even hill the limit is about 50 %. An upper base off the snap is not judged, like any other base station.
 
+## The guests
+
+The two lifts stay two loops. A guest changes in the line, never in a cabin.
+
+| Who | Where | Goes to | Code |
+|---|---|---|---|
+| skier going up, season open | off at the lower top | the upper line, as any top transfer | `SkiCarrierSystem.GatherTransfers` |
+| sightseer going up, season closed | off at the lower top | the upper line, on foot | `SkiRiderSystem.RideOnUp` |
+| rider coming down, on the way home or season closed | off at the upper base | the lower lift's top line | `OffAtBase`, `RideOnDown` |
+| skier in the upper line whose day ends | upper base | the same | `StartLeaving` |
+| skier whose run ends there at the end of its day | upper base | the same | `TakeIntoLineWalkHome` |
+| skier in the upper line, upper lift closed, sent to the lower lift | upper base | the same, for another ride | `ToLowerBase` |
+
+- A guest whose lodge is nearer to the mid station than to the valley goes home from there (`MidStationRules.GoesOnDown`).
+- When the lower lift takes nobody down (storm, no power, ruin), the hidden way home stands in, as at every top.
+- A family keeps the hidden way, up and down. That is the rule of the ride down.
+
+Off-season both halves run like a tram (`LiftCharge.Sights`). A lodge near the lift's own base station sends the sightseers, or the lower lift
+brings them. The lift is then not closed, bills in full, and no closed trail blocks its top (`SkiRiderSystem.RunsForSights`). A gondola without
+a mid station stands still in summer, as before.
+
 ## The power
 
 An upper base with no power line and no powered road gets its power from the lower lift. That is one `ElectricityFlowEdge` in the electricity

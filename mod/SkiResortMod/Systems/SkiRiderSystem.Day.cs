@@ -740,7 +740,7 @@ namespace SkiResortMod.Systems
                               $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline)";
                 if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     LogAfterFrame(SkiLogLine.Compact(head, $", {m_Rerouted} rerouted{WaitText()}, " +
-                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_LastRuns} skied a last run after their day, {m_RodeDown} rode down, {m_DownEnded} at a top sent home the hidden way, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
+                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_LastRuns} skied a last run after their day, {m_RodeDown} rode down, {m_MidDown} changed down and {m_MidUp} up at a mid station, {m_DownEnded} at a top sent home the hidden way, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
                                  $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                                  $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
                                  $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()}; " +
@@ -776,6 +776,8 @@ namespace SkiResortMod.Systems
                 sb.Append(", ").Append(m_CloseOffAtBase).Append(" off a closed tram at its base");
             Nonzero(sb, m_LastRuns, "skied a last run after their day");
             Nonzero(sb, m_RodeDown, "rode down");
+            Nonzero(sb, m_MidDown, "changed down at a mid station");
+            Nonzero(sb, m_MidUp, "changed up at a mid station");
             Nonzero(sb, m_DownEnded, "at a top sent home the hidden way");
             sb.Append("; latest deadline ").Append(LatestDeadlineText(now));
             if (m_GroupSkipped > 0 || m_GroupReleased > 0)
@@ -1090,9 +1092,11 @@ namespace SkiResortMod.Systems
         private void StartLeaving(Rider r, uint now, Entity from)
         {
             bool standing = r.State == CustodyState.Line && !r.Leaving && from == r.Host && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
-            r.Leaving = true;
             r.WalkPlanned = false;
             r.WalkHome = false;
+            if (standing && RideOnDown(r, from, true))
+                return;   // from a mid station the way home is the lower lift
+            r.Leaving = true;
             r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), LiftDeadlineOf(r));
             if (standing && TryHomeWalk(r, now))
             {
@@ -1128,6 +1132,11 @@ namespace SkiResortMod.Systems
         private void RerouteTo(Rider r, Entity to, uint now)
         {
             Entity from = r.Host;
+            if (ToLowerBase(r, from, to, now))
+            {
+                m_Rerouted++;
+                return;   // from a mid station to the lift below: a ride down, not a walk
+            }
             Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
             if (line != null)
             {
@@ -1282,8 +1291,12 @@ namespace SkiResortMod.Systems
             return set;
         }
 
-        /// <summary>The base station of a tram (a Shuttle loop).</summary>
-        private bool IsTramBase(Entity baseStation) => m_BaseLoop.TryGetValue(baseStation, out int l) && m_Loops[l].Shuttle;
+        /// <summary>The base station of a lift that carries sightseers now (RunsForSights).</summary>
+        private bool IsTramBase(Entity baseStation) => m_BaseLoop.TryGetValue(baseStation, out int l) && RunsForSights(m_Loops[l]);
+
+        /// <summary>A lift that sells rides and needs no open trail: a tram, and off-season a gondola with a mid station that has guests
+        /// (SkiLiftChargeSystem.CarriesSights).</summary>
+        internal bool RunsForSights(in RideLoop loop) => loop.Shuttle || (m_Charge != null && m_Charge.CarriesSights(loop.Base, loop.Top));
 
         /// <summary>The line wait (s) at a base for the entry pick: its line now (LineCountAt, once per pass) plus this pass's picks.</summary>
         private float EntryWaitS(Entity baseStation)

@@ -1260,7 +1260,7 @@ export const HUB_LOC = {
   statusLineSnow: ["SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow"],
   todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens in the morning."],
   todayWinterPump: ["SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air."],
-  todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
+  todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only sightseeing lifts are open. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
   /* the sunset rule (ResortLive.unlitCloseMin) */
   todayUnlitClose: ["SkiResort.Hub.TODAY[UnlitClose]", "Unlit trails close"],
@@ -1289,8 +1289,8 @@ export const HUB_LOC = {
   statusLimited: ["SkiResort.Hub.STATUS_WORD[Limited]", "Limited"],
   todayRunsUntil: ["SkiResort.Hub.TODAY[RunsUntil]", "Lifts open until"],
   convertMapRated: ["SkiResort.Hub.CONVERT_CARD[MapRated]", "On the map: each old run shows as the trails it becomes, in its rating color. Violet: a bowl. Red: cannot convert."],
-  guestsGroupTramRides: ["SkiResort.Hub.GUESTS_GROUP[TramRides]", "Tram rides today"],
-  tramRidesTip: ["SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's trams today. In summer the riders are sightseers: they ride up and back and do not ski."],
+  guestsGroupTramRides: ["SkiResort.Hub.GUESTS_GROUP[TramRides]", "Lift rides today"],
+  tramRidesTip: ["SkiResort.Hub.SKIERS_TIP[TramRides]", "Rides on this area's lifts today. In summer the riders are sightseers: they ride up and back and do not ski."],
   todayEventSweepStartOne: ["SkiResort.Hub.TODAY_EVENT[SweepStartOne]", "Evening sweep under way: the open trail"],
   todayMoreEventOne: ["SkiResort.Hub.TODAY[MoreEventOne]", "1 more event today"],
   todayEventPowder: ["SkiResort.Hub.TODAY_EVENT[Powder]", "Powder day"],
@@ -1633,7 +1633,7 @@ export const HUB_FMT = {
   /* {PRICE} = the slider price (Money), {WORD} = the plain demand words (GUESTS_WORD / BUYERS_WORD) */
   moneyPriceLine: ["SkiResort.Hub.MONEY_PRICE_LINE", "Ticket {PRICE} · {WORD}"],
   /* summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare) */
-  moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}"],
+  moneyPriceLineTram: ["SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · lift rides {FARE}"],
   /* summer without a tram: nothing sells rides */
   moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season"],
   /* the open season with no open trail and no tram running */
@@ -1916,10 +1916,10 @@ export const HUB_FMT = {
   todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],
   todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. The ski season can open in {MONTH}."],
   /* the summer note while a tram runs (a Shuttle lift runs with no open trail: sightseeing) */
-  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}."],
+  todaySummerTram: ["SkiResort.Hub.TODAY_FMT[SummerTram]", "Only sightseeing lifts are open in summer. The ski season can open in {MONTH}."],
   /* the off-season note one or two months before the open season (hubRules.todayAutumn), and with a tram running */
   todayAutumn: ["SkiResort.Hub.TODAY_FMT[Autumn]", "The ski season can open in {MONTH}."],
-  todayAutumnTram: ["SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only trams are open, for sightseeing. The ski season can open in {MONTH}."],
+  todayAutumnTram: ["SkiResort.Hub.TODAY_FMT[AutumnTram]", "Only sightseeing lifts are open. The ski season can open in {MONTH}."],
   todayEventNoPower: ["SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power"],
   todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} open again"],
   todayEventTrailThin: ["SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow"],

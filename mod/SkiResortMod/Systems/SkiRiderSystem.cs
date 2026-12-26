@@ -690,7 +690,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
             return
                 $"{{\"riders\":{m_Riders.Count},\"line\":{line},\"chair\":{chair},\"holding\":{hold},\"anchors\":{m_Anchors.Count},\"loops\":{m_Loops.Count}," +
-                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase},\"downBoarded\":{m_DownBoarded},\"rodeDown\":{m_RodeDown},\"downEnded\":{m_DownEnded},\"downAboard\":{m_DownAboard},\"downloaded\":{m_Downloaded}," +
+                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase},\"downBoarded\":{m_DownBoarded},\"rodeDown\":{m_RodeDown},\"downEnded\":{m_DownEnded},\"downAboard\":{m_DownAboard},\"midDown\":{m_MidDown},\"midUp\":{m_MidUp},\"downloaded\":{m_Downloaded}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
                 $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"ringWarmed\":{m_RingWarmed},\"ringFrames\":{m_RingFrames},\"ringStepMaxUs\":{(int)(m_RingStepMaxMs * 1000.0)},\"baseDropped\":{m_BaseDropped},\"stationSearches\":{m_StationSearches},\"stationDropped\":{m_StationDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
@@ -1389,10 +1389,12 @@ namespace SkiResortMod.Systems
         private void OffAtBase(in RideLoop loop, Rider r, Anchor line, uint now)
         {
             r.BoardedAt = 0;
-            bool goesHome = r.Down && r.DownHome;
+            bool goesHome = r.Down && r.DownHome, rodeDown = r.Down;
             if (r.Down)
                 m_RodeDown++;
             r.Down = r.DownHome = false;
+            if (rodeDown && RideOnDown(r, loop.Base, goesHome))
+                return;   // a mid station: into the line of the lower lift
             if (r.Day && line != null)
             {
                 Hand(r, line.Entity, float3.zero, ActivityType.Standing);
@@ -1504,6 +1506,8 @@ namespace SkiResortMod.Systems
                             m_SkiLaps++;
                             continue;
                         }
+                        if (RideOnUp(loop, r, exit))
+                            continue;   // a sightseer at a mid station: the line of the upper lift (SkiRiderSystem.Down.cs)
                         if (RideDown(loop, r, exit))
                             continue;   // no way to ski from a gondola or tram top: the line for the ride down (SkiRiderSystem.Down.cs)
                         if (DayAtTop(loop, r, exit))
