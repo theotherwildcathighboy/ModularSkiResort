@@ -44,6 +44,15 @@ namespace SkiResortMod.Systems
         internal static bool RumbleOn = true;
         internal static string LastSummary = "none this session";
 
+        internal struct Puff
+        {
+            public float3 At;
+            public quaternion Turn;
+        }
+
+        /// <summary>Set by SkiHazardSystem around one release: the mouth of the cannon that fires for it. The cloud gets one more point there.</summary>
+        internal Puff? Mouth;
+
         private struct Burn
         {
             public Entity Carrier, Owner;
@@ -339,6 +348,15 @@ namespace SkiResortMod.Systems
                     Trail = trail, Name = name, Points = pts.Length, Path = (float3[])path.Clone(), ReachM = bigM > 0f ? AvalancheCloudRules.BigReachM : 0f,
                 };
                 uint start = now + 1;
+                if (Mouth.HasValue)
+                {
+                    set.Burns.Add(new Burn
+                    {
+                        Carrier = carrier, Position = Mouth.Value.At, Rotation = Mouth.Value.Turn, Due = start,
+                        End = start + (uint)math.round(AvalancheCloudRules.LifeTopS * AvalancheCloudRules.FramesPerSecond * GraphPace),
+                    });
+                    start += (uint)AvalancheCloudRules.MouthLead(GraphPace);
+                }
                 foreach (CloudPoint p in pts)
                 {
                     var b = new Burn

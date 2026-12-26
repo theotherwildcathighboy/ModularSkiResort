@@ -3,7 +3,7 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
 import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
@@ -62,7 +62,7 @@ export function buildingsTileShown(all: readonly BuildingRow[] | null | undefine
 /** What a row's fold holds: the staff of a building with workplaces, seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
  *  building, the units, work and upkeep of a grooming shed or pump house that stands. A row with nothing to fold draws no chevron (a click only flies). */
 export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined): {
-  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; any: boolean;
+  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; cannon: boolean; any: boolean;
 } {
   const lodge = r.kind === BUILDING_KIND.Lodge;
   const merged = r.kind === BUILDING_KIND.Merged;
@@ -70,7 +70,13 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
   const carSpaces = lodge && !!parking;
   const staff = !merged && r.jobs > 0;
   const ops = isOperations(r) && r.state !== BUILDING_STATE.Destroyed;
-  return { staff, seats, carSpaces, merged, ops, any: staff || seats || carSpaces || merged || ops };
+  const cannon = r.kind === BUILDING_KIND.Cannon && r.state === BUILDING_STATE.Open && r.units >= 0;
+  return { staff, seats, carSpaces, merged, ops, cannon, any: staff || seats || carSpaces || merged || ops || cannon };
+}
+
+/** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */
+export function cannonIdle(r: BuildingRow): number {
+  return r.kind === BUILDING_KIND.Cannon && r.state === BUILDING_STATE.Open && r.units >= 0 ? r.idle : CANNON_IDLE.None;
 }
 
 /** A grooming shed or a pump house. */

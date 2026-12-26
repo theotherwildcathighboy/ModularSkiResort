@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
             HazardReason reason = m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
             int trailFlags = EntityManager.TryGetComponent(trail, out SkiTrail st) ? st.m_Flags : 0;
             DaySlideGate g = HazardWorldRules.DayGate(true, SkiResortSettings.AvalanchesOn, SkiResortSettings.AvalancheInjuriesOn, NaturalDisastersOn,
-                m.Covered, hourOfDay, HazardRules.TakesSkiers(trailFlags, true, reason), debrisNow, m.H);
+                CannonDayRules.SafeToday(m.Covered && !m.CannonOnly, m.CannonOnly, hz.State, dayKey), hourOfDay, HazardRules.TakesSkiers(trailFlags, true, reason), debrisNow, m.H);
             if (g != DaySlideGate.Roll || !m.HasRelease)
                 return false;
             m_DayRolls++;

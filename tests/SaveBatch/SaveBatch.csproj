@@ -51,6 +51,8 @@
     <Compile Include="MapSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMapSlide.cs" Link="SkiMapSlide.cs" />
     <Compile Include="OperationsLayoutTests.cs" />
+    <Compile Include="CannonLayoutTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAvalancheCannon.cs" Link="SkiAvalancheCannon.cs" />
     <Compile Include="TrailSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSlide.cs" Link="SkiTrailSlide.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGroomingShed.cs" Link="SkiGroomingShed.cs" />
@@ -139,6 +141,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMoneyRules.cs" Link="SkiMoneyRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HubRules.cs" Link="HubRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCannonRules.cs" Link="AvalancheCannonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />

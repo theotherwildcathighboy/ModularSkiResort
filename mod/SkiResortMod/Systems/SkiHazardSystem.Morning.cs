@@ -3,6 +3,7 @@
 //               without a patrol, or trails that will close later today (a quiet morning). Made after every pass and while one stands.
 //   The choice  moves the until frames of those trails (saved in SkiTrailHazard) and is saved on the Welcome Sign (SkiSetting). A trail that
 //               stays closed keeps the frame it would open at. So a save in the middle keeps all, and a blast is never paid twice.
+//   A trail with a working cannon is not in the rows (SkiHazardSystem.Cannon.cs).
 //   The blasts  the controlled release of SkiHazardSystem.Look.cs, longer, one trail after the other. Memory only, a look and a sound.
 
 using System;
@@ -77,7 +78,7 @@ namespace SkiResortMod.Systems
 
         private struct BlastDue
         {
-            public Entity Trail;
+            public Entity Trail, Cannon, Area;   // Cannon: the one that fires, with the trail's ski area; Null for the patrol
             public uint From;
         }
 
@@ -122,7 +123,10 @@ namespace SkiResortMod.Systems
         private void MorningTick(uint now)
         {
             if (m_BlastDue.Count > 0)
+            {
                 BlastTick(now);
+                NoteCannonShots();
+            }
             if (!m_MorningDue && m_Mornings.Count == 0)
                 return;
             m_MorningDue = false;
@@ -164,7 +168,7 @@ namespace SkiResortMod.Systems
             }
             foreach (KeyValuePair<Entity, double[]> kv in own)
             {
-                int rise = AvalancheMorningRules.RiseIn(kv.Value, area[m_Memo[kv.Key].Gate], ExpertsTrail(kv.Key, out _));
+                int rise = AvalancheMorningRules.RiseIn(kv.Value, area[m_Memo[kv.Key].Gate], !m_Memo[kv.Key].CannonOnly && ExpertsTrail(kv.Key, out _));
                 if (rise > 0)
                     m_MorningRise[kv.Key] = (int)hourOfDay + rise;
             }
@@ -248,6 +252,8 @@ namespace SkiResortMod.Systems
             if (m.Gate == Entity.Null || !EntityManager.Exists(trail))
                 return false;
             bool any = ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t), byPlayer = PlayerClosedTrail(trail);
+            if (m.Cannon != Entity.Null && t.HeldFrom == 0)
+                return false;   // the cannon's work, nothing to choose
             bool bare = !any && !byPlayer && !m.Covered && m.H >= AvalancheRules.ControlAt;
             if (!any && !bare)
                 return false;
@@ -364,7 +370,8 @@ namespace SkiResortMod.Systems
             uint from = (uint)AvalancheRules.FrameIn(now, AvalancheMorningRules.FirstBlastHours);
             foreach (KeyValuePair<Entity, TrailMemo> kv in m_Memo)
             {
-                if (kv.Value.Gate != sign || !ReadMorning(kv.Key, kv.Value, hour, dayKey, now, out MorningTrail t))
+                if (kv.Value.Gate != sign || !ReadMorning(kv.Key, kv.Value, hour, dayKey, now, out MorningTrail t) ||
+                    (kv.Value.Cannon != Entity.Null && t.HeldFrom == 0))
                     continue;
                 if (next == MorningChoice.Blast && (t.Gains || t.Quiet) && !PlayerClosedTrail(kv.Key))
                 {
@@ -437,9 +444,20 @@ namespace SkiResortMod.Systems
                 BlastDue due = m_BlastDue[i];
                 if ((int)(now - due.From) < 0)
                     continue;
+                if (due.Cannon != Entity.Null && !m_CannonWorks.Contains(due.Cannon))
+                {
+                    due.Cannon = m_Memo.TryGetValue(due.Trail, out TrailMemo next) ? next.Cannon : Entity.Null;   // it went before its shot: the next one takes over
+                    if (due.Cannon == Entity.Null)
+                        m_BlastDue.RemoveAt(i--);
+                    else
+                        m_BlastDue[i] = due;
+                    continue;
+                }
                 if (!m_Memo.TryGetValue(due.Trail, out TrailMemo m) || !EntityManager.Exists(due.Trail) || PlayerClosedTrail(due.Trail) ||
                     !EntityManager.TryGetComponent(due.Trail, out SkiTrailHazard hz) || AvalancheRules.ReasonOf(hz.State, now) != HazardReason.Control)
                 {
+                    if (due.Cannon != Entity.Null)
+                        NotFired(due.Trail);
                     m_BlastDue.RemoveAt(i--);   // gone, open or closed by the player
                     continue;
                 }
@@ -448,7 +466,11 @@ namespace SkiResortMod.Systems
                 bool had = m_ControlLook.TryGetValue(due.Trail, out ControlLook small);
                 m_ControlLook.Remove(due.Trail);   // the blast takes the place of the small release
                 m_BlastNow = due.Trail;
+                if (SkiAvalancheCloudSystem.Current != null)
+                    SkiAvalancheCloudSystem.Current.Mouth = MouthOf(due.Cannon);
                 ControlStep(due.Trail, m, now, MorningHour, dayKey);
+                if (SkiAvalancheCloudSystem.Current != null)
+                    SkiAvalancheCloudSystem.Current.Mouth = null;
                 m_BlastNow = Entity.Null;
                 m_BlastDue.RemoveAt(i);
                 if (!m_ControlLook.ContainsKey(due.Trail))
@@ -458,6 +480,8 @@ namespace SkiResortMod.Systems
                     if (had)
                         m_ControlLook[due.Trail] = small;
                 }
+                else if (due.Cannon != Entity.Null)
+                    Fired(due.Cannon, m.Gate);
                 return;
             }
         }

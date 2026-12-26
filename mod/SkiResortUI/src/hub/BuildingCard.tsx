@@ -120,6 +120,12 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.BusLodges]: row(HUB_LOC.cardBus, aOfB),
   [CARD_FACT.NeedsBusLine]: plain(HUB_LOC.cardAddLine),
   [CARD_FACT.TrailsMissed]: row(HUB_LOC.cardMissed, count),
+  [CARD_FACT.CannonTrails]: row(HUB_LOC.cardCannonTrails, count),
+  [CARD_FACT.CannonShots]: row(HUB_LOC.cardCannonShots, count),
+  [CARD_FACT.CannonGas]: (l) => <LocText entry={HUB_FMT.cardCannonGas} args={{ COST: numArg(l.a, Unit.Money) }} />,
+  [CARD_FACT.CannonNoZone]: (l) => <LocText entry={HUB_FMT.cardCannonNoZone} args={{ M: meters(l.a) }} />,
+  [CARD_FACT.CannonTooLow]: plain(HUB_LOC.cannonTooLow),
+  [CARD_FACT.CannonTaken]: plain(HUB_LOC.cannonTaken),
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */

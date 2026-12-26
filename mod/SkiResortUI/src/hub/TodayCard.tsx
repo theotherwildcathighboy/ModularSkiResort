@@ -72,6 +72,8 @@ function EventText({ e, lifts, runs, t, translate }: {
       : <LocText entry={HUB_FMT.todayEventControl} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.AvalancheBlast: return e.count === 1 ? <>{t(HUB_LOC.todayEventBlastOne)}</>
       : <LocText entry={HUB_FMT.todayEventBlast} args={{ N: numArg(e.count, Unit.Integer) }} />;
+    case SKI_DAY_EVENT.AvalancheCannon: return e.count === 1 ? <>{t(HUB_LOC.todayEventCannonOne)}</>
+      : <LocText entry={HUB_FMT.todayEventCannon} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.HazardClosed: return <LocText entry={HUB_FMT.todayEventHazardClosed} args={{ NAME: trail() }} />;
     // count = the skiers a daytime slide injured (0: a morning slide, the plain line)
     case SKI_DAY_EVENT.Avalanche: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail(HUB_LOC.newsSomeTrail) }} />

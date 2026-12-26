@@ -589,7 +589,7 @@ export function familyOfKind(kind: string | undefined, liftType = ""): BuildFami
     case "run": return "trails";
     case "lodge": return "lodges";
     case "depot": case "school": case "operations": return "services";
-    case "patrol": case "shed": case "fence": return "safety";
+    case "patrol": case "cannon": case "shed": case "fence": return "safety";
     default: return null;
   }
 }
@@ -1919,11 +1919,16 @@ export const RULE_DIST_M = {
   catTrackLink: 125,
   /** a patrol building covers trail tops within this (C# SkiCatalog.Patrol.RadiusM) */
   patrol: 1000,
+  /** an avalanche cannon covers a start zone within this (C# AvalancheCannonRules.ReachM) */
+  cannon: 150,
   /** the slope colors' radius around the cursor (C# SkiSlopeOverlaySystem.Tuning.RadiusM) */
   slopeOverlay: 300,
   /** The widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
   plannerScanSide: 10000,
 } as const;
+
+/** The gas an avalanche cannon burns for one trail on one morning (C# AvalancheCannonRules.GasPerTrail). */
+export const CANNON_GAS = 150;
 
 /** How far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;

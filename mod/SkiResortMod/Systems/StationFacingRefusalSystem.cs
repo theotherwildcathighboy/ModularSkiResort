@@ -78,6 +78,7 @@ namespace SkiResortMod.Systems
             m_ValidationComponents = World.GetOrCreateSystemManaged<ValidationSystem.Components>();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_MidSnap = World.GetOrCreateSystemManaged<MidStationSnapSystem>();
+            m_CannonAim = World.GetOrCreateSystemManaged<CannonAimSystem>();
             m_TempObjectQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Temp>(),
                 ComponentType.ReadOnly<Transform>(),
@@ -163,9 +164,14 @@ namespace SkiResortMod.Systems
                 bool endsRead = false;
                 for (int i = 0; i < objects.Length; i++)
                 {
-                    if (!m_PrefabCatalog.TryGetStation(prefabs[i].m_Prefab, out StationDef def) || def == null)
-                        continue;
                     Entity s = objects[i];
+                    if (!m_PrefabCatalog.TryGetStation(prefabs[i].m_Prefab, out StationDef def) || def == null)
+                    {
+                        if (m_CannonAim.Spot == CannonSpot.Steep && m_PrefabCatalog.CannonPrefabSet.Contains(prefabs[i].m_Prefab) &&
+                            m_CannonAim.RefusesHere(EntityManager.GetComponentData<Transform>(s).m_Position))
+                            m_Refused.Add(s);
+                        continue;
+                    }
                     if ((EntityManager.GetComponentData<Temp>(s).m_Flags & TempFlags.Delete) != 0)
                         continue;
                     if (!endsRead)
@@ -215,6 +221,7 @@ namespace SkiResortMod.Systems
             SettleMid(mid);
         }
 
+        private CannonAimSystem m_CannonAim;   // an avalanche cannon on too steep ground is refused here too; its line is the tooltip's
         private MidStationSnapSystem m_MidSnap;
         private PowerJoinEpisode m_MidEpisode;
 

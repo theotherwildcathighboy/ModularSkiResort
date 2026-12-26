@@ -198,6 +198,9 @@ namespace SkiResortMod.Systems
             // from before the news. Spare rule: SkiNewsRules changes the row there is.
             new Layout("SkiNews", "News", KindBuffer,
                 new LayoutVersion(1, 35, "m_Kind:u8 m_Flags:u8 m_Month:i32 m_Area:entity m_Subject:entity m_Count:i32 m_Total:i32 m_Key:i32 m_Day:i32 m_Spare:i32")),
+            // 1.2 (avalanche cannon): its shots in one season, on the building, a NEW type. Absent = none. Spare rule: SkiAvalancheCannon.WithShots.
+            new Layout("SkiAvalancheCannon", "AvalancheCannon", KindComponent,
+                new LayoutVersion(1, 13, "m_SeasonKey:i32 m_Shots:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

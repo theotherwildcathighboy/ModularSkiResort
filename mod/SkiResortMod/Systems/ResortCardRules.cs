@@ -18,7 +18,7 @@ namespace SkiResortMod.Systems
         CanBeLodge = 2,    // a city building that can be used as a lodge
         UsedAsLodge = 3,   // one that is (SkiMergedLodge)
         CannotBeLodge = 4, // the outlines are on and the clicked building does not qualify
-        Own = 5,           // a building of the mod: a lodge, the school, a patrol building, a shed, a pump house, a depot
+        Own = 5,           // a building of the mod: a lodge, the school, a patrol building, a shed, a pump house, a cannon, a depot
     }
 
     /// <summary>bindings.ts CARD_SLOT: the four headings. APPEND ONLY.</summary>
@@ -65,6 +65,12 @@ namespace SkiResortMod.Systems
         NeedsBusLine = 32,   // no lodge has one
         TrailsMissed = 33,   // A: trails no patrol covers, or that no groomer gets to tonight
         NoRestart = 34,      // after Stop this building cannot be used as a lodge again
+        CannonTrails = 35,   // A: trails that this avalanche cannon covers
+        CannonShots = 36,    // A: its shots this season
+        CannonGas = 37,      // A: money for one trail on one morning
+        CannonNoZone = 38,   // A: its reach in meters; no start zone lies within it
+        CannonTooLow = 39,   // it stands below the start zone
+        CannonTaken = 40,    // another cannon covers its trails
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -217,6 +223,21 @@ namespace SkiResortMod.Systems
             card.Add(CardSlot.Now, CardFact.BusLodges, served, lodges);
             if (served == 0)
                 card.Add(CardSlot.Helps, CardFact.NeedsBusLine);
+        }
+
+        /// <summary>An avalanche cannon. trails: the ones it fires for, -1 = not known; idle: why it fires for none.</summary>
+        public static void AddCannon(ResortCard card, bool on, int trails, CannonIdle idle, int shots, int gas, int reachM)
+        {
+            if (on && trails >= 0)
+                card.Add(CardSlot.Now, CardFact.CannonTrails, trails);
+            card.Add(CardSlot.Now, CardFact.CannonShots, shots);
+            card.Add(CardSlot.Costs, CardFact.CannonGas, gas);
+            if (trails < 0 || idle == CannonIdle.None)
+                return;
+            if (idle == CannonIdle.NoZone)
+                card.Add(CardSlot.Helps, CardFact.CannonNoZone, reachM);
+            else
+                card.Add(CardSlot.Helps, idle == CannonIdle.NoPatrol ? CardFact.NeedsPatrol : idle == CannonIdle.TooLow ? CardFact.CannonTooLow : CardFact.CannonTaken);
         }
 
         private static int Tenths(double ha) => (int)Math.Round(10.0 * Math.Max(0.0, ha));

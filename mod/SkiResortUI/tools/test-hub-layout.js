@@ -1413,6 +1413,18 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`morn-08-tip-${tag}`, h, at("", { hover: "Send the patrol to blast" })]);
 }
 
+// The avalanche cannon: its tile, its dock, its rows, its card. `--list=cannon`.
+const CANNON = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, rows = `${ASH}, avalanche cannons`;
+  CANNON.push([`can-01-safety-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", fs }], [`can-02-dock-${tag}`, h, { scenario: "r25 dock: avalanche cannon", view: 8, fs }],
+    [`can-03-rows-${tag}`, h, { scenario: rows, view: 3, foldText: "Avalanche cannon 1", fs }], [`can-04-no-patrol-${tag}`, h, { scenario: `${rows} without a patrol`, view: 3, fs }],
+    [`can-05-card-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon", whole: 1, fs, selPanel: "household" }],
+    [`can-06-card-none-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon, no start zone", whole: 1, fs, selPanel: "household" }],
+    [`can-07-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", hover: "Cannon", whole: 1, fs }],
+    [`can-08-card-low-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon too low", whole: 1, fs, selPanel: "household" }]);
+}
+
 // What moves and answers: the numbers after a while away. `--list=joy`.
 const JOY = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
@@ -2167,6 +2179,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }
     if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
+    if (shotsArg && process.argv.includes("--list=cannon")) { await shots(b, base, path.resolve(shotsArg), CANNON); return 0; }
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }

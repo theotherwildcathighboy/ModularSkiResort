@@ -229,8 +229,8 @@ namespace ResortBatch
             Check(ShowsTo(0f, 0.7f, 1.732f, 600f) < 700, "AV-C14", "fault fixture: a point of 1 m shows from where the whole slide does");
             Check(AvalancheCloudRules.BigPointCount(300f, 0f) == AvalancheCloudRules.PointCount(300f) && AvalancheCloudRules.BigPointCount(5000f, 90f) == AvalancheCloudRules.MaxBigPoints &&
                   AvalancheCloudRules.BigPointCount(200f, 90f) >= AvalancheCloudRules.PointCount(200f), "AV-C14", "the point count of a large slide leaves its bounds");
-            Check(AvalancheCloudRules.MaxBigPoints + (AvalancheCloudRules.MaxLiveSets - 1) * AvalancheCloudRules.MaxPoints <= AvalancheCloudRules.CloudMaxCount, "AV-C14",
-                  "one large cloud and the other live clouds exceed the VFX cap: VFXSystem drops the extra instances silently");
+            Check(AvalancheCloudRules.MaxBigPoints + (AvalancheCloudRules.MaxLiveSets - 1) * AvalancheCloudRules.MaxPoints + AvalancheCloudRules.MaxLiveSets <= AvalancheCloudRules.CloudMaxCount, "AV-C14",
+                  "one large cloud, the other live clouds and a cannon's puff in each exceed the VFX cap: VFXSystem drops the extra instances silently");
             string sys = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs"))), asset = Code(File.ReadAllText(Path.Combine(SystemsDir, "AvalancheCloudAsset.cs")));
             Check(sys.Contains("BigLive() ? 0f : bigM"), "AV-C14", "a second large cloud does not take the plain point count");
             string step = Body(sys, "private void Step(");
@@ -277,7 +277,7 @@ namespace ResortBatch
             string map = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiMapSlideSystem.cs"))), run = Body(map, "private void Run(") ?? "Pace";
             Check(Count(map, "host.Pace") == 2 && Count(map, "live.Pace = host.Pace;") == 2 && Count(map, "Pace") == 7 && !run.Contains("Pace"), "AV-C15", "a map slide uses the pace for more than its look");
             Check(Count(path, "m_LookPace") == 1 && path.Contains("m_LookPace[c.Trail] = PaceOf();"), "AV-C15", "the path file uses the pace for more than its note");
-            Check(Count(look, "StoryS(") == 2 && (Body(look, "private static void Stage(") ?? "").Contains("StoryS(frames, pace)") && (Body(look, "internal static bool FrontAt(") ?? "").Contains("StoryS(frames, ") && (Body(look, "private void ResetLook(") ?? "").Contains("m_LookPace.Clear()"),
+            Check(Count(look, "StoryS(") == 2 && (Body(look, "private static bool Stage(") ?? "").Contains("StoryS(frames, pace)") && (Body(look, "internal static bool FrontAt(") ?? "").Contains("StoryS(frames, ") && (Body(look, "private void ResetLook(") ?? "").Contains("m_LookPace.Clear()"),
                   "AV-C15", "the pace is read outside the look's stage, or a load keeps it (a loaded slide shows its final state)");
             Check(wind.Contains("m_Vfx.playRate /= cloud.GraphPace"), "AV-C15", "the graph does not take the clouds' pace: in a slow city the puffs end before they grow");
             Check(Count(sys, "GraphPace = ") == 2 && sys.Contains("m_Sets.Count > 0 ? GraphPace : AvalancheCloudRules.Pace(") && sys.Contains("m_Sets.Count > 0 ? GraphPace : pace"),

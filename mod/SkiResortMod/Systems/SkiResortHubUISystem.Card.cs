@@ -168,6 +168,8 @@ namespace SkiResortMod.Systems
             foreach (OperationsDef d in SkiCatalog.Operations)
                 if (d.Prefab == prefab)
                     own = new OwnBuilding { Kind = d.BuildItemId == "groomingShed" ? BuildingKind.GroomingShed : BuildingKind.PumpHouse, Item = d.BuildItemId, Upkeep = d.Upkeep };
+            if (SkiCatalog.Cannon.Prefab == prefab)
+                own = new OwnBuilding { Kind = BuildingKind.Cannon, Item = SkiCatalog.Cannon.BuildItemId };
             return own.Item != null;
         }
 
@@ -182,6 +184,7 @@ namespace SkiResortMod.Systems
             BuildingState state = BuildingRowRules.OwnState(hasData, on, destroyed, hasData && !on && !destroyed && m_OffSeason.IsClosedByResort(b));
             Entity sign = Entity.Null;
             int units = 0;
+            SkiAvalancheCannonSystem.Cannon cannon = default;
             bool operations = own.Kind == BuildingKind.GroomingShed || own.Kind == BuildingKind.PumpHouse;
             if (operations)
             {
@@ -192,6 +195,14 @@ namespace SkiResortMod.Systems
                         sign = u.Gate;
                         units = u.Count;
                     }
+            }
+            else if (own.Kind == BuildingKind.Cannon)
+            {
+                m_Cannons.Read();
+                foreach (SkiAvalancheCannonSystem.Cannon c in m_Cannons.Cannons)
+                    if (c.Building == b)
+                        cannon = c;
+                sign = cannon.Gate;
             }
             else
             {
@@ -232,7 +243,10 @@ namespace SkiResortMod.Systems
                     }
                     break;
             }
-            if (state != BuildingState.Destroyed)
+            if (own.Kind == BuildingKind.Cannon && cannon.Building == b && state != BuildingState.Destroyed)
+                ResortCardRules.AddCannon(card, state == BuildingState.Open, SkiHazardSystem.CannonUse(b, cannon.At, cannon.Turn, out CannonWork work) ? work.Own : -1, work.Idle,
+                                          m_Cannons.ShotsOf(cannon), AvalancheCannonRules.GasPerTrail, (int)AvalancheCannonRules.ReachM);
+            else if (own.Kind != BuildingKind.Cannon && state != BuildingState.Destroyed)
                 card.Add(CardSlot.Costs, CardFact.Upkeep, (int)Math.Round(AtServiceBudget(b, own.Upkeep) * (on ? 1f : OperationsPrices.OffShare) +
                                                                        (operations ? OperationsPrices.UnitUpkeep(own.Kind == BuildingKind.GroomingShed, units, on) : 0f)));
         }

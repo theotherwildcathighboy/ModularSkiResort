@@ -579,6 +579,8 @@ namespace SkiResortMod
             // A gondola station snaps front to front with another one. Anchor is load-bearing: it moves the tool's definitions of this frame, and
             // StationJoinSystem and CourseSplitSystem must read the new place.
             updateSystem.UpdateBefore<MidStationSnapSystem, StationJoinSystem>(SystemUpdatePhase.PostTool);
+            // An avalanche cannon in the hand turns down the slope. Anchor is load-bearing for the same reason.
+            updateSystem.UpdateBefore<CannonAimSystem, StationJoinSystem>(SystemUpdatePhase.PostTool);
             // A station joins the end of a lift line in its reach, and nothing else. Anchor is load-bearing: the tool's definitions exist since
             // ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides the game's own joins.
             updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);

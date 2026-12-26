@@ -13,7 +13,7 @@ import {
   BUILD_ITEM_ICON, BUILD_RUN_KIND, BUILDING_DRAW, LUXURY_LODGES, LUXURY_PRICE_TOLERANCE, ROAD_OPTIONAL_LODGES, buildMeta, stationRole,
 } from "./buildItems";
 import type { OrderedBuildItem, TerrainFit } from "./buildItems";
-import { RULE_DIST_M, SLOPESIDE_M, line1Variant, priceFullWith } from "./hubRules";
+import { CANNON_GAS, RULE_DIST_M, SLOPESIDE_M, line1Variant, priceFullWith } from "./hubRules";
 import { ASSET_NAME, BUILD_LABEL, BUILD_SHORT_RUN, DRAW_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, RUN_TYPE, sentKeyEntry } from "./hubText";
 import { AssetIcon, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import type { TipLine } from "./parts";
@@ -63,6 +63,7 @@ export function hintEntry(id: BuildItemId): LocEntry | null {
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
     case "operations": return id === "pumpHouse" ? HUB_LOC.buildShortPumpHouse : HUB_LOC.buildShortGroomingShed;
+    case "cannon": return HUB_LOC.buildShortCannon;
     case "station": case "line": return buildMeta(id)?.liftType === "tbar" ? HUB_LOC.buildShortTBar : null;
     default: return null;
   }
@@ -193,6 +194,7 @@ export function tileTip(e: OrderedBuildItem, t: Translate, key = ""): JSX.Elemen
         k === "depot" && t(HUB_LOC.buildTipDepot),
         k === "school" && <IconText key="school" entry={HUB_LOC.buildTipSchool} />,
         k === "patrol" && <IconText key="patrol" entry={HUB_FMT.buildTipPatrol} args={{ DIST: numArg(RULE_DIST_M.patrol, Unit.Length) }} />,
+        k === "cannon" && <LocText key="cannon" entry={HUB_FMT.buildTipCannon} args={{ DIST: numArg(RULE_DIST_M.cannon, Unit.Length), COST: numArg(CANNON_GAS, Unit.Money) }} />,
         key !== "" && <LocText key="key" entry={HUB_FMT.dockKey} args={{ KEY: key }} />,
         e.item.locked && t(sentKeyEntry(e.item.reason, HUB_LOC.locked)),
       ]}
@@ -212,6 +214,7 @@ export function labelEntry(id: BuildItemId): LocEntry {
     case "depot": return BUILD_LABEL.depot;
     case "school": return BUILD_LABEL.school;
     case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
+    case "cannon": return BUILD_LABEL.cannon;
     case "operations": return id === "pumpHouse" ? BUILD_LABEL.pumpHouse : BUILD_LABEL.groomingShed;
     case "shed": return BUILD_LABEL.shed;   // ONE tile for the three widths (the dock's Width row names them)
     default: return nameEntry(id);

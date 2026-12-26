@@ -33,11 +33,12 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
   - A prefab added after that keeps m_Index 0 and draws in another effect's graph.
   - So the system spawns a cloud only when `VFXData.m_MaxCount == CloudMaxCount` and the carrier's Effect buffer has its row
     (`AvalancheCloudAsset.NotReady`).
-  - Past m_MaxCount, VFXSystem drops instances silently. AV-C7 keeps MaxLiveSets x MaxPoints (24) at or below 32.
+  - Past m_MaxCount, VFXSystem drops instances silently. AV-C7 keeps MaxLiveSets x MaxPoints (24) at or below 36.
 - **Large slides (sizes 4 and 5) take more points.** One stands every 0.75 of the slide's width, from 45 m to 80 m apart, 14 at most.
   - A cloud is about 45 m wide. We estimated that from a photo (test slot 10, points 66 m apart, 6 s after the release).
   - The longest size 4 slide has 12 points instead of 6, and 9 of them burn at once. The longest size 5 slide has 14, and 10 burn at once.
   - Only one set at a time may have more than 6 points. A second large slide then takes 6, so the total stays at or below 14 + 3 x 6 = 32.
+  - Each set can have one more point: the puff at the mouth of an avalanche cannon. That makes 36.
 - **Seen from far away.** The effect tree gives every point the size of 1 m. A point is on while the camera is nearer than 1.12 x 540 x
   cot(view angle / 2) x the level of detail. The level of detail is the game's setting, times 0.8 at zoom 300 and 0.88 at zoom 600
   (`BatchDataSystem.GetLevelOfDetail`). With a 60 degree view that is about 460 m at the setting 0.5 and 640 m at 0.7.

@@ -204,6 +204,7 @@ namespace SkiResortMod.Systems
             Add(m_Catalog.SchoolPrefabSet);
             Add(m_Catalog.PatrolPrefabSet);
             Add(m_Catalog.OperationsPrefabSet);
+            Add(m_Catalog.CannonPrefabSet);
             Add(m_Catalog.SignPrefabSet);
             return m_Ours;
         }

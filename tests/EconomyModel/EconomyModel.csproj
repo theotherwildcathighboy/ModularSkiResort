@@ -27,6 +27,7 @@
     <Compile Include="Check.cs" />
     <Compile Include="Budgets.cs" />
     <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
+    <Rule Include="AvalancheCannonRules" Condition="'$(OldRules)' != '1'" />
     <Rule Include="SkiCatalog;SkiMoneyRules;SkiPassRules;SkiRunBindingRules;SkiBusRules;OffSeasonRules;MountainJobsRules;LiftServedRule" />
     <Rule Include="SkiResortScore;SchoolRule;PatrolRule;ShuttleProfile;SkiRunRatingRules;SkiSlopeClassifier;EntityRef;RingMath;SkiMath" />
     <Rule Include="SkiDayRules;SkiParkingRules;TrailRules;ISpineSource;TrailSnowRules;SkiTrailSnow;RunSnowRules;SnowGunPlumeRules;SnowLineRules" />

@@ -99,6 +99,7 @@ namespace BuildingBatch
             // BL10: the grooming shed and the pump house
             check(R.KindOf("SkiGroomingShed") == BuildingLightKind.Operations && R.KindOf("SkiPumpHouse") == BuildingLightKind.Operations, "BL10",
                   "the grooming shed and the pump house are operations buildings");
+            check(R.KindOf("SkiAvalancheCannon") == BuildingLightKind.None, "BL10", "an avalanche cannon has no windows");
             bool allLit = true;
             for (double h = 0.0; h < 24.0; h += 0.25)
                 allLit &= T(BuildingLightKind.Operations, h, inside: -1, seats: -1) == 255 && R.LitShare(T(BuildingLightKind.Operations, h)) > 0.999;

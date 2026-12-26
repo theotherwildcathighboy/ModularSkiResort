@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
         MapSlide = 24,          // an avalanche outside the ski areas destroyed Count buildings and damaged Total (Subject = the district, the
                                 // street or the building; in the nearest ski area's ledger)
         AvalancheBlast = 25,    // the player had Count waiting trails of this area blasted (Subject = the sign)
+        AvalancheCannon = 26,   // the cannons of this area fired for Count trails (Subject = the sign)
     }
 
     /// <summary>The roll between two day starts.</summary>

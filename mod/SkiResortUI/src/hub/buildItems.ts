@@ -13,8 +13,8 @@ import type { BuildFamily } from "./hubRules";
 import type { ToolGlyphName } from "./hubIcons";
 
 /** C# BuildItemKind (SkiCatalog.cs) in lower camel case: Sign, Lodge, School, Patrol, Station, Line, Run, Fence, Depot, Shed (the snow
- *  sheds, which draw in the Safety family: hubRules.familyOfKind), Operations (the grooming shed and the pump house: Services). */
-export type BuildItemKind = "sign" | "lodge" | "school" | "patrol" | "station" | "line" | "run" | "fence" | "depot" | "shed" | "operations";
+ *  sheds, which draw in the Safety family: hubRules.familyOfKind), Operations (the grooming shed and the pump house: Services), Cannon (the avalanche cannon: Safety). */
+export type BuildItemKind = "sign" | "lodge" | "school" | "patrol" | "station" | "line" | "run" | "fence" | "depot" | "shed" | "operations" | "cannon";
 
 /** One row of the ONE build-item table, as C# holds it (gate R16 compares row i with C# row i). */
 export interface BuildItemMeta {
@@ -65,6 +65,7 @@ export const BUILD_ITEMS: readonly BuildItemMeta[] = [
   { id: "snowShed24", kind: "shed", liftType: "", runKind: -1 },
   { id: "groomingShed", kind: "operations", liftType: "", runKind: -1 },
   { id: "pumpHouse", kind: "operations", liftType: "", runKind: -1 },
+  { id: "avalancheCannon", kind: "cannon", liftType: "", runKind: -1 },
 ];
 
 const ICON_SIGN = "assetdb://global/18e4c114588746cdda8369362705a36a"; // SkiResortGateCard.png
@@ -114,13 +115,15 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   snowShed24: "assetdb://global/2617c5014cb1bb831639189221fe8172", // SkiSnowShed24Card.png
   groomingShed: "assetdb://global/59d8abd4376406f8faeb81b39c7d41ac", // SkiGroomingShedCard.png
   pumpHouse: "assetdb://global/3cb957cf784757047d07d6f1b2979788", // SkiPumpHouseCard.png
+  // The avalanche cannon has no card art yet: the patrol hut's card stands in
+  avalancheCannon: "assetdb://global/66e373cc6884cd6b423109da234c205a", // SkiPatrolHutCard.png
 };
 
 /** The groups in build order (gate R16 checks every id appears exactly once). The families (hubRules.familyOfKind) draw the items in this
- *  order: Safety reads Patrol hut, Patrol HQ, Snow shed, Fence. The sign is in no family (no tile). */
+ *  order: Safety reads Patrol hut, Patrol HQ, Avalanche cannon, Snow shed, Fence. The sign is in no family (no tile). */
 export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
   ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot"],
-  ["school", "patrolHut", "patrolHQ"],
+  ["school", "patrolHut", "patrolHQ", "avalancheCannon"],
   ["groomingShed", "pumpHouse"],   // the Services family, after the depot and the school
   ["snowShed08", "snowShed16", "snowShed24"],   // the Safety family: the snow sheds (nets drawn over a road, track or path), ONE tile (hubRules.shedTileId)
   [
@@ -227,6 +230,7 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   topStationTbar: { prefab: "SkiTBarTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
   groomingShed: { prefab: "SkiGroomingShed", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
   pumpHouse: { prefab: "SkiPumpHouse", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
+  avalancheCannon: { prefab: "SkiAvalancheCannon", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
 };
 
 /** The run kind of a run tile (for its stripe and its RUN_TYPE name), else undefined. */

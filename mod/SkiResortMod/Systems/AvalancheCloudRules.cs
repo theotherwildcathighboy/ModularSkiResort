@@ -61,12 +61,13 @@ namespace SkiResortMod.Systems
         public const float LifeBaseS = 5f, LifeGrowthM = 40f, LifeMinS = 9f, LifeMaxS = 15f;   // The runout end's life
         public const float LifeTopS = 5f;   // The start zone's life
         public const int MaxSetsPerFrame = 2, MaxLiveSets = 4;
-        public const int CloudMaxCount = 32;              // VFX.m_MaxCount of each cloud EffectPrefab (our own budget, not vanilla's 128)
+        public const int CloudMaxCount = 36;              // VFX.m_MaxCount of each cloud EffectPrefab (our own budget, not vanilla's 128)
+        public const float MouthLeadS = 1f;               // a cannon's shot: the puff at the mouth, and the slide this much later
 
         // ---- the large slides (AvalancheSizeRules.Large on): more points, seen from farther away
         public const float CloudWidthM = 45f;             // one point's cloud after 5 s, estimated from a photo of points 66 m apart
         public const float BigSpacingShare = 0.75f;       // a point every so much of the slide's width
-        public const int MaxBigPoints = CloudMaxCount - (MaxLiveSets - 1) * MaxPoints;   // 14: with every other live set at MaxPoints
+        public const int MaxBigPoints = CloudMaxCount - MaxLiveSets - (MaxLiveSets - 1) * MaxPoints;   // 14: every other live set at MaxPoints, and a mouth's puff in each
         /// <summary>The size (m) the game takes a large slide's point for when it decides whether the camera is near enough. The switch-off
         /// distance grows with it; a point counts as 1 m without it (AvalancheCloudAsset.SetReach).</summary>
         public const float BigReachM = 6f;
@@ -132,6 +133,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The story's second <paramref name="frames"/> simulation frames after the release, at the slide's pace.</summary>
         public static float StoryS(int frames, float pace) => frames / (FramesPerSecond * pace);
+
+        /// <summary>The simulation frames from a cannon's shot to its slide, at the slide's pace.</summary>
+        public static int MouthLead(float pace) => (int)math.round(MouthLeadS * FramesPerSecond * pace);
 
         /// <summary>The admission of one slide's cloud, in this order: options, readiness, path, the trail's live set, the frame cap, the
         /// live cap.</summary>
