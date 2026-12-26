@@ -51,6 +51,20 @@ decided only for a run without a binding, and the sweep adds the binding synchro
 sweep and this trigger can never charge the same run twice. Charging while paused matches vanilla (ToolApplySystem charges PlayerMoney
 from an ApplyTool job in MainLoop, ToolApplySystem.cs:68-72, scheduled :135).
 
+## Replace mode
+
+The base game never puts a run prefab in the area tool: the prefabs have no `UIObject` group, so no menu lists them. The mod Find It does
+(read in its version 77240_62):
+
+- `SurfacePrefabCategoryProcessor` indexes every prefab with `AreaData`. A run prefab has neither `FindItProperties` nor an
+  `EditorAssetCategoryOverride` that excludes it, so it is listed under Props, Surfaces.
+- `PickerToolSystem` activates the prefab of the area under the cursor, listed or not. So hiding the prefabs from the list is not enough.
+
+The area tool keeps its mode across prefabs, and Replace is allowed for every rendered surface (AreaToolSystem.cs:2741-2762, :2819,
+1.7.0f1). With a run prefab in hand, Replace makes a new run from the hovered one (GenerateAreasSystem.cs:179-201). The old
+binding, name and paid fee are lost, and the new run pays again. `RefuseRunReplace` sets the mode back to Edit. In Edit the old run keeps its
+entity. A vanilla surface that replaces a run is the player's own choice: the run is deleted like a bulldozed one.
+
 ## Load-pass retry
 
 See the `SkiRunOwnershipSystem` header, load-pass failure. After a load pass that threw, ownership keeps its sweep running in a

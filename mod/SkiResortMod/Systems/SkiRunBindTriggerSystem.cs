@@ -44,6 +44,12 @@ namespace SkiResortMod.Systems
 
         private SkiRunOwnershipSystem m_Ownership;
         private NameSystem m_NameSystem;
+        private ToolSystem m_ToolSystem;
+        private AreaToolSystem m_AreaTool;
+        private PrefabSystem m_PrefabSystem;
+        private AreaPrefab m_CachedToolPrefab;   // the area tool's prefab, looked up once per change
+        private bool m_CachedToolIsRun;
+        private int m_ReplaceRefusals;
         private EntityQuery m_NewRuns;
         private EntityQuery m_ChangedGates;
         private readonly HashSet<string> m_TakenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -82,6 +88,9 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
+            m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
+            m_AreaTool = World.GetOrCreateSystemManaged<AreaToolSystem>();
+            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_FormatOrdinal = n => FormatOrdinal(m_Template, n);
             // Auto-name: the live signs' names come from the ownership system's sign cache (CollectSignNames), no building query.
             m_NewRuns = GetEntityQuery(new EntityQueryDesc
@@ -135,6 +144,9 @@ namespace SkiResortMod.Systems
             m_PendingNames.Clear();
             LastReason = "none";
             Triggers = 0;
+            m_CachedToolPrefab = null;
+            m_CachedToolIsRun = false;
+            m_ReplaceRefusals = 0;
 
             // This system is the sign watch of SkiRunOwnershipSystem's sign cache (Game mode only; off = every gate read walks).
             m_Ownership.SetGateWatch(mode == GameMode.Game);
@@ -166,6 +178,8 @@ namespace SkiResortMod.Systems
             {
                 if (m_Disabled || !m_Armed)
                     return;
+
+                RefuseRunReplace();
 
                 // The sign watch, before every other gate: a placed sign invalidates the ownership's sign cache (the next gate read walks
                 // the city once), a moved one (Updated) marks the cached positions stale. Created / Updated live only until Cleanup.
@@ -455,6 +469,28 @@ namespace SkiResortMod.Systems
                 m_PendingNameSigns.Clear();
                 m_PendingNames.Clear();
             }
+        }
+
+        /// <summary>A 1.0 run prefab in the area tool (Find It lists it and its picker takes it off the map) never works in Replace mode:
+        /// the hovered run would become a new entity without its binding, name and paid fee (engine notes "Replace mode"). The mode is set
+        /// back to Edit in the same frame's ModificationEnd, or one frame after a click on the mode button.</summary>
+        private void RefuseRunReplace()
+        {
+            if (m_AreaTool.mode != AreaToolSystem.Mode.Replace || m_ToolSystem.activeTool != m_AreaTool || !m_Ownership.PrefabSetsReady)
+                return;
+            AreaPrefab prefab = m_AreaTool.prefab;
+            if (!ReferenceEquals(prefab, m_CachedToolPrefab))
+            {
+                m_CachedToolPrefab = prefab;
+                m_CachedToolIsRun = prefab != null && m_PrefabSystem.TryGetEntity(prefab, out Entity e) && m_Ownership.IsRunPrefab(e);
+            }
+            if (!m_CachedToolIsRun)
+                return;
+            m_AreaTool.mode = AreaToolSystem.Mode.Edit;
+            // The mode buttons re-read the mode only on this event (ToolUISystem.cs:446-481, :515-529).
+            m_ToolSystem.EventPrefabChanged?.Invoke(prefab);
+            if (++m_ReplaceRefusals <= 3)
+                Mod.Log.Info($"Ownership: Replace mode refused for run prefab {prefab.name}, back to Edit (#{m_ReplaceRefusals})");
         }
 
         /// <summary>Managed PrefabRef scan of a small result. ToComponentDataArray&lt;PrefabRef&gt;

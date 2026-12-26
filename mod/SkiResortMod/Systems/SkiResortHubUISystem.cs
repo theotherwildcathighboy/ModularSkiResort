@@ -2868,7 +2868,7 @@ namespace SkiResortMod.Systems
             ToolBaseSystem tool = m_ToolSystem.activeTool;
             // Game 1.7 gives the area tool a sticky Replace mode for every rendered SurfacePrefab (AreaToolSystem.cs:2741-2762, :2819,
             // decompile 1.7.0f1). Replace turns the hovered surface into a NEW area (GenerateAreasSystem.cs:179-201): bindings lost, a
-            // lot surface made a run. Run drawing opens in Edit only, as on 1.6.4 (AUDIT row 12).
+            // lot surface made a run. Run drawing opens in Edit only, as on 1.6.4 (AUDIT row 12). SkiRunBindTriggerSystem holds it there.
             if (ok && tool is AreaToolSystem area && area.mode != AreaToolSystem.Mode.Edit)
                 area.mode = AreaToolSystem.Mode.Edit;
             string line = $"Hub [launch] {id} -> {ToolId(tool)} mode {ModeText(tool)} locked=False ok={ok}{link} ({source})";
