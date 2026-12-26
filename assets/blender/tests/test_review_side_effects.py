@@ -71,7 +71,7 @@ CHAIR_NAME = "SkiLiftChair6M"
 CHAIR_ARGS = ["--style", "tr", "--name", CHAIR_NAME, "--finish", "--lods", "--verify"]
 CHAIR_MANIFEST = f"{CHAIR_NAME}.manifest.json"
 STATION_NAME = "SkiLiftTopStation"
-STATION_ARGS = ["--kind", "return", "--finish", "--lods"]
+STATION_ARGS = ["--kind", "return", "--finish", "--lods", "--texpass", "v1", "--identity", "built", "--wheels", "v2"]
 STATION_NOBYTES = (f"{STATION_NAME}_LOD1.fbx", f"{STATION_NAME}_LOD2.fbx",
                    f"{STATION_NAME}.manifest.json")
 FROZEN_FBX_TIME = datetime.datetime(2026, 1, 1, 0, 0, 0)

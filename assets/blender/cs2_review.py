@@ -1084,6 +1084,13 @@ def import_exported_fbx(path):
         raise RuntimeError(f"{path}: expected one mesh, the import made "
                            f"{[(o.name, o.type) for o in new]}")
     obj = meshes[0]
+    rig = obj.parent
+    if rig is not None and rig.type == "ARMATURE" and _is_identity(obj.matrix_world):     # a skinned export in its rest pose
+        obj.parent = None
+        for mod in list(obj.modifiers):
+            obj.modifiers.remove(mod)
+        for o in [o for o in new if o.type != "MESH"]:
+            bpy.data.objects.remove(o, do_unlink=True)
     if obj.parent is not None or not _is_identity(obj.matrix_world):
         raise RuntimeError(f"{path}: the importer applied a transform {list(map(tuple, obj.matrix_world))}"
                            f" (parent {obj.parent}); expected raw data with an identity matrix")
@@ -1176,6 +1183,8 @@ def _recipe_meta(manifest):
     out = {}
     budget = (manifest or {}).get("budget") or {}
     tris = (manifest or {}).get("tris") or {}
+    if not isinstance(tris, dict):                   # some generators write a list, one entry per level
+        tris = {str(k): v for k, v in enumerate(tris)}
     caps = {0: budget.get("lod0_cap"), 1: tris.get("1"), 2: budget.get("lod2_cap")}
     out["caps"] = {k: v for k, v in caps.items() if v is not None}
     key = (manifest or {}).get("recipe")
@@ -1226,7 +1235,8 @@ def write_folder_pack(asset_dir, out_dir=None, name=None):
             if os.path.isfile(p):
                 lods[k] = import_exported_fbx(p)
         for k, o in lods.items():          # the importer may drop degenerate triangles
-            want = ((manifest or {}).get("tris") or {}).get(str(k))
+            tris = (manifest or {}).get("tris") or {}
+            want = tris.get(str(k)) if isinstance(tris, dict) else tris[k] if k < len(tris) else None
             got = cs2_asset.tri_count(o)
             if want is not None and int(want) != got:
                 notes.append(f"LOD{k}: {got} tris re-imported vs {want} in the manifest")

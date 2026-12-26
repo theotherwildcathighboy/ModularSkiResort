@@ -142,6 +142,8 @@
     "assets/import/chairs/O/SkiLiftChairDQ4GripO/SkiLiftChairDQ4GripO.fbx": ["test_carrier_station_sweep","test_grip_clearance"],
     "assets/import/chairs/R/SkiLiftChair6R/SkiLiftChair6R.fbx": ["test_fg_family_seams","test_grip_clearance"],
     "assets/import/chairs/R/SkiLiftChairDQ4R/SkiLiftChairDQ4R.fbx": ["test_grip_clearance"],
+    "assets/import/chairs/S/SkiLiftChair6S/SkiLiftChair6S.fbx": ["test_carrier_station_sweep"],
+    "assets/import/chairs/S/SkiLiftChair6S/SkiLiftChair6S_LOD1.fbx": ["test_carrier_station_sweep"],
     "assets/import/lodges/A/SkiAFrameDayLodge/SkiAFrameDayLodge.fbx": ["test_fine_probes"],
     "assets/import/lodges/B/SkiLodgeSwankyBottomCommercialLowB/SkiLodgeSwankyBottomCommercialLowB.fbx": ["test_lodges_swanky"],
     "assets/import/lodges/B/SkiLodgeSwankyBottomCommercialLowB/SkiLodgeSwankyBottomCommercialLowB_LOD1.fbx": ["test_lodges_swanky"],

@@ -4,10 +4,10 @@ lift_tbar_stage.py - preview pictures of the T-bar models (lift_tbar.py). Previe
     blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar_stage.py -- \
             --textures <assets/textures> --out <folder> [--chair <folder of SkiLiftTowerFG8Q>] [--scripts <vanilla scripts>] \
             [--bench <vanilla cache>] [--shots a,b] [--samples 32] [--old <earlier lift_tbar.py>] [--baked <assets/import>]
-            [--level 0] [--game-colors] [--packs <folder>]
+            [--level 0] [--game-colors] [--steel r,g,b] [--packs <folder>]
 
 --packs writes two files per station for ski_icons_3d.py instead of pictures: the finished station with its maps, the line end
-toward +Y as in a cs2_review pack (cs2_review.py cannot import these files, they have bones), and one empty bar on the bull wheel.
+toward +Y as in a cs2_review pack, and one empty bar on the bull wheel.
 <station>.blend is for the card, <station>_small.blend for the small transparent picture. They are made for the menu, not as a
 record of the model: see the PACK_ constants. The icons (ICON_MODE=card makes <name>Card.png, ICON_MODE=bare <name>.png):
     card  -- <folder>/SkiTBarBaseA.blend <out> SkiTBarBaseStationBuildingCard -156 line=base,y=3.25,z=3.4,lanes=-1.5;1.5,r=0.04
@@ -141,6 +141,7 @@ def args_():
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--baked", default=None, help="assets/import: show the finished files")
     ap.add_argument("--game-colors", action="store_true", help="with --baked: the recolor tints as the game reads them (sRGB)")
+    ap.add_argument("--steel", default=None, metavar="R,G,B", help="with --baked: the steel color of the stations (sRGB)")
     ap.add_argument("--packs", default=None, help="write the station packs for ski_icons_3d.py to this folder, no pictures")
     ap.add_argument("--level", type=int, default=0, help="with --baked: 1 or 2 = a lower level")
     return ap.parse_args(a)
@@ -433,6 +434,8 @@ class Stage:
             # the orange of our lifts is lighter in our previews than in the game, on the chair towers too
             tint = {c: (tuple(v) if tuple(v) == tuple(cs2_asset.PAD_RGB) and not self.a.game_colors else lin(v))
                     for c, v in zip("RGB", man["colors_srgb"])}
+            if self.a.steel and name in L.STATIONS:
+                tint["R"] = lin([float(c) for c in self.a.steel.split(",")])
             self.M[key] = P._pbr_material(self.rig, os.path.join(root, owner), owner, tint)
         P._assign(o, self.M[key])
         o.name = name + "_baked"
