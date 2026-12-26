@@ -723,7 +723,7 @@ namespace SkiResortMod.Systems
         /// <summary>The cartouche's layout at one scale (px): the plate's size and its rows.</summary>
         public struct CartoucheLayout
         {
-            public float Scale, Name, Pad, PadX, W, H, Emblem, Sub, SeasonPx, StarPx, K;
+            public float Scale, Name, Pad, PadX, W, H, Emblem, Sub, SeasonPx, K;
         }
 
         /// <summary>Shares of the painting's height: the area name's size, and the cartouche's widest share of the width.</summary>
@@ -731,14 +731,14 @@ namespace SkiResortMod.Systems
         /// <summary>The scales the cartouche tries, large first.</summary>
         public static readonly float[] CartoucheScales = { 1f, 0.82f, 0.66f };
 
-        public static CartoucheLayout CartoucheLayoutOf(string area, string title, string season, int w, int paintH, float scale, int stars = 0)
+        public static CartoucheLayout CartoucheLayoutOf(string area, string title, string season, int w, int paintH, float scale)
         {
             float n = paintH * CartoucheNameShare * scale;
-            var c = new CartoucheLayout { Scale = scale, Name = n, Pad = n * 0.34f, PadX = n * 0.55f, Emblem = n * 0.62f, Sub = n * 0.44f, SeasonPx = n * 0.27f, StarPx = stars > 0 ? n * 0.4f : 0f, K = paintH / 1900f };
+            var c = new CartoucheLayout { Scale = scale, Name = n, Pad = n * 0.34f, PadX = n * 0.55f, Emblem = n * 0.62f, Sub = n * 0.44f, SeasonPx = n * 0.27f, K = paintH / 1900f };
             // the plate fits its words (an estimate: Overpass bold averages under 0.6 em a character; the text still shrinks to the plate)
             float wide = math.max((area ?? "").Length * 0.6f * n, n * 3.4f);
             c.W = math.min(wide + 2f * c.PadX, w * CartoucheMaxWidthShare);
-            float h = c.Pad + n * 1.0f + n * 0.12f + c.Emblem + n * 0.1f + c.StarPx * 1.25f + c.Sub * 1.3f;
+            float h = c.Pad + n * 1.0f + n * 0.12f + c.Emblem + n * 0.1f + c.Sub * 1.3f;
             if (!string.IsNullOrEmpty(season))
                 h += c.SeasonPx * 1.45f;
             c.H = h + c.Pad * 0.9f;
@@ -816,7 +816,7 @@ namespace SkiResortMod.Systems
             float inset = math.max(24f, lt.CompassPx * 0.3f);
             foreach (float scale in CartoucheScales)
             {
-                CartoucheLayout c = CartoucheLayoutOf(area, title, season, w, paintH, scale, stars);
+                CartoucheLayout c = CartoucheLayoutOf(area, title, season, w, paintH, scale);
                 if (!CartoucheFree(inset, inset, c.W, c.H, w, paintH, horizon, lines, spots, compass, lt))
                     continue;
                 DrawCartouche(cmd, strings, area, title, season, c, inset, inset, resort, paintH, stars);
@@ -837,10 +837,13 @@ namespace SkiResortMod.Systems
             float y = y0 + c.Pad;
             Text(cmd, AddString(strings, area), cx, y + c.Name * 0.8f, innerW, c.Name, PosterText.WeightBold, AlignCenter, Ink);
             y += c.Name * 1.0f + c.Name * 0.12f;
-            Emblem(cmd, resort, paintH, x0 + c.PadX, x1 - c.PadX, y + c.Emblem, c.Emblem, math.max(1f, 2.4f * k));
+            // the stars stand in the emblem's place: the plate has one size, so a star never costs it its free corner of the sky
+            float star = c.Emblem * 0.8f;
+            if (stars > 0)
+                Stars(cmd, stars, cx - StarsWidth(stars, star) * 0.5f, y + c.Emblem * 0.5f, star, Accent);
+            else
+                Emblem(cmd, resort, paintH, x0 + c.PadX, x1 - c.PadX, y + c.Emblem, c.Emblem, math.max(1f, 2.4f * k));
             y += c.Emblem + c.Name * 0.1f;
-            Stars(cmd, stars, cx - StarsWidth(stars, c.StarPx) * 0.5f, y + c.StarPx * 0.6f, c.StarPx, Accent);
-            y += c.StarPx * 1.25f;
             if (!string.IsNullOrEmpty(title))
                 Text(cmd, AddString(strings, title), cx, y + c.Sub * 0.92f, innerW, c.Sub, DisplayWeight, AlignCenter, BandDim, track: 0.04f);
             y += c.Sub * 1.3f;

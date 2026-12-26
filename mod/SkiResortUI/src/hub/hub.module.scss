@@ -3293,6 +3293,11 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// A line with the name of a ski area can be longer than the panel.
+.priceRowWraps {
+  white-space: normal;
+}
+
 // The pass sale has stopped at its limit (after .priceRowText, which it overrides).
 .soldOutText {
   color: var(--hubCaution);
@@ -6508,7 +6513,11 @@ $tabH: calc(24rem * var(--fontScale));
   width: calc(16rem * var(--fontScale));
   height: calc(16rem * var(--fontScale));
   margin-right: 8rem;
-  background-color: var(--hubStarOff);
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.cardGoalDone {
+  background-color: var(--hubGold);
 }
 
 .cardGoalName {

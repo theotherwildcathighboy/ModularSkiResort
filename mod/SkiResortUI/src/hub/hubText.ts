@@ -875,7 +875,7 @@ export const HUB_LOC = {
   knownFamilies: ["SkiResort.Hub.KNOWN[Families]", "Families"],
   knownExperts: ["SkiResort.Hub.KNOWN[Experts]", "Steep trails"],
   knownNight: ["SkiResort.Hub.KNOWN[Night]", "Night skiing"],
-  knownBig: ["SkiResort.Hub.KNOWN[Big]", "A big mountain"],
+  knownBig: ["SkiResort.Hub.KNOWN[Big]", "Big mountain"],
   knownTipFamilies: ["SkiResort.Hub.KNOWN_TIP[Families]", "More children and teenagers: a ski school, 2 green trails and 2 lodges."],
   knownTipNight: ["SkiResort.Hub.KNOWN_TIP[Night]", "More residents in the evening: 3 lit trails, or half of all trails."],
   knownTipMost: ["SkiResort.Hub.KNOWN_TIP[Most]", "At most two of these, the strongest. Nobody comes less often."],

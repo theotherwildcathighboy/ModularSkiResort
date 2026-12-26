@@ -111,6 +111,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
     const known = !!l && (unlinked || monthKnown(l)), specialties = unlinked ? "" : knownText(starsOf(stars, r.sign), t);
     return (
       <div key={key} className={cx(styles.areaItem, on && styles.areaItemOn)}>
+        <Tip tip={<LocText entry={HUB_FMT.areaKnown} args={{ LIST: specialties }} />} off={specialties === ""}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.areaMain }} selected={on}
           onSelect={() => {
             areaListOpen$.update(false);
@@ -128,10 +129,10 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
               {unlinked ? <ResortCounts row={r} t={t} /> : fault ? <BandText b={fault} t={t} /> : fresh ? t(HUB_LOC.areaNotOpen)
                 : <StatusSentence row={r} live={l} lifts={state} limited={!todaySummer(l) && liftsLimited(liftReasons(lifts, counts), state)} waiting={waiting} t={t} />}
             </div>
-            {specialties !== "" && <div className={styles.lookDetail}><LocText entry={HUB_FMT.areaKnown} args={{ LIST: specialties }} /></div>}
           </div>
           <Columns guests={guestsCell(l ? l.guestsThisMonth : -1)} net={netCell(known && l ? l.netMonth : null)} tone={known && l ? Math.sign(l.netMonth) : 0} />
         </Button>
+        </Tip>
         {on && !unlinked && (
           <div className={styles.areaActs}>
             {renaming === signId({ entity: r.sign }) ? (

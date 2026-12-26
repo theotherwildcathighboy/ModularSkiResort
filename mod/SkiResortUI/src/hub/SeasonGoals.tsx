@@ -82,7 +82,7 @@ export function CardGoals({ sign, season, watch, t }: { sign: Entity; season: nu
     <div className={cx(styles.cardPart, styles.cardGoals)}>
       {r.goals.map((g, i) => (
         <div key={g.kind} className={styles.cardGoal}>
-          <Glyph src="Media/Glyphs/Checkmark.svg" className={cx(styles.cardGoalMark, r.done[i] && styles.starMarkOn)} />
+          <Glyph src="Media/Glyphs/Checkmark.svg" className={cx(styles.cardGoalMark, r.done[i] && styles.cardGoalDone)} />
           <div className={cx(styles.cardGoalName, !r.done[i] && styles.cardGoalOpen)}>{t(GOAL_TEXT[g.kind])}</div>
         </div>
       ))}

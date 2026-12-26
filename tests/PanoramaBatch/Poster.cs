@@ -572,17 +572,18 @@ namespace PanoramaBatch
                 reserved.Add(comp.x); reserved.Add(comp.y); reserved.Add(comp.z); reserved.Add(comp.w);
                 if (!size.Band)
                 {
-                    float4 plate = PosterRules.TitlePlate(cmd, strings, scene.Title ?? scene.Name, "Trail map", size.PaintH, size.W * 0.4f);
+                    float4 plate = PosterRules.TitlePlate(cmd, strings, scene.Title ?? scene.Name, "Trail map", size.PaintH, size.W * 0.4f, 4);
                     reserved.Add(plate.x); reserved.Add(plate.y); reserved.Add(plate.z); reserved.Add(plate.w);
                 }
                 else
                 {
                     // the summit and base the painting marks (the game reads both from the trail map's heights)
                     fx.StatValue[0] = Height(summitM);
+                    fx.Stars = 4;
                     fx.StatValue[1] = Height(baseM);
                     // T352e: the title cartouche in the free sky corner, the band, the neatline
                     cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", "Trail map", fx.Season, size.W, size.PaintH, horizon, resort,
-                        Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox);
+                        Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox, 4);
                     if (cart)
                     {
                         reserved.Add(cbox.x); reserved.Add(cbox.y); reserved.Add(cbox.z); reserved.Add(cbox.w);
@@ -809,8 +810,8 @@ namespace PanoramaBatch
                         k++;
                 return k;
             }
-            check(starred && Tris(cmd6, sb) == Tris(cmd4, fb) + 20 && sb.w > fb.w && sb.z == fb.z && PosterRules.StarsWidth(0, 10f) == 0f && Math.Abs(PosterRules.StarsWidth(5, 10f) - 58f) < 0.01f,
-                "PT-stars", "four stars are twenty triangles inside a plate one row higher");
+            check(starred && Tris(cmd6, sb) == Tris(cmd4, fb) + 20 && sb.Equals(fb) && PosterRules.StarsWidth(0, 10f) == 0f && Math.Abs(PosterRules.StarsWidth(5, 10f) - 58f) < 0.01f,
+                "PT-stars", "four stars are twenty triangles inside a plate of the same size");
             // PT-neat: the neatline's three frames and four reserved edge strips
             var nc = new List<float>();
             var nr = new List<float>();

@@ -3024,7 +3024,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.KNOWN[Families]", "Families" },
                 { "SkiResort.Hub.KNOWN[Experts]", "Steep trails" },
                 { "SkiResort.Hub.KNOWN[Night]", "Night skiing" },
-                { "SkiResort.Hub.KNOWN[Big]", "A big mountain" },
+                { "SkiResort.Hub.KNOWN[Big]", "Big mountain" },
                 { "SkiResort.Hub.KNOWN_TIP[Families]", "More children and teenagers: a ski school, 2 green trails and 2 lodges." },
                 { "SkiResort.Hub.KNOWN_TIP[Night]", "More residents in the evening: 3 lit trails, or half of all trails." },
                 { "SkiResort.Hub.KNOWN_TIP[Most]", "At most two of these, the strongest. Nobody comes less often." },

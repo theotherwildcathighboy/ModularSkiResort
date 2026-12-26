@@ -1288,23 +1288,24 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
 
 // The season goals: the line of the Overview, its bars, and the result on the season card. The stars in the title bar and the area list. `--list=r391`.
 const R391 = [];
-for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
-  const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R391.push([`r391-1-line-${tag}`, h, { scenario: "Overview, new season goals", view: 0, fs }], [`r391-2-open-${tag}`, h, { scenario: "Overview, new season goals", view: 0, fold: 0, fs }],
     [`r391-3-near-${tag}`, h, { scenario: "Overview, season goals nearly there", view: 0, fold: 0, fs }],
     [`r391-4-card-${tag}`, h, { scenario: "Season card, goals so far", view: 7, fs }], [`r391-5-final-${tag}`, h, { scenario: "Season card, goals final", view: 7, fs }],
-    [`r391-6-areas-${tag}`, h, { scenario: "Overview, three areas with stars", view: 0, areas: 1, fs }], [`r391-7-name-${tag}`, h, { scenario: "Overview, long name with stars", view: 0, fs }]);
+    [`r391-8-card-more-${tag}`, h, { scenario: "Season card, goals so far", view: 7, page: 2, fs }],
+    [`r391-6-areas-${tag}`, h, { scenario: "Overview, three areas with stars", view: 0, areas: 1, fs, hover: "Garmisch-Partenkirchener Zugspitzgebiet" }], [`r391-7-name-${tag}`, h, { scenario: "Overview, long name with stars", view: 0, fs }]);
 }
 
 // The resort stars on the Overview, the row of the season card and the card. `--list=r381`.
 const R381 = [];
-for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
-  const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R381.push([`r381-1-three-${tag}`, h, { scenario: "Overview, three stars", view: 0, fs }], [`r381-2-four-${tag}`, h, { scenario: "Overview, four stars, a loss", view: 0, fs }],
     [`r381-3-five-${tag}`, h, { scenario: "Overview, five stars", view: 0, fs }], [`r381-4-waits-${tag}`, h, { scenario: "Overview, season card waits", view: 0, fs }],
     [`r381-5-card-${tag}`, h, { scenario: "Overview, season card waits", view: 7, fs }], [`r381-6-record-${tag}`, h, { scenario: "Season card, a record", view: 7, fs }],
     [`r381-7-long-${tag}`, h, { scenario: "Season card, long name, season report", view: 7, fs }], [`r381-8-score-${tag}`, h, { scenario: ASH, view: 8, fs }],
-    [`r381-11-waits-${tag}`, h, { scenario: "Finances, automatic ticket waits", view: 5, fs }], [`r381-12-passes-${tag}`, h, { scenario: "Finances, two pass prices", view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }],
+    [`r381-11-waits-${tag}`, h, { scenario: "Finances, automatic ticket waits", view: 5, fs }], [`r381-12-passes-${tag}`, h, { scenario: "Finances, two pass prices", view: 5, fold: 1, page: fs === 1 ? 1 : 2, fs }],
     [`r381-13-allyear-${tag}`, h, { scenario: "Overview, season card of a resort open all year", view: 0, fs }],
     [`r381-9-auto-${tag}`, h, { scenario: "Finances, automatic ticket", view: 5, fs, hover: "Automatic ticket" }], [`r381-10-own-${tag}`, h, { scenario: "Finances, own ticket", view: 5, fs }]);
 }

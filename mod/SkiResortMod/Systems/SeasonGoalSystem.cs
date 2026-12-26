@@ -6,6 +6,7 @@
 // It also keeps what each area is known for (SpecialtyRules), worked out at every check from the same facts.
 // Logs: "Goals [new]", "Goals [reached]", "Goals [crowd]" and "Goals [known]".
 
+using Colossal.Entities;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
