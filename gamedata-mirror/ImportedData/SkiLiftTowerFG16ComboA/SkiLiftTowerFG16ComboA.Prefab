@@ -267,7 +267,7 @@
             {
                 "$id": 14,
                 "$type": "17|Game.Prefabs.ObjectMeshInfo, Game",
-                "m_Mesh": $fstrref:"CID:532de8c5938c970ac8df2e01f22d7804",
+                "m_Mesh": $fstrref:"CID:4cb62b264b379af443f6ae3123cf5d0f",
                 "m_Position": {
                     "$type": 3,
                     "x": 0,

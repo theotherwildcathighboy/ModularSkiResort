@@ -6,7 +6,7 @@
            "seats": 3, "seat_pitch_m": 0.60, "bench_m": 1.80, "hang_m": 2.400, "grip_top_above_rope_m": 0.080,
            "lane_x_m": 1.8, "axle_m": 7.04, "spacing_m": 15.0, "mast_r_m": 0.38,
            "lift_type": "fixedGrip", "speed_mps": 2.5, "seat_top_m": 0.150, "seat_z_m": -0.160,
-           "split": {"body_mesh": "SkiLiftChair6O", "grip_mesh": "SkiLiftChair6GripO", "grip_origin_z_m": 2.1245,
+           "split": {"body_mesh": "SkiLiftChair6S", "grip_mesh": "SkiLiftChair6GripO", "grip_origin_z_m": 2.1245,
                      "grip_rope_m": [0.0, 0.1955, 0.0], "grip_pin_m": [-0.2, 0.055, 0.0], "body_pin_m": [-0.2, 2.1795, 0.0],
                      "pin_pitch_max_deg": 45, "pin_fore_aft_max_deg": 3, "assembly_roll_max_deg": 8}},
     "dq": {"object_prefab": "SkiLiftChairDQ4", "mesh_base": "SkiLiftChairDQ4", "line_prefab": "SkiDetachableHV",

@@ -608,7 +608,7 @@
                             "m_Position": {
                                 "$type": 11,
                                 "x": -5.15,
-                                "y": 8,
+                                "y": 7.6,
                                 "z": -5.5
                             },
                             "m_Rotation": {
@@ -632,7 +632,7 @@
                             "m_Position": {
                                 "$type": 11,
                                 "x": -5.15,
-                                "y": 8,
+                                "y": 7.6,
                                 "z": 0.7
                             },
                             "m_Rotation": {
@@ -656,7 +656,7 @@
                             "m_Position": {
                                 "$type": 11,
                                 "x": -5.15,
-                                "y": 8,
+                                "y": 7.6,
                                 "z": 6.4
                             },
                             "m_Rotation": {
@@ -800,7 +800,7 @@
                             "m_Position": {
                                 "$type": 11,
                                 "x": 5.15,
-                                "y": 8,
+                                "y": 7.6,
                                 "z": -5.5
                             },
                             "m_Rotation": {
@@ -824,7 +824,7 @@
                             "m_Position": {
                                 "$type": 11,
                                 "x": 5.15,
-                                "y": 8,
+                                "y": 7.6,
                                 "z": 0.7
                             },
                             "m_Rotation": {
@@ -848,7 +848,7 @@
                             "m_Position": {
                                 "$type": 11,
                                 "x": 5.15,
-                                "y": 8,
+                                "y": 7.6,
                                 "z": 6.4
                             },
                             "m_Rotation": {
@@ -919,7 +919,7 @@
                             "m_Object": $fstrref:"UnityGUID:cfc12fde01d9da24b86ddedd657eaae1",
                             "m_Position": {
                                 "$type": 11,
-                                "x": -4.55,
+                                "x": -4.81,
                                 "y": 2.1,
                                 "z": 11.83
                             },
@@ -1135,7 +1135,7 @@
                             "m_Object": $fstrref:"UnityGUID:b0ea4a4915b28f14a826bb809e02db7a",
                             "m_Position": {
                                 "$type": 11,
-                                "x": -5,
+                                "x": -5.325,
                                 "y": 2.8,
                                 "z": 14.98
                             },
@@ -1166,7 +1166,7 @@
             {
                 "$id": 51,
                 "$type": "25|Game.Prefabs.ObjectMeshInfo, Game",
-                "m_Mesh": $fstrref:"CID:ce4cf2945921f59f93bd94b7f175adb7",
+                "m_Mesh": $fstrref:"CID:d3e2501c2c02a356dc416e6fb175f329",
                 "m_Position": {
                     "$type": 11,
                     "x": 0,

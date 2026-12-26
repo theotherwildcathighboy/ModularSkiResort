@@ -142,8 +142,8 @@ namespace SkiResortMod.Systems
         // The station buildings' plan, prefab-local (x across, z along the line; the line leaves the base toward -z): the widest |x| of
         // the shipped base terminal (its manifest bounds) and the haul rope's lane |x| (half the gauge). LiftBatch LD-7 reads the
         // manifests (assets/import/stations/...) and fails when these drift.
-        /// <summary>Fixed grip: SkiLiftBaseStationS bounds x -6.20 .. 4.05 (the operator hut on the loading side), lanes +-1.80.</summary>
-        public const float FixedGripHalfXM = 6.20f, FixedGripLaneXM = 1.80f;
+        /// <summary>Fixed grip: SkiLiftBaseStationU bounds x, the wide side 6.228 (the operator hut on the loading side), lanes +-1.80.</summary>
+        public const float FixedGripHalfXM = 6.228f, FixedGripLaneXM = 1.80f;
         /// <summary>Detachable: SkiDQBaseStationG bounds_prefab x -7.50 .. 7.97 (the operator cab), lanes +-2.60.</summary>
         public const float DetachableHalfXM = 7.97f, DetachableLaneXM = 2.60f;
         /// <summary>Gondola: SkiGondolaBaseStationG bounds_prefab x -8.25 .. 8.25, lanes +-3.00.</summary>
