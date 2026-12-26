@@ -58,6 +58,15 @@ $tabH: calc(24rem * var(--fontScale));
   --hubKindUnknown: rgba(150, 160, 170, 1);
   // 1.1 T6: the trail map (TrailMap.tsx). An SVG attribute cannot read a variable, so trailMapRules.ts MAP_COLOR repeats these and the
   // run ratings above; test-hub-rules T-map.1 checks the copies.
+  --hubMtSky: rgba(150, 178, 206, 1);       // the painted mountain's box until its picture is there (the painter's sky)
+  --hubMtNight: rgba(18, 32, 78, 0.56);
+  --hubMtStorm: rgba(186, 195, 206, 0.6);
+  --hubMtChair: rgba(238, 158, 22, 1);      // a chair of a lift that runs
+  --hubMtStill: rgba(112, 122, 136, 1);     // and of one that stands
+  --hubMtChairEdge: rgba(40, 34, 28, 0.9);
+  --hubMtLamp: rgba(255, 214, 140, 1);
+  --hubMtLampGlow: rgba(255, 190, 100, 0.3);
+  --hubMtFault: rgba(226, 40, 32, 1);
   --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
   --hubMapLiftPrinted: rgb(150, 20, 32);   // PrintRules.LiftInk
@@ -7753,6 +7762,162 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// ---- the painted mountain at the top of the Overview (Mountain.tsx) -----------------------------------------------------------
+// The box, and in it a stage of 440 x 240 rem at any text size: the picture, the layers of light, the chairs. The words stand on the foot.
+.mountain {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: var(--hubMtSky);
+}
+
+.mtPlain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+// The words lie over the dark edge
+.mtOver {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.mtStage {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 440rem;
+  height: 240rem;
+  transform-origin: 0% 0%;
+  pointer-events: none;
+}
+
+.mtPicture,
+.mtLayer {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 440rem;
+  height: 240rem;
+}
+
+.mtFade {
+  opacity: 0;
+}
+
+.mtOn {
+  opacity: 1;
+}
+
+.mtNight {
+  background-color: var(--hubMtNight);
+}
+
+.mtStorm {
+  background-color: var(--hubMtStorm);
+}
+
+.mtRope {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 0rem;
+  height: 0rem;
+}
+
+.mtChair {
+  position: absolute;
+  left: -1.5rem;
+  top: -1.5rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  background-color: var(--hubMtChair);
+}
+
+.mtCabin {
+  left: -3rem;
+  top: -2rem;
+  width: 6rem;
+  height: 4rem;
+}
+
+.mtStill {
+  background-color: var(--hubMtStill);
+}
+
+// A fine screen has the pixels for an edge. On 1080 lines it would be all there is of a chair
+.mtFine .mtChair {
+  box-sizing: border-box;
+  border-width: 0.5rem;
+  border-style: solid;
+  border-top-color: var(--hubMtChairEdge);
+  border-right-color: var(--hubMtChairEdge);
+  border-bottom-color: var(--hubMtChairEdge);
+  border-left-color: var(--hubMtChairEdge);
+}
+
+.mtLamp {
+  position: absolute;
+  width: 9rem;
+  height: 9rem;
+  margin-left: -4.5rem;
+  margin-top: -4.5rem;
+  border-radius: 4.5rem;
+  background-color: var(--hubMtLampGlow);
+}
+
+.mtLampCore {
+  position: absolute;
+  left: 3rem;
+  top: 3rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1.5rem;
+  background-color: var(--hubMtLamp);
+}
+
+.mtFault {
+  position: absolute;
+  width: 7rem;
+  height: 7rem;
+  margin-left: -3.5rem;
+  margin-top: -3.5rem;
+  box-sizing: border-box;
+  border-radius: 3.5rem;
+  border-width: 1rem;
+  border-style: solid;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
+  background-color: var(--hubMtFault);
+}
+
+.mtWords {
+  position: absolute;
+  left: 0rem;
+  right: 0rem;
+  bottom: 0rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 26rem;
+}
+
+.mtEdge {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 // ---- motion (the option "Animations in the hub") --------------------------------------------------
 // The panel carries .motion while the option is on. Every transition and keyframe of the hub stands here, so one class turns all of it off.
 // Only transform, opacity and background-color move: they change no layout, and the pager measures the same rows. The end of each motion
@@ -7818,6 +7983,10 @@ $tabH: calc(24rem * var(--fontScale));
   .planRow:active,
   .overlayItem:active {
     transform: scale(0.985);
+  }
+
+  .mtFade {
+    transition: opacity 0.7s ease;
   }
 
   .scoreDelta {

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 143;
+export const HUB_CONTRACT = 144;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2334,6 +2334,25 @@ export interface HiddenHintsArea {
   ids: string[];
 }
 
+/** MountainState.state: being painted and none to show yet, shown, none for this area (nothing on the mountain, or the painting failed). */
+export const MOUNTAIN_STATE = { wait: 0, shown: 1, none: 2 } as const;
+
+/** One lift of the painted mountain. `pts`: x, y (1/10,000 of the picture) and 1 when seen, for each station and tower from the base up. */
+export interface MountainLift {
+  entity: Entity;
+  top: Entity;
+  pts: number[];
+}
+
+/** `mountain`: the Overview's painted mountain. C# paints it only while the UI observes this. `lodges`: x, y of each lodge that is seen. */
+export interface MountainState {
+  state: number;
+  sign: Entity;
+  url: string;
+  lifts: MountainLift[];
+  lodges: number[];
+}
+
 /** CityStats.tripPlanner when a trip system is off and no known replacement is loaded. Manual parity with
  *  C# SkiTripSystems.UnknownLabel (no gate rule compares string constants. Both sides test the literal "?":
  *  tools/test-hub-rules.js T11.8 and ResortBatch SkiDayTests section X). */
@@ -2396,6 +2415,8 @@ export const BINDING = {
   toolFacts: "toolFacts",  // the small card's numbers
   hubMotion: "hubMotion",  // the option "Animations in the hub"
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
+  mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
+  mountainMoves: "mountainMoves",  // per lift of `mountain`: it moves now
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
   operations: "operations",  // the grooming sheds and pump houses
 } as const;
@@ -2585,6 +2606,8 @@ export const FALLBACK = {
   /** Still without C#. */
   hubMotion: false,
   hiddenHints: [] as readonly HiddenHintsArea[],
+  mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
+  mountainMoves: [] as readonly boolean[],
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
   /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
   operations: { needed: true, notice: false, startMonth: 0, open: false, gunSeason: false, groomerBuy: 0, groomerSell: 0, groomerUpkeep: 0, pumpBuy: 0, pumpSell: 0, pumpUpkeep: 0, canBuyGroomer: false, canBuyPump: false, areas: [] } as OperationsState,
@@ -2687,6 +2710,8 @@ export const toolFacts$: ValueBinding<ToolFacts> = bindValue<ToolFacts>(GROUP, B
 /** The option "Animations in the hub". Panel only. */
 export const hubMotion$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.hubMotion, FALLBACK.hubMotion);
 /** The hints the player hid. Panel only; the Overview subscribes it. */
+export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(GROUP, BINDING.mountain, FALLBACK.mountain);
+export const mountainMoves$: ValueBinding<readonly boolean[]> = bindValue<readonly boolean[]>(GROUP, BINDING.mountainMoves, FALLBACK.mountainMoves);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);

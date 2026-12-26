@@ -77,7 +77,7 @@ const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overl
 // when the cut line holds a name of the scenario: the name's length is the player's, and the tooltip has the whole text. Round 624: the
 // harness used to wrap every LocText in a <span> (the game renders a bare text node, index.js@434221), and the span hid every cut of a
 // placeholder sentence from this check. LocText now renders as in the game, so the check sees them, and this keeps the old meaning.
-const NAME_LINES = new Set(["problemText", "todayEventText"]);
+const NAME_LINES = new Set(["liftPlate", "problemText", "todayEventText"]);
 
 // Notes wrap, never cut (2026-11-02 round 2: the Guests view's ticket note showed half its sentence and an ellipsis in game). A note
 // class must not carry white-space: nowrap, text-overflow: ellipsis, or a fixed height with overflow hidden. It keeps a min-height.
@@ -1311,6 +1311,11 @@ for (const fs of [1, 1.5]) {
     [`r334-02-pass-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1, fs }],
   );
 }
+const R375 = [];   // the painted mountain at the top of the Overview, at 1080 and 4K and at large text. `--list=r375`.
+for (const [tag, h, fs] of [["1080", 1080, 1], ["4k", 2160, 1], ["1080-t125", 1080, 1.25], ["1080-t150", 1080, 1.5]])
+  for (const [k, name] of ["Overview, winter day", ASH, "Overview, mountain at sunset", "Overview, mountain at dusk", "Overview, mountain at night", "Overview, mountain in a storm", "Overview, mountain being painted",
+    "Overview, no mountain picture", "Overview, long texts", "Overview, spring without an open trail", "Overview, summer", "Overview, half built"].entries())
+    R375.push([`r375-${String(k + 1).padStart(2, "0")}-${tag}`, h, { scenario: name, view: 0, fs }]);
 // The Overview as a new player meets it: a winter day, faults, a spring without an open trail, the summer, a new area, a half built one, two
 // areas, the largest text, 4K; then its rows open, the hidden hints and the way to the attraction's page. `--list=r369`.
 const R369 = [];
@@ -2058,6 +2063,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
+    if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }

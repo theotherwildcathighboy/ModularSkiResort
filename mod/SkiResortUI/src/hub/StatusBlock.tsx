@@ -26,6 +26,8 @@ import {
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { historyBack$, problemsOpen$, view$ } from "./hubState";
+import { Mountain } from "./Mountain";
+import { mountainOn, mountainStorm } from "./mountainRules";
 import { OverviewReason } from "./OverviewReason";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry, monthName } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
@@ -482,8 +484,8 @@ function useStatusDrop(rowRef: RefObject<HTMLDivElement>, key: string): number {
   return drop;
 }
 
-export function StatusBlock({ statusRef, problemsRef }: {
-  statusRef: RefObject<HTMLDivElement>; problemsRef: RefObject<HTMLDivElement>;
+export function StatusBlock({ statusRef, problemsRef, card }: {
+  statusRef: RefObject<HTMLDivElement>; problemsRef: RefObject<HTMLDivElement>; card: boolean;
 }): JSX.Element {
   const t = useT();
   const resorts = useValue(resorts$);
@@ -554,7 +556,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
   );
 
   return (
-    <>
+    <Mountain on={reason && !card && mountainOn(l, row ? row.runs : 0, areaLiftRows.length)} sign={sign} lifts={areaLiftRows} whys={counts} storm={mountainStorm(l, counts ?? [])}>
       <Tip tip={statusTip(row, l, city, t, inches)}>
         <div ref={statusRef} className={cx(styles.statusRow, todayOk && styles.statusRowButton)}>
           {todayOk ? (
@@ -606,6 +608,6 @@ export function StatusBlock({ statusRef, problemsRef }: {
           </div>
         )}
       </div>
-    </>
+    </Mountain>
   );
 }

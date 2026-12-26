@@ -198,6 +198,7 @@
       if (o.r - o.l > 1 && o.b - o.t > 1 && s.visibility !== "hidden" && s.opacity !== "0") items.push(o);
     };
     for (const e of qa("*", p)) {
+      if (e.closest(`${cls("mtStage")}, ${cls("mtEdge")}`)) continue;   // the painted mountain lies under the status block's words (T-mountain.14)
       const texts = Array.from(e.childNodes).filter((n) => n.nodeType === 3 && n.nodeValue.trim());
       for (const n of texts) { const range = document.createRange(); range.selectNodeContents(n); add(e, range.getBoundingClientRect(), n.nodeValue.trim(), true); }
       if (texts.length || e.textContent.trim() || (e.tagName !== "BUTTON" && e.children.length) || (e.tagName !== "svg" && e.closest("svg"))) continue;
@@ -367,7 +368,7 @@
    *  the slot, the row and the other rows stand still meanwhile; opening and closing make one sound each. */
   async function motionPass() {
     const fails = [], done = [], say = (what) => fails.push(what);
-    const places = () => qa("*", panel()).filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2).join(","); }).join(" ");
+    const places = () => qa("*", panel()).filter((e) => e.offsetParent && !e.closest(cls("mtStage"))).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2).join(","); }).join(" ");
     const still = async (on, view) => {
       H().set("hubMotion", on);
       await applyScenario("Overview, winter day");
@@ -1722,7 +1723,7 @@
   }
 
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**
