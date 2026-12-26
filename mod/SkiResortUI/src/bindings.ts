@@ -1826,7 +1826,7 @@ export interface RiderRow {
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
 /** SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
-export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24 } as const;
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24, AvalancheBlast: 25 } as const;
 
 /** One notable event of today (newest first, at most 12; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
@@ -2348,6 +2348,37 @@ export interface HiddenHintsArea {
   ids: string[];
 }
 
+/** AvalancheMorning.choice and the avalancheMorning trigger's argument. C# MorningChoice. None = nobody chose: the trails open as Wait says.
+ *  NoPatrol = no patrol covers the dangerous trails, so there is nothing to choose. */
+export const AVALANCHE_MORNING = { None: 0, Blast: 1, Closed: 2, Wait: 3, NoPatrol: 4 } as const;
+
+/** `avalancheMornings`: one row per ski area whose trails wait for the morning's avalanche control, from 05:00 until they are open. */
+export interface AvalancheMorning {
+  sign: Entity;
+  /** AVALANCHE_MORNING. */
+  choice: number;
+  /** The trails open as usual, and a blast keeps some of them from closing for the rising danger later today. Only Blast and Wait. */
+  quiet: boolean;
+  /** The area's danger word 0..4, -1 unknown. */
+  danger: number;
+  /** New snow of the last 24 hours in whole cm, at the most dangerous trail. */
+  newCm: number;
+  /** The trails that wait (NoPatrol: the dangerous ones without a patrol; quiet: those that will close). */
+  trails: number;
+  /** The clock minute (0..1439) the first one opens. Closed: as it would open without that. -1 = at once, or none (NoPatrol). -2 = not today. */
+  openMin: number;
+  /** Some of them open much later than the first. */
+  later: boolean;
+  /** The clock minute the blasted ones open. -1 = no trail gains by a blast now. */
+  blastMin: number;
+  /** The trails that gain by a blast, what it costs, and whether the city has that. */
+  blastTrails: number;
+  cost: number;
+  canPay: boolean;
+  /** The trail with the highest danger. */
+  trail: Entity;
+}
+
 /** MountainState.state: being painted and none to show yet, shown, none for this area (nothing on the mountain, or the painting failed). */
 export const MOUNTAIN_STATE = { wait: 0, shown: 1, none: 2 } as const;
 
@@ -2427,6 +2458,7 @@ export const BINDING = {
   toolFacts: "toolFacts",  // the small card's numbers
   hubMotion: "hubMotion",  // the option "Animations in the hub"
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
+  avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
   mountain: "mountain",  // the Overview's painted mountain, its ropes and lodges
   mountainMoves: "mountainMoves",  // per lift of `mountain`: it moves now
   guide: "guide",  // the opening guide
@@ -2521,6 +2553,7 @@ export const TRIGGER = {
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
   hideHint: "hideHint",  // hide a hint of the Overview until the next ski season (sign, id)
   showHint: "showHint",  // show a hidden hint again (sign, id)
+  avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
@@ -2619,6 +2652,7 @@ export const FALLBACK = {
   /** Still without C#. */
   hubMotion: false,
   hiddenHints: [] as readonly HiddenHintsArea[],
+  avalancheMornings: [] as readonly AvalancheMorning[],
   mountain: { state: 0, sign: NULL_ENTITY, url: "", lifts: [], lodges: [] } as MountainState,
   mountainMoves: [] as readonly boolean[],
   guide: { steps: false, lift: NULL_ENTITY } as OpeningGuide,
@@ -2725,6 +2759,8 @@ export const guide$: ValueBinding<OpeningGuide> = bindValue<OpeningGuide>(GROUP,
 export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(GROUP, BINDING.mountain, FALLBACK.mountain);
 export const mountainMoves$: ValueBinding<readonly boolean[]> = bindValue<readonly boolean[]>(GROUP, BINDING.mountainMoves, FALLBACK.mountainMoves);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
+/** The avalanche mornings. Always observed: the launcher shows a mark while one waits for a choice. */
+export const avalancheMornings$: ValueBinding<readonly AvalancheMorning[]> = bindValue<readonly AvalancheMorning[]>(GROUP, BINDING.avalancheMornings, FALLBACK.avalancheMornings);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 /** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */
@@ -2853,6 +2889,8 @@ export const hubTriggers = {
   /** Hide a hint of a ski area until its next ski season opens. `id`: letters and digits (overviewRules.ts hintId). */
   hideHint: (sign: Entity, id: string): void => fire(TRIGGER.hideHint, wire(sign), id),
   showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
+  /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
+  avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
   /** Close the free season's notice. The save keeps it closed. */
   operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */

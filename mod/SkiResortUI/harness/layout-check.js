@@ -1773,7 +1773,7 @@
   }
 
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Guide, (the sign stands|a lift without power|all built, no snow|the first skier)|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Guide, (the sign stands|a lift without power|all built, no snow|the first skier)|^Overview, avalanche morning(, no patrol|, quiet)?$|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**

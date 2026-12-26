@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
                 em.AddComponentData(e, value);
         }
 
-        /// <summary>A saved small setting (a SkiSetting key) of a Welcome Sign or the city, false = none: the default.</summary>
+        /// <summary>A saved small setting (a SkiSetting key) of a Welcome Sign, a trail or the city, false = none: the default.</summary>
         public static bool TryGetSetting(this EntityManager em, Entity e, int key, out int value)
         {
             value = 0;

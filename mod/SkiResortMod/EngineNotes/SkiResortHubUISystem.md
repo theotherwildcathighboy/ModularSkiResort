@@ -594,6 +594,9 @@ Appended fields and bindings by contract:
   One kind of trail with options: the key `ground` (`TrailGround`) replaces `catTrack` and `skiWay`, and `parkPicking` is gone. The triggers
   `setTrailGround(trail, ground)` and `undoTrail(trail)` are new. `RunRow` ends with `roadCost`, `digCost` (what a graded road costs now, -1 = it is
   one or cannot be) and `undo` (the last undo step is this trail's). `joinRefused.ground` says that the reason is a trail that was not graded.
+- 149 (avalanche morning): new binding `avalancheMornings`, one row per ski area whose trails wait for the morning control, or whose dangerous
+  trails no patrol covers (`SkiHazardSystem.Mornings`). `quiet` rows are for trails that will close later that day. It is always observed, because the launcher shows a mark. New trigger
+  `avalancheMorning(sign, choice)`. `SKI_DAY_EVENT` has `AvalancheBlast` (25).
 - 148 (hotels and the building card): new binding `buildingCard` { kind, building, area, item, action, payable, lines }, always observed. Its lines are { slot, fact, a, b, c }. SkiMergeSystem.md, "Hub: the building card", has the rules.
   New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
   New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges`, `busCard` and `staffCard`, the triggers
