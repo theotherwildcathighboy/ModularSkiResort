@@ -34,6 +34,11 @@
 - **Poster lettering** — Patrick Hand by Patrick Wagesreiter, SIL Open Font License 1.1, from
   github.com/google/fonts. The trail map picture uses it for the road names and the subtitle; the font
   file and its license text (`Fonts/OFL.txt`) ship unchanged with the mod.
+- **Lift sounds**, from Freesound: "Chair lift at base of Mount Sima" by SoundsLikeYukon
+  (https://freesound.org/s/819799/, CC0 1.0), "Ski resort-platter lift arrival area.wav" by schafferdavid
+  (https://freesound.org/s/419318/, CC0 1.0) and "Cable Car Tower Pass.wav" by digifishmusic
+  (https://freesound.org/s/38643/, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). All cut and leveled.
+  Their own licenses apply (`Sounds/ATTRIBUTION.txt`), not the license of the mod.
 
 ## Asset inspirations
 
