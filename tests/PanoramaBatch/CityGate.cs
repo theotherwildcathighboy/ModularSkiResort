@@ -72,6 +72,46 @@ namespace PanoramaBatch
             }
             check(why.Length == 0, W, $"a ski area beside a city of {Houses} houses paints{(why.Length > 0 ? ": " + why : "")}");
             Stress(new[] { s, Scene.Load(sceneDir) }, check, info);
+            Mountain(s, check, info);
+        }
+
+        private const int MountainRounds = 20;
+
+        /// <summary>PB-mountain beside a city: the hub's wide picture painted 20 times on the same buffers, every second one dropped at a random stage
+        /// (the hub closed), with 1 to 4 threads. The finished ones are the picture one thread paints, byte for byte.</summary>
+        private static void Mountain(Scene s, Action<bool, string, string> check, Action<string> info)
+        {
+            const string W = "PB-mountain";
+            const int w = 880, h = 480;
+            float az = Poster.GameAzimuth(s);
+            var rnd = new System.Random(75);
+            int finished = 0, dropped = 0, different = 0;
+            long peak = 0;
+            string why = "";
+            try
+            {
+                var wk = Parity.Work(s);
+                var held = new List<Dictionary<string, long>>();
+                ExportBench.Paint(ref wk, az, w, h, 1, out _, true, held, bottom: PrintRules.MountainBottom);
+                peak = held.Max(d => d.Values.Sum());
+                float3[] alone = Copy(wk.Img);
+                for (int r = 0; r < MountainRounds; r++)
+                {
+                    int stop = r % 2 == 0 ? rnd.Next(PanoramaPlan.Kind.Length - 1) : int.MaxValue;
+                    Parity.Reuse(ref wk, Parity.Work(s));
+                    ExportBench.Paint(ref wk, az, w, h, 1 + r % 4, out _, true, null, stop, PrintRules.MountainBottom);
+                    finished += stop == int.MaxValue ? 1 : 0;
+                    dropped += stop == int.MaxValue ? 0 : 1;
+                    different += stop == int.MaxValue && !alone.SequenceEqual(Copy(wk.Img)) ? 1 : 0;
+                }
+            }
+            catch (Exception e)
+            {
+                why = $": {e.GetType().Name}: {e.Message}";
+            }
+            info($"{W} beside a city: {s.Buildings.Count} buildings, {finished} pictures finished, {dropped} dropped, at most {peak / 1048576.0:F0} MB of buffers");
+            check(why.Length == 0 && finished == MountainRounds / 2 && dropped == MountainRounds / 2, W, $"the wide picture beside a city of {Houses} houses is painted and dropped {MountainRounds} times{why}");
+            check(different == 0, W, $"one to four threads paint the same bytes ({different} of {finished} differ)");
         }
 
         /// <summary>PB-reach: of a city of 1,500 houses at the lifts the map reads the nearest ones and never more than its limit; of one that stands
@@ -158,7 +198,7 @@ namespace PanoramaBatch
         private static void Stress(Scene[] scenes, Action<bool, string, string> check, Action<string> info)
         {
             const string W = "PB-stress";
-            int2[] sizes = { new int2(240, 150), new int2(160, 160) };
+            int2[] sizes = { new int2(240, 150), new int2(160, 160), new int2(330, 180) };   // the last: the shape of the hub's mountain
             var alone = new Dictionary<int, float3[]>();
             var az = new float[scenes.Length];
             for (int k = 0; k < scenes.Length; k++)

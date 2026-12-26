@@ -1210,7 +1210,7 @@ namespace SkiResortMod.Systems
                 if (DragPreview != null)
                 {
                     if (m_DragPiece >= 0)
-                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview));   // a pending piece keeps its pending look while dragged
+                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview), PieceTint(m_DragPiece));   // a pending piece keeps its pending look while dragged
                     else
                         DrawShape(buffer, Lines(ref m_DragLines, ref hd, DragPreview), 0.95f, DragRefusal != null);
                     DrawHandles(buffer, ref hd, DragPreview, true, m_DragPiece < 0 || !CatTrackMode);

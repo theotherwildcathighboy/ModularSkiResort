@@ -246,8 +246,8 @@ namespace SkiResortMod
             // the other placement lines: after TempCostTooltipSystem (TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
             updateSystem.UpdateAfter<SnowShedTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
-            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
-            // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).
+            // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase (and so after RoadConnectionSystem). The valves it
+            // adds to a wired station stub or takes from one without a wire then count on the same frame.
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(
                 SystemUpdatePhase.Modification4B);
 
@@ -332,6 +332,8 @@ namespace SkiResortMod
             // BatchDataSystem re-reads wetness only when WetnessSystem's LastSystemVersion moves, so we write in its tick.
             updateSystem.UpdateAfter<SkiRunSurfaceSystem, Game.Simulation.WetnessSystem>(
                 SystemUpdatePhase.GameSimulation);
+            // The snow on our buildings' roofs. The same anchor and interval, for the same reason.
+            updateSystem.UpdateAfter<SkiRoofSnowSystem, Game.Simulation.WetnessSystem>(SystemUpdatePhase.GameSimulation);
 
             // Run operating costs (snowmaking > groomed > natural = free). In GameSimulation, pause stops the meter and the Editor never
             // bills. It runs after the injection, so a same-frame top-up publishes its thermal mask before the charge pass reads it.
@@ -910,7 +912,7 @@ namespace SkiResortMod
             // its rows on Revision (no other order matters). Gate: TrailBatch TN-10.
             updateSystem.UpdateAfter<TrailNumberSystem, TrailSystem>(SystemUpdatePhase.PostTool);
 
-            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station whose LV stub has a wire (StationLvRule
+            // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station that has a wire or a road (StationLvRule
             // engine notes). Phase NOT load-bearing: IconCommandSystem consumes the queued removes at ModificationEnd (SystemOrder.cs:271).
             updateSystem.UpdateAt<StationLvIconSystem>(SystemUpdatePhase.GameSimulation);
 

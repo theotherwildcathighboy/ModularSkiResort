@@ -226,8 +226,16 @@ namespace SkiResortMod.Systems
         /// null = <paramref name="flags"/> for all.</summary>
         public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
                                      CityLand land, Func<int, TrailShape> priced, out int fee, LandVerdicts known = null, Func<int, int> flagsOf = null)
+            => Blocker(pieces, kind, flags, money, roads, land, priced, out fee, out _, known, flagsOf);
+
+        /// <summary>As above; <paramref name="refused"/>: bit i = piece i is refused itself (the first 64). 0 with a block: it is about all of
+        /// them together (the money, the kind).</summary>
+        public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
+                                     CityLand land, Func<int, TrailShape> priced, out int fee, out ulong refused, LandVerdicts known = null, Func<int, int> flagsOf = null)
         {
             fee = 0;
+            refused = 0UL;
+            string first = null;
             if (pieces == null || pieces.Count == 0)
                 return "REFUSE_SHORT";
             long sum = 0;
@@ -235,12 +243,20 @@ namespace SkiResortMod.Systems
             {
                 string refusal = TrailRules.Refusal(pieces[i], roads) ?? (known != null ? known.Of(land, pieces, i) : CityLand.Refusal(land, pieces[i]));
                 if (refusal != null)
-                    return refusal;
+                {
+                    first = first ?? refusal;
+                    if (i < 64)
+                        refused |= 1UL << i;
+                }
+                if (first != null)
+                    continue;
                 int f = TrailRules.Fee(kind, flagsOf?.Invoke(i) ?? flags, TrailRules.AreaM2(priced?.Invoke(i) ?? pieces[i]));
                 if (f < 0)
                     return "REFUSE_SHAPE";
                 sum += f;
             }
+            if (first != null)
+                return first;
             fee = sum > int.MaxValue ? int.MaxValue : (int)sum;
             return TrailRules.CanPay(money, fee) ? null : "REFUSE_MONEY";
         }

@@ -594,6 +594,11 @@ Appended fields and bindings by contract:
   One kind of trail with options: the key `ground` (`TrailGround`) replaces `catTrack` and `skiWay`, and `parkPicking` is gone. The triggers
   `setTrailGround(trail, ground)` and `undoTrail(trail)` are new. `RunRow` ends with `roadCost`, `digCost` (what a graded road costs now, -1 = it is
   one or cannot be) and `undo` (the last undo step is this trail's). `joinRefused.ground` says that the reason is a trail that was not graded.
+- 145 (painted mountain): two new bindings. `mountain` is `{ state, sign, url, lifts: [{ entity, top, pts }], lodges }`, sent when a picture is done or
+  another area is shown. `pts` holds x, y (1/10,000 of the picture) and 1 for seen, for each station and tower from the base up. `mountainMoves` has
+  one bool per lift of `mountain`, read from the hold of its loop or its tram's state. C# paints only while the UI observes `mountain`.
+- 144 (several drawn trails): `toolFacts` ends with `pieces`, the drawn trails that wait for Create. `cost` is for all of them, the other facts are
+  the focus piece's. 0 while a stroke is being drawn and for a lift line. The refused pieces are red on the map (`TrailPending.Blocker`, `refused`).
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.
