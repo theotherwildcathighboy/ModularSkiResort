@@ -299,24 +299,37 @@ namespace TrailBatch
         // TB-S8
         private static void SnowPerf()
         {
-            var trails = new List<TrailSnowModel>();
-            for (int t = 0; t < 100; t++)
-                trails.Add(SnowLine(1000f, 20f + t % 5 * 10f, TrailRules.TrailGroomed, t % 2 == 0 ? TrailRules.FlagSnowmaking : 0, 1000f + t, 300f));
+            // .NET runs a method in slow, counting code until its background compiler has the final version, which one round of 60 passes
+            // does not outlast. So the same round runs several times and the fastest one counts: slower code slows every round.
             var nat = Fill(100, 0.4f);
-            var times = new List<double>();
-            uint frame = 1;
-            for (int pass = 0; pass < 60; pass++)
+            double p50 = double.MaxValue, p95 = 0.0, first = 0.0;
+            for (int round = 0; round < SnowPerfRounds; round++)
             {
-                frame += 2730;
-                TrailSnowEnv e = SnowEnv(-1f, 500f, pass % 2 == 0, pass % 2 == 1, frame);
-                long t0 = Stopwatch.GetTimestamp();
-                foreach (TrailSnowModel m in trails)
-                    TrailSnowRules.Step(m, e, nat, null);
-                times.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                var trails = new List<TrailSnowModel>();
+                for (int t = 0; t < 100; t++)
+                    trails.Add(SnowLine(1000f, 20f + t % 5 * 10f, TrailRules.TrailGroomed, t % 2 == 0 ? TrailRules.FlagSnowmaking : 0, 1000f + t, 300f));
+                var times = new List<double>();
+                uint frame = 1;
+                for (int pass = 0; pass < 60; pass++)
+                {
+                    frame += 2730;
+                    TrailSnowEnv e = SnowEnv(-1f, 500f, pass % 2 == 0, pass % 2 == 1, frame);
+                    long t0 = Stopwatch.GetTimestamp();
+                    foreach (TrailSnowModel m in trails)
+                        TrailSnowRules.Step(m, e, nat, null);
+                    times.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                }
+                times.Sort();
+                double mid = times[times.Count / 2];
+                if (round == 0)
+                    first = mid;
+                if (mid < p50)
+                {
+                    p50 = mid;
+                    p95 = times[(int)(times.Count * 0.95)];
+                }
             }
-            times.Sort();
-            double p50 = times[times.Count / 2];
-            Console.WriteLine($"INFO  TB-S8 G-P6 stand-in: 100 trails x 100 segments per pass, p50 {p50:F3} ms, p95 {times[(int)(times.Count * 0.95)]:F3} ms (host, " +
+            Console.WriteLine($"INFO  TB-S8 G-P6 stand-in: 100 trails x 100 segments per pass, p50 {p50:F3} ms, p95 {p95:F3} ms, first round {first:F3} ms (host, " +
 #if DEBUG
                 "Debug" +
 #else
@@ -327,8 +340,10 @@ namespace TrailBatch
         }
 
         /// <summary>The host is not the game: a Debug build without Burst runs plain C#. The gate is the in-game G-P6 measurement (T3 test
-        /// sheet); here the model must be within 4x of the budget so a regression shows.</summary>
-        private const double SnowPerfHostFactor = 4.0;
+        /// sheet); here the compiled model takes about 0.6 ms, and twice that fails so a regression shows.</summary>
+        private const double SnowPerfHostFactor = 2.5;
+
+        private const int SnowPerfRounds = 10;
 
         /// <summary>Timing budgets on a shared CI runner: 2x (it runs 2-3x slower than the dev box and varies). Locally 1x, so a
         /// regression still fails here before a push. GitHub Actions sets GITHUB_ACTIONS=true.</summary>
