@@ -352,6 +352,17 @@
     const b = q(cls("cardSwitch"));
     if (b && !!q(cls("panelCard")) !== want) { b.click(); await settle(); }
   }
+  /** Text buttons under each other with less than 3 rem between them: rows of buttons that read as one block. */
+  function tightButtons() {
+    const u = rem(), list = qa(cls("segButton"), panel()).map((e) => ({ r: e.getBoundingClientRect(), text: (e.textContent || "").trim() })).filter((b) => b.r.width > 0 && b.r.height > 0);
+    const found = [];
+    for (const a of list) for (const b of list) {
+      const gap = b.r.top - a.r.bottom;
+      if (b.r.top > a.r.top + a.r.height / 2 && gap < 3 * u - 0.5 && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1)
+        found.push(`"${a.text}" over "${b.text}": ${Math.round(gap / u * 10) / 10} rem`);
+    }
+    return found;
+  }
   /** The cut texts of the panel as it stands. A line may cut a name the player chose. */
   function cutNow(name) {
     const out = { clipped: {} };
@@ -765,6 +776,7 @@
       const scrolls = !!q(cls("listAll"), panel());
       out.cases.push(Object.assign({ scenario: name, fs, view, state, scrolls }, m));
       clippedText(`${name} x${fs} view ${view} ${state}`, out);
+      for (const pair of tightButtons()) if (!touching.has(pair)) { touching.add(pair); fail(`buttons too close, ${pair}: view ${view} ${state}`); }
       for (const c of collisions()) {
         const pair = `${c.a}|${c.b}`;
         if (!touching.has(pair)) { touching.add(pair); fail(`"${c.a}" and "${c.b}" lie on each other (${c.px} px): view ${view} ${state}`); }

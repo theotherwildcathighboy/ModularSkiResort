@@ -3125,7 +3125,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW[PassSale]", "Season pass sale" },
                 { "SkiResort.Hub.OVERVIEW[SkiMonths]", "Ski months" },
                 { "SkiResort.Hub.OVERVIEW[OnSale]", "Season pass on sale" },
-                { "SkiResort.Hub.OVERVIEW[FirstMonth]", "First month" },
+                { "SkiResort.Hub.OVERVIEW[ThisMonth]", "This month" },
                 { "SkiResort.Hub.OVERVIEW_UNIT[Attraction]", "attraction" },
                 { "SkiResort.Hub.OVERVIEW_UNIT[Month]", "a month" },
                 { "SkiResort.Hub.OVERVIEW_UNIT[Season]", "last season" },

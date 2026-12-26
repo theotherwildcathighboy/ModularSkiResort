@@ -955,7 +955,7 @@ export const HUB_LOC = {
   ovPassSale: ["SkiResort.Hub.OVERVIEW[PassSale]", "Season pass sale"],
   ovSkiMonths: ["SkiResort.Hub.OVERVIEW[SkiMonths]", "Ski months"],
   ovOnSale: ["SkiResort.Hub.OVERVIEW[OnSale]", "Season pass on sale"],
-  ovFirstMonth: ["SkiResort.Hub.OVERVIEW[FirstMonth]", "First month"],
+  ovThisMonth: ["SkiResort.Hub.OVERVIEW[ThisMonth]", "This month"],
   ovUnitScore: ["SkiResort.Hub.OVERVIEW_UNIT[Attraction]", "attraction"],
   ovUnitMonth: ["SkiResort.Hub.OVERVIEW_UNIT[Month]", "a month"],
   ovUnitSeason: ["SkiResort.Hub.OVERVIEW_UNIT[Season]", "last season"],
