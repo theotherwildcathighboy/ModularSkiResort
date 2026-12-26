@@ -89,6 +89,7 @@ namespace SaveBatch
                 check(keys.TryGetValue(name, out int k) && k == key, "SL-ST4", "the key " + name + " is gone or no longer " + key + ": saved values would change their meaning");
             check(keys.Values.All(k => k > 0) && keys.Values.Distinct().Count() == keys.Count, "SL-ST4", "two settings share a key, or a key is not above 0");
             check(SkiSetting.NoticeOperationsGrace == 1, "SL-ST4", "the bit of the closed operations notice moved");
+            check(SkiSetting.NoticeOpeningGuide == 2, "SL-ST4", "the bit of the opening guide moved");
             Program.Info("SL-ST Setting v1 = 9 B a row, " + keys.Count + " keys");
         }
 

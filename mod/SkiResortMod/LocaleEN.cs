@@ -1657,10 +1657,6 @@ namespace SkiResortMod
                 // HUB_FMT (placeholder entries: rendered only by LocalizedString), then the family maps
                 // STATUS_WORD, SEASON_HINT, SEASON_TIP, LIFT_STATUS, RUN_TYPE, BUILD_SHORT[run kinds], NEXT, NEXT2.
                 { "SkiResort.Hub.START_TITLE", "Start a ski area" },
-                { "SkiResort.Hub.START_STEP[1]", "Welcome Sign" },
-                { "SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and power" },
-                { "SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift" },
-                { "SkiResort.Hub.START_STEP[4]", "A lodge within {DIST} of the trails" },
                 { "SkiResort.Hub.STATUS_NO_RUNS", "Closed" },
                 { "SkiResort.Hub.STATUS_UNLINKED", "No Welcome Sign in range" },
                 { "SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs" },
@@ -2983,6 +2979,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW_STEP[Sign]", "Welcome Sign" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Lift]", "A lift with power" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Trail]", "A trail from the top of the lift" },
+                { "SkiResort.Hub.OVERVIEW_STEP[Skier]", "The first skier" },
+                { "SkiResort.Hub.OVERVIEW_STEP[NextMonth]", "The season starts next month" },
                 { "SkiResort.Hub.LOOK[Points]", "Until then it carries nobody and adds no points." },
                 { "SkiResort.Hub.LOOK[Stops]", "It stands still and still costs money." },
                 { "SkiResort.Hub.LOOK[Chairs]", "It still scores but carries nobody." },
@@ -3034,6 +3032,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW_FMT[StepLift]", "{TYPE}, {LEN}, two stations" },
                 { "SkiResort.Hub.OVERVIEW_FMT[StepTrail]", "Groomed, {AREA}" },
                 { "SkiResort.Hub.OVERVIEW_FMT[StepLodge]", "A lodge within {DIST} of the trails" },
+                { "SkiResort.Hub.OVERVIEW_FMT[StepMonths]", "The season starts in {N} months" },
+                { "SkiResort.Hub.OVERVIEW_FMT[FirstRide]", "The first skier rides {NAME}" },
                 { "SkiResort.Hub.LOOK_FMT[Grooming]", "Trails missed tonight: {N}" },
                 { "SkiResort.Hub.LOOK_FMT[Danger]", "Avalanche danger: {WORD}" },
                 { "SkiResort.Hub.LOOK_FMT[OtherArea]", "In {AREA}" },

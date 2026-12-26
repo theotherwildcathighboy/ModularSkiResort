@@ -375,6 +375,8 @@ namespace SkiResortMod
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
             // The season report's own counters (SkiSeasonMonth, saved). Not anchored: it counts the frames since its last pass.
             updateSystem.UpdateAt<SkiSeasonReportSystem>(SystemUpdatePhase.GameSimulation);
+            // The opening guide of a city without a skier so far. Its pass only saves the end of the guide; the first ride comes from the rider system.
+            updateSystem.UpdateAt<OpeningGuideSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
             // system's year climate table (TryHazardClimate) of the same frame. Main thread, interval 256, one full pass per game hour; its
             // closures reach skiers through TrailRunSource / the catalog (UIUpdate) and the carrier graph (Modification4B) on later frames.
@@ -756,6 +758,7 @@ namespace SkiResortMod
             // TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with the PostTool deletes below.
             updateSystem.UpdateAt<TrailStrokeToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<TrailHotkeySystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<HubHotkeySystem>(SystemUpdatePhase.UIUpdate);   // the hub's own key
             updateSystem.UpdateAfter<TrailTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 #if SKI_DEV
             // The trails' dev trigger (dev builds only): it queues at UIUpdate (the dev triggers' idiom) and hands requests to TrailSystem.
