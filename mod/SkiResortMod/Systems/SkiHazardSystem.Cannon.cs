@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
                     !ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t) || t.HeldFrom != 0 || !(t.Gains || t.Quiet))
                     continue;
                 OpenAt(trail, m, t, AvalancheMorningRules.BlastUntil(t.Hz.m_UntilFrame, hour, now), now);
-                m_BlastDue.Add(new BlastDue { Trail = trail, From = from });
+                m_BlastDue.Add(new BlastDue { Trail = trail, From = from, Cannon = m.Cannon });
                 m_Cannons.Shot(m.Cannon, m.Gate);
                 shots[m.Gate] = shots.TryGetValue(m.Gate, out int n) ? n + 1 : 1;
                 if (t.Gains)
@@ -90,6 +90,15 @@ namespace SkiResortMod.Systems
             if (shots.Count > 0)
                 m_NextExpiry = (int)now;   // the next update finds the next one that ends
             return shots.Count > 0;
+        }
+
+        /// <summary>The mouth of a standing cannon and the way it points, for the puff of its shot. Null without one.</summary>
+        private SkiAvalancheCloudSystem.Puff? MouthOf(Entity cannon)
+        {
+            foreach (SkiAvalancheCannonSystem.Cannon c in m_Cannons.Cannons)
+                if (cannon != Entity.Null && c.Building == cannon)
+                    return new SkiAvalancheCloudSystem.Puff { At = c.At + math.rotate(c.Turn, AvalancheCannonRules.MuzzleLocal), Turn = c.Turn };
+            return null;
         }
 
         /// <summary>What one cannon does: the trails it reaches, and whether a patrol building works in the ski area of one of them. False while

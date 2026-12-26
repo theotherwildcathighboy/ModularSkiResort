@@ -25,6 +25,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Building, Gate;   // Gate: the nearest Welcome Sign, for the hub's row and the season
             public float3 At;
+            public quaternion Turn;
             public bool On, Destroyed;
         }
 
@@ -103,7 +104,7 @@ namespace SkiResortMod.Systems
                             gate = Entity.Null;
                         var c = new Cannon
                         {
-                            Building = b, Gate = gate, At = t.m_Position, Destroyed = EntityManager.HasComponent<Destroyed>(b),
+                            Building = b, Gate = gate, At = t.m_Position, Turn = t.m_Rotation, Destroyed = EntityManager.HasComponent<Destroyed>(b),
                             On = m_BuildingRO.TryGetComponent(b, out Building data) && !BuildingUtils.CheckOption(data, BuildingOption.Inactive),
                         };
                         found.Add(c);

@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
 
         private struct BlastDue
         {
-            public Entity Trail;
+            public Entity Trail, Cannon;   // Cannon: the one that fires, Null for the patrol
             public uint From;
         }
 
@@ -452,7 +452,11 @@ namespace SkiResortMod.Systems
                 bool had = m_ControlLook.TryGetValue(due.Trail, out ControlLook small);
                 m_ControlLook.Remove(due.Trail);   // the blast takes the place of the small release
                 m_BlastNow = due.Trail;
+                if (SkiAvalancheCloudSystem.Current != null)
+                    SkiAvalancheCloudSystem.Current.Mouth = MouthOf(due.Cannon);
                 ControlStep(due.Trail, m, now, MorningHour, dayKey);
+                if (SkiAvalancheCloudSystem.Current != null)
+                    SkiAvalancheCloudSystem.Current.Mouth = null;
                 m_BlastNow = Entity.Null;
                 m_BlastDue.RemoveAt(i);
                 if (!m_ControlLook.ContainsKey(due.Trail))

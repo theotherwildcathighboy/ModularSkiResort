@@ -172,8 +172,8 @@ namespace SkiResortMod.Systems
             Partner = partner;
         }
 
-        /// <summary>The station's definition and all of its parts go to the new place together.</summary>
-        private void Place(Entity main, ObjectDefinition at, in MidStationRules.Pose from, in MidStationRules.Pose to)
+        /// <summary>The definition of a building on the tool and all of its parts go to the new place together (CannonAimSystem too).</summary>
+        internal void Place(Entity main, ObjectDefinition at, in MidStationRules.Pose from, in MidStationRules.Pose to)
         {
             at.m_Position = at.m_LocalPosition = to.Position;   // no owner: local = world, as the game writes it
             at.m_Rotation = at.m_LocalRotation = to.Rotation;

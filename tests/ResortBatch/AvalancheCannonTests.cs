@@ -4,6 +4,7 @@
 //   AV-K3  what is left of a slide's chance
 //   AV-K4  source gates: the mornings and the hour are the player's blast's, never a closed resort or trail, no second shot, one place that pays,
 //          and a trail of a cannon is not in the morning row
+//   AV-K5  the ground under it: the slope and its fall line, the pipe down the slope, too gentle, too steep
 
 using System;
 using System.Collections.Generic;
@@ -44,6 +45,19 @@ namespace ResortBatch
 
             check(AvalancheCannonRules.SlideShareOf(true, true) == 0.0 && AvalancheCannonRules.SlideShareOf(true, false) == 0.0 && AvalancheCannonRules.SlideShareOf(false, false) == 1.0 &&
                   AvalancheCannonRules.SlideShareOf(false, true) > 0.0 && AvalancheCannonRules.SlideShareOf(false, true) < 0.5, "AV-K3", "a cannon's trail slides never, or as often as one without it");
+
+            foreach (float deg in new[] { 1f, 10f, 14.9f, 15.1f, 30f, 41.9f, 42.1f, 60f })
+                foreach (float yaw in new[] { 0f, 77f, 200f })
+                {
+                    float2 fall = new float2(math.sin(math.radians(yaw)), math.cos(math.radians(yaw)));
+                    float got = AvalancheCannonRules.SlopeDeg(p => 900f - math.tan(math.radians(deg)) * math.dot(p, fall), new float2(400f, -300f), out float2 down);
+                    check(math.abs(got - deg) < 0.05f && math.dot(down, fall) > 0.999f, "AV-K5", "a slope of " + deg + " degrees to " + yaw + " reads " + got + " degrees to " + down);
+                    CannonSpot want = deg < 15f ? CannonSpot.Flat : deg > 42f ? CannonSpot.Steep : CannonSpot.Good;
+                    check(AvalancheCannonRules.Judge(got, down, down) == want, "AV-K5", "a cannon down a slope of " + deg + " degrees stands " + AvalancheCannonRules.Judge(got, down, down));
+                    check(want != CannonSpot.Good || AvalancheCannonRules.Judge(got, down, -down) == CannonSpot.Turned && AvalancheCannonRules.Judge(got, down, new float2(down.y, -down.x)) == CannonSpot.Turned,
+                          "AV-K5", "a cannon turned uphill or across the slope is not named");
+                }
+            check(AvalancheCannonRules.SlopeDeg(p => 500f, float2.zero, out float2 none) < AvalancheCannonRules.LevelDeg && math.all(none == 0f), "AV-K5", "level ground has a fall line");
 
             string cannon = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Cannon.cs")), morning = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Morning.cs"));
             int step = cannon.IndexOf("private bool CannonStep(", StringComparison.Ordinal), pay = cannon.IndexOf("m_Cannons.Shot(", StringComparison.Ordinal), open = cannon.IndexOf("OpenAt(trail", StringComparison.Ordinal);

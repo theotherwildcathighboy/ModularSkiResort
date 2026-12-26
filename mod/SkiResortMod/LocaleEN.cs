@@ -3490,6 +3490,9 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.CANNON_COVERS_ONE", "This cannon covers 1 trail." },
                 { "SkiResort.Tooltip.CANNON_COVERS_NONE", "No start zone within {DIST}." },
                 { "SkiResort.Tooltip.CANNON_TAKEN", "Another cannon covers these trails." },
+                { "SkiResort.Tooltip.CANNON_STEEP", "The slope is too steep here. The pipe would lie in the snow." },
+                { "SkiResort.Tooltip.CANNON_FLAT", "The slope is gentle here. The concrete foot stands out of the snow." },
+                { "SkiResort.Tooltip.CANNON_TURNED", "The pipe does not point downhill." },
                 { "SkiResort.Tooltip.CANNON_NO_PATROL", "This ski area has no working patrol building." },
                 // SnowShedTooltipSystem, the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
                 // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
