@@ -13,7 +13,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>The terrain read of a rating: the height at a world point. The game's implementation is
-    /// SkiRunDrawFeedbackSystem's TerrainHeightSampler. Test hosts pass their own.</summary>
+    /// TerrainHeightSampler. Test hosts pass their own.</summary>
     public interface IHeightSampler
     {
         float Sample(float3 world);

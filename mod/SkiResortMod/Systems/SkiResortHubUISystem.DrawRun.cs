@@ -326,13 +326,5 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
         }
-
-        /// <summary>The sliders a run area drawn this frame starts with (SkiRunBindTriggerSystem, SkiRunTooltipSystem). The hub
-        /// never opens the area tool with a run prefab, so no hub row seeds an area run: always false.</summary>
-        internal bool TryGetDrawSeed(out int gunM, out int lightM)
-        {
-            gunM = lightM = RunPropPlacerRules.SpacingOff;
-            return false;
-        }
     }
 }

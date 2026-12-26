@@ -333,8 +333,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>True while the SWEEP is live this load. That means: prefabs resolved in Game mode, the load pass ran (completed or
-        /// failed), and no sweep exception has disabled binding. After a failed load pass the sweep runs but never charges: use BindsNewRuns for "a
-        /// new run would bind". Plain field read.</summary>
+        /// failed), and no sweep exception has disabled binding. After a failed load pass the sweep runs but never charges. Plain field read.</summary>
         internal bool IsArmed => m_Armed && !m_Disabled;
 
         /// <summary>Sign set + at least one run set resolved this load (Game mode). Independent of m_Disabled.
@@ -343,10 +342,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>The sign prefab set is resolved (the sign watch only scans Created buildings while it is).</summary>
         internal bool HasGatePrefabs => m_GatePrefabs.Count > 0;
-
-        /// <summary>A NEW run drawn now would be bound (and charged) by this load's sweep: armed, not disabled, load pass completed.
-        /// False after any ownership exception this load. SkiRunDrawFeedbackSystem's new-run warning reads it.</summary>
-        internal bool BindsNewRuns => m_Armed && !m_Disabled && m_LoadPassDone;
 
         /// <summary>After a failed load pass, one immediate sweep is owed so legacy runs are migrated on the first frame (paused too).
         /// SkiRunBindTriggerSystem (ModificationEnd, every frame) reads this and calls SweepNow. Any sweep clears it.</summary>
@@ -454,14 +449,8 @@ namespace SkiResortMod.Systems
         /// <summary>Nearest live Ski Area Welcome Sign to <paramref name="xz"/>: returns true when it lies within Tuning.TetherM (the same
         /// `d &lt;= TetherM` test the bind uses). <paramref name="distance"/> is the nearest sign's distance, or float.PositiveInfinity
         /// when there is none. Reads the sign cache (EnsureGates: O(signs); a city-wide walk only after a load or a placed sign). Main thread only. It never throws for a missing sign set
-        /// (pre-import gives false).</summary>
-        internal bool TryNearestGate(float2 xz, out float distance)
-        {
-            return TryNearestGateEntity(xz, out Entity _, out distance);
-        }
-
-        /// <summary>TryNearestGate, also returning the nearest sign. Entity.Null when there is none at any distance. It is set even when it
-        /// lies beyond the tether.</summary>
+        /// (pre-import gives false). <paramref name="gate"/> = the nearest sign, Entity.Null when there is none at any distance. It is set
+        /// even when it lies beyond the tether.</summary>
         internal bool TryNearestGateEntity(float2 xz, out Entity gate, out float distance)
         {
             gate = Entity.Null;

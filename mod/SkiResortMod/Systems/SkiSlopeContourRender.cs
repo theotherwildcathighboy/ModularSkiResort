@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
 
     public static class SkiSlopeContourLook
     {
-        /// <summary>Fill alpha factor on Tuning.KeyAlpha (the black band keeps 1.0: thinner, it reads olive on grass).</summary>
+        /// <summary>Fill alpha factor on SlopeBandColors.KeyAlpha (the black band keeps 1.0: thinner, it reads olive on grass).</summary>
         public const float FillFactor = 0.75f;
         /// <summary>Outline: the steeper band's color x LineDarken, at LineAlpha.</summary>
         public const float LineDarken = 0.72f;

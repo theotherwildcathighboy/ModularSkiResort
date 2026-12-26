@@ -1,11 +1,11 @@
-// Slope feedback while a ski run is drawn or edited with the vanilla area tool. It draws a heat-map of slope bands inside the Temp
-// polygon and a white ring on the crux cell. It also publishes a Readout that SkiRunTooltipSystem shows. The rating is SkiRunRater
-// (shared with the hub's rating cache). This system keeps the heights-ready check, ping-pong grids, step hysteresis and everything
-// after Classify, and only publishes. Phase: UpdateBefore OverlayRenderSystem in Rendering (SystemOrder.cs:687). Citations are 1.6.0f1
-// decompile. Its lists are cleared each frame, so draw every frame. Source of truth = the Temp Area entity. Grade comes from a
+// Slope feedback while a 1.0 run area is hovered or reshaped with the area tool (any surface in hand). It draws a heat-map of slope bands
+// inside the Temp polygon and a white ring on the crux cell. It also publishes a Readout that SkiRunTooltipSystem shows. The rating is
+// SkiRunRater (shared with the hub's rating cache). This system keeps the heights-ready check, ping-pong grids, step hysteresis and
+// everything after Classify, and only publishes. Phase: UpdateBefore OverlayRenderSystem in Rendering (SystemOrder.cs:687). Citations are
+// 1.6.0f1 decompile. Its lists are cleared each frame, so draw every frame. Source of truth = the Temp Area entity. Grade comes from a
 // world-anchored height lattice, never triangle planes. GetHeightData is read fresh per recompute, never cached (TerrainSystem.cs:2603,
-// 3538-3552). StripDrawJob reads no ECS data: combine only the overlay dependencies, never base.Dependency. Game mode only. Read-only
-// on the ECS side.
+// 3538-3552). StripDrawJob reads no ECS data: combine only the overlay dependencies, never base.Dependency. Game mode only. Read-only on
+// the ECS side.
 // Engine notes: EngineNotes/SkiRunDrawFeedbackSystem.md
 
 using System;
@@ -35,8 +35,7 @@ namespace SkiResortMod.Systems
         /// live) of RatingGrade. RatingGrade = the crux of the easiest line (ring mode) or the k-th largest 20 m window (polyline mode).
         /// SteepestGrade = "the steepest patch, avoidable or not" (equal to RatingGrade in polyline mode, where a line has one path).
         /// Connected = false when the run's Mask split into parts and the rating used P90 instead. Grades are fractions (0.15 = 15 %), Drop in
-        /// meters. Length = SlopeResult.Length, horizontal meters. GateInRange: new run = a live sign within the tether of the Temp's
-        /// center. Edited run = ownership.IsBound(Temp.m_Original).</summary>
+        /// meters. Length = SlopeResult.Length, horizontal meters.</summary>
         public struct Readout
         {
             public bool Valid;
@@ -45,17 +44,7 @@ namespace SkiResortMod.Systems
             public float RatingGrade, MeanGrade, Drop;
             public float SteepestGrade;
             public bool Connected;
-            public bool IsNewRun;
-            /// <summary>A new run whose outline is still open (the area tool's Create state, the Temp not Complete). The Temp is rated
-            /// as if closed through the cursor node (SkiSlopeClassifier.Plan treats >= 3 nodes with area as a ring, so FinishBand runs), but the
-            /// next click changes the shape, so the band can still change. A 2-node Temp is a line (polyline mode, no difficulty layer).
-            /// The tooltip then says "so far".</summary>
-            public bool Open;
-            public bool GateInRange;
             public float Length;
-            // The fee inputs. The system sets them at every recompute whether or not the rating succeeds, and to -1 / 0 after Invalidate.
-            public int Kind;          // SkiRunOwnershipSystem.KindOf(the Temp's prefab) = RunKind, -1 unknown
-            public float AreaM2;      // plan area of the Temp's nodes (SkiRunRater.ShoelaceArea)
         }
 
         /// <summary>All tuning constants. Every one is logged in the per-load ARMED line.</summary>
@@ -75,20 +64,10 @@ namespace SkiResortMod.Systems
             public const float ThrottleFactor = 8f;
             /// <summary>The cap of the throttle delay above, in ms.</summary>
             public const float MaxThrottleMs = 250f;
-            /// <summary>Fill alpha per strip key (DisplayUnits.StripKey 0..5): flat, green, blue band (European red), black, double black
-            /// (European ski route), European blue. One table for the heat-map and the slope overlay (the heat-map takes
-            /// the overlay's softer alphas).</summary>
-            public static readonly float[] KeyAlpha = { 0.35f, 0.35f, 0.40f, 0.55f, 0.50f, 0.40f };
-            /// <summary>Black cells: a lighter black, so the band reads in low evening light. The European black uses the same.</summary>
-            public const float BlackGray = 0.15f;
             /// <summary>Hard cap on Projected strips per frame (GPU overdraw, see OVERLAY).</summary>
             public const int MaxStrips = 3000;
             /// <summary>Width (m) of a polyline-mode segment strip.</summary>
             public const float PolylineWidthM = 4f;
-            /// <summary>Below this heightmap width the rating is skipped.</summary>
-            public const int MinHeightmapResolution = 4096;
-            /// <summary>Log one WARN per load when a recompute exceeds this.</summary>
-            public const float SlowRecomputeWarnMs = 4f;
             /// <summary>Log one WARN per load when the per-frame draw (GetBuffer + job schedule + AddBufferWriter) exceeds this.</summary>
             public const double SlowDrawWarnMs = 2.0;
             /// <summary>Crux ring diameter = max(CruxRingMinDiameterM, CruxRingStepFactor x step).</summary>
@@ -97,48 +76,6 @@ namespace SkiResortMod.Systems
             /// <summary>Crux ring outline width passed to DrawCircle (meters assumed, unverified, see OVERLAY).</summary>
             public const float CruxRingOutlineM = 1f;
         }
-
-        /// <summary>Band colors, index = (int)SlopeBand = the North American strip key. Alpha Tuning.KeyAlpha (black: the lighter
-        /// BlackGray).</summary>
-        internal static readonly UnityEngine.Color[] BandColors =
-        {
-            new UnityEngine.Color(0.60f, 0.60f, 0.60f, Tuning.KeyAlpha[0]),
-            new UnityEngine.Color(0.20f, 0.75f, 0.30f, Tuning.KeyAlpha[1]),
-            new UnityEngine.Color(0.20f, 0.45f, 0.95f, Tuning.KeyAlpha[2]),
-            new UnityEngine.Color(Tuning.BlackGray, Tuning.BlackGray, Tuning.BlackGray, Tuning.KeyAlpha[3]),
-            new UnityEngine.Color(0.85f, 0.20f, 0.10f, Tuning.KeyAlpha[4]),
-        };
-
-        /// <summary>The same in European grading (display only), index = the cell key (CellKey): green band under 15 % = green
-        /// piste, blue band = red piste, black, double black = the ski route's orange, and key 5 = a green-band cell at 15 % or more (the
-        /// blue piste). The North American table never sees key 5.</summary>
-        internal static readonly UnityEngine.Color[] BandColorsEu =
-        {
-            new UnityEngine.Color(0.60f, 0.60f, 0.60f, Tuning.KeyAlpha[0]),
-            new UnityEngine.Color(0.20f, 0.75f, 0.30f, Tuning.KeyAlpha[1]),
-            new UnityEngine.Color(0.85f, 0.15f, 0.12f, Tuning.KeyAlpha[2]),
-            new UnityEngine.Color(Tuning.BlackGray, Tuning.BlackGray, Tuning.BlackGray, Tuning.KeyAlpha[3]),
-            new UnityEngine.Color(0.95f, 0.55f, 0.05f, Tuning.KeyAlpha[4]),
-            new UnityEngine.Color(0.20f, 0.45f, 0.95f, Tuning.KeyAlpha[5]),
-        };
-
-
-        /// <summary>The strip key of a cell or segment (DisplayUnits.StripKey, shared with the slope overlay).</summary>
-        private static byte CellKey(byte band, float grade, bool eu) => DisplayUnits.StripKey(band, grade, eu);
-
-        /// <summary>THE band color of a stretch in the grading scheme shown: the North American table at the band, or the European table
-        /// at the cell key (DisplayUnits.StripKey: a green-band stretch at 15 % or more is the blue piste, the blue band the red piste, double
-        /// black the route). This tool's strips and the 1.1 trail tool (stroke, built trails, steepest bar, fall lines) both use it. A band
-        /// past DoubleBlack (none is drawn) reads Flat gray.</summary>
-        internal static UnityEngine.Color SchemeColor(byte band, float grade, bool eu)
-        {
-            if (band > (byte)SlopeBand.DoubleBlack)
-                band = (byte)SlopeBand.Flat;
-            return eu ? BandColorsEu[CellKey(band, grade, true)] : BandColors[band];
-        }
-
-        /// <summary>The grading scheme the overlays draw in (Options, or the city theme for Auto).</summary>
-        internal static bool EuNow => DisplayState.Scheme == GradeScheme.European;
 
         /// <summary>Crux ring: white outline, no fill (fill = outline with alpha 0, the vanilla
         /// range-circle style, EffectRangeRenderSystem.cs:166-169).</summary>
@@ -170,24 +107,11 @@ namespace SkiResortMod.Systems
             return m_Readout.Valid;
         }
 
-        /// <summary>The fee inputs of the run being drawn. They are live and fresh exactly like the readout (same gates, same one-frame lag).
-        /// They are independent of whether the rating succeeded (a too-large or no-terrain run still shows its fee).</summary>
-        public bool TryGetFeeInputs(out int kind, out float areaM2, out bool isNewRun)
-        {
-            kind = m_Readout.Kind;
-            areaM2 = m_Readout.AreaM2;
-            isNewRun = m_Readout.IsNewRun;
-            var settings = Mod.Settings;
-            return m_ReadoutLive && !m_Disabled && m_Armed && settings != null &&
-                   UnityEngine.Time.frameCount - m_ReadoutFrame <= 1 && kind >= 0;
-        }
-
         // Plain public fields for the dev tab (cheap getters). Only OnUpdate / the dump
         // button write them.
         public bool AreaToolActive;
         public Entity EligibleTemp;
         public int EligibleNodes;
-        public bool EligibleIsNew;
         public bool EligibleComplete;
         public int TempCandidates;
         public SlopeStatus LastStatus;
@@ -237,9 +161,6 @@ namespace SkiResortMod.Systems
         /// fall-line extent (Readout.Length is their max in ring mode, the arc in polyline mode).</summary>
         public float LengthRect, AxisLength;
 
-        /// <summary>The last recompute's NEW run read GateInRange false because ownership cannot bind new runs this load
-        /// (ownership.BindsNewRuns false), not because of the distance. Reset at load and on every UpdateGateInRange.</summary>
-        public bool NewRunBindingOff;
         /// <summary>Heartbeat verify: complete passes that confirmed the heights, passes that found a changed height (each forced a full
         /// resample), Need nodes compared on the last verify frame, and its / the peak cost (ms, Stopwatch timestamps, reset per
         /// load).</summary>
@@ -405,7 +326,6 @@ namespace SkiResortMod.Systems
         private Readout m_Readout;
         private bool m_ReadoutLive;
         private int m_ReadoutFrame = int.MinValue / 2;
-        private Entity m_EligiblePrefab = Entity.Null; // the chosen Temp's prefab (the fee's kind)
 
         // Strips: built into a managed stage, then copied once into the persistent NativeArray
         // the draw job reads (allocated once, never grown).
@@ -527,12 +447,12 @@ namespace SkiResortMod.Systems
                     $"MinRecomputeFrames={Tuning.MinRecomputeFrames} HeartbeatSeconds={Tuning.HeartbeatSeconds} " +
                     $"VerifyNodesPerFrame={Tuning.VerifyNodesPerFrame} " +
                     $"NodeMoveEpsilonM={Tuning.NodeMoveEpsilonM} ThrottleFactor={Tuning.ThrottleFactor} " +
-                    $"MaxThrottleMs={Tuning.MaxThrottleMs} KeyAlpha={string.Join("/", Tuning.KeyAlpha)} " +
-                    $"BlackGray={Tuning.BlackGray} " +
+                    $"MaxThrottleMs={Tuning.MaxThrottleMs} KeyAlpha={string.Join("/", SlopeBandColors.KeyAlpha)} " +
+                    $"BlackGray={SlopeBandColors.BlackGray} " +
                     $"MaxStrips={Tuning.MaxStrips} ContourLook=A2 " +
                     $"PolylineWidthM={Tuning.PolylineWidthM} " +
-                    $"MinHeightmapResolution={Tuning.MinHeightmapResolution} " +
-                    $"SlowRecomputeWarnMs={Tuning.SlowRecomputeWarnMs} " +
+                    $"MinHeightmapResolution={TerrainHeightSampler.MinHeightmapResolution} " +
+                    $"SlowRecomputeWarnMs={TerrainHeightSampler.SlowRecomputeWarnMs} " +
                     $"SlowDrawWarnMs={Tuning.SlowDrawWarnMs} " +
                     $"CruxRingMinDiameterM={Tuning.CruxRingMinDiameterM} " +
                     $"CruxRingStepFactor={Tuning.CruxRingStepFactor} " +
@@ -565,8 +485,6 @@ namespace SkiResortMod.Systems
         {
             m_Readout = default(Readout);
             m_Readout.Status = SlopeStatus.NoCells;   // default(SlopeStatus) is Ok — never publish that for "nothing"
-            m_Readout.Kind = -1;                      // E1: default 0 would read "groomed" — never publish a fee kind for "nothing"
-            m_EligiblePrefab = Entity.Null;
             m_Result.Clear();
             RawBand = SlopeBand.Flat;
             LastStatus = SlopeStatus.NoCells;
@@ -591,7 +509,6 @@ namespace SkiResortMod.Systems
             CruxValid = false;
             CruxI = 0;
             CruxJ = 0;
-            EligibleIsNew = false;
             EligibleComplete = false;
             TempCandidates = 0;
             LastCapturePath = "-";
@@ -605,7 +522,6 @@ namespace SkiResortMod.Systems
             StripsDrawn = 0;
             LengthRect = 0f;
             AxisLength = 0f;
-            NewRunBindingOff = false;
             m_GoodVerifiedAt = double.NegativeInfinity;
             m_ForceFullResample = false;
             m_GoodStale = false;
@@ -763,9 +679,7 @@ namespace SkiResortMod.Systems
         {
             // 1. Feature switch and arming (ours: Game mode. Ownership: its prefab sets resolved, because IsRunPrefab is meaningless
             // otherwise). Gated on ownership.PrefabSetsReady, NOT ownership.IsArmed: a load-pass or sweep exception disables binding
-            // (IsArmed false), and that must not also switch off the slope feedback. The feedback needs only the prefab sets (IsRunPrefab) and the
-            // binding-independent helpers (IsBound, TryNearestGate). The system reports separately whether NEW runs can bind this load
-            // (UpdateGateInRange, ownership.BindsNewRuns).
+            // (IsArmed false), and that must not also switch off the slope feedback. The feedback needs only the prefab sets (IsRunPrefab).
             var settings = Mod.Settings;
             if (!m_Armed || settings == null ||
                 m_Ownership == null || !m_Ownership.PrefabSetsReady)
@@ -821,7 +735,7 @@ namespace SkiResortMod.Systems
 
             // 5. Complete the writers (GenerateAreasSystem 1, GeometrySystem 2B), pick the Temp.
             CompleteDependency();
-            Entity temp = PickEligibleTemp(out int nodeCount, out Temp tempData, out bool complete);
+            Entity temp = PickEligibleTemp(out int nodeCount, out bool complete);
             if (temp == Entity.Null)
             {
                 // Never assert: mid-draw over UI the Temp can vanish.
@@ -830,7 +744,6 @@ namespace SkiResortMod.Systems
             }
             EligibleTemp = temp;
             EligibleNodes = nodeCount;
-            EligibleIsNew = tempData.m_Original == Entity.Null;
             EligibleComplete = complete;
 
             // 6. Recompute decision (duty-cycle throttle on movement-only recomputes). On a frame WITHOUT a recompute, the heartbeat verify
@@ -838,7 +751,7 @@ namespace SkiResortMod.Systems
             // normal play.
             if (NeedsRecompute(temp, nodeCount, complete))
             {
-                Recompute(temp, nodeCount, complete, tempData);
+                Recompute(temp, nodeCount, complete);
             }
             else
             {
@@ -854,13 +767,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>First eligible Temp with the most nodes. Copies its nodes into m_Nodes.</summary>
-        private Entity PickEligibleTemp(out int nodeCount, out Temp tempData, out bool complete)
+        private Entity PickEligibleTemp(out int nodeCount, out bool complete)
         {
             nodeCount = 0;
-            tempData = default(Temp);
             complete = false;
             Entity best = Entity.Null;
-            m_EligiblePrefab = Entity.Null;
             int candidates = 0;
 
             NativeArray<Entity> entities = m_TempQuery.ToEntityArray(Allocator.Temp);
@@ -884,9 +795,7 @@ namespace SkiResortMod.Systems
                     if (n <= nodeCount)
                         continue;   // ties: the first one wins
                     best = e;
-                    m_EligiblePrefab = prefab; // the fee's kind (KindOf at the recompute)
                     nodeCount = n;
-                    tempData = t;
                     complete = (EntityManager.GetComponentData<Game.Areas.Area>(e).m_Flags &
                                 Game.Areas.AreaFlags.Complete) != 0;
                     EnsureCapacity(ref m_Nodes, n);
@@ -939,7 +848,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private void Recompute(Entity temp, int nodeCount, bool complete, Temp tempData)
+        private void Recompute(Entity temp, int nodeCount, bool complete)
         {
             bool tempChanged = temp != m_CachedTemp;
             if (tempChanged)
@@ -968,14 +877,6 @@ namespace SkiResortMod.Systems
             double startTime = UnityEngine.Time.realtimeSinceStartupAsDouble;
             m_NextMoveRecomputeTime = startTime;
 
-            bool isNew = tempData.m_Original == Entity.Null;
-            m_Readout.IsNewRun = isNew;
-            m_Readout.Open = isNew && !complete;
-            // The fee inputs, set here so they exist even when the heights are not ready and the rating returns early. ShoelaceArea is the
-            // rater's public pure helper (plan area). For a simple outline it equals Geometry.m_SurfaceArea (sum of triangle areas), which
-            // the bind charges. At the closing click the cursor node sits on the first node (a zero-area edge).
-            m_Readout.Kind = m_Ownership.KindOf(m_EligiblePrefab);
-            m_Readout.AreaM2 = (float)SkiRunRater.ShoelaceArea(m_Nodes, nodeCount);
             m_Readout.Valid = false;
             m_Readout.Length = 0f;
             LengthRect = 0f;
@@ -999,7 +900,7 @@ namespace SkiResortMod.Systems
 
             // Fresh every time (TerrainSystem.cs:2603). Never cache across frames (:3538-3552).
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
-            if (!hd.isCreated || hd.resolution.x < Tuning.MinHeightmapResolution)
+            if (!hd.isCreated || hd.resolution.x < TerrainHeightSampler.MinHeightmapResolution)
             {
                 LastNote = "terrain heights not ready (heightmap < 4096 or not created)";
                 m_RetryPending = true;
@@ -1010,7 +911,6 @@ namespace SkiResortMod.Systems
                                  $"resolution {hd.resolution.x}) — rating skipped, retrying " +
                                  "(logged once per load)");
                 }
-                UpdateGateInRange(temp, nodeCount, isNew, tempData);
                 return;
             }
 
@@ -1105,8 +1005,6 @@ namespace SkiResortMod.Systems
             }
             long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
 
-            UpdateGateInRange(temp, nodeCount, isNew, tempData);
-
             // Plan = heights read + area + StepMultiple + Plan: the part before the rater plus the rater's own plan time.
             LastPlanMs = (float)SkiFrameCost.TicksMs(tRate - t0) + detail.PlanMs;
             LastFillMs = fillMs;
@@ -1121,7 +1019,7 @@ namespace SkiResortMod.Systems
             ThrottleWindowMs = window;
             m_NextMoveRecomputeTime = startTime + window * 0.001;
 
-            if (LastRecomputeMs > Tuning.SlowRecomputeWarnMs && !m_SlowLogged)
+            if (LastRecomputeMs > TerrainHeightSampler.SlowRecomputeWarnMs && !m_SlowLogged)
             {
                 m_SlowLogged = true;
                 Mod.Log.Warn($"RunFeedback: slow recompute {LastRecomputeMs:F2} ms (plan " +
@@ -1203,42 +1101,6 @@ namespace SkiResortMod.Systems
             m_CapValid = true;
         }
 
-        /// <summary>New run: a live gate within the tether of the Temp's center (ownership.TryNearestGate, a managed scan, recompute
-        /// only). Center = Geometry.m_CenterPosition (valid after 2B, the same point the bind sweep uses, GeometrySystem.cs:509-576) for
-        /// &gt;= 3 nodes, else the node mean. Edited run: ownership.IsBound(Temp.m_Original). Called on recomputes only, so an edit Temp
-        /// held still keeps the value of its last recompute. While ownership.BindsNewRuns is false a new run reads false whatever the
-        /// distance, so the "will stay unbound" warning shows. NewRunBindingOff says why (DUMP), because that warning's text names the
-        /// distance, not the cause.</summary>
-        private void UpdateGateInRange(Entity temp, int nodeCount, bool isNew, Temp tempData)
-        {
-            NewRunBindingOff = false;
-            if (!isNew)
-            {
-                Entity original = tempData.m_Original;
-                m_Readout.GateInRange = EntityManager.Exists(original) && m_Ownership.IsBound(original);
-                return;
-            }
-            if (!m_Ownership.BindsNewRuns)
-            {
-                NewRunBindingOff = true;
-                m_Readout.GateInRange = false;
-                return;
-            }
-            float2 centre;
-            if (nodeCount >= 3 && EntityManager.HasComponent<Game.Areas.Geometry>(temp))
-            {
-                centre = EntityManager.GetComponentData<Game.Areas.Geometry>(temp).m_CenterPosition.xz;
-            }
-            else
-            {
-                float2 sum = float2.zero;
-                for (int i = 0; i < nodeCount; i++)
-                    sum += m_Nodes[i].xz;
-                centre = sum / math.max(1, nodeCount);
-            }
-            m_Readout.GateInRange = m_Ownership.TryNearestGate(centre, out float _);
-        }
-
         private void ResetVerifyCursor()
         {
             m_VerifyRow = -1;
@@ -1276,7 +1138,7 @@ namespace SkiResortMod.Systems
 
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();   // fresh, never cached (engine notes TERRAIN READ)
-            if (!hd.isCreated || hd.resolution.x < Tuning.MinHeightmapResolution)
+            if (!hd.isCreated || hd.resolution.x < TerrainHeightSampler.MinHeightmapResolution)
                 return;   // not readable now: the pass resumes next frame, the age keeps growing
 
             int nx = g.Nx, nz = g.Nz;
@@ -1388,7 +1250,7 @@ namespace SkiResortMod.Systems
                 int segs = r.SegmentCount;
                 byte[] segBand = r.SegmentBand;
                 float[] segGrade = r.SegmentGrade;
-                bool eu = EuNow;
+                bool eu = SlopeBandColors.EuNow;
                 if (pts != null && segBand != null)
                 {
                     for (int s = 0; s < segs && s + 1 < grid.PointCount && s < segBand.Length; s++)
@@ -1408,7 +1270,7 @@ namespace SkiResortMod.Systems
                             Width = Tuning.PolylineWidthM,
                             YLo = 1f,
                             YHi = 0f,   // the vanilla box: no node heights along a polyline segment
-                            Color = SchemeColor(b, segGrade != null && s < segGrade.Length ? segGrade[s] : 0f, eu),
+                            Color = SlopeBandColors.SchemeColor(b, segGrade != null && s < segGrade.Length ? segGrade[s] : 0f, eu),
                         };
                         m_StripCount++;
                     }
@@ -1573,7 +1435,7 @@ namespace SkiResortMod.Systems
                 if (!m_CColorsSet || eu != m_CColorsEu)
                 {
                     CompleteDraw();
-                    SkiSlopeContourLook.Colors(eu ? BandColorsEu : BandColors, m_CFillColors, m_CLineColors);
+                    SkiSlopeContourLook.Colors(eu ? SlopeBandColors.BandColorsEu : SlopeBandColors.BandColors, m_CFillColors, m_CLineColors);
                     m_CColorsSet = true;
                     m_CColorsEu = eu;
                 }
@@ -1653,14 +1515,13 @@ namespace SkiResortMod.Systems
                   .Append(", disabled ").Append(m_Disabled)
                   .Append(", ownership prefab sets ready ").Append(m_Ownership != null && m_Ownership.PrefabSetsReady)
                   .Append(" (the feedback gate), ownership armed ").Append(m_Ownership != null && m_Ownership.IsArmed)
-                  .Append(" (binding sweep), binds new runs ").Append(m_Ownership != null && m_Ownership.BindsNewRuns)
+                  .Append(" (binding sweep)")
                   .Append(", area tool active ").Append(AreaToolActive).Append('\n');
                 // The "since load" test is the good grid, not Recomputes (a heights-not-ready recompute counts without a rating).
                 if (m_GoodGrid == null)
                     sb.Append("  rating: none since load (published fields below are this load's, reset at load)\n");
                 sb.Append("  temp ").Append(EntityText(EligibleTemp))
                   .Append(" nodes ").Append(EligibleNodes)
-                  .Append(EligibleIsNew ? " new" : " edit")
                   .Append(EligibleComplete ? " complete" : " open")
                   .Append(", candidates ").Append(TempCandidates)
                   .Append(", live ").Append(m_ReadoutLive).Append('\n');
@@ -1673,8 +1534,7 @@ namespace SkiResortMod.Systems
                   .Append(" %, P90 ").Append((P90Grade * 100f).ToString("F1"))
                   .Append(" %, mean ").Append((r.MeanGrade * 100f).ToString("F1"))
                   .Append(" %, drop ").Append(r.Drop.ToString("F1"))
-                  .Append(" m, gate in range ").Append(r.GateInRange)
-                  .Append(NewRunBindingOff ? " (forced false: binding is off for new runs this load — see the Ownership !!! / load-pass line)" : "")
+                  .Append(" m")
                   .Append('\n');
                 sb.Append("  R3 length: ").Append(r.Length.ToString("F1", CultureInfo.InvariantCulture))
                   .Append(" m horizontal (LengthRect ").Append(LengthRect.ToString("F1", CultureInfo.InvariantCulture))
@@ -1915,8 +1775,6 @@ namespace SkiResortMod.Systems
         {
             m_ReadoutLive = false;
             m_Readout.Valid = false;
-            m_Readout.Kind = -1; // no stale fee after the tool leaves a Temp
-            m_Readout.AreaM2 = 0f;
             m_CachedTemp = Entity.Null;
             m_StripCount = 0;
             m_CruxDraw = false;
@@ -1942,27 +1800,6 @@ namespace SkiResortMod.Systems
         private static string EntityText(Entity e)
         {
             return e == Entity.Null ? "none" : $"{e.Index}:{e.Version}";
-        }
-    }
-
-    /// <summary>The game's IHeightSampler for SkiRunRater: the 2-argument TerrainUtils.SampleHeight (TerrainUtils.cs:82-137, plain
-    /// bilinear), at the world point the rater passes (FillHeights' expression). Holds a COPY of the TerrainHeightData the caller
-    /// fetched this frame with GetHeightData() (TerrainSystem.cs:2603, 1.6.2 :2615). Never keep an instance across frames
-    /// (EnsureCPUHeights can dispose and reallocate the heights, TerrainSystem.cs:3538-3552, engine notes TERRAIN READ). SampleHeight is a
-    /// pure function of that data and the point, so copying the struct changes no value. Internal (not private):
-    /// SkiRunCatalogSystem's rating cache reads terrain through the same struct.</summary>
-    internal struct TerrainHeightSampler : IHeightSampler
-    {
-        private TerrainHeightData m_Data;
-
-        public TerrainHeightSampler(TerrainHeightData data)
-        {
-            m_Data = data;
-        }
-
-        public float Sample(float3 world)
-        {
-            return TerrainUtils.SampleHeight(ref m_Data, world);
         }
     }
 }

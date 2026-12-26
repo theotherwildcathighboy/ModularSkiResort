@@ -174,10 +174,9 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiRunBindingRules.md`](SkiRunBindingRules.md) -> SkiRunBindingRules: the run bind decision table and the facts it reads
 - [`SkiRunBindTriggerSystem.md`](SkiRunBindTriggerSystem.md) -> SkiRunBindTriggerSystem: why runs bind at ModificationEnd, and how signs get auto-named
 - [`SkiRunCatalogSystem.md`](SkiRunCatalogSystem.md) -> SkiRunCatalogSystem: the run list, the always-on rating service, its cadences and the rating cache
-- [`SkiRunContourSystem.md`](SkiRunContourSystem.md) -> SkiRunContourSystem: how the vanilla contour lines are switched on for the area tool, and handed back
 - [`SkiRunDecalSystem.md`](SkiRunDecalSystem.md) -> SkiRunDecalSystem: how the live decal material of our ski-run surfaces is upgraded at runtime
 - [`SkiRunDrawFeedbackSystem.Debug.md`](SkiRunDrawFeedbackSystem.Debug.md) -> SkiRunDrawFeedbackSystem.Debug: how the "Ski Runs" developer-menu tab is registered and why its rows are cheap
-- [`SkiRunDrawFeedbackSystem.md`](SkiRunDrawFeedbackSystem.md) -> SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job
+- [`SkiRunDrawFeedbackSystem.md`](SkiRunDrawFeedbackSystem.md) -> SkiRunDrawFeedbackSystem: slope feedback while a 1.0 run area is reshaped, the terrain read, the overlay job
 - [`SkiRunGateCascadeSystem.md`](SkiRunGateCascadeSystem.md) -> SkiRunGateCascadeSystem: why a deleted Welcome Sign takes its runs with it, and why at Modification2
 - [`SkiRunLabelSystem.md`](SkiRunLabelSystem.md) -> SkiRunLabelSystem: how run names are drawn flat on the ground, reusing the district-label machinery (Game.dll 1.6.0f1 baseline)
 - [`SkiRunOutlineSystem.md`](SkiRunOutlineSystem.md) -> SkiRunOutlineSystem: how the thick run outline reuses the game's area border pass, and why it never touches m_SnapDistance
@@ -186,7 +185,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiRunPropSystem.md`](SkiRunPropSystem.md) -> SkiRunPropSystem: the bridge on our run surfaces, the corner stop, and the placer that walks a run's border
 - [`SkiRunRatingRules.md`](SkiRunRatingRules.md) -> SkiRunRatingRules: why the run rating cache is keyed on node x/z, how terraform re-snaps are told apart, and the queue and band rules
 - [`SkiRunSurfaceSystem.md`](SkiRunSurfaceSystem.md) -> SkiRunSurfaceSystem: why props on ski runs need Game.Objects.Surface, and why it runs right after WetnessSystem at interval 256
-- [`SkiRunTooltipSystem.md`](SkiRunTooltipSystem.md) -> SkiRunTooltipSystem: the mouse-tooltip lines shown while drawing a ski run, and the vanilla tooltip machinery they rely on
+- [`SkiRunTooltipSystem.md`](SkiRunTooltipSystem.md) -> SkiRunTooltipSystem: the mouse-tooltip lines shown while reshaping a 1.0 run area, and the vanilla tooltip machinery they rely on
 - [`SkiRunTreeMember.md`](SkiRunTreeMember.md) -> SkiRunTreeMember: why glade trees carry a tag instead of Owner(run), and the save layout of that tag
 - [`SkiRunUpkeepSystem.md`](SkiRunUpkeepSystem.md) -> SkiRunUpkeepSystem: how run operating costs are billed, booked and logged
 - [`SkiSeasonDressSystem.md`](SkiSeasonDressSystem.md) -> SkiSeasonDressSystem: how buildings dress for the season through the game's Snow flag (held roof snow, rack twins, all-year patio rows, rebuild, season wait)

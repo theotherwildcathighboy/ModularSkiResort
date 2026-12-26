@@ -1152,7 +1152,7 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             m_LinesBuilt = m_LinesStroke = m_LinesShapes = 0;
             if (TrailOverlayRules.RedrawDue(m_DrawnVersion, m_Trails.Version, m_DrawnFrame, m_Frame, RedrawEveryFrames, m_DrawnEu,
-                                            SkiRunDrawFeedbackSystem.EuNow))
+                                            SlopeBandColors.EuNow))
                 BuildDrawn(ref hd);
             int hover = -1, skip = -1;
             for (int t = 0; t < m_Drawn.Count; t++)
@@ -1329,7 +1329,7 @@ namespace SkiResortMod.Systems
             m_DrawnVersion = m_Trails.Version;
             m_DrawnFrame = m_Frame;
             m_DrawnEpoch++;
-            bool eu = m_DrawnEu = SkiRunDrawFeedbackSystem.EuNow;   // the stretches in the shown grading scheme (SchemeColor)
+            bool eu = m_DrawnEu = SlopeBandColors.EuNow;   // the stretches in the shown grading scheme (SchemeColor)
             m_Drawn.Clear();
             BuildDrawnBowls(ref hd);
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
@@ -1353,7 +1353,7 @@ namespace SkiResortMod.Systems
                     {
                         float run = math.distance(spine[i - 1].xz, spine[i].xz);
                         float grade = run > 0.5f ? math.abs(spine[i - 1].y - spine[i].y) / run : 0f;
-                        UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                        UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                         c.a = 0.9f;
                         colors[i] = c;
                     }
@@ -1397,7 +1397,7 @@ namespace SkiResortMod.Systems
             cache.R0 = new float3[m];
             cache.R1 = new float3[m];
             cache.Seg = new UnityEngine.Color[m];
-            bool eu = m_DrawnEu;   // = SkiRunDrawFeedbackSystem.EuNow: BuildDrawn ran this frame if it changed
+            bool eu = m_DrawnEu;   // = SlopeBandColors.EuNow: BuildDrawn ran this frame if it changed
             for (int i = 0; i < n; i++)
                 cache.Spine[i] = RunAreaEmit.Ground(ref hd, s.Pos[i]);
             for (int i = 0; i < m; i++)
@@ -1405,7 +1405,7 @@ namespace SkiResortMod.Systems
                 float3 a = cache.Spine[i], b = cache.Spine[i + 1];
                 float run = math.distance(a.xz, b.xz);
                 float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
-                cache.Seg[i] = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
+                cache.Seg[i] = SlopeBandColors.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                 float2 tan = SpineMath.Tangent(s.Pos[i], s.Pos[i + 1]);
                 cache.L0[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f));
                 cache.L1[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i + 1], tan, -s.Width[i + 1] * 0.5f));
@@ -1448,7 +1448,7 @@ namespace SkiResortMod.Systems
                 return;
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)p.Band, p.MaxGrade, SkiRunDrawFeedbackSystem.EuNow);
+            UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)p.Band, p.MaxGrade, SlopeBandColors.EuNow);
             c.a = 1f;
             var rim = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
             float[] arc = TrailRules.Arc(s.Pos);

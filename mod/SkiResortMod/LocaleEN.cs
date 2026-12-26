@@ -420,10 +420,10 @@ namespace SkiResortMod
                 },
 
                 // --- Run drawing feedback -------------------------------------------------------------------
-                // Mouse tooltip of SkiRunTooltipSystem while the area tool draws or edits a run, read through LocalizedString.Id(key); the
+                // Mouse tooltip of SkiRunTooltipSystem while the area tool reshapes a 1.0 run, read through LocalizedString.Id(key); the
                 // bracketed band suffix is the SlopeBand member name. Pitch / drop / patch labels precede IntTooltip values whose units the
                 // UI formats, so they carry no number. CRUX_PITCH replaces STEEPEST_PITCH; APPROX_PITCH replaces CRUX_PITCH when the outline
-                // is broken. RUN_FEE labels the one-time fee row. Details: EngineNotes/LocaleEN.md
+                // is broken. Details: EngineNotes/LocaleEN.md
                 { "SkiResort.SlopeBand[Flat]", "Flat (too gentle to rate)" },
                 { "SkiResort.SlopeBand[Green]", "Green circle" },
                 { "SkiResort.SlopeBand[Blue]", "Blue square" },
@@ -448,13 +448,6 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX_WIDE", "Avg {AD} · steepest {SD} · wide {W} at the crux" },
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX_SHARE", "Avg {AD} · steepest {SD} · only {SS} of the trail is steeper than {ST}" },
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX_GENTLE", "Avg {AD} · steepest {SD} · gentle trail, short steep pitch" },
-                { "SkiResort.Tooltip.RUN_FEE", "Trail fee (one-time)" },
-                { "SkiResort.Tooltip.RATING_SO_FAR", "{BAND} (so far)" },
-                {
-                    "SkiResort.Tooltip.NO_GATE_IN_RANGE",
-                    "No Ski Area Welcome Sign within {RADIUS}: this trail will not count until " +
-                    "one is placed nearby"
-                },
                 // The run's horizontal length, an IntTooltip label in front of a "length" unit value
                 // (SkiRunTooltipSystem.KeyLength).
                 { "SkiResort.Tooltip.RUN_LENGTH", "Length" },

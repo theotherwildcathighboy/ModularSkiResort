@@ -503,7 +503,7 @@ namespace SkiResortMod.Systems
             if (!m_ColorsSet || eu != m_ColorsEu)
             {
                 CompleteDraw();
-                SkiSlopeContourLook.Colors(eu ? SkiRunDrawFeedbackSystem.BandColorsEu : SkiRunDrawFeedbackSystem.BandColors, m_FillColors, m_LineColors);
+                SkiSlopeContourLook.Colors(eu ? SlopeBandColors.BandColorsEu : SlopeBandColors.BandColors, m_FillColors, m_LineColors);
                 m_ColorsSet = true;
                 m_ColorsEu = eu;
             }

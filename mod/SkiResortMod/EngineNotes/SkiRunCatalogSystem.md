@@ -106,7 +106,7 @@ Row order sent to the UI: linked runs first, unlinked last. Inside each group, t
 It reads terrain through `TerrainHeightSampler`. It uses stepCurrent 0 (the smallest m within CellBudget,
 SkiSlopeClassifier.cs:729-741) and no reuse source. So a given polygon on a given terrain always rates the same. The lattice is the feedback
 system's: texel 1/hd.scale.x, origin -hd.offset.xz (TerrainSystem.cs:2618-2622, TerrainUtils.cs:35-38). The heights-ready check is the same as there
-(`GetHeightData()` fresh, TerrainSystem.cs:2603, >= `SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution` wide).
+(`GetHeightData()` fresh, TerrainSystem.cs:2603, >= `TerrainHeightSampler.MinHeightmapResolution` wide).
 
 A built run's band matches the drawing tooltip, with two exceptions. Both are by design:
 - The tooltip's per-Temp step hysteresis held a larger m.
