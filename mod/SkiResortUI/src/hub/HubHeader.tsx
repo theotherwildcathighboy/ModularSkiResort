@@ -10,12 +10,14 @@ import type { MouseEvent, ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
+import type { Entity } from "cs2/utils";
 import { hubTriggers, resorts$, selectedResort$ } from "../bindings";
 import { LOC, useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { areaListOpen$ } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { Glyph, Tip, TipLines, cx } from "./parts";
+import { StarCount } from "./ResortStars";
 import { useTrailMapOpen } from "./TrailMap";
 import { currentResort, resortEntries, stepResort } from "./resortData";
 import styles from "./hub.module.scss";
@@ -59,7 +61,7 @@ function HeaderButton({ src, tip, onSelect, hidden }: HeaderButtonProps): JSX.El
 
 /* The area name as a plain text button with a chevron. A click opens or closes the AreaList overlay. The Tip is always there (`off`
  * while the list is open or the area is linked): a Tip that came and went remounted the button when the list opened. */
-function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean; t: Translate }): JSX.Element {
+function AreaNameButton({ name, sign, unlinked, t }: { name: string; sign: Entity; unlinked: boolean; t: Translate }): JSX.Element {
   const open = useValue(areaListOpen$);
   return (
     <Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedEntry), t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>
@@ -70,6 +72,7 @@ function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean
         onSelect={() => areaListOpen$.update(!areaListOpen$.value)}
       >
         <div className={cx(styles.areaNameText, unlinked && styles.warnText)}>{name}</div>
+        {!unlinked && <StarCount sign={sign} />}
         <Glyph src={open ? "Media/Glyphs/StrokeArrowUp.svg" : "Media/Glyphs/StrokeArrowDown.svg"} className={styles.areaChevron} />
       </Button>
     </Tip>
@@ -100,7 +103,7 @@ export function HubHeader(): JSX.Element {
     <div className={styles.switcher}>
       <div className={styles.switcherSpace} />
       <HeaderButton src="Media/Glyphs/ThickStrokeArrowLeft.svg" tip={t(HUB_LOC.resortPrev)} hidden={single} onSelect={() => go(-1)} />
-      <AreaNameButton name={name} unlinked={cur.isUnlinked} t={t} />
+      <AreaNameButton name={name} sign={row.sign} unlinked={cur.isUnlinked} t={t} />
       <HeaderButton src="Media/Glyphs/ThickStrokeArrowRight.svg" tip={t(HUB_LOC.resortNext)} hidden={single} onSelect={() => go(1)} />
       <div className={styles.switcherSpace} />
       {/* Lit while the trail map is open (trailMap.open, which C# owns): the button, the hotkey and the map's own close all follow it. */}

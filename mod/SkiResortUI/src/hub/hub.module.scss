@@ -6039,6 +6039,8 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .areaItemName {
+  flex-shrink: 1;
+  min-width: 0rem;
   font-size: var(--fontSizeS);
   line-height: 125%;
   overflow: hidden;
@@ -6236,6 +6238,30 @@ $tabH: calc(24rem * var(--fontScale));
 
 .starMarkOn {
   background-color: var(--hubGold);
+}
+
+.starCount {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 7rem;
+  font-size: var(--fontSizeS);
+  color: var(--hubTextDim);
+}
+
+.starCountMark {
+  flex-shrink: 0;
+  width: calc(14rem * var(--fontScale));
+  height: calc(14rem * var(--fontScale));
+  margin-left: 2rem;
+}
+
+.areaItemHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0rem;
 }
 
 .starNeed {

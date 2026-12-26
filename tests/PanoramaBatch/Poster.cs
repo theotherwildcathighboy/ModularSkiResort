@@ -798,6 +798,19 @@ namespace PanoramaBatch
             var line = new float[] { 0f, 0f, 2f, 40f / 4096f * 1000f, 200f / 2138f * 1000f, 1f, 60f / 4096f * 1000f, 220f / 2138f * 1000f, 1f };
             bool blocked = PosterRules.Cartouche(cmd5, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, line, new float[0], r.Compass, out _);
             check(free && fb.z > 0f && !blocked, "PT-cart", "open sky takes the cartouche; a trail line through the corner takes it away (the fallback follows)");
+            // PT-stars: a row of stars under the area's name, inside the plate; none without a star
+            var cmd6 = new List<float>();
+            bool starred = PosterRules.Cartouche(cmd6, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, new float[0], new float[0], r.Compass, out float4 sb, 4);
+            int Tris(List<float> c, float4 inside)
+            {
+                int k = 0;
+                for (int i = 0; i + PosterRules.Stride - 1 < c.Count; i += PosterRules.Stride)
+                    if ((int)c[i] == PosterRules.OpTri && c[i + 1] > inside.x && c[i + 1] < inside.x + inside.z && c[i + 2] > inside.y && c[i + 2] < inside.y + inside.w)
+                        k++;
+                return k;
+            }
+            check(starred && Tris(cmd6, sb) == Tris(cmd4, fb) + 20 && sb.w > fb.w && sb.z == fb.z && PosterRules.StarsWidth(0, 10f) == 0f && Math.Abs(PosterRules.StarsWidth(5, 10f) - 58f) < 0.01f,
+                "PT-stars", "four stars are twenty triangles inside a plate one row higher");
             // PT-neat: the neatline's three frames and four reserved edge strips
             var nc = new List<float>();
             var nr = new List<float>();

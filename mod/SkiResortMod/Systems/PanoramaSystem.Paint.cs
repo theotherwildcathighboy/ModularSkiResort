@@ -861,7 +861,7 @@ namespace SkiResortMod.Systems
             FontBlob fonts = FontsOf(x);
             var p = new PrintScene
             {
-                Area = i.AreaName, Title = i.Title, Season = i.Season, North = i.North, HeightText = i.HeightText, RoadNames = x.RoadNames, Overview = x.Area < 0,
+                Area = i.AreaName, Title = i.Title, Season = i.Season, Stars = i.Stars, North = i.North, HeightText = i.HeightText, RoadNames = x.RoadNames, Overview = x.Area < 0,
                 Plate = x.Plate && x.Labels, PlateAlways = x.PlateAlways, Compass = x.Compass && x.Labels, Hand = fonts != null && fonts.Hand,
                 W = x.W, H = x.PaintH, Share = x.Share, TypeH = x.TypeH, AzDeg = x.AzDeg, Horizon = x.Horizon, Resort = x.Resort,
             };

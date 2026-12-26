@@ -28,6 +28,7 @@ import { areaFault, areasTotal, everRan, monthKnown, stepsMissing } from "./over
 import { Act, Glyph, LocText, Num, SignedNum, StableWidth, Tip, cx, numArg, useNumberSamples, useRowRename } from "./parts";
 import { RenameField } from "./RenameField";
 import { currentResort, entryKey, entrySign, liftsOf, resortEntries } from "./resortData";
+import { StarCount } from "./ResortStars";
 import { BandText, StatusMark, StatusSentence } from "./StatusBlock";
 import styles from "./hub.module.scss";
 
@@ -117,7 +118,10 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
             {fault || unlinked ? <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.areaWarn, styles.glyphWarnTone)} /> : <StatusMark row={r} live={l} liftsOff={noLiftRuns(state)} />}
           </div>
           <div className={styles.lookText}>
-            <div className={cx(styles.areaItemName, on && styles.areaNameOn)}>{unlinked ? t(HUB_LOC.unlinkedEntry) : r.name}</div>
+            <div className={styles.areaItemHead}>
+              <div className={cx(styles.areaItemName, on && styles.areaNameOn)}>{unlinked ? t(HUB_LOC.unlinkedEntry) : r.name}</div>
+              {!unlinked && <StarCount sign={r.sign} />}
+            </div>
             <div className={styles.lookDetail}>
               {unlinked ? <ResortCounts row={r} t={t} /> : fault ? <BandText b={fault} t={t} /> : fresh ? t(HUB_LOC.areaNotOpen)
                 : <StatusSentence row={r} live={l} lifts={state} limited={!todaySummer(l) && liftsLimited(liftReasons(lifts, counts), state)} waiting={waiting} t={t} />}

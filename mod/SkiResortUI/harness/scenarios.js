@@ -1727,6 +1727,9 @@
       S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
       S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, { done: true }), need(9, 71, 80, { months: 12, monthsNeeded: 12 })]));
       S["Overview, five stars"] = day(starred(5, []));
+      const manyStars = { resortStars: [[SIGN, 3], [SIGN2, 5], [SIGN3, 1]].map(([sign, stars]) => ({ sign, stars, needs: [] })) };
+      S["Overview, three areas with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars);
+      S["Overview, long name with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars, { selectedResort: SIGN2 });
       // The season goals: a new season, a season nearly there with last season's reward, and the card with and without its last season
       const goal = (kind, now, goal, o) => Object.assign({ kind, goal, now, holds: false, reached: false, atEnd: kind >= 12 }, o), got = { holds: true, reached: true };
       const goalsRow = (season, goals, last, crowdDue) => ({ seasonGoals: [{ sign: SIGN, season, goals, last, crowdDue: !!crowdDue }] });

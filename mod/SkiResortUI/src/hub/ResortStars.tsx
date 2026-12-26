@@ -1,5 +1,6 @@
 /*
- * src/hub/ResortStars.tsx - the resort stars of a ski area: five marks, and what the next star still needs, each with a bar.
+ * src/hub/ResortStars.tsx - the resort stars of a ski area: five marks, and what the next star still needs, each with a bar. And their
+ * number in short, for the title bar and the list of areas.
  * Panel file (gate R11): subscribes resortStars$.
  */
 import type { ReactNode } from "react";
@@ -33,6 +34,18 @@ export function StarMarks({ stars, large }: { stars: number; large?: boolean }):
   return (
     <div className={styles.starMarks}>
       {starMarks(stars).map((on, i) => <Glyph key={i} src={STAR_GLYPH} className={cx(styles.starMark, large && styles.starMarkLarge, on && styles.starMarkOn)} />)}
+    </div>
+  );
+}
+
+/** The number of stars in short, beside an area's name in the title bar and in the list of areas. Nothing without a star. */
+export function StarCount({ sign }: { sign: Entity }): JSX.Element {
+  const area = starsOf(useValue(resortStars$), sign);
+  if (!area || !(area.stars > 0)) return <></>;
+  return (
+    <div className={styles.starCount}>
+      <div>{String(Math.min(MAX_STARS, area.stars))}</div>
+      <Glyph src={STAR_GLYPH} className={cx(styles.starCountMark, styles.starMarkOn)} />
     </div>
   );
 }

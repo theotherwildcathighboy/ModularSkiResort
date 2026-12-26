@@ -43,6 +43,8 @@ namespace SkiResortMod.Systems
         /// <summary>The summit and the secondary peaks (x, z, meters, 1 = there is one).</summary>
         public readonly List<float4> Peaks = new List<float4>();
         public string Area = "", Title = "Trail map", Season = "", North = "N";
+        /// <summary>The resort stars on the title plate, 0 to 5.</summary>
+        public int Stars;
         public Func<float, string> HeightText = m => m.ToString("0");
         public string[] RoadNames = new string[0];
         /// <summary>True: the whole mountain (peaks, road names, compass). The title plate only with Plate.</summary>
@@ -135,13 +137,13 @@ namespace SkiResortMod.Systems
                 comp = PosterRules.Compass(Cmd, Strings, North, W, AzDeg, Letter.CompassPx);
                 Keep(comp);
             }
-            if (Plate && PosterRules.Cartouche(Cmd, Strings, Area, Title, Season, W, H, Horizon, Resort, Lines, Spots, comp, out float4 box))
+            if (Plate && PosterRules.Cartouche(Cmd, Strings, Area, Title, Season, W, H, Horizon, Resort, Lines, Spots, comp, out float4 box, Stars))
             {
                 Titled = true;
                 Keep(box);
             }
             else if (Plate && PlateAlways)
-                Keep(PosterRules.TitlePlate(Cmd, Strings, Area, Title, H, W * 0.4f));
+                Keep(PosterRules.TitlePlate(Cmd, Strings, Area, Title, H, W * 0.4f, Stars));
         }
 
         /// <summary>A box no name may cover (x, y, w, h).</summary>
