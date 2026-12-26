@@ -20,14 +20,14 @@ SLITS = ((3.45, 3.95), (2.95, 5.30), (2.50, 6.75))       # (x, sill) on both sid
 HALL = ((2.1, 1.9), (5.9, 1.9), (9.75, 1.9))             # (y, width) of the tall upper windows
 SMALL_UP = (-6.0, -2.2, 13.2)
 AWNING = (-0.45, 3.05)                                   # y0, y1
-LOD1_GONE = ("awning_",)
+LOD1_GONE = ("awning_", "lanterncap_collar")
 DRIP_SKIP = ("sill_twf",)                                # its strip ran over the rim of the tower sign
 
 
 def budget(b):
-    """LOD0 cap + 5 % for the wide windows."""
+    """LOD0 cap for the wide windows and the gutters."""
     import dataclasses
-    return dataclasses.replace(b, lod0_cap=7560)
+    return dataclasses.replace(b, lod0_cap=7700)
 
 
 def _small(name, wall, u, sill, w6, h6, room):
@@ -67,6 +67,26 @@ def awning(plane):
                   "metal_roof")
     return P + K._single("awning_struts", lambda g: [K._beam_into(g, (plane - 0.01, y, 2.28), (plane - 0.98, y, 2.76), 0.08, 0.10)
                                                      for y in (y0 + 0.18, y1 - 0.18)], "trim_white")
+
+
+def collar(L):
+    """A cone round the foot of the belfry's spire, over the tips of the four hip flashings."""
+    (cx, cy), (_z0, z1, ch) = L.TC, L.CORNICE
+    apex = z1 + ch * 0.4663076581549986
+    return K._single("lanterncap_collar", lambda g: g.cyl((cx, cy, apex - 0.10), (cx, cy, apex + 0.16), 0.25, 8, r1=0.075, cap0=False, cap1=False),
+                     "metal_roof")
+
+
+def gutters(L):
+    """Gutters on the low eave, left and right of the tower. A pipe at each end runs to the flat roof and on to grade."""
+    x = L.UF[1] + L.OV_FRONT + 0.06
+    z = L.roof_top(x - 0.06) - 0.05
+    ya, yb, ta, tb = L.GF[2], L.GF[3], L.TW[2], L.TW[3]
+    P = []
+    for tag, y0, y1, y in (("S", ya - L.OV_RAKE, ta - 0.02, ya + 0.70), ("N", tb + 0.02, yb + L.OV_RAKE, yb - 0.70)):
+        P += K.gutter(f"uf{tag}", (x, y0), (x, y1), z)
+        P += K.downspout(f"uf{tag}", L.UF[1] + 0.10, y, z, "+X", wall_gap=L.OV_FRONT + 0.06 - 0.10, z_bottom=L.ROOF_GF_Z + 0.05, ledge_drain=True)
+    return [(o, "trim_white") for o, _ in P]
 
 
 def slits(L, south, north):

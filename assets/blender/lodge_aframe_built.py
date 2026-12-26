@@ -17,6 +17,7 @@ Frame: the authoring frame of lodge.aframe_parts (arrival at -X, slope side at +
 import math
 
 import cs2_bldg as K
+import look_parts
 from cs2_bldg import RoofSpec, WallRef, WinSpec
 
 HALL_X = -13.55            # hall front: clear of the main eave, its gutter and the cap ring behind it
@@ -165,7 +166,10 @@ def _roof_metal(c):
         P.extend(K._single(f"icebelt_{name}c", lambda g: g.poly([a, a + front, b + front, b], Vector((0, s * pitch, 1))), DARK))
     rz = HALL_EAVE + mp * HALL_W
     for s, tag in ((-1, "S"), (1, "N")):
-        valley(f"valW{tag}", wx, 1, 0.0, s, rz, mp, s * (HALL_W + HALL_OVER - 0.02), None)
+        valley(f"valW{tag}", wx, 1, 0.0, s, rz, mp, s * (HALL_W + HALL_OVER + 0.01), None)
+        # below the hall's eave the pan runs on beside the eave board, down to the belt
+        y0, y1 = sorted((s * (HALL_W + HALL_OVER + 0.01), s * (HALL_W + HALL_OVER + 0.48)))
+        P += strip(f"foot{tag}", wx, 1, y0, y1, belt, (HALL_EAVE - mp * (HALL_OVER + 0.01) - ez) / mp, 0.013)
         y_out = c["PROW_Y0"] - 0.98 if s < 0 else c["PROW_Y1"] + 0.98
         valley(f"valE{tag}", ex, -1, c["PROW_RIDGE_Y"], s, c["PROW_RIDGE"], c["PROW_PITCH"], y_out, None)
     return P
@@ -349,7 +353,7 @@ def rework(parts, c, opts):
     P += _hall(c) + _porch(c) + _roof_windows(c, spec) + _roof_metal(c) + _stone_story(c) + _gable_ends(c) + _prow(c)
     P += _deck_braces(c) + _railing(c)
     for k, (x, y) in enumerate(((c["RIDGE_AT_X"] - 1.9, -13.9), (c["RIDGE_AT_X"] - 2.6, 11.6), (c["RIDGE_AT_X"] + 2.2, -18.7))):
-        P += K.vent_stack(f"small{k}", spec, x, y, r=0.08, rise=0.45, segs=6)
+        P += look_parts.pitched_vent(f"small{k}", spec, x, y, r=0.08, rise=0.42, segs=6)
     # two clay pots on the stack, each in a flashing collar
     top = c["RIDGE_Z"] + 1.16
     for k, dx in enumerate((-0.62, 0.62)):
@@ -362,5 +366,6 @@ def rework(parts, c, opts):
     opts["recipe_replace"] = {
         "tiled_flat": ("icebelt_", "rwin_", "lintel_", "plinthcap_", "flue_"),
         "ground_prefixes": tuple(R.L1.ground_prefixes) + ("pier_w", "pier_porch", "basecourse_"),
+        "texpass": {**R.L1.texpass, "drip_skip": look_parts.NO_DRIP},
         "lod1_extra": tuple(R.L1.lod1_extra) + LOD1_GONE, "lod2_extra": tuple(R.L1.lod2_extra) + LOD2_GONE}
     return parts

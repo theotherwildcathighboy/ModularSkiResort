@@ -38,7 +38,7 @@ LOD0_TARGET = {"base": 12600, "top": 9900}
 LOD1_GONE = ("batten_", "skinrib_", "ledgeback_")
 LOD2_GONE = ("belt_", "eavesof_", "stepback_", "awning_", "awningrod_", "doorpost_", "doorhead_", "comm", "wx", "lfoot_")
 DENSITY = {"batten_": 0.4, "skinrib_": 0.35, "belt_": 0.5, "endframe_": 0.6, "endglass_": 0.4, "endmull_": 0.4, "hood_": 0.7,
-           "band_": 0.9, "bandfoot_": 0.6, "ledgeback_": 0.2}
+           "band_": 0.9, "bandfoot_": 0.6, "ledgeback_": 0.2, "stonebase_": 1.9}
 ROLES = {"skin": "paint_metal", "bronze": "paint_metal", "trim": "paint_metal", "soffitwood": "timber"}
 
 FLATTEN = dict(prefixes=("eavesof_",), radius_m=0.25, dark=0.15, light=0.20)       # the texture is coarse here: plain boards
@@ -58,13 +58,14 @@ def install(D, kind, seam=False, hall="dark"):
     global SEAM, HALL
     SEAM, HALL = seam, hall
     names = ("LOD1_DELETE", "LOD2_DELETE", "GD_TEXPASS_DENSITY", "MATERIALS", "GD_EAVE", "GD_ROOF_RISE", "GD_HEAD_DROP",
-             "GD_SIDE_SIGN_Z", "GD_BACK_SIGN_Z", "GD_LOD0_TARGET_PASS", "roof_extent", "GD_WEATHER", "GD_Z_TOP", "GD_TOP_CAP")
+             "BEVEL_EXCLUDE", "GD_SIDE_SIGN_Z", "GD_BACK_SIGN_Z", "GD_LOD0_TARGET_PASS", "roof_extent", "GD_WEATHER", "GD_Z_TOP", "GD_TOP_CAP")
     if not _saved:
         _saved.update({n: getattr(D, n) for n in names})
     D.GD_Z_TOP = {k: SEAM_Z_TOP for k in _saved["GD_Z_TOP"]} if seam else _saved["GD_Z_TOP"]
     D.LOD1_DELETE = _saved["LOD1_DELETE"] + LOD1_GONE
     D.LOD2_DELETE = _saved["LOD2_DELETE"] + LOD1_GONE + LOD2_GONE
     D.GD_TEXPASS_DENSITY = {**_saved["GD_TEXPASS_DENSITY"], **DENSITY}
+    D.BEVEL_EXCLUDE = _saved["BEVEL_EXCLUDE"] + ("stonebase_",)       # its walls meet flush at the corners: rounded edges leave a groove
     D.GD_EAVE, D.GD_ROOF_RISE, D.GD_HEAD_DROP = EAVE, RISE, HEAD_DROP
     D.GD_SIDE_SIGN_Z = D.GD_BACK_SIGN_Z = round(D.GD_Z_TOP[kind] - SIGN_DROP, 4)
     D.GD_LOD0_TARGET_PASS = {**LOD0_TARGET, "top": SEAM_TOP_CAP} if seam else LOD0_TARGET
@@ -81,6 +82,11 @@ def install(D, kind, seam=False, hall="dark"):
         "trim": MS(albedo=D._lin((0.66, 0.67, 0.67)), metal=0.0, rough=0.50),
         "soffitwood": MS(texture_set="Planks021", metres_per_tile=1.54, tint=S.SOFFIT_TINT, metal=0.0, rough=0.60),
     }
+
+
+def relief(D):
+    """Relief that this look changes: blocks of 0.40 m with joints wide enough for the texture."""
+    return {"stonebase_": D(seams_m=0.40, seam_axes="both", seam_width_m=0.035, seam_depth_m=0.012)}
 
 
 def uninstall(D):

@@ -23,7 +23,6 @@ PREFIXES = ("truss_", "purlin_")
 LOD1_GONE = ("purlin_", "trim_podbelt")
 LOD2_GONE = ("truss_",)
 LOD0_CAP = 13100                    # the released 12,800 + 2.3 %
-DRIP_SKIP = ("sill_rf0", "sill_wa0", "sill_wa1")   # their drip strips would run past the foot of their wall
 INTO_PIER = 0.03                    # the terrace wall runs into the bevel of the corner pier, else a 2 cm slit shows the inside
 BASE_TOP = 0.62                     # stone base of the terrace front: under the window sills
 
@@ -99,7 +98,19 @@ def _slope_wing(L):
     return P
 
 
-def _terrace_front(L):
+def _span(parts, prefix):
+    """(lo, hi) of the parts whose names start with `prefix`."""
+    at = [v.co for o, _ in parts if o.name.startswith(prefix) for v in o.data.vertices]
+    return [min(c) for c in zip(*at)], [max(c) for c in zip(*at)]
+
+
+def _pavilion(parts):
+    """The open pavilion: the slates run into the boards at both ends, and one looks up at boards."""
+    look_parts.widen(parts, ("roof_gz", "soffit_gz"), 0, 0.05)
+    return look_parts.ceiling(parts, "roof_gz", "soffit_gzboards", "timber_lap")
+
+
+def _terrace_front(L, parts):
     """Vertical boards over a stone base, with a belt board between them that stops at the two doors."""
     P = []
     x0, x1, y0, y1 = L.POD_X0, L.B_X0, L.A_Y1, L.POD_Y1
@@ -109,8 +120,10 @@ def _terrace_front(L):
     west, north = WallRef("-X", x0), WallRef("+Y", y1)
     P += _win("pwide", west, -3.0, 2.4, 1.4, 0.90, 3, "podW")
     z0, z1, d = BASE_TOP - 0.07, BASE_TOP + 0.07, 0.05
-    P += K.wall_boxes("trim_podbeltW", west, [(-y1, 0.15, z0, z1, 0.0, d), (1.85, -y0, z0, z1, 0.0, d)], "trim")
-    P += K.wall_boxes("trim_podbeltN", north, [(-x1, 2.15, z0, z1, 0.0, d), (3.85, -x0, z0, z1, 0.0, d)], "trim")
+    (_, wa, _), (_, wb, _) = _span(parts, "entry_podW")                 # the belt runs into the door posts
+    (na, _, _), (nb, _, _) = _span(parts, "entry_podN")
+    P += K.wall_boxes("trim_podbeltW", west, [(-y1, -wb + 0.02, z0, z1, 0.0, d), (-wa - 0.02, -y0, z0, z1, 0.0, d)], "trim")
+    P += K.wall_boxes("trim_podbeltN", north, [(-x1, -nb + 0.02, z0, z1, 0.0, d), (-na - 0.02, -x0, z0, z1, 0.0, d)], "trim")
     P += K.box_part("trim_podcorner", (x0 - 0.07, y1 - 0.11, BASE_TOP), (x0 + 0.11, y1 + 0.07, L.POD_TOP - 0.16), "trim")
     return P
 
@@ -118,9 +131,10 @@ def _terrace_front(L):
 def rework(parts, L, opts):
     """The released parts -> the parts of this look. Changed recipe fields go to opts["recipe_replace"]."""
     r = L.RECIPE
-    P = _keep(parts) + _road_hall(L) + _slope_wing(L) + _terrace_front(L)
+    P = _keep(parts)
+    P += _road_hall(L) + _slope_wing(L) + _terrace_front(L, P) + _pavilion(P)
     opts.setdefault("recipe_replace", {}).update(
         lod1_extra=tuple(r.lod1_extra) + LOD1_GONE, lod2_extra=tuple(r.lod2_extra) + LOD2_GONE,
-        texpass={**r.texpass, "drip_skip": tuple(r.texpass["drip_skip"]) + DRIP_SKIP},
+        texpass={**r.texpass, "drip_skip": look_parts.NO_DRIP},
         budget=dataclasses.replace(r.budget, lod0_cap=LOD0_CAP))
     return P

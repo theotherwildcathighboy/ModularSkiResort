@@ -16,6 +16,7 @@ import math
 from mathutils import Vector
 
 import cs2_bldg as K
+import look_parts
 from cs2_bldg import WallRef, WinSpec
 
 INTAKES = ((-1.86, 1.22, 2.30, 3.22, 7), (3.65, 4.75, 2.50, 3.12, 5))   # (y0, y1, z0, z1, blades)
@@ -36,6 +37,12 @@ def front(L, wall):
     for k, yb in enumerate(L.PUMP_BAYS):
         P += L.number_plate(K, f"pump{k + 1}", wall, k + 1, yb + NUMBER[0], NUMBER[1], NUMBER[2])
     return P
+
+
+def door_seam(L, wall):
+    """The dark joint between the two leaves of the service door."""
+    y, _w, h = L.PUMP_DOOR
+    return K.wall_boxes("door_pump_seam", wall, [(y - 0.012, y + 0.012, L.FLOOR_Z + 0.03, L.FLOOR_Z + h - 0.02, 0.0, 0.026)], "ski_black")
 
 
 def back(L, wall):
@@ -108,4 +115,5 @@ def ridge_vent(L):
 def rework_fields(opts, r):
     opts.setdefault("recipe_replace", {}).update(
         budget=dataclasses.replace(r.budget, lod0_cap=LOD0_CAP),
+        texpass={**r.texpass, "drip_skip": look_parts.NO_DRIP},
         ground_prefixes=GROUND, lod1_extra=tuple(r.lod1_extra) + LOD1_GONE, lod2_extra=tuple(r.lod2_extra) + LOD2_GONE)

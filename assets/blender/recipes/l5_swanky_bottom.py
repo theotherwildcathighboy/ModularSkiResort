@@ -3348,7 +3348,7 @@ def build_l5(recipe, opts):
     mspec = RoofSpec("gable", M_X0, M_X1, M_Y0, M_Y1, Z_WALL, M_PITCH, axis="Y", overhang=M_OVER,
                      rake_over=M_OVER, ridge_at=M_RIDGE_X, thick=ROOF_T, mat="lux_slate",
                      trim="lux_trim")
-    P += K.gable_roof("m", mspec, gutters=True, walls=True, wall_mat=GBL)
+    P += K.gable_roof("m", mspec, lap_rake=K.RAKE["miter"], gutters=True, walls=True, wall_mat=GBL)
     # M gable ends: king-post trusses 0.25 proud (Peak 7's log / timber gables)
     for k, (side, plane) in enumerate((("-Y", M_Y0), ("+Y", M_Y1))):
         u0, u1 = _u(side, M_X0 + 0.3, M_X1 - 0.3)
@@ -3373,7 +3373,7 @@ def build_l5(recipe, opts):
         wspec = RoofSpec("gable", W_X0, W_MEET - M_OVER, y0, y1, Z_WALL, 45.0, axis="X",
                          overhang=M_OVER, rake_over=M_OVER, thick=ROOF_T, mat="lux_slate",
                          trim="lux_trim")
-        P += K.gable_roof(f"w{tag}", wspec, gutters=True, walls=False)
+        P += K.gable_roof(f"w{tag}", wspec, lap_rake=K.RAKE["miter"], gutters=True, walls=False)
         P += K.prism_gable(f"w{tag}end", "X", W_X0, W_X0 + 0.3, y0, y1, Z_WALL, W_RIDGE - 0.02,
                            mat=GBL)
         u0, u1 = _u("-X", y0 + 0.3, y1 - 0.3)
@@ -3518,7 +3518,7 @@ def build_l5(recipe, opts):
     for k, (spec, side, u, dw, dwin) in enumerate(dorms):
         ps = K.dormer(f"d{k}", spec, u, w=dw, h=1.7, room=f"dorm{k}",
                       win=dwin, side=side, setback=1.0,
-                      pitch_deg=45.0, wall_mat=SID_HI, valley=bd)   # v1: the dormer ridge dies into the roof
+                      pitch_deg=45.0, wall_mat=SID_HI, valley=bd, barge=built)   # v1: the dormer ridge dies into the roof
         flip_dormer_cheeks(ps, f"d{k}", side)   # coplanar hygiene (-X / +Y sides)
         P += ps
     for k, y in enumerate((-14.0, 14.0)):       # stack from just under the slab top
@@ -3547,7 +3547,7 @@ def build_l5(recipe, opts):
     hspec = RoofSpec("gable", H_MEET + 1.5, H_X1, -H_Y, H_Y, H_EAVE, 45.0, axis="X",
                      overhang=1.0, rake_over=1.5, thick=ROOF_T, mat="lux_slate",
                      trim="lux_trim")
-    P += K.gable_roof("h", hspec, walls=False, gutters=True)
+    P += K.gable_roof("h", hspec, lap_rake=K.RAKE["miter"], walls=False, gutters=True)
     P += K.prism_gable("hfront", "X", H_X1 - 0.3, H_X1, -H_Y, H_Y, H_EAVE, H_APEX - 0.02,
                        mat=GBL)
     hf = WallRef("+X", H_X1)
@@ -3639,7 +3639,7 @@ def build_l5(recipe, opts):
                     0.40, 0.45, mat=GLU)
     pspec = RoofSpec("gable", P_X0, P_X1, -P_Y, P_Y, P_TIE, 45.0, axis="X", overhang=0.6,
                      rake_over=0.4, thick=0.24, mat="metal_roof")
-    P += K.gable_roof("pc", pspec, walls=False)
+    P += K.gable_roof("pc", pspec, lap_rake=K.RAKE["miter"], walls=False)
     for k, x in enumerate(P_POST_X):    # the trusses sit on the post lines (chord = tie beam)
         P += K.truss_kingpost(f"pc{k}", WallRef("+X", x, -5.3, 5.3), 10.6, P_TIE, 45.0,
                               member=0.40, braces="curved", d=0.0, mat=GLU)

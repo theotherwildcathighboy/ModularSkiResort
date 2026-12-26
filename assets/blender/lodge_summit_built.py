@@ -17,7 +17,7 @@ import cs2_bldg as K
 import look_parts
 from cs2_bldg import WallRef, WinSpec
 
-LOD1_GONE = ("purlin_",)
+LOD1_GONE = ("purlin_", "rake_dormer")
 LOD2_GONE = ("truss_ugab", "pier_plinth")
 
 #: released windows that go. The porch, the balcony and the doors keep their parts
@@ -83,5 +83,6 @@ def rework(parts, L, opts):
     """The released parts -> the parts of this look. Changed recipe fields go to opts["recipe_replace"]."""
     r = L.RECIPE
     opts.setdefault("recipe_replace", {}).update(
-        lod1_extra=tuple(r.lod1_extra) + LOD1_GONE, lod2_extra=tuple(r.lod2_extra) + LOD2_GONE)
+        lod1_extra=tuple(r.lod1_extra) + LOD1_GONE, lod2_extra=tuple(r.lod2_extra) + LOD2_GONE,
+        texpass={**r.texpass, "drip_skip": look_parts.NO_DRIP})
     return _keep(parts) + _windows(L) + _gables(L)

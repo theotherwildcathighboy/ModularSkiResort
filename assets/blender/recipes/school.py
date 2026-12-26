@@ -1017,7 +1017,7 @@ def build(recipe, opts):
     w6, h6 = WIN6
     uf_front = WallRef("+X", ux1)
     if built:
-        P += SB.front(names, uf_front) + SB.back(names, WallRef("-X", gx0)) + SB.awning(gx0)
+        P += SB.front(names, uf_front) + SB.back(names, WallRef("-X", gx0)) + SB.awning(gx0) + SB.collar(names) + SB.gutters(names)
     for k, y in enumerate(() if built else UF_FRONT_Y):
         P += K.window_bay(f"uff{k}", uf_front, y - w6 / 2, y + w6 / 2,
                           WinSpec(w6, h6, 4.30, lights=3, rows=2), room="upper")

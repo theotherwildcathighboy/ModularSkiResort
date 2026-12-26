@@ -118,11 +118,11 @@ def extent(p):
 
 
 def ribs(D, xa, xb, pts, zc):
-    """skinrib_<k>: thin seams with a three-sided profile over the joints of the skin's slices and in their middle. They use
-    the skin's own points `pts`: with fewer points a seam dips toward the skin between them and looks wavy."""
+    """skinrib_<k>: thin seams with a three-sided profile, two on each slice of the skin, each on one of the painted seams. They
+    use the skin's own points `pts`: with fewer points a seam dips toward the skin between them and looks wavy."""
     out = []
-    sl, _k = D.roof_slices(xa, xb)
-    xs = [x0 for x0, _x1 in sl[1:]] + [(x0 + x1) / 2 for x0, x1 in sl]
+    sl, n = D.roof_slices(xa, xb)
+    xs = [x0 + (j + 0.5) * (x1 - x0) / n for x0, x1 in sl for j in sorted({0, n // 2})][1:]   # painted at (j + 0.5) / n; no seam beside the front frame
 
     def off(q, d):
         ln = math.hypot(q[0], q[1] - zc)
@@ -134,7 +134,7 @@ def ribs(D, xa, xb, pts, zc):
             for s in (-1.0, 1.0):
                 mb.f([(x + s * RIB_W / 2, *off(a, -0.004)), (x + s * RIB_W / 2, *off(b, -0.004)), (x, *off(b, RIB_H)),
                       (x, *off(a, RIB_H))], (s * 3.0, *n))
-        out.append((mb.obj(f"skinrib_{k}"), "bronze"))
+        out.append((mb.obj(f"skinrib_{k}"), "skin"))
     return out
 
 

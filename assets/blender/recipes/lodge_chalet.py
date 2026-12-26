@@ -395,7 +395,7 @@ def _gazebo(K, fine=False):
     P += K.boxes_part("beam_gz", beams, "timber_heavy")
     spec = K.RoofSpec("gable", xs[0], xs[1], ys[0], ys[1], plate, GZ_PITCH, axis="X",
                       overhang=ov, rake_over=ov, thick=0.16, mat="slate")
-    P += K.gable_roof("gz", spec, fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
+    P += K.gable_roof("gz", spec, lap_rake=K.RAKE["miter"], fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
                       walls=False)
     k = 0
     for (x, y) in GZ_POSTS:
@@ -460,7 +460,7 @@ def build_chalet(recipe, opts):
     P += al2
     specA = K.RoofSpec("gable", A2_X0, A_X1, A2_Y0, A2_Y1, L2_TOP, PITCH_DEG, axis="X",
                        overhang=EAVE_OVER, rake_over=RAKE_OVER, thick=ROOF_T, mat="slate")
-    P += K.gable_roof("A", specA, tails=None, snow_guard=1, gutters=True, walls=True,
+    P += K.gable_roof("A", specA, lap_rake=K.RAKE["miter"], tails=None, snow_guard=1, gutters=True, walls=True,
                       wall_mat="timber_shake")
     gzA = L2_TOP - T27 * EAVE_OVER - 0.18
     # close look (2026-10-17): v1's pipes stood at the jettied L2 corner and hung 6.5 m in front of the arcade with
@@ -509,7 +509,7 @@ def build_chalet(recipe, opts):
                   drop=("+Z",))
     specK = K.RoofSpec("gable", KI_X0, KI_X1, KI_Y0, KI_Y1, KI_H, 35.0, axis="Y", overhang=0.40,
                        rake_over=0.30, thick=0.16, mat="slate")
-    P += K.gable_roof("kiosk", specK, fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
+    P += K.gable_roof("kiosk", specK, lap_rake=K.RAKE["miter"], fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
                       walls=True, wall_mat="timber_shake")
     wK = WallRef("-X", KI_X0)
     P += _win(K, "kh", wK, -9.75, 1.2, 0.8, 0.95, "kiosk", lights=1)
@@ -534,7 +534,7 @@ def build_chalet(recipe, opts):
     P += K.beam("porchB", (15.30, -8.42, 3.10), (15.30, -4.58, 3.10), 0.24, 0.24)
     specP = K.RoofSpec("gable", px0, px1, py0, py1, 3.20, 30.0, axis="X", overhang=0.30,
                        rake_over=0.30, thick=0.16, mat="slate")
-    P += K.gable_roof("porchB", specP, fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
+    P += K.gable_roof("porchB", specP, lap_rake=K.RAKE["miter"], fascia=0.25, rake=0.25, ridge_cap=(0.30, 0.10), tails=None,
                       walls=False)
     rz = 3.20 + math.tan(math.radians(30.0)) * 0.5 * (py1 - py0)
     P += K.prism_gable("porchBf", "X", px1 - 0.30, px1, py0, py1, 3.20, rz - 0.02,

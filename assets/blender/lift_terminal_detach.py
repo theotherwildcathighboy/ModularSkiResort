@@ -1464,6 +1464,8 @@ def detail_specs_gd_texpass():
     out["roof_shell"] = D()             # T272: the sliced shell's seams are draw_roof_seams' (assigned, not summed)
     if GD_IDENTITY == "lodge":
         out.update({"wall_nose": D(), "gable_": D(), "ringbeam_": D()})
+    if LOOK != "classic":
+        out.update(look_module(True).relief(D))
     return out
 
 
@@ -3195,10 +3197,13 @@ def build_buildings(p):
     out += _hut("cab", "cabroof", cx0, cx1, cy0, cy1, zf, CAB[2], closed=shut)
     zb = zf + 1.65
     # MUST-CHANGE 12: the +X (door) pane is dropped on both kinds
-    out.append((_box("cabwin", cx0 - 0.025, cx1 + 0.025, cy0 - 0.025, cy1 + 0.025, zb - 0.5,
+    g = 0.025 if LOOK == "classic" else 0.010                 # the other looks have flat corner boards: glass and posts stay on them
+    out.append((_box("cabwin", cx0 - g, cx1 + g, cy0 - g, cy1 + g, zb - 0.5,
                      zb + 0.5, drop=("+Z", "-Z", "+X")), "glass"))
     for i, (mx, my) in enumerate(((cx0, cy0), (cx0, cy1), (cx1, cy0), (cx1, cy1))):
-        out.append((_box(f"cabmull_{i}", mx - 0.045, mx + 0.045, my - 0.045, my + 0.045,
+        a, b = (0.045, 0.045) if LOOK == "classic" else (0.016, 0.11)      # out of the corner, along the wall
+        xs, ys = sorted((mx + (a if mx == cx1 else -a), mx + (-b if mx == cx1 else b))), sorted((my + (a if my == cy1 else -a), my + (-b if my == cy1 else b)))
+        out.append((_box(f"cabmull_{i}", xs[0], xs[1], ys[0], ys[1],
                          zb - 0.5, zb + 0.5), "galv"))
     out += _m(cs2_kit.door("cab", w=0.85, h=1.95, reveal=0.04, loc=(cx1, L["door_y"], zf),
                            facing="+X"), "galv", door_cab_leaf="paint1")

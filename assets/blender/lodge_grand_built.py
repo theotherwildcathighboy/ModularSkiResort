@@ -26,7 +26,7 @@ PAIR = WinSpec(1.7, 1.8, 0.8, lights=2)
 BATH = WinSpec(0.9, 1.35, 1.2, lights=1)
 
 LOD0_CAP = 35200
-LOD1_GONE = ("chimhat_",)
+LOD1_GONE = ("chimhat_", "rake_dormer")
 LOD2_GONE = ("chimhat_", "trim_floor", "fascia_pent", "soffit_pent", "poolcope_", "poolcap_", "poolwall_")
 
 

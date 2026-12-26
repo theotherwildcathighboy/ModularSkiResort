@@ -19,6 +19,7 @@ All contracts of lift_terminal run on the result.
 import math
 
 import bmesh
+from mathutils import Matrix
 
 EAVE_Z = 7.65            # top of the machine house walls (the wall light below needs the room under the eave)
 ROOF_DEG = 16.0
@@ -28,6 +29,8 @@ HUT_FRONT_Z, HUT_BACK_Z = 2.92, 2.55      # wall tops: the lean-to falls away fr
 HUT_OVER = 0.25
 PIER_TOP = 0.55
 RAMP_X = 4.60
+LINER_IN, LINER_H = 1.69, 0.05            # the liner's foot: inside the groove of the rim (outer radius 1.74)
+CAP_W, CAP_UP = 0.17, 0.062               # ridge cap: half width, height of its edge over the sheet (the seams are 0.05 high)
 LOD0_CAP = 10200
 TOP_CAP = 4700
 TOP_FRONT_Z, TOP_BACK_Z = 3.65, 3.30      # the booth on the bay, the same lean-to
@@ -41,13 +44,15 @@ DROP = ("houseroof", "drip_", "ladder_roof", "lrung_roof", "cabwin_", "winframe_
 DROP_EXACT = ("house", "hut")
 TOP_DROP = ("hutroof", "drip_", "hutwin_", "winframe_hut", "wxmast", "guy_")
 
-_LOD1_GONE = ("roofseam", "winsill", "signframe", "conduit", "deckpost", "hutsill", "anchor", "basefin", "ladderstrut",
+_LOD1_GONE = ("spoke_liner", "roofseam", "winsill", "signframe", "conduit", "deckpost", "hutsill", "anchor", "basefin", "ladderstrut",
               "stovecap", "deckcore", "cabinetdoor", "cabinethandle", "cabinetlabel", "hatchlabel", "makerplate",
               "colfin", "baybeam", "baypost")
 _LOD2_GONE = ("rakeboard", "corner", "hutcorner", "stovepipe", "roofvent", "deckbeam", "rampbeam", "ridgecap",
               "houseskirt")
 
 _CONTACTS = {
+    "the rubber liner of the bullwheel lies in the rim's groove, the rope lies in the liner":
+        "sheave:spoke spoke:spoke ropechord:spoke spoke:wheelrope",
     "each leg stands on its pier on a gusseted base plate with anchor bolts":
         "beamdrum:beamdrum pad:pier flange:pier leg:pier anchor:flange anchor:pier basefin:flange basefin:leg",
     "machine house: floor channel on the rails, corner trims, gable roof with rakes, ridge, seams and vent":
@@ -57,7 +62,7 @@ _CONTACTS = {
         "rakeboard:roofseam house:winsill winframe:winsill house:signframe signband:signframe door:houseskirt "
         "corner:signframe antenna:roofseam corner:rakeboard houseroof:houseroof rakeboard:rakeboard "
         "cabwin:winsill antenna:house corner:winsill "
-        "exhaust:house roofvent:roofvent corner:grate corner:post corner:rail",
+        "exhaust:house exhaust:exhausthat roofvent:roofvent corner:grate corner:post corner:rail",
     "operator hut: corner boards and sill on the walls, lean-to roof with seams, stovepipe through the roof":
         "hut:hutcorner hutbase:hutcorner hutcorner:hutroof hutcorner:hutsill hut:hutsill hutbase:hutsill door:hutsill "
         "hutroof:roofseam hutroof:stovepipe hut:stovepipe stovecap:stovepipe roofseam:stovepipe hut:winsill hutwin:winsill "
@@ -89,15 +94,36 @@ _DENSITY = {
     "rampbeam": 0.8, "deckpost": 0.5, "deckcore": 0.3, "corner": 0.7, "hutcorner": 0.8, "hutsill": 0.6, "rakeboard": 0.7,
     "roofseam": 0.5, "ridgecap": 0.7, "winsill": 0.6, "signframe": 0.6, "stovepipe": 0.6, "stovecap": 0.5,
     "roofvent": 0.6, "conduit": 0.5, "ladderstrut": 0.5, "anchor": 0.6, "basefin": 0.6, "houseskirt": 0.8, "door_": 1.1,
-    "cabinetdoor": 0.9, "cabinethandle": 0.5, "cabinetlabel": 0.8, "colfin": 0.6, "baybeam": 0.8, "baypost": 0.6, "hatchlabel": 0.8, "makerplate": 0.8,
+    "grate_": 1.3, "cabinetdoor": 0.9, "cabinethandle": 0.5, "cabinetlabel": 0.8, "colfin": 0.6, "baybeam": 0.8, "baypost": 0.6, "hatchlabel": 0.8, "makerplate": 0.8,
 }
 
+EXHAUST_END = 3.15                        # x of the mouth of the exhaust pipe
 _done = False
 
 
 def close_wheel(L, parts):
     """The top station's bullwheel gets the inner wall of its rim, as the base has it."""
     L.sv_rim_band_m(parts)
+
+
+def _liner(L, kind):
+    """The rubber liner in the groove of the bullwheel. The rope runs on the carriers' arc, a hand outside the steel rim, and
+    without the liner the sky shows between the two. A ridge of 20 mm height: it ends inside the rope and stays under the
+    entry sheaves."""
+    wx, _wy, wz = L.M_SPECS[kind].wheel
+    n = 32
+    ring = lambda r, z: [(wx + r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), wz + z) for k in range(n)]
+    v = ring(LINER_IN, -LINER_H) + ring(L.M_TORUS_R - 0.012, 0.0) + ring(LINER_IN, LINER_H)
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in v]
+    for o, up in ((0, -1.0), (n, 1.0)):
+        for k in range(n):
+            j = (k + 1) % n
+            fc = bm.faces.new((vs[o + k], vs[o + j], vs[o + n + j], vs[o + n + k]))
+            fc.normal_update()
+            if fc.normal.z * up < 0.0:
+                fc.normal_flip()
+    return [(L._mbm_obj("spoke_liner", bm), "rubber")]
 
 
 def install(L):
@@ -113,7 +139,7 @@ def install(L):
     L.M_LOD1_DELETE = L.M_LOD1_DELETE + _LOD1_GONE
     L.M_LOD2_DELETE = tuple(p for p in L.M_LOD2_DELETE if p != "houseroof") + _LOD1_GONE + _LOD2_GONE
     L.M_BEVEL_EXCLUDE = L.M_BEVEL_EXCLUDE + ("house", "hutroof", "hutcorner", "hutsill")
-    L.M_BEVEL_EXCLUDE += ("crest", "rampup", "rampdown")        # rounded edges leave a slot where two slabs meet
+    L.M_BEVEL_EXCLUDE += ("crest", "rampup", "rampdown", "liftiebay")        # rounded edges leave a slot where two slabs meet
     L.TP1_DENSITY = {**L.TP1_DENSITY, **_DENSITY}
     L.TP1_RIG_LOD0_CAP = {**L.TP1_RIG_LOD0_CAP, "drive": LOD0_CAP, "return": TOP_CAP}
     L.TP1_ROLES = {**L.TP1_ROLES, "hutdoor": "paint_metal", "sheet": "galv", "zinc": "galv",
@@ -146,6 +172,9 @@ def details(D):
         "hutsill": D(), "houseskirt": D(), "door_house_leaf": D(seams_m=0.62, seam_depth_m=0.004, seam_axes="rings"),
         "door_hut_leaf": D(seams_m=0.62, seam_depth_m=0.004, seam_axes="rings"),
         "loaddeck": D(), "loadramp": D(),
+        # safety planks 0.30 m wide with a row of raised grips: a fine bar grating is too small for the texture and blurs
+        "grate_": D(seams_m=0.30, seam_axes="ribs", seam_width_m=0.035, seam_depth_m=0.008, bolt_pitch_m=0.15, bolt_r_m=0.032),
+        "grate_catwalk_lip": D(), "grate_catwalkdeck_lip": D(),
         # a drawn tube with weld beads: bolts across a round column read as dents
         "leg_": D(seams_m=1.9, seam_axes="rings", seam_width_m=0.03, seam_depth_m=-0.006),
         "column": D(seams_m=1.0, seam_axes="rings", seam_width_m=0.03, seam_depth_m=-0.006),
@@ -294,7 +323,7 @@ def _house(L, B):
     for s, tag in ((-1.0, "n"), (1.0, "p")):
         for k in range(10):
             x = ox0 + 0.33 + k * (ox1 - ox0 - 0.66) / 9.0
-            out.append((_seam(L, f"roofseam_{tag}{k}", (x, s * 0.06, _gable(0.06) + t - 0.004), (x, s * oy, _gable(oy) + t - 0.004),
+            out.append((_seam(L, f"roofseam_{tag}{k}", (x, s * 0.12, _gable(0.12) + t - 0.004), (x, s * oy, _gable(oy) + t - 0.004),
                               up=(0.0, s * math.sin(a), math.cos(a))), "sheet"))
     # rake boards: one chevron at each end, so no notch opens at the peak
     h, ye = 0.105 / math.cos(a), oy + 0.02
@@ -304,8 +333,10 @@ def _house(L, B):
         out.append((_prism(L, f"rakeboard_{'f' if e < 0 else 'b'}", [
             (-ye, z(ye) - h), (0.0, z(0.0) - h), (ye, z(ye) - h), (ye, z(ye) + h), (0.0, z(0.0) + h), (-ye, z(ye) + h)],
             x - 0.0225, x + 0.0225), "paint1"))
-    out.append((_seam(L, "ridgecap", (ox0, 0.0, _gable(0.0) + t - 0.035), (ox1, 0.0, _gable(0.0) + t - 0.035), w=0.36, h=0.085),
-                "paint1"))
+    # the ridge cap: a closed chevron over the ends of the seams and over the peaks of the rake boards
+    zw, z0 = _gable(CAP_W) + t, _gable(0.0) + t
+    out.append((_prism(L, "ridgecap", [(-CAP_W, zw - 0.01), (0.0, z0 - 0.01), (CAP_W, zw - 0.01), (CAP_W, zw + CAP_UP), (0.0, z0 + CAP_UP),
+                                       (-CAP_W, zw + CAP_UP)], ox0 - 0.046, ox1 + 0.046), "paint1"))
     # ridge vent
     zr = _gable(0.0) + t
     out.append((L._mcyl("roofvent_0", (0.9, 0.0, zr - 0.05), (0.9, 0.0, zr + 0.26), 0.15, 10, "none"), "galv"))
@@ -471,18 +502,32 @@ def _machine_key(name, key):
     return key
 
 
+def _seat_chevrons(o, face):
+    """Lay a hazard plate on the end of a beam: close to the face and inside its rounded edges."""
+    m = o.matrix_world
+    inv = m.inverted()
+    for v in o.data.vertices:
+        p = m @ v.co
+        p.x = math.copysign(face + 0.35 * (abs(p.x) - face), p.x)
+        p.y *= 0.103 / 0.125
+        v.co = inv @ p
+
+
 def rebuild(L, parts, kind="drive"):
     """Swap the parts of build_base_m / build_top_m for the parts of this look. Returns [(obj, material key)] (names stay
     unique)."""
     import bpy
+    bpy.context.view_layer.update()
     out = []
     if kind != "drive":
         for o, k in parts:
             if o.name == "hut" or o.name.startswith(TOP_DROP):
                 bpy.data.objects.remove(o, do_unlink=True)
-            else:
-                out.append((o, _machine_key(o.name, k)))
-        return out + _top(L)
+                continue
+            if o.name.startswith("chev_deck"):
+                _seat_chevrons(o, L.M_TOP["deck_r"])
+            out.append((o, _machine_key(o.name, k)))
+        return out + _top(L) + _liner(L, kind)
     B = L.m_base()
     for o, k in parts:
         n = o.name
@@ -491,6 +536,10 @@ def rebuild(L, parts, kind="drive"):
         if gone and "gusset" not in n:
             bpy.data.objects.remove(o, do_unlink=True)
             continue
+        if n == "exhausthat":                  # the cap sits on the pipe's mouth
+            m = o.matrix_world
+            x = max((m @ v.co).x for v in o.data.vertices)
+            o.data.transform(m.inverted() @ Matrix.Translation((EXHAUST_END + 0.02 - x, 0.0, 0.0)) @ m)
         out.append((o, _machine_key(n, k)))
-    out += _legs(L, B) + _house(L, B) + _hut(L, B) + _deck(L, B) + _fittings(L, B) + _cabinets(L, B)
+    out += _legs(L, B) + _house(L, B) + _hut(L, B) + _deck(L, B) + _fittings(L, B) + _cabinets(L, B) + _liner(L, kind)
     return out

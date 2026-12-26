@@ -360,7 +360,7 @@ def build_l4(recipe, opts):
     P += K.storey("utimber", U_X0, U_X1, U_Y0, U_Y1, Z_LOUNGE, U_EAVE, SID, drop=("-Z", "+Z"))
     uspec = RoofSpec("gable", U_X0, U_X1, U_Y0, U_Y1, U_EAVE, 45.0, axis="Y", overhang=1.2,
                      rake_over=1.2, ridge_at=U_RIDGE_X, thick=0.30, mat="lux_slate")
-    P += K.gable_roof("u", uspec, walls=True, wall_mat=SID, gutters=True, snow_guard=1,
+    P += K.gable_roof("u", uspec, lap_rake=K.RAKE["miter"], walls=True, wall_mat=SID, gutters=True, snow_guard=1,
                       tails=1.4)
     P += K.boxes_part("trim_ubelt", [
         ((U_X1, U_Y0 - 0.1, Z_LOUNGE - 0.05), (U_X1 + 0.1, U_Y1 + 0.1, Z_LOUNGE + 0.2), ("-X",)),
@@ -451,7 +451,7 @@ def build_l4(recipe, opts):
     for k, (side, y) in enumerate((("+X", -11.0), ("+X", 5.0), ("-X", -11.0), ("-X", 5.0))):
         P += K.dormer(f"u{k}", uspec, y, w=2.4, h=1.6, room=f"udorm{k % 2}",
                       win=WinSpec(1.3, 1.1, 0.25, lights=2), side=side, setback=1.0,
-                      pitch_deg=45.0, wall_mat=SID)
+                      pitch_deg=45.0, wall_mat=SID, barge=opts.get("look") == "built")
     # chimneys: exterior on the -Y end (shoulder to 3.6, base below t30), ridge chimney
     P += K.chimney("u1", 8.0, U_Y0 - 0.8, 2.4, 1.6, 16.5, base_z=-4.6,
                    shoulder=(3.2, 2.0, Z_LOUNGE), mat=STN)
@@ -473,7 +473,7 @@ def build_l4(recipe, opts):
     eg_eave, eg_pitch, eg_x0, eg_pier = porch()
     egspec = RoofSpec("gable", eg_x0, EG_X1, eg_y0, eg_y1, eg_eave, eg_pitch, axis="X",
                       overhang=0.4, rake_over=0.3, thick=0.24, mat="lux_slate")
-    P += K.gable_roof("ueg", egspec, walls=False, ridge_cap=(0.35, 0.10),
+    P += K.gable_roof("ueg", egspec, lap_rake=K.RAKE["miter"], walls=False, ridge_cap=(0.35, 0.10),
                       gutters=PORCH_UNDER_EAVE)
     for k, y in enumerate((eg_y0 + 0.6, eg_y1 - 0.6)):
         P += SW.pier_box(f"ueg{k}", (14.4, y - 0.6, Z_ARRIVAL), (15.6, y + 0.6, eg_pier), STN)
@@ -563,7 +563,7 @@ def build_l4(recipe, opts):
     dspec = RoofSpec("gable", D_X0, D_X1, D_Y0, D_Y1, D_EAVE, D_PITCH, axis="X", overhang=0.6,
                      rake_over=1.5, thick=0.20, mat="metal_roof")
     # no gutters: they were the -Y extreme and LOD1 deletes gutter_ (C15 drift 0.137 m)
-    P += K.gable_roof("d", dspec, walls=False, ridge_cap=(0.35, 0.10), gutters=False,
+    P += K.gable_roof("d", dspec, lap_rake=K.RAKE["miter"], walls=False, ridge_cap=(0.35, 0.10), gutters=False,
                       snow_guard=1, tails=1.2)
     d_ridge = D_EAVE + math.tan(math.radians(D_PITCH)) * 0.5 * (D_Y1 - D_Y0)
     P += K.prism_gable("dfront", "X", D_X0, D_X0 + 0.15, D_Y0, D_Y1, D_EAVE, d_ridge - 0.02,

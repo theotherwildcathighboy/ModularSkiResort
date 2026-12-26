@@ -70,6 +70,7 @@ import bmesh
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from carrier_split import manifest_args  # noqa: E402
 import cs2_asset  # noqa: E402
 import cs2_sheaves as S  # noqa: E402
 import cs2_skin  # noqa: E402
@@ -1050,7 +1051,7 @@ def run_key(key, out, preview=None, keep_ref=False):
     return rep, (t, arm, lods, tw, name, asset_dir)
 
 
-def export_key(rep, objs):
+def export_key(rep, objs, args):
     """--export writes one key's import folder beside its atlas donor (HEAD_ATLAS, the family-folder rule). The folder holds
     skinned LOD0 / 1 / 2 FBXs (every level weighted to Root / TrainFront / TrainBack / Head), settings.json on the donor's
     four maps (cs2_asset.sibling_settings: no PNG, 0 MB), and the manifest. The function also runs the round trip with the
@@ -1069,6 +1070,9 @@ def export_key(rep, objs):
     rt = cs2_skin.roundtrip(asset_dir, name, len(lods), heads, LT._check, tw["key"])
     man = {k: v for k, v in rep.items() if k not in ("frames", "seconds")}
     man["generator"] = f"lift_head.py --export --letter {HEAD_LETTER}"
+    man["args"] = manifest_args(args, LT._REPO)
+    with open(os.path.join(os.path.dirname(asset_dir), owner, f"{owner}.manifest.json"), encoding="utf-8") as f:
+        man["atlas_px"] = json.load(f)["atlas"]              # the maps are the donor's
     man["skin"] = {
         "rule": "DECISIONS 594 / 600: skinned to Root / TrainFront / TrainBack / Head; TrainPitchSystem turns Head to "
                 "the mean of the halves relative to the mast (clamped to HeadRelMax), the halves to head +- the "
@@ -1188,7 +1192,7 @@ def main_cli():
             out = os.path.join(root, "towers", HEAD_ATLAS[member].split("/")[0])
         rep, objs = run_key(k, out, args.preview, keep_ref=bool(args.preview) and k not in LT.TWINS)
         if args.export:
-            rep["export"] = export_key(rep, objs)
+            rep["export"] = export_key(rep, objs, args)
             print(f"[head] exported {rep['name']}: LOD0/1/2 {rep['tris']} -> {objs[5]}")
         reps.append(rep)
         if args.report:

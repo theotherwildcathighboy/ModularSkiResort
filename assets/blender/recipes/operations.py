@@ -592,7 +592,7 @@ def build_pump(recipe, opts):
     # ---- slate gable roof ----------------------------------------------------------------------------------------------
     spec = RoofSpec("gable", x0, x1, y0, y1, PUMP_EAVE, PUMP_PITCH, axis="Y", overhang=PUMP_OVER[0],
                     rake_over=PUMP_OVER[1], thick=PUMP_THICK, mat="metal_roof" if built else "slate", trim="trim")
-    P += K.gable_roof("pump", spec, fascia=0.32, rake=0.32, walls=False, gutters=True)
+    P += K.gable_roof("pump", spec, lap_rake=K.RAKE["miter"], fascia=0.32, rake=0.32, walls=False, gutters=True)
     P += K.snow_guard("pumpf", spec, "+X", offset=0.55, bracket_every=1.6)
     gx = PUMP_OVER[0] + 0.20
     gz = PUMP_EAVE - math.tan(math.radians(PUMP_PITCH)) * PUMP_OVER[0] - 0.18
@@ -606,7 +606,7 @@ def build_pump(recipe, opts):
     # ---- pump bays: louver, number, capped flange at grade and on the wall ------------------------------------------------
     la, lb, lz0, lz1 = PUMP_LOUVER
     if built:
-        P += PB.front(names, front) + PB.back(names, back) + PB.main_pipe(names, C) + PB.ridge_vent(names)
+        P += PB.front(names, front) + PB.door_seam(names, front) + PB.back(names, back) + PB.main_pipe(names, C) + PB.ridge_vent(names)
         for k, yb in enumerate(PUMP_BAYS):
             P += capped_flanges(K, C, k, x1, yb)
     for k, yb in enumerate(() if built else PUMP_BAYS):
