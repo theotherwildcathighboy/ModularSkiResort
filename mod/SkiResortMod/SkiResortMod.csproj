@@ -207,7 +207,7 @@
 	     and deployed with the DLL, ATTRIBUTION.txt (author, link and license of each recording) with them. The folder is empty until a
 	     recording is chosen: the glob then matches nothing. -->
 	<ItemGroup>
-		<None Include="Sounds\*.wav;Sounds\ATTRIBUTION.txt" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="Sounds\*.wav;Sounds\ATTRIBUTION*.txt" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<!-- T325: the optional Write Everywhere layouts of the junction blades and the lift board (assets/blender/junction_signs.py writes them).
