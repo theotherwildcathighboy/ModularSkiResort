@@ -883,6 +883,9 @@ namespace SkiResortMod
             // hours (OffSeasonRules). Polls every 256 frames. Phase NOT load-bearing (WorkProviderSystem reads m_MaxWorkers whenever it
             // runs).
             updateSystem.UpdateAt<OffSeasonStaffSystem>(SystemUpdatePhase.GameSimulation);
+            // The player's own Off switch wins over a close by the resort in the same frame. Load-bearing: right before vanilla ModifiedSystem,
+            // which applies the policy events of the frame (SystemOrder.cs:147).
+            updateSystem.UpdateBefore<PlayerSwitchSystem, Game.Policies.ModifiedSystem>(SystemUpdatePhase.Modification4);
 
             // Lit night windows: our lodges, school and patrol buildings get a presence from opening hours and the guests inside
             // (BuildingLightRules). Load-bearing: right after vanilla CitizenPresenceSystem with the same interval (64), so the offset is

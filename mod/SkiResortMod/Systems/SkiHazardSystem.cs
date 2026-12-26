@@ -371,9 +371,14 @@ namespace SkiResortMod.Systems
                     RebuildFacts(catalog);
                     m_Owed = HazardRules.Owed.All;
                     m_FactsMs += SkiFrameCost.Ms(tf);
-                    if (StopsHere(firstPass, tStart, now))
-                        return;
                 }
+                // Storm holds (SkiHazardSystem.Storm.cs) read the facts and the climate only. So a hold is back at the first facts of a load, not
+                // after the last slice.
+                long tst = Stopwatch.GetTimestamp();
+                StormTick(hourNow, frequency, precip);
+                m_StormMs += SkiFrameCost.Ms(tst);
+                if (facts && StopsHere(firstPass, tStart, now))
+                    return;
                 if (anchorsDue)
                 {
                     m_AnchorDay = hourNow / 24;
@@ -392,17 +397,6 @@ namespace SkiResortMod.Systems
                     m_SeenClimate = climate;
                     RefreshStormScales(precip, ambient, baseH, lapse, freezing);
                     m_ScalesMs += SkiFrameCost.Ms(ts);
-                    if (StopsHere(firstPass, tStart, now))
-                        return;
-                }
-                long tr = Stopwatch.GetTimestamp();
-                if ((HazardRules.Take(ref m_Owed, HazardRules.Owed.Replay) && m_ReplayEmpty) || climate != m_ReplayClimate)
-                {
-                    // a city with no trail at the arm logs its replay on the first facts rebuild that has terrain
-                    bool first = climate != m_ReplayClimate;
-                    m_ReplayClimate = climate;
-                    m_ReplayEmpty = !LogReplay(precip, ambient, baseH, lapse, freezing, frequency, first);
-                    m_ReplayMs += SkiFrameCost.Ms(tr);
                     if (StopsHere(firstPass, tStart, now))
                         return;
                 }
@@ -435,14 +429,23 @@ namespace SkiResortMod.Systems
                 {
                     Expire(now);
                 }
-                long tst = Stopwatch.GetTimestamp();
-                StormTick(hourNow, frequency, precip);   // Storm holds (SkiHazardSystem.Storm.cs)
-                DeckTick(now);                           // the snow on hit bridge decks (SkiHazardSystem.Deck.cs)
+                long tr = Stopwatch.GetTimestamp();
+                if ((HazardRules.Take(ref m_Owed, HazardRules.Owed.Replay) && m_ReplayEmpty) || climate != m_ReplayClimate)
+                {
+                    // After the pass, because it only writes the log: a dangerous trail closes one slice earlier.
+                    // A city with no trail at the arm logs its replay on the first facts rebuild that has terrain.
+                    bool first = climate != m_ReplayClimate;
+                    m_ReplayClimate = climate;
+                    m_ReplayEmpty = !LogReplay(precip, ambient, baseH, lapse, freezing, frequency, first);
+                    m_ReplayMs += SkiFrameCost.Ms(tr);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
+                }
+                DeckTick(now);   // the snow on hit bridge decks (SkiHazardSystem.Deck.cs)
                 // The [clock] line: written when the first pass has ended, with every step's time, so a wait or a first-call compile shows where it is
                 if (m_ClockPending)
                 {
                     m_ClockPending = false;
-                    m_StormMs = SkiFrameCost.Ms(tst);
                     m_WorstSliceMs = Math.Max(m_WorstSliceMs, SkiFrameCost.Ms(tStart));
                     double all = m_PreMs + m_FactsMs + m_ForestMs + m_ScalesMs + m_ReplayMs + m_CoverMs + m_FirstPassMs + m_StormMs;
                     Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow} (game load {s_GameLoads} of this " +
@@ -954,6 +957,9 @@ namespace SkiResortMod.Systems
             Current?.AreaHub(sign, out word, out _, out _);
             return word;
         }
+
+        /// <summary>DangerWordOf tells the truth: the first pass of this load has run, or no pass comes (hazards off, or an error).</summary>
+        internal static bool DangerKnown => !Live || !Current.m_Armed || Current.m_Passes > 0;
 
         /// <summary>The hub's read of one trail: its reason, the clock minute (0..1439) the closure ends (-1 none or unknown) and the danger
         /// word 0..4 (-1 unknown: a cat track, a 1.0.x area, a trail with no start zone). <paramref name="nowFrame"/> and

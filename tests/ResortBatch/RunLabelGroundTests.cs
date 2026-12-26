@@ -1,6 +1,7 @@
 // The ground under a run name (RunLabelGround.cs). Where-tags `labelground/...`.
 // LG-1 a kept name lies as one that reads its ground every frame, on a smooth and on a rough hill, at every size, turned over or not.
 // LG-2 a zoom shows no jump. LG-3 a frame reads no terrain once its sizes are known, and Clear or a new direction reads again.
+// LG-4 a name follows ground that was raised or lowered under it.
 
 using System;
 using System.Collections.Generic;
@@ -95,6 +96,20 @@ namespace ResortBatch
             check(math.abs(Look(east, 0.2f).Y - before.Y - 5f) < 0.01f, "labelground/LG-3", "Clear does not read the new ground");
             LabelLie north = Look(new float2(0f, 1f), 0.2f), exact = LabelLie.Read(ref ground, at, new float2(0f, 1f), 0.1f * Width, 0.1f * Height, MinSpan, Lift);
             check(north.Along == exact.Along && north.Y == exact.Y, "labelground/LG-3", "a new direction does not read its own ground");
+
+            foreach (float change in new[] { 6f, -6f, -40f })
+            {
+                ground.Raised = 0f;
+                name.Renew(ref ground, ref at, Lift);
+                Look(east, 0.2f);
+                float y = Look(east, 0.2f).Y;
+                ground.Raised = change;
+                name.Renew(ref ground, ref at, Lift);
+                float moved = Look(east, 0.2f).Y - y;
+                check(math.abs(moved - change) < 0.01f, "labelground/LG-4", $"the ground moved {F(change)} m, the name {F(moved)} m");
+            }
+            string src = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiRunLabelSystem.cs");
+            check(src.Contains("label.Ground.Renew(ref ground, ref label.Pos, Tuning.LiftM);"), "labelground/LG-4", "SkiRunLabelSystem does not renew the center at the new read");
         }
     }
 }

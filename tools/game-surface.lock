@@ -1031,6 +1031,7 @@ anchor LiftPowerCueSystem after Game.Simulation.ElectricityStatusSystem GameSimu
 anchor LiftReconnectSystem before Game.Net.LaneSystem Modification4
 anchor LiftTowerKeepSystem before Game.Tools.NodeReductionSystem Modification2B
 anchor LiftTowerPlanOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor PlayerSwitchSystem before Game.Policies.ModifiedSystem Modification4
 anchor PowerBridgeSystem before Game.Simulation.ElectricityBuildingGraphSystem Modification4B
 anchor PowerJoinRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd
 anchor QuickRunsTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip

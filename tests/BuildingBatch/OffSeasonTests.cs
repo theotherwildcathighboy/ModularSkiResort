@@ -353,6 +353,52 @@ namespace BuildingBatch
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
             check(src.Contains("OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)") &&
                   src.Contains("ActionOf(inactiveNow, oursNow)"), "OS13j", "SyncClosing asks ServiceActionOf, and again right before the write");
+            SameFrame(check);
+        }
+
+        /// <summary>OS14: the policy events of one frame, applied in order as vanilla's ModifiedSystem does (the last one stays), after
+        /// PlayerSwitchSystem. Up to four events: the resort's close and the player's switch of building 1 or 2.</summary>
+        private static void SameFrame(Func<bool, string, string, bool> check)
+        {
+            int cases = 0, lost = 0;
+            for (int count = 1; count <= 4; count++)
+                for (int code = 0; code < 1 << (2 * count); code++)
+                {
+                    var events = new (int building, bool active, float adjustment)[count];
+                    for (int i = 0; i < count; i++)
+                        events[i] = (((code >> (2 * i)) & 1) + 1, true, ((code >> (2 * i)) & 2) != 0 ? OffSeasonRules.CloseMarker : 0f);
+                    var sent = ((int building, bool active, float adjustment)[])events.Clone();
+                    bool ByResort(int i) => OffSeasonRules.ClosedByResort(sent[i].active, sent[i].adjustment);
+                    for (int i = 0; i < count; i++)
+                    {
+                        int player = ByResort(i) ? OffSeasonRules.PlayerSwitchOver(i, count, k => sent[k].building == sent[i].building, ByResort) : -1;
+                        if (player >= 0)
+                            events[i] = sent[player];
+                    }
+                    for (int building = 1; building <= 2; building++)
+                    {
+                        bool switched = false, any = false, marked = false, before = false;
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (sent[i].building != building)
+                                continue;
+                            any = true;
+                            switched |= !ByResort(i);
+                            before = ByResort(i);
+                            marked = OffSeasonRules.ClosedByResort(events[i].active, events[i].adjustment);
+                        }
+                        cases++;
+                        lost += switched && before ? 1 : 0;
+                        if (!check(!any || marked == !switched, "OS14", $"{count} events, case {code}, building {building}: {(marked ? "closed by the resort" : "the player's")}"))
+                            return;
+                    }
+                }
+            check(cases > 0 && lost > 0, "OS14", "no case in which the resort's event is the last one");
+            string mod = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Mod.cs"));
+            string system = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "PlayerSwitchSystem.cs"));
+            check(mod.Contains("UpdateBefore<PlayerSwitchSystem, Game.Policies.ModifiedSystem>(SystemUpdatePhase.Modification4)") &&
+                  system.Contains("close.m_Policy != inactive || !ByResort(i)") && system.Contains("OffSeasonRules.PlayerSwitchOver("), "OS14",
+                  "PlayerSwitchSystem does not run right before ModifiedSystem, or reads another policy");
         }
     }
 }
