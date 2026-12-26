@@ -25,10 +25,12 @@ namespace SkiResortMod.Systems
         public const string KeyCannonNone = "SkiResort.Tooltip.CANNON_COVERS_NONE";
         public const string KeyCannonTaken = "SkiResort.Tooltip.CANNON_TAKEN";
         public const string KeyCannonPatrol = "SkiResort.Tooltip.CANNON_NO_PATROL";
+        public const string KeyCannonLow = "SkiResort.Tooltip.CANNON_LOW";
+        public const string KeyCannonBehind = "SkiResort.Tooltip.CANNON_BEHIND";
 
         private SkiAreaRingOverlaySystem m_Rings;
         private SkiCoverageOverlaySystem m_Coverage;
-        private StringTooltip m_Cannon, m_CannonPatrol;
+        private StringTooltip m_Cannon, m_CannonPatrol, m_CannonBehind;
         private int m_CannonUnits = -1;
         private SkiCoverageOverlaySystem.CannonGhost m_CannonShown;
         private StringTooltip m_Line;
@@ -46,6 +48,7 @@ namespace SkiResortMod.Systems
             m_Coverage = World.GetOrCreateSystemManaged<SkiCoverageOverlaySystem>();
             m_Cannon = new StringTooltip { path = "skiCannon" };
             m_CannonPatrol = new StringTooltip { path = "skiCannonPatrol", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonPatrol) };
+            m_CannonBehind = new StringTooltip { path = "skiCannonBehind", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonBehind) };
             m_Line = new StringTooltip
             {
                 path = "skiParkingRing",
@@ -109,10 +112,11 @@ namespace SkiResortMod.Systems
         private void ShowCannon(in SkiCoverageOverlaySystem.CannonGhost ghost)
         {
             int units = DisplayState.Packed;
-            if (units != m_CannonUnits || ghost.Gained != m_CannonShown.Gained || ghost.Reached != m_CannonShown.Reached || !m_CannonShown.Shown)
+            if (units != m_CannonUnits || ghost.Gained != m_CannonShown.Gained || ghost.Work.Reached != m_CannonShown.Work.Reached || ghost.Work.Low != m_CannonShown.Work.Low || !m_CannonShown.Shown)
             {
                 m_CannonUnits = units;
-                m_Cannon.value = ghost.Reached == 0 ? LocalizedString.Id(KeyCannonNone, ("DIST", DisplayText.Length(AvalancheCannonRules.ReachM)))
+                m_Cannon.value = ghost.Work.Idle == CannonIdle.TooLow ? LocalizedString.Id(KeyCannonLow)
+                    : ghost.Work.Reached == 0 ? LocalizedString.Id(KeyCannonNone, ("DIST", DisplayText.Length(AvalancheCannonRules.ReachM)))
                     : ghost.Gained == 0 ? LocalizedString.Id(KeyCannonTaken)
                     : ghost.Gained == 1 ? LocalizedString.Id(KeyCannonOne)
                     : LocalizedString.Id(KeyCannon, ("N", new LocalizedNumber<int>(ghost.Gained, "integer")));
@@ -120,8 +124,10 @@ namespace SkiResortMod.Systems
             }
             m_CannonShown = ghost;
             AddMouseTooltip(m_Cannon);
-            if (ghost.Reached > 0 && !ghost.Patrol)
+            if (ghost.Work.Idle == CannonIdle.NoPatrol)
                 AddMouseTooltip(m_CannonPatrol);
+            if (ghost.Work.Behind)
+                AddMouseTooltip(m_CannonBehind);
         }
 
         private void ShowDepot(SkiDayRules.DepotSpot spot, int nearM)

@@ -76,9 +76,8 @@ namespace SkiResortMod.Systems
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
                 bool patrol = known && m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
                 pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, patrol, look.SizeClass));
-                if (m_SlideFrame.TryGetValue(trail, out uint released))
-                    Stage(ref look, ref pile, ref moving, released, now, m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f);
-                return true;
+                return !m_SlideFrame.TryGetValue(trail, out uint released) ||
+                       Stage(ref look, ref pile, ref moving, released, now, m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f);
             }
             if (m_ControlLook.TryGetValue(trail, out ControlLook c) && AvalancheRules.FrameAfter(c.UntilFrame, now) && SkiResortSettings.AvalanchesOn)
             {
@@ -86,8 +85,7 @@ namespace SkiResortMod.Systems
                     return false;
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
                 pile = AvalancheLookRules.Sink(HoursLeft(c.UntilFrame, now), AvalancheLookRules.SinkHours(look.Kind, true));
-                Stage(ref look, ref pile, ref moving, c.Frame, now, c.Pace);
-                return true;
+                return Stage(ref look, ref pile, ref moving, c.Frame, now, c.Pace);
             }
             return false;
         }
@@ -121,21 +119,21 @@ namespace SkiResortMod.Systems
             if (s == null || !s.m_SlideFrame.TryGetValue(trail, out uint released))
                 return true;
             int frames = (int)(s.m_Simulation.frameIndex - released);
-            return frames < 0 || AvalancheCloudRules.StoryS(frames, s.m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f) >=
+            return AvalancheCloudRules.StoryS(frames, s.m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f) >=
                 AvalancheCloudRules.StaggerS(lengthM) * math.saturate(alongM / math.max(1f, lengthM));
         }
 
         /// <summary>The motion's stage <paramref name="released"/>..now on the simulation clock (AvalancheLookRules.Motion; the front's
-        /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.</summary>
-        private static void Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now, float pace)
+        /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.
+        /// False: the release is still to come, so there is no slide to draw.</summary>
+        private static bool Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now, float pace)
         {
             int frames = (int)(now - released);
-            if (frames < 0)
-                return;
             float frontS = AvalancheCloudRules.StaggerS(look.ToM - look.FromM + AvalancheLookRules.StartZoneM);
             AvalancheLookRules.Motion(AvalancheCloudRules.StoryS(frames, pace), frontS, look.FromM, out float shownToM, out float rise, out moving);
             look.ShownToM = shownToM;
             pile = math.min(pile, rise);
+            return frames >= 0;
         }
 
         /// <summary>The controlled release of one trail at this pass (file header: Control). A look only.</summary>
@@ -182,7 +180,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             float pace = PaceOf();
-            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : now, Pace = pace, UntilFrame = s.UntilFrame };
+            uint start = SkiAvalancheCloudSystem.Current?.Mouth != null ? now + (uint)AvalancheCloudRules.MouthLead(pace) : now;   // a cannon: its puff first
+            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : start, Pace = pace, UntilFrame = s.UntilFrame };
             if (silent)
                 return;
             m_ControlReleases++;

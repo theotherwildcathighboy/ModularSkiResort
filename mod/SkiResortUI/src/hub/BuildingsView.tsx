@@ -13,7 +13,7 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, buildings$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, BuildingRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -139,11 +139,13 @@ function BuildingLine({ r, seat, parking, ops, area, words, t }: {
 }
 
 /** Under a cannon's row, open or not: why it clears nothing. */
-function CannonIdleLine({ r, rows, t }: { r: BuildingRow; rows: readonly BuildingRow[]; t: Translate }): JSX.Element | null {
-  const why = cannonIdle(r, rows);
-  return why && (
+function CannonIdleLine({ r, t }: { r: BuildingRow; t: Translate }): JSX.Element | null {
+  const why = cannonIdle(r);
+  if (why === CANNON_IDLE.None) return null;
+  return (
     <div className={styles.opsNote}>
-      {why === "patrol" ? t(HUB_LOC.cannonNoPatrol) : <LocText entry={HUB_FMT.cannonNoZone} args={{ M: numArg(RULE_DIST_M.cannon, Unit.Length) }} />}
+      {why === CANNON_IDLE.NoZone ? <LocText entry={HUB_FMT.cannonNoZone} args={{ M: numArg(RULE_DIST_M.cannon, Unit.Length) }} />
+        : t(why === CANNON_IDLE.NoPatrol ? HUB_LOC.cannonNoPatrol : why === CANNON_IDLE.TooLow ? HUB_LOC.cannonTooLow : HUB_LOC.cannonTaken)}
     </div>
   );
 }
@@ -199,7 +201,7 @@ export function BuildingsView(): JSX.Element {
         return (
           <Fragment key={key}>
             <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
-            <CannonIdleLine r={r} rows={rows} t={t} />
+            <CannonIdleLine r={r} t={t} />
             {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
           </Fragment>
         );

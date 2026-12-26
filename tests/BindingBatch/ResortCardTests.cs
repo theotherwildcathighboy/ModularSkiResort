@@ -100,12 +100,15 @@ namespace BindingBatch
                   "a depot without a line, with one, before the first count: " + Facts(depot) + " | " + Facts(linked) + " | " + Facts(early));
 
             // an avalanche cannon
-            ResortCard works = Card(CardKind.Own), off = Card(CardKind.Own), bare = Card(CardKind.Own), alone = Card(CardKind.Own), unknown = Card(CardKind.Own);
-            ResortCardRules.AddCannon(works, true, 2, true, 6, 150, 150);
-            ResortCardRules.AddCannon(off, false, 2, true, 6, 150, 150);
-            ResortCardRules.AddCannon(bare, true, 0, false, 0, 150, 150);
-            ResortCardRules.AddCannon(alone, true, 2, false, 0, 150, 150);
-            ResortCardRules.AddCannon(unknown, true, -1, false, 0, 150, 150);
+            ResortCard works = Card(CardKind.Own), off = Card(CardKind.Own), bare = Card(CardKind.Own), alone = Card(CardKind.Own), unknown = Card(CardKind.Own), low = Card(CardKind.Own), taken = Card(CardKind.Own);
+            ResortCardRules.AddCannon(works, true, 2, CannonIdle.None, 6, 150, 150);
+            ResortCardRules.AddCannon(off, false, 2, CannonIdle.None, 6, 150, 150);
+            ResortCardRules.AddCannon(bare, true, 0, CannonIdle.NoZone, 0, 150, 150);
+            ResortCardRules.AddCannon(alone, true, 0, CannonIdle.NoPatrol, 0, 150, 150);
+            ResortCardRules.AddCannon(unknown, true, -1, CannonIdle.NoZone, 0, 150, 150);
+            ResortCardRules.AddCannon(low, true, 0, CannonIdle.TooLow, 0, 150, 150);
+            ResortCardRules.AddCannon(taken, true, 0, CannonIdle.Taken, 0, 150, 150);
+            check(Facts(low).EndsWith(" Helps:CannonTooLow(0,0)") && Facts(taken).EndsWith(" Helps:CannonTaken(0,0)"), W, "a cannon below the zone, and one whose trails another covers: " + Facts(low) + " | " + Facts(taken));
             check(Facts(works) == "Now:CannonTrails(2,0) Now:CannonShots(6,0) Costs:CannonGas(150,0)", W, "a cannon that covers two trails: " + Facts(works));
             check(Facts(off) == "Now:CannonShots(6,0) Costs:CannonGas(150,0)", W, "a cannon that is off names no covered trail: " + Facts(off));
             check(Facts(bare) == "Now:CannonTrails(0,0) Now:CannonShots(0,0) Costs:CannonGas(150,0) Helps:CannonNoZone(150,0)", W, "a cannon far from every start zone: " + Facts(bare));

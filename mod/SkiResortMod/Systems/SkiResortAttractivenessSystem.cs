@@ -919,6 +919,10 @@ namespace SkiResortMod.Systems
         /// <summary>The patrol huts and HQs of <paramref name="sign"/>, the ones closed for the season or switched off too. Main thread.</summary>
         internal int PatrolsBuilt(Entity sign) => m_Cur.TryGetSlot(sign, out AreaSlot slot) ? slot.PatrolEntities.Count + slot.PatrolClosed.Count : 0;
 
+        /// <summary>A patrol building of <paramref name="sign"/> is closed for the season by the resort: it works again when the season opens.</summary>
+        internal bool PatrolRests(Entity sign, OffSeasonStaffSystem offSeason) =>
+            offSeason != null && m_Cur.TryGetSlot(sign, out AreaSlot slot) && slot.PatrolClosed.Exists(offSeason.IsClosedByResort);
+
         /// <summary>The active bus depots linked to <paramref name="sign"/> (the nearest live sign at any distance, not Inactive, NOT filtered
         /// for Destroyed: CheckDepot does). Clears <paramref name="into"/> and <paramref name="roads"/> (per depot: it has a road). Returns the count
         /// (0 for an unknown sign). Main thread, plain copy.</summary>

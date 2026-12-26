@@ -419,7 +419,7 @@
   // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
   // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
   // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
-  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0 }, o);
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0, idle: 0 }, o);
   const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
   const buildings = [
     bRow(SIGN, E(401), 0, "lodgeMid", { jobs: 17, staff: 15, carried: 9 }),
@@ -522,7 +522,7 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 157, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 158, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, news: [], hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
@@ -655,6 +655,7 @@
     "Ash Flat, building card, pump house": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 27, 300, 412], [2, 20, 22000], [3, 30]], { item: "pumpHouse" }) }),
     "Ash Flat, building card, avalanche cannon": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 2], [1, 36, 6], [2, 37, 150]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, avalanche cannon, no start zone": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 38, 150]], { item: "avalancheCannon" }) }),
+    "Ash Flat, building card, avalanche cannon too low": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 39]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, bus depot": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 31, 0, 3], [2, 20, 4000], [3, 32]], { area: "", item: "busDepot" }) }),
     "Ash Flat, building card, closed school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 19, 1], [2, 20, 600]], { item: "school" }) }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({}) }),
@@ -1561,10 +1562,12 @@
       runLive: opsLive({ 201: { gunWhy: 4, gunPct: 0 }, 202: { gunWhy: 4 }, 204: { gunWhy: 4 } }),
       operations: Object.assign({}, operations, { open: false, gunSeason: false, areas: [Object.assign({}, opsArea, { sheds: 0, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 0, pumpHouses: 0, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 3, airC: 14,
         guestLossPct: 0, costing: [] })] }) });
-    // Avalanche cannons: one that covers two trails, one that reaches no start zone, one switched off; and one in an area whose patrol building is off
+    // Avalanche cannons: one that covers two trails, one that reaches no start zone, one switched off, one too low, one whose trails another one covers; and the
+    // same in an area whose patrol building is off
     const cannonRows = (noPatrol) => { const at = buildings.findIndex((r) => r.sign !== SIGN);
       return buildings.slice(0, at).map((r) => (noPatrol && r.kind === 2 ? Object.assign({}, r, { state: 2 }) : r)).concat(
-        [[2, 0], [0, 0], [1, 2]].map(([units, state], i) => bRow(SIGN, E(451 + i), 7, "avalancheCannon", { number: i + 1, units, state })), buildings.slice(at)); };
+        [[2, 0, 0], [0, 0, 1], [1, 2, 0], [0, 0, 2], [0, 0, 4]].map(([units, state, idle], i) => bRow(SIGN, E(8451 + i), 7, "avalancheCannon",
+          noPatrol && units > 0 ? { number: i + 1, units: 0, state, idle: 3 } : { number: i + 1, units, state, idle })), buildings.slice(at)); };
     S["Ash Flat (runs, lifts, problems), avalanche cannons"] = ashWith({ buildings: cannonRows(false) });
     S["Ash Flat (runs, lifts, problems), avalanche cannons without a patrol"] = ashWith({ buildings: cannonRows(true) });
     S["r25 dock: avalanche cannon"] = ashWith({ build: onTile("avalancheCannon") });

@@ -3,7 +3,7 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
 import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
@@ -74,12 +74,9 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
   return { staff, seats, carSpaces, merged, ops, cannon, any: staff || seats || carSpaces || merged || ops || cannon };
 }
 
-/** Why an avalanche cannon that is switched on clears nothing: no start zone in its reach, or its ski area has no patrol building to run it (one the
- *  resort closed for the off-season counts). null: it works, or that is not known. */
-export function cannonIdle(r: BuildingRow, area: readonly BuildingRow[]): "zone" | "patrol" | null {
-  if (r.kind !== BUILDING_KIND.Cannon || r.state !== BUILDING_STATE.Open || r.units < 0) return null;
-  if (r.units === 0) return "zone";
-  return area.some((p) => p.kind === BUILDING_KIND.Patrol && (p.state === BUILDING_STATE.Open || p.state === BUILDING_STATE.Closed)) ? null : "patrol";
+/** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */
+export function cannonIdle(r: BuildingRow): number {
+  return r.kind === BUILDING_KIND.Cannon && r.state === BUILDING_STATE.Open && r.units >= 0 ? r.idle : CANNON_IDLE.None;
 }
 
 /** A grooming shed or a pump house. */

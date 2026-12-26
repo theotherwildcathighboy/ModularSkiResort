@@ -244,7 +244,7 @@ namespace SkiResortMod.Systems
                     break;
             }
             if (own.Kind == BuildingKind.Cannon && cannon.Building == b && state != BuildingState.Destroyed)
-                ResortCardRules.AddCannon(card, state == BuildingState.Open, SkiHazardSystem.CannonUse(cannon.At, out int trails, out bool patrol) ? trails : -1, patrol,
+                ResortCardRules.AddCannon(card, state == BuildingState.Open, SkiHazardSystem.CannonUse(b, cannon.At, cannon.Turn, out CannonWork work) ? work.Own : -1, work.Idle,
                                           m_Cannons.ShotsOf(cannon), AvalancheCannonRules.GasPerTrail, (int)AvalancheCannonRules.ReachM);
             else if (own.Kind != BuildingKind.Cannon && state != BuildingState.Destroyed)
                 card.Add(CardSlot.Costs, CardFact.Upkeep, (int)Math.Round(AtServiceBudget(b, own.Upkeep) * (on ? 1f : OperationsPrices.OffShare) +

@@ -1409,7 +1409,8 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`can-03-rows-${tag}`, h, { scenario: rows, view: 3, foldText: "Avalanche cannon 1", fs }], [`can-04-no-patrol-${tag}`, h, { scenario: `${rows} without a patrol`, view: 3, fs }],
     [`can-05-card-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon", whole: 1, fs, selPanel: "household" }],
     [`can-06-card-none-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon, no start zone", whole: 1, fs, selPanel: "household" }],
-    [`can-07-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", hover: "Cannon", whole: 1, fs }]);
+    [`can-07-tip-${tag}`, h, { scenario: ASH, view: 8, tab: "safety", hover: "Cannon", whole: 1, fs }],
+    [`can-08-card-low-${tag}`, h, { scenario: "Ash Flat, building card, avalanche cannon too low", whole: 1, fs, selPanel: "household" }]);
 }
 
 // What moves and answers: the numbers after a while away. `--list=joy`.

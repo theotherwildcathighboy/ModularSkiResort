@@ -72,6 +72,8 @@ export const HUB_LOC = {
   cardCannonTrails: ["SkiResort.Hub.CARD_ROW[CannonTrails]", "Trails covered"],
   cardCannonShots: ["SkiResort.Hub.CARD_ROW[CannonShots]", "Shots this season"],
   cannonNoPatrol: ["SkiResort.Hub.CANNON[NoPatrol]", "No patrol here to fire it."],
+  cannonTooLow: ["SkiResort.Hub.CANNON[TooLow]", "The cannon stands below the start zone. Build it higher."],
+  cannonTaken: ["SkiResort.Hub.CANNON[Taken]", "Another cannon covers its trails."],
   cardAddParking: ["SkiResort.Hub.CARD_LINE[AddParking]", "Add parking."],
   cardAddLodge: ["SkiResort.Hub.CARD_LINE[AddLodge]", "Add a lodge."],
   cardAddPatrol: ["SkiResort.Hub.CARD_LINE[AddPatrol]", "Add a patrol."],

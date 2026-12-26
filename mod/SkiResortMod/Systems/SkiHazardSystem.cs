@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's
             // half width, and the anchor factor on the terrain term (SkiHazardSystem.Forest.cs; memory only, 1 = no anchor)
             public float2 ZoneEnd;
-            public float ZoneBottomY, ZoneHalfWidthM, Anchor;
+            public float ZoneBottomY, ZoneTopY, ZoneHalfWidthM, Anchor;   // ZoneTopY: the height of the zone's upper end (a cannon stands above it)
         }
 
         private SimulationSystem m_Simulation;
@@ -506,7 +506,7 @@ namespace SkiResortMod.Systems
                 TrailProfile p = m_Trails.ProfileOf(e.Shape, waitForPending: false);   // no wait: see the summary of RebuildFacts
                 float startY = p.TopM;
                 float2 release = default, zoneEnd = default;
-                float zoneBottomY = p.TopM;
+                float zoneBottomY = p.TopM, zoneTopY = p.TopM;
                 bool hasRelease = false;
                 if (p.SteepToM > p.SteepFromM)
                 {
@@ -517,6 +517,7 @@ namespace SkiResortMod.Systems
                     float[] y = m_Trails.HeightsAt(new[] { release, zoneEnd }, waitForPending: false);
                     startY = 0.5f * (y[0] + y[1]);
                     zoneBottomY = math.min(y[0], y[1]);
+                    zoneTopY = math.max(y[0], y[1]);
                 }
                 bool known = m_Memo.TryGetValue(e.Entity, out TrailMemo old);
                 m_Memo[e.Entity] = new TrailMemo
@@ -542,6 +543,7 @@ namespace SkiResortMod.Systems
                     HasRelease = hasRelease,
                     ZoneEnd = zoneEnd,
                     ZoneBottomY = zoneBottomY,
+                    ZoneTopY = zoneTopY,
                     ZoneHalfWidthM = 0.5f * p.MaxWidthM + HazardWorldRules.AnchorEdgeM,
                     Anchor = known ? old.Anchor : 1f,   // Recounted right after the rebuild (RefreshAnchors)
                 };
@@ -777,6 +779,8 @@ namespace SkiResortMod.Systems
             bool changed = false;
             int controlsNow = 0;
             m_NextExpiry = 0;
+            m_ControlledNow.Clear();
+            bool dawn = CannonsCanFire(hourOfDay);
             m_AreaDanger.Clear();
             m_AreaCause.Clear();
             // First every trail's danger and the areas' (the experts' hold reads the area's danger at the morning decision), then the steps
@@ -817,17 +821,19 @@ namespace SkiResortMod.Systems
                 }
                 HazardState before = hz.State;
                 double areaH = m.Gate != Entity.Null && m_AreaDanger.TryGetValue(m.Gate, out double ad) ? ad : double.NaN;
-                bool experts = m.Covered && m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Band == (sbyte)SlopeBand.DoubleBlack;
-                HazardState after = AvalancheRules.Step(before, h, m.PrevH, m.Covered, now, hourOfDay, dayKey, areaH, experts);
+                bool experts = m.Covered && !m.CannonOnly && m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Band == (sbyte)SlopeBand.DoubleBlack;
+                HazardState after = m.CannonOnly ? CannonDayRules.Step(before, h, dawn && CannonFiresFor(trail, m), now, hourOfDay, dayKey)
+                    : AvalancheRules.Step(before, h, m.PrevH, m.Covered, now, hourOfDay, dayKey, areaH, experts);
                 if (experts && AvalancheRules.ExpertsHeld(true, areaH) && (after.Flags & AvalancheRules.FlagControlToday) != 0 && before.DayKey != after.DayKey)
                     m_ExpertsHeld++;
                 if (after.Flags != before.Flags || after.UntilFrame != before.UntilFrame || after.DayKey != before.DayKey)
                     EntityManager.SetComponentData(trail, hz.WithState(after));
                 if ((after.Flags & AvalancheRules.FlagControlToday) != 0 && before.DayKey != after.DayKey)
                 {
+                    m_ControlledNow.Add(trail);
                     controlsNow++;
                     m_Controls++;
-                    if (m.Gate != Entity.Null && m.Terrain > 0f)   // Only an area with a trail that can slide has a danger word
+                    if (m.Gate != Entity.Null && m.Terrain > 0f && !m.CannonOnly)   // Only an area with a trail that can slide has a danger word
                         m_ControlsByGate[m.Gate] = m_ControlsByGate.TryGetValue(m.Gate, out int perArea) ? perArea + 1 : 1;
                 }
                 bool riskWas = (before.Flags & AvalancheRules.FlagRiskClosed) != 0, riskNow = (after.Flags & AvalancheRules.FlagRiskClosed) != 0;

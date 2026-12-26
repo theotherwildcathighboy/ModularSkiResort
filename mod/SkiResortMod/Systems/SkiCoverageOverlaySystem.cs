@@ -59,8 +59,9 @@ namespace SkiResortMod.Systems
         /// <summary>The avalanche cannon in the hand, for the line at the cursor.</summary>
         internal struct CannonGhost
         {
-            public bool Shown, Patrol;   // Patrol: a patrol building works where it reaches a trail
-            public int Reached, Gained;  // the trails in its reach, and the ones no other cannon reaches
+            public bool Shown;
+            public CannonWork Work;
+            public int Gained;   // the trails in its reach that no other cannon reaches
         }
 
         internal CannonGhost Ghost { get; private set; }
@@ -134,14 +135,14 @@ namespace SkiResortMod.Systems
             try
             {
                 Ghost = default;
-                bool any = TryBuilding(out bool shed, out bool cannon, out float3 at, out float2 door, out Entity selected);
+                bool any = TryBuilding(out bool shed, out bool cannon, out float3 at, out quaternion turn, out float2 door, out Entity selected);
                 if (m_On && (!any || cannon || m_Rendering.hideOverlay))
                 {
                     m_Operations.CoverageOff();
                     m_On = false;
                 }
                 if (cannon)
-                    TakeCannon(at, selected);   // the line at the cursor stands without the colors too
+                    TakeCannon(at, turn, selected);   // the line at the cursor stands without the colors too
                 if (!any || m_Rendering.hideOverlay)
                     return;
                 m_On = !cannon;
@@ -159,7 +160,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void TakeCannon(float3 at, Entity selected)
+        private void TakeCannon(float3 at, quaternion turn, Entity selected)
         {
             SkiHazardSystem.CannonLooks(at, selected, m_CannonNext, out int gained);
             bool same = m_CannonNext.Count == m_CannonLook.Count;
@@ -172,17 +173,18 @@ namespace SkiResortMod.Systems
                     m_CannonLook.Add(k.Key, k.Value);
                 m_CannonLookVersion++;
             }
-            if (selected == Entity.Null && SkiHazardSystem.CannonUse(at, out int reached, out bool patrol))
-                Ghost = new CannonGhost { Shown = true, Reached = reached, Gained = gained, Patrol = patrol };
+            if (selected == Entity.Null && SkiHazardSystem.CannonUse(Entity.Null, at, turn, out CannonWork work))
+                Ghost = new CannonGhost { Shown = true, Work = work, Gained = gained };
         }
 
         private bool IsOurs(Entity prefab) => m_PrefabCatalog.OperationsPrefabSet.Contains(prefab) || m_PrefabCatalog.CannonPrefabSet.Contains(prefab);
 
         /// <summary>The building in question: the object tool's ghost, or the selected one.</summary>
-        private bool TryBuilding(out bool shed, out bool cannon, out float3 at, out float2 door, out Entity selected)
+        private bool TryBuilding(out bool shed, out bool cannon, out float3 at, out quaternion turn, out float2 door, out Entity selected)
         {
             shed = cannon = false;
             at = default;
+            turn = quaternion.identity;
             door = default;
             selected = Entity.Null;
             Entity building = Entity.Null, prefab = Entity.Null;
@@ -219,6 +221,7 @@ namespace SkiResortMod.Systems
             shed = m_PrefabSystem.GetPrefabName(prefab) == SkiCatalog.Names.GroomingShed;
             cannon = m_PrefabCatalog.CannonPrefabSet.Contains(prefab);
             at = t.m_Position;
+            turn = t.m_Rotation;
             door = EntityManager.HasComponent<BuildingData>(prefab)
                 ? BuildingUtils.CalculateFrontPosition(t, EntityManager.GetComponentData<BuildingData>(prefab).m_LotSize.y).xz : t.m_Position.xz;
             return true;

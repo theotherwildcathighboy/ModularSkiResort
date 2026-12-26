@@ -356,7 +356,7 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        private static int Later(int a, int b, uint now) => !FrameAfter(a, now) ? b : !FrameAfter(b, now) ? a : (int)((uint)a - now) >= (int)((uint)b - now) ? a : b;
+        internal static int Later(int a, int b, uint now) => !FrameAfter(a, now) ? b : !FrameAfter(b, now) ? a : (int)((uint)a - now) >= (int)((uint)b - now) ? a : b;
 
         /// <summary>The reason the trail takes no skiers now, None when it does (as far as hazards go).</summary>
         public static HazardReason ReasonOf(in HazardState s, uint now)

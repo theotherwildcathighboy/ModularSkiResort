@@ -1531,9 +1531,9 @@ function run(srcDir) {
     // page 6040 -> 6620: what the stars 3 to 5 ask for (the counts, the extras, the good months with their reasons); three show, the others in a fold and in tips.
     // page 6620 -> 6760: a row that is put aside says until when, and an avalanche row is put aside for the day only
     // page 6760 -> 6840: the length that a trail and a lift need, in the first star's rows and in the Big mountain tip; what counts as an extra, by name.
-    // overview 19434 -> 19460, card 816 -> 920, buildings 1640 -> 1705, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
-    // forms, one shows), its card (four lines), why one clears nothing (two lines, one shows), its tile.
-    const HUB_TEXT_BUDGET = { page: 6840, news: 600, overview: 19460, card: 920, trails: 11430, lifts: 3060, guests: 5650, buildings: 1705, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    // overview 19434 -> 19460, card 816 -> 1010, buildings 1640 -> 1795, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
+    // forms, one shows), its card (six lines, at most four show), why one clears nothing (four lines, one shows), its tile.
+    const HUB_TEXT_BUDGET = { page: 6840, news: 600, overview: 19460, card: 1010, trails: 11430, lifts: 3060, guests: 5650, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -3972,9 +3972,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; avalanche cannons: 158)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 157, true]);
+      [true, 158, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4410,12 +4410,13 @@ function run(srcDir) {
       eq("TB.15 orderWord: one word per reason of the guns; ORDER_WORDS holds each once",
         [Object.keys(W).map((k) => BR.orderWord({ gunWhy: W[k] })), BR.orderWord(undefined), BR.ORDER_WORDS],
         [["off", "making", "done", "warm", "off", "off", "warm", "waiting", "off", "off"], "off", ["making", "waiting", "done", "warm", "off"]]);
-      const cn = (state, units) => Object.assign(op(K.Cannon, state), { units }), pat = (state) => op(K.Patrol, state);
+      const cn = (state, units, idle) => Object.assign(op(K.Cannon, state), { units, idle: idle || 0 }), CI = BIND.CANNON_IDLE;
       eq("TB.17 avalanche cannon: its gas price is C#'s, the fold (switched on, reach known) and why it clears nothing",
         [R.CANNON_GAS === num("AvalancheCannonRules.cs", "GasPerTrail"), BR.buildingFold(cn(ST.Open, 0), null, null).cannon, BR.buildingFold(cn(ST.Open, -1), null, null).any, BR.buildingFold(cn(ST.Off, 2), null, null).any,
-          BR.cannonIdle(cn(ST.Open, 0), [pat(ST.Open)]), BR.cannonIdle(cn(ST.Open, 2), []), BR.cannonIdle(cn(ST.Open, 2), [pat(ST.Off)]), BR.cannonIdle(cn(ST.Open, 2), [pat(ST.Closed)]),
-          BR.cannonIdle(cn(ST.Off, 0), []), BR.cannonIdle(cn(ST.Open, -1), []), BR.cannonIdle(pat(ST.Open), [])],
-        [true, true, false, false, "zone", "patrol", "patrol", null, null, null, null]);
+          Object.keys(CI).map((k) => BR.cannonIdle(cn(ST.Open, k === "None" ? 2 : 0, CI[k]))), BR.cannonIdle(cn(ST.Off, 0, CI.NoZone)), BR.cannonIdle(cn(ST.Open, -1, CI.NoZone)), BR.cannonIdle(op(K.Patrol, ST.Open))],
+        [true, true, false, false, Object.values(CI), 0, 0, 0]);
+      const idleLine = fs.readFileSync(path.join(srcDir, "hub", "BuildingsView.tsx"), "utf8");
+      eq("TB.17 the row has a line for every CANNON_IDLE but the last, which is the rest", Object.keys(CI).slice(0, 4).filter((k) => !idleLine.includes("CANNON_IDLE." + k)), []);
       const area = (o) => Object.assign({ sign: s1, pumpHouses: 1, pumpHousesOff: 0, order: [E(1), E(2)] }, o);
       const ready = (o) => BR.operationsReady(Object.assign({ sheds: 0, shedsOff: 0, pumpHouses: 0, pumpHousesOff: 0 }, o));
       eq("TB.15b the season's notice leaves an area with a shed and a pump house (on or off), not one that misses either",
@@ -4492,9 +4493,9 @@ function run(srcDir) {
     const sc = harnessWin.SkiScenarios;
     const hb = sc["Ash Flat (runs, lifts, problems)"];
     const key = (e) => e.index + ":" + e.version;
-    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95, jobs / staff / carried 108, units 113)",
+    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95, jobs / staff / carried 108, units 113, idle 158)",
       [...new Set(Object.values(sc).flatMap((x) => (x.buildings || []).map((r) => Object.keys(r).join(","))))],
-      ["sign,building,kind,item,number,name,state,tier,merge,monthly,jobs,staff,carried,units"]);
+      ["sign,building,kind,item,number,name,state,tier,merge,monthly,jobs,staff,carried,units,idle"]);
     const order = (r) => [r.kind === K.Lodge ? 0 : r.kind === K.Merged ? 1 : r.kind === K.School ? 2 : r.kind === K.Patrol ? 3 : 4, r.kind === K.Merged ? r.name : "", r.building.index];
     const cmp = (x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2];
     const sorted = (rs) => rs.every((r, i) => i === 0 || cmp(order(rs[i - 1]), order(r)) <= 0);

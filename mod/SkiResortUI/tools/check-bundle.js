@@ -253,6 +253,7 @@ const ENUM_PAIRS = [
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
   ["BUILDING_KIND", "Systems/BuildingRowRules.cs", "BuildingKind"],  // contract 95 (r30 buildings)
   ["BUILDING_STATE", "Systems/BuildingRowRules.cs", "BuildingState"],  // contract 95
+  ["CANNON_IDLE", "Systems/AvalancheCannonRules.cs", "CannonIdle"],
   ["CARD_KIND", "Systems/ResortCardRules.cs", "CardKind"],
   ["CARD_SLOT", "Systems/ResortCardRules.cs", "CardSlot"],
   ["CARD_ACTION", "Systems/ResortCardRules.cs", "CardAction"],

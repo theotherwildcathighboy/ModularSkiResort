@@ -458,6 +458,7 @@ type Game.Prefabs.CharacterStyleData struct 25599eaeac m_ActivityMask:ActivityMa
 type Game.Prefabs.ChirpPrefab class 8d5e8b34e3
 type Game.Prefabs.ChirperAccount class 94c8b11031
 type Game.Prefabs.ChirperAccountData struct aef0ef2a98
+type Game.Prefabs.CityServiceBuilding class e0ace583ee
 type Game.Prefabs.Climate.ClimatePrefab class 8abbe99ed9
 type Game.Prefabs.ClipState enum e006c117f8 None=0 Operating=1 Driving=2 TakingOff=3 Landing=4
 type Game.Prefabs.ColorProperties class 5d9997b3c8

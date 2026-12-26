@@ -100,6 +100,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_Patrols = new HashSet<Entity>();
         private readonly Dictionary<Entity, PatrolDef> m_PatrolDefs = new Dictionary<Entity, PatrolDef>();
         private readonly HashSet<Entity> m_Operations = new HashSet<Entity>(), m_CannonSet = new HashSet<Entity>();
+        private bool m_CannonWarned;
         private readonly HashSet<Entity> m_Signs = new HashSet<Entity>();
         private Entity m_Marker;
 
@@ -902,7 +903,14 @@ namespace SkiResortMod.Systems
             }
             Entity cannon = SkiCatalog.Cannon != null ? FoundOf(SkiCatalog.Cannon.Prefab) : Entity.Null;
             if (cannon != Entity.Null)
+            {
                 m_CannonSet.Add(cannon);
+                if (!m_CannonWarned && !PrefabOf(SkiCatalog.Cannon.Prefab).Has<CityServiceBuilding>())
+                {
+                    m_CannonWarned = true;
+                    Mod.Log.Warn($"PrefabCatalog: '{SkiCatalog.Cannon.Prefab}' has no CityServiceBuilding component: the avalanche cannons are not found, so none ever fires");
+                }
+            }
             IReadOnlyList<SignDef> signs = SkiCatalog.Signs;
             for (int i = 0; i < signs.Count; i++)
             {

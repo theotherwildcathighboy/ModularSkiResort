@@ -14,7 +14,7 @@ namespace BindingBatch
 {
     internal static class BuildingRowTests
     {
-        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=";
+        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=.idle=";
 
         private static EntityRef E(int i) => new EntityRef(i, 1);
 
@@ -160,6 +160,9 @@ namespace BindingBatch
             hired.Staff++;
             check(!hired.SameAs(rows[0]), W, "SameAs sees a hire");
             check(!Units(rows[0], 3).SameAs(rows[0]), W, "SameAs sees a bought groomer or pump");
+            var idle = rows[0];
+            idle.Idle = CannonIdle.TooLow;
+            check(!idle.SameAs(rows[0]), W, "SameAs sees why a cannon fires for no trail");
             check((int)BuildingKind.GroomingShed == 5 && (int)BuildingKind.PumpHouse == 6 && (int)BuildingKind.Cannon == 7, W, "enum literals of the grooming shed, the pump house and the avalanche cannon");
 
             // ---- shape: every kind, one shape, the guard's shape check passes
@@ -171,9 +174,9 @@ namespace BindingBatch
             bool oneShape = true;
             foreach (string s in shapes)
                 oneShape &= s == Shape;
-            check(oneShape, W, "every row kind writes the fourteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
+            check(oneShape, W, "every row kind writes the fifteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
             check(text.StartsWith("A" + rows.Count + "(", StringComparison.Ordinal) && text.EndsWith("a;", StringComparison.Ordinal), W, "one array of the rows");
-            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;"), W,
+            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;.idle=i0;"), W,
                 "a merged row writes item \"\", its name, NotCounted, its tier and merge state");
             check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;.jobs=i9;.staff=i7;.carried=i5;"), W,
                 "an own lodge with no custom name writes name \"\" (never null), tier and merge -1");

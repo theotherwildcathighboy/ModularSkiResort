@@ -69,6 +69,8 @@ namespace SkiResortMod.Systems
         CannonShots = 36,    // A: its shots this season
         CannonGas = 37,      // A: money for one trail on one morning
         CannonNoZone = 38,   // A: its reach in meters; no start zone lies within it
+        CannonTooLow = 39,   // it stands below the start zone
+        CannonTaken = 40,    // another cannon covers its trails
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>
@@ -223,17 +225,19 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Helps, CardFact.NeedsBusLine);
         }
 
-        /// <summary>An avalanche cannon. trails -1 = not known; patrol: a patrol building works there, so somebody runs it.</summary>
-        public static void AddCannon(ResortCard card, bool on, int trails, bool patrol, int shots, int gas, int reachM)
+        /// <summary>An avalanche cannon. trails: the ones it fires for, -1 = not known; idle: why it fires for none.</summary>
+        public static void AddCannon(ResortCard card, bool on, int trails, CannonIdle idle, int shots, int gas, int reachM)
         {
             if (on && trails >= 0)
-                card.Add(CardSlot.Now, CardFact.CannonTrails, patrol ? trails : 0);
+                card.Add(CardSlot.Now, CardFact.CannonTrails, trails);
             card.Add(CardSlot.Now, CardFact.CannonShots, shots);
             card.Add(CardSlot.Costs, CardFact.CannonGas, gas);
-            if (trails == 0)
+            if (trails < 0 || idle == CannonIdle.None)
+                return;
+            if (idle == CannonIdle.NoZone)
                 card.Add(CardSlot.Helps, CardFact.CannonNoZone, reachM);
-            else if (trails > 0 && !patrol)
-                card.Add(CardSlot.Helps, CardFact.NeedsPatrol);
+            else
+                card.Add(CardSlot.Helps, idle == CannonIdle.NoPatrol ? CardFact.NeedsPatrol : idle == CannonIdle.TooLow ? CardFact.CannonTooLow : CardFact.CannonTaken);
         }
 
         private static int Tenths(double ha) => (int)Math.Round(10.0 * Math.Max(0.0, ha));

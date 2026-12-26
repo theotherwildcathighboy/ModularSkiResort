@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
             HazardReason reason = m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
             int trailFlags = EntityManager.TryGetComponent(trail, out SkiTrail st) ? st.m_Flags : 0;
             DaySlideGate g = HazardWorldRules.DayGate(true, SkiResortSettings.AvalanchesOn, SkiResortSettings.AvalancheInjuriesOn, NaturalDisastersOn,
-                m.Covered && !m.CannonOnly, hourOfDay, HazardRules.TakesSkiers(trailFlags, true, reason), debrisNow, m.H);
+                CannonDayRules.SafeToday(m.Covered && !m.CannonOnly, m.CannonOnly, hz.State, dayKey), hourOfDay, HazardRules.TakesSkiers(trailFlags, true, reason), debrisNow, m.H);
             if (g != DaySlideGate.Roll || !m.HasRelease)
                 return false;
             m_DayRolls++;
@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
             int above = m_Carriers.SkiersAbove(trail, m.ZoneBottomY);
             if (above > 0)
                 m_DayTriggered++;
-            double chance = HazardWorldRules.DayChance(m.H, above) * AvalancheCannonRules.SlideShareOf(false, m.CannonOnly), dice = HazardWorldRules.DayDice(m.TopXCm, m.TopZCm, dayKey, hour);
+            double chance = HazardWorldRules.DayChance(m.H, above), dice = HazardWorldRules.DayDice(m.TopXCm, m.TopZCm, dayKey, hour);
             if (!(dice < chance))
                 return false;   // the normal case: no line (one dice an hour per open trail)
             byte size = RolledSize(trail, m, dayKey, hour);

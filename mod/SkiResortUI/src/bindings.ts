@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 157;
+export const HUB_CONTRACT = 158;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -216,6 +216,8 @@ export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
 /** BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
  *  deactivated it, NotCounted = a merged building that adds nothing now (BuildingRow.merge says why). */
 export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
+/** BuildingRow.idle (C# CannonIdle): no start zone in its reach, it stands below one, no patrol building works there, another cannon covers its trails. */
+export const CANNON_IDLE = { None: 0, NoZone: 1, TooLow: 2, NoPatrol: 3, Taken: 4 } as const;
 
 /** RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier (skiing a trail) and DeckSeat (a lunch seat) mirror the enum; RiderRow never carries them. */
@@ -741,7 +743,7 @@ export const CARD_FACT = {
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
-  CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38,
+  CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
@@ -2088,8 +2090,10 @@ export interface BuildingRow {
   staff: number;
   /** Of `jobs`, the ones it carries for its ski area: the lifts', the patrol's and those of buildings without a road. */
   carried: number;
-  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). The trails an avalanche cannon reaches (-1 = not known). 0 for every other kind. */
+  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). The trails an avalanche cannon fires for (-1 = not known). 0 for every other kind. */
   units: number;
+  /** CANNON_IDLE: why an avalanche cannon fires for no trail. 0 for every other kind. */
+  idle: number;
 }
 
 /** One ski area's grooming and snowmaking (C# OperationsRowRules.Area). Counts are of the working buildings, Off counts the switched-off ones. */

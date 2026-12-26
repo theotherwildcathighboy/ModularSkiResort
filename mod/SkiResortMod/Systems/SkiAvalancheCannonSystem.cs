@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
         /// <summary>The cannons at the last Read, destroyed ones too.</summary>
         internal IReadOnlyList<Cannon> Cannons => m_Cannons;
 
-        /// <summary>++ when a cannon came, went, moved, or was switched on or off.</summary>
+        /// <summary>++ when a cannon came, went, moved, turned, or was switched on or off.</summary>
         internal int Revision { get; private set; }
 
         /// <summary>++ with every shot.</summary>
@@ -110,6 +110,7 @@ namespace SkiResortMod.Systems
                         found.Add(c);
                         sig = Mix(Mix(sig, b), gate);
                         sig = SkiRunRatingRules.Mix(sig, math.hash(new float4(c.At, (c.On ? 1f : 0f) + (c.Destroyed ? 2f : 0f))));
+                        sig = SkiRunRatingRules.Mix(sig, math.hash(c.Turn.value));
                     }
             sig = SkiRunRatingRules.Mix(sig, (uint)found.Count);
             if (sig == m_Sig)

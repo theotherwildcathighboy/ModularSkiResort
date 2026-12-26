@@ -187,6 +187,7 @@ namespace SkiResortMod.Systems
             foreach (SkiAvalancheCannonSystem.Cannon c in m_Cannons.Cannons)
             {
                 string raw = m_NameSystem.TryGetCustomName(c.Building, out string custom) ? custom : null;
+                bool known = SkiHazardSystem.CannonUse(c.Building, c.At, c.Turn, out CannonWork work);
                 rows.Add(new BuildingRowRules.Row
                 {
                     Sign = LiftCensusSystem.Ref(c.Gate),
@@ -200,7 +201,8 @@ namespace SkiResortMod.Systems
                     Merge = -1,
                     Jobs = -1,
                     Staff = -1,
-                    Units = SkiHazardSystem.CannonUse(c.At, out int trails, out _) ? trails : -1,
+                    Units = known ? work.Own : -1,
+                    Idle = known ? work.Idle : CannonIdle.None,
                     Rank = RankOf(c.Gate),
                 });
             }

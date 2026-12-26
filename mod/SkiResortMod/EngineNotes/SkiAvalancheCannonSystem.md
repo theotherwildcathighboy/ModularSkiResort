@@ -1,7 +1,8 @@
 # SkiAvalancheCannonSystem: the cannons that stand, and their gas
 
 - **How it finds them.** By prefab (`SkiPrefabCatalogSystem.CannonPrefabSet`) among the buildings with `CityServiceUpkeep`. So the cannon's prefab needs
-  the `CityServiceBuilding` component. Without it the building stands and does nothing.
+  the `CityServiceBuilding` component. Without it the building stands and does nothing. The prefab catalog
+  writes one warning about that.
 - **Its ski area.** The nearest Welcome Sign gives the hub's row and the season of the count. It has no owner link to the sign. The trail decides
   whose upkeep pays the gas.
 - **Its place.** The pose of a building is written by no job of the move systems. So the lookup needs no wait.
