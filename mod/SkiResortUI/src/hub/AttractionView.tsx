@@ -16,7 +16,7 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  bonusCapped, bonusMax, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
 } from "./hubRules";
@@ -508,12 +508,15 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
       <Divider />
       <Fold view="attraction" id="tourism" header label={t(HUB_LOC.bonusRow)}
         value={off ? t(HUB_LOC.bonusOff)
-          : <LocText entry={HUB_FMT.bonusValue} args={{ PCT: pct(city.tourismBonusPct), CAP: numArg(city.tourismBonusCapPct, Unit.Percentage) }} />}
+          : <LocText entry={HUB_FMT.bonusValue} args={{ PCT: pct(city.tourismBonusPct), CAP: numArg(bonusMax(city), Unit.Percentage) }} />}
         tip={<TipLines lines={[
           t(HUB_LOC.bonusTip),
           off && t(HUB_LOC.bonusTipOff),
           !off && parts && <LocText key="a" entry={HUB_FMT.bonusTipArea} args={{ PCT: pct(l ? l.bonusPct : 0) }} />,
-          !off && parts && { label: <LocText entry={HUB_FMT.bonusTipStars} args={{ N: numArg(parts.stars, Unit.Integer) }} />, value: pct(parts.size) },
+          !off && parts && { label: t(HUB_LOC.bonusTipBase), value: pct(parts.base) },
+          !off && parts && { label: <LocText entry={HUB_FMT.bonusTipLifts} args={{ N: numArg(l ? l.bonusLiftLines : 0, Unit.Integer) }} />, value: <>+{pct(parts.lifts)}</> },
+          !off && parts && { label: <LocText entry={HUB_FMT.bonusTipLodges} args={{ N: numArg(l ? l.bonusTierPoints : 0, Unit.Integer) }} />, value: <>+{pct(parts.lodges)}</> },
+          !off && parts && { label: <LocText entry={HUB_FMT.bonusTipStars} args={{ N: numArg(l ? Math.max(0, l.bonusStars) : 0, Unit.Integer) }} />, value: <>+{pct(parts.stars)}</> },
           !off && parts && { label: t(HUB_LOC.bonusTipOpen), value: <>× {numArg(parts.openPct, Unit.Percentage)}</> },
           !off && bonusCapped(city) && <LocText key="c" entry={HUB_FMT.bonusTipCapped} args={{ SUM: pct(city.tourismBonusSumPct), CAP: numArg(city.tourismBonusCapPct, Unit.Percentage) }} />,
           !off && t(HUB_LOC.bonusTipSeason),

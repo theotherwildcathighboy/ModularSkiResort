@@ -73,10 +73,10 @@ Notes...
 - Every ski area now has one to five stars, on the first page of the hub. Under them you see what the next star still needs, each with a bar.
 - One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50 and 100 guests in one month.
 - Three stars: 100 and 250 guests, with green, blue and black trails. Four stars: 150 and 500 guests, with a profit over twelve months.
-- Five stars: 240 and 1,000 guests, with lifts open in 80 % of their hours.
-- A ski area never loses a star. A bad day, a storm or a closed season changes nothing.
+- Five stars: 200 and 1,000 guests, with lifts open in 80 % of their hours.
+- A ski area never loses a star. A bad day, a storm or a closed season changes nothing. A new Welcome Sign on the same lifts gets the stars of the old one.
 - An existing city gets the stars that its records show when you load it.
-- The resort tourism bonus now counts the stars: 2 % for each. The limit in the options stays.
+- Each star adds 1 % to the resort tourism bonus, up to 5 %, on top of the limit in the options. It counts while the ski area still has the attraction for that star.
 - After each ski season, the hub has a season card with guests, net, lift rides and the best month beside the season before. A new record gets a stamp. The row "The ski season is over" on the first page opens it.
 
 **Trail map:**
@@ -141,6 +141,7 @@ Notes...
 - The lift ticket is now automatic: 1 per point of attraction with everything open, at least 100. So a small ski area keeps its 100, and a large one no longer sells its days too cheaply. The season pass and the lesson follow.
 - You can still set the ticket of each ski area in its Finances view. The round arrow there goes back to the automatic price.
 - Ticket prices you set stay. Only a default price of 100 that you never changed becomes automatic. To keep 100 everywhere, turn off "Automatic lift ticket price" in the options.
+- In an existing city that already sells this season's passes, the automatic ticket starts with the next season.
 - The default season pass price is now automatic: 6 day tickets of the ski area, 1,200 at most. Until now it was 400 everywhere, so a large ski area sold its passes far too cheaply. You can still set your own price in Options or in the Finances view.
 - A default price you never changed becomes automatic with the next season's sale. Your own prices stay.
 - A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 380. So a ski area with a ticket above that sells somewhat fewer passes than before.

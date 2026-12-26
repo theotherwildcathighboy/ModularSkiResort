@@ -63,14 +63,15 @@ function NeedRow({ n, t }: { n: StarNeed; t: Translate }): JSX.Element {
 export function ResortStars({ sign, t }: { sign: Entity; t: Translate }): JSX.Element {
   const area = starsOf(useValue(resortStars$), sign);
   if (!area) return <></>;
+  const missing = missingNeeds(area);
   return (
     <>
       <PagePart name={t(HUB_LOC.starTitle)} />
       <InfoLine header label={t(HUB_LOC.starTitle)} value={<StarMarks stars={area.stars} />}
         tip={<TipLines lines={[
           <LocText key="n" entry={HUB_FMT.starCount} args={{ N: numArg(area.stars, Unit.Integer), MAX: numArg(MAX_STARS, Unit.Integer) }} />,
-          t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
-      {missingNeeds(area).map((n) => <NeedRow key={n.kind} n={n} t={t} />)}
+          missing.length > 0 && t(HUB_LOC.starTipNext), t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
+      {missing.map((n) => <NeedRow key={n.kind} n={n} t={t} />)}
     </>
   );
 }

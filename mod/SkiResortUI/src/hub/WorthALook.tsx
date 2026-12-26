@@ -112,7 +112,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
     case "card":
       return {
         icon: <Glyph src={STAR_GLYPH} className={cx(styles.lookIcon, styles.starMarkOn)} />,
-        title: t(HUB_LOC.cardOver), detail: <LocText entry={HUB_FMT.cardHint} args={{ N: numArg(r.guests, Unit.Integer) }} />, tip: null,
+        title: t(r.running ? HUB_LOC.cardLast : HUB_LOC.cardOver), detail: <LocText entry={HUB_FMT.cardHint} args={{ N: numArg(r.guests, Unit.Integer) }} />, tip: null,
         open: () => { seasonPick$.update(r.season); seasonCard$.update(r.season); view$.update("season"); },
       };
     case "grooming":

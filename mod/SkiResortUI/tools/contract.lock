@@ -623,10 +623,12 @@ shape ResortLive.attraction : number
 shape ResortLive.attractionFull : number
 shape ResortLive.attractionHeld : boolean
 shape ResortLive.bandsWhenOpen : number
+shape ResortLive.bonusLiftLines : number
 shape ResortLive.bonusOpenSharePct : number
 shape ResortLive.bonusPct : number
 shape ResortLive.bonusSizePct : number
 shape ResortLive.bonusStars : number
+shape ResortLive.bonusTierPoints : number
 shape ResortLive.budgets : number[]
 shape ResortLive.buildingsMonth : number
 shape ResortLive.buildingsSoFar : number
@@ -781,6 +783,7 @@ shape ResortLive.ticketIncomeEstimated : boolean
 shape ResortLive.ticketIncomeMonth : number
 shape ResortLive.ticketOwn : boolean
 shape ResortLive.ticketPaidMonth : number
+shape ResortLive.ticketWaits : boolean
 shape ResortLive.ticketsLastMonth : number
 shape ResortLive.ticketsThisMonth : number
 shape ResortLive.topTempC : number
@@ -900,6 +903,7 @@ shape SeasonFinding.lift : Entity
 shape SeasonFinding.month : number
 shape SeasonFinding.monthMask : number
 shape SeasonFinding.worth : number
+shape SeasonReportArea.card : number
 shape SeasonReportArea.findings : SeasonFinding[]
 shape SeasonReportArea.months : number
 shape SeasonReportArea.net : number

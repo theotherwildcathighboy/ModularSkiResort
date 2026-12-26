@@ -42,22 +42,31 @@ export interface SeasonCard {
   season: number;
   guests: number;
   net: number;
-  /** Riders of the area's lifts. -1 = no month watched. */
+  /** Riders of the area's lifts. -1 = not known: the season began before its lifts were watched. */
   rides: number;
   best: HistoryBucket | null;
-  /** The season before over the same months. null = not known. */
+  /** The season before over the same months, its rides too. null = not known. */
   before: { guests: number; net: number; rides: number } | null;
   /** Guests above the best season so far. 0 = no record, or no season to beat. */
   record: number;
-  /** Every month with guests, three or more, ended without a loss. */
+  /** Every month of the net, three or more of them with guests, ended without a loss, and all their costs are on record. */
   noLoss: boolean;
   /** The months from the first to the last one with guests. */
   months: HistoryBucket[];
 }
 
-function ridesOf(watch: readonly SeasonWatchMonth[], season: number): number {
-  const first = seasonFirstKey(season), rows = watch.filter((m) => m.key >= first && m.key < first + 12);
-  return rows.length > 0 ? rows.reduce((sum, m) => sum + Math.max(0, m.rides), 0) : -1;
+/** The riders of the months of `span`. The watch has no hole: it holds them all when it began by the first month with guests. */
+function ridesOf(area: HistoryArea, watch: readonly SeasonWatchMonth[], span: HistoryBucket): number {
+  const guests = monthBuckets(area, span.firstKey, span.lastKey).find((m) => !m.none && m.guests > 0);
+  if (!guests || !watch.some((m) => m.key <= guests.key)) return -1;
+  return watch.reduce((sum, m) => (m.key >= span.firstKey && m.key <= span.lastKey ? sum + Math.max(0, m.rides) : sum), 0);
+}
+
+/** Every month of `span` that the area has is on record with all its costs, and none made a loss. */
+function lossless(area: HistoryArea, span: HistoryBucket): boolean {
+  const cost = (row: readonly number[], key: number): number => row[key - area.firstMonthKey];
+  return monthBuckets(area, Math.max(span.firstKey, area.firstMonthKey), span.lastKey).every((m) =>
+    !m.none && m.net >= 0 && cost(area.buildingsCost, m.key) >= 0 && cost(area.wagesCost, m.key) >= 0);
 }
 
 /** The card of one season, null without a guest in it. */
@@ -66,17 +75,17 @@ export function seasonCardOf(area: HistoryArea | null, season: number, watch: re
   if (!area || !totals || !range || !(totals.now.guests > 0)) return null;
   const first = seasonFirstKey(season);
   const year = monthBuckets(area, first, first + 11), withGuests = year.map((m) => !m.none && m.guests > 0);
-  const months = year.slice(withGuests.indexOf(true), withGuests.lastIndexOf(true) + 1), known = months.filter((m) => !m.none);
+  const months = year.slice(withGuests.indexOf(true), withGuests.lastIndexOf(true) + 1);
   let most = 0;
   for (let s = range.first; s < season; s++) {
     const old = sumRange(area, "season", s, seasonFirstKey(s), seasonFirstKey(s) + 11);
     if (!old.none) most = Math.max(most, old.guests);
   }
   return {
-    season, guests: totals.now.guests, net: totals.now.net, rides: ridesOf(watch, season), best: totals.best,
-    before: totals.before ? { guests: totals.before.guests, net: totals.before.net, rides: ridesOf(watch, season - 1) } : null,
+    season, guests: totals.now.guests, net: totals.now.net, rides: ridesOf(area, watch, totals.now), best: totals.best,
+    before: totals.before ? { guests: totals.before.guests, net: totals.before.net, rides: ridesOf(area, watch, totals.before) } : null,
     record: most > 0 ? Math.max(0, totals.now.guests - most) : 0,
-    noLoss: known.length >= 3 && known.every((m) => m.net >= 0), months,
+    noLoss: withGuests.filter(Boolean).length >= 3 && lossless(area, totals.now), months,
   };
 }
 
@@ -85,9 +94,9 @@ const guestsOf = (area: HistoryArea | null, season: number): number => {
   return x ? Math.round(x.now.guests) : 0;
 };
 
-/** The season whose card waits on the Overview, and its guests: the last one that is over, until a guest of the next one comes. null = none. */
-export function cardSeason(area: HistoryArea | null, report: SeasonReportArea | null): { season: number; guests: number } | null {
-  if (!report || report.over < 0) return null;
-  const guests = guestsOf(area, report.over);
-  return guests > 0 && !(report.season > report.over && guestsOf(area, report.season) > 0) ? { season: report.over, guests } : null;
+/** The season whose card waits on the Overview (C# SeasonReportRules.CardSeason) and its guests. `running` = the next one runs already. null = none. */
+export function cardSeason(area: HistoryArea | null, report: SeasonReportArea | null): { season: number; guests: number; running: boolean } | null {
+  if (!report || report.card < 0) return null;
+  const guests = guestsOf(area, report.card);
+  return guests > 0 ? { season: report.card, guests, running: report.season > report.card } : null;
 }

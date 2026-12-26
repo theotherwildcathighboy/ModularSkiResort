@@ -663,10 +663,23 @@ function run(srcDir) {
     [true, true, false, false, false]);
   eq("T16.6 bonusCapped", [R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 12.5 }), R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 10 }),
     R.bonusCapped({ tourismBonusCapPct: 0, tourismBonusSumPct: 7 }), R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 2.9 })], [true, false, false, false]);
-  eq("T16.7 bonusParts: the stars, what they give, the open share",
-    [R.bonusParts({ bonusPct: 5.4, bonusSizePct: 6, bonusStars: 3, bonusOpenSharePct: 90 }), R.bonusParts({ bonusPct: 0, bonusSizePct: 0, bonusStars: 2, bonusOpenSharePct: 100 }),
-      R.bonusParts({ bonusPct: -1, bonusSizePct: -1, bonusStars: -1, bonusOpenSharePct: -1 }), R.bonusParts(null)],
-    [{ stars: 3, size: 6, openPct: 90 }, { stars: 2, size: 0, openPct: 100 }, null, null]);
+  eq("T16.7 bonusParts: 2 % base, 0.25 % per lift line and lodge point, 1 % a star, only for a qualifying area",
+    [R.bonusParts({ bonusPct: 5.63, bonusSizePct: 3.25, bonusLiftLines: 2, bonusTierPoints: 3, bonusStars: 3, bonusOpenSharePct: 90 }),
+      R.bonusParts({ bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 2, bonusStars: 0, bonusOpenSharePct: 100 }),
+      R.bonusParts({ bonusPct: -1, bonusSizePct: -1, bonusLiftLines: -1, bonusTierPoints: -1, bonusStars: -1, bonusOpenSharePct: -1 }), R.bonusParts(null)],
+    [{ base: 2, lifts: 0.5, lodges: 0.75, stars: 3, openPct: 90 }, { base: 0, lifts: 0, lodges: 0, stars: 0, openPct: 100 }, null, null]);
+  {
+    const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/TourismBonusRules.cs"), "utf8"), stars = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/ResortStarRules.cs"), "utf8");
+    eq("T16.8 the stars' part and the score bar's ticks are the C# numbers; 0 in the Options turns all of it off",
+      [[R.BONUS_PER_STAR, R.BONUS_STARS_MAX], R.bonusMax({ tourismBonusCapPct: 10 }), R.bonusMax({ tourismBonusCapPct: 0 }), [0, 0, ...R.SCORE_TICKS]],
+      [cs.match(/PerStarPct = ([\d.]+), StarsMaxPct = ([\d.]+);/).slice(1).map(Number), 15, 0, stars.match(/AttractionGoal = \{ ([\d, ]+) \}/)[1].split(",").map(Number)]);
+    const area = (i, o) => Object.assign({ sign: { index: i, version: 1 }, planOnDefault: true, areaTicket: 100, passEarly: 600 }, o), here = area(1);
+    const at = (...all) => R.passNotGoodAt(here, 600, [here, ...all]).map((l) => l.sign.index);
+    eq("T16.9 passNotGoodAt: another area on the default plan whose pass costs over a quarter more; not one with a plan of its own, without tickets, or Not linked",
+      [at(area(2, { passEarly: 750 }), area(3, { passEarly: 760 })), at(area(4, { passEarly: 1200, planOnDefault: false }), area(5, { passEarly: 1200, areaTicket: 0 }), area(0, { passEarly: 1200, sign: { index: 0, version: 0 } })),
+        R.passNotGoodAt(area(1, { planOnDefault: false }), 600, [area(2, { passEarly: 1200 })]), R.passNotGoodAt(null, 600, []), R.PASS_MARGIN_PCT],
+      [[3], [], [], [], Number(fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiPassPlanRules.cs"), "utf8").match(/PoolPriceMarginPct = (\d+);/)[1])]);
+  }
 
   // r25 hubbuild: the build half's eight families over the real BUILD_ITEMS table (the three tabs retired).
   const kindFams = {};
@@ -4464,11 +4477,11 @@ function run(srcDir) {
     const sh = (xs) => xs.map((x) => x.kind === "space" ? "_" + x.grow : x.kind === "gap" ? "_" + x.grow : x.kind === "label" ? `L${x.index}:${x.grow}` : `${x.kind[0]}${x.at}`).join(" ");
     eq("T126.6 scoreTickRow: spaces in points, the ticks, the value marker (rounded, clamped, on a tick it replaces it); unknown: ticks only",
       [157, 50, 0, 350, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
-      ["_50 t50 _50 t100 _50 t150 _7 v157 _83 t240 _60", "_50 v50 _50 t100 _50 t150 _90 t240 _60", "v0 _50 t50 _50 t100 _50 t150 _90 t240 _60", "_50 t50 _50 t100 _50 t150 _90 t240 _60 v300",
-        "_10 v10 _40 t50 _50 t100 _50 t150 _90 t240 _60", "_50 t50 _50 t100 _50 t150 _90 t240 _60", "_50 t50 _50 t100 _50 t150 _90 t240 _60", "_50 t50 _50 t100 _50 t150 _90 t240 _60"]);
-    eq("T126.7 scoreLabelCells: 50 [25, 75], 100 [75, 125], 150 [125, 175], 240 [195, 285] of 300 (each centered on its tick)",
+      ["_50 t50 _50 t100 _50 t150 _7 v157 _43 t200 _100", "_50 v50 _50 t100 _50 t150 _50 t200 _100", "v0 _50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100 v300",
+        "_10 v10 _40 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100"]);
+    eq("T126.7 scoreLabelCells: 50 [25, 75], 100 [75, 125], 150 [125, 175], 200 [175, 225] of 300 (each centered on its tick)",
       [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
-      ["_25 L0:50 L1:50 L2:50 _20 L3:90 _15", "L0:200", "L0:0 _200 L1:0", [50, 100, 150, 240], 300]);
+      ["_25 L0:50 L1:50 L2:50 L3:50 _75", "L0:200", "L0:0 _200 L1:0", [50, 100, 150, 200], 300]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "AttractionView.tsx"));
     eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",
@@ -4919,21 +4932,26 @@ function run(srcDir) {
     const area = { sign: A, firstMonthKey: first, seasonFirstMonth0: 6, flags: zero, tourists: put({ 5: 100, 6: 200, 7: 150, 8: 50, 17: 120, 18: 260, 19: 160, 20: 60 }), residents: zero, skiDays: zero, ticketsPaid: zero,
       ticketIncome: put({ 5: 10000, 6: 20000, 7: 15000, 8: 5000, 17: 12000, 18: 26000, 19: 16000, 20: 6000 }), lodgeIncome: zero, passIncome: zero, lessonIncome: zero, liftCost: put({ 5: 6000, 6: 6000, 7: 6000, 8: 6000, 17: 5000, 18: 5000, 19: 5000, 20: 5000 }),
       runCost: zero, buildingsCost: zero, wagesCost: zero, attraction: zero, snowPct: zero, snowDepthCm: zero };
-    const w = (key, rides) => ({ key, dayMin: 1, snowMin: 0, stormMin: 0, offMin: 0, rides }), watch = [w(first + 6, 900), w(first + 17, 500), w(first + 18, 700)];
+    const w = (key, rides) => ({ key, dayMin: 1, snowMin: 0, stormMin: 0, offMin: 0, rides }), watch = [w(first + 5, 900), w(first + 11, 50), w(first + 12, 40), w(first + 17, 460), w(first + 18, 700)];
     const card = ST.seasonCardOf(area, 2027, watch), old = ST.seasonCardOf(area, 2026, []);
     eq("T-star.3 the card: the season's guests, net, rides and best month, the season before, the record, the months with guests",
-      [card.guests, card.net, card.rides, card.best.key, card.before, card.record, card.noLoss, card.months.map((m) => m.guests)], [600, 40000, 1200, first + 18, { guests: 500, net: 26000, rides: 900 }, 100, true, [120, 260, 160, 60]]);
+      [card.guests, card.net, card.rides, card.best.key, card.before, card.record, card.noLoss, card.months.map((m) => m.guests)], [600, 40000, 1200, first + 18, { guests: 500, net: 26000, rides: 950 }, 100, true, [120, 260, 160, 60]]);
     eq("T-star.4 the first season has nothing to beat: no record; no month watched: no rides; a loss month: no note; a season without guests has no card",
       [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, []), ST.seasonCardOf(null, 2027, [])], [0, null, -1, false, null, null]);
-    const rep = (season, over) => ({ sign: A, season, over, months: 5, net: 0, findings: [], noPower: [], watch: [] });
+    // the season before is watched from its second month on: no rides for it. A month without its wages, a gap or a summer month with a loss: no such note
+    const over = (key, i, v) => Object.assign({}, area, { [key]: area[key].map((x, j) => (j === i ? v : x)) }), late = ST.seasonCardOf(area, 2027, watch.slice(1));
+    eq("T-star.4b the rides count only over months watched from the first guest on; the note needs every month of the net, with all its costs",
+      [late.rides, late.before.rides, ST.seasonCardOf(area, 2027, watch.slice(4)).rides, [over("wagesCost", 14, -1), over("buildingsCost", 18, -1), over("flags", 15, BIND.HISTORY_FLAG.Gap), over("liftCost", 13, 900)].map((a) => ST.seasonCardOf(a, 2027, watch).noLoss)],
+      [1200, -1, -1, [false, false, false, false]]);
+    const rep = (season, card) => ({ sign: A, season, over: card, card, months: 5, net: 0, findings: [], noPower: [], watch: [] });
     const next = Object.assign({}, area, { tourists: area.tourists.slice(0, 15).map((v, i) => (i === 14 ? 30 : v)), firstMonthKey: first });
     const moneyRules = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiMoneyRules.cs"), "utf8"), moneyView = fs.readFileSync(path.join(__dirname, "..", "src/hub/MoneyView.tsx"), "utf8");
     eq("T-ticket.1 the lowest automatic ticket is the C# default; the line names it only while the area follows its attraction and the slider rests",
-      [R.TICKET_AUTO_MIN, moneyView.includes("t(auto && !own && now === price ? HUB_LOC.moneyTicketNameAuto : HUB_LOC.moneyTicketName)"), moneyView.includes("own={!!l && l.ticketOwn} auto={city.ticketAuto}")],
+      [R.TICKET_AUTO_MIN, moneyView.includes("t(auto && !waits && !own && now === price ? HUB_LOC.moneyTicketNameAuto : HUB_LOC.moneyTicketName)"), moneyView.includes("own={!!l && l.ticketOwn} auto={city.ticketAuto}")],
       [Number(moneyRules.match(/TicketPriceDefault = (\d+);/)[1]), true, true]);
-    eq("T-star.5 the card waits from the end of the season to the first guest of the next one, also after the season year turned",
-      [ST.cardSeason(area, rep(2027, 2027)), ST.cardSeason(area, rep(2027, 2026)), ST.cardSeason(Object.assign({}, area, { tourists: area.tourists.map((v, i) => (i < 12 ? v : 0)) }), rep(2027, 2026)), ST.cardSeason(next, rep(2027, 2026)), ST.cardSeason(area, null), ST.cardSeason(null, rep(2027, 2027))],
-      [{ season: 2027, guests: 600 }, null, { season: 2026, guests: 500 }, null, null, null]);
+    eq("T-star.5 the card of the season that C# names waits, if it had guests; it says when the next season runs already",
+      [ST.cardSeason(area, rep(2027, 2027)), ST.cardSeason(area, rep(2027, -1)), ST.cardSeason(next, rep(2027, 2026)), ST.cardSeason(area, rep(2025, 2025)), ST.cardSeason(area, null), ST.cardSeason(null, rep(2027, 2027))],
+      [{ season: 2027, guests: 600, running: false }, null, { season: 2026, guests: 500, running: true }, null, null, null]);
   }
 
   // T-side: the side view of the trail being drawn

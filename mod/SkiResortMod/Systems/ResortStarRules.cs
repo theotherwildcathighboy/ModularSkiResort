@@ -3,8 +3,8 @@
 //   2  attraction 50 with everything open,  100 guests in one month
 //   3  attraction 100,                      250 guests, green, blue and black trails
 //   4  attraction 150,                      500 guests, a profit over twelve months in a row
-//   5  attraction 240,                    1,000 guests, lifts open in 80 % of their hours over twelve months
-// The attraction is the one with everything open, the rest comes from the best months on record: a closed season counts against no area. Tests: ResortBatch RS-*.
+//   5  attraction 200,                    1,000 guests, lifts open in 80 % of their hours over twelve months
+// The attraction is the one with everything open, the rest the best months on record: a closed season counts against no area. Tests: RS-*.
 
 using System;
 using System.Collections.Generic;
@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
         public int Key;
         public int Guests;
         public int Net;
+        public bool Known;           // every cost of it is on record
     }
 
     internal static class ResortStarRules
@@ -67,10 +68,31 @@ namespace SkiResortMod.Systems
         public const int WatchMonthsNeeded = 3;
 
         /// <summary>Per star (1..5): the attraction with everything open, and the guests of the best month.</summary>
-        public static readonly int[] AttractionGoal = { 0, 0, 50, 100, 150, 240 };
+        public static readonly int[] AttractionGoal = { 0, 0, 50, 100, 150, 200 };
         public static readonly int[] GuestGoal = { 0, 1, 100, 250, 500, 1000 };
 
         public static int Clamp(int stars) => stars < 0 ? 0 : stars > MaxStars ? MaxStars : stars;
+
+        /// <summary>Of <paramref name="saved"/> stars those that <paramref name="attraction"/> (with everything open) reaches today: a resort torn down
+        /// keeps its stars as a record and gets nothing for them.</summary>
+        public static int Holding(int saved, int attraction)
+        {
+            int stars = Clamp(saved);
+            while (stars > 0 && attraction < AttractionGoal[stars])
+                stars--;
+            return stars;
+        }
+
+        // Stars without a Welcome Sign: when a sign is bulldozed its lifts keep its stars (SkiSetting.StarsKept) under one mark. The first sign without
+        // stars of its own that gets one of these lifts takes them, and every row with the mark goes: two new signs never both get them.
+
+        /// <summary>The row a lift keeps: the stars in the lowest three bits, above them the mark of the sign that is gone.</summary>
+        public static int KeptRow(int stars, uint frame, int sign) => (int)((frame * 31u + (uint)sign) & 0x0FFFFFFFu) << 3 | Clamp(stars);
+
+        public static int KeptStars(int row) => Clamp(row & 7);
+
+        /// <summary>Two rows of one sign that is gone.</summary>
+        public static bool SameKept(int a, int b) => a >> 3 == b >> 3;
 
         /// <summary>What star <paramref name="star"/> (1..5) needs, in the order the hub shows it.</summary>
         public static void Needs(int star, in StarFacts f, List<StarNeed> into)
@@ -120,6 +142,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The records of an area. <paramref name="months"/> = its closed months without gaps in the list (a missing key is a gap),
         /// <paramref name="watched"/> = its watched months in service (SeasonReportRules.InService), both oldest first.</summary>
+        // A month without all its costs is no part of a year with a profit: the count starts again after it.
         public static StarRecord Record(List<StarMonth> months, List<SkiSeasonMonthRow> watched)
         {
             var r = new StarRecord { LiftPct = -1 };
@@ -128,7 +151,7 @@ namespace SkiResortMod.Systems
                 r.BestMonth = Math.Max(r.BestMonth, months[end].Guests);
                 int n = 0;
                 long net = 0;
-                while (n < YearMonths && n <= end && months[end - n].Key == months[end].Key - n)
+                while (n < YearMonths && n <= end && months[end - n].Known && months[end - n].Key == months[end].Key - n)
                     net += months[end - n++].Net;
                 r.YearProfit |= n == YearMonths && net > 0;
                 r.YearMonths = n;    // the last pass leaves the newest months

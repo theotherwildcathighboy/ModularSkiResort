@@ -534,12 +534,18 @@ namespace SkiResortMod.Systems
 
         private static bool ReadAutomatic() => Mod.Settings?.LiftTicketAutomatic ?? true;
 
-        /// <summary>The ticket of an area without its own: the Options price, or the automatic one. While the area has no score yet (the first
-        /// moments after a load) that is the lowest one. Nobody pays then (SkiMoneyRules.TicketGateOf).</summary>
-        private int DefaultTicketOf(Entity sign)
+        /// <summary>The ticket of an area without its own: the Options price, or the automatic one. It waits (<paramref name="waits"/>) for the next
+        /// season while SkiPassPlanRules.TicketWaits. While the area has no score yet (the first moments after a load) it is the lowest one. Nobody
+        /// pays then (SkiMoneyRules.TicketGateOf).</summary>
+        private int DefaultTicketOf(Entity sign, bool has, in SkiPassPlan c, int season, out bool waits)
         {
+            waits = false;
+            int price = ReadPrice();
             if (!ReadAutomatic())
-                return ReadPrice();
+                return price;
+            waits = SkiPassPlanRules.TicketWaits(has, c.m_Flags, c.m_LockSeason, season);
+            if (waits)
+                return price > 0 ? price : SkiMoneyRules.TicketPriceDefault;
             SkiResortAttractivenessSystem.AreaScoreView view = default;
             bool known = sign != Entity.Null && m_Attractiveness.TryGetAreaScore(sign, out view) && !view.WriteHeld;
             return SkiMoneyRules.AutoTicket(known ? view.PresaleResult.Attraction : 0);

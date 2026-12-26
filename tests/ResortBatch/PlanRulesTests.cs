@@ -326,6 +326,12 @@ namespace ResortBatch
         /// <summary>An area with a rise or months of its own keeps the default early price until the player sets the price. Another area does not notice.</summary>
         private static void OwnRise(Func<bool, string, string, bool> check)
         {
+            // the automatic ticket beside a plan that was locked before there was one: it waits for the next season
+            const int now = 2027;
+            check(SkiPassPlanRules.TicketWaits(true, SkiPassPlanRules.FlagLockedDefault, now, now) && !SkiPassPlanRules.TicketWaits(true, SkiPassPlanRules.FlagLockedDefault, now, now + 1) &&
+                  !SkiPassPlanRules.TicketWaits(true, SkiPassPlanRules.FlagLockedDefault | SkiPassPlanRules.FlagLockedTicket, now, now) && !SkiPassPlanRules.TicketWaits(false, 0, now, now) &&
+                  !SkiPassPlanRules.TicketWaits(true, 0, SkiPassPlanRules.NoLock, now) && !SkiPassPlanRules.TicketWaits(true, 0, SkiPassPlanRules.NoLock, SkiPassPlanRules.NoLock),
+                  "R381 the automatic ticket waits only while a plan of an older build runs", "");
             const byte Own = SkiPassPlanRules.FlagOwnPlan, Follow = SkiPassPlanRules.FlagDefaultEarly, Ticket = SkiPassPlanRules.FlagOwnTicket, LockedDef = SkiPassPlanRules.FlagLockedDefault;
             check(SkiPassPlanRules.EditFlags(0, false) == (Own | Follow) && SkiPassPlanRules.EditFlags(Own | Follow, false) == (Own | Follow) && SkiPassPlanRules.EditFlags(Own | Follow, true) == Own &&
                   SkiPassPlanRules.EditFlags(0, true) == Own && SkiPassPlanRules.EditFlags(Own, false) == Own && SkiPassPlanRules.EditFlags(Ticket | LockedDef, false) == (Ticket | LockedDef | Own | Follow),

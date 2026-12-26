@@ -94,6 +94,8 @@ namespace SkiResortMod.Systems
             writer.Write(season);
             writer.PropertyName("over");
             writer.Write(over);
+            writer.PropertyName("card");
+            writer.Write(SeasonReportRules.CardSeason(nowKey, firstMonth, open, close));
             writer.PropertyName("months");
             writer.Write(months);
             writer.PropertyName("net");

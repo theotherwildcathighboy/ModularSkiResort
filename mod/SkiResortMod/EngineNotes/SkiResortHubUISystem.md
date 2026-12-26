@@ -590,8 +590,10 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 170 (resort stars): new binding `resortStars`, one row `{ sign, stars, needs }` per ski area with a score. `needs` is what the next star needs, rows of
-  `StarNeed` `{ kind, now, goal, months, monthsNeeded, done }`, none at five stars. `kind` is `StarNeedKind`. `ResortLive` has `bonusStars` in place of
-  `bonusLiftLines` and `bonusTierPoints`. `SeasonWatchMonth` ends with `rides`.
+  `StarNeed` `{ kind, now, goal, months, monthsNeeded, done }`, none at five stars. `kind` is `StarNeedKind`. `ResortLive` has `bonusStars` after
+  `bonusTierPoints`: the stars that count now (`ResortStarRules.Holding`). `bonusPct` includes them, `tourismBonusSumPct` does not.
+  `SeasonWatchMonth` ends with `rides`. `SeasonReportArea.card` = the season whose card waits (`SeasonReportRules.CardSeason`), -1 = none.
+  `ResortLive.ticketWaits` = the automatic ticket starts there with the next season.
   `CityStats.ticketAuto` = the Options `LiftTicketAutomatic`. While it is on, `ticketPrice` is not in use and `areaTicket` has the price.
   `setTicketPrice` turns the switch off, and on with a price below 0.
 - 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.

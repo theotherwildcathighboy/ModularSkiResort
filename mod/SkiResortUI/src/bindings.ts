@@ -1363,11 +1363,13 @@ export interface ResortLive {
   /** VarietyBands' bits plus VARIETY_BAND.CatTrack over the member runs that count while open (open or not; C#
    *  Result.BandsWhenOpen). A bit here that varietyBands lacks = such runs exist and none is open ("open green run"). -1 without a score. */
   bandsWhenOpen: number;
-  /** This area's part of the resort tourism bonus in percent, size x open share, before the
-   *  city-wide cap (C# ResortTourismBonusSystem.AreaView). -1 without a score. bonusSizePct = the size term (2 % a star),
-   *  bonusStars = the stars it counts, bonusOpenSharePct = the open share 0..100. */
+  /** This area's part of the resort tourism bonus in percent, (size + stars) x open share, before the
+   *  city-wide limits (C# ResortTourismBonusSystem.AreaView). -1 without a score. bonusSizePct = the size term (2 % + 0.25 % per lift line
+   *  and lodge point), bonusLiftLines / bonusTierPoints = its inputs, bonusStars = the stars that count now, bonusOpenSharePct = the open share 0..100. */
   bonusPct: number;
   bonusSizePct: number;
+  bonusLiftLines: number;
+  bonusTierPoints: number;
   bonusStars: number;
   bonusOpenSharePct: number;
   /** The merged buildings counted in this area: the people of the tourist households renting their
@@ -1389,6 +1391,8 @@ export interface ResortLive {
   areaTicket: number;
   /** The ticket is the area's own (not the Options default). */
   ticketOwn: boolean;
+  /** The automatic ticket starts here with the next season: this season's passes were sold before there was one. Until then areaTicket is the Options price. */
+  ticketWaits: boolean;
   /** What a lesson costs at the area, in money. 0 = no lessons (tickets off, or the Options share is 0). */
   areaLesson: number;
   /** What a lesson costs there without an own price, in money: demand is judged against it (hubRules.lessonFactor). 0 = no lessons, -1 unknown. */
@@ -2206,7 +2210,7 @@ export interface CityStats {
    *  ledger counts). -1 = not known. The views name it through vanilla Common.MONTH:<n> (hubText.monthEntry). */
   month: number;
   /** The resort tourism bonus in the city's attractiveness modifier now, percent (0 = none), the Options cap
-   *  "Resort tourism bonus" (0 = off) and the areas' sum before the cap. */
+   *  "Resort tourism bonus" (0 = off) and the areas' sum before the cap, without the stars. */
   tourismBonusPct: number;
   tourismBonusSumPct: number;
   tourismBonusCapPct: number;
@@ -2310,6 +2314,8 @@ export interface SeasonReportArea {
   season: number;
   /** The newest season whose dates are over: `findings` are about it. */
   over: number;
+  /** The season whose card waits (C# SeasonReportRules.CardSeason). -1 = none. */
+  card: number;
   /** Months of `season` on record, the one in progress too, and their result. */
   months: number;
   net: number;

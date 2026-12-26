@@ -1,6 +1,6 @@
 // Resort city tourism bonus. The rules are TourismBonusRules (pure, ResortBatch TB-*). This system:
-//   1. reads each ski area's stars (ResortStarSystem) and last score (SkiResortAttractivenessSystem) when an area got a star, that system's
-//      Generation or the "Resort tourism bonus" option changes, and sums the areas into the city bonus (capped by the option, 0 = off);
+//   1. reads each ski area's last score (SkiResortAttractivenessSystem: Result and active lodges) and its stars (ResortStarSystem) when that
+//      system's Generation, a star or the "Resort tourism bonus" option changes, and sums the areas into the city bonus (0 = off);
 //   2. writes it into the city's CityModifier buffer as ONE more Relative Attractiveness modifier (the vanilla airport pattern);
 //   3. samples the city's tourist count for the hub's day mean (TouristDayMean);
 //   4. counts the open areas and lowers vanilla's cold threshold for tourist arrivals while one is open
@@ -46,7 +46,8 @@ namespace SkiResortMod.Systems
         internal struct AreaView
         {
             public Entity Sign;
-            public int Stars;
+            public int LiftLines, TierPoints;
+            public int Stars;   // those that count now
             public float SizePct, BonusPct;
             public int OpenSharePct;
         }
@@ -110,6 +111,7 @@ namespace SkiResortMod.Systems
         private double m_ScheduledPct = double.NaN;
 
         private readonly List<Entity> m_Signs = new List<Entity>(4);
+        private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_Lodges = new List<SkiResortAttractivenessSystem.LodgeInfo>(8);
         private readonly Dictionary<Entity, AreaView> m_Areas = new Dictionary<Entity, AreaView>();
         private readonly TouristDayMean m_DayMean = new TouristDayMean();
 
@@ -247,7 +249,7 @@ namespace SkiResortMod.Systems
             m_LastGeneration = m_Attract.Generation;
             m_StarsSeen = m_Stars.Revision;
             m_Areas.Clear();
-            double sum = 0.0;
+            double sum = 0.0, sumStars = 0.0;
             int open = 0;
             m_Attract.CopySigns(m_Signs);
             for (int s = 0; s < m_Signs.Count; s++)
@@ -258,28 +260,38 @@ namespace SkiResortMod.Systems
                 SkiResortScore.Result r = v.Result;
                 if (ColdTourismRules.IsOpenArea(r.Efficiency, r.SeasonRuns))   // The area-season state
                     open++;
-                // A lift the player keeps closed all day is no lift, and guests need a lodge
-                int stars = r.LiftsCounted > r.LiftsClosedForDay && r.ActiveLodges > 0 ? m_Stars.StarsOf(sign) : 0;
-                double size = TourismBonusRules.AreaSizePct(stars);
+                int points = 0;
+                m_Attract.CopyActiveLodgeInfo(sign, m_Lodges);
+                for (int i = 0; i < m_Lodges.Count; i++)
+                {
+                    int at = m_Lodges[i].LodgeIndex;
+                    string id = at >= 0 && at < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[at].Id : null;
+                    points += TourismBonusRules.TierPointsOf(id, m_Lodges[i].Merged);
+                }
+                int liftLines = r.LiftsCounted - r.LiftsClosedForDay;   // a lift the player keeps closed is no lift line
+                double size = TourismBonusRules.AreaSizePct(liftLines, points);
                 double share = TourismBonusRules.OpenShare(r.RunsValue, r.LiftsApplied, r.RunsValueFull, r.LiftsValue);
                 // A sign with no efficiency (destroyed, disabled) scores 0, and so gives no bonus.
                 double bonus = r.Efficiency > 0.0 ? TourismBonusRules.AreaBonusPct(size, share) : 0.0;
+                int stars = size > 0.0 ? ResortStarRules.Holding(m_Stars.StarsOf(sign), v.PresaleResult.Attraction) : 0;
+                double starBonus = r.Efficiency > 0.0 ? TourismBonusRules.AreaStarsPct(stars, share) : 0.0;
                 sum += bonus;
+                sumStars += starBonus;
                 m_Areas[sign] = new AreaView
                 {
-                    Sign = sign, Stars = stars, SizePct = (float)size, BonusPct = (float)bonus,
+                    Sign = sign, LiftLines = liftLines, TierPoints = points, Stars = stars, SizePct = (float)size, BonusPct = (float)(bonus + starBonus),
                     OpenSharePct = (int)Math.Round(100.0 * share, MidpointRounding.AwayFromZero),
                 };
             }
             m_SumPct = sum;
             m_OpenAreas = open;
-            m_TargetPct = TourismBonusRules.CityBonusPct(sum, cap);
+            m_TargetPct = TourismBonusRules.CityBonusPct(sum, sumStars, cap);
 
             if (!m_LoggedOnce || capChanged || TourismBonusRules.LogWorthy(m_LoggedPct, m_TargetPct))
             {
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
-                    "Resort tourism bonus: {0:0.##} % city-wide (areas {1}, sum {2:0.##} %, option cap {3} %{4})",
-                    m_TargetPct, m_Areas.Count, sum, cap, cap == 0 ? ", off" : ""));
+                    "Resort tourism bonus: {0:0.##} % city-wide (areas {1}, sum {2:0.##} %, option cap {3} %{4}, stars {5:0.##} %)",
+                    m_TargetPct, m_Areas.Count, sum, cap, cap == 0 ? ", off" : "", sumStars));
                 m_LoggedPct = m_TargetPct;
                 m_LoggedOnce = true;
             }

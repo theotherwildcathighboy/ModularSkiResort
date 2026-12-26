@@ -36,6 +36,7 @@ namespace SkiResortMod.Systems
             public int LessonPrice;       // SkiMoneyRules.AreaLessonPrice, 0 = no lessons (tickets off, or the Options share is 0)
             public int LessonDefault;     // SkiMoneyRules.LessonPrice(multiplier, ticket): the price without an own one, 0 = no lessons
             public double LessonDemand;   // SkiMoneyRules.LessonFactor(LessonPrice, the default price at the Judged ticket): 1 at the default price
+            public bool TicketWaits;      // the automatic ticket starts here with the next season (SkiPassPlanRules.TicketWaits). False with an own ticket
             public bool LessonOwn;        // the area's own lesson price (SkiSetting.LessonPrice), else the Options default
             public double Worth;          // SkiWorthRules.DayWorth of the area when fully open: every price curve reads it. SkiWorthRules.UnknownWorth while not known
             public bool WorthKnown;       // the area has a score past the first-write hold
@@ -104,7 +105,7 @@ namespace SkiResortMod.Systems
                 h = HashMix(h, (ulong)(uint)ap.DestFee);
                 h = HashMix(h, (ulong)(uint)ap.LessonPrice);
                 h = HashMix(h, (ulong)(uint)ap.LessonDefault);
-                h = HashMix(h, ap.LessonOwn ? 1UL : 0UL);
+                h = HashMix(h, (ap.LessonOwn ? 1UL : 0UL) | (ap.TicketWaits ? 2UL : 0UL));
                 h = HashMix(h, (ulong)(uint)ap.Season);
                 h = HashMix(h, (ulong)System.BitConverter.DoubleToInt64Bits(ap.Worth));
                 h = HashMix(h, (ulong)(uint)ap.PassTicket);
@@ -177,7 +178,7 @@ namespace SkiResortMod.Systems
         {
             bool has = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
-            int optTicket = DefaultTicketOf(sign), optPass = ReadPassPrice();
+            int optTicket = DefaultTicketOf(sign, has, c, season, out bool waits), optPass = ReadPassPrice();
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
             AreaWorth worth = WorthOf(sign, SkiPassPlanRules.TicketOf(has, c.m_Flags, c.m_TicketPrice, optTicket), ps);
             int early = SkiPassPlanRules.DefaultEarly(optPass, worth.SeasonTicket);
@@ -193,14 +194,14 @@ namespace SkiResortMod.Systems
                              (r.OnDefault != 0 ? $" (the Options default, {PassSettingText(optPass)}: pool passes, good at every area on the default plan with an early price up to 25 % above theirs)" : " (the area's own plan: its passes are good here only)") +
                              "; a later edit applies from the next season");
             }
-            return Compose(sign, r, season, pos, firstMonth, ws, we);
+            return Compose(sign, r, waits, season, pos, firstMonth, ws, we);
         }
 
         private static void LockPlan(ref SkiPassPlan c, int season, in SkiPassPlanRules.Resolved r)
         {
             c.SetLocked(season, r.Plan);
-            c.m_Flags = (byte)(r.OnDefault != 0 ? c.m_Flags | SkiPassPlanRules.FlagLockedDefault
-                                                : c.m_Flags & ~SkiPassPlanRules.FlagLockedDefault);
+            c.m_Flags = (byte)(SkiPassPlanRules.FlagLockedTicket | (r.OnDefault != 0 ? c.m_Flags | SkiPassPlanRules.FlagLockedDefault
+                                                                                     : c.m_Flags & ~SkiPassPlanRules.FlagLockedDefault));
         }
 
         private void WritePlan(Entity sign, in SkiPassPlan c)
@@ -228,7 +229,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Passes [plan] ski area {SkiLog.Ent(sign)} season {ap.Season}: the first pass is sold, plan locked for the season: {PlanText(ap.R.Plan)}");
         }
 
-        private AreaPrice Compose(Entity sign, in SkiPassPlanRules.Resolved r, int season, double pos, int firstMonth, double ws, double we)
+        private AreaPrice Compose(Entity sign, in SkiPassPlanRules.Resolved r, bool ticketWaits, int season, double pos, int firstMonth, double ws, double we)
         {
             bool ownLesson = EntityManager.TryGetSetting(sign, SkiSetting.LessonPrice, out int lesson);
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
@@ -257,6 +258,7 @@ namespace SkiResortMod.Systems
                 LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(ownLesson, lesson, LessonMultiplier, r.Ticket) : 0,
                 LessonDefault = LessonShare > 0 ? SkiMoneyRules.LessonPrice(LessonMultiplier, r.Ticket) : 0,
                 LessonOwn = ownLesson,
+                TicketWaits = ticketWaits && r.OwnTicket == 0,
             };
             ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, w.Judged));
             ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, ap.SeasonTicket, ap.ValueLeft);
@@ -280,7 +282,7 @@ namespace SkiResortMod.Systems
             SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
             bool has = EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
-            int optTicket = DefaultTicketOf(sign), optPass = ReadPassPrice();
+            int optTicket = DefaultTicketOf(sign, has, c, season, out bool waits), optPass = ReadPassPrice();
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
             AreaWorth worth = WorthOf(sign, SkiPassPlanRules.TicketOf(has, c.m_Flags, c.m_TicketPrice, optTicket), ps);
             SkiPassPlanRules.Resolved r = SkiPassPlanRules.Resolve(has, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
@@ -296,7 +298,7 @@ namespace SkiResortMod.Systems
                     break;
                 case AreaEdit.TicketDefault:
                     c.m_Flags = (byte)(c.m_Flags & ~SkiPassPlanRules.FlagOwnTicket);
-                    what = $"lift ticket {r.Ticket} -> the default, {(ReadAutomatic() ? "automatic" : "Options")} {optTicket}";
+                    what = $"lift ticket {r.Ticket} -> the default, {(ReadAutomatic() ? "automatic" : "Options")} {optTicket}{(waits ? " (automatic from the next season on)" : "")}";
                     break;
                 case AreaEdit.PassEarly:
                 case AreaEdit.PassRise:
@@ -331,7 +333,7 @@ namespace SkiResortMod.Systems
             int early = SkiPassPlanRules.DefaultEarly(optPass, WorthOf(sign, SkiPassPlanRules.TicketOf(true, c.m_Flags, c.m_TicketPrice, optTicket), ps).SeasonTicket);
             SkiPassPlanRules.Resolved now = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
                                                                      optTicket, early, ps.SaleMask, ps.RiseMask);
-            m_AreaPrices[sign] = Compose(sign, now, season, pos, firstMonth, ws, we);
+            m_AreaPrices[sign] = Compose(sign, now, waits, season, pos, firstMonth, ws, we);
             AreaEditCount++;
             string when = now.Locked != 0 && edit != AreaEdit.Ticket && edit != AreaEdit.TicketDefault
                 ? $"; this season keeps {PlanText(now.Plan)} (a pass is sold or its sale is over), the edit applies from the next season"
@@ -350,7 +352,7 @@ namespace SkiResortMod.Systems
                 EntityManager.SetSetting(sign, SkiSetting.LessonPrice, price);
             else
                 EntityManager.DropSetting(sign, SkiSetting.LessonPrice);
-            AreaPrice now = Compose(sign, was.R, was.Season, was.SeasonPos, was.FirstMonth, was.WinterStart, was.WinterEnd);
+            AreaPrice now = Compose(sign, was.R, was.TicketWaits, was.Season, was.SeasonPos, was.FirstMonth, was.WinterStart, was.WinterEnd);
             m_AreaPrices[sign] = now;
             AreaEditCount++;
             return $"ski area {SkiLog.Ent(sign)}: lesson {was.LessonPrice} -> {now.LessonPrice} ({(own ? "the area's own" : "the Options default")}), demand x{now.LessonDemand.ToString("0.###", CultureInfo.InvariantCulture)}";

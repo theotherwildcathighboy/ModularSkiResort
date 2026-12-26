@@ -4310,6 +4310,10 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.BonusPct));
                 writer.PropertyName("bonusSizePct");
                 writer.Write(Fin(r.BonusSizePct));
+                writer.PropertyName("bonusLiftLines");
+                writer.Write(Fin(r.BonusLiftLines));
+                writer.PropertyName("bonusTierPoints");
+                writer.Write(Fin(r.BonusTierPoints));
                 writer.PropertyName("bonusStars");
                 writer.Write(Fin(r.BonusStars));
                 writer.PropertyName("bonusOpenSharePct");
@@ -4332,6 +4336,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.AreaTicket));
                 writer.PropertyName("ticketOwn");
                 writer.Write(r.TicketOwn);
+                writer.PropertyName("ticketWaits");
+                writer.Write(r.TicketWaits);
                 writer.PropertyName("areaLesson");
                 writer.Write(Fin(r.AreaLesson));
                 writer.PropertyName("lessonDefault");

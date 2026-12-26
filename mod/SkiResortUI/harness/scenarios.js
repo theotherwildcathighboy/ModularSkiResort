@@ -56,7 +56,7 @@
     snowmakingMarginC: 2, snowVisualsOff: false, tourismOverhaul: false, realisticWorkplaces: false,
     tripPlanner: "", tripPlannerBlocksSkiDays: false, passShare: 50, passPrice: 260, month: 1,
     // Contract 50 (T226 / T225): Ash Flat's 2.9 % of a 10 % cap, a day mean of 2,430 tourists.
-    tourismBonusPct: 2.93, tourismBonusSumPct: 2.93, tourismBonusCapPct: 10, touristsDayMean: 2430,
+    tourismBonusPct: 4.73, tourismBonusSumPct: 2.93, tourismBonusCapPct: 10, touristsDayMean: 2430,
     // Contract 57 (1.0.3 R3-B): a December winter, its season starts in July (the pass sale window: August to November).
     seasonFirstMonth: 7, parkDistrictBuildings: 0 };
 
@@ -116,8 +116,8 @@
     varietyBands: 7, verticalShortM: 0,
     // Contract 48 (T212): every band and a cat track count while open.
     bandsWhenOpen: 15,
-    // 2 stars (2 % each) x 90 % open = 3.6 %; one merged hotel.
-    bonusPct: 3.6, bonusSizePct: 4, bonusStars: 2, bonusOpenSharePct: 90,
+    // (2 % + 2 lift lines x 0.25 + 3 lodge points x 0.25 + 2 stars) x 90 % open = 4.73 %; one merged hotel.
+    bonusPct: 4.73, bonusSizePct: 3.25, bonusLiftLines: 2, bonusTierPoints: 3, bonusStars: 2, bonusOpenSharePct: 90,
     hotelGuests: 1240, hotelRented: 482, hotelRooms: 1029,
     // Contract 53 (T237 / T238): nothing closed for the off-season.
     lodgesOffSeason: 0, schoolOffSeason: false,
@@ -125,7 +125,7 @@
     passesSoldMonth: 0,
     // Contract 62 (T284): the area follows the Options defaults (ticket 65, pass 260 on the 1.0.3 calendar). February = season month 7:
     // this season's sale ran (locked), the winter is December to March (positions 5..9), 40 % of it left.
-    areaTicket: 65, ticketOwn: false, areaLesson: 98, lessonDefault: 98, lessonOwn: false, passEarly: 260, passRisePct: 15, passSaleMask: 0x1e, passRiseMask: 0x8,
+    areaTicket: 65, ticketOwn: false, ticketWaits: false, areaLesson: 98, lessonDefault: 98, lessonOwn: false, passEarly: 260, passRisePct: 15, passSaleMask: 0x1e, passRiseMask: 0x8,
     passNextEarly: 260, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8, planOwn: false, planOwnEarly: false, planLocked: true, planOnDefault: true,
     passNow: 0, passDemandPct: -1, valueLeftPct: 40, seasonMonth: 7, seasonFirstMonth: 7, winterStart: 5, winterEnd: 9,
     // Contract 48 (T200): the snow report, a 760 m vertical, the summit below freezing, a storm in the last day.
@@ -152,7 +152,7 @@
     dayWorthPct: 100, passLimit: 430, passesInForce: 420, passLimitBy: 1, passTicket: 65, seasonPassTicket: 65, passSeasonPct: 100, skiDaysRoom: 480,
     budgets: [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29],
   };
-  const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusStars: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
+  const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusStars: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
     { sign: SIGN, code: 5, severity: 2, subject: E(302), subjectTop: E(312), name: "Lift 2", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 51, buildItem: "" },   // B5b: attraction 44 -> 51 powered
     { sign: SIGN, code: 6, severity: 2, subject: E(303), subjectTop: E(313), name: "Lift 3", count: 1, pct: 0, factor: "", more: 0, detail: 1, ifFixed: 4, buildItem: "liftGondola" },
@@ -1578,7 +1578,7 @@
         if (n !== null && seasonAt(h, key) === season) { months++; net += n; }
         if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0, offMin: m === 1 ? 30 : 0, rides: Math.round(guestsAt(h, i) * 9.4) });
       });
-      return { sign: h.sign, season, over: over ? season : season - 1, months, net, findings, noPower, watch };
+      return { sign: h.sign, season, over: over ? season : season - 1, card: over ? season : -1, months, net, findings, noPower, watch };
     };
     const two = [finding(1, [3, 4], 2, 0, 69200, 52200), finding(3, [2], -1, 0, 9000, 0, E(302))];
     for (const k of Object.keys(S)) if (S[k].history && S[k].history.length > 0) S[k].seasonReport = S[k].history.map((h, i) => report(h, false, i === 0 ? two : []));
@@ -1705,6 +1705,10 @@
       // The automatic ticket: an area that follows its attraction, and one with a price of the player's
       const autoCity = Object.assign({}, one.city, { ticketAuto: true, ticketPrice: 100, passPrice: 0 }), grand = { dayWorthPct: 208, priceTolerance: 40, areaTicket: 205, passTicket: 205, seasonPassTicket: 205, lessonDefault: 308, areaLesson: 308, lessonOwn: false };
       S["Finances, automatic ticket"] = Object.assign({}, one, { city: autoCity, resortLive: [Object.assign({}, one.resortLive[0], grand, { ticketOwn: false }), one.resortLive[1]] });
+      // This season's passes were sold before the automatic ticket; and a second area whose pass costs more, so passes from here are not good there
+      S["Finances, automatic ticket waits"] = Object.assign({}, one, { city: autoCity, resortLive: [Object.assign({}, one.resortLive[0], { ticketWaits: true, areaTicket: 100, passEarly: 600 }), one.resortLive[1]] });
+      S["Finances, two pass prices"] = Object.assign({}, one, { city: autoCity, resorts: [row(), Object.assign({}, row(), { sign: SIGN2, name: "Garmisch-Partenkirchener Zugspitzgebiet", customName: true })],
+        resortLive: [one.resortLive[0], moneyFrom(Object.assign({}, one.resortLive[0], grand, { sign: SIGN2, passEarly: 1200, passNextEarly: 1200 }), small)], history: [one.history[0], small] });
       S["Finances, own ticket"] = Object.assign({}, one, { city: autoCity, resortLive: [Object.assign({}, one.resortLive[0], grand, { ticketOwn: true, areaTicket: 130, passTicket: 130, seasonPassTicket: 130 }), one.resortLive[1]] });
       // The list of ski areas: a long name, a new area, and a loose trail that costs money
       const SIGN3 = { index: 77, version: 1 }, two = S["Overview, two areas"], loose = one.resorts.find((r) => r.kind === 1), idleLive = S["Overview, new ski area"].resortLive[0];
@@ -1721,10 +1725,12 @@
       const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
       const starred = (stars, needs) => ({ resortStars: [{ sign: SIGN, stars, needs }] });
       S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
-      S["Overview, four stars, a loss"] = day(starred(4, [need(5, 208, 240), need(6, 1133, 1000, { done: true }), need(9, 71, 80, { months: 12, monthsNeeded: 12 })]));
+      S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, { done: true }), need(9, 71, 80, { months: 12, monthsNeeded: 12 })]));
       S["Overview, five stars"] = day(starred(5, []));
       const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
       S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));
+      const lateReport = report(over.history[0], false, []);
+      S["Overview, season card of a resort open all year"] = Object.assign({}, S["Overview, season card waits"], { seasonReport: [Object.assign({}, lateReport, { card: lateReport.season - 1 })] });
       const big = Object.assign({}, over.history[0]);
       for (const k of ["tourists", "residents", "ticketIncome", "lodgeIncome"]) big[k] = big[k].map((v, i) => (i >= big.flags.length - 12 ? Math.round(v * 1.4) : v));
       S["Season card, a record"] = Object.assign({}, card, starred(4, []), { history: [big], seasonReport: [report(big, true, [])] });

@@ -161,8 +161,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
-                    "The most that all your ski areas together add to the city's Tourist Appeal. The bonus grows with the resort stars " +
-                    "and the open trails. It brings tourists to the city, not skiers to the slopes. 0 turns it off. Default 10%."
+                    "The most that the lifts and lodges of all your ski areas together add to the city's Tourist Appeal. Resort stars add up to 5% " +
+                    "on top. Both are smaller while trails are closed. It brings tourists to the city, not skiers to the slopes. 0 turns it off. Default 10%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LunchBreak)),
