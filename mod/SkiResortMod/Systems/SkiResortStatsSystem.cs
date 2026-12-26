@@ -4133,6 +4133,7 @@ namespace SkiResortMod.Systems
                     LodgesNoRoad = notLinked ? 0 : work.LodgesNoRoad,
                     // the resort-closed lodges are not a problem while the area is off-season.
                     OffSeason = !notLinked && m_OffSeason.IsOffSeason(sign),
+                    SeasonAwaited = !notLinked && m_OffSeason.AwaitsFirstObservation(sign),
                     LodgesClosedByResort = notLinked ? 0 : work.LodgesClosedByResort,
                     NoOpenRun = hasResult && r.SeasonRuns == 0,
                     // From SkiDaySystem's view (else false / 0 / 0).
