@@ -114,11 +114,11 @@ every strip keeps the vanilla box.
   - whether the mod's Burst AOT compiles StripDrawJob (best-effort as in `SkiSnowInjectionSystem`, otherwise it runs as managed code on a
     worker thread).
 - Band colors. Black was hard to see in evening light. So black is a lighter black (`BlackGray` 0.15). The alphas are
-  one table per strip key, shared with the slope overlay (`Tuning.KeyAlpha`).
+  one table per strip key, shared with the slope overlay (`SlopeBandColors.KeyAlpha`).
 
   | Key | Flat | Green | Blue (European red) | Black | Double black (European route) | European blue |
   |---|---|---|---|---|---|---|
-  | Alpha | 0.35 | 0.35 | 0.45 | 0.50 | 0.45 | 0.45 |
+  | Alpha | 0.35 | 0.35 | 0.40 | 0.55 | 0.50 | 0.40 |
 
   Before 1.0.3 the heat-map drew
   0.35 / 0.35 / 0.35 / 0.60 / 0.55.

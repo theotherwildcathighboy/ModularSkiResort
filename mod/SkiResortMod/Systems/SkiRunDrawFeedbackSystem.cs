@@ -75,20 +75,10 @@ namespace SkiResortMod.Systems
             public const float ThrottleFactor = 8f;
             /// <summary>The cap of the throttle delay above, in ms.</summary>
             public const float MaxThrottleMs = 250f;
-            /// <summary>Fill alpha per strip key (DisplayUnits.StripKey 0..5): flat, green, blue band (European red), black, double black
-            /// (European ski route), European blue. One table for the heat-map and the slope overlay (the heat-map takes
-            /// the overlay's softer alphas).</summary>
-            public static readonly float[] KeyAlpha = { 0.35f, 0.35f, 0.40f, 0.55f, 0.50f, 0.40f };
-            /// <summary>Black cells: a lighter black, so the band reads in low evening light. The European black uses the same.</summary>
-            public const float BlackGray = 0.15f;
             /// <summary>Hard cap on Projected strips per frame (GPU overdraw, see OVERLAY).</summary>
             public const int MaxStrips = 3000;
             /// <summary>Width (m) of a polyline-mode segment strip.</summary>
             public const float PolylineWidthM = 4f;
-            /// <summary>Below this heightmap width the rating is skipped.</summary>
-            public const int MinHeightmapResolution = 4096;
-            /// <summary>Log one WARN per load when a recompute exceeds this.</summary>
-            public const float SlowRecomputeWarnMs = 4f;
             /// <summary>Log one WARN per load when the per-frame draw (GetBuffer + job schedule + AddBufferWriter) exceeds this.</summary>
             public const double SlowDrawWarnMs = 2.0;
             /// <summary>Crux ring diameter = max(CruxRingMinDiameterM, CruxRingStepFactor x step).</summary>
@@ -97,48 +87,6 @@ namespace SkiResortMod.Systems
             /// <summary>Crux ring outline width passed to DrawCircle (meters assumed, unverified, see OVERLAY).</summary>
             public const float CruxRingOutlineM = 1f;
         }
-
-        /// <summary>Band colors, index = (int)SlopeBand = the North American strip key. Alpha Tuning.KeyAlpha (black: the lighter
-        /// BlackGray).</summary>
-        internal static readonly UnityEngine.Color[] BandColors =
-        {
-            new UnityEngine.Color(0.60f, 0.60f, 0.60f, Tuning.KeyAlpha[0]),
-            new UnityEngine.Color(0.20f, 0.75f, 0.30f, Tuning.KeyAlpha[1]),
-            new UnityEngine.Color(0.20f, 0.45f, 0.95f, Tuning.KeyAlpha[2]),
-            new UnityEngine.Color(Tuning.BlackGray, Tuning.BlackGray, Tuning.BlackGray, Tuning.KeyAlpha[3]),
-            new UnityEngine.Color(0.85f, 0.20f, 0.10f, Tuning.KeyAlpha[4]),
-        };
-
-        /// <summary>The same in European grading (display only), index = the cell key (CellKey): green band under 15 % = green
-        /// piste, blue band = red piste, black, double black = the ski route's orange, and key 5 = a green-band cell at 15 % or more (the
-        /// blue piste). The North American table never sees key 5.</summary>
-        internal static readonly UnityEngine.Color[] BandColorsEu =
-        {
-            new UnityEngine.Color(0.60f, 0.60f, 0.60f, Tuning.KeyAlpha[0]),
-            new UnityEngine.Color(0.20f, 0.75f, 0.30f, Tuning.KeyAlpha[1]),
-            new UnityEngine.Color(0.85f, 0.15f, 0.12f, Tuning.KeyAlpha[2]),
-            new UnityEngine.Color(Tuning.BlackGray, Tuning.BlackGray, Tuning.BlackGray, Tuning.KeyAlpha[3]),
-            new UnityEngine.Color(0.95f, 0.55f, 0.05f, Tuning.KeyAlpha[4]),
-            new UnityEngine.Color(0.20f, 0.45f, 0.95f, Tuning.KeyAlpha[5]),
-        };
-
-
-        /// <summary>The strip key of a cell or segment (DisplayUnits.StripKey, shared with the slope overlay).</summary>
-        private static byte CellKey(byte band, float grade, bool eu) => DisplayUnits.StripKey(band, grade, eu);
-
-        /// <summary>THE band color of a stretch in the grading scheme shown: the North American table at the band, or the European table
-        /// at the cell key (DisplayUnits.StripKey: a green-band stretch at 15 % or more is the blue piste, the blue band the red piste, double
-        /// black the route). This tool's strips and the 1.1 trail tool (stroke, built trails, steepest bar, fall lines) both use it. A band
-        /// past DoubleBlack (none is drawn) reads Flat gray.</summary>
-        internal static UnityEngine.Color SchemeColor(byte band, float grade, bool eu)
-        {
-            if (band > (byte)SlopeBand.DoubleBlack)
-                band = (byte)SlopeBand.Flat;
-            return eu ? BandColorsEu[CellKey(band, grade, true)] : BandColors[band];
-        }
-
-        /// <summary>The grading scheme the overlays draw in (Options, or the city theme for Auto).</summary>
-        internal static bool EuNow => DisplayState.Scheme == GradeScheme.European;
 
         /// <summary>Crux ring: white outline, no fill (fill = outline with alpha 0, the vanilla
         /// range-circle style, EffectRangeRenderSystem.cs:166-169).</summary>
@@ -527,12 +475,12 @@ namespace SkiResortMod.Systems
                     $"MinRecomputeFrames={Tuning.MinRecomputeFrames} HeartbeatSeconds={Tuning.HeartbeatSeconds} " +
                     $"VerifyNodesPerFrame={Tuning.VerifyNodesPerFrame} " +
                     $"NodeMoveEpsilonM={Tuning.NodeMoveEpsilonM} ThrottleFactor={Tuning.ThrottleFactor} " +
-                    $"MaxThrottleMs={Tuning.MaxThrottleMs} KeyAlpha={string.Join("/", Tuning.KeyAlpha)} " +
-                    $"BlackGray={Tuning.BlackGray} " +
+                    $"MaxThrottleMs={Tuning.MaxThrottleMs} KeyAlpha={string.Join("/", SlopeBandColors.KeyAlpha)} " +
+                    $"BlackGray={SlopeBandColors.BlackGray} " +
                     $"MaxStrips={Tuning.MaxStrips} ContourLook=A2 " +
                     $"PolylineWidthM={Tuning.PolylineWidthM} " +
-                    $"MinHeightmapResolution={Tuning.MinHeightmapResolution} " +
-                    $"SlowRecomputeWarnMs={Tuning.SlowRecomputeWarnMs} " +
+                    $"MinHeightmapResolution={TerrainHeightSampler.MinHeightmapResolution} " +
+                    $"SlowRecomputeWarnMs={TerrainHeightSampler.SlowRecomputeWarnMs} " +
                     $"SlowDrawWarnMs={Tuning.SlowDrawWarnMs} " +
                     $"CruxRingMinDiameterM={Tuning.CruxRingMinDiameterM} " +
                     $"CruxRingStepFactor={Tuning.CruxRingStepFactor} " +
@@ -999,7 +947,7 @@ namespace SkiResortMod.Systems
 
             // Fresh every time (TerrainSystem.cs:2603). Never cache across frames (:3538-3552).
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
-            if (!hd.isCreated || hd.resolution.x < Tuning.MinHeightmapResolution)
+            if (!hd.isCreated || hd.resolution.x < TerrainHeightSampler.MinHeightmapResolution)
             {
                 LastNote = "terrain heights not ready (heightmap < 4096 or not created)";
                 m_RetryPending = true;
@@ -1121,7 +1069,7 @@ namespace SkiResortMod.Systems
             ThrottleWindowMs = window;
             m_NextMoveRecomputeTime = startTime + window * 0.001;
 
-            if (LastRecomputeMs > Tuning.SlowRecomputeWarnMs && !m_SlowLogged)
+            if (LastRecomputeMs > TerrainHeightSampler.SlowRecomputeWarnMs && !m_SlowLogged)
             {
                 m_SlowLogged = true;
                 Mod.Log.Warn($"RunFeedback: slow recompute {LastRecomputeMs:F2} ms (plan " +
@@ -1276,7 +1224,7 @@ namespace SkiResortMod.Systems
 
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();   // fresh, never cached (engine notes TERRAIN READ)
-            if (!hd.isCreated || hd.resolution.x < Tuning.MinHeightmapResolution)
+            if (!hd.isCreated || hd.resolution.x < TerrainHeightSampler.MinHeightmapResolution)
                 return;   // not readable now: the pass resumes next frame, the age keeps growing
 
             int nx = g.Nx, nz = g.Nz;
@@ -1388,7 +1336,7 @@ namespace SkiResortMod.Systems
                 int segs = r.SegmentCount;
                 byte[] segBand = r.SegmentBand;
                 float[] segGrade = r.SegmentGrade;
-                bool eu = EuNow;
+                bool eu = SlopeBandColors.EuNow;
                 if (pts != null && segBand != null)
                 {
                     for (int s = 0; s < segs && s + 1 < grid.PointCount && s < segBand.Length; s++)
@@ -1408,7 +1356,7 @@ namespace SkiResortMod.Systems
                             Width = Tuning.PolylineWidthM,
                             YLo = 1f,
                             YHi = 0f,   // the vanilla box: no node heights along a polyline segment
-                            Color = SchemeColor(b, segGrade != null && s < segGrade.Length ? segGrade[s] : 0f, eu),
+                            Color = SlopeBandColors.SchemeColor(b, segGrade != null && s < segGrade.Length ? segGrade[s] : 0f, eu),
                         };
                         m_StripCount++;
                     }
@@ -1573,7 +1521,7 @@ namespace SkiResortMod.Systems
                 if (!m_CColorsSet || eu != m_CColorsEu)
                 {
                     CompleteDraw();
-                    SkiSlopeContourLook.Colors(eu ? BandColorsEu : BandColors, m_CFillColors, m_CLineColors);
+                    SkiSlopeContourLook.Colors(eu ? SlopeBandColors.BandColorsEu : SlopeBandColors.BandColors, m_CFillColors, m_CLineColors);
                     m_CColorsSet = true;
                     m_CColorsEu = eu;
                 }
@@ -1942,27 +1890,6 @@ namespace SkiResortMod.Systems
         private static string EntityText(Entity e)
         {
             return e == Entity.Null ? "none" : $"{e.Index}:{e.Version}";
-        }
-    }
-
-    /// <summary>The game's IHeightSampler for SkiRunRater: the 2-argument TerrainUtils.SampleHeight (TerrainUtils.cs:82-137, plain
-    /// bilinear), at the world point the rater passes (FillHeights' expression). Holds a COPY of the TerrainHeightData the caller
-    /// fetched this frame with GetHeightData() (TerrainSystem.cs:2603, 1.6.2 :2615). Never keep an instance across frames
-    /// (EnsureCPUHeights can dispose and reallocate the heights, TerrainSystem.cs:3538-3552, engine notes TERRAIN READ). SampleHeight is a
-    /// pure function of that data and the point, so copying the struct changes no value. Internal (not private):
-    /// SkiRunCatalogSystem's rating cache reads terrain through the same struct.</summary>
-    internal struct TerrainHeightSampler : IHeightSampler
-    {
-        private TerrainHeightData m_Data;
-
-        public TerrainHeightSampler(TerrainHeightData data)
-        {
-            m_Data = data;
-        }
-
-        public float Sample(float3 world)
-        {
-            return TerrainUtils.SampleHeight(ref m_Data, world);
         }
     }
 }
