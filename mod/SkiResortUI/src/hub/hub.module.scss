@@ -2516,6 +2516,30 @@ $tabH: calc(24rem * var(--fontScale));
   coh-font-fit-mode: shrink;
 }
 
+.glyphBadTone {
+  background-color: var(--hubBad);
+}
+
+// The number of new entries in the News, on the Overview tile
+.tileBadge {
+  position: absolute;
+  top: 2rem;
+  right: 3rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 0.7em;
+  height: 1.4em;
+  padding-left: 0.35em;
+  padding-right: 0.35em;
+  font-size: var(--fontSizeXS);
+  line-height: 100%;
+  color: var(--normalTextColor);
+  background-color: var(--accentColorNormal);
+  border-radius: 0.7em;
+}
+
 .tileMark {
   position: absolute;
   top: 2rem;
@@ -5197,6 +5221,27 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // A fault: the edge in the warning color, beside its icon and the missing x
+// An entry of the News written since the hub was closed last
+.newsFresh {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--accentColorNormal);
+}
+
+.newsMonth {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  white-space: nowrap;
+}
+
+.newsGuests {
+  flex-shrink: 0;
+  margin-right: 10rem;
+  color: var(--hubTextDim);
+}
+
 .lookGold {
   border-left-width: 3rem;
   border-left-style: solid;

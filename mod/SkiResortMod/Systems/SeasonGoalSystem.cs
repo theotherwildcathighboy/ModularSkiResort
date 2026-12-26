@@ -151,6 +151,9 @@ namespace SkiResortMod.Systems
                              (old.Set ? $"Season {old.Season}: {Text(next.LastBuild)}, {Text(next.LastGuests)}, {Text(next.LastRun)}, {next.LastReached} reached" : "No season before"));
             else
                 Mod.Log.Info($"Goals [reached] ski area {SkiLog.Ent(sign)}, season {season}: {Text(next.Build)}, {Text(next.Guests)}, {Text(next.Run)}");
+            int reached = turned ? next.LastReached : next.Reached;   // some goals are decided when their season ends
+            if (old.Set && reached > old.Reached)
+                SkiNewsSystem.Current?.NoteGoals(sign, old.Season, reached);
             if (turned && next.LastReached == SeasonGoalRules.Slots)
                 SkiChirpSystem.Current?.OfferGoals(sign);
             return true;

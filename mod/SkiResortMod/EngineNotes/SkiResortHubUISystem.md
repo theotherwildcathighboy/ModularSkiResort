@@ -593,6 +593,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 271 (news): binding `news`, the entries of `SkiNewsSystem` (saved, `SkiNews` on the city), the newest first. `kind` = `SkiNewsKind`, `fresh` =
+  written since the hub was closed last (`SetOpen(false)` ends it), `month` and `key` as saved. Guests and money of a season are not in it: the hub
+  reads them from `history`, so they equal the season page.
 - 270 (hints for today): `hiddenHints` rows have `until` (month key, -1 = the next day) and `counts` (-1 = none), one number per id. `hideHint` is
   (sign, id, count). The hub shows a hint again when it counts more than at the click. The ids `p33` and `p34` are put aside for the ski day only.
 - 155 (what the stars need): `resortStars` rows have `waits` and `months`. With `waits` old runs wait for their conversion, so there are no needs.

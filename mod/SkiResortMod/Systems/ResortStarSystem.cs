@@ -171,7 +171,10 @@ namespace SkiResortMod.Systems
                          $"{facts.Attraction}, best month {Math.Max(facts.BestMonth, facts.Record.BestMonth)} guests, {facts.Record.YearMonths} month(s) in a row with a result of " +
                          $"{facts.Record.YearNet}; {StockText(facts)})");
             if (!quiet)
+            {
                 SkiChirpSystem.Current?.OfferStar(sign, earned);
+                SkiNewsSystem.Current?.NoteStar(sign, earned);
+            }
             return true;
         }
 
