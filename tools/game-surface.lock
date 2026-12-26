@@ -323,6 +323,7 @@ type Game.Net.UtilityLane struct 00fdbff831 m_Flags:UtilityLaneFlags
 type Game.Net.UtilityLaneFlags enum a2fa7f6254 SecondaryStartAnchor=1 SecondaryEndAnchor=2 PipelineConnection=4 CutForTraffic=8 VerticalConnection=16
 type Game.Net.UtilityTypes enum b4a5277d58 None=0 WaterPipe=1 SewagePipe=2 StormwaterPipe=4 LowVoltageLine=8 Fence=16 Catenary=32 HighVoltageLine=64 Resource=128
 type Game.Net.ValidationHelpers class 66579471a1
+type Game.Notifications.Icon struct 4df464724c m_Location:float3 m_Priority:IconPriority m_ClusterLayer:IconClusterLayer m_Flags:IconFlags m_ClusterIndex:int
 type Game.Notifications.IconClusterLayer enum 0c8fd77e90 Default=0 Marker=1 Transaction=2
 type Game.Notifications.IconCommandBuffer struct 2627b9d57c burst:r:ResortParkRulesSystem m_BufferIndex:int
 type Game.Notifications.IconCommandSystem class 4e099faeef

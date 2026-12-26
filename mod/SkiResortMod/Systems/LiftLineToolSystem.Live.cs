@@ -13,6 +13,9 @@ namespace SkiResortMod.Systems
         private bool m_LivePlan;        // m_Edit is the line to the cursor (PickTop), not a picked line
         private float3 m_LiveCursor;    // the cursor's end, and when it last moved
         private float m_LiveStillAt, m_LivePlannedAt, m_LivePlanS;
+        // What the line to the cursor cost, for one log line per drawn line (LogLive).
+        private int m_LiveCount, m_LivePreviews;
+        private float m_LiveSumS, m_LiveWorstS, m_LiveWorstM, m_LiveWorstPreviewS;
 
         private void UpdateLive()
         {
@@ -47,12 +50,36 @@ namespace SkiResortMod.Systems
                 m_LivePlan = true;
                 OpenLine(end);
                 m_LivePlanS = (float)sw.Elapsed.TotalSeconds;
+                m_LiveCount++;
+                m_LiveSumS += m_LivePlanS;
+                if (m_LivePlanS > m_LiveWorstS)
+                {
+                    m_LiveWorstS = m_LivePlanS;
+                    m_LiveWorstM = m_Edit?.LengthM ?? 0f;
+                }
                 if (m_Edit?.Plan == null)
                     DropLive();
             }
             else if (m_LivePlan && !m_Ghost && LiftLivePace.PreviewNow(moved, now - m_LiveStillAt))
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 EmitCourses(true);
+                m_LivePreviews++;
+                m_LiveWorstPreviewS = math.max(m_LiveWorstPreviewS, (float)sw.Elapsed.TotalSeconds);
+            }
             PriceGhost();
+        }
+
+        /// <summary>One line with the frame cost of the line to the cursor, when it is clicked or dropped.</summary>
+        private void LogLive()
+        {
+            if (m_LiveCount > 0)
+                Mod.Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "LiftLine [cost]: {0} line to the cursor: {1} plan(s), worst {2:F1} ms at {3:F0} m, mean {4:F1} ms, last {5:F1} ms; {6} preview(s), worst {7:F1} ms",
+                    m_Type?.Id ?? "?", m_LiveCount, m_LiveWorstS * 1000f, m_LiveWorstM, m_LiveSumS / m_LiveCount * 1000f, m_LivePlanS * 1000f, m_LivePreviews,
+                    m_LiveWorstPreviewS * 1000f));
+            m_LiveCount = m_LivePreviews = 0;
+            m_LiveSumS = m_LiveWorstS = m_LiveWorstM = m_LiveWorstPreviewS = 0f;
         }
 
         /// <summary>The end a click here would pick, without a word and without touching the station. False = nothing to pick.</summary>

@@ -3217,6 +3217,8 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.REFUSED_TOP", "Not built: the top station does not fit there. Move that end." },
                 { "SkiResort.LiftTool.QUEUE_BUSY", "Another lift is being built. Wait a moment." },
                 { "SkiResort.LiftTool.ACT_BACK", "Not built. The city has its money back." },
+                { "SkiResort.LiftTool.ACT_LEFT", "Lift not built: you took another tool. The city has its money back." },
+                { "SkiResort.LiftTool.SPAN_BLOCKED", "A road or building stands under the red span. The game may refuse this lift." },
                 // The game refused the Build: the most common problem it flagged, in words.
                 { "SkiResort.LiftTool.REFUSED[SteepSlope]", "Not built: part of it is too steep. Move the tower next to the red part." },
                 { "SkiResort.LiftTool.REFUSED[OverlapExisting]", "Not built: a tower stands on something. Drag it clear." },

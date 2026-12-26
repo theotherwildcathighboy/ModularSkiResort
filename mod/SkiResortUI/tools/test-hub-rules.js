@@ -1475,10 +1475,11 @@ function run(srcDir) {
     // build 3960 -> 4025: the lift's card says its price and skiers per hour, and the Parts tile what is behind it.
     // tools 14555 -> 14650: rise, skiers per hour and price of the lift under the cursor, before the second click.
     // tools 14650 -> 14800: a lift in one act: which station does not fit, the city's land, another lift in the works, the money back (one shows).
+    // tools 14800 -> 14960: a lift that ended because the player took another tool, and a road or building under a span at a station (one shows).
     // page 2690 -> 2780, overview 19790 -> 20200: skiing that an error stopped, for everybody or on the trails, for some hours or until the next load, and a
     // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
-    const HUB_TEXT_BUDGET = { page: 2780, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4065, tools: 14800 };
+    const HUB_TEXT_BUDGET = { page: 2780, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4065, tools: 14960 };
     const VIEW_FILES = {
       page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],

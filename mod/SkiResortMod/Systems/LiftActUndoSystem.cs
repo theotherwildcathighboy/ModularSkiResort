@@ -18,6 +18,8 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftActUndoSystem : GameSystemBase
     {
         private readonly List<(Entity station, long paid)> m_Take = new List<(Entity station, long paid)>();
+        private readonly List<int> m_Late = new List<int>();   // requests of the station placer that are not decided yet
+        private StationPlaceToolSystem m_Placer;
         private CitySystem m_City;
         private ErrorLatch m_Error;
 
@@ -25,6 +27,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_City = World.GetOrCreateSystemManaged<CitySystem>();
+            m_Placer = World.GetOrCreateSystemManaged<StationPlaceToolSystem>();
             Mod.Log.Info($"{nameof(LiftActUndoSystem)} created");
         }
 
@@ -32,6 +35,23 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Take.Clear();
+            m_Late.Clear();
+        }
+
+        /// <summary>A station the placer still has in hand goes as soon as it stands.</summary>
+        internal void TakeWhenPlaced(int serial) => m_Late.Add(serial);
+
+        private void TakeLate()
+        {
+            for (int i = m_Late.Count - 1; i >= 0; i--)
+            {
+                bool known = m_Placer.TryGetOutcome(m_Late[i], out StationPlaceToolSystem.PlaceOutcome o) && o != null;
+                if (known && o.Status == StationPlaceToolSystem.PlaceStatus.Pending)
+                    continue;
+                m_Late.RemoveAt(i);
+                if (known && o.Placed != Entity.Null)
+                    Take(o.Placed, o.Paid);
+            }
         }
 
         /// <summary><paramref name="paid"/>: what the placer saw leave the city's money, used when the building does not know its price.</summary>
@@ -39,10 +59,11 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Take.Count == 0)
+            if (m_Take.Count == 0 && m_Late.Count == 0)
                 return;
             try
             {
+                TakeLate();
                 foreach ((Entity station, long seen) in m_Take)
                 {
                     if (!EntityManager.Exists(station) || EntityManager.HasComponent<Deleted>(station))

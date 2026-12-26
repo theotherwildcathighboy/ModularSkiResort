@@ -99,6 +99,7 @@ namespace SkiResortMod.Systems
             : m_BackwardStanding ? T("BACKWARD")
             : m_CrossKey != null ? CrossNotice()
             : m_SunkStanding != null ? T(m_SunkStanding)
+            : SpanStandsBlocked ? T("SPAN_BLOCKED")
             : m_BendStandingDeg > 0f ? T("BEND", ("DEG", Deg(m_BendStandingDeg)))
             : (LocalizedString?)null;
 
@@ -491,6 +492,7 @@ namespace SkiResortMod.Systems
                 bool temps = m_Ghost || m_State == ToolState.Emitted || m_DelEdge != Entity.Null || m_DelPending != Entity.Null;
                 Reset("stopped");
                 ResetSections(false);
+                m_Stash = null;
                 m_Ghost = false;
                 m_GhostEdit = null;
                 m_GhostRevision = -1;
@@ -669,6 +671,8 @@ namespace SkiResortMod.Systems
             public LiftAct Act;
             public bool Reopens;
             public LocalizedString? Notice;
+            /// <summary>The type the player had chosen when this line took an open lift tool.</summary>
+            public LiftTypeDef PresetBefore;
             public Entity StationA, StationB;   // base, top (station ends)
             public float3 PointA, PointB;       // ground ends (y NaN = the terrain)
             public ScriptOutcome Outcome;
@@ -737,6 +741,7 @@ namespace SkiResortMod.Systems
             if (m_Script != null && !m_Script.Final)
                 EndScript(ScriptOutcome.Abandoned, $"replaced by scripted line #{t.Serial}");
             m_Script = t;
+            t.PresetBefore = IsActive ? m_Preset : t.Type;
             Mod.Log.Info($"LiftLine [script]: #{t.Serial} ({t.Why}) — {t.Type.Id} {ends}, auto build {(t.AutoBuild ? "on" : "off")}; the picks " +
                          "run in the tool's next update (the click path)");
             if (IsActive)
@@ -905,7 +910,7 @@ namespace SkiResortMod.Systems
         private void ScriptWaiting(string why)
         {
             ScriptTicket t = m_Script;
-            if (t == null || t.Final)
+            if (t == null || t.Final || !t.Picked)   // not picked: the refusal is about the player's own line
                 return;
             t.Outcome = ScriptOutcome.Waiting;
             t.Reason = why;
@@ -941,7 +946,9 @@ namespace SkiResortMod.Systems
                     return false;   // the player's build in flight finishes first
                 if (m_State != ToolState.PickBase || m_Ghost)
                 {
-                    if (m_State != ToolState.PickBase)
+                    if (t.Act != null && !m_Handed)
+                        StashLine(t.PresetBefore);
+                    else if (m_State != ToolState.PickBase)
                         Mod.Log.Info($"LiftLine [tool]: the {m_State} line is dropped for scripted line #{t.Serial}");
                     ClearGhost(null);
                     Reset("scripted line");
@@ -997,7 +1004,7 @@ namespace SkiResortMod.Systems
             applyMode = ApplyMode.None;
             // Right click is the tool's Cancel action only (step back). Secondary Apply stays off
             SetActions(live, false, live);
-            if (UpdateScript())
+            if (UpdateScript() || RestoreLine())
                 return;   // a scripted line ran its picks this frame (the click path, no player input on top)
 
             if (cancelAction.WasPressedThisFrame())
@@ -1284,7 +1291,10 @@ namespace SkiResortMod.Systems
                     return false;
             }
             m_State = ToolState.Edit;
+            LogLive();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             OpenLine(end);
+            Mod.Log.Info($"LiftLine [cost]: {m_Type.Id} line of {m_Edit.LengthM:F0} m planned in {sw.Elapsed.TotalMilliseconds:F1} ms");
             return true;
         }
 
@@ -1880,10 +1890,6 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
-        private StationRole? RoleOf(LineEnd end) =>
-            end.Kind == LiftLineEndKind.Station && EntityManager.TryGetComponent(end.Station, out PrefabRef pr) &&
-            m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd) ? sd.Role : (StationRole?)null;
-
         /// <summary>The sentence of m_TBarRefusal (literal keys, so LiftBatch LP-31 sees each one).</summary>
         private LocalizedString TBarNotice()
         {
@@ -2302,6 +2308,7 @@ namespace SkiResortMod.Systems
             {
                 if (Coming)
                     EmitStations();
+                KeepLeftSpans(nodes, from, to);
                 m_Ghost = true;
                 m_GhostEdit = m_Edit;
                 m_GhostRevision = m_Edit.Revision;
@@ -2630,6 +2637,7 @@ namespace SkiResortMod.Systems
             LiftPlanDraw d = m_Draw;
             if (!m_Ghost)
                 DrawComing(buffer);
+            DrawBlockedSpans(buffer);
             for (int i = 0; i < d.SegA.Length; i++)
             {
                 UnityEngine.Color c = SegColors[d.SegClass[i]];
@@ -2684,6 +2692,7 @@ namespace SkiResortMod.Systems
             if (m_Script != null && m_Script.Picked && !m_Script.Final)
                 EndScript(applied ? ScriptOutcome.Built : why == "end gone" ? ScriptOutcome.Refused : ScriptOutcome.Abandoned,
                           applied ? $"the line is permanent ({m_Script.Towers} tower(s), {m_Script.LengthM:F0} m)" : "the line was dropped: " + why);
+            LogLive();
             m_State = ToolState.PickBase;
             m_Edit = null;
             m_Draw = null;

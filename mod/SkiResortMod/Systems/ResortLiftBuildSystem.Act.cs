@@ -4,6 +4,7 @@
 // The steps are the queue's own (ResortLiftBuildSystem.Queue.cs). One difference: no waiting line, any line that is not built ends the act.
 // Engine notes: EngineNotes/StationPlaceToolSystem.md (Build queue, one act)
 
+using System;
 using Game.Common;
 using Game.UI.Localization;
 using Unity.Entities;
@@ -45,6 +46,77 @@ namespace SkiResortMod.Systems
         /// <summary>The type of the lift the player's act is building, null without one.</summary>
         internal LiftTypeDef ActType => m_NextAct?.Order.Type ?? (m_Job?.Act != null ? m_Job.Order.Type : null);
 
+        private bool ActRuns => m_NextAct != null || m_Job?.Act != null;
+        private const string ActBusy = "refused: a lift the player drew is being built";
+
+        private bool ActRefuses(string why)
+        {
+            if (ActRuns)
+                Mod.Log.Warn($"ResortLifts [queue]: build REFUSED ({why}) — a lift the player drew is being built");
+            return ActRuns;
+        }
+
+        private bool MayTake(ActTake step)
+        {
+            var tools = World.GetExistingSystemManaged<Game.Tools.ToolSystem>();
+            Game.Tools.ToolBaseSystem t = tools?.activeTool;
+            ActTool inHand = t == null || t == World.GetExistingSystemManaged<Game.Tools.DefaultToolSystem>() ? ActTool.Free
+                : t == m_Placer ? ActTool.Placer : t == m_LiftTool ? ActTool.LiftTool : ActTool.Other;
+            return LiftActRules.MayTake(step, inHand);
+        }
+
+        /// <summary>The plan of a failed act opens again, unless the player has another tool now.</summary>
+        private void TellPlayer(LiftAct act, ActFailure f)
+        {
+            if (f.ByPlayer || !MayTake(ActTake.Reopen))
+                m_LiftTool.ActLeft(f.ByPlayer);
+            else
+                m_LiftTool.ActFailed(act, f.Key, f.Notice);
+        }
+
+        /// <summary>The build system stops on an error. The act must not stay half built: LiftActUndoSystem gets its stations.</summary>
+        private void AbortAct(Exception cause, string where)
+        {
+            LiftJob job = m_Job;
+            bool act = job?.Act != null || m_NextAct != null;
+            m_NextAct = null;
+            if (!act)
+                return;
+            m_Job = null;
+            try
+            {
+                if (job != null)
+                {
+                    bool built = job.Ticket != null && job.Ticket.Outcome == ScriptOutcome.Built;
+                    AbortStation(job.BaseHad, built, job.Step == JobStep.Undoing, job.Base, job.BaseSerial);
+                    AbortStation(job.TopHad, built, job.Step == JobStep.Undoing, job.Top, job.TopSerial);
+                    if (!built)
+                        m_LiftTool.DropAct(job.Ticket);
+                }
+                m_LiftTool.ActLeft(false);
+                Mod.Log.Warn($"ResortLifts [act]: ended by an error in {where} ({cause.GetType().Name}); its new stations go back");
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Error(e, "!!! ResortLifts [act]: the end of a lift act failed — a station can stay");
+            }
+        }
+
+        private void AbortStation(bool stoodBefore, bool built, bool taken, Entity station, int serial)
+        {
+            Entity stands = Alive(station) != Entity.Null ? station
+                : serial != 0 && m_Placer.TryGetOutcome(serial, out StationPlaceToolSystem.PlaceOutcome o) && o != null ? Alive(o.Placed) : Entity.Null;
+            switch (LiftActRules.AfterError(stoodBefore, built, taken, stands != Entity.Null, serial != 0))
+            {
+                case ActStation.Take:
+                    m_Undo.Take(stands, PaidOf(serial));
+                    return;
+                case ActStation.TakeWhenPlaced:
+                    m_Undo.TakeWhenPlaced(serial);
+                    return;
+            }
+        }
+
         /// <summary>Takes a lift from the lift tool. The first step runs in the next tick. False while a lift is in flight.</summary>
         internal bool BuildAct(LiftAct act)
         {
@@ -59,6 +131,11 @@ namespace SkiResortMod.Systems
             LiftAct act = m_NextAct;
             m_NextAct = null;
             LiftAct.End b = act.Base, t = act.Top;
+            if (!MayTake(ActTake.FirstStation))
+            {
+                Refuse(act.Order, new HandCaller(act), "STOPPED", "the player took another tool");
+                return;
+            }
             if ((b.Station != Entity.Null && Alive(b.Station) == Entity.Null) || (t.Station != Entity.Null && Alive(t.Station) == Entity.Null))
             {
                 Refuse(act.Order, new HandCaller(act), "GONE", "a station of the line is gone");
@@ -120,8 +197,7 @@ namespace SkiResortMod.Systems
             LiftAct act = job.Act;
             ActFailure f = job.Failure;
             EndJob(job, SheetLiftState.Refused, f.Key, "the city has its money back" + (f.ByPlayer ? "; the player closed the tool" : string.Empty));
-            if (!f.ByPlayer)
-                m_LiftTool.ActFailed(act, f.Key, f.Notice);
+            TellPlayer(act, f);
         }
 
         private long PaidOf(int serial) => serial != 0 && m_Placer.TryGetOutcome(serial, out StationPlaceToolSystem.PlaceOutcome o) && o != null ? o.Paid : 0L;

@@ -50,6 +50,8 @@ namespace SkiResortMod.Systems
             if (m_Error.Tripped || !m_Tool.IsActive)
             {
                 m_LoggedPrompt = null;
+                if (!m_Error.Tripped && m_Tool.LeftNotice is LocalizedString left)   // the player has another tool, and a lift he confirmed was not built
+                    Show(m_Notice, ref m_LastNotice, left);
                 return;
             }
             try

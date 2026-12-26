@@ -95,6 +95,7 @@ click at that spot opens (`OpenLine`), so nothing changes at the click.
 - `TryFacts` gives rise, riders per hour and price to the tooltip and to the hub's card. The price is an estimate
   (`LiftActRules.Cost`): line, plus the stations that the open ends still need. It leaves out the tower heights, which the game's price has.
 - A mouse over the hub keeps the last plan. A plan to the cursor writes no log line (`PlanLog`).
+  When it is clicked or dropped, `LiftLine [cost]` gives the number of plans and the worst, mean and last time (`LogLive`).
 
 ## One act (`LiftLineToolSystem.Act.cs`)
 An end on open ground takes its station by itself. One Enter then builds base, top and line, or nothing.
@@ -105,13 +106,18 @@ An end on open ground takes its station by itself. One Enter then builds base, t
   use (`StationAlign.PlaceStation`). The planner reads the ground with the pads the stations will cut, as `LiftLineInput.PlanQueueLine`
   does. The plan at the cursor is the plan that is built, but for what the terrain does when the game cuts the lots.
 - **Roles:** `LiftActRules.RoleOfGroundEnd`. Next to a standing station: the other role. Else the lower end is the base.
+  A loose line end has the role of the station at the far end of its built line (`LiftActRules.FarEnd` walks there). The height of the loose
+  tower says nothing: the last tower of a line can stand on a crest. When no station stands there, the height of that far end counts.
 - **Ghost:** the coming stations and the spans that touch no coming station (`LiftActRules.GhostLeavesOut`). The line's end beside a ghost
   station would be a tower in the lot of that station. The overlay draws those spans. While the mouse moves, it draws the lots too.
 - **Price:** the game adds up the prices of its preview. The spans that are left out go onto one ghost station (`PriceGhost`). So the game
-  shows one price for the lift.
+  shows one price for the lift. The left-out spans get the game's own formula (`LiftActRules.SpanCost`), tower heights included.
+- **Red span:** a span beside a coming station is judged by the game only once both stations stand. `SpanBlocked` looks for a road, a track
+  or a building in the box of that span. It draws the span red (SPAN_BLOCKED). It is a warning, not a refusal: the game decides.
 - **City limits:** the first click on ground outside the city's land is refused. At the second end the lots of both stations count too.
   The notice is OUTSIDE_LAND. The rule is the trail tool's (`TrailSystem.Land`).
-- **Check (state Checking):** on Enter the city must have the price. Then the game's own validation of the ghost decides (`GhostError`).
+- **Check (state Checking):** on Enter the city must have the price of the ghost (`GhostCost`, the sum the game shows at the cursor). The queue
+  checks the same price. Then the game's own validation of the ghost decides (`GhostError`). Icons below `IconPriority.Error` do not count.
   Every error refuses, with one exception: OverlapExisting between two new parts of the ghost, since they are not built together.
   The notice names the bottom station, the top station or the fault of the line.
 - **Hand over:** `ResortLiftBuildSystem.BuildAct` gets a `LiftAct`: the spots, the standing station or loose end, the click order and the
@@ -119,6 +125,9 @@ An end on open ground takes its station by itself. One Enter then builds base, t
 - **Line:** the queue comes back with `TryActivateForAct`. The tool picks the two stations, takes the player's towers and builds as Enter
   does. After it the tool stays open for the next lift.
 - **Failure:** `ActFailed` opens the same plan again with the reason. The queue has then taken the stations back.
+  With another tool in the player's hand, or a new line in the lift tool, nothing opens. He gets only the word (`ActLeft`).
+- **A second line:** the player may draw the next lift while the first is built. The act's line needs the tool, because the game builds only
+  the preview of the active tool. So `StashLine` puts his ends and towers aside, and `RestoreLine` picks them again afterwards.
 - Logs: `LiftLine [act]` at the refusal and at the hand over.
 
 ## Preview

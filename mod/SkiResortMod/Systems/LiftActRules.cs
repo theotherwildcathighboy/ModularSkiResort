@@ -1,9 +1,10 @@
 // One lift as somebody asks for it: a lift type, the two spots its stations take, the stations that stand already. The lift build queue
 // builds an order for the Resort Planner, the lift tool plans and prices the same thing under the cursor. Pure: no World.
 // LiftOrder: the order. LiftActRules: its price, the station poses of a drawn line, what a failed build leaves. LiftLivePace: when the
-// line under the cursor is planned again. LiftBatch LA-1..LA-9.
+// line under the cursor is planned again. LiftBatch LA-1..LA-14.
 
 using System;
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -47,6 +48,24 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>The tool in hand when an act wants to take it: the default tool or none, the station placer, the lift tool, any other tool.</summary>
+    public enum ActTool : byte { Free, Placer, LiftTool, Other }
+
+    /// <summary>What an act needs the tool for. Top = the top station after a base of its own.</summary>
+    public enum ActTake : byte { FirstStation, Top, Line, Reopen }
+
+    /// <summary>What happens to a station of an act that an error ended.</summary>
+    public enum ActStation : byte { Keep, Take, TakeWhenPlaced }
+
+    /// <summary>One icon of the game on a part of the ghost.</summary>
+    public struct GhostMark
+    {
+        public string Error;   // ErrorType
+        public int Priority;   // IconPriority
+        public bool OwnPart;   // it names another new part of the ghost
+        public StationRole? On;   // the coming station it lies on, null = the line
+    }
+
     /// <summary>What a lift that was not built fails on, for the player's sentence.</summary>
     public enum ActReason : byte { Other, Money, Base, Top }
 
@@ -68,6 +87,101 @@ namespace SkiResortMod.Systems
             if (other.HasValue)
                 return other.Value == StationRole.Base ? StationRole.Top : StationRole.Base;
             return y < otherY || (y == otherY && first) ? StationRole.Base : StationRole.Top;
+        }
+
+        /// <summary>The side of the built line behind a loose end: walks from node to node to the far end. <paramref name="role"/> = the role of
+        /// the station there, null when that end is loose too. <paramref name="far"/> = the far end. <paramref name="next"/> writes a node's
+        /// neighbors on the line into the list.</summary>
+        public static void FarEnd<T>(T end, Action<T, List<T>> next, Func<T, StationRole?> roleOf, out StationRole? role, out T far) where T : IEquatable<T>
+        {
+            role = null;
+            far = end;
+            T from = end;
+            var around = new List<T>(4);
+            for (int step = 0; step < MaxWalk; step++)
+            {
+                around.Clear();
+                next(far, around);
+                int to = -1, ways = 0;
+                for (int i = 0; i < around.Count; i++)
+                    if (!around[i].Equals(from) && !around[i].Equals(far))
+                    {
+                        to = i;
+                        ways++;
+                    }
+                if (ways != 1)
+                    return;   // the far end, or a branch
+                from = far;
+                far = around[to];
+                role = roleOf(far);
+                if (role != null || far.Equals(end))
+                    return;
+            }
+        }
+
+        private const int MaxWalk = 1000;   // spans of one lift
+
+        /// <summary>May an act take the tool in hand? Another tool is the player's own, and so is a lift tool that is open between the act's two
+        /// stations. At the line the lift tool puts the player's own line aside first (LiftLineToolSystem.StashLine).</summary>
+        public static bool MayTake(ActTake step, ActTool inHand) => inHand != ActTool.Other && !(step == ActTake.Top && inHand == ActTool.LiftTool);
+
+        /// <summary>The planner's lifts and an act never run together. The hub's notice for a build call that cannot start, null = go.</summary>
+        public static string StartRefusal(bool actRuns, bool plannerBusy) => actRuns ? "Busy" : plannerBusy ? "RunsBusy" : null;
+
+        /// <summary>The build system stops on an error. A station the act placed goes, a request still with the placer goes once it stands. A
+        /// station that stood before stays, and so does a finished lift.</summary>
+        public static ActStation AfterError(bool stoodBefore, bool lineBuilt, bool alreadyTaken, bool stands, bool requested) =>
+            stoodBefore || lineBuilt || alreadyTaken ? ActStation.Keep : stands ? ActStation.Take : requested ? ActStation.TakeWhenPlaced : ActStation.Keep;
+
+        public const int ErrorPriority = 200;   // IconPriority.Error
+
+        /// <summary>What the game holds against the ghost, null = nothing: the first error, one on a station before one on the line. A warning does
+        /// not count. An overlap between two new parts does not count: they are built one after the other. Marks without any error icon at
+        /// all are an unknown error, because the game flagged the part.</summary>
+        public static string GhostError(IReadOnlyList<GhostMark> marks, out StationRole? role)
+        {
+            role = null;
+            string error = null;
+            bool own = false;
+            for (int i = 0; i < marks.Count; i++)
+            {
+                GhostMark m = marks[i];
+                if (m.Priority < ErrorPriority)
+                    continue;
+                if (m.OwnPart && m.Error == "OverlapExisting")
+                {
+                    own = true;
+                    continue;
+                }
+                if (error == null || (role == null && m.On != null))
+                {
+                    error = m.Error;
+                    role = m.On;
+                }
+            }
+            return error ?? (own ? null : "Other");
+        }
+
+        /// <summary>The game's price of one span (NetUtils.GetConstructionCost): pieces of 8 m, dearer by the higher end's height in steps of 10 m.</summary>
+        public static long SpanCost(float lengthM, float highEndM, long perPiece, long perPieceAndStep) =>
+            Math.Max(1L, (long)Math.Round(lengthM / 8f)) * (perPiece + Math.Max(0L, (long)Math.Round(highEndM / 10f)) * perPieceAndStep);
+
+        /// <summary>An order's whole price from what the city still pays (LiftOrder.StillToPay turned around).</summary>
+        public static long WholeCost(LiftTypeDef type, long toPay, bool hasBase, bool hasTop) =>
+            toPay + (hasBase ? type.StationCostBase : 0) + (hasTop ? type.StationCostTop : 0);
+
+        /// <summary>Something <paramref name="topY"/> high stands in the box the game gives a span from node a to node b (it starts
+        /// <paramref name="boxMinM"/> over the straight line). <paramref name="distanceM"/>: from a spot of the line to the thing in plan view.</summary>
+        public static bool InSpan(float3 a, float3 b, float halfWidthM, float boxMinM, float topY, Func<float2, float> distanceM)
+        {
+            int n = Math.Max(1, (int)math.ceil(math.distance(a.xz, b.xz) / 2f));
+            for (int i = 0; i <= n; i++)
+            {
+                float3 p = math.lerp(a, b, i / (float)n);
+                if (topY > p.y + boxMinM && distanceM(p.xz) < halfWidthM)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The two stations of a line drawn from tip to tip: each stands beyond its end, on the line's axis, its stub on the end. So

@@ -205,7 +205,7 @@ namespace SkiResortMod.Systems
         /// first step runs in a later tick. Returns the count of keys added.</summary>
         internal int BuildAll(string why)
         {
-            if (!IsArmed)
+            if (!IsArmed || ActRefuses(why))
                 return 0;
             List<uint> keys = m_Sheet.BuildAllKeys();
             BeginRunAccounting();
@@ -220,7 +220,7 @@ namespace SkiResortMod.Systems
         /// <summary>Build one row by its key (switched on or not). False when the key is unknown, built, or already queued.</summary>
         internal bool BuildOne(uint key, string why)
         {
-            if (!IsArmed)
+            if (!IsArmed || ActRefuses(why))
                 return false;
             ResortPlanSheet.Row r = m_Sheet.Find(key);
             if (r == null || !r.Buildable)
@@ -568,6 +568,11 @@ namespace SkiResortMod.Systems
                 case ResortPlanSheet.StationStep.Wait:
                     return;
                 case ResortPlanSheet.StationStep.AskTop:
+                    if (job.Act != null && !MayTake(job.BaseHad ? ActTake.FirstStation : ActTake.Top))
+                    {
+                        FailAct(job, new ActFailure { Key = "STOPPED", ByPlayer = true }, "the player took another tool before the top station");
+                        return;
+                    }
                     job.TopAsked = true;
                     if (!QueueStation(job, job.Order.TopDef, job.TopPosition, job.TopRotation, job.TopTag, out job.TopSerial))
                     {
@@ -666,6 +671,11 @@ namespace SkiResortMod.Systems
 
         private void BeginLine(LiftJob job)
         {
+            if (job.Act != null && !MayTake(ActTake.Line))
+            {
+                FailAct(job, new ActFailure { Key = "STOPPED", ByPlayer = true }, "the player took another tool before the line");
+                return;
+            }
             job.Step = JobStep.Line;
             job.StepFrame = m_Frame;
             job.Ticket = job.Act != null ? m_LiftTool.TryActivateForAct(job.Act, job.Base, job.Top)
@@ -757,10 +767,12 @@ namespace SkiResortMod.Systems
         private void EndJob(LiftJob job, SheetLiftState state, string reasonKey, string text)
         {
             m_Job = null;
-            m_QueueDone++;
             m_QueueRev++;
-            if (state == SheetLiftState.Refused)
-                m_QueueRefused++;
+            if (job.Act == null)   // the hub counts the run of the plan sheet
+            {
+                m_QueueDone++;
+                m_QueueRefused += state == SheetLiftState.Refused ? 1 : 0;
+            }
             bool written = job.Caller.Live;
             job.Caller.Stations(job.Base, job.Top);
             job.Caller.State(state, reasonKey);
@@ -779,13 +791,16 @@ namespace SkiResortMod.Systems
 
         private void Refuse(LiftOrder order, ILiftCaller caller, string reasonKey, string text)
         {
-            m_QueueRefused++;
-            m_QueueDone++;
             m_QueueRev++;
+            if (!(caller is HandCaller))
+            {
+                m_QueueRefused++;
+                m_QueueDone++;
+            }
             caller.State(SheetLiftState.Refused, reasonKey);
             Mod.Log.Warn($"ResortLifts [queue]: {order.Name} Refused ({reasonKey}) — {text}; queue {KeysText()}");
             if (caller is HandCaller hand)
-                m_LiftTool.ActFailed(hand.Act, reasonKey, null);
+                TellPlayer(hand.Act, new ActFailure { Key = reasonKey, ByPlayer = reasonKey == "STOPPED" });
         }
 
         private void StopAfterJob(string why)

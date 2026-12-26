@@ -3,9 +3,11 @@
 // Ghost: the coming stations and the line without the span beside each of them. The game does not join a line to a station that is not
 // built, and a free line end puts a tower into the station's lot. The overlay draws those spans.
 // Build: the game judges the ghost first (Checking). Sound: the lift build queue places base, top and line (ResortLiftBuildSystem.BuildAct).
-// A refusal there takes the act's stations back and opens the same plan again with the reason (ActFailed).
+// A refusal there takes the act's stations back and opens the same plan again with the reason (ActFailed). A line the player draws
+// meanwhile is put aside while the act's own line is built (StashLine).
 // Engine notes: EngineNotes/LiftLineToolSystem.md (One act)
 
+using System.Collections.Generic;
 using Colossal.Entities;
 using Game.City;
 using Game.Common;
@@ -66,15 +68,45 @@ namespace SkiResortMod.Systems
         private int m_CheckFrame, m_CheckSeen;
         private bool m_Handed;         // the build queue has the act: this tool waits for the station placer to take over
         private Entity m_PricedStation;   // the ghost station whose price holds the spans the ghost leaves out (PriceGhost)
+        private EntityQuery m_TempQuery;
+        private readonly List<LeftSpan> m_LeftSpans = new List<LeftSpan>(2);   // those spans of the ghost that stands
+        private readonly List<GhostMark> m_Marks = new List<GhostMark>();
+        private Game.Objects.SearchSystem m_ObjectSearch;
         private int m_PricedCost;
         private bool m_LandStanding;   // the end under the cursor, or its station, is outside the city's land
 
         private bool Coming => m_ComingA.On || m_ComingB.On;
 
+        /// <summary>A span beside a coming station, which the ghost leaves out. Blocked: a building or a road stands in its box.</summary>
+        private struct LeftSpan
+        {
+            public float3 A, B;
+            public float HighEndM;
+            public bool Blocked;
+        }
+
+        /// <summary>The line the player had in hand when an act's own line took the tool.</summary>
+        private sealed class StashedLine
+        {
+            public LiftTypeDef Type, Preset;
+            public LineEnd First, Second;
+            public bool HasSecond;
+            public float[][] Edits;
+        }
+
+        private StashedLine m_Stash;
+        private LocalizedString? m_LeftNotice;
+        private float m_LeftNoticeTime;
+
+        /// <summary>The word on an act that ended while the player had another tool (LiftLineTooltipSystem shows it at the cursor), else null.</summary>
+        internal LocalizedString? LeftNotice => m_LeftNotice.HasValue && UnityEngine.Time.unscaledTime - m_LeftNoticeTime < NoticeSeconds ? m_LeftNotice : null;
+
         private void CreateAct()
         {
             m_CityConfig = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             m_City = World.GetOrCreateSystemManaged<CitySystem>();
+            m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_TempQuery = GetEntityQuery(ComponentType.ReadOnly<Temp>(), ComponentType.Exclude<Deleted>());
             m_TempStationQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<PrefabRef>() },
@@ -106,8 +138,8 @@ namespace SkiResortMod.Systems
             if (!openA && !openB)
                 return true;
             float3 a = EndPos(m_Base), b = EndPos(end);
-            bool baseIsA = openA ? LiftActRules.RoleOfGroundEnd(RoleOf(end), a.y, b.y, true) == StationRole.Base
-                                 : LiftActRules.RoleOfGroundEnd(RoleOf(m_Base), b.y, a.y, false) == StationRole.Top;
+            bool baseIsA = openA ? LiftActRules.RoleOfGroundEnd(RoleOf(end, out float farB), a.y, math.isfinite(farB) ? farB : b.y, true) == StationRole.Base
+                                 : LiftActRules.RoleOfGroundEnd(RoleOf(m_Base, out float farA), b.y, math.isfinite(farA) ? farA : a.y, false) == StationRole.Top;
             StationDef baseDef = SkiCatalog.StationOf(m_Type.Index, StationRole.Base), topDef = SkiCatalog.StationOf(m_Type.Index, StationRole.Top);
             StationAlign.LiftPose pose = LiftActRules.PoseFromTips(baseIsA ? a.xz : b.xz, baseIsA ? b.xz : a.xz, baseDef, topDef);
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
@@ -147,7 +179,39 @@ namespace SkiResortMod.Systems
         private StationRole? RoleAt(bool first)
         {
             ComingStation s = first ? m_ComingA : m_ComingB;
-            return s.On ? s.Def.Role : RoleOf(first ? m_Base : m_Top);
+            return s.On ? s.Def.Role : RoleOf(first ? m_Base : m_Top, out _);
+        }
+
+        /// <summary>The station on this end's side of the lift: the picked one, or the one at the far end of a loose end's built line.
+        /// <paramref name="farY"/>: the height of that far end when no station stands there, else NaN.</summary>
+        private StationRole? RoleOf(LineEnd end, out float farY)
+        {
+            farY = float.NaN;
+            if (end.Kind == LiftLineEndKind.Station)
+                return EntityManager.TryGetComponent(end.Station, out PrefabRef pr) && m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd) ? sd.Role : (StationRole?)null;
+            if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node))
+                return null;
+            LiftActRules.FarEnd(end.Node, NextNodes, RoleAtNode, out StationRole? role, out Entity far);
+            if (role == null && far != end.Node)
+                farY = NodePos(far).y;
+            return role;
+        }
+
+        private void NextNodes(Entity node, List<Entity> into)
+        {
+            LineEdgesOf(node);
+            for (int i = 0; i < m_NodeEdges.Count; i++)
+                if (m_NodeEdgeTypes[i] == m_Type && EntityManager.TryGetComponent(m_NodeEdges[i], out Game.Net.Edge e))
+                    into.Add(e.m_Start == node ? e.m_End : e.m_Start);
+        }
+
+        /// <summary>The station whose stub holds the node: its own node, or one its stub ends at (StationJoinSystem.TryHolder).</summary>
+        private StationRole? RoleAtNode(Entity node)
+        {
+            StationRole? role = m_Census.RoleOfNode(node);
+            if (role != null || !StationJoinSystem.TryHolder(EntityManager, m_Catalog.MarkerEntity, node, m_AtEnd, out Entity station))
+                return role;
+            return EntityManager.TryGetComponent(station, out PrefabRef pr) && m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd) ? sd.Role : (StationRole?)null;
         }
 
         // ---- City limits ----
@@ -217,15 +281,126 @@ namespace SkiResortMod.Systems
             Temp t = EntityManager.GetComponentData<Temp>(station);
             if (station == m_PricedStation && t.m_Cost == m_PricedCost)
                 return;
-            LiftTowerPlan plan = m_Edit.Plan;
-            float left = 0f;
-            for (int i = 0; i < plan.Spans.Length; i++)
-                if (LiftActRules.GhostLeavesOut(i, plan.Spans.Length, m_ComingA.On, m_ComingB.On))
-                    left += plan.Spans[i].LengthM;
-            t.m_Cost += (int)math.max(0L, LiftActRules.Cost(m_Type, left, false, false));
+            bool priced = TryLinePrice(out PlaceableNetComposition price);
+            long left = 0L;
+            foreach (LeftSpan s in m_LeftSpans)
+            {
+                float lengthM = math.distance(s.A, s.B);
+                left += priced ? LiftActRules.SpanCost(lengthM, s.HighEndM, price.m_ConstructionCost, price.m_ElevationCost) : LiftActRules.Cost(m_Type, lengthM, false, false);
+            }
+            t.m_Cost += (int)math.max(0L, left);
             EntityManager.SetComponentData(station, t);
             m_PricedStation = station;
             m_PricedCost = t.m_Cost;
+        }
+
+        /// <summary>The game's prices for the line, from a new span of the ghost. False when the ghost has none.</summary>
+        private bool TryLinePrice(out PlaceableNetComposition price)
+        {
+            price = default;
+            using (NativeArray<Entity> edges = m_TempEdgeQuery.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in edges)
+                    if (EntityManager.GetComponentData<PrefabRef>(e).m_Prefab == m_LinePrefab && (EntityManager.GetComponentData<Temp>(e).m_Flags & TempFlags.Create) != 0 &&
+                        EntityManager.TryGetComponent(e, out Game.Net.Composition c) && EntityManager.TryGetComponent(c.m_Edge, out price))
+                        return true;
+            return false;
+        }
+
+        /// <summary>The price the game shows at the cursor (TempCostTooltipSystem.OnUpdate), with the spans PriceGhost added.</summary>
+        private long GhostCost()
+        {
+            const TempFlags Paid = TempFlags.Create | TempFlags.Delete | TempFlags.Modify | TempFlags.Replace | TempFlags.Upgrade | TempFlags.RemoveCost;
+            long sum = 0L;
+            using (NativeArray<Temp> all = m_TempQuery.ToComponentDataArray<Temp>(Allocator.Temp))
+                foreach (Temp t in all)
+                    if ((t.m_Flags & Paid) != 0 && (t.m_Flags & TempFlags.Cancel) == 0)
+                        sum += t.m_Cost;
+            return sum;
+        }
+
+        /// <summary>The spans the ghost leaves out, and whether a building or a road stands in one: the game judges those only once both
+        /// stations stand.</summary>
+        private void KeepLeftSpans(List<LiftLineNode> nodes, int from, int to)
+        {
+            m_LeftSpans.Clear();
+            if (from > 0)
+                m_LeftSpans.Add(LeftSpanOf(nodes[0], nodes[1]));
+            if (to < nodes.Count - 1 && nodes.Count > 2)
+                m_LeftSpans.Add(LeftSpanOf(nodes[nodes.Count - 1], nodes[nodes.Count - 2]));
+        }
+
+        private LeftSpan LeftSpanOf(LiftLineNode station, LiftLineNode tower) => new LeftSpan
+        {
+            A = station.Position, B = tower.Position, HighEndM = math.max(station.ElevationM, tower.ElevationM), Blocked = SpanBlocked(station.Position, tower.Position),
+        };
+
+        private bool SpanBlocked(float3 a, float3 b)
+        {
+            float half = m_C.HalfWidthM, boxMin = m_C.NetHeightMinM;
+            foreach (Entity edge in m_NearEdges)
+            {
+                Entity prefab = EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab;
+                if ((!EntityManager.HasComponent<RoadData>(prefab) && !EntityManager.HasComponent<TrackData>(prefab)) ||
+                    !EntityManager.TryGetComponent(edge, out Game.Net.Composition c) || !EntityManager.TryGetComponent(c.m_Edge, out NetCompositionData road) ||
+                    (road.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
+                    continue;
+                Colossal.Mathematics.Bezier4x3 curve = EntityManager.GetComponentData<Game.Net.Curve>(edge).m_Bezier;
+                float reach = half + 0.5f * road.m_Width;
+                float3 prev = curve.a;
+                for (int q = 1; q <= 4; q++)
+                {
+                    float3 next = Colossal.Mathematics.MathUtils.Position(curve, q * 0.25f);
+                    var piece = new Colossal.Mathematics.Line2.Segment(prev.xz, next.xz);
+                    if (LiftActRules.InSpan(a, b, reach, boxMin, math.max(prev.y, next.y) + road.m_HeightRange.max, p => Colossal.Mathematics.MathUtils.Distance(piece, p, out float _)))
+                        return true;
+                    prev = next;
+                }
+            }
+            var found = new NativeList<Entity>(16, Allocator.Temp);
+            try
+            {
+                var it = new XzBoxCollector(new Colossal.Mathematics.Bounds2(math.min(a.xz, b.xz) - half, math.max(a.xz, b.xz) + half), found);
+                var tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
+                deps.Complete();   // a read on the main thread, as EmitCorridorFells does
+                tree.Iterate(ref it);
+                foreach (Entity e in found)
+                {
+                    if (!EntityManager.HasComponent<Game.Buildings.Building>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
+                        !EntityManager.TryGetComponent(e, out Game.Objects.Transform at) || !EntityManager.TryGetComponent(e, out PrefabRef pr) ||
+                        !EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
+                        continue;
+                    LiftTreeCorridor.Footprint foot = LiftTreeCorridor.FootprintOf(at.m_Position, at.m_Rotation, geo.m_Bounds.min, geo.m_Bounds.max);
+                    if (LiftActRules.InSpan(a, b, half, boxMin, at.m_Position.y + geo.m_Bounds.max.y, p => LiftTreeCorridor.FootprintDistanceM(p, foot)))
+                        return true;
+                }
+            }
+            finally
+            {
+                found.Dispose();
+            }
+            return false;
+        }
+
+        private bool SpanStandsBlocked
+        {
+            get
+            {
+                if (m_Ghost && Coming)
+                    foreach (LeftSpan s in m_LeftSpans)
+                        if (s.Blocked)
+                            return true;
+                return false;
+            }
+        }
+
+        private void DrawBlockedSpans(OverlayRenderSystem.Buffer buffer)
+        {
+            if (!SpanStandsBlocked)
+                return;
+            foreach (LeftSpan s in m_LeftSpans)
+                if (s.Blocked)
+                    buffer.DrawLine(TowerColors[1], TowerColors[1], 0f, OverlayRenderSystem.StyleFlags.Projected, new Colossal.Mathematics.Line3.Segment(s.A, s.B),
+                        2f * m_C.HalfWidthM, new float2(1f, 1f));
         }
 
         /// <summary>The lots of the coming stations on the ground, also while the mouse moves and no ghost stands.</summary>
@@ -248,14 +423,6 @@ namespace SkiResortMod.Systems
 
         private void BeginCheck()
         {
-            TryFacts(out _, out _, out long cost);
-            Entity city = m_City.City;
-            if (city != Entity.Null && EntityManager.TryGetComponent(city, out PlayerMoney money) && money.money < cost)
-            {
-                Say($"LiftLine [act]: refused — the lift costs about {cost}, the city has {money.money}", T("REFUSED[NotEnoughMoney]"));
-                ScriptWaiting("the city cannot pay");
-                return;
-            }
             if (!m_Ghost || m_GhostEdit != m_Edit || m_GhostRevision != m_Edit.Revision)
             {
                 ClearGhost(null);
@@ -292,13 +459,20 @@ namespace SkiResortMod.Systems
                 m_CheckSeen = m_Frame;
             if (m_Frame - m_CheckSeen < CheckSettleFrames)
                 return;
+            PriceGhost();
+            long cost = GhostCost();
+            if (EntityManager.TryGetComponent(m_City.City, out PlayerMoney money) && money.money < cost)
+            {
+                CheckRefused($"the lift costs {cost}, the city has {money.money}", T("REFUSED[NotEnoughMoney]"));
+                return;
+            }
             if (!m_ErrorQuery.IsEmptyIgnoreFilter && GhostError(out string error, out StationRole? role))
             {
                 string kinds = DescribeErrors(out string summary, out _);
                 CheckRefused(summary + kinds, ActNotice(error, role));
                 return;
             }
-            LiftAct act = MakeAct();
+            LiftAct act = MakeAct(cost);
             if (!World.GetOrCreateSystemManaged<ResortLiftBuildSystem>().BuildAct(act))
             {
                 CheckRefused("the lift build queue is busy", T("QUEUE_BUSY"));
@@ -307,7 +481,7 @@ namespace SkiResortMod.Systems
             m_Handed = true;
             m_CheckFrame = m_Frame;
             Mod.Log.Info($"LiftLine [act]: the game takes both stations and the line — {Describe(m_Base)} -> {Describe(m_Top)} goes to the lift build queue, " +
-                         $"about {act.Order.Cost} with both stations; {m_Edit.Describe()}");
+                         $"price {cost} (the preview's), {act.Order.Cost} with the stations that stand; {m_Edit.Describe()}");
         }
 
         private void CheckRefused(string why, LocalizedString notice)
@@ -320,13 +494,10 @@ namespace SkiResortMod.Systems
             ScriptWaiting(why);
         }
 
-        /// <summary>What the game holds against the ghost: the error type and the station it lies on (null = the line). An overlap between two
-        /// new parts of the ghost does not count: the queue builds them one after the other, and the game judges each against what stands.</summary>
+        /// <summary>What the game holds against the ghost: the error type and the station it lies on (null = the line). LiftActRules.GhostError judges.</summary>
         private bool GhostError(out string error, out StationRole? role)
         {
-            error = null;
-            role = null;
-            bool own = false;
+            m_Marks.Clear();
             using (NativeArray<Entity> flagged = m_ErrorQuery.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in flagged)
                 {
@@ -337,23 +508,17 @@ namespace SkiResortMod.Systems
                         Entity icon = icons[k].m_Icon;
                         if (!EntityManager.TryGetComponent(icon, out PrefabRef kind) || !EntityManager.TryGetComponent(kind.m_Prefab, out ToolErrorData data))
                             continue;
-                        string type = data.m_Error.ToString();
-                        if (type == nameof(ErrorType.OverlapExisting) && EntityManager.TryGetComponent(icon, out Target target) &&
-                            EntityManager.TryGetComponent(target.m_Target, out Temp part) && (part.m_Flags & TempFlags.Create) != 0)
+                        m_Marks.Add(new GhostMark
                         {
-                            own = true;
-                            continue;
-                        }
-                        StationRole? on = StationOf(e);
-                        if (error == null || (role == null && on != null))
-                        {
-                            error = type;
-                            role = on;
-                        }
+                            Error = data.m_Error.ToString(),
+                            Priority = EntityManager.TryGetComponent(icon, out Icon look) ? (int)look.m_Priority : LiftActRules.ErrorPriority,
+                            OwnPart = EntityManager.TryGetComponent(icon, out Target target) && EntityManager.TryGetComponent(target.m_Target, out Temp part) &&
+                                      (part.m_Flags & TempFlags.Create) != 0,
+                            On = StationOf(e),
+                        });
                     }
                 }
-            if (error == null && !own)
-                error = "Other";   // flagged without an icon
+            error = LiftActRules.GhostError(m_Marks, out role);
             return error != null;
         }
 
@@ -382,15 +547,16 @@ namespace SkiResortMod.Systems
             return role == StationRole.Base ? T("REFUSED_BASE") : T("REFUSED_TOP");
         }
 
-        private LiftAct MakeAct()
+        /// <param name="toPay">The price of the ghost.</param>
+        private LiftAct MakeAct(long toPay)
         {
             bool firstIsBase = m_ComingA.On ? m_ComingA.Def.Role == StationRole.Base : m_ComingB.Def.Role == StationRole.Top;
             // The ends as clicked, not the stubs: the same numbers give the same poses again (PlaceComing).
             float2 first = EndPos(m_Base).xz, second = EndPos(m_Top).xz;
+            long cost = toPay > 0L ? LiftActRules.WholeCost(m_Type, toPay, !Comes(StationRole.Base), !Comes(StationRole.Top)) : LiftActRules.Cost(m_Type, m_Edit.LengthM, true, true);
             return new LiftAct
             {
-                Order = LiftOrder.FromTips("hand " + m_Type.Id, m_Type, firstIsBase ? first : second, firstIsBase ? second : first,
-                                           LiftActRules.Cost(m_Type, m_Edit.LengthM, true, true)),
+                Order = LiftOrder.FromTips("hand " + m_Type.Id, m_Type, firstIsBase ? first : second, firstIsBase ? second : first, cost),
                 FirstIsBase = firstIsBase, First = ActEnd(m_Base), Second = ActEnd(m_Top), Edits = m_Edit.Edits,
             };
         }
@@ -413,15 +579,60 @@ namespace SkiResortMod.Systems
             return StartScript(t, $"one act, stations {SkiLog.Ent(baseStation)} / {SkiLog.Ent(topStation)}");
         }
 
-        /// <summary>The act ended without a lift and its stations are gone. The same plan opens again, with the reason.</summary>
+        /// <summary>The act ended without a lift and its stations are gone. The same plan opens again, with the reason. A line the player has in hand
+        /// stays, and only gets the reason.</summary>
         internal void ActFailed(LiftAct act, string reasonKey, LocalizedString? notice)
         {
+            if (IsActive && !m_Handed && (m_State != ToolState.PickBase || m_Stash != null))
+            {
+                Say($"LiftLine [act]: the failed plan does not open again ({reasonKey}): the player draws another line", T("ACT_BACK"));
+                return;
+            }
             StartScript(new ScriptTicket
             {
                 Serial = ++m_ScriptSerial, Why = act.Order.Name + " again", Type = act.Order.Type, Act = act, Reopens = true, StationA = act.First.Station,
                 StationB = act.Second.Station, Notice = notice ?? ReasonNotice(reasonKey),
             }, "the plan of an act that did not build (" + reasonKey + ")");
         }
+
+        /// <summary>The act ended and the plan does not open again: the player's tool stays, the word comes at the cursor.
+        /// <paramref name="closed"/>: he took the tool away himself.</summary>
+        internal void ActLeft(bool closed)
+        {
+            m_LeftNotice = m_Notice = closed ? T("ACT_LEFT") : T("ACT_BACK");
+            m_LeftNoticeTime = m_NoticeTime = UnityEngine.Time.unscaledTime;
+            Mod.Log.Info($"LiftLine [act]: the plan does not open again ({(closed ? "the player took another tool" : "not his doing")}); told at the cursor");
+        }
+
+        /// <summary>The player's own line goes aside while the act's line is built (UpdateScript). RestoreLine picks it again.</summary>
+        private void StashLine(LiftTypeDef preset)
+        {
+            if (m_State != ToolState.Edit && (m_State != ToolState.PickTop || m_LivePlan && m_Type == null))
+                return;
+            m_Stash = new StashedLine
+            {
+                Type = m_Type, Preset = preset, First = m_Base, Second = m_Top, HasSecond = m_State == ToolState.Edit, Edits = m_State == ToolState.Edit ? m_Edit?.Edits : null,
+            };
+            Mod.Log.Info($"LiftLine [act]: the player's {m_State} line ({Describe(m_Base)}) waits while the act's line is built");
+        }
+
+        /// <summary>True when the player's line was picked again this frame.</summary>
+        private bool RestoreLine()
+        {
+            StashedLine s = m_Stash;
+            if (s == null || m_State != ToolState.PickBase || (m_Script != null && !m_Script.Final))
+                return false;
+            m_Stash = null;
+            m_Preset = s.Preset;
+            ClearGhost(null);
+            bool first = TryAgain(ref s.First) && PickEnd(s.First, s.Type), second = first && s.HasSecond && TryAgain(ref s.Second) && PickEnd(s.Second, s.Type);
+            if (second && m_Edit.TakeEdits(s.Edits))
+                Replan("the player's towers on it");
+            Mod.Log.Info($"LiftLine [act]: the player's line is back: first end {(first ? "yes" : "no")}, second end {(!s.HasSecond ? "not picked yet" : second ? "yes" : "no")}");
+            return true;
+        }
+
+        private bool TryAgain(ref LineEnd e) => e.Kind == LiftLineEndKind.Station ? ScriptStationEnd(e.Station, out e, out _) : EndAlive(e);
 
         /// <summary>The line of a failed act leaves the tool before its stations go.</summary>
         internal void DropAct(ScriptTicket t)

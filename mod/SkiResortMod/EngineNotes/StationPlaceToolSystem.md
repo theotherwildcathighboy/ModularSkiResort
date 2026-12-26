@@ -145,7 +145,12 @@ steps are the steps above, with these differences:
   gets the full price back. The price is `Recent.m_ModificationCost`, which the game writes when it charges (ApplyObjectsSystem.cs:705). Without it, the
   money that the placer saw leave counts. The game's bulldozer pays only a share.
 - Then the queue waits `SettleMinFrames`, since the ground comes back after the stations. The lift tool opens the same plan with the reason.
-- The player closes the tool in the middle (Esc, another tool): the same undo, but the tool does not open again.
+- The player closes the tool in the middle (Esc, another tool): the same undo, but the tool does not open again. This includes a tool that he
+  takes while the ground settles: the act never takes a tool out of his hand (`LiftActRules.MayTake`).
+- The planner's Build lifts and an act never run together. The hub says "Busy" (`LiftActRules.StartRefusal`). An act does not count in the
+  hub's "lift 2 / 3".
+- An exception in the queue ends the act too (`AbortAct`). `LiftActUndoSystem` is a system of its own, so it still takes the stations back,
+  also one that the placer has in hand (`TakeWhenPlaced`).
 - A game saved during the few seconds of the act can hold the stations without their line. After the load they are normal stations.
 - Test: the dev trigger `"failact"` lets the next act fail at its line.
 - Log: `ResortLifts [act]` and `LiftAct [undo]`.
