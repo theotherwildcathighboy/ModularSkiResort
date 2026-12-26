@@ -1513,7 +1513,7 @@ function run(srcDir) {
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
     // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
     // lifts 2960 -> 3060: the switch that opens the two lifts of a mid station in summer, what it does and what both cost a month (three texts).
-    // build 4065 -> 4215, tools 14960 -> 15065: a trail is built when the button comes up (the check and its tip) and a click picks one (its bar, and
+    // build 4065 -> 4215, tools 14960 -> 15065 (15090 with "not today" and the plainer names of the avalanche morning): a trail is built when the button comes up (the check and its tip) and a click picks one (its bar, and
     // one prompt per act beside the cursor, one shows); the five words of the old Mode row left. trails 11050 -> 11290: a built trail's Ground row
     // with what a road costs, and its Undo (232 over).
     // page 4810 -> 4830: why the upper lift of a mid station has no power (one of the reasons, one shows).
@@ -1527,7 +1527,7 @@ function run(srcDir) {
     // page 4830 -> 5600: the season goals (fifteen kinds of goal, three show in a fold), their tip and their two lines on the season card.
     // page 5600 -> 6040: what a ski area is known for: one line under the stars, its tip names what the four need.
     // page 6040 -> 6620: what the stars 3 to 5 ask for (the counts, the extras, the good months with their reasons); three show, the others in a fold and in tips.
-    const HUB_TEXT_BUDGET = { page: 6620, overview: 19434, card: 816, trails: 11430, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15065 };
+    const HUB_TEXT_BUDGET = { page: 6620, overview: 19434, card: 816, trails: 11430, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
