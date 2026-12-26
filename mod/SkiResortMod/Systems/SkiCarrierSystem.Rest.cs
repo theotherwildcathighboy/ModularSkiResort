@@ -484,7 +484,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (stand++ < 40)
                     at.Append(at.Length > 0 ? "," : "").Append(System.FormattableString.Invariant(
-                        $"{{\"kind\":{c.Rest.Kind},\"cheers\":{(c.Rest.Cheers ? 1 : 0)},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{math.abs(c.Rest.LeaveAt) - m_ClockS:F1}}}"));
+                        $"{{\"kind\":{c.Rest.Kind},\"cheers\":{(c.Rest.Cheers ? 1 : 0)},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{math.abs(c.Rest.LeaveAt) - m_ClockS:F1} }}"));
             }
             sb.Append(",\"places\":").Append(places).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops)
               .Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":").Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("]}");

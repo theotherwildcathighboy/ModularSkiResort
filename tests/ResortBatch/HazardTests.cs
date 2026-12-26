@@ -18,7 +18,8 @@
 //   HZ-GATE      HazardRules.ReadyToPass (critique M1) and the boarding / loop inputs (critique M4).
 //   HZ-SEASON    the score, the off-season, the staff and the billing never read a hazard (critique M3): a source gate. One read is
 //                allowed: the danger word that opens a closed patrol (PatrolSeasonTests).
-//   HZ-MONEY     r15: the hazard files never reach the feature editor or the money API (a hazard close never charges): a source gate.
+//   HZ-MONEY     the hazard files never reach the feature editor or the money API (a hazard close never charges): a source gate. One
+//                payment is allowed: the blast of an avalanche morning, and only from the player's click.
 //   DB-1..DB-6   DestroyedRules. DB-SRC: every reader of our buildings still calls its rule (a source gate, so a refactor cannot drop one).
 // Not covered headless: SkiHazardSystem (ECS), the readers' ECS side (test slot 8 in T354A-REPORT).
 
@@ -315,6 +316,7 @@ namespace ResortBatch
 
         // The three vanilla climates and the r2c-g high top (Continental, precipitation x1.60, air -3.00 C: the field log's 46 powder hours
         // exactly, 61 snow-hours at +1642 m; scratch calib.cjs, T354A-REPORT "Critique fixes" H1). Heights above the climate's base.
+        internal static (string Name, float[] Heights)[] Climates => s_Climates;
         private static readonly (string Name, float[] Heights)[] s_Climates =
         {
             ("ContinentalMountainVillageClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
@@ -690,6 +692,12 @@ namespace ResortBatch
             Check(Assign(new List<PatrolCoverageRules.Run> { R(1, 1000.5f, 0, 5, 1f) }, new List<PatrolCoverageRules.Patrol> { P(9, 0, 0) }, out _, out c2) == 0.0 && !c2[0],
                   "CV-2", "a top at 1000.5 m covered");
 
+            // the area each patrol covers: together what the runs got, none over its capacity
+            var used = new double[2];
+            PatrolCoverageRules.Assign(runs, pats, new double[runs.Count], new bool[runs.Count], used);
+            Check(Near((used[0] + used[1]) / 10000.0, 24.0, 1e-9) && used[0] <= PatrolCoverageRules.CapacityM2(false) && used[1] <= PatrolCoverageRules.CapacityM2(false),
+                  "CV-1", "used " + used[0] + " + " + used[1]);
+
             // CV-3 capacity: a hut 12 ha, an HQ 24 ha
             Check(Near(Assign(new List<PatrolCoverageRules.Run> { R(1, 0, 0, 20, 1f) }, new List<PatrolCoverageRules.Patrol> { P(9, 0, 0) }, out ha, out bool[] c3), 0.6, 1e-9)
                   && ha[0] == 12 && c3[0], "CV-3", "hut on a 20 ha run: 12 ha, 60 %, covered");
@@ -932,8 +940,19 @@ namespace ResortBatch
                     continue;
                 hazardFiles++;
                 string code = StripLineComments(File.ReadAllText(path));
+                bool morning = name == "SkiHazardSystem.Morning.cs";
                 foreach (string sym in s_MoneySymbols)
-                    Check(Count(code, sym) == 0, "HZ-MONEY", name + " uses " + sym + ": a hazard close must never charge the player");
+                    Check(Count(code, sym) == 0 || (morning && sym == "PlayerMoney"), "HZ-MONEY", name + " uses " + sym + ": a hazard close must never charge the player");
+                Check(Count(code, "PayBlast(") == (morning ? 2 : 0) && Count(code, "ChooseMorning(") == (morning ? 1 : 0) && Count(code, ".Subtract(") == (morning ? 1 : 0) &&
+                      Count(code.Replace(" ", "").ToLowerInvariant(), "money.add(") == 0,
+                    "HZ-MONEY", name + ": a blast is paid outside ChooseMorning, the money moves another way, or ChooseMorning is called by the simulation");
+            }
+            foreach (string path in Directory.GetFiles(Path.GetDirectoryName(SystemsDir), "*.cs", SearchOption.AllDirectories))
+            {
+                string name = Path.GetFileName(path);
+                if (name != "SkiHazardSystem.Morning.cs")
+                    Check(Count(StripLineComments(File.ReadAllText(path)), "ChooseMorning(") == (name == "SkiResortHubUISystem.Morning.cs" ? 1 : 0), "HZ-MONEY",
+                          name + ": only the hub's click may call ChooseMorning, it can take money");
             }
             Check(hazardFiles >= 5, "HZ-MONEY", "found only " + hazardFiles + " hazard files; the money check would be empty");
         }

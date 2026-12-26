@@ -593,6 +593,13 @@ Appended fields and bindings by contract:
   euGreen, price, skiers, tooDear and waits (lifts whose towers need fitting by hand). Its `map` holds 8 SVG path texts (`PLAN_MAP`). It is empty without a preview. `choiceEdited` says that the player
   switched lifts or trails since the pick. `density` is gone, and `quickRunsSet` takes
   `plan` in its place. The money moves without a tool revision, so `ChoicesShort` is part of the push test.
+- 149 (avalanche morning): new binding `avalancheMornings`, one row per ski area whose trails wait for the morning control, or whose dangerous
+  trails no patrol covers (`SkiHazardSystem.Mornings`). `quiet` rows are for trails that will close later that day. It is always observed, because the launcher shows a mark. New trigger
+  `avalancheMorning(sign, choice)`. `SKI_DAY_EVENT` has `AvalancheBlast` (25).
+- 148 (hotels and the building card): new binding `buildingCard` { kind, building, area, item, action, payable, lines }, always observed. Its lines are { slot, fact, a, b, c }. SkiMergeSystem.md, "Hub: the building card", has the rules.
+  New panel binding `hotels`: rows of { sign, building, name, rented, rooms, people, skiing }. `mergeOverlay` has `hotels` after `tooSmall`.
+  New triggers: `makeLodge (Entity)` and `stopLodge (Entity)`. Gone: the bindings `mergeCard`, `mergedLodges`, `busCard` and `staffCard`, the triggers
+  `mergeBuilding` and `unmergeBuilding`. The bus card could not show since depots take no guests. The staff card is a line of the building card. `ResortLive.hotel*` count every hotel of the area.
 - 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.
   `cost` of a lift is now an estimate with the stations its open ends take (`LiftActRules.Cost`). The numbers are there from the first end on:
   the line to the cursor is a real plan (LiftLineToolSystem.Live.cs). `NoLift` names the lift item, not the base station.

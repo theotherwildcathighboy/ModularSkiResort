@@ -45,9 +45,11 @@ namespace SkiResortMod.Systems
         /// <summary>Assigns <paramref name="patrols"/>' capacity to <paramref name="runs"/>. <paramref name="assignedM2"/> and
         /// <paramref name="covered"/> are indexed like <paramref name="runs"/> (resized by the caller to at least runs.Count). Returns the
         /// coverage share 0..1 (1 when the need is 0: nothing to cover). Allocates two small index arrays per call.</summary>
-        public static double Assign(IReadOnlyList<Run> runs, IReadOnlyList<Patrol> patrols, double[] assignedM2, bool[] covered)
+        public static double Assign(IReadOnlyList<Run> runs, IReadOnlyList<Patrol> patrols, double[] assignedM2, bool[] covered, double[] usedM2 = null)
         {
             int n = runs?.Count ?? 0, m = patrols?.Count ?? 0;
+            for (int j = 0; usedM2 != null && j < m; j++)
+                usedM2[j] = 0.0;
             double need = 0.0, got = 0.0;
             for (int i = 0; i < n; i++)
             {
@@ -111,6 +113,8 @@ namespace SkiResortMod.Systems
                     if (take <= 0.0)
                         continue;
                     left[j] -= take;
+                    if (usedM2 != null)
+                        usedM2[j] += take;
                     want -= take;
                     assignedM2[i] += take;
                 }

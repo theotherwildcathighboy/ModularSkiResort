@@ -21,6 +21,7 @@ export type LocEntry = readonly [key: string, english: string];
 export const LOC = {
   title: ["SkiResort.Hub.TITLE", "Ski Resort"],
   launcherTooltip: ["SkiResort.Hub.LAUNCHER_TOOLTIP", "Ski Resorts"],
+  launcherMorning: ["SkiResort.Hub.LAUNCHER_MORNING", "Ski Resorts: trails wait for avalanche control"],
   notConnected: ["SkiResort.Hub.NOT_CONNECTED", "The mod is not answering: its hub system is missing or failed. See SkiResortMod.Mod.log."],
   stampDiffers: ["SkiResort.Hub.STAMP_DIFFERS", "The UI bundle comes from a different build than the DLL."],
   uiError: ["SkiResort.Hub.UI_ERROR", "The Ski Resort hub hit an error and was closed. Details are in the mod log."],

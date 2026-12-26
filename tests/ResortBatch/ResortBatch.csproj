@@ -143,6 +143,9 @@
   <!-- Ski days -->
   <ItemGroup>
     <Compile Include="SkiDayTests.cs" />
+    <!-- The hotels within the walk of a road lodge, HW1-HW14. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HotelWalkRules.cs" Link="HotelWalkRules.cs" />
+    <Compile Include="HotelWalkTests.cs" />
     <Compile Include="SkiDayTimingTests.cs" />
     <!-- 1.1 T342: the day ledger (pure: System + Unity.Mathematics). The resident half is in LiftBatch (needs SkiAbilityRules). -->
     <Compile Include="DaylightTests.cs" />
@@ -167,6 +170,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
     <!-- 1.1 T354a: mountain hazards (AV-1..AV-12 with the fixture climate replay, CV-1..CV-6, HZ-OFF, DB-1..DB-6, DB-SRC; pure). -->
     <Compile Include="HazardTests.cs" />
+    <Compile Include="AvalancheMorningTests.cs" />
     <Compile Include="RushTests.cs" />
     <Compile Include="MorningTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTripDay.cs" Link="SkiDayTripDay.cs" />
@@ -176,6 +180,7 @@
     <Compile Include="OutingStartTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutingRules.cs" Link="SkiOutingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheMorningRules.cs" Link="AvalancheMorningRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolCoverageRules.cs" Link="PatrolCoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DestroyedRules.cs" Link="DestroyedRules.cs" />

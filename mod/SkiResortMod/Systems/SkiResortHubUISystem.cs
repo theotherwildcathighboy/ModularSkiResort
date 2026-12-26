@@ -37,9 +37,6 @@ namespace SkiResortMod.Systems
         public const string Group = "skiResort";
 
         /// <summary>The Ski Bus card refreshes twice a second at 60 fps.</summary>
-        private const int BusCardRefreshFrames = 30;
-        // bindings.ts BusCardStateName.
-        private const string BusCardRunning = "running", BusCardNoRoad = "noRoad", BusCardNoHillLodge = "noHillLodge", BusCardOff = "off";
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
@@ -185,8 +182,6 @@ namespace SkiResortMod.Systems
         private Entity m_LockSign = Entity.Null;   // the shown sign the locks were evaluated for (a switch re-checks)
         private int m_ActiveItem = -1;
 
-        /// <summary>bindings.ts BusCardState: the card beside the game's panel for a selected coach or depot. GuestsMonth -1 = unknown,
-        /// DistanceM = straight line to the hill lodge, what the bill counts (0 = unknown), State = bindings.ts BusCardStateName.</summary>
         /// <summary>The last re-emitted run (bindings.ts RunReplaced). Seq counts replacements this load. 0 = none.</summary>
         public struct HubRunReplaced : IJsonWritable, IEquatable<HubRunReplaced>
         {
@@ -236,56 +231,6 @@ namespace SkiResortMod.Systems
             public bool Equals(HubJoinRefused other) => Trail == other.Trail && Partly == other.Partly && (Why ?? "") == (other.Why ?? "") && ShortM == other.ShortM;
             public override bool Equals(object obj) => obj is HubJoinRefused o && Equals(o);
             public override int GetHashCode() => Trail.GetHashCode();
-        }
-
-        public struct HubBusCardState : IJsonWritable, IEquatable<HubBusCardState>
-        {
-            public bool Shown;
-            public string Area;
-            public int GuestsMonth;
-            public int BillMonth;
-            public int DistanceM;
-            public string State;
-
-            public void Write(IJsonWriter writer)
-            {
-                writer.TypeBegin("SkiResortMod.BusCardState");
-                writer.PropertyName("shown");
-                writer.Write(Shown);
-                writer.PropertyName("area");
-                writer.Write(Area ?? "");
-                writer.PropertyName("guestsMonth");
-                writer.Write(GuestsMonth);
-                writer.PropertyName("billMonth");
-                writer.Write(BillMonth);
-                writer.PropertyName("distanceM");
-                writer.Write(DistanceM);
-                writer.PropertyName("state");
-                writer.Write(State ?? "");
-                writer.TypeEnd();
-            }
-
-            public bool Equals(HubBusCardState other)
-            {
-                return Shown == other.Shown && GuestsMonth == other.GuestsMonth && BillMonth == other.BillMonth && DistanceM == other.DistanceM &&
-                       string.Equals(Area ?? "", other.Area ?? "", StringComparison.Ordinal) &&
-                       string.Equals(State ?? "", other.State ?? "", StringComparison.Ordinal);
-            }
-
-            public override bool Equals(object obj) => obj is HubBusCardState other && Equals(other);
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    int h = Shown ? 1 : 0;
-                    h = h * 31 + GuestsMonth;
-                    h = h * 31 + BillMonth;
-                    h = h * 31 + DistanceM;
-                    h = h * 31 + (Area ?? "").GetHashCode();
-                    return h * 31 + (State ?? "").GetHashCode();
-                }
-            }
         }
 
         /// <summary>bindings.ts GladeState. Reason is a locale key constant (reference-stable).</summary>
@@ -559,7 +504,6 @@ namespace SkiResortMod.Systems
         private readonly ArrayPush m_ProblemsPush = new ArrayPush("problems");
         private readonly ArrayPush m_HistoryPush = new ArrayPush("history");
         private readonly ArrayPush m_LodgeParkingPush = new ArrayPush("lodgeParking");
-        private readonly ArrayPush m_MergedPush = new ArrayPush("mergedLodges");
 
         private enum RequestKind : byte
         {
@@ -573,7 +517,7 @@ namespace SkiResortMod.Systems
             SetRunPropSpacing,               // the Runs view's prop rows (Bool = lights, Int = meters)
             SetRunGroomed,                   // Groomed on (Bool) or off by a re-emit (SkiRunReemitSystem)
             SetDrawRun,                      // the Run tile's option row (Text = key, Int = value)
-            MergeBuilding, UnmergeBuilding,  // the merge card (Int = tier) in SkiResortHubUISystem.Merge.cs
+            UseAsLodge, StopLodge,  // the building card, SkiResortHubUISystem.Merge.cs
             ArmMergeOverlay,                 // the merge overlay chip (Bool = arm)
             SyncCard, SyncInclude, SyncKeep, SyncRun,   // Sync Resort (SkiResortHubUISystem.Sync.cs)
             SetTicketPrice,                  // the default ticket price (Int = price; the bridge sends it, the Money view's slider sends setAreaTicket)
@@ -596,6 +540,7 @@ namespace SkiResortMod.Systems
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
             HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
+            AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
         }
 
         private struct Request
@@ -704,10 +649,6 @@ namespace SkiResortMod.Systems
             public string RawName;  // NameSystem's string for the lodge (the poll compares references). null = no custom name
             public string Name;     // LodgeNumberRule.DisplayName(RawName): null = none, the tier word and number show
         }
-        private ValueBinding<HubBusCardState> m_BusCard;   // always observed. Costs a compare per frame until a coach or depot is selected
-        private readonly List<SkiDaySystem.DepotView> m_BusCardViews = new List<SkiDaySystem.DepotView>(2);
-        private Entity m_BusCardSelected, m_BusCardDepot;
-        private int m_BusCardTicks;
 
         /// <summary>The DLL's stamp as a runtime value (BuildStamp.Value is a const: comparing it with
         /// another constant would be a compile-time expression).</summary>
@@ -891,7 +832,6 @@ namespace SkiResortMod.Systems
             m_HistoryPush.Binding = m_History = new RawValueBinding(Group, "history", GuardWriter("history", WriteHistoryRows));
             m_LodgeParkingPush.Binding = m_LodgeParking = new RawValueBinding(Group, "lodgeParking", GuardWriter("lodgeParking", WriteLodgeParking));
             m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", GuardWriter("lodgeSeats", WriteLodgeSeats));
-            m_MergedPush.Binding = m_Merged = new RawValueBinding(Group, "mergedLodges", GuardWriter("mergedLodges", WriteMergedLodges));
             m_BuildingsPush.Binding = m_Buildings = new RawValueBinding(Group, "buildings", GuardWriter("buildings", WriteBuildings));
 
             // Values (C# → UI), in bindings.ts order (gate R1 needs the literals).
@@ -922,7 +862,6 @@ namespace SkiResortMod.Systems
             AddBinding(m_LiftLine = new ValueBinding<HubLiftLineState>(Group, "liftLine",
                 new HubLiftLineState(false, false, "")));   // panel binding, no Demand
             AddBinding(m_QuickRuns = new RawValueBinding(Group, "quickRuns", GuardWriter("quickRuns", WriteQuickRuns)));   // panel binding, no Demand
-            AddBinding(m_BusCard = new ValueBinding<HubBusCardState>(Group, "busCard", default));   // not a panel binding
             AddBinding(m_LodgeParking);   // panel binding (the Guests view), no Demand
             AddBinding(m_RunReplaced = new ValueBinding<HubRunReplaced>(Group, "runReplaced", default));
             AddBinding(m_JoinRefused = new ValueBinding<HubJoinRefused>(Group, "joinRefused", default));
@@ -930,14 +869,15 @@ namespace SkiResortMod.Systems
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // the Run tile's option row (.DrawRun.cs)
             AddBinding(m_GuideBinding = new ValueBinding<HubGuide>(Group, "guide", default));   // the opening guide, panel binding, no Demand (.Guide.cs)
             AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // panel binding, no Demand (.KeyHints.cs)
-            AddBinding(m_Merged);         // panel binding (the Overview fold), no Demand
-            AddBinding(m_MergeCard = new ValueBinding<HubMergeCardState>(Group, "mergeCard", default));   // always observed, like busCard
+            InitCard();
+            AddBinding(m_CardBinding = new RawValueBinding(Group, "buildingCard", GuardWriter("buildingCard", WriteCard)));   // always observed: a compare per frame (.Card.cs)
+            m_HotelsPush.Binding = m_HotelsBinding = new RawValueBinding(Group, "hotels", GuardWriter("hotels", WriteHotels));
+            AddBinding(m_HotelsBinding);   // panel binding, no Demand
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // panel binding, no Demand
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // Sync Resort, panel binding, no Demand
-            AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed, like busCard
-            AddBinding(m_StaffCard = new ValueBinding<HubStaffCardState>(Group, "staffCard", default));   // always observed, like busCard (.Buildings.cs)
-            AddBinding(m_SkierCard = new ValueBinding<HubSkierCardState>(Group, "skierCard", default));   // always observed, like busCard (.SkierCard.cs)
-            AddBinding(m_AvalancheLegend = new ValueBinding<HubAvalancheLegendState>(Group, "avalancheLegend", default));   // always observed, like busCard (.AvalancheLegend.cs)
+            AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed
+            AddBinding(m_SkierCard = new ValueBinding<HubSkierCardState>(Group, "skierCard", default));   // always observed (.SkierCard.cs)
+            AddBinding(m_AvalancheLegend = new ValueBinding<HubAvalancheLegendState>(Group, "avalancheLegend", default));   // always observed (.AvalancheLegend.cs)
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // panel binding, no Demand
             AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // panel binding, Demand while open
@@ -964,8 +904,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<string>(Group, "launch", OnLaunch));
             AddBinding(new TriggerBinding<Entity>(Group, "focusRun", OnFocusRun));
             AddBinding(new TriggerBinding<Entity>(Group, "deleteCatTrack", OnDeleteCatTrack));
-            AddBinding(new TriggerBinding<Entity, int>(Group, "mergeBuilding", OnMergeBuilding));
-            AddBinding(new TriggerBinding<Entity>(Group, "unmergeBuilding", OnUnmergeBuilding));
+            AddBinding(new TriggerBinding<Entity>(Group, "makeLodge", OnUseAsLodge));
+            AddBinding(new TriggerBinding<Entity>(Group, "stopLodge", OnStopLodge));
             AddBinding(new TriggerBinding<bool>(Group, "armMergeOverlay", OnArmMergeOverlay));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "syncCard", OnSyncCard));   // Sync Resort
             AddBinding(new TriggerBinding<Entity, bool>(Group, "syncInclude", OnSyncInclude));
@@ -983,6 +923,8 @@ namespace SkiResortMod.Systems
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
+            AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
+            AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -1076,7 +1018,6 @@ namespace SkiResortMod.Systems
                 m_Disabled = false;
                 m_Contract.Update(HubContract);   // undo HandleException's ContractAbsent (pushes only on a change)
                 m_LastSelected = Entity.Null;
-                m_BusCardSelected = m_BusCardDepot = Entity.Null;
                 m_BuildWasActive = false;
                 m_BuildPushedSignature = int.MinValue;
                 FlushPushRows();   // folded row-count lines of the last city first
@@ -1092,8 +1033,8 @@ namespace SkiResortMod.Systems
                 ResetLodgeSeats();
                 ResetBuildings();
                 m_OpsWasActive = false;
-                m_MergedPush.Reset();
-                ResetMergeCard();
+                ResetMerged();
+                ResetCard();
                 ResetSnowCard();
                 ResetSkierCard();
                 m_LodgeParkingRows.Clear();
@@ -1487,8 +1428,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.Rename:
                 case RequestKind.FocusLift:
                 case RequestKind.FocusBuilding:
-                case RequestKind.MergeBuilding:
-                case RequestKind.UnmergeBuilding:
+                case RequestKind.UseAsLodge:
+                case RequestKind.StopLodge:
                 case RequestKind.SetRunPropSpacing:
                 case RequestKind.SetRunGroomed:
                 case RequestKind.OpenTrail:
@@ -1664,11 +1605,11 @@ namespace SkiResortMod.Systems
                 case RequestKind.SetDrawRun:
                     ApplyDrawRun(r.Text, r.Int, r.Source);
                     break;
-                case RequestKind.MergeBuilding:
-                    ApplyMerge(r.Entity, r.Int, r.Source);
+                case RequestKind.UseAsLodge:
+                    ApplyUseAsLodge(r.Entity, r.Source);
                     break;
-                case RequestKind.UnmergeBuilding:
-                    ApplyUnmerge(r.Entity, r.Source);
+                case RequestKind.StopLodge:
+                    ApplyStopLodge(r.Entity, r.Source);
                     break;
                 case RequestKind.ArmMergeOverlay:
                     ApplyArmMergeOverlay(r.Bool, r.Source);
@@ -1705,6 +1646,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.HideHint:
                     ApplyHideHint(r);
+                    break;
+                case RequestKind.AvalancheMorning:
+                    ApplyAvalancheMorning(r);
                     break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
@@ -2746,8 +2690,9 @@ namespace SkiResortMod.Systems
                 case "history": return m_History;
                 case "lodgeParking": return m_LodgeParking;
                 case "lodgeSeats": return m_LodgeSeats;
-                case "mergedLodges": return m_Merged;
                 case "buildings": return m_Buildings;
+                case "hotels": return m_HotelsBinding;
+                case "buildingCard": return m_CardBinding;
                 case "quickRuns": return m_QuickRuns;
                 case "sync": return m_SyncBinding;
                 case "liftRiders": return m_LiftRidersBinding;
@@ -2757,6 +2702,7 @@ namespace SkiResortMod.Systems
                 case "skiDay": return m_SkiDayBinding;
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
+                case "avalancheMornings": return m_MorningsBinding;
                 case "mountain": return m_MountainBinding;
                 case "mountainMoves": return m_MountainMovesBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
@@ -3396,80 +3342,6 @@ namespace SkiResortMod.Systems
                 t.UnavailableReasonKey);
         }
 
-        /// <summary>The Ski Bus card: follows the game's selection. Hidden (a struct compare) unless a coach or a depot is selected. Refreshed every
-        /// BusCardRefreshFrames while one is, so it has no per-frame work of its own.</summary>
-        private void PushBusCard()
-        {
-            Entity selected = m_BusCard.active ? m_SelectedInfo.selectedEntity : Entity.Null;
-            if (selected != m_BusCardSelected)
-            {
-                m_BusCardSelected = selected;
-                m_BusCardDepot = BusCardDepotOf(selected);
-                m_BusCardTicks = 0;
-            }
-            if (m_BusCardDepot == Entity.Null)
-            {
-                m_BusCard.Update(default);   // ValueBinding dedups (struct, IEquatable)
-                return;
-            }
-            if (--m_BusCardTicks > 0)
-                return;
-            m_BusCardTicks = BusCardRefreshFrames;
-            m_BusCard.Update(BusCardNow());
-        }
-
-        /// <summary>The depot a selected entity shows on the card: itself, or a coach's owner. Null for anything else, a line's bus included, and
-        /// always while depots take no guests (SkiDepotRules): the game's own panel then says all, the buses included.</summary>
-        private Entity BusCardDepotOf(Entity selected)
-        {
-            if (!SkiDepotRules.DepotTakesGuests)
-                return Entity.Null;
-            string name = PrefabNameOf(selected);
-            if (name == SkiCatalog.Names.BusDepot)
-                return selected;
-            if (name == SkiCoachSystem.BusPrefabName && EntityManager.TryGetComponent(selected, out Owner owner) &&
-                PrefabNameOf(owner.m_Owner) == SkiCatalog.Names.BusDepot)
-                return owner.m_Owner;
-            return Entity.Null;
-        }
-
-        private HubBusCardState BusCardNow()
-        {
-            Entity depot = m_BusCardDepot;
-            if (!EntityManager.Exists(depot) || EntityManager.HasComponent<Deleted>(depot))
-                return default;
-            m_SkiDays.CopyDepots(m_BusCardViews);
-            int at = -1;   // an index loop: a FindIndex lambda would capture the depot (a closure per call)
-            for (int i = 0; i < m_BusCardViews.Count; i++)
-            {
-                if (m_BusCardViews[i].Depot == depot)
-                {
-                    at = i;
-                    break;
-                }
-            }
-            var card = new HubBusCardState { Shown = true, GuestsMonth = -1, State = BusCardOff };
-            if (at >= 0)
-            {
-                SkiDaySystem.DepotView view = m_BusCardViews[at];
-                card.DistanceM = view.DistanceM > 0f && !float.IsInfinity(view.DistanceM) ? (int)math.round(view.DistanceM) : 0;
-                if (SkiBusRules.IsBilled(view.Verdict))
-                {
-                    card.State = BusCardRunning;
-                    card.BillMonth = (int)math.round(SkiBusRules.MonthlyBill(view.DistanceM));
-                }
-                else if (view.Verdict == SkiDayRules.LodgeReject.NoRoad)
-                    card.State = BusCardNoRoad;
-                else if (view.Verdict == SkiDayRules.LodgeReject.NoHillLodge)
-                    card.State = BusCardNoHillLodge;
-                if (m_SkiDays.TryGetArea(view.Sign, out SkiDayAreaView area))
-                    card.GuestsMonth = area.DepotArrivedThisMonth;
-                if (m_Stats.TryGetResort(view.Sign, out ResortStats row))
-                    card.Area = row.Name;
-            }
-            return card;
-        }
-
         /// <summary>Only for bindings JS observes (the panel is open). Nothing while closed. Per frame:
         /// nine `active` reads, the Demand writes, revision compares, struct ValueBinding updates.</summary>
         private void PushPanelData()
@@ -3479,22 +3351,21 @@ namespace SkiResortMod.Systems
             bool runsActive = m_Runs.active, runLiveActive = m_RunLive.active;
             bool liftsActive = m_Lifts.active, problemsActive = m_Problems.active;
             bool cityActive = m_City.active;
-            PushBusCard();
-            PushMergeCard();
+            PushCard();
             PushSnowCard();
-            PushStaffCard();
             PushSkierCard();
             PushAvalancheLegend();
-            bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
-                          liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
-                          m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows
-                          MergeCardNeedsStats() ||                           // the merge card names the area
-                          SkierCardNeedsStats ||                             // the skier card names a trail or a lift
-                          TrailMapNeedsStats;                                // the open trail map draws the stats rows
+            bool panel = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
+                         liftsActive || problemsActive || cityActive ||      // pisteMap and follow do NOT demand
+                         TrailMapNeedsStats;                                 // the open trail map draws the stats rows
+            bool demand = panel ||
+                          CardNeedsStats ||                                  // the building card names the area
+                          SkierCardNeedsStats;                               // the skier card names a trail or a lift
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
             if (demand)
                 m_Attractiveness?.AskLinksForHub();
             m_Stats.Demand = demand;
+            m_Stats.NamesOnly = !panel;
 
             PushArray(m_ResortsPush, resortsActive, m_Stats.ResortsRevision, m_Stats.ResortCount);
             PushArray(m_ResortLivePush, resortLiveActive, m_Stats.ResortLiveRevision, m_Stats.ResortLiveCount);
@@ -3513,8 +3384,8 @@ namespace SkiResortMod.Systems
                 PollLodgeNames(lodgeParkingActive, m_LodgeSeats.active);
             PushLodgeSeats();   // its own refresh while observed, after the rename poll
             PushArray(m_LodgeParkingPush, lodgeParkingActive, m_LodgeParkingRevision, m_LodgeParkingRows.Count);
-            PushMerged();
-            PushBuildings();   // after PushMerged (its merged rows are current this frame)
+            PushBuildings();
+            PushHotels();
             PushMergeOverlay();
             PushSync();
             PushConvert();   // also opens the hub once at a load with old runs waiting
@@ -3524,6 +3395,7 @@ namespace SkiResortMod.Systems
             PushSkiDay();       // the day ledger and the resident scan, while observed
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
+            PushMornings();     // the avalanche mornings
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
@@ -3604,7 +3476,7 @@ namespace SkiResortMod.Systems
         private void FlushPushRows()
         {
             ArrayPush[] all = { m_ResortsPush, m_ResortLivePush, m_RunsPush, m_RunLivePush, m_LiftsPush, m_ProblemsPush, m_HistoryPush,
-                                m_LodgeParkingPush, m_LodgeSeatsPush, m_MergedPush, m_BuildingsPush };
+                                m_LodgeParkingPush, m_LodgeSeatsPush, m_BuildingsPush, m_HotelsPush };
             for (int i = 0; i < all.Length; i++)
             {
                 all[i].RowsLog.Flush();
