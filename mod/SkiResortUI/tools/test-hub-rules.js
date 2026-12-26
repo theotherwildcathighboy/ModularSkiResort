@@ -1561,7 +1561,8 @@ function run(srcDir) {
     // overview 19434 -> 19460, card 816 -> 1010, buildings 1640 -> 1795, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
     // forms, one shows), its card (six lines, at most four show), why one clears nothing (four lines, one shows), its tile.
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
-    const HUB_TEXT_BUDGET = { page: 6980, news: 600, overview: 19600, card: 1010, trails: 11430, lifts: 3060, guests: 5710, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
+    const HUB_TEXT_BUDGET = { page: 7010, news: 600, overview: 19600, card: 1010, trails: 11430, lifts: 3060, guests: 5710, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
