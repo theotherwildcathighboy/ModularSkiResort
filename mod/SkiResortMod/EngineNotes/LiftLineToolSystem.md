@@ -126,6 +126,8 @@ An end on open ground takes its station by itself. One Enter then builds base, t
   does. After it the tool stays open for the next lift.
 - **Failure:** `ActFailed` opens the same plan again with the reason. The queue has then taken the stations back.
   With another tool in the player's hand, or a new line in the lift tool, nothing opens. He gets only the word (`ActLeft`).
+  `DropAct` only notes that the act's line must go: the queue runs at UIUpdate, where `ToolOutputBarrier` is closed. The tool clears the
+  line in its next update, in the same frame before `LiftActUndoSystem` (PostTool) deletes the stations.
 - **A second line:** the player may draw the next lift while the first is built. The act's line needs the tool, because the game builds only
   the preview of the active tool. So `StashLine` puts his ends and towers aside, and `RestoreLine` picks them again afterwards.
 - Logs: `LiftLine [act]` at the refusal and at the hand over.
