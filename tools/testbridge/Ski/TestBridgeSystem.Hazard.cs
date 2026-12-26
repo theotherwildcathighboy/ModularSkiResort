@@ -173,7 +173,7 @@ namespace SkiTestBridge
                 rows.Add(new JObject
                 {
                     ["cannon"] = EntityId(b), ["sign"] = EntityId((Entity)F(c, "Gate")), ["on"] = (bool)F(c, "On"), ["destroyed"] = (bool)F(c, "Destroyed"),
-                    ["at"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1), Math.Round(at.z, 1)), ["shots"] = (int)type.GetMethod("ShotsOf", kAny).Invoke(cannons, new[] { c }),
+                    ["at"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1), Math.Round(at.z, 1)), ["shots"] = Convert.ToInt32(type.GetMethod("ShotsOf", kAny).Invoke(cannons, new[] { c })),
                     ["trails"] = new JArray(((IDictionary)HzField("m_Memo")).Cast<DictionaryEntry>().Where(kv => ((Entity)F(kv.Value, "Cannon")).Equals(b))
                         .Select(kv => (object)HazardTrailName((Entity)kv.Key)).ToArray()),
                 });
