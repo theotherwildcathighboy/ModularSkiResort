@@ -36,7 +36,7 @@ MULLIONS = (-4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5)
 LOD0_TARGET = {"base": 12600, "top": 9900}
 
 LOD1_GONE = ("batten_", "skinrib_", "ledgeback_")
-LOD2_GONE = ("belt_", "eavesof_", "stepback_", "awning_", "awningrod_", "doorpost_", "doorhead_", "comm", "wx")
+LOD2_GONE = ("belt_", "eavesof_", "stepback_", "awning_", "awningrod_", "doorpost_", "doorhead_", "comm", "wx", "lfoot_")
 DENSITY = {"batten_": 0.4, "skinrib_": 0.35, "belt_": 0.5, "endframe_": 0.6, "endglass_": 0.4, "endmull_": 0.4, "hood_": 0.7,
            "band_": 0.9, "bandfoot_": 0.6, "ledgeback_": 0.2}
 ROLES = {"skin": "paint_metal", "bronze": "paint_metal", "trim": "paint_metal", "soffitwood": "timber"}
@@ -67,7 +67,7 @@ def install(D, kind, seam=False, hall="dark"):
     D.GD_TEXPASS_DENSITY = {**_saved["GD_TEXPASS_DENSITY"], **DENSITY}
     D.GD_EAVE, D.GD_ROOF_RISE, D.GD_HEAD_DROP = EAVE, RISE, HEAD_DROP
     D.GD_SIDE_SIGN_Z = D.GD_BACK_SIGN_Z = round(D.GD_Z_TOP[kind] - SIGN_DROP, 4)
-    D.GD_LOD0_TARGET_PASS = {**LOD0_TARGET, "top": SEAM_TOP_CAP - 100} if seam else LOD0_TARGET
+    D.GD_LOD0_TARGET_PASS = {**LOD0_TARGET, "top": SEAM_TOP_CAP} if seam else LOD0_TARGET
     D.GD_TOP_CAP = SEAM_TOP_CAP if seam else _saved["GD_TOP_CAP"]
     D.roof_extent = extent
     calm = tuple((q, {"scale": 0.35}) for q in ("endframe_", "endmull_", "belt_", "hood_"))
@@ -175,6 +175,8 @@ def _band(D, p, B):
             mb.f([(xf, s * W, za), (x_back(p, za), s * W, za), (x_back(p, zb), s * W, zb), (xf, s * W, zb)], (0.0, s, 0.0))
             out.append((mb.obj(f"{nm}_{tag}"), key))
         mb = D._MB()
+        if SEAM and nm == "band":
+            zb = B.foot                     # no belt there: the band itself closes up to the frame
         for y0, y1 in ((-W, 0.0), (0.0, W)):
             mb.f([(x_back(p, za), y0, za), (x_back(p, za), y1, za), (x_back(p, zb), y1, zb), (x_back(p, zb), y0, zb)],
                  (1.0, 0.0, 0.0))
@@ -230,6 +232,8 @@ def _front(D, p, B):
     for s in (-1.0, 1.0):
         y0, y1 = sorted((s * B.a, s * (B.a - FRAME_W)))
         mb.f([(xf, y0, zh), (xf, y1, zh), (p.x_nose, y1, zh), (p.x_nose, y0, zh)], (0.0, 0.0, -1.0))
+        y0, y1 = sorted((s * B.a, s * (p.chord_half - BAND_IN)))
+        mb.f([(xf, y0, zh), (xf, y1, zh), (xf, y1, B.foot), (xf, y0, B.foot)], (1.0, 0.0, 0.0))     # its back, past the band
     out = [(mb.obj("endframe_nose"), "trim")]
     z0 = p.z_top - 0.02
     y0 = B.y_at(z0, FRAME_W)
@@ -239,7 +243,7 @@ def _front(D, p, B):
         mb.f([(xg, 0.0, z0), (xg, *a), (xg, *b)], (-1.0, 0.0, 0.0))
         mi.f([(xg + 0.02, 0.0, z0), (xg + 0.02, *a), (xg + 0.02, *b)], (1.0, 0.0, 0.0))
     out += [(mb.obj("endglass_nose"), "glass"), (mi.obj("ledgeback_nose"), "darksteel")]
-    out.append((D._box("endmull_nose_s", xg - 0.05, xg, -y0, y0, z0, z0 + 0.10, drop=("+X", "+Y", "-Y")), "trim"))
+    out.append((D._box("endmull_nose_s", xg - 0.042, xg, -y0, y0, z0, z0 + 0.10, drop=("+X", "+Y", "-Y")), "trim"))
     for k, y in enumerate(MULLIONS):
         out.append((D._box(f"endmull_nose_{k}", xg - 0.05, xg, y - 0.045, y + 0.045, z0 + 0.10,
                            B.z_at(abs(y) + 0.045, FRAME_W) + 0.03, drop=("+X", "-Z", "+Z")), "trim"))
@@ -274,6 +278,12 @@ def rebuild(D, parts, p):
         elif n == "signband_b":
             for v in o.data.vertices:
                 v.co.x = x_back(p, v.co.z) + 0.012
+        elif n in ("ringbeam_p", "ringbeam_n"):             # its outer edge follows the old roof: down behind the band
+            m = o.matrix_world
+            for v in o.data.vertices:
+                w = m @ v.co
+                if abs(w.y) > p.w_half and w.z > B.foot - 0.04:
+                    v.co = m.inverted() @ w.__class__((w.x, w.y, B.foot - 0.04))
         elif n.startswith("portalframe_") or _hall_frame(n):
             k = "trim"
         keep.append((o, k))

@@ -112,7 +112,7 @@ def _legs(D, p):
                                             segments=6, caps="top"), "galv"))
                 k += 1
         tx, ty = LEG_TOP
-        out.append((_loft(D, f"ped_{tag}", xc, [_ring(xc, bx, by, z0), _ring(xc, tx, ty, zt)]), "accent3"))
+        out.append((_loft(D, f"ped_{tag}", xc, [_ring(xc, bx, by, z0), _ring(xc, tx, ty, zt)], cap=True), "accent3"))
         # the foam pad: a sleeve around the lower leg, open to the leg only by its top ring
         f = (PAD_H + FOOT_H - z0) / (zt - z0)
         sx, sy = bx + (tx - bx) * f, by + (ty - by) * f
@@ -144,7 +144,7 @@ def _legs(D, p):
         for s in (-1.0, 1.0):
             mb.f([(xc + s * HEAD_X, y, z) for y, z in prof], (s, 0.0, 0.0))
         out.append((mb.obj(f"crosshead_{tag}"), "galv"))
-    out.append((D._box("spine_main", p.x_nose + 0.6, p.x_wheel - 1.6, -0.3, 0.3, zt + 0.001, zt + 0.6), "galv"))
+    out.append((D._box("spine_main", p.x_nose + 0.6, p.x_wheel - 1.6, -0.3, 0.3, zt + 0.012, zt + 0.6), "galv"))
     return out
 
 
