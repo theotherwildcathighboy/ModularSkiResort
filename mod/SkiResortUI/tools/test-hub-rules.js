@@ -4462,12 +4462,12 @@ function run(srcDir) {
       const TK = BIND.TRAIL_KIND, run = (i, o) => Object.assign({ entity: E(i), sign: S1, trailKind: TK.Groomed, kind: 0, gunSpacingM: 0 }, o);
       const gunless = (o, runs) => { const g = BR.gunlessOffer(Object.assign({ sign: S1, order: [], gunsCost: 500, gunsSome: false, gunless: [E(1), E(5), E(9)] }, o), runs); return g && [g.trails.map((r) => r.entity.index), g.none]; };
       const oldArea = (o) => run(6, Object.assign({ trailKind: TK.Area, kind: 1, gunSpacingM: 60 }, o));
-      eq("T-r363.1 the pump house's offer: C#'s trails also while others have snow guns, no offer without a price; a cat track's guns do not count, a 1.0 run area's do",
-        [gunless({}, [run(1), run(2), run(3, { trailKind: TK.CatTrack, gunSpacingM: 60 }), run(5)]), gunless({ gunsCost: 0, gunsSome: true }, [run(1), run(5)]),
+      eq("T-r363.1 the pump house's offer: C#'s trails also while others have snow guns, no offer without a price; a cat track's guns do not count, a 1.0 run area's do; a cat track without guns is in the offer",
+        [gunless({}, [run(5, { trailKind: TK.CatTrack })]), gunless({}, [run(1), run(2), run(3, { trailKind: TK.CatTrack, gunSpacingM: 60 }), run(5)]), gunless({ gunsCost: 0, gunsSome: true }, [run(1), run(5)]),
           gunless({ gunsCost: -1 }, [run(1)]), gunless({}, [run(1), oldArea()]), gunless({}, [run(1), oldArea({ sign: s2 })]), BR.gunlessOffer(null, [run(1)]),
           misses({ pumpHouses: 1, order: [S1], gunsCost: 61400, gunsSome: false }), misses({ pumpHouses: 1, order: [S1], gunsCost: 61400, gunsSome: true }),
           misses({ order: [S1], gunsCost: 0, gunsSome: true }), misses({ pumpHouses: 1, order: [S1], gunsCost: -1 })],
-        [[[1, 5], true], [[1, 5], false], null, [[1], false], [[1], true], null, "guns", null, null, null]);
+        [[[5], true], [[1, 5], true], [[1, 5], false], null, [[1], false], [[1], true], null, "guns", null, null, null]);
       eq("TB.16 the snowmaking order shows with a pump house (on or off) and two or more trails with snow guns; operationsAreaOf finds the sign's area",
         [BR.snowOrderShown(area({})), BR.snowOrderShown(area({ pumpHouses: 0, pumpHousesOff: 1 })), BR.snowOrderShown(area({ pumpHouses: 0 })), BR.snowOrderShown(area({ order: [E(1)] })), BR.snowOrderShown(null),
           BR.operationsAreaOf({ areas: [area({ sign: s2 }), area({})] }, s1) !== null, BR.operationsAreaOf({ areas: [area({ sign: s2 })] }, s1), BR.operationsAreaOf(null, s1)],

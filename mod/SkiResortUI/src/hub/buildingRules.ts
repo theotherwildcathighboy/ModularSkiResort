@@ -119,7 +119,7 @@ export function snowmakingMisses(state: OperationsState | null | undefined, sign
   return area.order.length === 0 ? "guns" : null;
 }
 
-/** The pump house's offer: the open groomed trails without snow guns, and whether none of the area's trails has any (a run area of an older city
+/** The pump house's offer: the open groomed trails and cat tracks without snow guns, and whether none of the area's trails has any (a run area of an older city
  *  that makes snow counts as one that has). null = no offer. */
 export function gunlessOffer(area: OperationsArea | null, runs: readonly RunRow[]): { trails: readonly RunRow[]; none: boolean } | null {
   if (!area || area.gunsCost < 0) return null;

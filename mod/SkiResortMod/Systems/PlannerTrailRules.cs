@@ -7,7 +7,7 @@
 //   * Points every TrailRules.PointStepM of arc (both ends kept exactly), control nodes at both ends and about every ControlEveryM (the
 //     rule of TrailEditRules.FromLine, the grade tool's trail), widths clamped to the trail tool's range.
 //   * The kind and flags from the realizer's run kind, the conversion's mapping (TrailConvertRules.TrailKindOf / FlagsOf): a cat track base
-//     is TrailCatTrack + FlagTwoWay, a groomed piste TrailGroomed with its snowmaking and lights, an ungroomed one TrailNatural. Never a band
+//     is TrailCatTrack + FlagTwoWay + FlagSnowmaking, a groomed piste TrailGroomed with its snowmaking and lights, an ungroomed one TrailNatural. Never a band
 //     pin: a planner trail is rated from its own shape, like a drawn one.
 //   * The ends are snapped the way the trail tool snaps a stroke's ends (TrailEditRules.SnapStart / SnapEnd: a lift station within
 //     SnapLiftM, a trail's end point within SnapEndM, a spine within half its width + SnapTrailMarginM), in result order, against the plan's
@@ -94,14 +94,14 @@ namespace SkiResortMod.Systems
             return f.Groomed ? TrailRules.TrailGroomed : TrailRules.TrailNatural;
         }
 
-        /// <summary>The trail flags of a realized run: its snowmaking and lights (groomed trails and cat tracks only), two-way for a cat
-        /// track. Never the band pin, never "signs off" (a planner trail gets its signs).</summary>
+        /// <summary>The trail flags of a realized run: its snowmaking and lights (groomed trails and cat tracks only). A cat track is two-way and
+        /// always has snow guns, as one drawn by hand (TrailStrokeToolSystem.CatGuns); they cost nothing to build. Never the band pin, never "signs off" (a planner trail gets its signs).</summary>
         public static int FlagsOf(byte kind, RunFeatures f)
         {
             int flags = 0;
             if (kind == TrailRules.TrailGroomed || kind == TrailRules.TrailCatTrack)
             {
-                if (f.Snowmaking)
+                if (f.Snowmaking || kind == TrailRules.TrailCatTrack)
                     flags |= TrailRules.FlagSnowmaking;
                 if (f.Lights)
                     flags |= TrailRules.FlagLights;

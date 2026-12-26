@@ -83,6 +83,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Close.cs" Link="RunsFirstRealizer.Close.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Smooth.cs" Link="RunsFirstRealizer.Smooth.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LineSmoothRules.cs" Link="LineSmoothRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowCapacityRules.cs" Link="SnowCapacityRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomCapacityRules.cs" Link="GroomCapacityRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomNetwork.cs" Link="GroomNetwork.cs" />
     <!-- The resort plan types (the realizer fills them) and the height snapshot -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Plan.cs" Link="SkiRunAutoPlanner.Plan.cs" />
