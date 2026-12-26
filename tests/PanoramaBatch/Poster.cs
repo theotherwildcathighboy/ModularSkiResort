@@ -572,17 +572,18 @@ namespace PanoramaBatch
                 reserved.Add(comp.x); reserved.Add(comp.y); reserved.Add(comp.z); reserved.Add(comp.w);
                 if (!size.Band)
                 {
-                    float4 plate = PosterRules.TitlePlate(cmd, strings, scene.Title ?? scene.Name, "Trail map", size.PaintH, size.W * 0.4f);
+                    float4 plate = PosterRules.TitlePlate(cmd, strings, scene.Title ?? scene.Name, "Trail map", size.PaintH, size.W * 0.4f, 4);
                     reserved.Add(plate.x); reserved.Add(plate.y); reserved.Add(plate.z); reserved.Add(plate.w);
                 }
                 else
                 {
                     // the summit and base the painting marks (the game reads both from the trail map's heights)
                     fx.StatValue[0] = Height(summitM);
+                    fx.Stars = 4;
                     fx.StatValue[1] = Height(baseM);
                     // T352e: the title cartouche in the free sky corner, the band, the neatline
                     cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", "Trail map", fx.Season, size.W, size.PaintH, horizon, resort,
-                        Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox);
+                        Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox, 4);
                     if (cart)
                     {
                         reserved.Add(cbox.x); reserved.Add(cbox.y); reserved.Add(cbox.z); reserved.Add(cbox.w);
@@ -798,6 +799,19 @@ namespace PanoramaBatch
             var line = new float[] { 0f, 0f, 2f, 40f / 4096f * 1000f, 200f / 2138f * 1000f, 1f, 60f / 4096f * 1000f, 220f / 2138f * 1000f, 1f };
             bool blocked = PosterRules.Cartouche(cmd5, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, line, new float[0], r.Compass, out _);
             check(free && fb.z > 0f && !blocked, "PT-cart", "open sky takes the cartouche; a trail line through the corner takes it away (the fallback follows)");
+            // PT-stars: a row of stars under the area's name, inside the plate; none without a star
+            var cmd6 = new List<float>();
+            bool starred = PosterRules.Cartouche(cmd6, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, new float[0], new float[0], r.Compass, out float4 sb, 4);
+            int Tris(List<float> c, float4 inside)
+            {
+                int k = 0;
+                for (int i = 0; i + PosterRules.Stride - 1 < c.Count; i += PosterRules.Stride)
+                    if ((int)c[i] == PosterRules.OpTri && c[i + 1] > inside.x && c[i + 1] < inside.x + inside.z && c[i + 2] > inside.y && c[i + 2] < inside.y + inside.w)
+                        k++;
+                return k;
+            }
+            check(starred && Tris(cmd6, sb) == Tris(cmd4, fb) + 20 && sb.Equals(fb) && PosterRules.StarsWidth(0, 10f) == 0f && Math.Abs(PosterRules.StarsWidth(5, 10f) - 58f) < 0.01f,
+                "PT-stars", "four stars are twenty triangles inside a plate of the same size");
             // PT-neat: the neatline's three frames and four reserved edge strips
             var nc = new List<float>();
             var nr = new List<float>();

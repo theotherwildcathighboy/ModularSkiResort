@@ -48,8 +48,9 @@ namespace SkiResortMod.Systems
         private AreaToolSystem m_AreaTool;
         private PrefabSystem m_PrefabSystem;
         private AreaPrefab m_CachedToolPrefab;   // the area tool's prefab, looked up once per change
-        private bool m_CachedToolIsRun;
-        private int m_ReplaceRefusals;
+        private int m_CachedToolKind = -1;       // its run kind (SkiRunOwnershipSystem.KindOf), -1 = not a run
+        private TrailStrokeToolSystem m_TrailTool;
+        private int m_ToolSwitches;
         private EntityQuery m_NewRuns;
         private EntityQuery m_ChangedGates;
         private readonly HashSet<string> m_TakenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -75,6 +76,8 @@ namespace SkiResortMod.Systems
         // UIUpdate the same frame. Event-time only. The system never shrinks it.
         private readonly List<Entity> m_PendingNameSigns = new List<Entity>(2);
         private readonly List<string> m_PendingNames = new List<string>(2);
+        private readonly List<string> m_PendingOld = new List<string>(2);   // the default name it replaces, null = the sign has none
+        private bool m_RepeatsChecked;                                       // RenameRepeatedDefaults ran this load
 
         /// <summary>Reason of the last SweepNow call ("none" until one fires this load). Plain
         /// field for the "Ski Runs" developer tab.</summary>
@@ -90,6 +93,7 @@ namespace SkiResortMod.Systems
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_AreaTool = World.GetOrCreateSystemManaged<AreaToolSystem>();
+            m_TrailTool = World.GetOrCreateSystemManaged<TrailStrokeToolSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_FormatOrdinal = n => FormatOrdinal(m_Template, n);
             // Auto-name: the live signs' names come from the ownership system's sign cache (CollectSignNames), no building query.
@@ -142,11 +146,13 @@ namespace SkiResortMod.Systems
             m_NameDisabled = false;
             m_PendingNameSigns.Clear();
             m_PendingNames.Clear();
+            m_PendingOld.Clear();
+            m_RepeatsChecked = false;
             LastReason = "none";
             Triggers = 0;
             m_CachedToolPrefab = null;
-            m_CachedToolIsRun = false;
-            m_ReplaceRefusals = 0;
+            m_CachedToolKind = -1;
+            m_ToolSwitches = 0;
 
             // This system is the sign watch of SkiRunOwnershipSystem's sign cache (Game mode only; off = every gate read walks).
             m_Ownership.SetGateWatch(mode == GameMode.Game);
@@ -179,7 +185,7 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
 
-                RefuseRunReplace();
+                SwitchToTrailTool();
 
                 // The sign watch, before every other gate: a placed sign invalidates the ownership's sign cache (the next gate read walks
                 // the city once), a moved one (Updated) marks the cached positions stale. Created / Updated live only until Cleanup.
@@ -205,6 +211,8 @@ namespace SkiResortMod.Systems
                     }
                     if (!m_NameDisabled && gatesCreated && m_Ownership.PrefabSetsReady)
                         AutoNameNewSigns();
+                    if (!m_NameDisabled && !m_RepeatsChecked && m_UpdatesSinceLoad > AutoNameLoadGuardFrames && m_Ownership.PrefabSetsReady)
+                        RenameRepeatedDefaults();
                     if (gatesCreated && m_UpdatesSinceLoad > AutoNameLoadGuardFrames)
                         NotePlacedSigns();
                 }
@@ -331,6 +339,7 @@ namespace SkiResortMod.Systems
                             continue;
                         m_PendingNameSigns.Add(sign);
                         m_PendingNames.Add(name);
+                        m_PendingOld.Add(null);
                         m_TakenNames.Add(name);
                     }
                 }
@@ -341,6 +350,41 @@ namespace SkiResortMod.Systems
                 m_NameError.Fail(nameof(SkiRunBindTriggerSystem), " in the sign auto-name — new Welcome Signs stay unnamed until the next " +
                                                                   "game load (the hub shows its fallback label; bind on draw keeps " +
                                                                   "working)", e);
+            }
+        }
+
+        /// <summary>Once per load: two signs of a save with the same default name. The first in entity order keeps it, the other gets the next free
+        /// one. That order is the save's, not the age: a save does not say which sign is older. A name the player wrote stays, also when two signs have it.</summary>
+        private void RenameRepeatedDefaults()
+        {
+            m_RepeatsChecked = true;
+            try
+            {
+                m_Ownership.CopyGates(m_NameSigns, m_NameSignPos);
+                m_NameSigns.Sort((a, b) => a.Index.CompareTo(b.Index));
+                m_NameTexts.Clear();
+                foreach (Entity sign in m_NameSigns)
+                    m_NameTexts.Add(m_NameSystem.TryGetCustomName(sign, out string name) ? name : null);
+                m_Template = ResortTemplate();
+                SkiResortAggregate.RepeatedDefaults(m_NameTexts, m_FormatOrdinal, AutoNameMaxN, m_NameOrdinals);
+                if (m_NameOrdinals.Count == 0)
+                    return;
+                var signs = new List<KeyValuePair<Entity, string>>();
+                foreach (int i in m_NameOrdinals)
+                    signs.Add(new KeyValuePair<Entity, string>(m_NameSigns[i], m_NameTexts[i]));
+                foreach (KeyValuePair<Entity, string> s in signs)
+                {
+                    string free = PickSignName(s.Key);   // counts the names queued here too
+                    if (free == null || m_PendingNameSigns.Contains(s.Key))
+                        continue;
+                    m_PendingNameSigns.Add(s.Key);
+                    m_PendingNames.Add(free);
+                    m_PendingOld.Add(s.Value);
+                }
+            }
+            catch (Exception e)
+            {
+                m_NameError.Fail(nameof(SkiRunBindTriggerSystem), " looking for two ski areas with one default name — they keep it this load", e);
             }
         }
 
@@ -408,6 +452,14 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A name typed in the hub for <paramref name="sign"/>: a default name that another area shows becomes the next free one. Null =
+        /// the typed name is fine.</summary>
+        internal string FreeForTyped(Entity sign, string typed)
+        {
+            string free = PickSignName(sign);   // fills m_TakenNames and m_Template
+            return free != null && m_TakenNames.Contains(typed) && SkiResortAggregate.IsDefaultName(typed, m_FormatOrdinal, AutoNameMaxN) ? free : null;
+        }
+
         /// <summary>SkiResort.Hub.RESORT_DEFAULT from the ACTIVE dictionary (NameSystem.cs:250
         /// precedent), else the English text.</summary>
         private static string ResortTemplate()
@@ -450,10 +502,11 @@ namespace SkiResortMod.Systems
                                          $"'{name}' was written — skipped");
                             continue;
                         }
-                        if (m_NameSystem.TryGetCustomName(sign, out string existing) && !string.IsNullOrEmpty(existing))
+                        if (m_NameSystem.TryGetCustomName(sign, out string existing) && !string.IsNullOrEmpty(existing) && existing != m_PendingOld[i])
                             continue;   // named meanwhile (same frame): keep the player's name
                         m_NameSystem.SetCustomName(sign, name);   // NameSystem.cs:214-241 (EndFrameBarrier inside)
-                        Mod.Log.Info($"Resort [name] new Welcome Sign {sign.Index}:{sign.Version} named '{name}'");
+                        Mod.Log.Info($"Resort [name] {(m_PendingOld[i] == null ? "new " : "")}Welcome Sign {sign.Index}:{sign.Version} named '{name}'" +
+                                     (m_PendingOld[i] == null ? "" : $": another one is '{m_PendingOld[i]}' too"));
                     }
                 }
             }
@@ -468,29 +521,34 @@ namespace SkiResortMod.Systems
             {
                 m_PendingNameSigns.Clear();
                 m_PendingNames.Clear();
+                m_PendingOld.Clear();
             }
         }
 
-        /// <summary>A 1.0 run prefab in the area tool (Find It lists it and its picker takes it off the map) never works in Replace mode:
-        /// the hovered run would become a new entity without its binding, name and paid fee (engine notes "Replace mode"). The mode is set
-        /// back to Edit in the same frame's ModificationEnd, or one frame after a click on the mode button.</summary>
-        private void RefuseRunReplace()
+        /// <summary>A 1.0 run prefab in the area tool (Find It lists it and its picker takes it off the map) opens our trail tool instead: a run
+        /// area drawn there would charge a fee that no text shows (engine notes "A run prefab in the area tool"). Should the trail tool not
+        /// open, Replace mode goes back to Edit, or the hovered run would become a new entity without its binding, name and paid fee.</summary>
+        private void SwitchToTrailTool()
         {
-            if (m_AreaTool.mode != AreaToolSystem.Mode.Replace || m_ToolSystem.activeTool != m_AreaTool || !m_Ownership.PrefabSetsReady)
+            if (m_ToolSystem.activeTool != m_AreaTool || !m_Ownership.PrefabSetsReady)
                 return;
             AreaPrefab prefab = m_AreaTool.prefab;
             if (!ReferenceEquals(prefab, m_CachedToolPrefab))
             {
                 m_CachedToolPrefab = prefab;
-                m_CachedToolIsRun = prefab != null && m_PrefabSystem.TryGetEntity(prefab, out Entity e) && m_Ownership.IsRunPrefab(e);
+                m_CachedToolKind = prefab != null && m_PrefabSystem.TryGetEntity(prefab, out Entity e) ? m_Ownership.KindOf(e) : -1;
             }
-            if (!m_CachedToolIsRun)
+            if (m_CachedToolKind < 0)
+                return;
+            string source = "run prefab in the area tool";
+            string r = RunKindRules.IsCatTrackLink(m_CachedToolKind) ? m_TrailTool.ActivateCatTrack(source) : m_TrailTool.ActivateStroke(source);
+            if (++m_ToolSwitches <= 3)
+                Mod.Log.Info($"Ownership: run prefab {prefab.name} in the area tool -> {r} (#{m_ToolSwitches})");
+            if (m_ToolSystem.activeTool != m_AreaTool || m_AreaTool.mode != AreaToolSystem.Mode.Replace)
                 return;
             m_AreaTool.mode = AreaToolSystem.Mode.Edit;
             // The mode buttons re-read the mode only on this event (ToolUISystem.cs:446-481, :515-529).
             m_ToolSystem.EventPrefabChanged?.Invoke(prefab);
-            if (++m_ReplaceRefusals <= 3)
-                Mod.Log.Info($"Ownership: Replace mode refused for run prefab {prefab.name}, back to Edit (#{m_ReplaceRefusals})");
         }
 
         /// <summary>Managed PrefabRef scan of a small result. ToComponentDataArray&lt;PrefabRef&gt;

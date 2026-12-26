@@ -175,6 +175,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Trail;
             public bool Partly;   // the other end was connected
+            public bool Ground;   // not a Connect: the trail was not graded to a road (TrailSystem.Ground.cs)
             public GradeMsg Why;
             public int Version, Land;
         }
@@ -183,8 +184,8 @@ namespace SkiResortMod.Systems
         internal EndJoinRefusal JoinRefusal =>
             m_JoinRefusal.Trail != Entity.Null && m_JoinRefusal.Version == Version && m_JoinRefusal.Land == LandRevision ? m_JoinRefusal : default;
 
-        private void SetJoinRefusal(Entity e, GradeMsg why, bool partly) =>
-            m_JoinRefusal = new EndJoinRefusal { Trail = e, Partly = partly, Why = why, Version = Version, Land = LandRevision };
+        private void SetJoinRefusal(Entity e, GradeMsg why, bool partly, bool ground = false) =>
+            m_JoinRefusal = new EndJoinRefusal { Trail = e, Partly = partly, Ground = ground, Why = why, Version = Version, Land = LandRevision };
 
         // ------------------------------------------------------------------------------------------------------------ requests
 
@@ -296,7 +297,8 @@ namespace SkiResortMod.Systems
                 return false;
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, shape);
             int geometry = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
+            t = snap.Trail;                  // its open bit as Take read it
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, geometry, fs, 0, false));
             int dropRefund = fs?.DroppedRefund ?? 0;
@@ -304,11 +306,12 @@ namespace SkiResortMod.Systems
                 WriteFeatures(e, fs.Kept[0]);
             AddMoney(dropRefund);
             step.Charged += TrailRules.ChargedForRefund(dropRefund);
+            step.Costs.Add(TrailRules.ChargedForRefund(dropRefund));   // beside Changed: a host that is gone at the undo charges nothing back
             ReshapeHazard(e, snap, shape);
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             Version++;   // Trails() reads the new shape from here on (the tree pass reads the other glades through it)
             if (TrailTreeRules.EditFells(IsGladeTrail(e)))
-                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
+                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source, step);
             DropNotice(fs);
             Mod.Log.Info($"{Tag} [{what}] {SkiLog.Ent(e)}: {snap.Points.Length} -> {shape.Count} points, m_Paid {t.m_Paid} kept{SpreadLine(fs)} ({source})");
             return true;

@@ -16,6 +16,10 @@ dresses the building for winter by itself (tables, heaters, loaded racks). It ne
 weather decides again. `WetnessSystem` moves the roof snow and asks for the rebuild when it crosses 15 (WetnessSystem.cs:66-96). This
 works because the building prefab's `m_SubObjectMask` names Snow. The rack patch below adds it.
 
+`SkiRoofSnowSystem` also writes this value, from the ground snow at the building. It reads this system's decision with `DressOf`: held, waiting
+for the season, or free. In season it writes at least `HoldSnow`. So the two systems never move the value against each other. Out of season,
+deep snow at the building also dresses it for winter (`RoofSnowRules.Accumulated`).
+
 Deleting the props in season does not work: the game re-creates them on every pass. Hiding a rack does not work either.
 `SubObjectHiddenSystem` strips Hidden from every owned object whose owner is not hidden (SubObjectHiddenSystem.cs:133-166). So both racks
 draw.

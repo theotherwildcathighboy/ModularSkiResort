@@ -94,8 +94,16 @@ namespace SkiResortMod.Systems
         // SkiPassRules.OtherAreas.PassFlags) or 0: written as SkiSeasonPassArea with the standing.
         private struct PassWrite { public Entity Household; public int SeasonKey; public int PricePaid; public byte Flags; public byte CannotPay; public Entity Sign; public byte Pool; }
 
-        /// <summary>The Options default lift ticket (clamped, live): the ticket of every area without its own (AreaPriceOf).</summary>
+        /// <summary>The Options default lift ticket (clamped, live): the ticket of every area without its own (AreaPriceOf), while Automatic is off.</summary>
         internal int Price { get; private set; } = SkiMoneyRules.TicketPriceDefault;
+
+        /// <summary>The Options switch on the last tick: an area without its own ticket follows its attraction (SkiMoneyRules.AutoTicket).</summary>
+        internal bool Automatic { get; private set; } = true;
+
+        /// <summary>The default ticket for the log lines.</summary>
+        internal string PriceText => TicketText(Automatic, Price);
+
+        private static string TicketText(bool automatic, int price) => automatic ? "automatic" : price == 0 ? "0 (tickets off)" : price.ToString();
 
         internal int LodgeSpend { get; private set; } = SkiMoneyRules.LodgeSpendDefault;
 
@@ -359,6 +367,7 @@ namespace SkiResortMod.Systems
             m_CostMeasurements = 0;
             m_CostByRearm = false; // the load's measurement is not a midday one
             Price = ReadPrice();
+            Automatic = ReadAutomatic();
             LodgeSpend = ReadLodgeSpend();
             PassShare = ReadPassShare();
             PassPriceSetting = ReadPassPrice();
@@ -369,7 +378,7 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            SkiLog.Armed("Tickets", $"Tickets: ARMED — price {Price} (LiftTicketPrice, 0 = off), paid once per counted guest on arrival " +
+            SkiLog.Armed("Tickets", $"Tickets: ARMED — default ticket {PriceText} (LiftTicketAutomatic, LiftTicketPrice, 0 = off), paid once per counted guest on arrival " +
                          $"from the household (never below 0), booked as fees; lodge spend {LodgeSpend} per paying guest " +
                          $"(LodgeSpendPerGuest), {SkiMoneyRules.LunchSpendPercent} % of it at lunch; " + PassArmedText() + "; " +
                          LessonArmedText() + $"; settings read live; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)");
@@ -379,15 +388,14 @@ namespace SkiResortMod.Systems
         private string LessonArmedText()
         {
             return LessonShare > 0
-                ? $"lessons: {LessonShare} % at an active ski school (LessonShare), default price {LessonMultiplier:0.0#} × the ticket = " +
-                  $"{SkiMoneyRules.LessonPrice(LessonMultiplier, Price)} (LessonMultiplier)"
+                ? $"lessons: {LessonShare} % at an active ski school (LessonShare), default price {LessonMultiplier:0.0#} × the area's ticket (LessonMultiplier)"
                 : "lessons: off (LessonShare 0)";
         }
 
         private string PassArmedText()
         {
             return PassShare > 0
-                ? $"season passes: {PassShare} % (SeasonPassShare), per area plan; defaults ticket {Price}, early {PassSettingText(PassPriceSetting)}, +" +
+                ? $"season passes: {PassShare} % (SeasonPassShare), per area plan; defaults ticket {PriceText}, early {PassSettingText(PassPriceSetting)}, +" +
                   SkiPassRules.StepPct + $" % from season month 3, on sale in months 1-4, full demand up to {SkiMoneyRules.PassFullAt} × the ticket"
                 : "season passes: off (SeasonPassShare 0; holders keep what they bought)";
         }
@@ -435,10 +443,12 @@ namespace SkiResortMod.Systems
 
                 // 2. The price, live.
                 int price = ReadPrice();
-                if (price != Price)
+                bool automatic = ReadAutomatic();
+                if (price != Price || automatic != Automatic)
                 {
-                    Mod.Log.Info($"Tickets [price] lift ticket price {Price} → {price}{(price == 0 ? " (tickets off)" : "")}");
+                    Mod.Log.Info($"Tickets [price] default lift ticket {PriceText} → {TicketText(automatic, price)}");
                     Price = price;
+                    Automatic = automatic;
                 }
                 // 2a. The lodge-spend setting, live.
                 int spend = ReadLodgeSpend();
@@ -520,6 +530,25 @@ namespace SkiResortMod.Systems
         private static int ReadPrice()
         {
             return SkiMoneyRules.ClampTicketPrice(Mod.Settings?.LiftTicketPrice ?? SkiMoneyRules.TicketPriceDefault);
+        }
+
+        private static bool ReadAutomatic() => Mod.Settings?.LiftTicketAutomatic ?? true;
+
+        /// <summary>The ticket of an area without its own: the Options price, or the automatic one. It waits (<paramref name="waits"/>) for the next
+        /// season while SkiPassPlanRules.TicketWaits. While the area has no score yet (the first moments after a load) it is the lowest one. Nobody
+        /// pays then (SkiMoneyRules.TicketGateOf).</summary>
+        private int DefaultTicketOf(Entity sign, bool has, in SkiPassPlan c, int season, out bool waits)
+        {
+            waits = false;
+            int price = ReadPrice();
+            if (!ReadAutomatic())
+                return price;
+            waits = SkiPassPlanRules.TicketWaits(has, c.m_Flags, c.m_LockSeason, season);
+            if (waits)
+                return price > 0 ? price : SkiMoneyRules.TicketPriceDefault;
+            SkiResortAttractivenessSystem.AreaScoreView view = default;
+            bool known = sign != Entity.Null && m_Attractiveness.TryGetAreaScore(sign, out view) && !view.WriteHeld;
+            return SkiMoneyRules.AutoTicket(known ? view.PresaleResult.Attraction : 0);
         }
 
         private static int ReadLodgeSpend()
@@ -1268,7 +1297,7 @@ namespace SkiResortMod.Systems
             try
             {
                 sb.Append("  Tickets: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled)
-                  .Append(", default price ").Append(Price).Append(", job in flight ").Append(m_JobInFlight)
+                  .Append(", default ticket ").Append(PriceText).Append(", job in flight ").Append(m_JobInFlight)
                   .Append(", busy ticks ").Append(m_BusyTicks).Append(", requests ").Append(m_RequestsTotal)
                   .Append(" (largest batch ").Append(m_LargestBatch).Append("), guests ").Append(m_GuestsTotal)
                   .Append(", income +").Append(m_IncomeTotal)

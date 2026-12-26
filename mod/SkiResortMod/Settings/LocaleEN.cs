@@ -161,8 +161,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
-                    "The most that all your ski areas together add to the city's Tourist Appeal. The bonus grows with running lifts, " +
-                    "lodges and open trails. It brings tourists to the city, not skiers to the slopes. 0 turns it off. Default 10%."
+                    "The most that the lifts and lodges of all your ski areas together add to the city's Tourist Appeal. Resort stars add up to 5% " +
+                    "on top. Both are smaller while trails are closed. It brings tourists to the city, not skiers to the slopes. 0 turns it off. Default 10%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LunchBreak)),
@@ -217,6 +217,16 @@ namespace SkiResortMod.Settings
                     "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30% fewer at 10 °C colder. " +
                     "While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 °C is the " +
                     "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTicketAutomatic)),
+                    "Automatic lift ticket price"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketAutomatic)),
+                    "A ski area with no price of its own asks ¢1 per point of attraction with everything open, at least ¢100. " +
+                    "Its season pass price follows the ticket. The hub's Finances view sets a price for one ski area. Turn this " +
+                    "off to set one default price for all others. Default on."
                 },
                 // "About 30% fewer at 100, 80% fewer at 200" = 1 - PriceFactor. 40 is SkiDayRules' price edge at a worth of 1
                 // (HubRulesTests H17 holds them). The gate (Welcome Sign working, an open run) and the household with no money are in the hub's ticket notes.
@@ -678,6 +688,17 @@ namespace SkiResortMod.Settings
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
+                // The hub
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleHubBinding)),
+                    "Hub: toggle"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleHubBinding)),
+                    "Opens or closes the hub. Works with the Ski Resort button hidden too. Default Ctrl+Shift+J."
+                },
+                { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleHub), "Toggle the hub" },
+                { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleHub), "Ski Resort hub" },
                 // The trail tool
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
@@ -685,7 +706,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
-                    "Opens the trail tool, then the bowl brush, then closes. Ctrl + mouse wheel sets the width or brush size. Default " +
+                    "Opens and closes the trail tool. Ctrl + mouse wheel sets the width or brush size. Default " +
                     "Ctrl+Shift+T."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleTrailTool), "Toggle trail tool" },

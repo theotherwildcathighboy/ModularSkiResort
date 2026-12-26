@@ -1,5 +1,5 @@
-// The trail tool's pending trail: a released stroke stays pending, editable with the same handles as a built trail, until Create (the
-// dock cell or the Build key, Enter by default). Cancel, Esc and closing the tool discard it. Nothing is charged until Create.
+// The trail tool's pending trail. "Build on release" (the default): a released stroke passes through here, built or dropped at once
+// (TrailPressRules.Next). Off: it stays, editable with handles, until Create; Cancel, Esc or a close discard it. No charge before Create.
 // Pure: the pieces (a split or a section cut makes two), their edit history for Ctrl+Z, and the rule that blocks Create. The tool
 // (TrailStrokeToolSystem.Pending.cs) drives it with the pure edit rules a built trail uses (TrailEditRules); tests/TrailBatch TB-PD*.
 // A stroke joins the piece whose end it meets (TrailStrokeJoinRules), else it is one more piece. Each stroke and edit is one step back
@@ -300,10 +300,10 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>What a right click of the trail tool does (TrailRightClick.Decide).</summary>
-    public enum RightClickAct : byte { None, DropStroke, DropDrag, StepBack, CutPending, CutBuilt, RefuseBowlCut }
+    public enum RightClickAct : byte { None, DropStroke, DropDrag, StepBack, CutPending, CutBuilt, RefuseBowlCut, PickBuilt, UndoBuilt }
 
-    /// <summary>The trail tool's right click: at most one stroke back, wherever the cursor is, and never a delete of a built trail or bowl
-    /// (the hub's trash does that). Shift+right click cuts the section under the cursor.</summary>
+    /// <summary>The trail tool's right click: at most one step back, wherever the cursor is. A step built since the tool opened is undone with its
+    /// money, an older trail is never touched. Shift+right click cuts the section of the picked trail under the cursor.</summary>
     public static class TrailRightClick
     {
         /// <summary>A press and release within this many pixels is a click; a longer way is a camera drag.</summary>
@@ -317,21 +317,24 @@ namespace SkiResortMod.Systems
 
         /// <summary>The act of a click. <paramref name="drawing"/>, <paramref name="dragging"/>: now, at the release. When the left button
         /// came up between the press and the release, the click still means that stroke or drag: <paramref name="stepMade"/> = it became a
-        /// step, which goes; else nothing does. <paramref name="canStep"/>: a pending piece or step exists.</summary>
+        /// step, which goes; else nothing does. <paramref name="canStep"/>: a pending piece or step exists. <paramref name="canUndo"/>: the last
+        /// built step is from this opening of the tool. <paramref name="overBuilt"/>, <paramref name="overPicked"/>: a trail, the picked one.</summary>
         public static RightClickAct Decide(bool drawing, bool dragging, bool busyAtPress, bool stepMade, bool shift, bool overPending, bool overBuilt,
-                                           bool overBowl, bool canStep)
+                                           bool overPicked, bool overBowl, bool canStep, bool canUndo)
         {
+            RightClickAct back = canStep ? RightClickAct.StepBack : canUndo ? RightClickAct.UndoBuilt : RightClickAct.None;
             if (drawing)
                 return RightClickAct.DropStroke;
             if (dragging)
                 return RightClickAct.DropDrag;
             if (busyAtPress)
-                return stepMade ? RightClickAct.StepBack : RightClickAct.None;
+                return stepMade ? back : RightClickAct.None;
             if (shift)
                 return overPending ? RightClickAct.CutPending
                     : !overBuilt ? RightClickAct.None
+                    : !overPicked ? RightClickAct.PickBuilt
                     : overBowl ? RightClickAct.RefuseBowlCut : RightClickAct.CutBuilt;
-            return canStep ? RightClickAct.StepBack : RightClickAct.None;
+            return back;
         }
     }
 }

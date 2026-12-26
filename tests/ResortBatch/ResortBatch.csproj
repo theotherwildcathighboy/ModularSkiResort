@@ -41,6 +41,12 @@
     <Compile Include="SkiAreaRadiusTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowLineRules.cs" Link="SnowLineRules.cs" />
     <Compile Include="TourismBonusTests.cs" />
+    <Compile Include="ResortStarTests.cs" />
+    <Compile Include="SeasonGoalTests.cs" />
+    <Compile Include="SpecialtyTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SpecialtyRules.cs" Link="SpecialtyRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonGoalRules.cs" Link="SeasonGoalRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ResortStarRules.cs" Link="ResortStarRules.cs" />
     <Compile Include="SharedHelperTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TourismBonusRules.cs" Link="TourismBonusRules.cs" />
     <Compile Include="ResortPresenceTests.cs" />
@@ -51,6 +57,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLog.cs" Link="SkiLog.cs" />
     <Compile Include="ErrorLatchTests.cs" />
     <Compile Include="SkiFaultTests.cs" />
+    <Compile Include="SafeSaveTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SafeSaveBook.cs" Link="SafeSaveBook.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFaultBook.cs" Link="SkiFaultBook.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ErrorLatch.cs" Link="ErrorLatch.cs" />
     <Compile Include="LogLineTests.cs" />
@@ -127,10 +135,12 @@
     <Compile Include="SnowReportTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OpeningGuideRules.cs" Link="OpeningGuideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonMonthRow.cs" Link="SkiSeasonMonthRow.cs" />
     <Compile Include="SeasonWindowTests.cs" />
     <Compile Include="PassSeasonTests.cs" />
     <Compile Include="SeasonReportTests.cs" />
+    <Compile Include="OpeningGuideTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HiddenHintRules.cs" Link="HiddenHintRules.cs" />
     <Compile Include="HiddenHintTests.cs" />
     <Compile Include="PassDayTests.cs" />
@@ -139,6 +149,9 @@
   <!-- Ski days -->
   <ItemGroup>
     <Compile Include="SkiDayTests.cs" />
+    <!-- The hotels within the walk of a road lodge, HW1-HW14. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HotelWalkRules.cs" Link="HotelWalkRules.cs" />
+    <Compile Include="HotelWalkTests.cs" />
     <Compile Include="SkiDayTimingTests.cs" />
     <!-- 1.1 T342: the day ledger (pure: System + Unity.Mathematics). The resident half is in LiftBatch (needs SkiAbilityRules). -->
     <Compile Include="DaylightTests.cs" />
@@ -163,6 +176,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
     <!-- 1.1 T354a: mountain hazards (AV-1..AV-12 with the fixture climate replay, CV-1..CV-6, HZ-OFF, DB-1..DB-6, DB-SRC; pure). -->
     <Compile Include="HazardTests.cs" />
+    <Compile Include="AvalancheMorningTests.cs" />
     <Compile Include="RushTests.cs" />
     <Compile Include="MorningTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTripDay.cs" Link="SkiDayTripDay.cs" />
@@ -172,6 +186,7 @@
     <Compile Include="OutingStartTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutingRules.cs" Link="SkiOutingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheMorningRules.cs" Link="AvalancheMorningRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolCoverageRules.cs" Link="PatrolCoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DestroyedRules.cs" Link="DestroyedRules.cs" />

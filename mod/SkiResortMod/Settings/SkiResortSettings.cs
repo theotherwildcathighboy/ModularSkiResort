@@ -32,6 +32,7 @@ namespace SkiResortMod.Settings
     [SettingsUIKeyboardAction(ActToggleQuickRuns)]
     [SettingsUIKeyboardAction(ActToggleSlopeOverlay)]
     [SettingsUIKeyboardAction(ActToggleTrailTool)]
+    [SettingsUIKeyboardAction(ActToggleHub)]
     public sealed class SkiResortSettings : ModSetting
     {
         public const string TabGeneral = "General";
@@ -69,6 +70,7 @@ namespace SkiResortMod.Settings
         public const string ActToggleQuickRuns = "ToggleQuickRunsTool";
         public const string ActToggleSlopeOverlay = "ToggleSlopeOverlay";
         public const string ActToggleTrailTool = "ToggleTrailTool";
+        public const string ActToggleHub = "ToggleHub";
 
         public const int DefaultAttractivenessScaleK = 4;
         public const int DefaultBackcountryValuePercent = 40;
@@ -258,13 +260,23 @@ namespace SkiResortMod.Settings
         public static int SkiDayReachKmOf(SkiResortSettings s)
             => s == null ? DefaultSkiDayReachKm : Clamp(s.SkiDayReachKm, SkiDayRules.ReachKmMin, SkiDayRules.ReachKmMax);
 
-        /// <summary>Read live by SkiLiftTicketSystem (and by SkiResortStatsSystem for the hub). 0 = tickets off. The range is 0-500, step 5
+        /// <summary>On: an area without its own ticket asks its attraction with everything open (SkiMoneyRules.AutoTicket). Read live by
+        /// SkiLiftTicketSystem and, for the hub, by SkiResortStatsSystem. Off: LiftTicketPrice.</summary>
+        [SettingsUISection(TabGuests, GroupMoney)]
+        public bool LiftTicketAutomatic { get; set; }
+
+        /// <summary>Read live by SkiLiftTicketSystem (and by SkiResortStatsSystem for the hub). Its row shows only while LiftTicketAutomatic
+        /// is off. 0 = tickets off. The range is 0-500, step 5
         /// (SkiMoneyRules.TicketPriceMax / TicketPriceStep). The default is SkiMoneyRules.TicketPriceDefault. unit "money" =
         /// Game.UI.Unit.kMoney (Game.UI/Unit.cs:49, 1.6.0f1 and 1.6.2f1). Use "integer" instead if the Options row renders it badly
         /// (unverified).</summary>
         [SettingsUISlider(min = 0f, max = SkiMoneyRules.TicketPriceMax, step = SkiMoneyRules.TicketPriceStep, unit = "money")]
+        [SettingsUIHideByCondition(typeof(SkiResortSettings), nameof(LiftTicketIsAutomatic))]
         [SettingsUISection(TabGuests, GroupMoney)]
         public int LiftTicketPrice { get; set; }
+
+        /// <summary>The default ticket's hide condition.</summary>
+        public bool LiftTicketIsAutomatic() => LiftTicketAutomatic;
 
         /// <summary>What each paying ski guest also spends at the lodges (x the tier's SpendMultiplier): the arrival part with the ticket, the
         /// lunch part (SkiMoneyRules.LunchSpendPercent) at the lodge where the guest lunches. Read live by SkiLiftTicketSystem
@@ -554,6 +566,12 @@ namespace SkiResortMod.Settings
         // Key bindings must stay public get+set ProxyBinding (ModSetting.cs:32-34). Defaults come from the attribute via the base
         // constructor: never assign these in SetDefaults.
 
+        /// <summary>Opens or closes the hub (HubHotkeySystem polls the key in a loaded city). Default Ctrl+Shift+J: J is the one letter that neither
+        /// the game nor an audited mod binds in any modifier family (EngineNotes/SkiResortSettings.md, Default chords).</summary>
+        [SettingsUIKeyboardBinding(BindingKeyboard.J, ActToggleHub, ctrl: true, shift: true)]
+        [SettingsUISection(TabSupport, GroupKeybindings)]
+        public ProxyBinding ToggleHubBinding { get; set; }
+
         /// <summary>Opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
         /// Default Ctrl+Shift+T. Checked against every vanilla binding (1.7.0f1
         /// resources.assets: T is only the plain camera tilt, Rotate Up, in a with-modifiers composite) and our own defaults (G, L, K,
@@ -663,6 +681,7 @@ namespace SkiResortMod.Settings
                 SeasonPassPriceMigrated = true;
                 ColdThresholdMigrated = true;
                 LodgeSpendMigrated = true;
+                LiftTicketMigrated = true;
                 // ResetKeyBindings regenerates the attribute defaults (SetDefaults must not) and saves. Without registered bindings, save
                 // here
                 if (keyBindingRegistered) ResetKeyBindings();
@@ -751,6 +770,11 @@ namespace SkiResortMod.Settings
         [SettingsUIHidden]
         public bool LodgeSpendMigrated { get; set; }
 
+        /// <summary>True once LiftTicketAutomatic took its first value from the player's default ticket (Mod.MigrateSettings). False in the
+        /// defaults, so an options file without this key migrates once. The Reset button sets it true. Never rename.</summary>
+        [SettingsUIHidden]
+        public bool LiftTicketMigrated { get; set; }
+
         /// <summary>The hints the player hid on the hub's Overview, with the month each shows again (HiddenHintRules). "" = none. Saved by name:
         /// never rename.</summary>
         [SettingsUIHidden]
@@ -793,7 +817,9 @@ namespace SkiResortMod.Settings
             ColdTourismThresholdC = ColdTourismRules.DefaultThresholdC;
             ColdThresholdMigrated = false;
             BackcountryValuePercent = DefaultBackcountryValuePercent;
+            LiftTicketAutomatic = true;
             LiftTicketPrice = SkiMoneyRules.TicketPriceDefault;
+            LiftTicketMigrated = false;
             LodgeSpendPerGuest = DefaultLodgeSpendPerGuest;
             LodgeSpendMigrated = false;
             HiddenHubHints = "";

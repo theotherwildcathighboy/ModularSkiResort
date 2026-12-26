@@ -1,5 +1,5 @@
 // Mouse tooltip of the lift-line tool. It shows the prompt for the current step, a refusal notice and the plan line (tower count, length
-// and what is wrong, in words). Over a tower it shows the tower's height and clearance. Over a built section's rope (first step) it shows
+// and what is wrong, in words), the rise, the skiers per hour and the price. Over a tower it shows the tower's height and clearance. Over a built section's rope (first step) it shows
 // the section a click removes. The overlay cannot draw text, so the height lives here.
 // Player text is a LocaleEN SkiResort.LiftTool.* key with {ARG} values (LocalizedString.Id(key, args), like SkiRunTooltipSystem). Never use
 // IdWithFallback(fixedId, text): the frontend's translate cache is keyed by the id alone (Cities2_Data/Content/Game/UI/index.js
@@ -19,8 +19,8 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftLineTooltipSystem : TooltipSystemBase
     {
         private LiftLineToolSystem m_Tool;
-        private StringTooltip m_Prompt, m_Notice, m_Plan, m_Hover;
-        private LocalizedString m_LastPrompt, m_LastNotice, m_LastPlan, m_LastHover;
+        private StringTooltip m_Prompt, m_Notice, m_Plan, m_Facts, m_Hover;
+        private LocalizedString m_LastPrompt, m_LastNotice, m_LastPlan, m_LastFacts, m_LastHover;
         private string m_LoggedPrompt;
         private ErrorLatch m_Error;   // tripped = off until the next load
 
@@ -31,6 +31,7 @@ namespace SkiResortMod.Systems
             m_Prompt = new StringTooltip { path = "skiLiftLinePrompt", color = TooltipColor.Info };
             m_Notice = new StringTooltip { path = "skiLiftLineNotice", color = TooltipColor.Warning };
             m_Plan = new StringTooltip { path = "skiLiftLinePlan", color = TooltipColor.Info };
+            m_Facts = new StringTooltip { path = "skiLiftLineFacts", color = TooltipColor.Info };
             m_Hover = new StringTooltip { path = "skiLiftLineHover", color = TooltipColor.Info };
             Mod.Log.Info($"{nameof(LiftLineTooltipSystem)} created");
         }
@@ -49,6 +50,8 @@ namespace SkiResortMod.Systems
             if (m_Error.Tripped || !m_Tool.IsActive)
             {
                 m_LoggedPrompt = null;
+                if (!m_Error.Tripped && m_Tool.LeftNotice is LocalizedString left)   // the player has another tool, and a lift he confirmed was not built
+                    Show(m_Notice, ref m_LastNotice, left);
                 return;
             }
             try
@@ -71,6 +74,8 @@ namespace SkiResortMod.Systems
                 {
                     Show(m_Plan, ref m_LastPlan, PlanText(e.Plan, out bool clear));
                     m_Plan.color = clear ? TooltipColor.Success : TooltipColor.Warning;
+                    if (m_Tool.TryFacts(out float rise, out float skiers, out long cost))
+                        Show(m_Facts, ref m_LastFacts, FactsText(rise, skiers, m_Tool.GamePreview ? -1L : cost));   // the game shows its own price then
                     LocalizedString? hover = HoverText(e);
                     if (hover.HasValue)
                         Show(m_Hover, ref m_LastHover, hover.Value);
@@ -97,6 +102,17 @@ namespace SkiResortMod.Systems
             clear = key == "PLAN_CLEAR";
             return LiftLineToolSystem.T(key, ("TOWERS", LiftLineToolSystem.N(plan.LineTowers)), ("LENGTH", LiftLineToolSystem.M(length)),
                 ("TYPE", TypeText(plan.Constants.TypeId)), ("CAP", LiftLineToolSystem.A(plan.Constants.PitchCapDeg)));
+        }
+
+        /// <summary>The line's rise and the skiers it takes up in an hour, with the price while <paramref name="cost"/> is known (0 or more). The
+        /// price moves in steps of 1,000: it is an estimate.</summary>
+        private static LocalizedString FactsText(float riseM, float skiersPerHour, long cost)
+        {
+            int people = (int)math.round(skiersPerHour / 10f) * 10;
+            return cost < 0L
+                ? LiftLineToolSystem.T("FACTS", ("RISE", LiftLineToolSystem.H(riseM)), ("SKIERS", LiftLineToolSystem.N(people)))
+                : LiftLineToolSystem.T("FACTS_PRICE", ("RISE", LiftLineToolSystem.H(riseM)), ("SKIERS", LiftLineToolSystem.N(people)),
+                    ("COST", new LocalizedNumber<int>((int)math.min(int.MaxValue, (cost + 500L) / 1000L * 1000L), "money")));
         }
 
         /// <summary>Over a tower: its number, its height (the ladder member's tower top above its base) and the lowest chair or cabin

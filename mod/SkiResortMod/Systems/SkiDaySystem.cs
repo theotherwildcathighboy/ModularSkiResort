@@ -85,6 +85,8 @@ namespace SkiResortMod.Systems
         private CitizenBehaviorSystem m_Behavior;
         private Game.UI.NameSystem m_NameSystem;
         private SkiResortAttractivenessSystem m_Attraction;
+        private SeasonGoalSystem m_Goals;          // the goals reached last season
+        private SkiSeasonSystem m_SeasonOpen;
         private SkiOperationsSystem m_Operations;   // what missed grooming costs in guests
         private SkiLiftTicketSystem m_Ticket;
         private SnowLineSystem m_SnowLine;
@@ -307,12 +309,14 @@ namespace SkiResortMod.Systems
         private SkiDayRules.MonthFlags m_Month;
         private SkiDayCityMonth m_CityThis;
         private SkiDayRules.Knobs m_Knobs;
-        private int m_Price;           // the Options default ticket (lines only)
         private int m_PriceRevision = int.MinValue;   // SkiLiftTicketSystem.PriceRevision at the last snapshot
         private bool m_KnobsKnown;
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
         private bool m_LineDue;   // LineStopJob runs in the next pass with an area
         private int m_LinePasses;
+        /// <summary>The city's lodges at a road, open or closed, and those of them that a passenger line serves. Lodges -1 = not known yet.</summary>
+        internal (int Lodges, int Served) CityBusLodges { get; private set; } = (-1, 0);
+
         private int m_NoLinePasses;   // passes in a row with no line at any lodge of the city (SkiDepotRules.NextNoLine)
         // A developer switch for a comparison in one build (bridge op `market`, `lineTrust`): false = no line stop counts, a depot in reach always
         // wins and its coach takes no time. Not an option, not saved, and a load keeps it.
@@ -839,6 +843,8 @@ namespace SkiResortMod.Systems
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            m_Goals = World.GetOrCreateSystemManaged<SeasonGoalSystem>();
+            m_SeasonOpen = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
@@ -1198,6 +1204,7 @@ namespace SkiResortMod.Systems
             m_LineDue = false;
             m_LinePasses = 0;
             m_NoLinePasses = 0;
+            CityBusLodges = (-1, 0);
             m_CensusDue = true; // the first pass after a load
             m_SnapGeneration = m_SnapLodgeRevision = m_SnapLiftRevision = 0;
             m_SnapHourKey = -1;
@@ -1710,6 +1717,8 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < m_ClosedNeedsRoad.Count; k++)
                 cityLodges.Add(m_ClosedNeedsRoad[k], k < m_ClosedLineStops.Length && m_ClosedLineStops[k] != 0);
             m_NoLinePasses = SkiDepotRules.NextNoLine(m_NoLinePasses, cityLodges.AnyLine);
+            // no line anywhere is known only after as many looks as the hub row waits for
+            CityBusLodges = (cityLodges.AnyLine || m_NoLinePasses >= SkiDepotRules.NoLinePasses ? cityLodges.AtRoad : -1, cityLodges.Served);
 
             m_DumpSigns.Clear();
             bool knobsOn = m_Knobs.LocalsPct > 0 || m_Knobs.TouristsPct > 0;
@@ -1786,6 +1795,7 @@ namespace SkiResortMod.Systems
                 mem.PriceTolerance = co.PriceTolerance;
                 mem.SchoolFactor = aj.SchoolFactor;
                 mem.GroomFactor = aj.GroomFactor;
+                mem.WordOfMouth = aj.WordOfMouth;
                 mem.Attraction = aj.Attraction;
                 mem.OpenShare = aj.OpenShare;
                 mem.Powder = aj.Powder;
@@ -3692,16 +3702,13 @@ namespace SkiResortMod.Systems
         {
             m_PassesSinceRebuild++;
             SkiDayRules.Knobs knobs = ReadKnobs();
-            // the prices are per area; their revision (SkiLiftTicketSystem.PriceRevision) is the price part of the key. m_Price keeps
-            // the Options default ticket for the lines.
-            int price = m_Ticket.Price;
+            // the prices are per area; their revision (SkiLiftTicketSystem.PriceRevision) is the price part of the key
             int priceRevision = m_Ticket.PriceRevision;
             bool settingsChanged = !m_KnobsKnown || knobs.LocalsPct != m_Knobs.LocalsPct || knobs.TouristsPct != m_Knobs.TouristsPct ||
                                    knobs.ReachKm != m_Knobs.ReachKm || knobs.PowderPct != m_Knobs.PowderPct || priceRevision != m_PriceRevision;
             if (settingsChanged && m_KnobsKnown)
-                SettingsLine(knobs, price);
+                SettingsLine(knobs);
             m_Knobs = knobs;
-            m_Price = price;
             m_PriceRevision = priceRevision;
             m_KnobsKnown = true;
 
@@ -3908,7 +3915,7 @@ namespace SkiResortMod.Systems
             m_Attraction.CopySigns(m_SignScratch);
             bool setChanged = false;
             double dayClose = Daylight.DayClose, hourNow = SkiDayRules.HourOf(m_Time.normalizedTime);
-            int kept = 0;
+            int kept = 0, dayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             for (int s = 0; s < m_SignScratch.Count; s++)
             {
                 Entity sign = m_SignScratch[s];
@@ -3974,6 +3981,8 @@ namespace SkiResortMod.Systems
                     ? SkiPassDayRules.SkyOf(m_Precip[0], SkiDayRules.IsSnowHour(m_Precip[0], m_Ambient[0], (float)r.TopM, m_BaseHeight, m_Lapse, m_Freezing))
                     : SkiSky.Fair;
                 double powder = snowHours >= 0 ? SkiDayRules.PowderOf(SkiDayRules.FreshSteps(FreshAt((float)r.TopM))) : double.NaN;   // NaN unknown (0 in formulas)
+                bool crowd = hourNow >= SkiDayRules.RushStartHour && hourNow < SkiDayRules.RushEndHour &&
+                             m_Goals.Crowd(sign, dayKey, known && r.RunsCounted > 0 && hourNow < SkiDayRules.RushFullEndHour && m_SeasonOpen.IsOpen(sign));
                 m_Areas.Add(new AreaJob
                 {
                     Sign = sign,
@@ -3997,6 +4006,8 @@ namespace SkiResortMod.Systems
                     // Locals × 1.2 while the school is active and a green run counts.
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
+                    WordOfMouth = m_Goals.WordOfMouth(sign),
+                    Specialties = m_Goals.SpecialtiesOf(sign),
                     Ticket = areaPrice.R.Ticket,
                     Worth = areaPrice.Worth,
                     PassTicket = areaPrice.PassTicket,
@@ -4005,7 +4016,8 @@ namespace SkiResortMod.Systems
                     PriceLocked = areaPrice.R.Locked,
                     LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, fullDay: false),
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
-                    RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
+                    // and a crowd on the season's first morning after three goals reached (SeasonGoalSystem.Crowd)
+                    RushPowder = SkiDayRules.CrowdPowder(mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, hourNow), crowd, hourNow),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
                     FreeRoom = mem.FreeRoom,
                     BeforeLoad = mem.BeforeLoad,
@@ -5034,10 +5046,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A settings change (folded: a slider drag writes one line per value otherwise).</summary>
-        private void SettingsLine(SkiDayRules.Knobs k, int price)
+        private void SettingsLine(SkiDayRules.Knobs k)
         {
             m_SettingsLog.Offer($"locals {k.LocalsPct}%, tourists {k.TouristsPct}%, reach {k.ReachKm} km, " +
-                                $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
+                                $"powder pull {k.PowderPct}%, default ticket {m_Ticket.PriceText} (each area's own prices: the ticket system's DUMP)");
         }
 
         /// <summary>The trailing fold summaries (on the pass: silence impossible), or every waiting fold
@@ -5146,6 +5158,7 @@ namespace SkiResortMod.Systems
                   .Append(mem.LodgeCapacity).Append(" skiers a day by tier (A-frame ").Append(SkiDayRules.LodgeSkiersPerDay.ToString("F0", ic))
                   .Append(")), price tolerance ").Append(mem.PriceTolerance).Append(", school x").Append(mem.SchoolFactor.ToString("0.##", ic))
                   .Append(", grooming x").Append(mem.GroomFactor.ToString("0.###", ic))
+                  .Append(", goals x").Append(mem.WordOfMouth.ToString("0.##", ic))
                   .Append(", on the way ").Append(mem.OnTheWay)
                   .Append(" (not left home ").Append(mem.NotLeft).Append(", at the door ").Append(mem.AtDoor).Append(", riding ").Append(mem.Riding)
                   .Append("), on site ").Append(mem.OnSite)
@@ -5642,6 +5655,7 @@ namespace SkiResortMod.Systems
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)
             public double SchoolFactor = 1.0; // the area's school factor at the last pass (DUMP)
             public double GroomFactor = 1.0;  // ... and its grooming factor
+            public double WordOfMouth = 1.0;
             public int NotLeft, Riding, Leaving, Watching; // per-pass snapshots
             public int AtDoor, Following; // per-pass snapshots
             public double OpenShare, Powder = double.NaN, RunsCapacity, TopM;

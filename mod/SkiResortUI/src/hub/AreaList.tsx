@@ -3,7 +3,7 @@
  * hubState.areaListOpen$ is on. A click on an area selects it, the shown one has Rename and Show, the last row starts the Welcome Sign.
  * An area with a fault says the fault, the others say the status line's sentence. Only the shown area's lifts have their night and close state
  * (liftRiders$), so the sentence of the others reads the counts C# sends for every area (ResortLive.liftsClosed).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, lifts$, liftRiders$, history$, city$, convert$, build$.
+ * Panel file (gate R11): subscribes resorts$, resortStars$, selectedResort$, resortLive$, problems$, lifts$, liftRiders$, history$, city$, convert$, build$.
  * Engine notes: EngineNotes/HubHeader.tsx.md
  */
 import { useContext, useEffect, useRef } from "react";
@@ -13,7 +13,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  build$, city$, convert$, entityId, history$, hubTriggers, liftRiders$, lifts$, problems$, resortLive$, resorts$, sameEntity, selectedResort$,
+  build$, city$, convert$, entityId, history$, hubTriggers, liftRiders$, lifts$, problems$, resortLive$, resortStars$, resorts$, sameEntity, selectedResort$,
 } from "../bindings";
 import type { ResortRow } from "../bindings";
 import { useT } from "../l10n";
@@ -24,10 +24,12 @@ import { FitContext, bodyRoom } from "./fit";
 import { areaLifts, convertWaiting, liftReasons, liftsLimited, liveOf, noLiftRuns, resortCountsVariant, resortListCounts, todaySummer } from "./hubRules";
 import { areaListOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { areaFault, areasTotal, everRan, stepsMissing } from "./overviewRules";
+import { areaFault, areasTotal, everRan, monthKnown, stepsMissing } from "./overviewRules";
 import { Act, Glyph, LocText, Num, SignedNum, StableWidth, Tip, cx, numArg, useNumberSamples, useRowRename } from "./parts";
 import { RenameField } from "./RenameField";
 import { currentResort, entryKey, entrySign, liftsOf, resortEntries } from "./resortData";
+import { StarCount, knownText } from "./ResortStars";
+import { starsOf } from "./starRules";
 import { BandText, StatusMark, StatusSentence } from "./StatusBlock";
 import styles from "./hub.module.scss";
 
@@ -89,6 +91,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
   const riders = useValue(liftRiders$);
   const history = useValue(history$);
   const city = useValue(city$);
+  const stars = useValue(resortStars$);
   const waiting = convertWaiting(useValue(convert$));
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(signId);
   const e = resortEntries(resorts);
@@ -105,9 +108,10 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
     const state = counts || !l || !(l.liftsComplete > 0) || l.liftsClosed < l.liftsComplete ? areaLifts(lifts, counts) : { kind: "closed" as const, stopped: 0 };
     const fault = unlinked ? null : areaFault(r, problems, lifts, l, counts);
     const fresh = stepsMissing(r, lifts) && !everRan(history, r.sign);
-    const known = !!l && (unlinked || l.runsOpen >= 0);
+    const known = !!l && (unlinked || monthKnown(l)), specialties = unlinked ? "" : knownText(starsOf(stars, r.sign), t);
     return (
       <div key={key} className={cx(styles.areaItem, on && styles.areaItemOn)}>
+        <Tip tip={<LocText entry={HUB_FMT.areaKnown} args={{ LIST: specialties }} />} off={specialties === ""}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.areaMain }} selected={on}
           onSelect={() => {
             areaListOpen$.update(false);
@@ -117,7 +121,10 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
             {fault || unlinked ? <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.areaWarn, styles.glyphWarnTone)} /> : <StatusMark row={r} live={l} liftsOff={noLiftRuns(state)} />}
           </div>
           <div className={styles.lookText}>
-            <div className={cx(styles.areaItemName, on && styles.areaNameOn)}>{unlinked ? t(HUB_LOC.unlinkedEntry) : r.name}</div>
+            <div className={styles.areaItemHead}>
+              <div className={cx(styles.areaItemName, on && styles.areaNameOn)}>{unlinked ? t(HUB_LOC.unlinkedEntry) : r.name}</div>
+              {!unlinked && <StarCount sign={r.sign} />}
+            </div>
             <div className={styles.lookDetail}>
               {unlinked ? <ResortCounts row={r} t={t} /> : fault ? <BandText b={fault} t={t} /> : fresh ? t(HUB_LOC.areaNotOpen)
                 : <StatusSentence row={r} live={l} lifts={state} limited={!todaySummer(l) && liftsLimited(liftReasons(lifts, counts), state)} waiting={waiting} t={t} />}
@@ -125,6 +132,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
           </div>
           <Columns guests={guestsCell(l ? l.guestsThisMonth : -1)} net={netCell(known && l ? l.netMonth : null)} tone={known && l ? Math.sign(l.netMonth) : 0} />
         </Button>
+        </Tip>
         {on && !unlinked && (
           <div className={styles.areaActs}>
             {renaming === signId({ entity: r.sign }) ? (

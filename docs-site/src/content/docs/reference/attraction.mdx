@@ -5,8 +5,9 @@ description: Ski area attraction score from lodges, runs, lifts, Ski School, var
 
 import { Aside } from '@astrojs/starlight/components';
 
-Each ski area has an **attraction score** from **0** to **300**, shown in the hub's Attraction view. For scale: a large
-park is about **10**, a tourist attraction **50**, a landmark **120**. The game converts the score to tourists.
+Each ski area has an **attraction score** from **0** to **300**, shown on the hub's Overview. Its row opens the [attraction page](/guides/hub-panel/#attraction) with every part of the score. For scale: a large
+park is about **10**, a tourist attraction **50**, a landmark **120**. The game converts the score to tourists. The score also
+counts for the ski area's [stars](#resort-stars).
 
 ## Equation
 
@@ -129,14 +130,47 @@ The score is the ski area's attraction score in the game's tourist formula.
 - **Where they go:** tourists on an outing choose a building by its own attraction. The best lodge of the ski area carries the whole score for them. A lodge with a road near the trails or lifts comes first, then one of the mod's own, then the biggest. The number of tourists in the city does not change with it.
 - **Prices:** from a score of **100** up, guests accept higher ticket prices. See [How Demand Works](/guides/how-demand-works/#what-a-better-resort-can-charge).
 
+## Resort Stars
+
+Each ski area has one to five stars. The Overview of the hub shows them, with what the next star still needs. Their number also stands beside the ski area's name, and the trail map poster has them on its title plate. A star needs every star before it.
+
+| Stars | Attraction | Guests in one month | Also |
+|---|---|---|---|
+| 1 | | 1 | a finished lift, a lodge and a trail |
+| 2 | 50 | 100 | |
+| 3 | 100 | 250 | green, blue and black trails |
+| 4 | 150 | 500 | a profit over twelve months in a row |
+| 5 | 200 | 1,000 | lifts open in 80 % of their hours |
+
+- **Attraction:** the score with every trail, lift and lodge open at full efficiency. So a closed season does not count against the ski area.
+- **Guests:** tourists and residents in the best month so far.
+- **Profit:** the net of any twelve months in a row, the off-season too.
+- **Lift hours:** over the best twelve months, with at least three months counted. An hour counts as open with an open trail, power and no storm. Lifts that you close do not count.
+- **Never lost:** a star stays, whatever happens later. The stars are saved with the city. If you bulldoze the Welcome Sign, its lifts keep the stars, and the next sign that gets them takes over.
+- **What a star does:** it adds to the resort tourism bonus below, while the ski area still has the attraction for it.
+
+## What a Ski Area Is Known For
+
+Its own guests come **15 %** more often. A ski area is known for at most two of these, the strongest. Nobody comes less often.
+
+| Known for | Needs | Who comes more often |
+|---|---|---|
+| Families | a ski school, 2 green trails, 2 lodges | children and teenagers |
+| Steep trails | 2 black trails, a third of all trails, 400 m (1,310 ft) of vertical | expert skiers |
+| Night skiing | 3 lit trails, or half of all trails | residents who decide after 15:00 |
+| Big mountain | 8 lifts, 600 m (1,970 ft) of vertical | tourists |
+
+A closed season changes nothing: the ski area counts as fully open.
+
 ## Resort Tourism Bonus
 
 Ski areas also raise the whole city's Tourist Appeal, as an airport does. That brings more tourists to the city, not more skiers to the runs.
 
-- **Per ski area:** **2 %** for a ski area with a running lift and a lodge. Each running lift line adds **0.25 %**. Each lodge point adds **0.25 %**: Mountain Hut and A-Frame **1**, Chalet **2**, Summit and Grand **3**, a merged building **2**. A ski area without a running lift or a lodge adds **0**.
+- **Per ski area:** **2 %** for a ski area with a running lift and a lodge. Each running lift line adds **0.25 %**. Each lodge point adds **0.25 %**: Mountain Hut and A-Frame **1**, Chalet **2**, Summit and Grand **3**, a city building used as a lodge **2**. A ski area without a running lift or a lodge adds **0**.
+- **Limit:** together this is at most the option *Resort tourism bonus*: **0** to **20 %**, default **10 %**. **0** turns it off, the stars too.
+- **Stars:** each [star](#resort-stars) adds **1 %** on top of the limit, all ski areas together at most **5 %**.
 - **Open share:** each ski area's part is multiplied by the open share of its run and lift value. So the bonus is highest in the ski season.
-- **Limit:** the ski areas together add at most the option *Resort tourism bonus*: **0** to **20 %**, default **10 %**. **0** turns it off.
-- **Hub:** the Attraction view's *Resort tourism bonus* fold. Nothing is saved: an uninstall leaves no trace of it.
+- **Hub:** the fold *Resort tourism bonus* on the attraction page. The bonus itself is not saved: an uninstall leaves no trace of it.
 
 <Aside type="note" title="Ski Days">
 Ski days are a separate stream: the mod's own visitors, who react to the score, fresh snow, distance and the lift ticket

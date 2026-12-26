@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
             }
             PushAreaPoints(pano);
             PushPlaces(pano);
-            pano.SetTexts(area, AreaName(area), Hub("TRAIL_MAP", "Trail map"), SeasonLine(), Hub("TRAIL_MAP_NORTH", "N"), m => DisplayUnits.HeightText(m, imperial));
+            pano.SetTexts(area, AreaName(area), Hub("TRAIL_MAP", "Trail map"), SeasonLine(), StarsOnMap(area), Hub("TRAIL_MAP_NORTH", "N"), m => DisplayUnits.HeightText(m, imperial));
         }
 
         /// <summary>The height a base is marked with: its lowest lift bottom, else its highest lift top, else its ground.</summary>
@@ -62,6 +62,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The season from the game's calendar ("Winter 2026/27"), "" without one.</summary>
+        private int StarsOnMap(Entity area) => (m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>()).StarsOf(area);
+
         private string SeasonLine()
         {
             if (m_Time == null || m_ClimateSystem == null || m_PrefabSystem == null)

@@ -247,14 +247,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Owes the open pass when a lift began or stopped taking the skiers its top transfers bring (SkiRiderSystem.LeadsOn): the
-        /// reach of the lifts below it changed with no trail opened or closed. Read at a close or a reopening (ServiceRevision), else every
-        /// LiftServiceFrames.</summary>
+        /// reach of the lifts below it changed with no trail opened or closed. Read at a close or a reopening (ServiceRevision), when the
+        /// sightseeing lifts change (SightsRevision), else every LiftServiceFrames.</summary>
         private void SyncLiftService()
         {
-            int rev = m_Riders.ServiceRevision;
-            if (rev == m_LiftServiceRev && m_Frame - m_LiftServiceFrame < LiftServiceFrames)
+            int rev = m_Riders.ServiceRevision, sights = m_Riders.SightsRevision;
+            if (rev == m_LiftServiceRev && sights == m_SightsRev && m_Frame - m_LiftServiceFrame < LiftServiceFrames)
                 return;
             m_LiftServiceRev = rev;
+            m_SightsRev = sights;
             m_LiftServiceFrame = m_Frame;
             for (int l = 0; l < m_LiftLeadsOn.Count && l < m_GraphLifts.Count; l++)
             {
@@ -263,12 +264,31 @@ namespace SkiResortMod.Systems
                     OweOpenPass($"the lift at station {m_GraphLiftBase[l].Index}:{m_GraphLiftBase[l].Version} " +
                                 (leadsOn ? "takes transfers again" : "takes no transfers"));
             }
+            SyncSights();
+        }
+
+        /// <summary>Owes the open pass when a gondola with a mid station began or stopped carrying sightseers (SkiRiderSystem.RunsForSights): its
+        /// top is never blocked in summer, and the season changes no lift and no trail.</summary>
+        private void SyncSights()
+        {
+            foreach (RideLoop loop in m_Lifts)
+            {
+                bool sights = m_Riders.RunsForSights(loop);
+                for (int l = 0; l < m_GraphLiftShuttle.Count && l < m_GraphLiftBase.Count; l++)
+                {
+                    if (m_GraphLiftBase[l] != loop.Base || (m_GraphLiftTop[l] != loop.Top && m_GraphLiftTop[l] != Entity.Null) || m_GraphLiftShuttle[l] == sights)
+                        continue;
+                    m_GraphLiftShuttle[l] = sights;
+                    OweOpenPass($"the lift at station {loop.Base.Index}:{loop.Base.Version} " + (sights ? "carries sightseers now" : "carries skiers now"));
+                }
+            }
         }
 
         private readonly List<bool> m_LiftLeadsOn = new List<bool>();   // each graph lift at the last open pass (PublishTopBlocked)
-        private int m_LiftServiceRev = int.MinValue, m_LiftServiceFrame;
+        private int m_LiftServiceRev = int.MinValue, m_SightsRev, m_LiftServiceFrame;
 
-        /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, the tram flag.</summary>
+        /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, and which run for
+        /// sightseers: the tram, off-season also a gondola with a mid station.</summary>
         private void CollectLifts(List<GraphLift> lifts, List<Entity> bases, List<Entity> tops, List<bool> shuttles)
         {
             EntityManager em = EntityManager;
@@ -286,7 +306,7 @@ namespace SkiResortMod.Systems
                 lifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y, NoTop = !hasTop });
                 bases.Add(loop.Base);
                 tops.Add(hasTop ? loop.Top : Entity.Null);
-                shuttles.Add(loop.Shuttle);
+                shuttles.Add(m_Riders.RunsForSights(loop));
             }
         }
 
@@ -724,14 +744,7 @@ namespace SkiResortMod.Systems
             // A day rider takes the bottom lift's line even when it is closed (the lift day reroutes it there); one whose lodge is gone
             // takes none and is released through the release ladder. Other skiers: only a lift that takes riders.
             bool accepts = bottom != Entity.Null && m_Riders.LapAtBottom(c.Body, bottom);
-            Entity citizen = CitizenOf(c.Body);
-            bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
-            uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
-            if (m_Riders.OutingSkierDeadline(c.Body, out uint outingDeadline))
-            {
-                hasDeadline = true;   // a sightseeing tourist skis to its stay (its day note), not to its Leisure
-                deadline = outingDeadline;
-            }
+            bool hasDeadline = DeadlineOf(c.Body, out uint deadline);
             uint now = m_Simulation.frameIndex;
             bool patrolLap = PatrolAtEnd(c.Body, c.Run, bottom, accepts);   // the trail is swept; a lap only to an unswept trail
             BottomChoice choice = (m_DevEndless || patrolLap) && accepts
@@ -1142,8 +1155,8 @@ namespace SkiResortMod.Systems
                     sp.AccFrames += dt;
             for (int i = 0; i < m_States.Length; i++)
             {
-                CarrierState c = m_States[i];
-                if (c.S < c.Path.SStart || c.S > c.Path.SEnd || !m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.Segments <= 0)
+                ref CarrierState c = ref m_States.ElementAt(i);
+                if (c.S < c.Path.SStart || c.S > c.Path.SEnd || c.Rest.Stands(c.S) || !m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.Segments <= 0)
                     continue;
                 sp.Acc[SkiRunGraphRules.TrailSegmentOf(c.S, sp.Length, sp.Reversed, sp.TrailLengthM, sp.Segments)] += dt;
             }

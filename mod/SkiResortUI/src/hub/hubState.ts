@@ -48,6 +48,9 @@ export const historyBack$ = bindLocalValue<HubView>("overview");
 /** The season page's season (the year of its first month). -1 = the one C# names first (SeasonReportArea.season). Local only. */
 export const seasonPick$ = bindLocalValue<number>(-1);
 
+/** The season whose card the season page shows in place of its sections (SeasonCard.tsx). -1 = none asked for. Local only. */
+export const seasonCard$ = bindLocalValue<number>(-1);
+
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
 export const view$ = bindLocalValue<HubView>("overview");
 
@@ -83,6 +86,8 @@ export const signLast$ = bindLocalValue<string>("");
 /** The lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
+/** The Lifts family's Parts tile is open: the single stations show beside the lift. Local only. */
+export const liftParts$ = bindLocalValue<boolean>(false);
 
 /** The tool that runs (hubRules.DockTool, set by BuildStrip), "" = none. While one runs the panel is a small card (HubPanel). */
 export const toolOn$ = bindLocalValue<DockTool | "">("");

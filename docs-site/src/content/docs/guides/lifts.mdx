@@ -1,20 +1,20 @@
 ---
 title: Lifts
-description: Lift build order, per-section redo, terrain limits, closing times, scoring conditions and lift problem states.
+description: Building a lift, per-section redo, terrain limits, closing times, scoring conditions and lift problem states.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import Shot from '../../../components/Shot.astro';
 import Icon from '../../../components/Icon.astro';
 
-A lift is a **base station**, a **top station** and the **lift line** between them. One lift tool draws the line for
-all five types and plans the towers. The rope and its chairs, cabins or bars come with the line.
+A lift is a **base station**, a **top station** and the **lift line** between them. One lift tool builds all
+three for all five types and plans the towers. The rope and its chairs, cabins or bars come with the line.
 
 <Aside type="note" title="Lifts Make Trails Work">
 A trail no lift serves counts as backcountry (**40 %** by default). Which trails a lift serves: [Lift Service](/guides/runs-and-snow/#lift-service).
 </Aside>
 
-## Build Order
+## Build a Lift
 
 <Steps>
 
@@ -24,13 +24,16 @@ A trail no lift serves counts as backcountry (**40 %** by default). Which trails
    <Icon name="lift-detachable" alt="Detachable lift icon" /> Detachable quad chairlift.
    <Icon name="lift-gondola" alt="Gondola icon" /> Gondola.
    <Icon name="lift-tram" alt="Aerial tram icon" /> Aerial tram.
-2. **Base station:** bottom of the lift.
-3. **Top station:** top of the lift, facing the base station. Light blue chevrons show the direction of the line from the station being placed or moved. A guide line shows when the stations are straight to each other. It is green within **0.5 m** and **0.5°**, amber within **5 m** and **5°**. It turns red at a station that faces away from the other one. The tooltip names that station: *This base station faces away from the top station. Turn it around.*
-4. **Lift line:** open the lift tool (the **Lift line** tile or **Ctrl+Shift+L**). Click the base station, then the top station. The tool plans the towers and shows them before anything is built.
-5. **Adjust, then build:** press **Enter**. See Lift Tool below.
-6. **Power:** a road with power at the front of the base station, or a low-voltage line to it.
+2. **First end:** open the lift tool (the **Lift** tile or **Ctrl+Shift+L**). Click the spot for the bottom of the lift, or for the top. The lower end gets the base station.
+3. **Second end:** the whole lift follows the mouse: both stations, the towers, its rise, skiers per hour and price. What is wrong is red, and the tooltip says it. Click the spot for the other end.
+4. **Adjust, then build:** press **Enter**. The game checks both stations and the line first. Then all of it is built, or nothing. If something stops the build halfway, the new stations go again and the city gets its money back. The same happens when you take another tool before the lift stands. A wide red band next to a station means that a road or building is in the way there.
+5. **Power:** a road with power at the front of the base station, or a low-voltage line to it.
 
 </Steps>
+
+Neither end can stand outside the city's land. A click on a station that stands, or on a loose end of a line, uses that end as it is.
+
+**Single stations:** the **Parts** tile has the base and the top station alone, for example to replace one. Light blue chevrons show the direction of the line from the station being placed or moved. A guide line shows when the stations are straight to each other. It is green within **0.5 m** and **0.5°**, amber within **5 m** and **5°**. It turns red at a station that faces away from the other one. The tooltip names that station: *This base station faces away from the top station. Turn it around.* Then draw the line between the stations with the lift tool.
 
 <Shot src="lifts-tab.jpg" label="A top station being placed: the green guide line and *Straight: 180°* show it lines up with its base station, out of frame. Below, the Lifts family with the Type row." />
 
@@ -41,7 +44,7 @@ The prompt beside the cursor names what the next click does. A line can start at
 - **Towers:** click the line to add a tower, drag one to move it. Both pin the tower (blue inner ring): it stays exactly where it is, and the planner refits only the unpinned towers between pins, still setting every height. A pin too close to a station or another pin is refused ([Limits per Lift Type](#limits-per-lift-type)). Drag a tower off the line to remove it. The planner puts one back only if the line needs it there.
 - **Remove a tower:** right click it. The other towers stay where they are. If the longer span is over the type's limit, the planner adds a tower, but not at the removed spot.
 - **Step back:** right click elsewhere, or **Esc**, undoes one action. **Build:** **Enter**.
-- **Not enough money:** the game refuses the build, and the tool says the city does not have the money for the line.
+- **Not enough money:** nothing is built, and the tool says that the city cannot pay for it.
 - **Preview:** the rope is colored by how far its lowest carrier clears the ground beyond the required minimum:
   - **Green:** at least **2 m** to spare.
   - **Amber:** 0 to 2 m to spare.
@@ -111,9 +114,20 @@ The guests stay on the ground, so the ground decides whether the line can be bui
 
 ## Mid Station
 
-To build a mid station, place the base station of a second gondola right behind the first one's top station, with their fronts touching.
-Guests change gondolas there, trails can start there, and you can close each of the two gondolas alone.
-The upper base station needs its own power line, and summer visitors do not change to the upper gondola.
+Two gondolas can join at a mid station. Guests change there, and trails can start there.
+
+1. Build the lower gondola. End it on ground that is not too steep.
+2. Take a second gondola base station and move it near the front of the lower gondola's top station. It snaps into place, front to front and on one level.
+3. Draw the upper line and place its top station as usual.
+
+- **Other way around:** a top station also snaps to the front of a base station. To place a station freely, turn off snapping to existing geometry in the tool options.
+- **Power:** the upper gondola gets its power from the lower one. When the lower one has none, both stop. A power line at the upper base station keeps the upper gondola independent.
+- **Two lifts:** each gondola has its own line, name, upkeep and **Close** button. A storm can stop the upper one alone. The hub's Lifts view shows the two together.
+- **Way down:** guests who ride down change to the lower gondola at the mid station. So do skiers who end their day there and have their lodge in the valley.
+- **Summer:** with a mid station, both gondolas can run for sightseers while no trail is open. They need a lodge near the lower base station, as an aerial tram does. Guests ride to the summit and back.
+- **Open in summer:** this switch is on the lower gondola's card in the Lifts view, with the monthly upkeep of both lifts. It is on for a new mid station. While it is off, or while you closed one of the two lifts, both stand in summer and cost a tenth.
+- **Too steep:** the upper base station cuts a level pad into the hill. When no gondola could leave it, the preview is red.
+- **Older cities:** two gondolas that already stand front to front, on one level and in one line, count as a mid station. Nothing is moved, and they stay closed in summer until you turn on **Open in summer**.
 
 ## Section Redo
 
@@ -174,10 +188,10 @@ If you skip this, the city still loads and runs. What stays:
 - **Buildings and stations:** checkered placeholder blocks at full size.
 - **Lift lines:** bare strips, with no chairs or towers.
 - **Trails and bowls:** gone. Without the mod, a trail is an empty entry in the save. After the first save without the mod it is gone, and its name with it. The snow guns, lights, signs and terrain park features of a trail go with it.
-- **Guests on the mountain:** lost. That is every guest on a lift, on a trail, in a lift line, at lunch or on the walk to a lift. Each of them stays in a placeholder block. On a busy day that is hundreds of people.
+- **Guests on the mountain:** in a save made with version 1.2 or later, they get off, or are back at home. In a save of an older version they are lost. That is every guest on a lift, on a trail, in a lift line, at lunch or on the walk to a lift.
 
 <Aside type="caution" title="Delete first, then remove">
-The game cannot run the mod's code once it is removed, so the trails and the guests on the mountain are lost. Run **Delete all** and save before you remove the mod.
+The game cannot run the mod's code once it is removed, so the trails are lost. Run **Delete all** and save before you remove the mod.
 </Aside>
 
 Other limits (chair numbers): [front page](/#known-limitations).

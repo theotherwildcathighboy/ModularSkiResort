@@ -11,6 +11,8 @@ LiftReconnectSystem.cs ApplyPoke 1 | one Updated poke per reconnect, after a lif
 LiftTowerFitSystem.cs Write 6 | tower fit writes after a lift edit: elevation add / remove and the Updated tags vanilla's net update reads this frame
 TowerLeanSystem.cs Pass 1 | one Updated tag per leaned tower, at a census build (load, edits)
 TowerNumberTileSystem.cs ReconcileTower 6 | number tiles made and deleted per tower at a census build; the tile entities are kept in lists at once
+MidStationSystem.cs Feed 1 | one Updated tag per upper base that gains or loses its power from the lower lift (edit, once per load)
+MidStationSystem.cs KeepFeeds 1 | the feed of a mid station that ended, or a doubled one, deleted this frame (edit, once per load)
 PowerBridgeSystem.cs MakeValve 2 | the electricity valve node of a stub that got a wire: one batched create plus its link
 PowerBridgeSystem.cs RemoveValve 3 | the valve node, its flow edges and its link of a stub that lost its wire
 PowerBridgeSystem.cs TagUpdated 1 | one Updated tag per station whose supply changed so the flow system rebuilds it this frame

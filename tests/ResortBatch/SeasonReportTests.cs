@@ -74,6 +74,11 @@ namespace ResortBatch
             Check(Shown(3) == 2027 && Shown(4) == 2028 && Shown(10) == 2028 && Shown(11) == 2028 && Shown(12) == 2028 && Shown(15) == 2028 && Shown(16) == 2029, "SR-1",
                   "the hub shows the last season until the next one opens");
             Check(Shown(3, Key0) == 2028, "SR-1", "a last season without a month on record is shown");
+            int Card(int place, int open, int close) => SeasonReportRules.CardSeason(Key0 + place, First, open, close);
+            Check(Card(3, Open, Close) == 2027 && Card(4, Open, Close) == -1 && Card(10, Open, Close) == -1 && Card(11, Open, Close) == 2028 && Card(15, Open, Close) == 2028 && Card(16, Open, Close) == -1, "SR-1",
+                  "the card waits from the end of the dates to the next opening, and not after it");
+            Check(Card(0, -1, -1) == 2027 && Card(1, -1, -1) == 2027 && Card(2, -1, -1) == -1 && Card(11, -1, -1) == -1 && Card(12, -1, -1) == 2028 && Card(0, 5, 4) == 2027 && Card(2, 5, 4) == -1, "SR-1",
+                  "open all year or over the turn: the first two months after it");
             Check(!SeasonReportRules.DatesInside(5, 4, First) && !SeasonReportRules.DatesInside(4, 8, First) && SeasonReportRules.DatesInside(Open, Close, First) &&
                   SeasonReportRules.DatesInside(0, 0, First), "SR-1", "DatesInside");
         }

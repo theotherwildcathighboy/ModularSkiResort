@@ -8,6 +8,7 @@ AvalancheRules.cs: danger scale, terrain term, control hour, close and reopen le
 HazardSlideRules.cs: gate, chance, slope stop, building fates. AvalancheSizeRules.cs: the size table. SlidePathRules.cs: the path.
 HazardWorldRules.cs: day slides, injuries, road and track debris. AvalancheSizeRules.DeckReachM: bridges.
 MapSlideRules.cs and SkiMapSlideSystem: avalanches outside the ski areas.
+AvalancheMorningRules.cs: the choice, its price and times.
 PatrolCoverageRules.cs: 12 and 24 ha, half share, 1 km.
 PatrolSweepRules.cs: laps, hours. StormRules.cs: storm classes and budget.
 SnowShedRules.cs. SkiResortSettings.cs and Settings/LocaleEN.cs: option names.
@@ -58,6 +59,24 @@ At 05:00 each trail gets one decision from its danger.
 - **Lifts:** a chairlift or gondola whose top serves only closed trails stops boarding. A tram never does. Riders in its line wait about an hour for a timed control closure to end. Then they go to another open lift, to lunch or home. They stay when it opens within the next hour.
 - **Pacing:** designed so that only a year's biggest storm closes an uncovered steep trail, about one closed day a season at the default frequency.
 
+### Your Choice
+
+While trails wait for control, the hub's Overview shows the avalanche danger, the new snow and three choices. An exclamation mark on the hub button marks an open choice.
+
+| Choice | Price | Trails open |
+|---|---|---|
+| Blast now | 1,500 for each trail that opens sooner | At 09:00, or one hour after the choice when that is later |
+| Wait for the patrol | Free | As described above. This also happens when you choose nothing |
+| Stay closed today | Free | Not before the next day |
+
+- **Blast now** sets off an avalanche on each waiting trail with a steep start zone, one after the other. You see and hear them. They damage nothing, and they wait until nobody is on the trail or on a trail below that they run over. Double black trails open with the others. The choice shows only while it opens a trail at least half an hour sooner and one hour before that trail closes. It cannot be undone.
+- **Wait** and **Stay closed** can be changed into each other until the lifts close. **Wait** brings back the time of the morning decision.
+- **A trail that joins later,** for example under a new patrol hut, stays closed too after **Stay closed**. After **Blast now** the message comes back for it.
+- Each ski area has its own choice. An area out of season, or with every lift closed by you, has none.
+- **Without patrol cover** there is no choice. The message then has a button that places a Patrol Hut.
+
+**A quiet morning:** sometimes no trail waits, but the danger will reach **Considerable** later that day and close covered trails for 2 hours. Until 08:00 the Overview then offers to blast those trails for **500** each. They do not close for avalanche control that day. If you choose nothing, the day goes as always. There is no mark on the hub button.
+
 ## Slides
 
 An uncovered trail or bowl can slide in the early morning, when nobody is on it. The chance is rolled once a day, between 05:00 and 07:00. A slide needs all of these:
@@ -98,7 +117,7 @@ A slide runs down the slope from its start zone, not along the trail. It can lea
 
 - **Trails:** every trail the slide reaches closes until the debris is cleared.
 - **Lifts:** a lift whose line crosses the debris closes for the same time, once its carriers are empty. The debris zone reaches **10 m** past the debris at size 2 and **20 m** from size 3 on.
-- **Buildings:** a slide from a trail destroys only the resort's own buildings, the nearest to the middle of the slide first. Houses, city buildings, merged buildings and Welcome Signs stay standing. People inside a destroyed building can be trapped and die. A lift stops while its station is destroyed.
+- **Buildings:** a slide from a trail destroys only the resort's own buildings, the nearest to the middle of the slide first. Houses, city buildings (those used as lodges too) and Welcome Signs stay standing. People inside a destroyed building can be trapped and die. A lift stops while its station is destroyed.
 - **Roads:** debris on a road halves car speed until a road crew clears it, **24 hours** at the latest. A road in a tunnel stays free.
 - **Bridges:** a slide of size 1 to 3 passes under a road more than **5 m** above the ground. Size 4 also covers bridges up to **12 m** high, size 5 up to **22 m**. Traffic slows there until the snow is cleared. The bridge is never destroyed.
 - **Cut off:** while debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area. Skiers already there stay. The hub names the road.
@@ -118,7 +137,7 @@ A snow shed costs **1,000** per 8 m of length at 8 m wide, **1,500** at 16 m and
 With the option **Avalanches across the whole map** on, avalanches also come down steep slopes outside your ski areas. They need new snow and steep ground, like those on a trail. The option needs **Mountain hazards**, **Avalanches** and the city's **Natural disasters** on too.
 
 - **How often:** one or two in a snowy winter, plus about three small ones that reach nothing. *Hazard frequency* scales both. One storm can bring several.
-- **Never hit:** your trails, lifts, resort buildings and merged buildings.
+- **Never hit:** your trails, lifts, resort buildings and city buildings used as lodges.
 - **Warning:** a city with an **Early Disaster Warning System** gets the siren first, and people can leave the buildings in the path.
 - **Afterward:** fire engines clear the ruins. Zoned lots build again. A destroyed city building shows the game's rebuild button.
 - **News:** the Today page and a post in Chirper name the district or street where an avalanche hit buildings.

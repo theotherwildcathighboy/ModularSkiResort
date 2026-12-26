@@ -161,8 +161,9 @@ Each ski area (Welcome Sign) has its own day ticket and its own season pass plan
 Prices rise compound, and each rise snaps to 20 (`PriceAfter`). A rise ends at 2,000 (`PassRiseTop`), as before the slider went to 3,000. So a sale in progress and an old plan keep their prices. An early price above 2,000 does not rise.
 
 **Persisted state:**
-- On the sign: `SkiPassPlan` (36 bytes, v1). Its flags are FlagOwnTicket, FlagOwnPlan and FlagLockedDefault. The component holds the
-  own values and the plan locked for one season (m_LockSeason, NoLock = int.MinValue).
+- On the sign: `SkiPassPlan` (36 bytes, v1). Its flags are FlagOwnTicket, FlagOwnPlan, FlagLockedDefault, FlagDefaultEarly and
+  FlagLockedTicket. A plan locked without FlagLockedTicket is from a build without the automatic ticket. Then the Options price
+  stays until the next season (`TicketWaits`). The component holds the own values and the plan locked for one season (m_LockSeason, NoLock = int.MinValue).
 - On the household: `SkiSeasonPassArea` (6 bytes, v1). It holds the sign that sold the pass and its flags: AreaFlagPool (bit 0) and
   AreaFlagPriced (bit 1, the pass counts its price). A version before bit 1 reads only bit 0. The price is `SkiSeasonPass.m_PricePaid`. A
   household that declined keeps the price it was offered there.

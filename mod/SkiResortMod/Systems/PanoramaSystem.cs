@@ -495,6 +495,7 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> BaseEntities = new List<Entity>();
             /// <summary>The texts, in the player's language and units.</summary>
             public string AreaName = "", Title = "Trail map", Season = "", North = "N";
+            public int Stars;
             private readonly Dictionary<float, string> m_Heights = new Dictionary<float, string>();
             public float2 BoxMin;
             public float BoxSize;
@@ -556,7 +557,7 @@ namespace SkiResortMod.Systems
                 BaseEntities.Clear();
                 m_Heights.Clear();
                 AreaName = Season = "";
-                Area = 0;
+                Area = Stars = 0;
                 LotSpaces = StreetSpaces = 0;
                 Trails.Clear();
                 Lifts.Clear();
@@ -605,6 +606,7 @@ namespace SkiResortMod.Systems
                 AreaName = o.AreaName;
                 Title = o.Title;
                 Season = o.Season;
+                Stars = o.Stars;
                 North = o.North;
             }
         }
@@ -740,12 +742,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The ski area and the texts of its pictures; after the bases and the area points (their heights become text here).</summary>
-        internal void SetTexts(Entity area, string name, string title, string season, string north, Func<float, string> heightText)
+        internal void SetTexts(Entity area, string name, string title, string season, int stars, string north, Func<float, string> heightText)
         {
             m_To.Area = MapAreaRows.KeyOf(area);
             m_To.AreaName = name ?? "";
             m_To.Title = title ?? "";
             m_To.Season = season ?? "";
+            m_To.Stars = stars;
             m_To.North = north ?? "";
             m_To.SetHeights(heightText);
         }

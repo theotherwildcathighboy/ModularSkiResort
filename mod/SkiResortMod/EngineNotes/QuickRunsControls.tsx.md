@@ -5,10 +5,12 @@
 While the tool is open, the Runs view draws these rows at its top in place of the tree tool's rows (`QuickRunsRows`):
 
 1. Scan, Build and Undo. The step strip lives in the build dock.
-2. The Density ("how many") and Kinds knobs. There are no Lifts, Mix, Shuffle or Way home knobs, because the runs-first planner
-   ignores them.
-3. The step's lines (region size, scan progress), the warnings and the clusters. With a plan, the lines are the runs by color and the
-   totals, the runs' cost, the lifts total, the terrain's mix, then the warnings. Each is one short line: no how-to, no site verdict,
+2. The plan cards (`PlanCards`), when the scan gives two or three plans. A card is one button. It has the name, a small map, the lifts and
+   trails, the trails by color, the price and the skiers a day. The map shows the whole mountain as thin lines and the plan's own trails
+   and lifts strong. The price is red when the city cannot pay it. A click sends `plan` with the size. A line under
+   the cards says that a pick drops the player's changes (`choiceEdited`). Then the Kinds knob.
+3. The step's lines (region size, scan progress), the warnings and the clusters. With a plan, the lines are the totals, the runs'
+   cost, the lifts total, the terrain's mix, then the warnings. Without cards, the runs by color come first. Each is one short line: no how-to, no site verdict,
    no dropped-lines tally (those stay in the Region step) and no proposal note. The totals count the pistes and the cat tracks apart.
 4. The plan. `PlanRows` draws it only while a plan shows. It has one toggle row per lift, because the lift and the runs it starts
    are one group. A row shows its band counts, its cat tracks, its way home and how its line builds. "Other runs" follows: the group
@@ -33,7 +35,7 @@ builds with one tower over its limit (flagged), or it waits for a hand fit in th
   1. The tool button (closes), Scan / Build / Undo.
   2. The step's lines: region size against the cap, scan progress, totals (pistes and cat tracks apart) and the mix counts, the hint, the last build.
   3. The refusal status, the notice, every warning and every cluster line.
-  4. Density ("How many") and Kinds. The Mix and Shuffle knobs are gone (R2-b).
+  4. The plan cards and Kinds. There is no Density, Mix or Shuffle knob.
   5. The tree filler: on / off, Plant, Undo trees, density (the glade levels), tree line (-50 / -10 / +10 / +50 m, "Above the slope"
      when none). It also has the group chips and a species stepper (left past the first species = the whole group).
 - Every knob is a button, so the owner never needs a hotkey to find anything. Enter and right click only repeat Scan / Build / back.
@@ -119,7 +121,7 @@ The runs-first planner ignores four knobs. The hub hides them. It shows the new 
 
 - Hidden knobs: Lifts (a count), Mix, Shuffle and Way home (DECISIONS 632). The binding fields `mix`, `liftsKnob`, `home`, the lift row's
   `wantedKey` and the plan's `pods` are gone. The tool still accepts the four `quickRunsSet` keys and ignores them. The hub never
-  sends them. Density and Kinds stay. The strings of the four knobs left LocaleEN and hubText.ts.
+  sends them. Kinds stays. The strings of the four knobs left LocaleEN and hubText.ts.
 - Counts. `QuickTotals` (QuickRunsRules.Sum) counts a cat track as a green run, because a cat track rates Green by rule. The binding
   writer counts again (`QuickRunsShown.Of` in SkiResortHubUISystem.QuickRuns.cs). `runs`, `enabled`, `variety` and the pod's piste
   counts are pistes. `tracks` (and the pod's `tracks`, and the plan's `trackKm`) are the cat tracks.

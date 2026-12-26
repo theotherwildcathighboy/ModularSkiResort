@@ -264,6 +264,8 @@ namespace SkiResortMod.Systems
             public double DayClose;   // the closing hour without an open night run (SkiDaylightSystem.DayClose)
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
             public double GroomFactor;    // SkiOperationsSystem.GroomDemandOf: what missed grooming costs in guests. 1 = nothing
+            public double WordOfMouth;    // SeasonGoalSystem.WordOfMouth: the goals reached last season. 1 = none
+            public int Specialties;       // SeasonGoalSystem.SpecialtiesOf: what the area is known for, as bits. 0 = nothing
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
             // destination fee's base, and what a pool pass is measured by once PriceLocked), and OnDefault = its plan in force is the Options default
             // (it honors pool passes).
@@ -2346,9 +2348,13 @@ namespace SkiResortMod.Systems
                     if (budget == 0.0)
                         budget = BudgetOf(hh, tourist);
                     double guestWorth = SkiBudgetRules.GuestWorth(aj.Worth, budget);
+                    double word = aj.WordOfMouth;
+                    if (aj.Specialties != 0)
+                        word *= SpecialtyRules.Factor(aj.Specialties, tourist, age == CitizenAge.Child || age == CitizenAge.Teen,
+                                                      SkiCarrierRules.TierOf(SkiCarrierRules.SkierHash(citizen.m_PseudoRandom, citizen.m_BirthDay)) >= SkiCarrierRules.TierBlack, TimeOfDay * 24.0);
                     if (!pick.Fits)
                     {
-                        if (last && TooLate(a, pick, who, aj, guestWorth, ownDeadline, co.ClosingFrame,
+                        if (last && TooLate(a, pick, who, aj, guestWorth, word, ownDeadline, co.ClosingFrame,
                                             holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance))) &&   // measure only
                             tooLong.Length < tooLong.Capacity)
                             tooLong.Add(a);
@@ -2362,6 +2368,7 @@ namespace SkiResortMod.Systems
                                                   co.PriceTolerance, aj.SchoolFactor, pick.Trust, Knobs, onPass, aj.GroomFactor, aj.Worth, guestWorth);
                     if (judgedA < 0 && !onPass)
                         judgedA = a;
+                    p = SkiDayRules.WithWordOfMouth(p, word);
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
@@ -2607,7 +2614,7 @@ namespace SkiResortMod.Systems
                 return SkiPassRules.OnDestPass(hh.Index, hh.Version, SeasonKey, share);
             }
 
-            private bool TooLate(int a, in SkiDayPick pick, SkiDayRules.GuestKind who, in AreaJob aj, double guestWorth,
+            private bool TooLate(int a, in SkiDayPick pick, SkiDayRules.GuestKind who, in AreaJob aj, double guestWorth, double word,
                                  uint vanillaDeadline, uint closingFrame, bool passHolder)
             {
                 SkiDayRules.TravelClass cls = pick.Class;
@@ -2617,9 +2624,9 @@ namespace SkiResortMod.Systems
                 ClaimOut co = Out[a];
                 co.TooLateLine += pick.Line ? 1 : 0;
                 bool tooLong = SkiDayRules.ClaimFits(Now, vanillaDeadline, closingFrame, SkiDayRules.BestTripHours(d, cls) + pick.CoachHours, TripKnobs.StayHours);
-                double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(
+                double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(SkiDayRules.WithWordOfMouth(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                       co.PriceTolerance, aj.SchoolFactor, pick.Trust, Knobs, passHolder, aj.GroomFactor, aj.Worth, guestWorth), TiltOf(who, aj)),
+                                       co.PriceTolerance, aj.SchoolFactor, pick.Trust, Knobs, passHolder, aj.GroomFactor, aj.Worth, guestWorth), word), TiltOf(who, aj)),
                     RushOf(who, aj));
                 co.TooLateChanceSum += who == SkiDayRules.GuestKind.Resident ? SkiDayRules.WithDraw(p, SkiDayRules.DrawNow(co.Draw, co.DrawPlaces)) : p;
                 Out[a] = co;

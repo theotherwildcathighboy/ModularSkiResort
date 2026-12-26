@@ -16,7 +16,7 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  RULE_DIST_M, bonusCapped, bonusParts, bonusMax, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsClosedForDay, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
 } from "./hubRules";
@@ -33,11 +33,10 @@ import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
 import { view$ } from "./hubState";
 import { CapacityLine } from "./LiftTable";
+import { STAR_GLYPH } from "./ResortStars";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
-/** The score bar's tick words in SCORE_TICKS order */
-const SCORE_TICK_TEXT = [HUB_LOC.scoreTickPark, HUB_LOC.scoreTickAttraction, HUB_LOC.scoreTickLandmark, HUB_LOC.scoreTickTopResort] as const;
 
 
 const BAND_SEGMENT = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
@@ -298,8 +297,8 @@ function Receipt({ row, l, city, problems, build, areaRuns, areaLifts, waiting, 
 
   return (
     <>
-      {/* The score itself is the result row below. The bar's ticks (park 10,
-          attraction 50, landmark 120) give the scale. The cap is in its tooltip: never "44 of 300", it read as 15 %. */}
+      {/* The score itself is the result row below. The bar's ticks are the attraction
+          the stars 2 to 5 need. The cap is in its tooltip: never "44 of 300", it read as 15 %. */}
       <FlexBar
         className={styles.scoreBar}
         tip={barTip}
@@ -318,7 +317,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, areaLifts, waiting, 
       <div className={styles.scoreLabels}>
         {scoreLabelCells().map((c, i) => c.kind === "gap"
           ? <div key={i} className={styles.scoreGap} style={{ flexGrow: c.grow }} />
-          : <div key={i} className={styles.scoreLabel} style={{ flexGrow: c.grow }}>{t(SCORE_TICK_TEXT[c.index])}</div>)}
+          : <div key={i} className={styles.scoreLabel} style={{ flexGrow: c.grow }}><div>{String(c.index + 2)}</div><Glyph src={STAR_GLYPH} className={styles.scoreLabelStar} /></div>)}
       </div>
       <InfoLine
         op=""
@@ -509,7 +508,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
       <Divider />
       <Fold view="attraction" id="tourism" header label={t(HUB_LOC.bonusRow)}
         value={off ? t(HUB_LOC.bonusOff)
-          : <LocText entry={HUB_FMT.bonusValue} args={{ PCT: pct(city.tourismBonusPct), CAP: numArg(city.tourismBonusCapPct, Unit.Percentage) }} />}
+          : <LocText entry={HUB_FMT.bonusValue} args={{ PCT: pct(city.tourismBonusPct), CAP: numArg(bonusMax(city), Unit.Percentage) }} />}
         tip={<TipLines lines={[
           t(HUB_LOC.bonusTip),
           off && t(HUB_LOC.bonusTipOff),
@@ -517,6 +516,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
           !off && parts && { label: t(HUB_LOC.bonusTipBase), value: pct(parts.base) },
           !off && parts && { label: <LocText entry={HUB_FMT.bonusTipLifts} args={{ N: numArg(l ? l.bonusLiftLines : 0, Unit.Integer) }} />, value: <>+{pct(parts.lifts)}</> },
           !off && parts && { label: <LocText entry={HUB_FMT.bonusTipLodges} args={{ N: numArg(l ? l.bonusTierPoints : 0, Unit.Integer) }} />, value: <>+{pct(parts.lodges)}</> },
+          !off && parts && { label: <LocText entry={HUB_FMT.bonusTipStars} args={{ N: numArg(l ? Math.max(0, l.bonusStars) : 0, Unit.Integer) }} />, value: <>+{pct(parts.stars)}</> },
           !off && parts && { label: t(HUB_LOC.bonusTipOpen), value: <>× {numArg(parts.openPct, Unit.Percentage)}</> },
           !off && bonusCapped(city) && <LocText key="c" entry={HUB_FMT.bonusTipCapped} args={{ SUM: pct(city.tourismBonusSumPct), CAP: numArg(city.tourismBonusCapPct, Unit.Percentage) }} />,
           !off && t(HUB_LOC.bonusTipSeason),
@@ -530,7 +530,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
           <InfoLine sub
             label={t(HUB_LOC.hotelRow)}
             value={numArg(l.hotelGuests, Unit.Integer)}
-            tip={<LocText entry={HUB_FMT.hotelTip} args={{ RENTED: numArg(l.hotelRented, Unit.Integer), ROOMS: numArg(l.hotelRooms, Unit.Integer) }} />}
+            tip={<LocText entry={HUB_FMT.hotelTip} args={{ M: numArg(RULE_DIST_M.walk, Unit.Length), RENTED: numArg(l.hotelRented, Unit.Integer), ROOMS: numArg(l.hotelRooms, Unit.Integer) }} />}
           />
         )}
       </Fold>

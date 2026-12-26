@@ -3,16 +3,15 @@
 // (QuickRunsToolSystem.Plan.cs).
 // Enter scans the region with the runs-first planner and its realizer (QuickRunsScanJob: RunsFirstPlanner, RunsFirstRealizer) on a worker
 // thread (Worker.cs). The tool previews the plan as an overlay in the piste map's colors: lift groups, proposed lifts, their pistes and
-// cat tracks. A click leaves a run, a group or a lift out (or puts it back). The knobs live in the hub. Runs-first reads Density (a new
-// plan, RunsFirstOptions.ForDensity) and Kinds (the realizer only). Lifts, Way home, Mix and Shuffle do nothing in runs-first: the tool
-// logs and ignores them.
+// cat tracks. A click leaves a run, a group or a lift out (or puts it back). The hub's cards pick one of up to three sizes
+// of the plan (.Choices.cs). The knob Kinds lives in the hub and changes the realizer only.
 // Enter builds the enabled runs in one batch as spine trails through TrailSystem (QuickRunsToolSystem.Trails.cs; the
 // wild trees inside them felled). The hub's Undo removes the batch with a refund of what each trail paid (never right click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
 // QuickRunsToolSystem.Trees.cs).
 // The skeleton is a prefab-less ToolBaseSystem (point editing, emit then Temp then Apply, hotkey + tooltip idioms).
 // Files: this (lifecycle, input, knobs), .Scan.cs (snapshot, obstacles, planner launch, warnings), .Worker.cs (the scan job on a worker
 // thread, cancel, collect, the plan cache, existing lifts, access points, the dev scan and dump), .Plan.cs (pod / lift toggles, picks,
-// plan around a lift), .Build.cs (build checks, chunks, undo), .Trails.cs (the trail build), .Trees.cs (tree filler), .Draw.cs (overlay).
+// plan around a lift), .Choices.cs (the plans to pick from), .Build.cs (build checks, chunks, undo), .Trails.cs (the trail build), .Trees.cs (tree filler), .Draw.cs (overlay).
 // Logs (silence impossible): ARMED / NOT ARMED per load. One line per activation, scan, toggle, build step, undo, refusal. Developer probes
 // ([probe]) only with Measurement diagnostics on. An exception disables the tool until the next load.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md
@@ -229,6 +228,7 @@ namespace SkiResortMod.Systems
                 ClearTreeBatch(null);   // the batch was kept only for the reopen with this region
             }
             m_KeptCorners = null;
+            ForgetPick();
         }
 
         private string RestoreKeptRegion()
@@ -591,7 +591,10 @@ namespace SkiResortMod.Systems
             bool rescan = m_Phase == ToolPhase.Preview || m_Phase == ToolPhase.Scanning;
             if (m_Edit.Count < 3)
                 m_RegionClosed = false;
-            ClearPlanToggles();   // pod / lift keys belong to one plan
+            if (m_Edit.Count == 0)
+                ForgetPick();
+            else
+                ClearPlanToggles();   // another outline is another plan. The size picked stays
             m_BatchFresh = false;
             m_TreeBatchFresh = false;
             m_StatusKey = null;
@@ -691,8 +694,8 @@ namespace SkiResortMod.Systems
                 return "busy: scanning (wait for the preview, or right click to stop the scan)";
             switch (key)
             {
-                case "density":
-                    return SetKnobs(m_Knobs.Density = QuickRunsRules.ClampDensity(value), "density");
+                case "plan":
+                    return m_Phase == ToolPhase.Scanning ? "busy: scanning" : PickPlan(value);
                 case "kind":
                     m_SnowmakingPicked |= (AutoKinds)value == AutoKinds.Snowmaking;
                     m_Knobs.Kinds = QuickRunsRules.ToggleKind(m_Knobs.Kinds, (AutoKinds)value);
@@ -741,7 +744,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A knob changed (Density or Kinds): the region scans again. The plan cache makes a Kinds change a realization only.</summary>
+        /// <summary>Kinds changed: the region scans again. The plan cache makes that a realization only.</summary>
         private string SetKnobs<T>(T what, string name)
         {
             Say($"QuickRuns [knobs]: {name} -> {what}; {KnobsText(m_Knobs)}");
@@ -773,7 +776,7 @@ namespace SkiResortMod.Systems
             m_Knobs.Kinds = QuickRunsRules.DefaultSnowmaking(m_Knobs.Kinds, m_SnowmakingPicked, house);
         }
 
-        private static string KnobsText(AutoPlanKnobs k) => $"density {k.Density}, kinds {k.Kinds}";
+        private static string KnobsText(AutoPlanKnobs k) => $"kinds {k.Kinds}";
 
         private static string NoticeKey(string name) => QuickRunsRules.TipPrefix + name;
 
@@ -794,7 +797,8 @@ namespace SkiResortMod.Systems
             {
                 m_Edit.Clear();
                 m_RegionClosed = false;
-                ClearPlanToggles();
+                if (why == "load" || m_KeptCorners == null)
+                    ForgetPick();   // a region kept over the lift build keeps its pick too
                 m_AroundRevision = -1;
                 m_Readout = default;
                 m_SiteGrade = float.NaN;

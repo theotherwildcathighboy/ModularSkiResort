@@ -2,7 +2,7 @@
 // actions, as the build dock's status line prints them ("Ctrl+Shift+T"). Keys can be rebound in Options, so the hub never prints a default:
 // it reads ProxyAction.bindings (ProxyAction.cs:204-217) through KeyHintRules (pure, BindingBatch KeyHintTests). "" = unbound (the hint is
 // left out). The chord text changes only when the player rebinds, so the binding is recomputed every KeyHintFrames while observed, and
-// ValueBinding drops an equal value. A panel binding: no Demand.
+// ValueBinding drops an equal value. Observed by the dock and by the hub's button (its tooltip): no Demand.
 
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ namespace SkiResortMod.Systems
         /// <summary>bindings.ts KeyHints. Every field is written every time (one shape, the Gameface rule).</summary>
         public struct HubKeyHints : IJsonWritable, IEquatable<HubKeyHints>
         {
-            public string Trail, LiftLine, Build, Glade, GladeDensity, GladeTarget, Planner, Slope;
+            public string Trail, LiftLine, Build, Glade, GladeDensity, GladeTarget, Planner, Slope, Hub;
 
             public void Write(IJsonWriter writer)
             {
@@ -37,17 +37,19 @@ namespace SkiResortMod.Systems
                 writer.Write(Planner ?? "");
                 writer.PropertyName("slope");
                 writer.Write(Slope ?? "");
+                writer.PropertyName("hub");
+                writer.Write(Hub ?? "");
                 writer.TypeEnd();
             }
 
             public bool Equals(HubKeyHints o) =>
                 Trail == o.Trail && LiftLine == o.LiftLine && Build == o.Build && Glade == o.Glade && GladeDensity == o.GladeDensity && GladeTarget == o.GladeTarget &&
-                Planner == o.Planner && Slope == o.Slope;
+                Planner == o.Planner && Slope == o.Slope && Hub == o.Hub;
             public override bool Equals(object obj) => obj is HubKeyHints o && Equals(o);
             public override int GetHashCode() => (Trail ?? "").GetHashCode() ^ (LiftLine ?? "").GetHashCode();
         }
 
-        private const int KeyHintFrames = 30;
+        private const int KeyHintFrames = 120;   // the hub's button observes it all the time
         private ValueBinding<HubKeyHints> m_KeyHintsBinding;
         private int m_KeyHintsFrame = int.MinValue;
 
@@ -69,6 +71,7 @@ namespace SkiResortMod.Systems
                 GladeTarget = ChordOf(Settings.SkiResortSettings.ActGladeNextMode),
                 Planner = ChordOf(Settings.SkiResortSettings.ActToggleQuickRuns),
                 Slope = ChordOf(Settings.SkiResortSettings.ActToggleSlopeOverlay),
+                Hub = ChordOf(Settings.SkiResortSettings.ActToggleHub),
             });
         }
 

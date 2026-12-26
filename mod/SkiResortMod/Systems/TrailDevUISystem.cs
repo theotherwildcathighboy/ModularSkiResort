@@ -21,6 +21,7 @@
 //     split <target> <k> | join <a> <b> | cut <target> <k0> <k1>    sections
 //     features <target> <kind|keep> <mask hex> <bits hex>            kind and flag bits (the Groomed toggle path)
 //     groomed <target> on|off                                        the hub toggle path (SkiRunReemitSystem routes trails here)
+//     ground <target> <0|1|2>                                        the Ground option (TrailGround): as it is, graded road, dig only
 //     pin <target> <rating 1-4>                                      the pinned band, immediate (no undo)
 //     junctions | loose | joinends <target>                         the junction census; the loose trail ends; join one trail's loose ends
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
@@ -158,7 +159,7 @@ namespace SkiResortMod.Systems
                 case "report":
                     return Report();
                 case "controls": case "node": case "width": case "insert": case "split": case "join": case "cut": case "features":
-                case "groomed": case "pin": case "junctions": case "snap": case "loose": case "joinends":
+                case "groomed": case "ground": case "pin": case "junctions": case "snap": case "loose": case "joinends":
                     return EditCmd(t);
                 case "tool":
                     return ToolCmd(t);
@@ -281,6 +282,8 @@ namespace SkiResortMod.Systems
                 }
                 case "groomed":
                     return m_Trails.RequestGroomed(e, t.Length > 2 && t[2] == "on", "dev");
+                case "ground":
+                    return t.Length < 3 ? "ground <target> <0|1|2>" : m_Trails.RequestGround(e, (TrailGround)byte.Parse(t[2], ci), "dev");
                 case "joinends":
                     m_Trails.RequestJoinLooseEnds(e, "dev");
                     return $"join loose ends of {SkiLog.Ent(e)} queued";
@@ -372,13 +375,20 @@ namespace SkiResortMod.Systems
                     return m_Tool.UndoFromDev() + "; " + m_Tool.PendingStatus();
                 case "rclick":   // a right click at the cursor: tool rclick [shift]
                     return m_Tool.RightClickFromDev(t.Length > 2 && t[2] == "shift") + "; " + m_Tool.PendingStatus();
+                case "direct":   // Build on release: tool direct on|off
+                    return "build on release: " + m_Tool.SetBuildOnRelease(t.Length > 2 && t[2] == "on", "dev");
+                case "pick":     // the last trail, or tool pick none
+                    m_Tool.PickTrail(t.Length > 2 && t[2] == "none" ? Entity.Null : t.Length > 2 ? Target(t[2]) : m_Trails.LastCreated, "dev");
+                    return "picked " + SkiLog.Ent(m_Tool.Picked);
+                case "op":       // tool op none|split|cut|point
+                    return m_Tool.SetOp(t.Length > 2 && Enum.TryParse(t[2], true, out TrailOp op) ? op : TrailOp.None, "dev");
                 case "snapping":
                     m_Tool.SetSnapping(t.Length > 2 && t[2] == "on", "dev");
                     return "snapping " + (m_Tool.Snapping ? "on" : "off");
                 default:
                     TrailStrokeToolSystem.Live live = m_Tool.Current;
                     return $"active {m_Tool.Active}, drawing {m_Tool.Drawing}, width {m_Tool.WidthM:F1} m, kind {m_Tool.Kind} flags 0x{m_Tool.StrokeFlags:X}, snapping {(m_Tool.Snapping ? "on" : "off")}, " +
-                           $"strokes {m_Tool.Strokes}, hover {SkiLog.Ent(m_Tool.Hover)}, {m_Tool.PendingStatus()}, {m_Tool.OverlayCostText()}" +
+                           $"build on release {(m_Tool.BuildOnRelease ? "on" : "off")}, picked {SkiLog.Ent(m_Tool.Picked)} act {m_Tool.Op}, strokes {m_Tool.Strokes}, hover {SkiLog.Ent(m_Tool.Hover)}, {m_Tool.PendingStatus()}, {m_Tool.OverlayCostText()}" +
                            (live != null ? $", live {live.Profile.LengthM:F0} m fee {live.Fee} skiers {live.SkiersPerDay} snow {live.NaturalShare:P0}/{live.GunsShare:P0}" : "");
             }
         }

@@ -123,6 +123,8 @@
     ridersOpen: (lift) => { const g = get("liftRiders"); if (g) set("liftRiders", Object.assign({}, g, { open: lift || { index: 0, version: 0 } })); },
     setLiftClosed: (lift, closed) => { const g = get("liftRiders"); if (g) set("liftRiders", Object.assign({}, g, { lifts: (g.lifts || []).map((c) =>
       (c.entity && lift && c.entity.index === lift.index ? Object.assign({}, c, { closed: !!closed, service: closed ? (c.chair > 0 ? 1 : 2) : 0 }) : c)) })); },
+    setLiftSummer: (lift, open) => { const g = get("lifts"); if (g) set("lifts", g.map((l) =>
+      (l.entity && lift && l.entity.index === lift.index ? Object.assign({}, l, { summer: open ? 1 : 0 }) : l))); },
     liftLineToggle: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: !g.active, state: "PickBase", type: "" })); },
     // contract 94 (r29): a lift's Edit opens the lift tool (its first step, PickBase: the section redo); C# also flies the camera there
     editLift: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: true, state: "PickBase", type: "" })); },
@@ -140,7 +142,7 @@
     setRunGroomed: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index && r.kind !== 4
       ? Object.assign({}, r, { kind: on ? 0 : 3, gunSpacingM: on ? 0 : -1, lightSpacingM: on ? 0 : -1, paidSteps: on ? (r.paidSteps | 4) : r.paidSteps }) : r))),
     // contract 70 (1.1 T6): the Trail tile's option rows, each 0 / 1
-    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "catTrack") set("drawRun", Object.assign({}, g, { catTrack: !!v, bowl: false, park: false, parkPicking: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && ["groomed", "guns", "lights", "skiWay", "evenSlope", "trackGuns", "snap"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
+    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "ground") set("drawRun", Object.assign({}, g, { catTrack: v > 0, skiWay: v === 2, bowl: false, park: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && ["groomed", "guns", "lights", "signs", "direct", "evenSlope", "trackGuns", "snap"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
     // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
     setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
     setTrailSigns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { signsOff: !on }) : r))),
@@ -162,6 +164,9 @@
     }) })); },
     hideHint: (sign, id) => { const a = (get("hiddenHints") || []).filter((x) => x.sign.index !== sign.index), o = (get("hiddenHints") || []).find((x) => x.sign.index === sign.index);
       set("hiddenHints", a.concat([{ sign, ids: (o ? o.ids : []).filter((x) => x !== id).concat([id]) }])); },
+    // The choice of an avalanche morning. Closed keeps the time the trails would open
+    avalancheMorning: (sign, choice) => set("avalancheMornings", (get("avalancheMornings") || []).map((m) => (m.sign.index === sign.index
+      ? Object.assign({}, m, { choice }, choice === 1 ? { openMin: m.blastMin, blastMin: -1 } : {}) : m))),
     showHint: (sign, id) => set("hiddenHints", (get("hiddenHints") || []).map((x) => (x.sign.index === sign.index ? { sign, ids: x.ids.filter((y) => y !== id) } : x)).filter((x) => x.ids.length > 0)),
     addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },
@@ -184,14 +189,14 @@
         exportFile: `Ash Flat trail map 2026-12-05${size === 1 ? "" : " (2)"}${labels ? "" : " (3)"}.png` })); }, 1500);
     },
     trailMapPanoFailed: () => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { view: 0, pano: "", panoState: 3 })); },
-    quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["density", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
+    quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["plan", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, k === "plan" ? { choiceEdited: false, choices: (g.choices || []).map((c) => Object.assign({}, c, { picked: c.size === v })) } : { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
     deleteCatTrack: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     gladeToggle: () => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { active: !g.active })); },
     gladeSetLevel: (level) => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { level })); },
     gladeSetTreeLine: (treeLine) => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { treeLine: !!treeLine })); },
     // contract 56 (r3/sliders, DECISIONS 677): the season pass slider (C# SkiMoneyRules.ClampPassSetting: 20..3,000 step 20, 0 = automatic)
     setPassPrice: (n) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { passPrice: n <= 0 ? 0 : Math.min(3000, Math.max(20, Math.round(n / 20) * 20)) })); },
-    setTicketPrice: (price) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { ticketPrice: Math.min(400, Math.max(0, Math.round(price / 5) * 5)) })); },
+    setTicketPrice: (price) => { const c = get("city"); if (c) set("city", Object.assign({}, c, price < 0 ? { ticketAuto: true } : { ticketAuto: false, ticketPrice: Math.min(500, Math.max(0, Math.round(price / 5) * 5)) })); },
     // contract 62 (T284): the area's own prices on its live row (C# sanitizes the plan; the mock keeps the run unbroken roughly). A locked
     // season keeps its plan in force; the next plan takes the edit.
     setAreaTicket: (sign, price) => editLive(sign, (l) => {
@@ -207,7 +212,7 @@
     setAreaSeason: (sign, n) => editLive(sign, () => ({ seasonOwn: n !== (10 | (4 << 4)), seasonOpen: n & 15, seasonClose: (n >> 4) & 15 })),
     setAreaUseDefault: (sign, part) => editLive(sign, (l) => {
       const c = get("city") || {};
-      if (part === 1) return { ticketOwn: false, areaTicket: c.ticketPrice };
+      if (part === 1) return { ticketOwn: false, areaTicket: c.ticketAuto ? Math.max(100, Math.floor(l.dayWorthPct / 5) * 5) : c.ticketPrice };
       if (part === 3) return { lessonOwn: false, areaLesson: l.lessonDefault };
       return nextPlan(l, { passNextEarly: c.passPrice > 0 ? c.passPrice : Math.min(1200, Math.round(l.seasonPassTicket * 6 / 20) * 20), passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8 }, false);
     }),
@@ -318,7 +323,8 @@
     if (arg == null) return "";
     if (typeof arg === "string" || typeof arg === "number") return String(arg);
     if (React.isValidElement(arg) && arg.type && typeof arg.type.renderString === "function") return arg.type.renderString(loc || localization, arg.props);
-    return arg; // a React element: interleaved below
+    if (React.isValidElement(arg)) return "[" + (typeof arg.type === "string" ? arg.type : (arg.type && arg.type.name) || "") + "/]"; // the game prints any other element so
+    return arg;
   }
   const LocalizedString = React.memo(function LocalizedString(props) {
     const text = localization.translate(props.id, props.fallback == null ? (props.showIdOnFail ? props.id : "") : props.fallback) || "";

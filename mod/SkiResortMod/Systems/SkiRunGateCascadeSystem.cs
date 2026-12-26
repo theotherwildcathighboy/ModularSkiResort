@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
         private SkiRunOwnershipSystem m_Ownership;
         private TrailSystem m_Trails;
         private SkiResortAttractivenessSystem m_Attractiveness;
+        private ResortStarSystem m_Stars;
         private PrefabSystem m_PrefabSystem;
 
         private EntityQuery m_DeletedGates;
@@ -53,6 +54,7 @@ namespace SkiResortMod.Systems
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
 
             m_DeletedGates = GetEntityQuery(new EntityQueryDesc
@@ -143,6 +145,7 @@ namespace SkiResortMod.Systems
                 if (m_DeletedSigns.Count == 0)
                     return;                      // some other building was deleted
 
+                m_Stars.SignsGone(m_DeletedSigns);
                 MoveWithLifts();
                 Cascade();
             }

@@ -9,7 +9,7 @@
 // requested while a canceled job is still stopping is queued. It is launched when that job returns (the planner's cancel returns within
 // 90 ms). Build, Undo and Plant never overlap a running job. The hub refuses build / undo / plant / trees while Scanning (ScanBlocks).
 // The plan cache: the last two plans, keyed by snapshot, region, obstacles, existing lifts, access points, options and the bare flag
-// (QuickRunsScanJob.PlanKey). A key the cache holds only realizes again (the Kinds knob, a density switched back).
+// (QuickRunsScanJob.PlanKey). A key the cache holds only realizes again (the Kinds knob).
 // Existing lifts and access points are collected here on the main thread before the launch.
 // Dev path (Measurement diagnostics): DevScan (scan a given ring, optionally bare) and DevDump (the last published scan's exact input
 // and hashes to a file, replayed by the test host's rf-replay), called by QuickRunsDevUISystem.
@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
             LaunchScan(job, m_PendingKey);
         }
 
-        /// <summary>A knob that changes the plan or its realization (Density, Kinds) changed in Preview or Scanning: a running job is
+        /// <summary>Kinds changed in Preview or Scanning: a running job is
         /// canceled, and the region scans again. The plan cache makes a Kinds change a realization only.</summary>
         private void RescanForKnobs(string name)
         {
@@ -374,7 +374,7 @@ namespace SkiResortMod.Systems
             m_Edit.Clear();
             for (int i = 0; i < ring.Length; i++)
                 m_Edit.Add(ring[i]);
-            ClearPlanToggles();
+            ForgetPick();
             m_RegionClosed = true;
             m_NextBare = m_DevBare;
             m_NextTag = string.IsNullOrEmpty(m_DevTag) ? "region" : m_DevTag;

@@ -217,7 +217,7 @@ namespace ResortBatch
             Check(Count(j, "SkiDayRules.WithRush(") == 2, "RU-SRC", "ClaimJob must apply WithRush at both Chance calls (the claim and the too-late measure)");
             Check(Count(j, "SkiDayRules.RushFactor(") == 1 && j.Contains("public double RushPowder;") && j.Contains("public byte RushOn;"), "RU-SRC",
                   "AreaJob.RushPowder, ClaimJob.RushOn and one RushFactor call");
-            Check(s.Contains("RushPowder = mem.RushLatch = SkiDayRules.RushLatch(") && s.Contains("RushOn = (byte)(SkiResortSettings.PowderRushOn"), "RU-SRC",
+            Check(s.Contains("RushPowder = SkiDayRules.CrowdPowder(mem.RushLatch = SkiDayRules.RushLatch(") && s.Contains("RushOn = (byte)(SkiResortSettings.PowderRushOn"), "RU-SRC",
                   "the snapshot fills the area field and the pass fills the option");
             Check(st.Contains("DefaultPowderRush = true") && st.Contains("PowderRush = DefaultPowderRush;"), "RU-SRC", "the option is on by default and reset to it");
         }

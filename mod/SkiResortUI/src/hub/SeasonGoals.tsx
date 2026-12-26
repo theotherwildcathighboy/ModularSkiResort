@@ -1,0 +1,94 @@
+/*
+ * src/hub/SeasonGoals.tsx - the three goals of a ski area's season: one line on the Overview with a bar for each behind it, and their result on the
+ * season card. Panel file (gate R11): subscribes seasonGoals$.
+ */
+import type { ReactNode } from "react";
+import { useValue } from "cs2/api";
+import { Unit } from "cs2/l10n";
+import type { Entity } from "cs2/utils";
+import { SEASON_GOAL, seasonGoals$ } from "../bindings";
+import type { SeasonGoalRow, SeasonWatchMonth } from "../bindings";
+import type { LocEntry, Translate } from "../l10n";
+import { Fold } from "./fit";
+import { GOAL_PCT, cardGoals, goalShare, goalsOf, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
+import { monthOfKey } from "./historyRules";
+import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { FlexBar, Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
+import styles from "./hub.module.scss";
+
+const GOAL_TEXT: Readonly<Record<number, LocEntry>> = {
+  [SEASON_GOAL.Guns]: HUB_LOC.goalGuns,
+  [SEASON_GOAL.Green]: HUB_LOC.goalGreen,
+  [SEASON_GOAL.Blue]: HUB_LOC.goalBlue,
+  [SEASON_GOAL.Black]: HUB_LOC.goalBlack,
+  [SEASON_GOAL.School]: HUB_LOC.goalSchool,
+  [SEASON_GOAL.Park]: HUB_LOC.goalPark,
+  [SEASON_GOAL.Lit]: HUB_LOC.goalLit,
+  [SEASON_GOAL.Lifts]: HUB_LOC.goalLifts,
+  [SEASON_GOAL.Guests]: HUB_LOC.goalGuests,
+  [SEASON_GOAL.MonthGuests]: HUB_LOC.starMonth,
+  [SEASON_GOAL.Rides]: HUB_LOC.goalRides,
+  [SEASON_GOAL.Profit]: HUB_LOC.goalProfit,
+  [SEASON_GOAL.NoLoss]: HUB_LOC.goalNoLoss,
+  [SEASON_GOAL.LiftHours]: HUB_LOC.seasonLiftHours,
+  [SEASON_GOAL.Net]: HUB_LOC.goalNet,
+};
+
+function goalValue(g: SeasonGoalRow): ReactNode {
+  if (g.kind === SEASON_GOAL.Profit) return <SignedNum value={g.now} unit={Unit.Money} />;
+  if (g.kind === SEASON_GOAL.NoLoss) return <LocText entry={HUB_FMT.goalLosses} args={{ N: numArg(g.now, Unit.Integer) }} />;
+  const unit = g.kind === SEASON_GOAL.LiftHours ? Unit.Percentage : g.kind === SEASON_GOAL.Net ? Unit.Money : Unit.Integer;
+  return <LocText entry={HUB_FMT.starNow} args={{ N: numArg(Math.max(0, g.now), unit), GOAL: numArg(g.goal, unit) }} />;
+}
+
+function GoalLine({ g, t }: { g: SeasonGoalRow; t: Translate }): JSX.Element {
+  const share = Math.round(100 * goalShare(g));
+  return (
+    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : g.atEnd && t(HUB_LOC.goalTipEnd)}>
+      <div className={styles.starNeed}>
+        <div className={styles.starNeedLine}>
+          <div className={styles.starNeedName}>{t(GOAL_TEXT[g.kind])}</div>
+          <div className={styles.starNeedValue}>{g.reached ? t(HUB_LOC.goalReached) : goalValue(g)}</div>
+        </div>
+        <FlexBar className={styles.passBar} parts={[{ grow: share, className: styles.starFill }, { grow: 100 - share, className: styles.barRest }]} />
+      </div>
+    </Tip>
+  );
+}
+
+/** The line on the Overview. Nothing while the area has no goals yet. */
+export function SeasonGoals({ sign, t }: { sign: Entity; t: Translate }): JSX.Element {
+  const area = goalsOf(useValue(seasonGoals$), sign), goals = area ? knownGoals(area.goals) : [];
+  if (!area || goals.length === 0) return <></>;
+  const now = GOAL_PCT * reachedCount(area.last);
+  return (
+    <Fold view="overview" id="goals" label={t(HUB_LOC.goalTitle)}
+      value={<LocText entry={HUB_FMT.starNow} args={{ N: numArg(reachedCount(goals), Unit.Integer), GOAL: numArg(goals.length, Unit.Integer) }} />}
+      tip={<TipLines lines={[
+        <LocText key="p" entry={HUB_FMT.goalTip} args={{ PCT: numArg(GOAL_PCT, Unit.Percentage) }} />, t(HUB_LOC.goalTipAll), t(HUB_LOC.goalTipMissed),
+        now > 0 && <LocText key="n" entry={HUB_FMT.goalNow} args={{ PCT: numArg(now, Unit.Percentage) }} />, area.crowdDue && t(HUB_LOC.goalCrowd)]} />}>
+      {goals.map((g) => <GoalLine key={g.kind} g={g} t={t} />)}
+    </Fold>
+  );
+}
+
+/** The result on the season card: a mark for each goal, their names and what they bring. */
+export function CardGoals({ sign, season, watch, t }: { sign: Entity; season: number; watch: readonly SeasonWatchMonth[]; t: Translate }): JSX.Element {
+  const r = cardGoals(goalsOf(useValue(seasonGoals$), sign), season);
+  if (!r) return <></>;
+  const missedGuests = r.goals.some((g, i) => !r.done[i] && (g.kind === SEASON_GOAL.Guests || g.kind === SEASON_GOAL.MonthGuests || g.kind === SEASON_GOAL.Rides));
+  const short = missedGuests ? snowShortMonth(watch, season) : -1;
+  return (
+    <div className={cx(styles.cardPart, styles.cardGoals)}>
+      {r.goals.map((g, i) => (
+        <div key={g.kind} className={styles.cardGoal}>
+          <Glyph src="Media/Glyphs/Checkmark.svg" className={cx(styles.cardGoalMark, r.done[i] && styles.cardGoalDone)} />
+          <div className={cx(styles.cardGoalName, !r.done[i] && styles.cardGoalOpen)}>{t(GOAL_TEXT[g.kind])}</div>
+        </div>
+      ))}
+      {r.pct > 0 && r.final && <div className={styles.cardGoalWord}><LocText entry={HUB_FMT.goalWord} args={{ PCT: numArg(r.pct, Unit.Percentage) }} /></div>}
+      {r.pct > 0 && !r.final && <div className={styles.cardGoalWord}><LocText entry={HUB_FMT.goalWordSoFar} args={{ PCT: numArg(r.pct, Unit.Percentage) }} /></div>}
+      {short >= 0 && <div className={styles.cardGoalWord}><LocText entry={HUB_FMT.goalSnow} args={{ MONTH: monthName(monthOfKey(short), t) }} /></div>}
+    </div>
+  );
+}

@@ -1,10 +1,11 @@
 /*
  * src/hub/OverviewPage.tsx - the hub's first page: what needs a look, this month against the last one, and the ski season.
  * Each month row opens in place with the reason and the way to its page. The attraction's own page (AttractionView.tsx) is one click further.
- * An area without a lift, a trail or a lodge shows the first steps with their prices instead of numbers it does not have.
+ * An area without a lift, a trail or a lodge shows the first steps (FirstSteps.tsx) instead of numbers it does not have. In a city without a skier so
+ * far they stay until somebody rides a lift.
  * Not linked: the Mountain section and the note, as on the attraction's page (UnlinkedArea).
  * The numbers are C#'s, the choices are overviewRules.ts. Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, liftRiders$,
- * problems$, city$, build$, operations$, history$, seasonReport$, folds$. SyncLine / SyncCard subscribe sync$.
+ * problems$, city$, build$, operations$, history$, guide$, seasonReport$, folds$. SyncLine / SyncCard subscribe sync$.
  * Engine notes: EngineNotes/OverviewPage.tsx.md
  */
 import { useEffect, useMemo } from "react";
@@ -14,35 +15,39 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  build$, city$, history$, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
+  AVALANCHE_MORNING, PROBLEM, avalancheMornings$, build$, city$, guide$, history$, hubTriggers, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
 } from "../bindings";
 import type { Entity } from "cs2/utils";
-import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
+import type { CityStats, LiftRow, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { UnlinkedArea } from "./AttractionView";
-import { guestLossShown, operationsAreaOf } from "./buildingRules";
-import { BUILD_ITEM_ICON } from "./buildItems";
+import { guestLossShown, operationsAreaOf, snowmakingMisses } from "./buildingRules";
+import { BUILD_ITEM_ICON, findBuildItem } from "./buildItems";
+import { FirstSteps } from "./FirstSteps";
 import { compareSeason, lastKeyOf, monthBuckets, seasonFirstKey, setSeasonFirstMonth0 } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
 import {
-  SLOPESIDE_M, bandRowsOf, bandRowsShown, dangerShown, factorRowsOf, foldBandRows, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, passFold,
+  bandRowsOf, bandRowsShown, dangerShown, factorRowsOf, foldBandRows, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, passFold,
   passesShown, planOf, planWindow, priceTurnedShown, todaySummer,
 } from "./hubRules";
-import type { BuildFamily, NetRowId } from "./hubRules";
-import { buildOpen$, buildShown$, folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, view$ } from "./hubState";
+import type { NetRowId } from "./hubRules";
+import { folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, view$ } from "./hubState";
 import type { HubView } from "./hubState";
-import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING, monthName } from "./hubText";
+import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import {
-  FIRST_LIFT_KM, FIRST_TRAIL_HA, everRan, firstLift, firstLodge, firstTrail, largestCost, liftComplete, liftDone, lookRows, offSeasonNow, otherAreaFaults, scoreWhy, stepsMissing,
+  firstSteps, largestCost, liftDone, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
 } from "./overviewRules";
 import {
-  Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits,
+  Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
 } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
 import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
+import { ResortStars } from "./ResortStars";
+import { SeasonGoals } from "./SeasonGoals";
+import { cardSeason } from "./starRules";
 import { SyncCard, SyncLine } from "./SyncCard";
 import { WorthALook } from "./WorthALook";
 import { CLICK_SOUND } from "./sounds";
@@ -120,8 +125,9 @@ function attractionWhy(row: ResortRow, l: ResortLive | null, t: Translate): JSX.
 }
 
 /** The attraction with the way to its page. A new area has only this row. */
-function AttractionRow({ row, l, last, t }: { row: ResortRow; l: ResortLive | null; last: HistoryBucket | null; t: Translate }): JSX.Element {
+function AttractionRow({ row, l, last, t }: { row: ResortRow; l: ResortLive | null; last: HistoryBucket | null; t: Translate }): JSX.Element | null {
   const samples = useNumberSamples().money;
+  if (l && l.attraction < 0 && !l.attractionHeld) return null;   // a city loaded paused: it comes with the first hours
   return (
     <MonthRow id="attraction" area={row.sign} month={-1} name={t(HUB_LOC.tileAttraction)} why={attractionWhy(row, l, t)}
       now={l && !l.attractionHeld && l.attraction >= 0 ? Math.round(l.attraction) : null} unit={Unit.Integer} good={1} unknown={l && l.attractionHeld ? "…" : undefined} last={last && last.attraction >= 0 ? <Num value={Math.round(last.attraction)} unit={Unit.Integer} /> : ""}
@@ -140,7 +146,7 @@ function Month({ row, l, city, last, loss, t }: {
 }): JSX.Element {
   const samples = useNumberSamples().money;
   const summer = offSeasonNow(l);
-  const known = !!l && l.runsOpen >= 0;
+  const known = monthKnown(l);
   const cost = l && known ? largestCost(l, city) : null;
   const income = l ? netRows(l).filter((r) => r.sign > 0 && netRowShown(r.id, l, city)) : [];
   const costs = l ? netRows(l).filter((r) => r.sign < 0 && netRowShown(r.id, l, city)) : [];
@@ -221,47 +227,14 @@ function PassSale({ l, city, t }: { l: ResortLive | null; city: CityStats; t: Tr
   );
 }
 
-function openFamily(f: BuildFamily): void {
-  buildShown$.update(f);
-  buildOpen$.update(true);
-}
-
-/** The first steps of an area that never opened. A step that is done has a check mark, an open one its price and the way to the tiles. */
-function FirstSteps({ row, lifts, build, t }: { row: ResortRow; lifts: readonly LiftRow[]; build: readonly BuildItem[]; t: Translate }): JSX.Element {
-  const imperial = useUnits().lengthImperial;
-  const dark = liftDone(lifts) ? undefined : lifts.find(liftComplete);   // it stands and only needs power: nothing to buy
-  const lift = firstLift(build), trail = firstTrail(build), lodge = firstLodge(build);
-  const lodgeName = lodge ? LODGE_BUILDING[lodge.id] : undefined;
-  const steps: Array<{ key: string; icon: string; done: boolean; name: JSX.Element | string; what: JSX.Element | string | null; price: number; family?: BuildFamily; button?: LocEntry }> = [
-    { key: "sign", icon: BUILD_ITEM_ICON.sign, done: true, name: t(HUB_LOC.ovStepSign), what: row.name, price: 0 },
-    { key: "lift", icon: BUILD_ITEM_ICON.lift, done: liftDone(lifts), name: t(HUB_LOC.ovStepLift), price: lift && !dark ? lift.price : 0, family: dark ? undefined : "lifts", button: BUILD_FAMILY_NAME.lifts,
-      what: dark ? <LocText entry={HUB_FMT.problemLiftNoPower} args={{ NAME: dark.name }} /> : lift ? <LocText entry={HUB_FMT.ovStepLiftWhat} args={{ TYPE: t(LIFT_TYPE[lift.type]), LEN: numArg(FIRST_LIFT_KM * 1000, Unit.Length) }} /> : null },
-    { key: "trail", icon: BUILD_ITEM_ICON.runGroomed, done: row.runs > 0, name: t(HUB_LOC.ovStepTrail), price: trail ? trail.price : 0, family: "trails", button: BUILD_FAMILY_NAME.trails,
-      what: <LocText entry={HUB_FMT.ovStepTrailWhat} args={{ AREA: areaArg(FIRST_TRAIL_HA, imperial) }} /> },
-    { key: "lodge", icon: BUILD_ITEM_ICON.lodge, done: row.lodges > 0, name: <LocText entry={HUB_FMT.ovStepLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />,
-      price: lodge ? lodge.price : 0, family: "lodges", button: BUILD_FAMILY_NAME.lodges, what: lodgeName ? t(lodgeName) : null },
-  ];
+/** The first skier of the city, while it is news: the lift and the way to somebody who rides it now. */
+function FirstRide({ lift, t }: { lift: LiftRow; t: Translate }): JSX.Element {
   return (
-    <>
-      <PagePart name={t(HUB_LOC.ovToOpen)} />
-      <InfoLine header label={t(HUB_LOC.ovToOpen)} value={<div className={styles.histVs}>
-        <LocText entry={HUB_FMT.ovStepsDone} args={{ N: numArg(steps.filter((s) => s.done).length, Unit.Integer), TOTAL: numArg(steps.length, Unit.Integer) }} /></div>} />
-      {steps.map((s) => {
-        const family = s.family;
-        return (
-          <div key={s.key} className={cx(styles.lookRow, styles.stepRow)}>
-            <div className={styles.stepMark}>{s.done ? <Glyph src="Media/Glyphs/Checkmark.svg" className={styles.stepDone} /> : <div className={styles.stepOpen} />}</div>
-            <AssetIcon src={s.icon} className={styles.lookIcon} />
-            <div className={styles.lookText}>
-              <div className={styles.lookTitle}>{s.name}</div>
-              {(s.key === "sign" || !s.done) && s.what && <div className={styles.lookDetail}>{s.what}</div>}
-            </div>
-            {!s.done && s.price > 0 && <div className={styles.stepPrice}><Num value={Math.round(s.price)} unit={Unit.Money} /></div>}
-            {!s.done && family && s.button && <Act label={t(s.button)} onSelect={() => openFamily(family)} />}
-          </div>
-        );
-      })}
-    </>
+    <div className={cx(styles.lookRow, styles.stepRow, styles.stepNext)}>
+      <AssetIcon src={BUILD_ITEM_ICON.lift} className={styles.lookIcon} />
+      <div className={styles.lookText}><div className={styles.lookTitle}><LocText entry={HUB_FMT.ovFirstRide} args={{ NAME: lift.name }} /></div></div>
+      <Act label={t(HUB_LOC.followSkier)} onSelect={() => hubTriggers.followSkier(lift.entity)} />
+    </div>
   );
 }
 
@@ -276,7 +249,9 @@ export function OverviewPage(): JSX.Element {
   const city = useValue(city$);
   const build = useValue(build$);
   const operations = useValue(operations$);
+  const mornings = useValue(avalancheMornings$);
   const history = useValue(history$);
+  const guide = useValue(guide$);
   if (history.length > 0) setSeasonFirstMonth0(history[0].seasonFirstMonth0);
   const reports = useValue(seasonReport$);
   const syncOpen = useValue(syncCardOpen$);
@@ -291,7 +266,6 @@ export function OverviewPage(): JSX.Element {
   const season = report ? report.season : -1;
   const year = useMemo(() => (area && season >= 0 ? monthBuckets(area, seasonFirstKey(season), seasonFirstKey(season) + 11) : []), [area, season]);
   const before = useMemo(() => (season >= 0 ? compareSeason(area, season) : null), [area, season]);
-  const ran = useMemo(() => everRan(history, sign), [history, sign]);
   const last = useMemo(() => {
     if (!area) return null;
     const key = lastKeyOf(area) - 1;
@@ -311,14 +285,17 @@ export function OverviewPage(): JSX.Element {
     );
   }
   const counts = riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null;
-  const steps = stepsMissing(row, areaLifts) && !ran;
+  const steps = stepsShown(guide, row, areaLifts, history), missing = steps && stepsMissing(row, areaLifts);   // missing: a lift, a trail or a lodge is still to build
+  const done = firstSteps(row, areaLifts, build, guide.steps), rode = areaLifts.find((x) => sameEntity(x.entity, guide.lift));
   const ops = operationsAreaOf(operations, sign);
   const loss = guestLossShown(ops) ? ops.guestLossPct : 0;
+  const card = cardSeason(area, report);
   const factors: readonly ProblemRow[] = factorRowsOf(problems, sign);
+  const morning = morningsOf(mornings, resorts, sign), bare = !!morning.own && morning.own.choice === AVALANCHE_MORNING.NoPatrol;
   const rows = lookRows({
-    band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l)))),
-    findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: dangerShown(l),
-    firstSteps: steps, areas: otherAreaFaults(resorts, problems, lifts, live, row),
+    band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
+    findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
+    firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
   const areaKey = `${sign.index}:${sign.version}`;   // another area: its own numbers, and its own count
@@ -326,9 +303,20 @@ export function OverviewPage(): JSX.Element {
   return (
     <>
       <SyncLine sign={sign} />
-      {steps && <FirstSteps row={row} lifts={areaLifts} build={build} t={t} />}
-      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
-      {!steps && <PassSale l={l} city={city} t={t} />}
+      {rode && <FirstRide lift={rode} t={t} />}
+      {steps && (
+        <>
+          <PagePart name={t(HUB_LOC.ovToOpen)} />
+          <InfoLine header label={t(HUB_LOC.ovToOpen)} value={<div className={styles.histVs}>
+            <LocText entry={HUB_FMT.ovStepsDone} args={{ N: numArg(done.filter((s) => s.done).length, Unit.Integer), TOTAL: numArg(done.length, Unit.Integer) }} /></div>} />
+          <FirstSteps row={row} lifts={areaLifts} build={build} skier={guide.steps} problem={stepProblem(problems, sign, areaLifts)}
+            wait={skierWait(l, city.month, snowmakingMisses(operations, sign))} t={t} />
+        </>
+      )}
+      {!steps && <ResortStars sign={sign} t={t} />}
+      {!steps && <SeasonGoals sign={sign} t={t} />}
+      {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
+      {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
       {!steps && year.some((x) => !x.none) && (
         <>

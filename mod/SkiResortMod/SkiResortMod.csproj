@@ -203,6 +203,13 @@
 		<None Include="Fonts\*.ttf;Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
+	<!-- The lift sounds: a recording Sounds\<kind>.wav replaces the vanilla stand-in of that kind (LiftSoundAsset). Copied to $(OutDir)\Sounds
+	     and deployed with the DLL, ATTRIBUTION.txt (author, link and license of each recording) with them. The folder is empty until a
+	     recording is chosen: the glob then matches nothing. -->
+	<ItemGroup>
+		<None Include="Sounds\*.wav;Sounds\ATTRIBUTION*.txt" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
 	<!-- T325: the optional Write Everywhere layouts of the junction blades and the lift board (assets/blender/junction_signs.py writes them).
 	     Copied to $(OutDir)\WriteEverywhere\layouts and deployed with the DLL; Integrations/WriteEverywhereIntegration.cs registers that folder
 	     with WE by code. NOT the listing's K45_WE folder (SkiPublish.targets: the Welcome Sign and lodge layouts): WE's asset route would load

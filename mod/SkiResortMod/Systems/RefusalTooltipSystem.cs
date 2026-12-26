@@ -1,6 +1,7 @@
 // Mouse tooltip for refusals no vanilla tooltip explains. While a preview holds a refusal, one error line says why: PowerJoinRefusalSystem (a vanilla
 // HV line joining a lift, SkiResort.PowerJoin.REFUSED) and StationFacingRefusalSystem (a station snapped onto a lift line end facing away
-// from it, SkiResort.StationFacing.REFUSED, or a T-bar bottom station on too steep ground, the lift tool's TBAR_BASE). The vanilla tooltips show no text for our Error. It carries no ErrorType icon. The pattern is
+// from it, SkiResort.StationFacing.REFUSED, a T-bar bottom station on too steep ground, the lift tool's TBAR_BASE, or the upper base of a mid
+// station under too steep a hill, SkiResort.MidStation.REFUSED). A station that snaps to a mid station gets one plain line (MidStationSnapSystem). The vanilla tooltips show no text for our Error. It carries no ErrorType icon. The pattern is
 // the same as TrailTooltipSystem.
 // In Mod.cs, the system runs UpdateAfter TempCostTooltipSystem at UITooltip. A "!!!" ERROR disables that row only, for the rest of the
 // session (the refusals themselves still work; the other row keeps working).
@@ -18,6 +19,11 @@ namespace SkiResortMod.Systems
         public const string KeyStationFacingRefused = "SkiResort.StationFacing.REFUSED";
         public const string KeyStationBankRefused = "SkiResort.LiftTool.TBAR_BASE";
 
+        public const string KeyMidStationRefused = "SkiResort.MidStation.REFUSED";
+        public const string KeyMidStationSnapped = "SkiResort.MidStation.SNAPPED";
+
+        private MidStationSnapSystem m_MidSnap;
+        private StringTooltip m_MidRefusedLine, m_MidSnappedLine;
         private PowerJoinRefusalSystem m_PowerJoin;
         private StationFacingRefusalSystem m_StationFacing;
         private StringTooltip m_PowerJoinLine;
@@ -34,6 +40,9 @@ namespace SkiResortMod.Systems
             m_PowerJoinLine = Line("skiPowerJoinRefused", KeyPowerJoinRefused);
             m_StationFacingLine = Line("skiStationFacingRefused", KeyStationFacingRefused);
             m_StationBankLine = Line("skiStationBankRefused", KeyStationBankRefused);
+            m_MidSnap = World.GetOrCreateSystemManaged<MidStationSnapSystem>();
+            m_MidRefusedLine = Line("skiMidStationRefused", KeyMidStationRefused);
+            m_MidSnappedLine = new StringTooltip { path = "skiMidStationSnapped", value = LocalizedString.Id(KeyMidStationSnapped), color = TooltipColor.Success };
             Mod.Log.Info($"{nameof(RefusalTooltipSystem)} created");
         }
 
@@ -71,6 +80,10 @@ namespace SkiResortMod.Systems
                         AddMouseTooltip(m_StationFacingLine);
                     if (m_StationFacing.RefusingBankNow)
                         AddMouseTooltip(m_StationBankLine);
+                    if (m_StationFacing.RefusingMidNow)
+                        AddMouseTooltip(m_MidRefusedLine);
+                    else if (m_MidSnap.Snapped && !m_StationFacing.RefusingNow)
+                        AddMouseTooltip(m_MidSnappedLine);
                 }
                 catch (Exception ex)
                 {

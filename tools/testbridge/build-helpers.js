@@ -360,7 +360,7 @@ window.__hubB = async (chip, tile, x, z) => {
   const r2 = JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 20 }, { op: "key", keys: "esc", after: 10 }] }));
   return tile + " " + h.prefab + " " + (r2.error || "ok") + " :: " + tip;
 };
-// Cat track (hub Runs tab, "Cat track" tile): a fresh tool, click the points, read the tool's verdict. enter=true builds it.
+// Cat track (hub Runs tab, "Cat track" tile): a fresh tool, click the points, read the tool's verdict. enter=true builds it on release.
 // A cat track: a stroke like a trail, in the Cat track mode of the Trail tool.
 window.__track = (pts, enter = false) => __trail(pts, { create: enter, track: true });
 
@@ -386,13 +386,15 @@ window.__tax = (area, rate) => {
   return { ok: true, area, rate };
 };
 
-// Draws a trail with our trail tool: one drag along the points, top first. item: runGroomed, runNatural, ... create: false leaves it pending.
+// Draws a trail with our trail tool: one drag along the points, top first. item: runGroomed, runNatural, ... It is built when the button comes
+// up. create: false turns Build on release off first, so the stroke waits for Create.
 window.__trail = async (pts, { item = "runGroomed", create = true, track = false } = {}) => {
   const count = async () => JSON.parse(await __cmd({ op: "dump", all: ["SkiResortMod.Systems.SkiTrail"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], limit: 500 })).count;
   const was = await count();
   await __cmd({ op: "tool" }); engine.trigger("skiResort.setHubOpen", true); await __sleep(400);   // the hub button of an open tool closes it
   engine.trigger("skiResort.launch", item); await __sleep(900);
-  engine.trigger("skiResort.setDrawRun", "catTrack", track ? 1 : 0); await __sleep(400);   // the hub keeps the last mode
+  engine.trigger("skiResort.setDrawRun", "ground", track === "dig" ? 2 : track ? 1 : 0); await __sleep(400);   // the hub keeps the last mode
+  engine.trigger("skiResort.setDrawRun", "direct", create ? 1 : 0); await __sleep(200);
   const camera = await __frame(pts); if (camera) return { ok: false, refused: camera };
   const steps = [{ op: "move", wx: pts[0][0], wz: pts[0][1], frames: 4 }, { op: "wait", frames: 20 }, { op: "down" }, { op: "wait", frames: 4 }];
   for (const p of pts.slice(1)) steps.push({ op: "move", wx: p[0], wz: p[1], frames: 12 });
@@ -400,8 +402,9 @@ window.__trail = async (pts, { item = "runGroomed", create = true, track = false
   const r = JSON.parse(await __st({ op: "seq", steps })); await __sleep(600);
   const said = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t) && !/^(Shift|Width|Here )/.test(t)).slice(-7);
   if (r.error || !create) return { ok: !r.error, said, refused: r.error };
-  await __st({ op: "seq", steps: [{ op: "key", keys: "enter", after: 60 }] }); await __sleep(1500);
-  const now = await count(), after = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t)).slice(-4);
+  let now = await count();
+  for (let i = 0; i < (track ? 20 : 5) && now <= was; i++) { await __sleep(500); now = await count(); }   // a cat track is graded first
+  const after = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t)).slice(-4);
   await __esc(); await __cmd({ op: "tool" });
   return { ok: now > was, said, trails: now, refused: now > was ? undefined : after };
 };

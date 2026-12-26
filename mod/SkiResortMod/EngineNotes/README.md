@@ -66,7 +66,6 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`LodgeSupplySystem.md`](LodgeSupplySystem.md) -> LodgeSupplySystem: how a road-optional lodge drops and regains city utilities, and why it runs in Modification1
 - [`LvStubMoveRules.md`](LvStubMoveRules.md) -> LvStubMoveRules: which saved parts of the fixed-grip station's LV service stay at the shipped corner and why
 - [`LvStubMoveSystem.md`](LvStubMoveSystem.md) -> LvStubMoveSystem: how the stub, riser and player wires are moved and re-seated in one Modification1 frame
-- [`MergeCard.tsx.md`](MergeCard.tsx.md) -> MergeCard.tsx: the tier rows, fees, affordability and the reach line of the merge card
 - [`Mod.md`](Mod.md) -> Mod.cs: why each system runs in its update phase and anchor
 - [`MountainJobsSystem.md`](MountainJobsSystem.md) -> MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 - [`OffSeasonRules.md`](OffSeasonRules.md) -> OffSeasonRules: why off-season halves staff and not upkeep
@@ -98,6 +97,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`RunPropDensityRules.md`](RunPropDensityRules.md) -> RunPropDensityRules: what a run may carry, the settle rule, and mast aiming
 - [`RunPropPlacerRules.md`](RunPropPlacerRules.md) -> RunPropPlacerRules: where a run's guns, hydrants and masts stand, walked by distance along its border
 - [`RunsView.tsx.md`](RunsView.tsx.md) -> RunsView.tsx: the context area, the Snow visuals note and the memoized joins
+- [`SafeSaveSystem.md`](SafeSaveSystem.md) -> SafeSaveSystem, SafeSaveBook: guests on the hill are saved as getting off, how the running city gets every value back, and the load
 - [`SaveLayouts.md`](SaveLayouts.md) -> SaveLayouts: how to bump a persisted layout without breaking saves
 - [`SeasonDressRules.md`](SeasonDressRules.md) -> SeasonDressRules: how roof snow drives the winter dress, why patio furniture stays out all year, and the row retrofit match rules
 - [`Settings.LocaleEN.md`](Settings.LocaleEN.md) -> Settings/LocaleEN: which locale keys the options UI and key bindings read
@@ -156,7 +156,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiResortAttractivenessWatchSystem.md`](SkiResortAttractivenessWatchSystem.md) -> SkiResortAttractivenessWatchSystem: why placement tags need a ModificationEnd watcher
 - [`SkiResortHistory.md`](SkiResortHistory.md) -> SkiResortHistory: the frozen save layout and flags of the hub's history store
 - [`SkiResortHistorySystem.md`](SkiResortHistorySystem.md) -> SkiResortHistorySystem: how the monthly history is stored, sampled, mirrored and saved
-- [`SkiResortHubUISystem.DrawRun.md`](SkiResortHubUISystem.DrawRun.md) -> SkiResortHubUISystem.DrawRun: the Trail tile, its option row, the park pick and the pending-trail bindings
+- [`SkiResortHubUISystem.DrawRun.md`](SkiResortHubUISystem.DrawRun.md) -> SkiResortHubUISystem.DrawRun: the Trail tile, its option row, the picked trail and the pending-trail bindings
 - [`SkiResortHubUISystem.md`](SkiResortHubUISystem.md) -> SkiResortHubUISystem: bindings, triggers, selection rules, launch and camera behavior of the hub's C# side
 - [`SkiResortLedger.md`](SkiResortLedger.md) -> SkiResortLedger: the monthly guest and money ledger contract
 - [`SkiResortScore.md`](SkiResortScore.md) -> SkiResortScore: how the attraction score of a ski area is computed
@@ -227,6 +227,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailSignSystem.Closures.md`](TrailSignSystem.Closures.md) -> TrailSignSystem.Closures: the live closed, seasonal and hazard sign layers, trailhead names and gantry lodges
 - [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem.Plan: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
 - [`TrailSnowRules.md`](TrailSnowRules.md) -> TrailSnowRules: the per-segment snow model (made vs natural depth, open bars and continuity, bill, ice, melt)
+- [`TrailStrokeToolSystem.Direct.md`](TrailStrokeToolSystem.Direct.md) -> TrailStrokeToolSystem.Direct: press, pick and build on release
 - [`TrailStrokeToolSystem.Grade.md`](TrailStrokeToolSystem.Grade.md) -> TrailStrokeToolSystem.Grade: the trail tool's Cat track mode, its split solve, Create and rate on release
 - [`TrailStrokeToolSystem.Lots.md`](TrailStrokeToolSystem.Lots.md) -> TrailStrokeToolSystem.Lots: which building lots the trail tool reads, when it reads them, and what a readout pays
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)

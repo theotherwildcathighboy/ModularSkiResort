@@ -28,7 +28,7 @@ namespace Colossal.IO.AssetDatabase
 
 namespace Game.Input
 {
-    public enum BindingKeyboard { None = 0, Enter = 2, G, L, Q, T }
+    public enum BindingKeyboard { None = 0, Enter = 2, G, J, L, Q, T }
     public enum ActionType { Button }
     public struct ProxyBinding { }
 }

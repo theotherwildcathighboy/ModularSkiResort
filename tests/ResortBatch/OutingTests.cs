@@ -542,7 +542,8 @@ namespace ResortBatch
             }
             Check(c.Contains("SkiOutingRules.EndsLeisure(endVisit, r.Outing)") && lu.Contains("SkiOutingRules.MayLunch(r.Day, r.Outing)"), "OT-SRC",
                   "the release and the lunch use the rules");
-            Check(Count(g, "m_Riders.OutingSkierDeadline(") == 2, "OT-SRC", "both carrier deadline reads take the outing stay");
+            string rest = File.ReadAllText(Path.Combine(SystemsDir, "SkiCarrierSystem.Rest.cs"));   // DeadlineOf
+            Check(Count(g, "m_Riders.OutingSkierDeadline(") == 1 && Count(g, "DeadlineOf(c.Body, out uint deadline)") == 1 && Count(rest, "m_Riders.OutingSkierDeadline(") == 1, "OT-SRC", "both carrier deadline reads take the outing stay");
             Check(d.Contains("SkiOutingRules.AdoptsAsOuting") == false && o.Contains("SkiOutingRules.AdoptsAsOuting(false, has,") &&
                   d.Contains("if (!AdoptsOuting(r.Citizen, r.Lodge))"), "OT-SRC", "AdoptDay falls back to the outing adoption");
             Check(o.Contains("CitizenFlags.Tourist) != 0 && ArrivedAt(citizen, lodge)") && o.Contains("&& ours, inLodge)"), "OT-SRC",

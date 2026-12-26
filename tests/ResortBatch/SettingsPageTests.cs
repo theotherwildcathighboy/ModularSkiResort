@@ -32,7 +32,7 @@ namespace ResortBatch
             ("General", "Units", S, "UnitLengths UnitWeather SlopeUnit"),
             ("Guests", "Guests", S, "SkiDayLocalsPct SkiDayTouristsPct SkiDayReachKm ResortTourismBonusPct"),
             ("Guests", "Guests", A, "LunchBreak SkiDayPowderPct PowderRush MorningTilt SightseeingSki ColdTourismThresholdC"),
-            ("Guests", "Money", S, "LiftTicketPrice OffSeasonCloseLodges"),
+            ("Guests", "Money", S, "LiftTicketAutomatic LiftTicketPrice OffSeasonCloseLodges"),
             ("Guests", "Money", A, "LodgeSpendPerGuest SeasonPassShare SeasonPassPrice LessonShare OffSeasonHalfStaff"),
             ("Mountain", "Area", S, "SkiAreaRadiusKm"),
             ("Mountain", "Area", A, "AttractivenessScaleK BackcountryValuePercent"),
@@ -43,7 +43,7 @@ namespace ResortBatch
             ("Appearance", "Look", A, "ShowTrailNumbers SnowGunPlumes AnimatedLiftCarriers RunOutlineSize"),
             ("Building", "Tools", S, "QuickRunsEnabled ShowSnowLineWhilePlacing ShowSkiAreaRadius LiftBuildAids"),
             ("Building", "Tools", A, "LiftTowerPlanner CatTrackGradeMaxDeg CatTrackGradeCutRun CatTrackGradeFillRun"),
-            ("Support", "Keybindings", S, "ToggleTrailToolBinding ToggleLiftLineToolBinding BuildLiftLineBinding ToggleQuickRunsToolBinding " +
+            ("Support", "Keybindings", S, "ToggleHubBinding ToggleTrailToolBinding ToggleLiftLineToolBinding BuildLiftLineBinding ToggleQuickRunsToolBinding " +
                 "ToggleGladeToolBinding GladeNextVariantBinding GladeNextModeBinding ToggleSlopeOverlayBinding DumpDiagnosticsBinding"),
             ("Support", "Diagnostics", S, "DiagnosticMeasurements CopyDiagnostics ShowTestAvalanche"),
             ("Support", "Reset", S, "ResetToDefaults DeleteAllResortContent"),
@@ -60,6 +60,7 @@ namespace ResortBatch
             ["ColdWeatherTourism"] = "legacy, read once by the migration",
             ["ColdThresholdMigrated"] = "migration flag",
             ["LodgeSpendMigrated"] = "migration flag",
+            ["LiftTicketMigrated"] = "migration flag",
             ["SeasonPassMultiplier"] = "legacy, read once by the migration",
             ["SeasonPassPriceMigrated"] = "migration flag",
             ["CatTrackGradeMaxPct"] = "legacy, read once by the migration",
@@ -139,7 +140,8 @@ namespace ResortBatch
             Check(groups.SequenceEqual(Page.Select(x => x.Group).Distinct()) && named.SequenceEqual(groups), "OP-1", "the group order: " + string.Join(" ", groups));
             Check(Page.GroupBy(x => x.Group).All(g => g.Select(x => x.Tab).Distinct().Count() == 1), "OP-1", "one group name is on two tabs");
 
-            int Values(string level) => props.Count(p => want.TryGetValue(p.Name, out var w) && w.Level == level && p.PropertyType != typeof(ProxyBinding) && !Has<SettingsUIButtonAttribute>(p));
+            // the page as it opens at the defaults: the default ticket price is hidden there, its switch LiftTicketAutomatic stands in its place (OP-5)
+            int Values(string level) => props.Count(p => p.Name != "LiftTicketPrice" && want.TryGetValue(p.Name, out var w) && w.Level == level && p.PropertyType != typeof(ProxyBinding) && !Has<SettingsUIButtonAttribute>(p));
             Check(Values(S) == 30 && Values(A) == 24, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 24 (the owner asked for few: think twice before one more)");
         }
 
@@ -222,13 +224,17 @@ namespace ResortBatch
             foreach (KeyValuePair<string, object> e in values)
                 Check(Equals(props.First(p => p.Name == e.Key).GetValue(s), e.Value), "OP-3", e.Key + " changed while another value was loaded");
 
-            // Mod.MigrateSettings changes a value only behind these four conditions
+            // Mod.MigrateSettings changes a value only behind these five conditions. The fifth one runs once for this file: it keeps the player's ticket
+            Check(!s.LiftTicketMigrated && s.LiftTicketPrice != SkiMoneyRules.TicketPriceDefault && !SkiMoneyRules.AutoTicketFromOld(s.LiftTicketPrice), "OP-3",
+                "the ticket the player had set in 1.1.3 does not stay");
+            Check(fresh.LiftTicketAutomatic && SkiMoneyRules.AutoTicketFromOld(fresh.LiftTicketPrice) && !SkiMoneyRules.AutoTicketFromOld(0), "OP-3",
+                "the automatic ticket: a fresh install and an untouched 100 start on it, tickets off stay off");
             Check(s.ColdThresholdMigrated && s.LodgeSpendMigrated && s.SeasonPassPriceMigrated && s.CatTrackGradeMaxPct == fresh.CatTrackGradeMaxPct, "OP-3",
                 "the stored file starts a migration");
             string mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
             int at = mod.IndexOf("private static void MigrateSettings()", StringComparison.Ordinal);
             string migrate = mod.Substring(at, mod.IndexOf("catch (Exception", at, StringComparison.Ordinal) - at);
-            Check(migrate.Split(new[] { "if (" }, StringSplitOptions.None).Length == 5, "OP-3", "MigrateSettings has a new move: check it against the fixture");
+            Check(migrate.Split(new[] { "if (" }, StringSplitOptions.None).Length == 6, "OP-3", "MigrateSettings has a new move: check it against the fixture");
 
             // a hidden option still reaches its reader
             Check(SkiResortSettings.SkiDayPowderPctOf(s) == 160 && SkiResortSettings.ColdThresholdCOf(s) == -20, "OP-3", "a hidden option does not reach its reader");
@@ -282,6 +288,14 @@ namespace ResortBatch
             s.Avalanches = true;
             s.MountainHazards = false;
             Check(hazards.All(Gray), "OP-5", "the rows under Mountain hazards");
+            string hideTicket = props.First(p => p.Name == "LiftTicketPrice").GetCustomAttribute<SettingsUIHideByConditionAttribute>()?.checkMethod;
+            bool HidesTicket() => (bool)typeof(SkiResortSettings).GetMethod(hideTicket).Invoke(s, null);
+            if (Check(hideTicket != null, "OP-5", "the default ticket has no hide condition"))
+            {
+                Check(HidesTicket(), "OP-5", "the default ticket shows while the ticket is automatic");
+                s.LiftTicketAutomatic = false;
+                Check(!HidesTicket(), "OP-5", "the default ticket is hidden while the ticket is not automatic");
+            }
             s.SeasonPassShare = 0;
             Check(Gray("SeasonPassPrice"), "OP-5", "the pass price while the pass share is 0");
 

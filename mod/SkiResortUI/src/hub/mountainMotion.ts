@@ -1,11 +1,11 @@
 /*
- * src/hub/mountainMotion.ts - the chairs of the Overview's mountain in motion. The one place of the hub that moves something for longer than
+ * src/hub/mountainMotion.ts - the chairs of the Overview's mountain in motion, and the snow that falls over it. The one place of the hub that moves something for longer than
  * 0.7 s (test-hub-rules T-motion): a chair that goes shows a lift that runs. Each second every moving chair gets the place it has a second
  * later and a linear transition to it, so nothing runs per frame and React draws nothing. A lift that stops keeps its chairs where they are, and a
  * page that opens again finds them where it left them.
  */
-import { chairAt, chairStyle, sideOf } from "./mountainRules";
-import type { Rope } from "./mountainRules";
+import { chairAt, chairStyle, flakeAt, sideOf } from "./mountainRules";
+import type { Flake, Rope } from "./mountainRules";
 
 const STEP_MS = 1000;
 /** The way takes a quarter longer than the step, so a late timer never lets a chair stand. The chair is a quarter step behind the clock. */
@@ -65,4 +65,23 @@ export function moveChairs(lifts: readonly MovingLift[], clocks: Map<string, Clo
     },
     stop: () => { window.clearInterval(timer); pass(); lifts.forEach((_, i) => { clockOf(i).runs = false; }); },
   };
+}
+
+/** Lets the flakes fall from now on, one glide of STEP_MS after the other as the chairs. Returns its end. clock keeps the seconds they fell, so a paused game holds them. */
+export function fallSnow(flakes: readonly Flake[], els: readonly (HTMLElement | null)[], clock: { s: number }): () => void {
+  const from = Date.now() - 1000 * clock.s;
+  const place = (): void => {
+    const s = (Date.now() - from) / 1000;
+    flakes.forEach((f, i) => {
+      const el = els[i];
+      if (!el) return;
+      const here = f.at + s / f.s, next = here + STEP_MS / 1000 / f.s, over = Math.floor(next) > Math.floor(here);
+      const p = flakeAt(f, over ? Math.ceil(here) : next);   // a flake at the foot waits at the top for its next way
+      el.style.transition = over ? "none" : `transform ${STEP_MS}ms linear`;
+      el.style.transform = chairStyle(p.x, p.y);
+    });
+  };
+  flakes.forEach((f, i) => { const el = els[i], p = flakeAt(f, f.at + clock.s / f.s); if (el) { el.style.transition = "none"; el.style.transform = chairStyle(p.x, p.y); } });
+  const timer = window.setInterval(place, STEP_MS);
+  return () => { window.clearInterval(timer); clock.s = (Date.now() - from) / 1000; };
 }

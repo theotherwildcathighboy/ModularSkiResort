@@ -26,6 +26,10 @@
     <Compile Include="TrailSnow.cs" />
     <Compile Include="SnowEdits.cs" />
     <Compile Include="StepBack.cs" />
+    <!-- Press.cs, TB-PR1..TB-PR6: the trail tool's left button and build on release -->
+    <Compile Include="Press.cs" />
+    <Compile Include="UndoSteps.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPressRules.cs" Link="TrailPressRules.cs" />
     <Compile Include="SummerMelt.cs" />
     <Compile Include="TrailNumbers.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailNumberRule.cs" Link="TrailNumberRule.cs" />
@@ -76,7 +80,9 @@
     <Compile Include="SnowcatDrives.cs" />
     <Compile Include="SnowcatClear.cs" />
     <Compile Include="SkierClearTests.cs" />
+    <Compile Include="SkiRestTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClearBake.cs" Link="SkierClearBake.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRestSpots.cs" Link="SkiRestSpots.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageColors.cs" Link="CoverageColors.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatRoute.cs" Link="SnowcatRoute.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatNight.cs" Link="SnowcatNight.cs" />
@@ -160,6 +166,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierRibbonRules.cs" Link="SkierRibbonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiStopRules.cs" Link="SkiStopRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPropRules.cs" Link="TrailPropRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropPlacerRules.cs" Link="RunPropPlacerRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropDensityRules.cs" Link="RunPropDensityRules.cs" />

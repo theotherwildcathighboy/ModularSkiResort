@@ -48,6 +48,8 @@ $tabH: calc(24rem * var(--fontScale));
   --hubKindNatural: rgba(236, 244, 252, 0.7);
   --hubKindSnowmaking: rgba(110, 205, 255, 1);
   --hubKindNight: rgba(255, 196, 70, 1);
+  --hubGold: rgba(255, 206, 84, 1);         // the resort stars and the season card's stamp
+  --hubStarOff: rgba(255, 255, 255, 0.18);
   --hubPlanSale: rgba(76, 175, 80, 0.45);   // T284: a pass plan month on sale (MonthStrip)
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
   --hubKindCatTrack: rgba(110, 200, 120, 1);
@@ -61,11 +63,12 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMtSky: rgba(150, 178, 206, 1);       // the painted mountain's box until its picture is there (the painter's sky)
   --hubMtNight: rgba(18, 32, 78, 0.56);
   --hubMtStorm: rgba(186, 195, 206, 0.6);
-  --hubMtChair: rgba(238, 158, 22, 1);      // a chair of a lift that runs
+  --hubMtChair: rgba(255, 178, 40, 1);      // a chair of a lift that runs
   --hubMtStill: rgba(112, 122, 136, 1);     // and of one that stands
   --hubMtChairEdge: rgba(40, 34, 28, 0.9);
   --hubMtLamp: rgba(255, 214, 140, 1);
   --hubMtLampGlow: rgba(255, 190, 100, 0.3);
+  --hubMtFlake: rgba(255, 255, 255, 0.85);
   --hubMtFault: rgba(226, 40, 32, 1);
   --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
@@ -87,6 +90,7 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapLabelDim: rgba(82, 90, 104, 1);          // P3a (T347): a stats label on the paper (dim by color, never by opacity)
   --hubMapTrack: rgba(200, 207, 215, 1);           // P3a: the share bar's empty track on the paper
   --hubMergeFits: rgb(110, 220, 120);
+  --hubMergeHotel: rgb(96, 178, 255);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
   --hubTick: rgba(255, 255, 255, 0.5);
@@ -212,7 +216,7 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: calc(60rem * var(--fontScale));
+  width: calc(56rem * var(--fontScale));
   height: calc(42rem * var(--fontScale));
   margin-right: 8rem;
   font-size: calc(36rem * var(--fontScale));   // the marker's shapes are in em
@@ -1311,7 +1315,7 @@ $tabH: calc(24rem * var(--fontScale));
   // Now the stripe has its OWN band: border-box, content from the top under an 8 rem band (2 air + 4 stripe + 2 air, fixed rem
   // like the stripe itself). Then 28 icon + 14 label + 2 air scale with the text size:
   // 4 border + 8 band + 44 x fontScale = 56 at 100 %, 78 at 150 %.
-  // Tiles without a stripe (lifts, buildings) keep the same band: their step number and lock / hint dot sit in it.
+  // Tiles without a stripe (lifts, buildings) keep the same band: their lock / hint dot sits in it.
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
@@ -1425,15 +1429,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .stripeCatTrack {
   background-color: var(--hubKindCatTrack);   // T54 probe 1: as .kindCatTrack
-}
-
-// Step number of the lift tiles (stations first).
-.buildStep {
-  position: absolute;
-  top: 1rem;
-  left: 4rem;
-  font-size: var(--fontSizeXS);
-  color: var(--hubTextDim);
 }
 
 // The ONE dot (D37, design 7.4): on the tile hubRules.dotItem names.
@@ -1806,6 +1801,12 @@ $tabH: calc(24rem * var(--fontScale));
 
 .dockChipNext {
   margin-left: 2rem;
+}
+
+// The one act beside a trail's name: a long name gives way to it.
+.dockChipKeep {
+  flex-shrink: 0;
+  margin-left: 6rem;
 }
 
 // An on / off option: the check box alone (the cell's label names it; DECISIONS 668, a state is never color alone). T46: 22 rem.
@@ -2710,50 +2711,67 @@ $tabH: calc(24rem * var(--fontScale));
   line-height: 1.2;
 }
 
-// -- the merge card (contract 35): the Ski Bus card's box, but it takes clicks (tier chips, Merge, Unmerge) ------------------
+// -- the building card: the side card's box, but it takes clicks (its button) ------------------
 .mergeCard {
   pointer-events: auto;
-  width: calc(340rem + 260rem * var(--fontScaleChange));   // wider than the plain card at large text: "State" beside "Near the trails and lifts"
+  width: calc(340rem + 260rem * var(--fontScaleChange));   // wider than the plain card at large text: a line keeps its words together
 }
 
-// The tier picker is a list, one tier per row (DECISIONS 621): the role names ("Mountain restaurant") do not fit five to a row of
-// the 340rem card (at text scale 1.0), and a chip row would cut or shrink them. Five rows at most.
-.mergeTiers {
+// One of the four parts (Does, Now, Costs, Better): its name at the left, its lines beside it.
+.cardSlot {
   display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
+  flex-direction: row;
+  align-items: flex-start;
+  padding-top: 5rem;
   padding-left: 10rem;
   padding-right: 10rem;
-  padding-bottom: 4rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
 }
 
-.mergeTierCell {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 2rem;
-}
-
-.mergeTiers .pickerLabel {
-  text-align: left;
-}
-
-// The one-time fee at the right end of a tier row. Fixed share, never shrinks, so the name shrinks first.
-.mergeTierFee {
+.cardSlotName {
   flex-grow: 0;
   flex-shrink: 0;
-  padding-left: 6rem;
-  line-height: calc(20rem * var(--fontScale));
-  text-align: right;
-  white-space: nowrap;
+  width: calc(56rem * var(--fontScale));
+  color: var(--hubTextDim);
 }
 
-// Contract 53 (T231): a tier fee the city cannot pay now.
-.mergeTierFeeShort {
+.cardSlotLines {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.cardLine {
+  padding-bottom: 2rem;
+  white-space: normal;
+}
+
+.cardRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;   // a long value goes under its name at large text
+  justify-content: space-between;
+}
+
+.cardRowName {
+  flex-shrink: 1;
+  padding-right: 10rem;
+}
+
+.cardRowValue {
+  flex-shrink: 1;
+}
+
+.cardLineWarn {
   color: var(--hubCaution);
 }
 
-// Contract 37: the merge overlay's legend (MergedFold.MergeLegend): beside the fold's chip and in the Build strip's first status line.
-// Swatch colors = SkiMergeOverlaySystem s_Allowed / s_TooSmall (sRGB).
+// Contract 37: the merge overlay's legend (BuildingCard.MergeLegend): beside the fold's chip and in the Build strip's first status line.
+// Swatch colors = SkiMergeOverlaySystem s_Allowed / s_Hotel / s_TooSmall (sRGB).
 .mergeLegend {
   display: flex;
   flex-direction: row;
@@ -2798,6 +2816,10 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubMergeFits);
 }
 
+.mergeSwatchHotel {
+  background-color: var(--hubMergeHotel);
+}
+
 .mergeSwatchTooSmall {
   background-color: var(--hubMergeTooSmall);
 }
@@ -2809,20 +2831,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mergeLegendLabel {
   color: var(--hubTextDim);
-}
-
-// The merge card's Merge / Change / Unmerge: the hub's action buttons, 6 rem apart.
-.mergeAction {
-  margin-left: 6rem;
-}
-
-// Contract 39: the merge card's no-geometry warning. A wrapped line in the warning color, like .reasonLine.
-.mergeWarn {
-  padding: 4rem 10rem 2rem 10rem;
-  color: var(--hubCaution);
-  font-size: var(--fontSizeXS);
-  line-height: 130%;
-  white-space: normal;
 }
 
 .mergeActions {
@@ -3285,6 +3293,11 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// A line with the name of a ski area can be longer than the panel.
+.priceRowWraps {
+  white-space: normal;
+}
+
 // The pass sale has stopped at its limit (after .priceRowText, which it overrides).
 .soldOutText {
   color: var(--hubCaution);
@@ -3738,11 +3751,22 @@ $tabH: calc(24rem * var(--fontScale));
 
 // A label's cell is centered on its tick (hubRules.scoreLabelCells), so a centered text sits under the tick
 .scoreLabel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 1;
   flex-basis: 0rem;
   min-width: 0rem;
   white-space: nowrap;
-  text-align: center;
+}
+
+.scoreLabelStar {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-left: 2rem;
+  background-color: var(--hubGold);
 }
 
 .scoreGap {
@@ -3802,23 +3826,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .stepCell {
   display: flex;
-}
-
-// T202 F3 (DECISIONS 668): the step indicator is text, not a box. It takes no click, so it must not look like a chip or a button.
-// Done steps use the disabled text color, the steps to come the dim color, the current step is bold in the normal text color.
-.stepItem {
-  margin-right: 10rem;
-  white-space: nowrap;
-  color: var(--hubTextDim);
-}
-
-.stepDone {
-  color: var(--textColorDisabled);
-}
-
-.stepNow {
-  color: var(--normalTextColor);
-  font-weight: bold;
 }
 
 .quickCaption {
@@ -4404,6 +4411,29 @@ $tabH: calc(24rem * var(--fontScale));
   border-radius: 3rem 3rem 0rem 0rem;
 }
 
+// A gondola with a mid station: its lifts along one line on the left, the middle named between them.
+.liftPair {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+  margin-left: 4rem;
+  border-left-width: 2rem;
+  border-left-style: solid;
+  border-left-color: var(--hubTextDim);
+}
+
+.liftPairMid {
+  flex-shrink: 0;
+  height: 1.35em;
+  padding-left: 8rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
 .liftDetail {
   display: flex;
   flex-direction: column;
@@ -4528,48 +4558,15 @@ $tabH: calc(24rem * var(--fontScale));
   padding-bottom: 6rem;
 }
 
-.startStep {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  height: calc(1.3em + 10rem);
-  padding-left: 10rem;
-  padding-right: 10rem;
+.startCost {
+  padding: 4rem 10rem 6rem 10rem;
   font-size: var(--fontSizeS);
-  line-height: 130%;
-  color: var(--normalTextColor);
 }
 
-.startNum {
+.startAct {
   display: flex;
   flex-direction: row;
-  justify-content: center;
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 1.4em;
-  margin-right: 0.5em;
-  color: var(--accentColorNormal);
-}
-
-.startText {
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// E1 fixer (e1-spec 8.9 F16): the step-1 button fits its .startStep row (1.3 em of S + 10 rem). It uses 1.6 em of
-// S like .treeToolButton (U15), not .actionButton's 30 rem x fontScale (0.9 rem over the row at 100 %).
-// Declared after .actionButton, so it wins at equal specificity.
-.startButton {
-  height: calc(26rem * var(--fontScale));   // T202 mockup: was 1.6 em of S (22.4 rem)
-  padding-top: 0rem;
-  padding-bottom: 0rem;
+  padding: 6rem 10rem;
 }
 
 // -- build strip footer (design 5.2): two one-string lines -------------------------------------------
@@ -5200,6 +5197,12 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // A fault: the edge in the warning color, beside its icon and the missing x
+.lookGold {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--hubGold);
+}
+
 .lookFault {
   border-left-width: 3rem;
   border-left-style: solid;
@@ -5343,6 +5346,57 @@ $tabH: calc(24rem * var(--fontScale));
 
 .lookMore {
   padding-left: 10rem;
+}
+
+// The avalanche morning (MorningRow.tsx): the list's row, and under it one line per choice.
+.mornRow {
+  flex-direction: column;
+  padding-bottom: 5rem;
+}
+
+.mornMain,
+.mornMain:hover {
+  flex-basis: auto;
+  padding-right: 8rem;
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.mornOptions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-left: calc(24rem * var(--fontScale) + 16rem);
+  padding-right: 8rem;
+}
+
+.mornOption {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: calc(26rem * var(--fontScale));
+  margin-top: 3rem;
+  padding: 0rem 8rem;
+  font-size: var(--fontSizeS);
+}
+
+.mornOption[disabled] {
+  opacity: 0.45;
+}
+
+.mornName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0rem;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  coh-font-fit-mode: shrink;
+}
+
+.mornValue {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
 }
 
 .headLink {
@@ -5538,7 +5592,7 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 8rem;
 }
 
-.stepDone {
+.stepCheck {
   width: calc(12rem * var(--fontScale));
   height: calc(12rem * var(--fontScale));
   background-color: var(--hubGood);
@@ -5561,6 +5615,17 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-style: solid;
   border-left-color: var(--hubTextDim);
   border-radius: 50%;
+}
+
+// The one step the guide asks for, and the ones after it
+.stepNext {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--accentColorNormal);
+}
+
+.stepLater {
+  color: var(--hubTextDim);
 }
 
 .stepPrice {
@@ -6067,6 +6132,8 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .areaItemName {
+  flex-shrink: 1;
+  min-width: 0rem;
   font-size: var(--fontSizeS);
   line-height: 125%;
   overflow: hidden;
@@ -6145,6 +6212,109 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+}
+
+// The planner's plans to pick from (QuickRunsControls.tsx PlanCards): two or three cards of one width side by side. The whole card is the button.
+.planCards {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  padding: 4rem 10rem 6rem 10rem;
+}
+
+.planCardSlot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0rem;
+}
+
+.planCardNext {
+  margin-left: 6rem;
+}
+
+.planCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-grow: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5rem 6rem 5rem 6rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--normalTextColor);
+  text-align: left;
+  background-color: var(--hubBackdrop);
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubEdge);
+  border-right-color: var(--hubEdge);
+  border-bottom-color: var(--hubEdge);
+  border-left-color: var(--hubEdge);
+  border-radius: 4rem;
+}
+
+.planCard:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.planCardOn,
+.planCardOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+  border-top-color: var(--accentColorNormal);
+  border-right-color: var(--accentColorNormal);
+  border-bottom-color: var(--accentColorNormal);
+  border-left-color: var(--accentColorNormal);
+}
+
+.planCardName {
+  font-size: var(--fontSizeS);
+}
+
+.planCardMap {
+  height: 88rem;
+  margin-top: 4rem;
+  margin-bottom: 4rem;
+  background-color: var(--hubMapPaper);
+  border-radius: 3rem;
+}
+
+.planCardSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.planCardMix {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.planCardPrice {
+  font-size: var(--fontSizeS);
+}
+
+// The city cannot pay: the price in the game's negative color, as a road tool shows it.
+.planCardTooDear {
+  color: var(--hubBad);
+}
+
+// A caution line: on a card, a lift needs fitting by hand. Under the cards, a pick drops the player's changes (.quickLine sets a color of its own).
+.planCardNote {
+  color: var(--hubCaution);
+}
+
+.planCardDim {
+  color: var(--hubTextDim);
 }
 
 // Resort Planner v2 plan rows (QuickRunsControls.tsx PlanRows): one toggle row per lift and per pod without a lift.
@@ -6239,6 +6409,270 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 1;
   flex-basis: 0rem;
   min-width: 0rem;
+}
+
+// The resort stars (ResortStars.tsx): five marks, then a line and a bar for each thing the next star needs
+.starMarks {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.starMark {
+  flex-shrink: 0;
+  width: calc(17rem * var(--fontScale));
+  height: calc(17rem * var(--fontScale));
+  margin-left: 2rem;
+  background-color: var(--hubStarOff);
+}
+
+.starMarkLarge {
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+}
+
+.starMarkOn {
+  background-color: var(--hubGold);
+}
+
+.starCount {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 7rem;
+  font-size: var(--fontSizeS);
+  color: var(--hubTextDim);
+}
+
+.starCountMark {
+  flex-shrink: 0;
+  width: calc(14rem * var(--fontScale));
+  height: calc(14rem * var(--fontScale));
+  margin-left: 2rem;
+}
+
+.areaItemHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0rem;
+}
+
+.starNeed {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 3rem 10rem 4rem 10rem;
+}
+
+.starNeedLine {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.starNeedName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  color: var(--hubTextDim);
+}
+
+.starNeedValue {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
+  color: var(--normalTextColor);
+}
+
+.starFill {
+  background-color: var(--hubGold);
+}
+
+// The season card (SeasonCard.tsx)
+.cardPart {
+  flex-shrink: 0;
+  margin-left: 6rem;
+  margin-right: 6rem;
+  background-color: var(--hubCardBg);
+}
+
+.cardTop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 6rem;
+  padding: 10rem 6rem 0rem 6rem;
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+}
+
+.cardEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: 6rem;
+  padding: 4rem 6rem 10rem 6rem;
+  border-bottom-left-radius: 3rem;
+  border-bottom-right-radius: 3rem;
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0rem 10rem 8rem 10rem;
+}
+
+.cardHeadText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.cardArea {
+  font-size: var(--fontSizeL);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.cardSeason {
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.cardStamp {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  flex-shrink: 0;
+  margin-bottom: 8rem;
+  padding: 6rem 14rem;
+  border-width: 2rem;
+  border-style: solid;
+  border-top-color: var(--hubGold);
+  border-right-color: var(--hubGold);
+  border-bottom-color: var(--hubGold);
+  border-left-color: var(--hubGold);
+  border-radius: 4rem;
+  color: var(--hubGold);
+}
+
+.cardStampGlyph {
+  flex-shrink: 0;
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+  margin-right: 10rem;
+  background-color: var(--hubGold);
+}
+
+.cardStampTitle {
+  font-size: var(--fontSizeM);
+  line-height: 125%;
+  font-weight: bold;
+}
+
+.cardStampText {
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.cardRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 3rem 16rem;
+  line-height: 130%;
+  font-size: var(--fontSizeS);
+}
+
+.cardName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  color: var(--hubTextDim);
+}
+
+.cardValue {
+  flex-shrink: 0;
+  font-size: var(--fontSizeM);
+  white-space: nowrap;
+  color: var(--normalTextColor);
+}
+
+.cardBefore {
+  flex-shrink: 0;
+  width: 44%;
+  padding-left: 10rem;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--hubTextDim);
+}
+
+.cardGoals {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6rem 16rem 2rem 16rem;
+}
+
+.cardGoal {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.cardGoalMark {
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+  margin-right: 8rem;
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.cardGoalDone {
+  background-color: var(--hubGold);
+}
+
+.cardGoalName {
+  color: var(--normalTextColor);
+}
+
+.cardGoalOpen {
+  color: var(--hubTextDim);
+}
+
+.cardGoalWord {
+  padding-top: 3rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.cardNote {
+  padding: 6rem 10rem 0rem 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubGood);
+}
+
+.cardWays {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  padding: 8rem 10rem 0rem 10rem;
 }
 
 .syncCard {
@@ -7831,23 +8265,40 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mtChair {
   position: absolute;
-  left: -1.5rem;
-  top: -1.5rem;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 1rem;
+  left: -1.8rem;
+  top: -1.8rem;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 1.2rem;
   background-color: var(--hubMtChair);
 }
 
 .mtCabin {
-  left: -3rem;
-  top: -2rem;
-  width: 6rem;
-  height: 4rem;
+  left: -3.4rem;
+  top: -2.2rem;
+  width: 6.8rem;
+  height: 4.4rem;
 }
 
 .mtStill {
   background-color: var(--hubMtStill);
+}
+
+// A lift with a fault: its rope is red over the painted steel one
+.mtRed {
+  position: absolute;
+  height: 1.6rem;
+  margin-top: -0.8rem;
+  transform-origin: 0% 50%;
+  background-color: var(--hubMtFault);
+}
+
+.mtFlake {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  border-radius: 1.2rem;
+  background-color: var(--hubMtFlake);
 }
 
 // A fine screen has the pixels for an edge. On 1080 lines it would be all there is of a chair
@@ -7906,15 +8357,17 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding-top: 26rem;
+  padding-top: 34rem;
 }
 
+// Soft for its first 34 rem, then one even dark down past the last line: .mountain cuts it off. Never a height in %: the game's engine takes
+// that from the first line of words only
 .mtEdge {
   position: absolute;
   left: 0rem;
   top: 0rem;
   width: 100%;
-  height: 100%;
+  height: 240rem;
   pointer-events: none;
 }
 

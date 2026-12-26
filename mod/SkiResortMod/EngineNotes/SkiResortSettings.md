@@ -39,6 +39,13 @@ The Default / Min / Max constants alias those of `SkiDayRules` (one source). tes
 `SkiDayReachKm` uses unit "integer" with "(km)" in the label (Game.UI/Unit.cs:5) because "length" would read meters.
 `SkiDayRules.ClampKnobs` is a second, defensive clamp. Lodge spend constants alias `SkiCatalog.LodgeSpend`.
 
+## Automatic lift ticket (1.2)
+
+`LiftTicketAutomatic` (default on): an area without its own ticket asks `SkiMoneyRules.AutoTicket` of its attraction with everything open.
+It is a switch of its own because 0 in `LiftTicketPrice` means "tickets off". The price row shows only while the switch is off.
+`Mod.MigrateSettings` sets the switch once, while the hidden flag `LiftTicketMigrated` is false: on at a stored price of 100, off at any
+other. An untouched 100 was never in the file, so a 100 set on purpose becomes automatic too.
+
 ## Season pass price (1.0.2)
 
 `SeasonPassPrice` is a money slider: 0..3,000, step 20, default 0 = automatic (`SkiMoneyRules.PassPrice*`). It replaced the
@@ -122,6 +129,7 @@ Key bindings are plain `ModSetting` members (no `UIInputActionCollection`, no re
   what the prohibition processors suggest. A default must therefore avoid its letter in every modifier family. J is the only letter
   with no binding among vanilla and the audited mods (docs/research/post-release-round1/T214-keys.md, private).
   Ctrl+Shift+W showed the triangle in the integration build: Write Everywhere (BelzontWE) `EnableTool` defaults to Ctrl+Shift+W.
+- Hub (`ToggleHub`) is Ctrl+Shift+J since 1.2. City Stats holds Ctrl+Shift+S. J is free since the Ski way key is gone. Game 1.7.0f1 still binds no J.
 - Trail tool (`ToggleTrailTool`) is Ctrl+Shift+T since r25 (1.1, owner pick 2026-12-07). Before r25 it had no default key. Vanilla binds T
   only as the plain camera tilt (Rotate Up, a with-modifiers composite, 1.7.0f1). So the exact-chord match does not flag it. It breaks the
   strict letter rule above: Traffic and Toggleable Overlays use Ctrl+T, Network Tools Shift+T. Watch the field for a cross-fire like the

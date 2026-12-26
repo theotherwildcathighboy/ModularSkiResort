@@ -781,6 +781,13 @@ namespace SkiResortMod.Systems
         /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
         public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);
 
+        /// <summary>Chance after the word of mouth of the last season's goals (SeasonGoalRules.WordOfMouth) and what the area is known for
+        /// (SpecialtyRules.Factor), outside the caps. Exactly 1 changes nothing.</summary>
+        public static double WithWordOfMouth(double chance, double factor) => factor == 1.0 ? chance : Unit01(chance * factor);
+
+        /// <summary>The powder that the rush reads on an area's opening morning with a crowd: a powder day's.</summary>
+        public static double CrowdPowder(double latched, bool crowd, double hour) => crowd && hour >= RushStartHour && hour < RushEndHour ? 1.0 : latched;
+
         /// <summary>The last hour of the tilt's window, exclusive: closing minus MinStayHours (14:30 for a 16:30 sunset, 20:00 with a night run). A
         /// decision at or after it never fits (ClaimFits needs the stay before closing, even with no travel).</summary>
         public static double TiltWindowEnd(bool nightRunOpen, double dayClose = CloseHour) => CloseHourOf(nightRunOpen, dayClose) - MinStayHours;
