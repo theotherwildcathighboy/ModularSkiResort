@@ -569,6 +569,7 @@
   "SkiResort.Trail.HOVER": "{NAME}: {BAND}, steepest {SD}",
   "SkiResort.Trail.UNNAMED": "Trail",
   "SkiResort.Trail.NOTICE_BUILT": "{BAND} trail built for {MONEY}",
+  "SkiResort.Trail.NOTICE_BUILT_TRACK": "Cat track built for {MONEY}",
   "SkiResort.Trail.NOTICE_DELETED": "Trail deleted, {MONEY} refunded",
   "SkiResort.Trail.NOTICE_UNDONE": "Undone, {MONEY} charged back",
   "SkiResort.Trail.NOTICE_UNDONE_REFUND": "Undone, {MONEY} refunded",
