@@ -5,7 +5,7 @@
 // MS-4 the snap: in reach only, the other role only, the nearest free front
 // MS-5 a station's parts keep their place in it; MS-6 the ground behind an upper base: normal hills fit, a wall does not
 // MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open; MS-10 its wiring; MS-8, MS-11, MS-12 cabins that run through
-// MS-13 the place at an angle, whichever half is held; MS-14 what counts as a pair at an angle; MS-15 turning the held station; MS-16 the snap; MS-17 the piece
+// MS-13 the place at an angle, whichever half is held; MS-14 what counts as a pair at an angle; MS-15 turning the held station; MS-16 the snap; MS-17 the piece; MS-18 the owner
 
 using System;
 using System.Collections.Generic;
@@ -33,6 +33,7 @@ namespace LiftBatch
             Ms3Pairs();
             Ms4Snap();
             Ms5Carry();
+            Ms18OwnerExact();
             Ms6Ground();
             Ms7Guests();
             Ms8Seam();
@@ -262,6 +263,31 @@ namespace LiftBatch
             MidStationRules.Pose bas = At(40f, 300f, 70f, 10f);
             Check(MidStationRules.TrySnap(s_Top, MidStationRules.MatePose(bas, s_Base, s_Top).Position.xz, new[] { S(9, true, bas) }, id => false, out at, out _) &&
                   MidStationRules.IsPair(at, s_Top, bas, s_Base), "snap", "a top does not snap to a base");
+        }
+
+        /// <summary>MS-18: the owner of a part gets the station's own place to the last bit, at every turn. The old way missed it.</summary>
+        private static void Ms18OwnerExact()
+        {
+            quaternion Old(quaternion r, MidStationRules.Pose a, MidStationRules.Pose b) => math.normalize(math.mul(b.Rotation, math.mul(math.inverse(a.Rotation), r)));
+            var top = new MidStationRules.Pose { Position = new float3(-1080f, 646.6f, 1795f), Rotation = quaternion.identity };
+            var held = new MidStationRules.Pose { Position = new float3(-1080f, 640f, 1830f), Rotation = quaternion.identity };
+            foreach (MidBend bend in new[] { MidBend.Left, MidBend.Straight, MidBend.Right })
+            {
+                MidStationRules.Pose to = MidStationRules.MatePose(top, s_Top, s_Base, bend);
+                Console.WriteLine($"INFO  mid-station/owner: {bend} beside a top at yaw 0: the old way {(Old(held.Rotation, held, to).Equals(to.Rotation) ? "finds the owner" : "MISSES the owner")}");
+            }
+            int missed = 0, all = 0;
+            for (int a = 0; a < 360; a += 5)
+                for (int b = 0; b < 360; b += 7)
+                {
+                    var from = new MidStationRules.Pose { Position = new float3(a * 13.7f, 600f + b, -b * 9.1f), Rotation = quaternion.RotateY(math.radians(a)) };
+                    var to = new MidStationRules.Pose { Position = new float3(b * 3.3f, 650f, a * 2.9f), Rotation = quaternion.RotateY(math.radians(b)) };
+                    all++;
+                    missed += Old(from.Rotation, from, to).Equals(to.Rotation) ? 0 : 1;
+                    Check(MidStationRules.Carry(from.Position, from, to).Equals(to.Position) && MidStationRules.Carry(from.Rotation, from, to).Equals(to.Rotation), "owner",
+                        $"from {a} to {b} deg: a part would lose its station");
+                }
+            Console.WriteLine($"INFO  mid-station/owner: the old way missed {missed} of {all} turns");
         }
 
         private static void Ms5Carry()

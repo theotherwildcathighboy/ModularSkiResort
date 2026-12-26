@@ -259,11 +259,13 @@ namespace SkiResortMod.Systems
             return any;
         }
 
-        /// <summary><paramref name="p"/> after its station went from one place to the other, as a rigid body.</summary>
+        /// <summary><paramref name="p"/> after its station went from one place to the other, as a rigid body. The station's own place gives the new
+        /// one to the last bit. The game finds the owner of a part only by an equal place (FindOwnersSystem.cs:83), and a net without an owner
+        /// crashes the game when it is built (SubNetReferencesSystem.cs:64).</summary>
         public static float3 Carry(float3 p, in Pose from, in Pose to) =>
-            to.Position + math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), p - from.Position));
+            p.Equals(from.Position) ? to.Position : to.Position + math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), p - from.Position));
 
         public static quaternion Carry(quaternion r, in Pose from, in Pose to) =>
-            math.normalize(math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), r)));
+            r.Equals(from.Rotation) ? to.Rotation : math.normalize(math.mul(to.Rotation, math.mul(math.inverse(from.Rotation), r)));
     }
 }

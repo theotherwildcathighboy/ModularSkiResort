@@ -314,6 +314,7 @@ type Game.Net.SearchSystem class 68f9b71abf
 type Game.Net.Segment struct 010a8a3e13 m_Left:Bezier4x3 m_Right:Bezier4x3 m_Length:float2
 type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiLodgeParkingSystem,TrackSweepBurst m_SubLane:Entity m_PathMethods:PathMethod
 type Game.Net.SubNet struct 344f9bdc0b burst:r:SkiLodgeParkingSystem m_SubNet:Entity
+type Game.Net.SubNetReferencesSystem class bbb9425a59
 type Game.Net.SubReplacementType enum 253afc28b1 None=0 Tree=1
 type Game.Net.SubwayTrack struct f308bfffee
 type Game.Net.TrackLane struct 9c53f7d2dd burst:r:TrackSweepBurst m_AccessRestriction:Entity m_Flags:TrackLaneFlags m_SpeedLimit:float m_Curviness:float
@@ -900,6 +901,7 @@ type Game.Tools.DefaultToolSystem class d35c8260b8
 type Game.Tools.Error struct a2d69ceeeb burst:r:SkiRunOutlineSystem
 type Game.Tools.ErrorSeverity enum aac8215bf4 None=0 Override=1 Warning=2 Error=3 Cancel=4 CancelError=5
 type Game.Tools.ErrorType enum 0f5d951d7c burst:r:SkiRunOutlineSystem None=0 OverlapExisting=1 InvalidShape=2 NotEnoughMoney=3 PathfindFailed=4 NoRoadAccess=5 NoCarAccess=6 NoPedestrianAccess=7 LongDistance=8 TightCurve=9 NoTrainAccess=10 NoTrackAccess=11 AlreadyUpgraded=12 InWater=13 NoCargoAccess=14 NoWater=15 ExceedsCityLimits=16 NotOnShoreline=17 AlreadyExists=18 ShortDistance=19 LowElevation=20 SmallArea=21 SteepSlope=22 ExceedsLotLimits=23 NotOnBorder=24 NoGroundWater=25 OnFire=26 NoPortAccess=27 NotEnoughClearance=28 NoBicycleAccess=29 NotEditable=30 NotAllowedOnNet=31 BlocksConnection=32 Count=33
+type Game.Tools.FindOwnersSystem class 9bdd5e687c
 type Game.Tools.FindOwnersSystem2 class cb56a62589
 type Game.Tools.GenerateAreasSystem class e7657eecd8
 type Game.Tools.GenerateEdgesSystem class bcd6615063
