@@ -38,7 +38,7 @@ namespace ResortBatch
             };
         }
 
-        public static void Run(Func<bool, string, string, bool> check, string root)
+        public static void Run(Func<bool, string, string, bool> check)
         {
             s_Check = check;
             Rows();
@@ -50,7 +50,7 @@ namespace ResortBatch
             Reached();
             Reward();
             Years();
-            string system = System.IO.File.ReadAllText(System.IO.Path.Combine(root ?? ".", "mod", "SkiResortMod", "Systems", "SeasonGoalSystem.cs"));
+            string system = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "SeasonGoalSystem.cs"));
             C(system.Contains("SkiClimateCalendar.SeasonFirstMonth(") && !system.Contains("SkiSeasonSystem") && !system.Contains("SeasonWindow"), "SG-6", "the season year is the climate's: the system never reads the player's season dates");
         }
 
