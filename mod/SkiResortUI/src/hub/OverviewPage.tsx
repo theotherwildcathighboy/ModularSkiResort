@@ -36,7 +36,7 @@ import { folds$, foldLast$, isFoldOpen, seasonPick$, syncCardOpen$, toggleFold, 
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import {
-  firstSteps, largestCost, liftDone, loadsOf, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
+  bareLoads, firstSteps, largestCost, liftDone, loadsOf, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
 } from "./overviewRules";
 import {
   Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
@@ -302,7 +302,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const rows = lookRows({
     band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
     findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
-    firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
+    bare: bareLoads(loads, sign), firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
   const context: LookContext = { live: l, lifts: areaLifts, factors, sign, t };

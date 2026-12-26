@@ -2,7 +2,7 @@
 //   AV-W1  the hour: snow adds, settles and thaws, never below zero; the step over many hours is the hours one by one, over the year's end too
 //   AV-W2  the size of a blast by the load, what a slide leaves, the size roll and the factor on a natural slide's chance
 //   AV-W3  a zone that is cleared every day can never reach a large blast, on any weather; a covered trail never does without the player's own choice
-//   AV-W4  source gates: no blast without the read of who is in the way, no question left out, the load never touches the danger
+//   AV-W4  source gates: no blast without the read of who is in the way, no question left out, the load never touches the danger; what is new to the player
 //   AV-W5  years on every climate: slides, blasts and buildings for "always cleared", "one morning in three" and "never", with and without the factor, and with the size by the day's snow alone
 
 using System;
@@ -124,11 +124,23 @@ namespace ResortBatch
             string load = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Load.cs")), rules = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheRules.cs"));
             int at = load.IndexOf("private bool BlastLarge(", StringComparison.Ordinal), end = load.IndexOf("// ----", at + 1, StringComparison.Ordinal);
             string blast = at < 0 ? "" : load.Substring(at, end - at);
-            int seen = blast.IndexOf("CountReach(", StringComparison.Ordinal), people = blast.IndexOf("Occupancy(trail, aimed", StringComparison.Ordinal), pay = blast.IndexOf("PayBlast(", StringComparison.Ordinal),
+            int first = blast.IndexOf("if (PeopleAt(trail, l.Path, now)", StringComparison.Ordinal), seen = blast.IndexOf("CountReach(", StringComparison.Ordinal), people = blast.IndexOf("Occupancy(trail, aimed", StringComparison.Ordinal), pay = blast.IndexOf("PayBlast(", StringComparison.Ordinal),
                 slide = blast.IndexOf("Slide(trail, aimed", StringComparison.Ordinal);
-            check(seen > 0 && people > seen && pay > people && slide > pay, "AV-W4", "a large blast does not read what it reaches, then the people, then the money, before the slide");
-            check(load.Split(new[] { "Slide(trail, aimed" }, StringSplitOptions.None).Length == 2 && blast.Contains("if (l.ReachesMore(seen))") && load.Contains("l.Size > seen.Size || l.ReachesMore(seen)"), "AV-W4", "a second place starts a large blast, or it reaches more than the player saw");
+            check(first > 0 && seen > first && people > seen && pay > people && slide > pay, "AV-W4", "a large blast does not read the known people, then what it reaches, then all people, then the money, before the slide");
+            check(load.Split(new[] { "Slide(trail, aimed" }, StringSplitOptions.None).Length == 2 && load.Split(new[] { "SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size," }, StringSplitOptions.None).Length == 4 &&
+                  blast.Contains("ordered ? CostOf(m) : 0, ordered ? l.Cost : 0)") && blast.Contains("hits.RemoveAll(b => !shown.Buildings.Contains(b.Entity))"), "AV-W4", "a second place starts a large blast, or it reaches more than the player saw");
             check(load.Contains("l.State == LoadHold.Ordered || (l.State == LoadHold.Auto && AvalancheMorningRules.QuietWindow(hour))"), "AV-W4", "a blast without an order can come while the lifts run, or with a question open");
+            foreach (string kind in new[] { "Buildings", "Streets", "Lifts", "Trails" })
+                check(load.Contains($"SlopeLoadRules.AnyNew({kind}, seen.{kind})"), "AV-W4", "the player is not asked again about new " + kind);
+            check(load.Contains("Buildings.Count + Streets.Count + Lifts.Count + Trails.Count == 0") && load.Contains("l.Size >= SlopeLoadRules.TrailsFromSize && !PlayerClosedTrail(c.Trail)"), "AV-W4",
+                  "an open trail in the way of a large avalanche does not need a question");
+            check(SlopeLoadRules.TrailsFromSize == 4, "AV-W4", "the size from which on the trails in the way count moved");
+            check(SlopeLoadRules.AnyNew(new[] { 1, 3 }, new[] { 1, 2 }) && !SlopeLoadRules.AnyNew(new[] { 2 }, new[] { 1, 2 }) && !SlopeLoadRules.AnyNew(new int[0], new int[0]), "AV-W4",
+                  "one building in the place of another is not new, or a building less is");
+            check(!SlopeLoadRules.MoreThanShown(false, 4, 4, 1500, 1500) && !SlopeLoadRules.MoreThanShown(false, 3, 4, 150, 1500) && SlopeLoadRules.MoreThanShown(true, 4, 4, 1500, 1500) &&
+                  SlopeLoadRules.MoreThanShown(false, 5, 4, 1500, 1500) && SlopeLoadRules.MoreThanShown(false, 4, 4, 1500, 150), "AV-W4", "a new thing, a larger avalanche or a higher price does not ask again, or less does");
+            int net = load.IndexOf("private void ReadNet()", StringComparison.Ordinal);
+            check(net > 0 && load.IndexOf("m_NetRead && m_NetFrame == now", StringComparison.Ordinal) > net && load.IndexOf("EdgesIn(", StringComparison.Ordinal) > net, "AV-W4", "the city's edges are copied more than once a frame");
             check(load.Contains("SkiResortSettings.AvalanchesOn && NaturalDisastersOn"), "AV-W4", "a large blast ignores the avalanche or the natural disaster switch");
             foreach (string file in new[] { "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Daytime.cs" })
                 check(File.ReadAllText(Path.Combine(SystemsDir, file)).Contains(file.Contains("Slide.cs") ? "NaturalDisastersOn, m.Covered, hourOfDay" : "m.Covered, hourOfDay, HazardRules.TakesSkiers("), "AV-W4",
@@ -139,7 +151,7 @@ namespace ResortBatch
             string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
             check(look.Contains("if (!m.HasRelease || m_High.ContainsKey(trail))") && look.Contains("LoadSkipped(trail);"), "AV-W4", "a small release takes a high load, or a morning that the player let go by is not remembered");
             int stop = blast.IndexOf("if (!LargeOn || PlayerClosedTrail(trail))", StringComparison.Ordinal);
-            check(stop > 0 && stop < blast.IndexOf("CarriersOn(trail)", StringComparison.Ordinal) && stop < seen, "AV-W4", "a blast does not first ask for the switches and for the player's closed trail");
+            check(stop > 0 && stop < first, "AV-W4", "a blast does not first ask for the switches and for the player's closed trail");
             check(!rules.Contains("SlopeLoadRules"), "AV-W4", "the danger reads the snow load: the closures and the avalanche mornings would move");
         }
 

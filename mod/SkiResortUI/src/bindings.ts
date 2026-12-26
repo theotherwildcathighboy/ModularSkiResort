@@ -2577,12 +2577,15 @@ export interface SnowLoad {
   name: string;
   /** SNOW_LOAD. */
   state: number;
-  /** The size of the avalanche, 3 to 5. */
+  /** The size of the avalanche, 3 to 5. For Bare the largest that the slope can carry. */
   size: number;
-  /** What it reaches: buildings that it destroys, roads and tracks that it buries, lifts that it closes. 0 for Bare. */
+  /** What it reaches: buildings that it destroys, roads and tracks that it buries, lifts that it closes, open trails that it buries (0 under size 4). */
   buildings: number;
   roads: number;
   lifts: number;
+  trails: number;
+  /** The names of the first of the buildings. */
+  names: readonly string[];
   /** What the blast costs, by a cannon or by the patrol, and whether the city has that. */
   cost: number;
   cannon: boolean;

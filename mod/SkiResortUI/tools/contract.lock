@@ -1077,11 +1077,13 @@ shape SnowLoad.cannon : boolean
 shape SnowLoad.cost : number
 shape SnowLoad.lifts : number
 shape SnowLoad.name : string
+shape SnowLoad.names : readonly string[]
 shape SnowLoad.roads : number
 shape SnowLoad.sign : Entity
 shape SnowLoad.size : number
 shape SnowLoad.state : number
 shape SnowLoad.trail : Entity
+shape SnowLoad.trails : number
 shape SnowReport.baseDepthCm : number
 shape SnowReport.baseM : number
 shape SnowReport.baseNew24Cm : number

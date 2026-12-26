@@ -1572,7 +1572,8 @@ function run(srcDir) {
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
-    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), and one row for several large blasts.
+    const HUB_TEXT_BUDGET = { page: 6735, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -5088,11 +5089,18 @@ function run(srcDir) {
   // The snow load: which rows the Overview shows, and when the launcher has its mark
   {
     const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, L = BIND.SNOW_LOAD, areas = [{ sign: A, kind: 0, name: "a" }, { sign: B, kind: 0, name: "b" }];
-    const row = (sign, state, name) => ({ trail: { index: name.length, version: 1 }, sign, name, state, size: 3, buildings: 1, roads: 0, lifts: 0, cost: 1500, cannon: false, canPay: true });
+    const row = (sign, state, name) => ({ trail: { index: name.length, version: 1 }, sign, name, state, size: 3, buildings: 1, roads: 0, lifts: 0, trails: 0, names: ["x"], cost: 1500, cannon: false, canPay: true });
     const all = [row(A, L.Bare, "bare"), row(A, L.Auto, "auto"), row(A, L.Asks, "asks"), row(A, L.Kept, "kept"), row(A, L.Ordered, "ordered"), row(B, L.Asks, "far"), row(B, L.Asks, "farther"), row(B, L.Kept, "no")];
-    const of = (sign) => { const r = OV.loadsOf(all, areas, sign); return [r.own.map((l) => l.name), r.away.map((x) => [x.l.name, x.area.name])]; };
-    eq("T-load.1 the Overview shows the trails that ask or wait for the ordered blast, and one of each other area that asks; only an open question marks the launcher",
-      [of(A), of(B), all.filter(OV.loadAsks).map((l) => l.name)], [[["asks", "ordered"], [["far", "b"]]], [["far", "farther"], [["asks", "a"]]], ["asks", "far", "farther"]]);
+    const of = (sign) => { const r = OV.loadsOf(all, areas, sign); return [r.own.map((l) => l.name), r.many, r.away.map((x) => [x.l.name, x.n, x.area.name])]; };
+    eq("T-load.1 the Overview shows the trail that asks and those that wait for the ordered blast, one row for more than one question, and one for each other area; only an open question marks the launcher",
+      [of(A), of(B), all.filter(OV.loadAsks).map((l) => l.name)], [[["asks", "ordered"], 0, [["far", 2, "b"]]], [[], 2, [["asks", 1, "a"]]], ["asks", "far", "farther"]]);
+    const bare = (name, o) => Object.assign(row(A, L.Bare, name), o), none = { buildings: 0 };
+    const rows = [bare("lodge", {}), bare("lift", { buildings: 0, lifts: 1 }), bare("road", { buildings: 0, roads: 2, trails: 3 }), bare("closed", { state: L.Closed }), bare("b", { sign: B })];
+    const look = (loads, danger) => OV.lookRows({ band: [], findings: [], lifts: [], live: null, missed: 3, guestLossPct: 8, danger, firstSteps: false, card: { season: 2028, guests: 1200 }, areas: [], bare: OV.bareLoads(loads, A) });
+    eq("T-load.2 one row for the area when a building or a lift lies under a high load that nobody clears; first of the hints, on top also beside a fault, and it can be put aside until there are more",
+      [OV.bareLoads(rows, A).map((l) => l.name), look(rows, -1).hints.map((r) => r.kind), look([bare("road", none)], -1).hints.map((r) => r.kind), OV.lookLayout(look(rows, 3), null, () => false).top.map((r) => r.kind),
+        [2, 1].map((n) => OV.lookLayout(look(rows, 3), { ids: ["bare"], until: [24406], counts: [n] }, () => false).top.map((r) => r.kind))],
+      [["lodge", "lift"], ["bare", "card", "grooming"], ["card", "grooming"], ["danger", "bare"], [["danger"], ["danger", "bare"]]]);
   }
 
   // T-star: the resort stars and the season card (starRules.ts)

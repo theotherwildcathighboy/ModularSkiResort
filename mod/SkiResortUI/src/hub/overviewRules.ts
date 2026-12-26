@@ -26,6 +26,7 @@ export type LookRow =
   | { kind: "grooming"; id: string; fault: false; missed: number; worth: LookWorth }
   | { kind: "card"; id: string; fault: false; guests: number; season: number; running: boolean; worth: null }
   | { kind: "danger"; id: string; fault: true; worth: null }
+  | { kind: "bare"; id: string; fault: false; loads: readonly SnowLoad[]; worth: null }
   | { kind: "area"; id: string; fault: true; area: ResortRow; problem: ProblemRow; worth: null };
 
 /** A name as a short id: letters and digits, the same in every session (C# HiddenHintRules.IsId takes 16). */
@@ -74,8 +75,9 @@ export function findingHolds(f: SeasonFinding, lifts: readonly LiftRow[], depotI
   return false;
 }
 
-/** The place of a hint: the season card (news, once a year), missed grooming first (guests stay away now), then what adds attraction, then money, then the rest. */
+/** The place of a hint: avalanches that nobody prevents (a building can go), the season card (news, once a year), missed grooming first (guests stay away now), then what adds attraction, then money, then the rest. */
 function hintRank(r: LookRow): number {
+  if (r.kind === "bare") return -2;
   if (r.kind === "card") return -1;
   if (r.kind === "grooming") return 0;
   if (!r.worth) return 3;
@@ -99,6 +101,8 @@ export interface LookInput {
   card: { season: number; guests: number; running: boolean } | null;
   /** The lift step is open: it names the lift that is not ready (stepProblem) */
   liftStep?: boolean;
+  /** The area's trails with a high snow load, no patrol and no cannon, whose avalanche can hit a building or a lift (bareLoads) */
+  bare?: readonly SnowLoad[];
   /** The other ski areas with their worst fault */
   areas: ReadonlyArray<{ area: ResortRow; problem: ProblemRow }>;
 }
@@ -128,6 +132,7 @@ export function lookRows(x: LookInput): { faults: LookRow[]; hints: LookRow[] } 
   }
   if (x.danger >= DANGER_ROW) faults.push({ kind: "danger", id: "danger", fault: true, worth: null });
   for (const a of x.areas) faults.push({ kind: "area", id: `a${a.area.sign.index}`, fault: true, area: a.area, problem: a.problem, worth: null });
+  if (x.bare && x.bare.length > 0) hints.push({ kind: "bare", id: "bare", fault: false, loads: x.bare, worth: null });
   if (x.card) hints.push({ kind: "card", id: CARD_HINT, fault: false, guests: x.card.guests, season: x.card.season, running: x.card.running, worth: null });
   if (x.guestLossPct > 0) hints.push({ kind: "grooming", id: "groom", fault: false, missed: x.missed, worth: { kind: "guests", value: -x.guestLossPct } });
   const open = x.live ? x.live.seasonOpen : -1, close = x.live ? x.live.seasonClose : -1;
@@ -147,7 +152,7 @@ const COUNTED: readonly number[] = [PROBLEM.RunsUnserved, PROBLEM.RunsUnrateable
 
 /** How many trails, lodges or ski schools a hint counts, -1 = none. A hint that is put aside shows again when there are more. */
 export function hintCount(r: LookRow): number {
-  return r.kind === "problem" && COUNTED.indexOf(r.band.row.code) >= 0 ? Math.max(r.band.group.length, r.band.row.count, 1) : -1;
+  return r.kind === "bare" ? r.loads.length : r.kind === "problem" && COUNTED.indexOf(r.band.row.code) >= 0 ? Math.max(r.band.group.length, r.band.row.count, 1) : -1;
 }
 
 /** Trails closed for avalanches: the x puts the row aside for today only. C# HiddenHintRules.ForToday. */
@@ -166,7 +171,7 @@ export function putAside(r: LookRow, area: Pick<HiddenHintsArea, "ids" | "until"
 }
 
 /** What the list draws: the rows at the top, the ones under "N more", the hidden ones. With a fault of this area on the list
- *  the hints step back. `fresh`: put aside since the page opened. Such a row keeps its place, for Undo. */
+ *  the hints step back, but not the one of an avalanche that can hit a building. `fresh`: put aside since the page opened. Such a row keeps its place, for Undo. */
 export function lookLayout(rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }, area: Parameters<typeof putAside>[1], fresh: (id: string) => boolean): {
   top: LookRow[]; more: LookRow[]; hidden: LookRow[];
 } {
@@ -174,7 +179,7 @@ export function lookLayout(rows: { faults: readonly LookRow[]; hints: readonly L
   const gone = rows.hints.filter(away), hints = rows.hints.filter((r) => !away(r));
   const all: LookRow[] = [...rows.faults, ...hints];
   const own = rows.faults.some((r) => r.kind !== "area");
-  const cut = own ? Math.min(rows.faults.length, LOOK_ROWS) : LOOK_ROWS;
+  const cut = own ? Math.min(rows.faults.length, LOOK_ROWS) + (hints.length > 0 && hints[0].kind === "bare" ? 1 : 0) : LOOK_ROWS;
   return { top: all.slice(0, cut), more: all.slice(cut), hidden: gone };
 }
 
@@ -238,14 +243,21 @@ export function morningsOf(rows: readonly AvalancheMorning[], resorts: readonly 
 /** A large avalanche waits for the player's choice. The launcher's mark. */
 export const loadAsks = (l: SnowLoad): boolean => l.state === SNOW_LOAD.Asks;
 
-/** The trails with a high snow load that the Overview of `sign` shows: its own while they ask or wait for the ordered blast, and the first of each other
- *  area that asks. */
-export function loadsOf(rows: readonly SnowLoad[], resorts: readonly ResortRow[], sign: Entity): { own: SnowLoad[]; away: Array<{ l: SnowLoad; area: ResortRow }> } {
-  const own = rows.filter((l) => sameEntity(l.sign, sign) && (loadAsks(l) || l.state === SNOW_LOAD.Ordered));
+/** The trails with a high snow load that the Overview of `sign` shows: its own while they ask or wait for the ordered blast, and one row for each other
+ *  area that asks. `many`: this area has that many questions, so they are one row and not in `own`; 0 with one or none. */
+export function loadsOf(rows: readonly SnowLoad[], resorts: readonly ResortRow[], sign: Entity): {
+  own: SnowLoad[]; many: number; away: Array<{ l: SnowLoad; n: number; area: ResortRow }>;
+} {
+  const here = rows.filter((l) => sameEntity(l.sign, sign)), asks = here.filter(loadAsks).length, many = asks > 1 ? asks : 0;
+  const own = here.filter((l) => (loadAsks(l) && many === 0) || l.state === SNOW_LOAD.Ordered);
   const away = resorts.filter((r) => r.kind === 0 && !sameEntity(r.sign, sign))
-    .flatMap((area) => rows.filter((l) => loadAsks(l) && sameEntity(l.sign, area.sign)).slice(0, 1).map((l) => ({ l, area })));
-  return { own, away };
+    .map((area) => ({ area, of: rows.filter((l) => loadAsks(l) && sameEntity(l.sign, area.sign)) })).filter((x) => x.of.length > 0).map((x) => ({ l: x.of[0], n: x.of.length, area: x.area }));
+  return { own, many, away };
 }
+
+/** The trails of `sign` where nobody clears a high snow load and an avalanche can hit a building or a lift. */
+export const bareLoads = (rows: readonly SnowLoad[], sign: Entity): SnowLoad[] =>
+  rows.filter((l) => l.state === SNOW_LOAD.Bare && sameEntity(l.sign, sign) && l.buildings + l.lifts > 0);
 
 // ---- the first steps ----------------------------------------------------------------------------
 

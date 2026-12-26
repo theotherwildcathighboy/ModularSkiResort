@@ -1021,7 +1021,7 @@ export const HUB_LOC = {
   mornUsualTip: ["SkiResort.Hub.MORNING[UsualTip]", "The patrol closes these trails when the danger is Considerable."],
   // a trail with a high snow load (LoadRow.tsx)
   loadCannon: ["SkiResort.Hub.LOAD[Cannon]", "Fire the cannon"],
-  loadBlastTip: ["SkiResort.Hub.LOAD[BlastTip]", "Buildings are destroyed, roads are buried and lifts close. No undo."],
+  loadBlastTip: ["SkiResort.Hub.LOAD[BlastTip]", "Buildings are destroyed, roads are buried, lifts and trails close. No undo."],
   loadKeep: ["SkiResort.Hub.LOAD[Keep]", "Keep the trail closed"],
   loadKeepTip: ["SkiResort.Hub.LOAD[KeepTip]", "No avalanche comes down. The trail opens when enough snow has settled or melted."],
   loadOrdered: ["SkiResort.Hub.LOAD[Ordered]", "The blast waits until nobody is in the way."],
@@ -1029,6 +1029,8 @@ export const HUB_LOC = {
   loadHigh: ["SkiResort.Hub.LOAD[High]", "High"],
   loadBare: ["SkiResort.Hub.LOAD[Bare]", "No patrol or cannon clears this snow."],
   loadClosed: ["SkiResort.Hub.LOAD[Closed]", "No blast comes while you keep the trail closed."],
+  loadBareTitle: ["SkiResort.Hub.LOAD[BareTitle]", "An avalanche can hit a building or a lift"],
+  loadManyDetail: ["SkiResort.Hub.LOAD[ManyDetail]", "They stay closed until you decide."],
   loadAuto: ["SkiResort.Hub.LOAD[Auto]", "It is blasted in the morning, before the lifts open."],
   loadHeld: ["SkiResort.Hub.LOAD[Held]", "The trail is closed until the snow is gone."],
   // the revenue chart on the season page
@@ -2026,6 +2028,12 @@ export const HUB_FMT = {
   loadBuildings: ["SkiResort.Hub.LOAD_FMT[Buildings]", "Buildings in its path: {N}"],
   loadRoads: ["SkiResort.Hub.LOAD_FMT[Roads]", "Roads and tracks in its path: {N}"],
   loadLifts: ["SkiResort.Hub.LOAD_FMT[Lifts]", "Lifts in its path: {N}"],
+  loadTrails: ["SkiResort.Hub.LOAD_FMT[Trails]", "Trails in its path: {N}"],
+  loadMore: ["SkiResort.Hub.LOAD_FMT[More]", "and {N} more"],
+  loadBareSize: ["SkiResort.Hub.LOAD_FMT[BareSize]", "An avalanche of up to size {N} can come down."],
+  loadMany: ["SkiResort.Hub.LOAD_FMT[Many]", "Heavy snow above {N} trails"],
+  loadBareOne: ["SkiResort.Hub.LOAD_FMT[BareOne]", "No patrol or cannon clears {TRAIL}."],
+  loadBareMany: ["SkiResort.Hub.LOAD_FMT[BareMany]", "No patrol or cannon clears {N} trails."],
   lookUnserved: ["SkiResort.Hub.LOOK_FMT[Unserved]", "They score {PCT} until a lift reaches them."],
   /* {N} = the figure, Integer or Money */
   historySeasonBefore: ["SkiResort.Hub.HISTORY_SEASON[Before]", "Same months last season: {N}"],

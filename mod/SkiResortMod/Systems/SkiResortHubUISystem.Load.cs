@@ -63,6 +63,13 @@ namespace SkiResortMod.Systems
                 writer.Write(l.Roads);
                 writer.PropertyName("lifts");
                 writer.Write(l.Lifts);
+                writer.PropertyName("trails");
+                writer.Write(l.Trails);
+                writer.PropertyName("names");
+                writer.ArrayBegin((uint)l.Named.Length);
+                foreach (Entity building in l.Named)
+                    writer.Write(EntityManager.Exists(building) ? CityBuildingName(building) : "");
+                writer.ArrayEnd();
                 writer.PropertyName("cost");
                 writer.Write(l.Cost);
                 writer.PropertyName("cannon");

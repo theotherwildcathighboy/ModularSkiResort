@@ -296,24 +296,24 @@ namespace SkiResortMod.Systems
                 why = (why == null ? "" : why + "; ") + "the first game hour after the load (the rider tables settle first)";
             if (why != null)
                 return true;   // already occupied, no path scan
-            return PathTargets(m, destroy, lifts, ref why, out capped, out _);
+            return PathTargets(m, destroy, lifts, ref why, out capped);
         }
 
-        /// <summary>The buildings that the slide destroys (<paramref name="found"/>: with those a rider keeps standing for now) and the lifts it closes.
-        /// True: a rider is at one of them.</summary>
-        private bool PathTargets(in TrailMemo m, List<PathBuilding> destroy, List<Entity> lifts, ref string why, out int capped, out int found)
+        /// <summary>The buildings that the slide destroys and the lifts it closes. True: a rider is at one of them. <paramref name="count"/>: for the hub, as if
+        /// nobody were there, so the people of the moment change nothing.</summary>
+        private bool PathTargets(in TrailMemo m, List<PathBuilding> destroy, List<Entity> lifts, ref string why, out int capped, bool count = false)
         {
             m_PathBuildings.Clear();
             int most = AvalancheSizeRules.Buildings(m.Slide.m_Size);
             if (most > 0)
                 ScanPath(m, m_PathBuildings);
-            HashSet<Entity> people = SkiResortSettings.AvalancheInjuriesOn ? null : WithPeople(m_PathBuildings);
+            HashSet<Entity> people = count || SkiResortSettings.AvalancheInjuriesOn ? null : WithPeople(m_PathBuildings);
             // the candidates (not spared), then the slide's targets: the nearest to the center line, at most the size's count
             var cand = new List<PathBuilding>();
             var riders = new List<int>();
             foreach (PathBuilding b in m_PathBuildings)
             {
-                int r = m_Riders.RidersAt(b.Entity);
+                int r = count ? 0 : m_Riders.RidersAt(b.Entity);
                 if (HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station, r, b.Indestructible, people != null && people.Contains(b.Entity)) ==
                     SlideBuildingFate.Spare)
                     continue;
@@ -329,7 +329,6 @@ namespace SkiResortMod.Systems
             }
             int[] pick = HazardSlideRules.Targets(ours, dist2, cand.Count, most);
             capped = cand.Count - pick.Length;
-            found = pick.Length;
             foreach (int i in pick)
             {
                 PathBuilding b = cand[i];
@@ -352,7 +351,7 @@ namespace SkiResortMod.Systems
                 {
                     lifts.Add(b);
                     // the debris close comes only with empty carriers, by the same rule as the buildings (wait, skip at 07:00)
-                    int aboard = m_Riders.RidersOnCarriers(b);
+                    int aboard = count ? 0 : m_Riders.RidersOnCarriers(b);
                     if (aboard > 0)
                     {
                         m_SlideLiftWaits++;

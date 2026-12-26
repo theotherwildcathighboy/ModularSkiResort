@@ -6,6 +6,7 @@
 // Meters are snow as it falls (RunSnowRules.MapAddPerPrecipHourM an hour), from the same year table as the danger.
 // Pure file (RunSnowRules, AvalancheRules), linked into tests/ResortBatch (AV-W1..AV-W5). Engine notes: EngineNotes/SlopeLoadRules.md
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -27,6 +28,7 @@ namespace SkiResortMod.Systems
         public const float KeepPerHour = 0.98964f;       // exp(-1/96): a game day takes about 22 %
         public const float ThawM = 0.15f;                // an hour, for each degree above freezing + AvalancheRules.WarmAboveC
         public const byte LargeSize = 3;                 // from this size on a blast does what a natural slide does
+        public const byte TrailsFromSize = 4;            // from this size on an open trail in the way needs a question
         public const float ChanceFromM = 0.5f * HighM;
         public const double ChanceMost = 3.0;            // the factor on a natural slide's chance at Size5M
         public const double HoldHours = 1.5;             // a held trail stays closed this long after the last hourly pass
@@ -83,6 +85,18 @@ namespace SkiResortMod.Systems
 
         /// <summary>The state itself closes the trail.</summary>
         public static bool Holds(LoadHold state) => state != LoadHold.Bare && state != LoadHold.Closed;
+
+        /// <summary>Something is in <paramref name="now"/> that the player did not see.</summary>
+        public static bool AnyNew<T>(IReadOnlyList<T> now, ICollection<T> seen)
+        {
+            for (int i = 0; i < now.Count; i++)
+                if (!seen.Contains(now[i]))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The blast does more, or costs more, than the hub showed when the player ordered it: ask again.</summary>
+        public static bool MoreThanShown(bool anyNew, int size, int sizeShown, int cost, int costShown) => anyNew || size > sizeShown || cost > costShown;
 
         /// <summary>A trail that waits for its large release stays closed, as under the patrol's control.</summary>
         public static HazardState Held(HazardState s, uint now, int dayKey)

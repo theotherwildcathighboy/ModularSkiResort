@@ -19,13 +19,21 @@ The pure rules are `SlopeLoadRules.cs`. The city side is `SkiHazardSystem.Load.c
 - **No slide by itself.** On a trail with a working patrol or cannon nothing comes down that the player did not order or that could reach
   something. That holds for a trail that waits for an answer, and for one that the player keeps closed.
 - **High.** From 9 m on a blast brings down a slide of size 3, from 10.5 m on size 4, from 12 m on size 5. The slope caps the size. No small release
-  runs there any more. A trail with a patrol or a cannon then stays closed (`HoldStep`). Only snow, trees and trails in the way: the blast comes before the lifts open, without
-  a question. A building, a road, a track or a lift in the way: the hub shows them and asks.
+  runs there any more. A trail with a patrol or a cannon then stays closed (`HoldStep`). Only snow and trees in the way: the blast comes before the lifts open, without
+  a question. A building, a road, a track or a lift in the way: the hub shows them and asks. From size 4 on it asks for an open trail in the way too.
+  A size 3 slide closes such a trail for a short time only.
 - **The question.** "Fire" costs the patrol's price or the cannon's gas. The blast comes when nobody is on the trail, on a trail that it crosses or at a
-  building in the way. When it reaches more than the hub showed, it asks again. "Keep closed" asks no more. No slide comes down, the snow
+  building in the way. The hub asks again when the blast does more or costs more than it showed (`MoreThanShown`). Each building,
+  street, lift and trail is compared by itself: a new building in the place of an old one is new. The count ignores who is where at the moment. With injuries off
+  the slide spares a building with people. It then takes no other building in its place. "Keep closed" asks no more. No slide comes down, the snow
   settles and thaws, and the trail opens when the load is under 9 m. The price is the closed trail.
 - **A trail that the player closed** gets no large blast and no question (`LoadHold.Closed`). An order that waits is void when the player closes the trail.
 - **Nobody clears it.** On a trail without a patrol and a cannon the load raises the chance of a natural slide. Up to 4.5 m the factor is 1, from 12 m on it is 3. It multiplies the chance that the danger gives, so a slope that never slides still does not.
+- **What the hub says before.** An area with more than one question has one row that opens the Trails list. An area with a high load that nobody clears
+  has one row, when a building or a lift lies in the way. The count takes the largest slide that the slope can carry.
+- **The cost of a count.** One trail in an update (`CountNext`). A count reads the city's buildings and its road and track edges once in a frame. A try of a waiting blast
+  first asks for people at the known places. While somebody is there, it reads no list of the city. The bridge's `hazard load {trail, count: true}` counts a
+  size 5 slide with new copies. Its reply has `countMs`, `edges` and `cityBuildings`.
 - **After a slide.** Size 3 and more take all of the load. Size 2 leaves a quarter, size 1 a half.
 - **Out of the season** a patrol that rests still clears its zones, so an area does not open under 12 m of snow.
 - **What is saved.** The load, the hour up to which it counts and the player's choice, on the trail. A trail without it starts at 0, so an old
