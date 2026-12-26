@@ -1,14 +1,8 @@
 // The prefabs and the clips of the lift sounds. LiftSoundSystem registers the prefabs in OnGamePreload (the AvalancheCloudAsset precedent):
 // one EffectPrefab with one SFX component per row of LiftSoundRules.Table. Nothing of ours is saved: a prefab is only written into a save
 // when a saved entity names it, and our voices are never saved (EngineNotes/LiftSoundSystem.md).
-// The clip of a kind, in this order:
-//   1. a recording: Sounds/<id>.wav in the mod folder (for a pass sound also <id>-2.wav to <id>-4.wav, one of them plays at random). It is
-//      read at the load, made endless when the kind loops, and brought to one loudness, so the table's volume holds for every recording.
-//   2. the stand-in: the clip of the vanilla effect prefab the table names, by reference. The game ships no lift sound. The pass sound is a
-//      0.7 s piece cut from the loop of the train wheels.
-// The game reads the clip, the volume and the pitch of an SFX object each time it starts a source (AudioManager.cs, SetAudioSourceData,
-// 1.7.0f1), so a new clip or volume in this object holds from the next start on.
-// An SFX without a clip throws inside AudioManager: Row.Ready keeps such a kind silent.
+// The clip of a kind: a recording Sounds/<id>.wav in the mod folder, else the clip of the vanilla effect the table names, by reference.
+// An SFX without a clip throws inside AudioManager: Row.Ready keeps such a kind silent. Engine notes: EngineNotes/LiftSoundSystem.md (Clip order)
 
 using System;
 using System.Collections.Generic;

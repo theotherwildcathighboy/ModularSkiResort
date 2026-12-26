@@ -80,3 +80,16 @@ Never saved: the serializer skips every entity with an EffectInstance (Game.Seri
 destroys them (ClearSystem). Without the mod nothing of ours is in the save.
 Structural changes: the voices, once per load. Per frame none.
 ```
+
+## Clip order
+
+```
+The clip of a kind, in this order:
+  1. a recording: Sounds/<id>.wav in the mod folder (for a pass sound also <id>-2.wav to <id>-4.wav, one of them plays at random). It is
+     read at the load, made endless when the kind loops, and brought to one loudness, so the table's volume holds for every recording.
+  2. the stand-in: the clip of the vanilla effect prefab the table names, by reference. The game ships no lift sound. The pass sound is a
+     0.7 s piece cut from the loop of the train wheels.
+The game reads the clip, the volume and the pitch of an SFX object each time it starts a source (AudioManager.cs, SetAudioSourceData,
+1.7.0f1), so a new clip or volume in this object holds from the next start on.
+An SFX without a clip throws inside AudioManager: Row.Ready keeps such a kind silent.
+```
