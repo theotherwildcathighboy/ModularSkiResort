@@ -2,7 +2,6 @@
   "doc": "The accepted new looks: which object gets which new mesh letter (tools/letter-swap.js).",
   "swaps": [
     { "object": "SkiBaseStationBuilding", "from": "SkiLiftBaseStationT", "to": "SkiLiftBaseStationU" },
-    { "object": "SkiTopStationBuilding", "from": "SkiLiftTopStationU", "to": "SkiLiftTopStationV" },
     { "object": "SkiLiftTowerFG2", "from": "SkiLiftTowerFG8Q", "to": "SkiLiftTowerFG8S" },
     { "object": "SkiLiftTowerFG12", "from": "SkiLiftTowerFG12R", "to": "SkiLiftTowerFG12S" },
     { "object": "SkiLiftTowerFG16", "from": "SkiLiftTowerFG16Q", "to": "SkiLiftTowerFG16S" },
