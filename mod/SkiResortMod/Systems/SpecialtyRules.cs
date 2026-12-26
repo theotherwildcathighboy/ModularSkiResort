@@ -1,5 +1,6 @@
 // The pure rules of what a ski area is known for: at most two specialties, the strongest, each from what stands there (with everything open).
-// Its own guests come MorePct more often, nobody comes less. Nothing is saved: SeasonGoalSystem works it out at every check.
+// Its own guests come MorePct more often, nobody comes less. Nothing is saved: ResortStarSystem works it out at every check, and a new answer has to
+// hold for a day (Hold).
 // The groups are ones the ski day knows already: the age, the rating a skier starts at, the hour, resident or tourist. Tests: ResortBatch SP-*.
 
 using System;
@@ -59,6 +60,45 @@ namespace SkiResortMod.Systems
                 mask |= 1 << (int)best;
             }
             return mask;
+        }
+
+        /// <summary>What an area is known for now, and the other answer that waits, since its first check.</summary>
+        public struct Known
+        {
+            public bool Set;
+            public int Mask, Next;
+            public uint Since;
+        }
+
+        /// <summary>A new answer has to stand this long without a break: a day, one month of the calendar with the game's own month length.</summary>
+        public const uint HoldFrames = HubRules.TicksPerDay;
+
+        /// <summary>One check. The first answer after a load counts at once. True when the area is known for something else now.</summary>
+        public static bool Hold(ref Known k, int mask, uint frame)
+        {
+            if (!k.Set)
+            {
+                k = new Known { Set = true, Mask = mask, Next = mask, Since = frame };
+                return true;
+            }
+            if (mask != k.Next)
+            {
+                k.Next = mask;
+                k.Since = frame;
+            }
+            if (k.Next == k.Mask || frame - k.Since < HoldFrames)
+                return false;
+            k.Mask = k.Next;
+            return true;
+        }
+
+        /// <summary>For the log and the bridge.</summary>
+        public static string Text(int mask, string between)
+        {
+            string s = "";
+            for (Specialty x = Specialty.Families; x <= Specialty.BigMountain; x++)
+                s += !Has(mask, x) ? "" : (s.Length > 0 ? between : "") + x;
+            return s;
         }
 
         public static bool Has(int mask, Specialty s) => (mask & 1 << (int)s) != 0;

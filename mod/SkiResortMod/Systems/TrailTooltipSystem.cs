@@ -327,6 +327,10 @@ namespace SkiResortMod.Systems
                     m_Lines.Insert(gradeAt++, w);
                 }
             }
+            else
+            {
+                DroppedTrackLine();   // the refused stroke is gone (build on release)
+            }
             NoticeLine();
         }
 

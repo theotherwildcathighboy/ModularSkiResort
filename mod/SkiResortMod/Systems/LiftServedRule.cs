@@ -275,6 +275,24 @@ namespace SkiResortMod.Systems
             return any;
         }
 
+        /// <summary><paramref name="lifts"/> with every finished lift powered and none closed by the player, into <paramref name="into"/> (cleared first):
+        /// what the area has built. True when one of them was closed for a day: without one AllPowered gives the same answers.</summary>
+        public static bool AsBuilt(List<Lift> lifts, List<Lift> into)
+        {
+            AllPowered(lifts, into);
+            bool any = false;
+            for (int l = 0; l < into.Count; l++)
+            {
+                Lift lift = into[l];
+                if (!lift.ClosedForDay)
+                    continue;
+                lift.ClosedForDay = false;
+                into[l] = lift;
+                any = true;
+            }
+            return any;
+        }
+
         /// <summary>Squared xz distance from p to segment ab (a degenerate segment is the point a).</summary>
         public static float DistanceSqXZ(float2 p, float2 a, float2 b)
         {

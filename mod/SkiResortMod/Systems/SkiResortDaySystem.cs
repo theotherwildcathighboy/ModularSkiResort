@@ -1129,6 +1129,8 @@ namespace SkiResortMod.Systems
                               long slide = 0L, int flag = 0, int extra = 0)
         {
             area.AddEvent(kind, minute, subject, count, total, extra);
+            if (kind == SkiDayEventKind.Avalanche)
+                SkiNewsSystem.Current?.NoteAvalanche(sign, EntityOf(subject), count);
             Revision++;
             if (!m_FirstEvent)
             {

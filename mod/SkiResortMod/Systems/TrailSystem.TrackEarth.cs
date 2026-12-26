@@ -164,6 +164,8 @@ namespace SkiResortMod.Systems
             }
             double trailsMs = sw.Elapsed.TotalMilliseconds;
             TracksGraded += written;
+            if (written > 0)
+                Notice("BUILT_TRACK", fee);   // no rating: Create rates the ground as it was before the grading
             if (failed)
                 SayGrade(GradeMsg.Of("WRITE_FAILED"));
             string phases = string.Format(System.Globalization.CultureInfo.InvariantCulture, "ms dry pass {0:F1}, writes {1:F1}, trails {2:F1}", dryMs,

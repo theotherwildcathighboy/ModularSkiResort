@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 154;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 157;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -545,7 +545,7 @@ namespace SkiResortMod.Systems
             SetTrailGround, UndoTrail,       // the trail row's Ground (Int = TrailGround) and Undo
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
             OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
-            HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Bool = hide)
+            HideHint,                        // SkiResortHubUISystem.Hints.cs (Entity = sign, Text = the hint, Int = its count, Bool = hide)
             AvalancheMorning,                // SkiResortHubUISystem.Morning.cs (Entity = sign, Int = MorningChoice)
         }
 
@@ -927,9 +927,10 @@ namespace SkiResortMod.Systems
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
             AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(m_GoalsBinding = new RawValueBinding(Group, "seasonGoals", GuardWriter("seasonGoals", WriteSeasonGoals)));   // the season goals, panel binding, no Demand (.Goals.cs)
+            AddBinding(m_NewsBinding = new RawValueBinding(Group, "news", GuardWriter("news", WriteNews)));   // what happened, panel binding, no Demand (.News.cs)
             AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
-            AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
+            AddBinding(new TriggerBinding<Entity, string, int>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
             AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
@@ -1928,6 +1929,7 @@ namespace SkiResortMod.Systems
                 CloseSyncCardWithHub();
                 CloseConvertCardWithHub();
                 CloseTrailMapWithHub();
+                SkiNewsSystem.Current?.MarkRead();
             }
             Mod.Log.Info($"Hub [{(open ? "open" : "close")}] {why}");
             LastTriggerText = why + (open ? ": opened" : ": closed");
@@ -3428,6 +3430,7 @@ namespace SkiResortMod.Systems
             PushMornings();     // the avalanche mornings
             PushStars();        // the resort stars, while observed
             PushGoals();        // the season goals, while observed
+            PushNews();         // the news, while observed
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)

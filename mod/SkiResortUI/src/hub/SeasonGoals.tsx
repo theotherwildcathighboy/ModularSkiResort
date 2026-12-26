@@ -10,9 +10,10 @@ import { SEASON_GOAL, seasonGoals$ } from "../bindings";
 import type { SeasonGoalRow, SeasonWatchMonth } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { Fold } from "./fit";
-import { GOAL_PCT, cardGoals, goalShare, goalsOf, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
+import { GOAL_PCT, buildsNow, cardGoals, goalShare, goalsOf, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
 import { monthOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { LengthTip } from "./ResortStars";
 import { FlexBar, Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -32,6 +33,10 @@ const GOAL_TEXT: Readonly<Record<number, LocEntry>> = {
   [SEASON_GOAL.NoLoss]: HUB_LOC.goalNoLoss,
   [SEASON_GOAL.LiftHours]: HUB_LOC.seasonLiftHours,
   [SEASON_GOAL.Net]: HUB_LOC.goalNet,
+  [SEASON_GOAL.Trails]: HUB_LOC.starTrail,
+  [SEASON_GOAL.Lodges]: HUB_LOC.starLodge,
+  [SEASON_GOAL.MountainLodge]: HUB_LOC.starMountain,
+  [SEASON_GOAL.Patrol]: HUB_LOC.starPatrol,
 };
 
 function goalValue(g: SeasonGoalRow): ReactNode {
@@ -41,14 +46,18 @@ function goalValue(g: SeasonGoalRow): ReactNode {
   return <LocText entry={HUB_FMT.starNow} args={{ N: numArg(Math.max(0, g.now), unit), GOAL: numArg(g.goal, unit) }} />;
 }
 
-function GoalLine({ g, t }: { g: SeasonGoalRow; t: Translate }): JSX.Element {
-  const share = Math.round(100 * goalShare(g));
+/** `from`: SeasonGoalsArea.from. Before that month a goal of the season only says from when it counts, the one to build counts already. */
+function GoalLine({ g, from, t }: { g: SeasonGoalRow; from: number; t: Translate }): JSX.Element {
+  const share = Math.round(100 * goalShare(g)), later = from >= 0 && !buildsNow(g);
+  const long = g.kind === SEASON_GOAL.Trails || g.kind === SEASON_GOAL.Lifts;
   return (
-    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : g.atEnd && t(HUB_LOC.goalTipEnd)}>
+    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : g.atEnd && t(HUB_LOC.goalTipEnd)}>
       <div className={styles.starNeed}>
         <div className={styles.starNeedLine}>
           <div className={styles.starNeedName}>{t(GOAL_TEXT[g.kind])}</div>
-          <div className={styles.starNeedValue}>{g.reached ? t(HUB_LOC.goalReached) : goalValue(g)}</div>
+          <div className={styles.starNeedValue}>
+            {later ? <LocText entry={HUB_FMT.goalFrom} args={{ MONTH: monthName(from, t) }} /> : g.reached ? t(HUB_LOC.goalReached) : goalValue(g)}
+          </div>
         </div>
         <FlexBar className={styles.passBar} parts={[{ grow: share, className: styles.starFill }, { grow: 100 - share, className: styles.barRest }]} />
       </div>
@@ -62,12 +71,12 @@ export function SeasonGoals({ sign, t }: { sign: Entity; t: Translate }): JSX.El
   if (!area || goals.length === 0) return <></>;
   const now = GOAL_PCT * reachedCount(area.last);
   return (
-    <Fold view="overview" id="goals" label={t(HUB_LOC.goalTitle)}
+    <Fold view="overview" id="goals" label={t(area.from >= 0 ? HUB_LOC.goalTitleNext : HUB_LOC.goalTitle)}
       value={<LocText entry={HUB_FMT.starNow} args={{ N: numArg(reachedCount(goals), Unit.Integer), GOAL: numArg(goals.length, Unit.Integer) }} />}
       tip={<TipLines lines={[
-        <LocText key="p" entry={HUB_FMT.goalTip} args={{ PCT: numArg(GOAL_PCT, Unit.Percentage) }} />, t(HUB_LOC.goalTipAll), t(HUB_LOC.goalTipMissed),
+        <LocText key="p" entry={HUB_FMT.goalTip} args={{ PCT: numArg(GOAL_PCT, Unit.Percentage) }} />, t(HUB_LOC.goalTipAll), t(HUB_LOC.goalTipMissed), area.from >= 0 && t(HUB_LOC.goalTipNext),
         now > 0 && <LocText key="n" entry={HUB_FMT.goalNow} args={{ PCT: numArg(now, Unit.Percentage) }} />, area.crowdDue && t(HUB_LOC.goalCrowd)]} />}>
-      {goals.map((g) => <GoalLine key={g.kind} g={g} t={t} />)}
+      {goals.map((g) => <GoalLine key={g.kind} g={g} from={area.from} t={t} />)}
     </Fold>
   );
 }

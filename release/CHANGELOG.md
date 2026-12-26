@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1
 - Do not load in older versions: yes
 
 **New lift: T-bar:**
@@ -94,10 +94,13 @@ Notes...
 - With the map's own months, the season pass sells as before.
 
 **Resort stars:**
-- Every ski area now has one to five stars, on the first page of the hub. Under them you see what the next star still needs, each with a bar.
-- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50 and 100 guests in one month.
-- Three stars: 100 and 250 guests, with green, blue and black trails. Four stars: 150 and 500 guests, with a profit over twelve months.
-- Five stars: 200 and 1,000 guests, with lifts open in 80 % of their hours.
+- Every ski area now has one to five stars, on the first page of the hub. Under them you see the three nearest things the next star still needs. A click shows the rest.
+- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50, 100 guests in one month, 5 trails and 2 lifts.
+- Three stars: 100 and 250 guests, 10 trails with a green, a blue and a black one, 3 lifts, 2 lodges, a ski school and a ski patrol.
+- Four stars: 150 and 500 guests, 18 trails, 5 lifts, 3 lodges with one that no road reaches, a terrain park or another extra, 4 good months and a profit over twelve months.
+- Five stars: 200 and 1,000 guests, 30 trails, 8 lifts, 5 lodges, two extras, a hotel near a lodge and 8 good months.
+- A good month has many guests and lifts that run. For five stars, the ski area must also have room for its guests. At most 4 months of one season count.
+- Trails and lifts count from 300 m. A ski area with trails from an older version gets its stars after you convert them.
 - A ski area never loses a star. A bad day, a storm or a closed season changes nothing. A new Welcome Sign on the same lifts gets the stars of the old one.
 - An existing city gets the stars that its records show when you load it.
 - The stars also stand beside the ski area's name in the title bar of the hub, in the list of ski areas and on the saved trail map poster.
@@ -109,7 +112,8 @@ Notes...
 - The hub shows them under the stars, on one line. A click opens a bar for each goal. The season card shows the result.
 - Each goal you reach brings 3 % more skiers in the next season, 9 % at most. With all three, the first morning of the next season brings a crowd.
 - A missed goal costs nothing. You can play without them.
-- An existing city gets its first goals when you load it.
+- The goal to build is often what the next star still needs.
+- An existing city gets its first goals when you load it. After the winter they are for the next season, and what you build in summer counts already.
 
 **What a ski area is known for:**
 - What you build gives a ski area a name for something. Its own guests then come 15 % more often, and nobody comes less often.
@@ -253,7 +257,8 @@ Notes...
 
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
-- The list "Worth a look" names each problem and what it costs you. You can hide a hint, but not a problem.
+- The list "Worth a look" names each problem and what it costs you. You can put a hint aside, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are put aside for one day only.
+- "News" on the Overview opens a new page: the result of each ski season, stars, season goals, avalanches, and lifts that had no power. Each line leads to its place. The news is saved with your city, and a number shows how many are new.
 - In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
 - A new ski area in a city that already had skiers shows what is missing too.
 - Ctrl+Shift+J opens and closes the hub. You can set another key in the options.

@@ -43,18 +43,20 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Stats.ResortCount; i++)
             {
                 Entity sign = m_Stats.GetResort(i).Sign;
-                if (sign != Entity.Null && m_GoalSystem.View(sign, m_GoalRows, out _))
+                if (sign != Entity.Null && m_GoalSystem.View(sign, m_GoalRows, out _, out _))
                     m_GoalSigns.Add(sign);
             }
             writer.ArrayBegin((uint)m_GoalSigns.Count);
             foreach (Entity sign in m_GoalSigns)
             {
-                m_GoalSystem.View(sign, m_GoalRows, out SeasonGoals g);
+                m_GoalSystem.View(sign, m_GoalRows, out SeasonGoals g, out int from);
                 writer.TypeBegin("SkiResortMod.SeasonGoalsArea");
                 writer.PropertyName("sign");
                 UnityWriters.Write(writer, sign);
                 writer.PropertyName("season");
                 writer.Write(g.Season);
+                writer.PropertyName("from");
+                writer.Write(from);
                 writer.PropertyName("goals");
                 writer.ArrayBegin((uint)m_GoalRows.Count);
                 foreach (SeasonGoalSystem.GoalView row in m_GoalRows)

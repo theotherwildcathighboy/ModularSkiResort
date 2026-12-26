@@ -188,6 +188,13 @@ namespace SkiResortMod.Systems
             return lift;
         }
 
+        /// <summary>A lift as built, for the resort stars: one the player keeps closed for the day counts too.</summary>
+        public static LiftInput AsBuilt(LiftInput lift)
+        {
+            lift.ClosedForDay = false;
+            return AsIfOpen(lift);
+        }
+
         /// <summary>A run in the as-if-open score: served and patrolled as with every lift powered and every patrol hut open.</summary>
         public static RunInput AsIfOpen(RunInput run, bool served, bool patrolled)
         {

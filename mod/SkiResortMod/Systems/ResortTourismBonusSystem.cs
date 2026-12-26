@@ -273,7 +273,7 @@ namespace SkiResortMod.Systems
                 double share = TourismBonusRules.OpenShare(r.RunsValue, r.LiftsApplied, r.RunsValueFull, r.LiftsValue);
                 // A sign with no efficiency (destroyed, disabled) scores 0, and so gives no bonus.
                 double bonus = r.Efficiency > 0.0 ? TourismBonusRules.AreaBonusPct(size, share) : 0.0;
-                int stars = size > 0.0 ? ResortStarRules.Holding(m_Stars.StarsOf(sign), v.PresaleResult.Attraction) : 0;
+                int stars = size > 0.0 ? ResortStarRules.Holding(m_Stars.StarsOf(sign), v.BuiltResult.Attraction) : 0;
                 double starBonus = r.Efficiency > 0.0 ? TourismBonusRules.AreaStarsPct(stars, share) : 0.0;
                 sum += bonus;
                 sumStars += starBonus;

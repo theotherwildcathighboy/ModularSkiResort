@@ -210,6 +210,7 @@ namespace SkiResortMod.Systems
             if (!open && TrailsLost > 0)
             {
                 // The trails-lost notice's Dismiss shares this trigger (the notice shows with the card closed)
+                SkiNewsSystem.Current?.NoteTrailsLost(TrailsLost);
                 TrailsLost = 0;
                 Revision++;
                 Mod.Log.Info($"{Tag} [notice] trails-lost notice dismissed ({source})");
@@ -1092,6 +1093,9 @@ namespace SkiResortMod.Systems
                 }
             }
         }
+
+        /// <summary>The load pass looked for old runs: from then on TrailSystem.IsFrozenArea names the ones that wait. True once disabled.</summary>
+        internal bool Looked => m_LoadPassDone || m_Disabled;
 
         internal int RunCount => m_Phase == Phase.Review ? ReviewRuns : m_Pending.Count;
 

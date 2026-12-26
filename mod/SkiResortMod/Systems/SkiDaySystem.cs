@@ -86,6 +86,7 @@ namespace SkiResortMod.Systems
         private Game.UI.NameSystem m_NameSystem;
         private SkiResortAttractivenessSystem m_Attraction;
         private SeasonGoalSystem m_Goals;          // the goals reached last season
+        private ResortStarSystem m_Stars;          // what each area is known for
         private SkiSeasonSystem m_SeasonOpen;
         private SkiOperationsSystem m_Operations;   // what missed grooming costs in guests
         private SkiLiftTicketSystem m_Ticket;
@@ -445,6 +446,10 @@ namespace SkiResortMod.Systems
             nightRunOpen = false;
             return false;
         }
+
+        /// <summary>The area had no room for one more guest at its last pass: whoever wanted to come stayed away. Main thread, no job sync.</summary>
+        internal bool IsFull(Entity sign) =>
+            IsArmed && m_State.TryGetValue(sign, out AreaMemory mem) && mem.HasPass && mem.State == (byte)SkiDayRules.AreaState.Full;
 
         private SkiDaylightSystem m_Daylight;
         private SkiDaylightSystem Daylight => m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();
@@ -844,6 +849,7 @@ namespace SkiResortMod.Systems
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Goals = World.GetOrCreateSystemManaged<SeasonGoalSystem>();
+            m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
             m_SeasonOpen = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
@@ -4007,7 +4013,7 @@ namespace SkiResortMod.Systems
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
                     WordOfMouth = m_Goals.WordOfMouth(sign),
-                    Specialties = m_Goals.SpecialtiesOf(sign),
+                    Specialties = m_Stars.SpecialtiesOf(sign),
                     Ticket = areaPrice.R.Ticket,
                     Worth = areaPrice.Worth,
                     PassTicket = areaPrice.PassTicket,
