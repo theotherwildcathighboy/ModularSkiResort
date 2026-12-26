@@ -3,6 +3,7 @@
 // A part is a set of lifts with their trails, plus every trail and cat track those lifts need: the way down of each trail, the way
 // to a lift that starts up the mountain, and one way home per lift where the whole plan has one. It reads ResortPlan.Graph.
 // A size that is not clearly different from the next one is left out, so flat or small ground gives one or two plans.
+// What the player switches after the pick: PlanChoiceRules.Changes.cs.
 // Pure (System, Unity.Mathematics), on the scan's worker thread (QuickRunsScanJob). Linked into tests/AutoGenBatch.
 // Engine notes: EngineNotes/ResortPlanner.md (Plans to pick from)
 
@@ -20,7 +21,8 @@ namespace SkiResortMod.Systems
         public PlanSize Size;
         public bool[] Lifts;       // by ResortPlan.Lifts index
         public bool[] Runs;        // by AutoPlanResult.Runs index
-        public int LiftCount, Trails;   // Trails = pistes, cat tracks not counted
+        public int LiftCount, Trails;   // Trails = pistes, cat tracks not counted. A run too short for a trail counts nowhere: it is not built
+        public int Waits;          // lifts the build queue leaves to the player (their towers need fitting by hand)
         public long Price;         // lifts plus the area fees: the measure the sizes are compared with, not the price shown
         public int Tracks;
         public readonly int[] Count = new int[5];   // trails by SlopeBand, cat tracks not counted
@@ -29,7 +31,7 @@ namespace SkiResortMod.Systems
         public string[] Map;       // PlanChoiceMap's paths
     }
 
-    public static class PlanChoiceRules
+    public static partial class PlanChoiceRules
     {
         public const int FirstTrails = 4, FirstTrailsMin = 2;   // the first plan's trails, and the fewest it may have
         public const int GrowingLiftsMin = 2, GrowingLiftsMax = 4;
@@ -38,7 +40,7 @@ namespace SkiResortMod.Systems
         public const int TrailsPerLift = 2;          // each lift of a plan gets this many before the other trails are shared out
         /// <summary>A plan is shown only when the next larger one costs this many times as much and has this many times the trails.</summary>
         public const double StepRatio = 1.4, TrailRatio = 1.25;
-        private const double WaitsFactor = 1.6;      // the first plan avoids a lift the build queue leaves to the player
+        private const double WaitsFactor = 1.6;      // the smaller plans avoid a lift the build queue leaves to the player
         private const float TransferM = 80f;         // a lift that starts this close to another lift's top is reached without a trail
 
         /// <summary>The plans of a result, smallest first. Empty without a plan, one entry (Whole) when no smaller part stands on its own.</summary>
@@ -61,13 +63,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The tool's switches that show one plan: lifts off by key, single runs off by id, and runs that stay on although their lift
-        /// is off (another lift's way down runs over them). The sets are replaced.</summary>
-        public static void Toggles(AutoPlanResult r, PlanChoice choice, HashSet<uint> offLifts, HashSet<int> offIds, HashSet<int> keepIds)
+        /// is off (another lift's way down runs over them). The sets are replaced, but for <paramref name="offPods"/>, which is read.</summary>
+        public static void Toggles(AutoPlanResult r, PlanChoice choice, HashSet<uint> offPods, HashSet<uint> offLifts, HashSet<int> offIds, HashSet<int> keepIds)
         {
             offLifts.Clear();
             offIds.Clear();
             keepIds.Clear();
-            var offPods = new HashSet<uint>();
             for (int l = 0; l < choice.Lifts.Length; l++)
                 if (!choice.Lifts[l])
                     offLifts.Add(r.Resort.Lifts[l].Key);
@@ -107,13 +108,13 @@ namespace SkiResortMod.Systems
             small.Price > 0 && large.Price >= small.Price * StepRatio && large.LiftCount > small.LiftCount && large.Trails >= small.Trails * TrailRatio;
 
         /// <summary>The plan's graph (RunsFirstRealizer.Graph node numbers) as run lists.</summary>
-        private sealed class Net
+        private sealed partial class Net
         {
             private readonly AutoPlanResult m_R;
             private readonly ResortPlan m_Plan;
             private readonly int m_L, m_A;
             private readonly List<int>[] m_Top, m_Next, m_ToLift, m_Ride;
-            private readonly bool[] m_Base, m_Track;
+            private readonly bool[] m_Base, m_Track, m_Built;   // m_Built: the run is long enough to become a trail
             private readonly float[] m_Cost;     // meters, a harder run counts longer: a way home prefers the easy side
             private readonly int[] m_Group;      // the run's lift, -1 = links and ways home
             private readonly int[] m_Fee;
@@ -130,6 +131,7 @@ namespace SkiResortMod.Systems
                 m_Ride = Lists(m_A);
                 m_Base = new bool[m_L];
                 m_Track = new bool[m_A];
+                m_Built = new bool[m_A];
                 m_Cost = new float[m_A];
                 m_Group = new int[m_A];
                 m_Fee = new int[m_A];
@@ -144,7 +146,8 @@ namespace SkiResortMod.Systems
                     m_Track[i] = RunFeatures.FromKind((int)run.Kind).IsCatTrack;
                     m_Cost[i] = math.max(1f, run.LengthM) * (run.Band <= SlopeBand.Green ? 1f : run.Band == SlopeBand.Blue ? 1.2f : run.Band == SlopeBand.Black ? 2f : 3f);
                     m_Group[i] = i < m_Plan.RunLift.Length ? m_Plan.RunLift[i] : -1;
-                    m_Fee[i] = QuickRunsRules.FeeOf(run.Kind, run.AreaM2);
+                    m_Built[i] = QuickRunsRules.TrailOf(run, out byte _, out int _) != null;
+                    m_Fee[i] = m_Built[i] ? QuickRunsRules.FeeOf(run.Kind, run.AreaM2) : 0;
                 }
                 int entry = 2 * m_L, exit = entry + m_A, ride = exit + m_A;
                 foreach (PlanEdge e in m_Plan.Graph)
@@ -197,10 +200,8 @@ namespace SkiResortMod.Systems
                     if (c == null || c.Trails < FirstTrailsMin || !Steps(c, whole))
                         continue;
                     int[] n = c.Count;
-                    PlanLift lift = m_Plan.Lifts[l];
                     double hard = (0.2 * n[2] + n[3] + 2.0 * n[4]) / c.Trails;   // 0 = all green, 2 = all double black
-                    double score = c.Price * (1.0 + hard) * (1.0 + 0.1 * Math.Max(0, FirstTrails - c.Trails)) *
-                                   (lift.HandFit && !lift.BuildsFlagged ? WaitsFactor : 1.0);
+                    double score = c.Price * (1.0 + hard) * (1.0 + 0.1 * Math.Max(0, FirstTrails - c.Trails)) * (Waits(l) ? WaitsFactor : 1.0);
                     if (score < bestScore)
                     {
                         bestScore = score;
@@ -237,7 +238,7 @@ namespace SkiResortMod.Systems
                         set.RemoveAt(set.Count - 1);
                         if (c == null || !Steps(c, whole))
                             continue;
-                        double score = Skiing(c) / Math.Max(1.0, c.Price) * (set.Count == 0 || Joined(set, l, c.Runs) ? 1.0 : 0.6);
+                        double score = Skiing(c) / Math.Max(1.0, c.Price) * (set.Count == 0 || Joined(set, l, c.Runs) ? 1.0 : 0.6) / (Waits(l) ? WaitsFactor : 1.0);
                         if (score > bestScore)
                         {
                             bestScore = score;
@@ -255,12 +256,14 @@ namespace SkiResortMod.Systems
                 return now;
             }
 
+            private bool Waits(int lift) => m_Plan.Lifts[lift].HandFit && !m_Plan.Lifts[lift].BuildsFlagged;
+
             /// <summary>Kilometers of trail, easy ones counted higher, and more for each color.</summary>
             private double Skiing(PlanChoice c)
             {
                 double km = 0.0;
                 for (int i = 0; i < m_A; i++)
-                    if (c.Runs[i] && !m_Track[i])
+                    if (c.Runs[i] && !m_Track[i] && m_Built[i])
                     {
                         SlopeBand b = m_R.Runs[i].Band;
                         km += m_R.Runs[i].LengthM / 1000.0 * (b <= SlopeBand.Green ? 1.5 : b == SlopeBand.Blue ? 1.25 : b == SlopeBand.Black ? 0.6 : 0.25);
@@ -290,17 +293,18 @@ namespace SkiResortMod.Systems
                 return false;
             }
 
-            private PlanChoice Make(PlanSize size, bool[] lifts, bool[] runs)
+            public PlanChoice Make(PlanSize size, bool[] lifts, bool[] runs)
             {
                 var c = new PlanChoice { Size = size, Lifts = lifts, Runs = runs };
                 for (int l = 0; l < m_L; l++)
                     if (lifts[l])
                     {
                         c.LiftCount++;
+                        c.Waits += Waits(l) ? 1 : 0;
                         c.Price += Math.Max(0L, m_Plan.Lifts[l].Cost);
                     }
                 for (int i = 0; i < m_A; i++)
-                    if (runs[i])
+                    if (runs[i] && m_Built[i])
                     {
                         c.Price += m_Fee[i];
                         AutoRun run = m_R.Runs[i];
@@ -322,7 +326,8 @@ namespace SkiResortMod.Systems
             // ------------------------------------------------------------ a part of the plan that stands on its own
 
             /// <summary>The lifts of <paramref name="set"/> (in build order) with their trails and what those need. <paramref name="most"/>:
-            /// at most about this many trails, the easiest first, after TrailsPerLift for each lift. <paramref name="smaller"/>: a smaller
+            /// at most about this many trails, the easiest first, after TrailsPerLift for each lift. A trail whose only way on is a lift that is
+            /// not in the set stays out. <paramref name="smaller"/>: a smaller
             /// plan whose trails this one holds too. Null when a lift up the mountain cannot be reached.</summary>
             private PlanChoice Part(PlanSize size, List<int> set, int most, PlanChoice smaller)
             {
@@ -335,29 +340,11 @@ namespace SkiResortMod.Systems
                     lifts[l] = true;
                 }
                 // The trails skiers of these lifts reach over the lifts' own trails and the links between them
-                var parent = new int[m_A];
-                var seen = new bool[m_A];
-                var order = new List<int>();
-                foreach (int l in set)
-                    foreach (int i in m_Top[l])
-                        if (!seen[i] && Allowed(i, lifts, keep))
-                        {
-                            seen[i] = true;
-                            parent[i] = -1;
-                            order.Add(i);
-                        }
-                for (int q = 0; q < order.Count; q++)
-                    foreach (int k in m_Next[order[q]])
-                        if (!seen[k] && Allowed(k, lifts, keep))
-                        {
-                            seen[k] = true;
-                            parent[k] = order[q];
-                            order.Add(k);
-                        }
-                int[] down = Routes(i => Ends(i, lifts, false), out float[] _);
+                bool[] seen = Seen(lifts, i => Allowed(i, lifts, keep), out int[] parent);
+                int[] down = Routes(i => Ends(i, lifts, false), out float[] way);
                 var own = new List<int>();
-                foreach (int i in order)
-                    if (m_Group[i] >= 0 && lifts[m_Group[i]] && !m_Track[i])
+                for (int i = 0; i < m_A; i++)
+                    if (seen[i] && m_Group[i] >= 0 && lifts[m_Group[i]] && !m_Track[i] && m_Built[i] && !float.IsPositiveInfinity(way[i]))
                         own.Add(i);
                 own.Sort((a, b) =>
                 {
@@ -379,7 +366,13 @@ namespace SkiResortMod.Systems
                             trails += Take(p, keep);
                         trails += TakeRoute(i, down, keep);
                     }
-                // One way home per lift, where the whole plan has one
+                WaysHome(set, lifts, keep);
+                return Make(size, lifts, keep);
+            }
+
+            /// <summary>One way home per lift, where the whole plan has one.</summary>
+            private void WaysHome(List<int> set, bool[] lifts, bool[] keep)
+            {
                 int[] home = Routes(i => Ends(i, lifts, true), out float[] cost);
                 foreach (int l in set)
                     if (!HomeKept(l, lifts, keep))
@@ -391,7 +384,6 @@ namespace SkiResortMod.Systems
                             TakeRoute(from, home, keep);
                         }
                     }
-                return Make(size, lifts, keep);
             }
 
             private bool Allowed(int i, bool[] lifts, bool[] keep) => keep[i] || m_Group[i] < 0 || lifts[m_Group[i]];
@@ -401,7 +393,7 @@ namespace SkiResortMod.Systems
                 if (keep[i])
                     return 0;
                 keep[i] = true;
-                return m_Track[i] ? 0 : 1;
+                return m_Track[i] || !m_Built[i] ? 0 : 1;
             }
 
             private int TakeRoute(int i, int[] next, bool[] keep)
@@ -440,7 +432,7 @@ namespace SkiResortMod.Systems
             private bool Feed(List<int> set, bool[] lifts, int to, bool[] keep)
             {
                 foreach (int l in set)
-                    if (lifts[l] && math.distance(m_Plan.Lifts[l].Top.xz, m_Plan.Lifts[to].Bottom.xz) <= TransferM)
+                    if (lifts[l] && Transfer(l, to))
                         return true;
                 int[] next = Routes(i => m_ToLift[i].Contains(to), out float[] cost);
                 int from = -1;
@@ -459,29 +451,13 @@ namespace SkiResortMod.Systems
                 return true;
             }
 
+            private bool Transfer(int from, int to) => math.distance(m_Plan.Lifts[from].Top.xz, m_Plan.Lifts[to].Bottom.xz) <= TransferM;
+
             private bool HomeKept(int lift, bool[] lifts, bool[] keep)
             {
-                var seen = new bool[m_A];
-                var open = new Stack<int>();
-                foreach (int i in m_Top[lift])
-                    if (keep[i])
-                    {
-                        seen[i] = true;
-                        open.Push(i);
-                    }
-                while (open.Count > 0)
-                {
-                    int i = open.Pop();
-                    if (Ends(i, lifts, true))
-                        return true;
-                    foreach (int k in m_Next[i])
-                        if (keep[k] && !seen[k])
-                        {
-                            seen[k] = true;
-                            open.Push(k);
-                        }
-                }
-                return false;
+                var one = new bool[m_L];
+                one[lift] = true;
+                return Walks(one, keep, i => Ends(i, lifts, true));
             }
 
             /// <summary>Per run the next run on the cheapest way to a run that ends (Dijkstra from the ends up), -1 at an end or with no way.

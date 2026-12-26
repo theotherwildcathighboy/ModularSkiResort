@@ -58,8 +58,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < r.Runs.Count; i++)
             {
                 AutoRun run = r.Runs[i];
-                if (run == null)
-                    continue;
+                if (run == null || !t.MakesTrail(i))
+                    continue;   // too short for a trail: it is not built
                 bool track = RunFeatures.FromKind((int)run.Kind).IsCatTrack;
                 bool on = t.IsEnabled(i);
                 // the band counts count a switched-on cat track as a green trail (the green way home), as the built list does
@@ -275,6 +275,8 @@ namespace SkiResortMod.Systems
                 writer.Write((int)System.Math.Round(c.Skiers));
                 writer.PropertyName("tooDear");
                 writer.Write((choicesShort & (1 << i)) != 0);
+                writer.PropertyName("waits");
+                writer.Write(c.Waits);
                 writer.PropertyName("map");
                 writer.ArrayBegin((uint)c.Map.Length);
                 for (int p = 0; p < c.Map.Length; p++)

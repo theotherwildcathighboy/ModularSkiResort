@@ -374,7 +374,7 @@ namespace SkiResortMod.Systems
             m_Edit.Clear();
             for (int i = 0; i < ring.Length; i++)
                 m_Edit.Add(ring[i]);
-            ClearPlanToggles();
+            ForgetPick();
             m_RegionClosed = true;
             m_NextBare = m_DevBare;
             m_NextTag = string.IsNullOrEmpty(m_DevTag) ? "region" : m_DevTag;

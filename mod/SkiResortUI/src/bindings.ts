@@ -1126,6 +1126,8 @@ export interface QuickRunsChoice {
   skiers: number;
   /** The city cannot pay the price now. */
   tooDear: boolean;
+  /** Lifts whose towers the player fits by hand: the build queue does not build them alone. */
+  waits: number;
   /** SVG path texts in a box of PLAN_MAP_W x PLAN_MAP_H, by PLAN_MAP (C# PlanChoiceMap). */
   map: string[];
 }

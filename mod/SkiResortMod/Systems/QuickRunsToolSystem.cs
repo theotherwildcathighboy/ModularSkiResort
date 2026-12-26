@@ -228,6 +228,7 @@ namespace SkiResortMod.Systems
                 ClearTreeBatch(null);   // the batch was kept only for the reopen with this region
             }
             m_KeptCorners = null;
+            ForgetPick();
         }
 
         private string RestoreKeptRegion()
@@ -590,7 +591,10 @@ namespace SkiResortMod.Systems
             bool rescan = m_Phase == ToolPhase.Preview || m_Phase == ToolPhase.Scanning;
             if (m_Edit.Count < 3)
                 m_RegionClosed = false;
-            ClearPlanToggles();   // pod / lift keys belong to one plan
+            if (m_Edit.Count == 0)
+                ForgetPick();
+            else
+                ClearPlanToggles();   // another outline is another plan. The size picked stays
             m_BatchFresh = false;
             m_TreeBatchFresh = false;
             m_StatusKey = null;
@@ -793,12 +797,12 @@ namespace SkiResortMod.Systems
             {
                 m_Edit.Clear();
                 m_RegionClosed = false;
-                ClearPlanToggles();
+                if (why == "load" || m_KeptCorners == null)
+                    ForgetPick();   // a region kept over the lift build keeps its pick too
                 m_AroundRevision = -1;
                 m_Readout = default;
                 m_SiteGrade = float.NaN;
                 m_BatchFresh = false;
-                m_Size = StartSize;
                 if (why == "load")
                 {
                     m_PlanCache.Clear();

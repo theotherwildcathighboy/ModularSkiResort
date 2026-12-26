@@ -115,8 +115,6 @@ namespace SkiResortMod.Systems
             int notBuilt = m_BuildTotal - m_BuildDone;
             bool stopped = m_StopBuild && notBuilt > 0;
             m_BuildQueue.Clear();
-            ClearPlanToggles();
-            m_Size = StartSize;
             m_Refused.Clear();
             m_Phase = ToolPhase.Region;
             DropPreview(null);

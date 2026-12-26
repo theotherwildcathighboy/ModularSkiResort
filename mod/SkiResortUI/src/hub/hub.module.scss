@@ -6194,7 +6194,7 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubBad);
 }
 
-// The line that says a pick drops the player's changes. It stands under the cards, and .quickLine sets a color of its own.
+// A caution line: on a card, a lift needs fitting by hand. Under the cards, a pick drops the player's changes (.quickLine sets a color of its own).
 .planCardNote {
   color: var(--hubCaution);
 }

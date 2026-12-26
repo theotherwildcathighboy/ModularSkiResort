@@ -204,6 +204,7 @@ function PlanCards({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: bool
                 <div className={styles.planCardMix}><BandCounts count={c.count} euGreen={c.euGreen} doubleBlack /></div>
                 <div className={cx(styles.planCardPrice, c.tooDear && styles.planCardTooDear)}><LocText entry={HUB_FMT.quickPlanPrice} args={{ COST: numArg(c.price, Unit.Money) }} /></div>
                 <div className={styles.planCardDim}><LocText entry={HUB_FMT.quickPlanSkiers} args={{ N: numArg(c.skiers, Unit.Integer) }} /></div>
+                {c.waits > 0 && <div className={styles.planCardNote}>{t(HUB_LOC.quickLiftWaits)}</div>}
               </Button>
             </Tip>
           </div>

@@ -143,8 +143,8 @@ namespace SkiResortMod.Systems
             {
                 int p = plan.RunPod[i];
                 AutoRun run = result.Runs[i];
-                if (p < 0 || p >= rows.Length || run == null)
-                    continue;
+                if (p < 0 || p >= rows.Length || run == null || (fees != null && i < fees.Length && fees[i] < 0))
+                    continue;   // a negative fee: too short for a trail, never built
                 QuickPodRow row = rows[p];
                 row.Runs++;
                 if (enabled != null && i < enabled.Length && !enabled[i])

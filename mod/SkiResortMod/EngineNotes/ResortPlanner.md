@@ -59,16 +59,26 @@ its worker, after the realizer. So a pick plans nothing and needs no second scan
   A small region then gives two plans or one. With one plan the hub shows no cards.
 - Each larger plan holds all of the smaller one. So a player can build First and later scan for more.
 - A part must stand on its own. Its lifts are reached from a base, on lifts and trails of the part. A trail that goes on as another trail
-  takes that trail along. A lift keeps a way home when the whole plan has one. An experts-only lift is a normal choice.
+  takes that trail along. A trail whose only way on is a lift outside the part stays out. A lift keeps a way home when the whole plan has one.
+  An experts-only lift is a normal choice.
+- A lift that the build queue leaves to the player counts as 1.6 times its price (`WaitsFactor`). `Waits` counts those lifts, and the card
+  says it in one line.
+- `QuickRunsRules.TrailOf` gives the trail of a planned run. A run shorter than `TrailRules.MinLengthM` has none. It is never built, so no count and no price holds it.
 - No T-bar is proposed. The parts hold only lifts of the scan's own plan.
 
 `QuickRunsToolSystem.Choices.cs` sets the switches of the picked plan (`PlanChoiceRules.Toggles`). They are the switches a click sets, so
 Build and Build lifts work as before. `m_KeepIds` holds the runs that stay on although their lift is off. The rest of the plan stays on the
 map in the look of a left-out trail.
 
-- A scan starts with Growing, or with Whole when there is no Growing. A second scan keeps the size the player picked last, when it has that size.
-- A pick drops the lifts and trails the player switched by hand. `ChoiceEdited` tells the hub, and a line under the cards says it before the pick.
-- A Kinds change gives the same plan hash. The switches stay as the player set them.
+- A scan starts with Growing, or with Whole when there is no Growing. `m_Want` is the size the player picked, `m_Size` the one this scan shows.
+- `PlanChoiceRules.Changes.cs` keeps what the player switched since the pick (`PlanChanges`), by lift key and run id. Each scan of the region
+  sets the switches from the picked plan and these changes. So a Features change, a changed map and an Undo keep them.
+- A pick drops the changes. `ChoiceEdited` tells the hub, and a line under the cards says it before the pick.
+- A moved corner drops the changes and keeps the size. Cleared corners, a closed tool and a load drop both. The close for the lift build keeps both.
+- A lift that goes on brings the lifts that lead to it (`WayTo`, the cheapest way), its trails, their ways on and one way home.
+- A lift that goes off takes along the lifts only it leads to, and the links nobody reaches. A trail of it stays when another trail goes on as that trail.
+- A click on one trail moves nothing else. Such a click can leave an open end. The warning DeadEnd then says so.
+- `PlanChoiceRules.Warnings` gives the warnings of the lifts and trails that are on. What the slope or the region does not give stays as the scan says it.
 - The price of a plan is its lifts plus the fees of its trails, as Build takes them (`PlanFees`).
 - `PlanChoiceMap.cs` writes the small map of each plan as 8 SVG path texts in a box of 320 x 200. North is up. The trails are thinned to a few
   points, so a plan of 9 km2 sends about 5 KB.

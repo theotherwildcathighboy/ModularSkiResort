@@ -590,7 +590,7 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 250 (plans to pick from): `quickRuns.choices` lists up to three plans, smallest first. An entry has size, picked, lifts, trails, count by band,
-  euGreen, price, skiers and tooDear. Its `map` holds 8 SVG path texts (`PLAN_MAP`). It is empty without a preview. `choiceEdited` says that the player
+  euGreen, price, skiers, tooDear and waits (lifts whose towers need fitting by hand). Its `map` holds 8 SVG path texts (`PLAN_MAP`). It is empty without a preview. `choiceEdited` says that the player
   switched lifts or trails since the pick. `density` is gone, and `quickRunsSet` takes
   `plan` in its place. The money moves without a tool revision, so `ChoicesShort` is part of the push test.
 - 147 (one lift tile): `toolFacts` has `perHour`, the skiers per hour of the drawn lift (`LiftPitchRules.RatedPerHour` at the design pitch), -1 = none.

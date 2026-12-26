@@ -59,6 +59,13 @@ namespace SkiResortMod.Systems
             return m_PlanFees;
         }
 
+        /// <summary>The planned run is long enough to become a trail. One that is not counts nowhere and is not built.</summary>
+        internal bool MakesTrail(int run)
+        {
+            EnsurePlanTrails();
+            return run < m_PlanShapes.Length && m_PlanShapes[run] != null;
+        }
+
         /// <summary>The plan's trail shapes for m_Published (file header). Recomputed only when the published result changed.</summary>
         private void EnsurePlanTrails()
         {
@@ -74,18 +81,7 @@ namespace SkiResortMod.Systems
             m_PlanNoShape = 0;
             for (int i = 0; i < n; i++)
             {
-                AutoRun run = r.Runs[i];
-                RunFeatures f = run == null ? RunFeatures.Unknown : RunFeatures.FromKind((int)run.Kind);
-                if (f.IsCatTrack)
-                    f = RunFeatures.FromKind((int)run.Kind, false);   // a planner cat track: no snow guns (the 1.0.x build's choice)
-                byte kind = PlannerTrailRules.KindOf(f);
-                shapes[i] = run == null || kind == TrailRules.TrailUnknown
-                    ? null
-                    : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
-                if (shapes[i] != null && TrailRules.Refusal(shapes[i]) != null)
-                    shapes[i] = null;   // a piece under one grade window (MinLengthM): the trail tool would refuse it too
-                m_PlanKinds[i] = kind;
-                m_PlanFlags[i] = PlannerTrailRules.FlagsOf(kind, f);
+                shapes[i] = QuickRunsRules.TrailOf(r.Runs[i], out m_PlanKinds[i], out m_PlanFlags[i]);
                 if (shapes[i] == null)
                     m_PlanNoShape++;
             }

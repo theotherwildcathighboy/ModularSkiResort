@@ -171,6 +171,7 @@ Notes...
 - After a scan, the Resort Planner shows up to three plans to pick from: First winter, Growing resort and Whole mountain. Each has a small map, its lifts, its trails by difficulty and its price.
 - The planner starts with Growing resort. A click on another plan changes the trails and lifts on the map.
 - First winter is one lift with a few trails. The trails and lifts that a plan leaves out stay on the map in gray, and a click adds them.
+- A click on a lift in the plan also switches the lifts and trails that go with it. Your changes stay when the planner scans the region again.
 - The setting "How many" is gone. The plans take its place.
 
 **Hub:**

@@ -1,7 +1,8 @@
 // Quick runs tool: the plans to pick from (PlanChoiceRules: up to three sizes of the scan's one plan). The scan's worker finds them, so a pick
 // plans nothing: it sets the lift and trail switches (PlanChoiceRules.Toggles) and the rest of the mountain stays on the map as a faint line.
-// A scan starts with the growing resort, or the whole mountain when there is none. A new plan (another region) takes the size picked last.
-// The switches stay the player's: a click changes one trail or lift of the picked plan. A pick drops such changes, and the hub says so (ChoiceEdited).
+// A scan starts with the growing resort, or the whole mountain when there is none. A click switches one trail or lift of the picked plan.
+// Such changes and the picked size stay with the region: every scan of it, also after a build or its Undo, shows them again (SetSwitches).
+// Another pick drops the changes, and the hub says so (ChoiceEdited).
 // The building is not changed: Build builds the trails that are on, the plan sheet the lifts that are on.
 // Logs: "[plans]" per scan and per pick, a [cost] line per scan.
 // Engine notes: EngineNotes/ResortPlanner.md (Plans to pick from)
@@ -20,8 +21,8 @@ namespace SkiResortMod.Systems
         private PlanChoice[] m_Choices = s_NoChoices;
         private long[] m_ChoicePrices = new long[0];
         private const PlanSize StartSize = PlanSize.Growing;   // the plausible plan for most players
-        private PlanSize m_Size = StartSize;
-        private ulong m_SwitchesOf;   // the plan hash the switches belong to, 0 = none
+        private PlanSize m_Want = StartSize, m_Size = StartSize;   // the size picked, and the one shown: this scan may not have the picked one
+        private readonly PlanChanges m_Changes = new PlanChanges();
 
         /// <summary>The plans of the shown scan, smallest first. Empty without a preview.</summary>
         internal PlanChoice[] Choices => HasPreview ? m_Choices : s_NoChoices;
@@ -59,8 +60,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>FinishScan, before the enabled flags: the scan's plans, and the switches of the picked one when this is another plan than the
-        /// switches belong to (a Kinds change keeps the plan and the player's switches).</summary>
+        /// <summary>FinishScan, before the enabled flags: the scan's plans, and the switches of the picked one with the player's changes.</summary>
         private void TakeChoices(QuickRunsScanJob job)
         {
             m_Choices = s_NoChoices;
@@ -86,17 +86,13 @@ namespace SkiResortMod.Systems
                         m_ChoicePrices[c] += QuickRunsRules.FeeAt(job.Result.Runs[i], i, fees);
                 text.Append(c == 0 ? "" : "; ").Append(ChoiceText(c));
             }
-            ulong hash = job.Plan?.Hash ?? 0UL;
-            if (m_Choices.Length > 0 && hash != m_SwitchesOf)
-            {
-                if (PlanChoiceRules.IndexOf(m_Choices, m_Size) < 0)
-                    m_Size = m_Size == PlanSize.First && m_Choices[0].Size == PlanSize.Growing ? PlanSize.Growing : PlanSize.Whole;
-                SetSwitches(job.Result, m_Choices[PlanChoiceRules.IndexOf(m_Choices, m_Size)]);
-                m_SwitchesOf = hash;
-            }
-            else if (PlanChoiceRules.IndexOf(m_Choices, m_Size) < 0)
-                m_Size = PlanSize.Whole;
-            Say($"QuickRuns [plans]: {m_Choices.Length} plan(s) to pick from: {text}; shown {m_Size}");
+            m_Size = PlanChoiceRules.IndexOf(m_Choices, m_Want) >= 0 ? m_Want
+                : m_Want == PlanSize.First && PlanChoiceRules.IndexOf(m_Choices, PlanSize.Growing) >= 0 ? PlanSize.Growing : PlanSize.Whole;
+            m_Refused.Clear();
+            if (Pick == null)
+                ClearPlanToggles();   // no plans: the whole mountain is on
+            SetSwitches();
+            Say($"QuickRuns [plans]: {m_Choices.Length} plan(s) to pick from: {text}; shown {m_Size} with {ChangesText()}");
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "QuickRuns [cost] plans to pick from: {0:F1} ms on the scan's worker, {1:F2} ms on the main thread, once per scan (the trails' shapes and fees, needed by the preview anyway: {2:F2} ms)",
                 job.ChoicesMs, SkiFrameCost.Ms(t0), feesMs));
@@ -109,11 +105,67 @@ namespace SkiResortMod.Systems
                 c.Size, c.LiftCount, c.Trails, c.Count[1], c.Count[2], c.Count[3], c.Count[4], c.Tracks, m_ChoicePrices[choice]);
         }
 
-        private void SetSwitches(AutoPlanResult r, PlanChoice choice)
+        private string ChangesText() => $"{m_Changes.Lifts.Count} lift(s) and {m_Changes.Runs.Count} trail(s) switched by the player";
+
+        /// <summary>The picked plan of m_Published, null when the scan has no plans to pick from (ChoicesError).</summary>
+        private PlanChoice Pick
         {
-            m_OffPods.Clear();
-            m_Refused.Clear();
-            PlanChoiceRules.Toggles(r, choice, m_OffLifts, m_OffIds, m_KeepIds);
+            get
+            {
+                int at = PlanChoiceRules.IndexOf(m_Choices, m_Size);
+                return at >= 0 ? m_Choices[at] : null;
+            }
+        }
+
+        /// <summary>The switches from the picked plan and the player's changes.</summary>
+        private void SetSwitches()
+        {
+            PlanChoice pick = Pick;
+            if (pick != null)
+                PlanChoiceRules.Toggles(m_Published, PlanChoiceRules.Changed(m_Published, pick, m_Changes), m_OffPods, m_OffLifts, m_OffIds, m_KeepIds);
+        }
+
+        /// <summary>The player switches a lift, with what it needs (PlanChoiceRules.SwitchLift). Returns whether it is on now.</summary>
+        private bool SwitchLift(int lift)
+        {
+            if (Pick == null)
+            {
+                uint key = m_Published.Resort.Lifts[lift].Key;
+                return m_OffLifts.Remove(key) || !m_OffLifts.Add(key);
+            }
+            bool on = PlanChoiceRules.SwitchLift(m_Published, Pick, m_Changes, lift);
+            SetSwitches();
+            return on;
+        }
+
+        /// <summary>The player switches the links and ways home as a group: the pod without a lift.</summary>
+        private bool SwitchLinks(uint pod)
+        {
+            bool on = m_OffPods.Remove(pod) || !m_OffPods.Add(pod);
+            m_Changes.NoLinks = !on;
+            SetSwitches();
+            return on;
+        }
+
+        /// <summary>The player switches one trail.</summary>
+        private void SwitchRun(int run)
+        {
+            if (Pick == null)
+            {
+                int id = m_Published.Runs[run].Id;
+                if (!m_OffIds.Remove(id))
+                    m_OffIds.Add(id);
+                return;
+            }
+            PlanChoiceRules.SwitchRun(m_Published, Pick, m_Changes, run);
+            SetSwitches();
+        }
+
+        /// <summary>Another region: the start size, and no changes.</summary>
+        private void ForgetPick()
+        {
+            ClearPlanToggles();
+            m_Want = m_Size = StartSize;
         }
 
         /// <summary>The hub's plan card (HubSet "plan", value = PlanSize).</summary>
@@ -123,11 +175,13 @@ namespace SkiResortMod.Systems
             if (at < 0)
                 return "no such plan in this preview";
             bool edited = ChoiceEdited;
-            m_Size = m_Choices[at].Size;
-            SetSwitches(m_Published, m_Choices[at]);
+            m_Want = m_Size = m_Choices[at].Size;
+            ClearPlanToggles();
+            m_Refused.Clear();
+            SetSwitches();
             RefreshEnabled();
             SyncSheetToggles();
-            Say($"QuickRuns [plans]: picked {ChoiceText(at)}{(edited ? "; the player's own switches are dropped" : "")}");
+            Say($"QuickRuns [plans]: picked {ChoiceText(at)}{(edited ? "; the player's own changes are dropped" : "")}");
             return "plan " + m_Size;
         }
     }

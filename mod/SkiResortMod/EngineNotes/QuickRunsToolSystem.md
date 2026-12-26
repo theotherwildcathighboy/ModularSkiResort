@@ -124,7 +124,8 @@ is off, and no build or tree cycle runs (`ScanAfterUndoPossible`, checked again 
 UNDONE when there is no scan. The obstacles are again those of the scan before the build (`m_AreaQuery` skips the Deleted runs). Thus the
 plan cache usually gives that plan back. The scan replaces the lift sheet (`PublishSheet`), as a scan by hand does. While Undo is possible, the
 lift queue has not run, because the queue closes the tool, and the close ends the Undo. Thus no sheet row of this build is Built.
-The player's left-out runs (`m_OffIds`) do not come back, because the build clears them.
+The picked plan and the player's changes come back with the scan (ResortPlanner.md, Plans to pick from).
+The trees that the build felled do not stand up again.
 
 ## Tree filler
 - The filler uses the compose path of the glade tool with a fill mask. It calls `SkiGladeCompose.Compose` with
