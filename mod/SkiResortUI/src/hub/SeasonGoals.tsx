@@ -86,7 +86,8 @@ export function CardGoals({ sign, season, watch, t }: { sign: Entity; season: nu
           <div className={cx(styles.cardGoalName, !r.done[i] && styles.cardGoalOpen)}>{t(GOAL_TEXT[g.kind])}</div>
         </div>
       ))}
-      {r.pct > 0 && <div className={styles.cardGoalWord}><LocText entry={r.final ? HUB_FMT.goalWord : HUB_FMT.goalWordSoFar} args={{ PCT: numArg(r.pct, Unit.Percentage) }} /></div>}
+      {r.pct > 0 && r.final && <div className={styles.cardGoalWord}><LocText entry={HUB_FMT.goalWord} args={{ PCT: numArg(r.pct, Unit.Percentage) }} /></div>}
+      {r.pct > 0 && !r.final && <div className={styles.cardGoalWord}><LocText entry={HUB_FMT.goalWordSoFar} args={{ PCT: numArg(r.pct, Unit.Percentage) }} /></div>}
       {short >= 0 && <div className={styles.cardGoalWord}><LocText entry={HUB_FMT.goalSnow} args={{ MONTH: monthName(monthOfKey(short), t) }} /></div>}
     </div>
   );

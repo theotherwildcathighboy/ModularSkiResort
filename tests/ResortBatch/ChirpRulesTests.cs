@@ -88,7 +88,7 @@ namespace ResortBatch
                 if (R.Variants(k) == 3) three++;
                 else if (R.Variants(k) == 2) two++;
             }
-            C(three == 11 && two == 9, W, $"variants: 11 kinds with 3, 9 with 2 (got {three} / {two})");
+            C(three == 12 && two == 9, W, $"variants: 12 kinds with 3, 9 with 2 (got {three} / {two})");
             C(R.Variants(SkiChirpKind.NoPowerPatrol) == 2 && R.Variants(SkiChirpKind.SeasonOpenGuns) == 2 && R.Variants(SkiChirpKind.NewLifts) == 2 &&
               R.Variants(SkiChirpKind.AvalancheCutOff) == 2 && R.Variants(SkiChirpKind.AvalancheRoad) == 2 && R.Variants(SkiChirpKind.PatrolSweepPartial) == 2,
               W, "the two-variant kinds");
@@ -100,13 +100,13 @@ namespace ResortBatch
             foreach (SkiChirpKind k in R.Kinds)
                 if (R.AccountOf(k) == SkiChirpAccount.Mountain)
                     mountain++;
-            C(mountain == 12, W, $"Mountain Report sends 12 kinds (got {mountain})");
+            C(mountain == 13, W, $"Mountain Report sends 13 kinds (got {mountain})");
             var events = new HashSet<SkiChirpEvent>();
             foreach (SkiChirpKind k in R.Kinds)
                 events.Add(R.EventOfKind(k));
             C(events.Count == 9 && !events.Contains(SkiChirpEvent.None), W, "the kinds cover the nine events");
             var unique = new HashSet<string>(names);
-            C(unique.Count == 20, W, "names unique");
+            C(unique.Count == 21, W, "names unique");
         }
 
         // CH-2
