@@ -2,7 +2,8 @@
 // for every caller: Create (at PostTool, right after the entity is made), Edit (the new ring minus the old) and the Resort Planner's build.
 // The search reads Game.Objects.SearchSystem's static tree synchronously (SearchSystem.cs:421-425); the filter is the planner's.
 // The end state is the bulldozer's (RunAreaEmit.DeleteLikeBulldozer: plain Deleted, structural changes after the read).
-// The undo of the step that felled them stands the trees up again (StandTreesUp); a delete does not. Nothing is billed, no terrain write.
+// The undo of the step that felled them stands the trees up again: FellTreesIn and KeepOwnTrees note each one in a list, StandTreesUp takes the
+// list. Any undo may use the three. Nothing is billed, no terrain write.
 // Engine notes: EngineNotes/TrailSystem.Trees.md
 
 using System.Collections.Generic;
@@ -31,7 +32,7 @@ namespace SkiResortMod.Systems
         /// <summary>The trees the last FellTreesIn call felled (the bridge's per-step check).</summary>
         public int LastFelled { get; private set; }
 
-        /// <summary>A tree that fell for an undo step, as it stood: what the save holds of it.</summary>
+        /// <summary>A tree that fell for something the player can undo, as it stood: what the save holds of it.</summary>
         internal struct FelledTree
         {
             public Entity Prefab;
@@ -57,9 +58,39 @@ namespace SkiResortMod.Systems
             return f;
         }
 
+        /// <summary>Notes the trees planted for <paramref name="trail"/> in <paramref name="into"/>. Returns them.</summary>
+        internal List<Entity> KeepOwnTrees(Entity trail, List<FelledTree> into)
+        {
+            EnsureEditQueries();
+            var own = new List<Entity>();
+            if (m_TreeMembers.IsEmptyIgnoreFilter)
+                return own;
+            using (NativeArray<Entity> trees = m_TreeMembers.ToEntityArray(Allocator.Temp))
+            using (NativeArray<SkiRunTreeMember> tags = m_TreeMembers.ToComponentDataArray<SkiRunTreeMember>(Allocator.Temp))
+                for (int i = 0; i < trees.Length; i++)
+                    if (tags[i].m_Run == trail && EntityManager.HasComponent<Game.Objects.Tree>(trees[i]))
+                        own.Add(trees[i]);
+            foreach (Entity tree in own)
+                into.Add(FelledOf(tree));
+            return own;
+        }
+
+        /// <summary>The noted glade trees of <paramref name="from"/> belong to <paramref name="to"/>, the same trail re-created by an undo.</summary>
+        private static void Follow(List<FelledTree> felled, Entity from, Entity to)
+        {
+            for (int i = 0; i < felled.Count; i++)
+                if (felled[i].HasMember && felled[i].Member.m_Run == from)
+                {
+                    FelledTree f = felled[i];
+                    f.Member.m_Run = to;
+                    felled[i] = f;
+                }
+        }
+
         /// <summary>The trees an undone step had felled stand again, as the game creates a planted tree (the prefab's archetype brings Created and
-        /// Updated). One whose place a trail, a road, a building or another object took since stays away. Returns how many stand.</summary>
-        private int StandTreesUp(List<FelledTree> felled)
+        /// Updated). One whose place a trail, a road, a building or another object took since stays away. Call it after the undone trails are
+        /// tagged Deleted and Version moved, else they still hold their ground. Returns how many stand.</summary>
+        internal int StandTreesUp(List<FelledTree> felled)
         {
             if (felled.Count == 0)
                 return 0;
@@ -166,6 +197,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        private int FellTreesIn(Entity self, TrailShape shape, float2[] before, string source, UndoStep step) =>
+            FellTreesIn(self, shape, before, source, step.Felled);
+
         /// <summary>True when <paramref name="trail"/> has glade or tree-line members of its own (TrailTreeRules: a glade trail).</summary>
         internal bool IsGladeTrail(Entity trail)
         {
@@ -175,10 +209,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Fells the trees TrailTreeRules.Fells picks for the trail <paramref name="self"/> with the shape <paramref name="shape"/>:
         /// <paramref name="before"/> = its ring before an edit (null on a create). Returns the count. One log line when any fell.
-        /// <paramref name="step"/>: the undo step that stands them up again (null: they stay felled, the planner's build).</summary>
-        internal int FellTreesIn(Entity self, TrailShape shape, float2[] before, string source) => FellTreesIn(self, shape, before, source, null);
-
-        private int FellTreesIn(Entity self, TrailShape shape, float2[] before, string source, UndoStep step)
+        /// <paramref name="felled"/>: takes a note of each for StandTreesUp (null: they stay felled).</summary>
+        internal int FellTreesIn(Entity self, TrailShape shape, float2[] before, string source, List<FelledTree> felled = null)
         {
             LastFelled = 0;
             float2[] ring = RunSourceRules.TrailRing(shape);
@@ -233,7 +265,7 @@ namespace SkiResortMod.Systems
             }
             foreach (Entity e in doomed)   // structural changes after the search tree read
             {
-                step?.Felled.Add(FelledOf(e));
+                felled?.Add(FelledOf(e));
                 RunAreaEmit.DeleteLikeBulldozer(EntityManager, e);
             }
             LastFelled = doomed.Count;

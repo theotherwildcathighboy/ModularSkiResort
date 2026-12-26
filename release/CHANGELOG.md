@@ -146,7 +146,7 @@ Notes...
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 **Ski areas:**
-- Two ski areas never share a default name like "Ski area 1". If two in your save do, the newer one gets the next free number when you load it.
+- Two ski areas never share a default name like "Ski area 1". If two in your save do, one of them gets the next free number when you load it.
 
 **Trail tool:**
 - A trail is built when you let go of the mouse button. The price stands at the cursor while you draw. Esc or right click during the stroke cancels it.
@@ -158,7 +158,9 @@ Notes...
 - A trail you built can become a graded road later, and go back: the Ground row of the trail in the hub. The price is in the tooltip.
 - That row also has Undo while the last change was made to that trail.
 - Graded roads can have night lights, and their signs can be off from the start.
-- Undo now also gives back the trees that a trail felled and the ground that a cat track graded.
+- Undo now also gives back the trees that a trail felled and the ground that a cat track graded. A deleted glade comes back with its trees.
+- Undo brings back the snow of a trail only within 6 hours of game time. After that, the snow on the mountain today stays.
+- Undo no longer pays for a trail that the Resort Planner's Undo or a bulldozed Welcome Sign already removed.
 - To draw one trail in several strokes, turn off "Build on release" in the dock. The strokes then wait for Create.
 - The key of the trail tool opens and closes it. It no longer switches to the bowl brush.
 - A trail area from version 1.0, picked in the mod Find It, now opens the trail tool. Before, you could draw a new one there and pay without seeing a price.

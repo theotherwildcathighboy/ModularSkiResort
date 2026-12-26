@@ -142,6 +142,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
+            t = snap.Trail;                  // its open bit as Take read it
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, newPaid, fs, 0, false).Unpinned());
             int dropRefund = fs?.DroppedRefund ?? 0;
@@ -189,6 +190,7 @@ namespace SkiResortMod.Systems
             int[] paid = TrailEditRules.SplitPaid(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0),
                 new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
             Snapshot snap = Take(e, true);
+            t = snap.Trail;
             WritePoints(e, head, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, paid[0], fs, 0, false).Unpinned());
             ClipKeptHazard(e, snap, head, 0);
@@ -268,6 +270,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             Snapshot snapA = Take(a, true), snapB = Take(b, true);
+            ta = snapA.Trail;
             ReleaseOne(b, "join, " + source);
             int trees = MoveTrees(b, a, null, null);
             var old = new SkiTrailPoint[snapA.Points.Length + snapB.Points.Length];
@@ -330,10 +333,12 @@ namespace SkiResortMod.Systems
             int[] paid = TrailEditRules.SplitPaid(geo, new[] { aH, aT, rest });
             int refund = TrailRules.Refund(geo - (head != null ? paid[0] : 0) - (tail != null ? paid[1] : 0)) + (fs?.DroppedRefund ?? 0);
             Snapshot snap = Take(e, true);
+            t = snap.Trail;
+            var felledTrees = new List<FelledTree>();
             float2[] ringHead = head != null ? RunSourceRules.TrailRing(head) : null;
             float2[] ringTail = tail != null ? RunSourceRules.TrailRing(tail) : null;
             ReleaseOne(e, "cut, " + source);
-            int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail);
+            int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail, felledTrees);
             WritePoints(e, head ?? tail, snap.Points);
             int keptK = head != null ? 0 : 1;
             EntityManager.SetComponentData(e, PieceValue(t, paid[keptK], fs, keptK, false).Unpinned());
@@ -359,6 +364,7 @@ namespace SkiResortMod.Systems
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             if (f != Entity.Null)
                 step.Created.Add(f);
+            step.Felled.AddRange(felledTrees);
             PushUndo(step);
             Version++;
             Notice("CUT", refund);
@@ -422,6 +428,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             Snapshot snap = Take(e, k2 != t.m_Kind);   // another kind: with its snow
+            t = snap.Trail;
             const int unparkRefund = 0;
             if (unpark)
                 Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
@@ -699,8 +706,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Deletes the glade trees of <paramref name="run"/> inside <paramref name="ring"/> and outside the keep rings (a cut
-        /// section's trees: as a deleted trail's). Plain Deleted (the bulldozer's end state).</summary>
-        private int DeleteTreesIn(Entity run, float2[] ring, float2[] keepA, float2[] keepB)
+        /// section's trees: as a deleted trail's). Plain Deleted (the bulldozer's end state). <paramref name="felled"/> notes them for the undo.</summary>
+        private int DeleteTreesIn(Entity run, float2[] ring, float2[] keepA, float2[] keepB, List<FelledTree> felled)
         {
             EnsureEditQueries();
             if (ring == null || m_TreeMembers.IsEmptyIgnoreFilter)
@@ -721,7 +728,11 @@ namespace SkiResortMod.Systems
                 }
             }
             foreach (Entity t in doomed)
+            {
+                if (EntityManager.HasComponent<Game.Objects.Tree>(t))
+                    felled.Add(FelledOf(t));
                 RunAreaEmit.DeleteLikeBulldozer(EntityManager, t);
+            }
             return doomed.Count;
         }
 

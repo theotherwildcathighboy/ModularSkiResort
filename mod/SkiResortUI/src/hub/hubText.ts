@@ -1109,6 +1109,7 @@ export const HUB_LOC = {
   joinWhyJoinHighway: ["SkiResort.CatTrack.JOIN_HIGHWAY", "The way there crosses a highway or a major road."],
   joinWhyJoinShape: ["SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape."],
   joinWhyJoinNone: ["SkiResort.CatTrack.JOIN_NONE", "No other trail is close enough to connect to."],
+  joinWhyNoMoney: ["SkiResort.CatTrack.NO_MONEY", "The city does not have enough money."],
   joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again."],
   trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
@@ -2706,6 +2707,7 @@ export const JOIN_WHY: Readonly<Record<string, LocEntry>> = {
   JOIN_HIGHWAY: HUB_LOC.joinWhyJoinHighway,
   JOIN_SHAPE: HUB_LOC.joinWhyJoinShape,
   JOIN_NONE: HUB_LOC.joinWhyJoinNone,
+  NO_MONEY: HUB_LOC.joinWhyNoMoney,
   WRITE_FAILED: HUB_LOC.joinWhyWriteFailed,
 };
 

@@ -298,6 +298,7 @@ namespace SkiResortMod.Systems
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, shape);
             int geometry = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);
             Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
+            t = snap.Trail;                  // its open bit as Take read it
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, geometry, fs, 0, false));
             int dropRefund = fs?.DroppedRefund ?? 0;
@@ -305,6 +306,7 @@ namespace SkiResortMod.Systems
                 WriteFeatures(e, fs.Kept[0]);
             AddMoney(dropRefund);
             step.Charged += TrailRules.ChargedForRefund(dropRefund);
+            step.Costs.Add(TrailRules.ChargedForRefund(dropRefund));   // beside Changed: a host that is gone at the undo charges nothing back
             ReshapeHazard(e, snap, shape);
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             Version++;   // Trails() reads the new shape from here on (the tree pass reads the other glades through it)

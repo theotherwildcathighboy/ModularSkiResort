@@ -353,8 +353,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Once per load: two signs of a save with the same default name. The older sign keeps it, the other gets the next free one. A
-        /// name the player wrote stays, also when two signs have it.</summary>
+        /// <summary>Once per load: two signs of a save with the same default name. The first in entity order keeps it, the other gets the next free
+        /// one. That order is the save's, not the age: a save does not say which sign is older. A name the player wrote stays, also when two signs have it.</summary>
         private void RenameRepeatedDefaults()
         {
             m_RepeatsChecked = true;
@@ -506,7 +506,7 @@ namespace SkiResortMod.Systems
                             continue;   // named meanwhile (same frame): keep the player's name
                         m_NameSystem.SetCustomName(sign, name);   // NameSystem.cs:214-241 (EndFrameBarrier inside)
                         Mod.Log.Info($"Resort [name] {(m_PendingOld[i] == null ? "new " : "")}Welcome Sign {sign.Index}:{sign.Version} named '{name}'" +
-                                     (m_PendingOld[i] == null ? "" : $": an older one is '{m_PendingOld[i]}' too"));
+                                     (m_PendingOld[i] == null ? "" : $": another one is '{m_PendingOld[i]}' too"));
                     }
                 }
             }

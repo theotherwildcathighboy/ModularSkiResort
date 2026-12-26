@@ -75,6 +75,8 @@ namespace SkiResortMod.Systems
         private List<TrailShape> m_CatSent;             // its pending pieces, in join order
         /// <summary>A graded create waits for its report: the pending pieces take no edit (input, width, Dig only) until then.</summary>
         internal bool CatCreateInFlight => m_CatSeq >= 0;
+        /// <summary>Its report stands: TrailSystem applied the request at the PostTool of the last frame.</summary>
+        private bool CatReportIsIn => CatCreateInFlight && m_Trails.LastCatTracks.Seq == m_CatSeq;
         private Task<GradeSolveResult> m_GradeTask;
         private TrackPieceGrade m_GradeTaskOf;
         private GradeSnapshotProbe m_GradeProbe;

@@ -74,8 +74,8 @@ namespace TrailBatch
             string tool = CtSrc("TrailStrokeToolSystem.cs"), direct = CtSrc("TrailStrokeToolSystem.Direct.cs"), sys = CtSrc("TrailSystem.cs");
             Check(tool.Split(new[] { "= StrokeShape()" }, StringSplitOptions.None).Length == 3 && tool.Split(new[] { "TrailEditRules.SnapRaw(" }, StringSplitOptions.None).Length == 2, S,
                   "the readout and the release use one shape: the price shown is the price charged");
-            Check(tool.Contains("m_OpenSerial = m_Trails.UndoSerial;") && tool.Contains("RequestUndo(source, m_OpenSerial)") && sys.Contains("UndoTop <= floor"), S,
-                  "a right click undoes only what was built since the tool opened");
+            Check(tool.Contains("m_OpenSerial = m_Trails.UndoSerial;") && tool.Contains("RequestUndo(source, m_OpenSerial, true)") && sys.Contains("UndoTop <= floor") && direct.Contains("UndoTopByTool > m_OpenSerial"), S,
+                  "a right click undoes only what the tool built since it opened");
             Check(CtSrc("TrailSystem.TrackEarth.cs").Contains("step.Ground.Add(new GroundPatch { Rect = plans[k].Rect, Pre = plans[k].Pre, After = plans[k].After })"), S, "the undo of a cat track has its ground");
             Check(sys.Contains("StandTreesUp(step.Felled)") && new[] { "TrailSystem.Edit.cs", "TrailSystem.Joins.cs", "TrailSystem.TrackEarth.cs" }.All(f => CtSrc(f).Contains("source, step)")), S,
                   "the undo of a create, an edit and a join has its trees");

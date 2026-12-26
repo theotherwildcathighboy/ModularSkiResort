@@ -39,6 +39,11 @@ namespace SkiResortMod.Systems
             return on == TrailPressOn.PickedNode ? TrailPressAct.MoveNode : on == TrailPressOn.PickedEdge ? TrailPressAct.MoveEdge : TrailPressAct.Stroke;
         }
 
+        /// <summary>Was the released press a click? It stayed on its spot, and it was short or drew nothing (one raw sample): a long still press
+        /// between two snap targets must not build a trail from one to the other. From far away 6 pixels are a whole trail.</summary>
+        public static bool IsClick(float movedPx, float heldS, int samples) =>
+            movedPx <= TrailRightClick.ClickPixels && (heldS <= TrailRightClick.TapSeconds || samples <= 1);
+
         /// <summary>A press that became a stroke came up on one spot. <paramref name="on"/>: what lay under the press.
         /// <paramref name="picked"/>: a trail is picked.</summary>
         public static TrailClickAct Click(TrailPressOn on, bool picked) =>

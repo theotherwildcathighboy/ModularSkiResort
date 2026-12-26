@@ -90,10 +90,12 @@ namespace SkiResortMod.Systems
             int charge = RoadCharge(t, old, width, FeaturesPaid(e), out int newPaid);
             if (!TrailRules.CanPay(CityMoney, charge))
             {
+                SetJoinRefusal(e, GradeMsg.Of("NO_MONEY"), false, true);   // the row says it too: the notice shows with the trail tool only
                 Refuse("REFUSE_MONEY", charge, $"[ground] {SkiLog.Ent(e)}: the road costs {charge}, the city has {CityMoney}", source);
                 return;
             }
             Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
+            t = snap.Trail;                  // its open bit as Take read it
             var step = new UndoStep { What = "graded road", Charged = TrailRules.ChargedForCost(charge) };
             GradeMsg why = WriteRoad(e, drawn, width, digOnly, step, out TrailShape shape, out string line);
             if (!why.IsEmpty)
@@ -121,17 +123,9 @@ namespace SkiResortMod.Systems
         {
             if (!IsGladeTrail(e))
                 return 0;
-            var own = new List<Entity>();
-            using (NativeArray<Entity> trees = m_TreeMembers.ToEntityArray(Allocator.Temp))
-            using (NativeArray<SkiRunTreeMember> tags = m_TreeMembers.ToComponentDataArray<SkiRunTreeMember>(Allocator.Temp))
-                for (int i = 0; i < trees.Length; i++)
-                    if (tags[i].m_Run == e && EntityManager.HasComponent<Game.Objects.Tree>(trees[i]))
-                        own.Add(trees[i]);
+            List<Entity> own = KeepOwnTrees(e, step.Felled);
             foreach (Entity tree in own)
-            {
-                step.Felled.Add(FelledOf(tree));
                 RunAreaEmit.DeleteLikeBulldozer(EntityManager, tree);
-            }
             return own.Count;
         }
 

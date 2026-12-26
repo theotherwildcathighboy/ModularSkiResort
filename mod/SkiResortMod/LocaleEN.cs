@@ -3278,6 +3278,7 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.JOIN_HIGHWAY", "The way there crosses a highway or a major road." },
                 { "SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape." },
                 { "SkiResort.CatTrack.JOIN_NONE", "No other trail is close enough to connect to." },
+                { "SkiResort.CatTrack.NO_MONEY", "The city does not have enough money." },
                 { "SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again." },
                 // SkiRunGateCascadeSystem.Confirm, the dialog before a Welcome Sign with bound runs is bulldozed. {COUNT} is an integer.
                 { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Controls. Bulldoze it?" },

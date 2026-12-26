@@ -2,7 +2,7 @@
 //   * Build on release (the dock's check, on at start): a released stroke is sent to Create in the same update, a cat track as soon as its
 //     grade is solved. A refused stroke is dropped and the cursor says why; nothing was charged. Off: strokes wait for Create.
 //   * The picked trail: a click on a trail, or a row's Edit. Only it shows handles; Op is the act of the dock's bar that waits for a press.
-//   * A right click undoes a step built since the tool opened (TrailSystem.UndoSerial), Ctrl+Z any step of this session.
+//   * A right click undoes a step the tool built since it opened (TrailSystem.UndoTopByTool), Ctrl+Z any step of this session.
 // Logs: "Trail tool [pick]" and "[direct]" on player actions. Engine notes: EngineNotes/TrailStrokeToolSystem.Direct.md
 
 using Game.Input;
@@ -20,6 +20,7 @@ namespace SkiResortMod.Systems
         private Entity m_PickOnStart = Entity.Null;    // PickTrail on a tool not yet running (OnStartRunning ends with Closed)
         private int m_OpenSerial;                      // TrailSystem.UndoSerial when the tool opened
         private bool m_CancelKeyOn;
+        private bool m_FocusLost;
 
         /// <summary>A released stroke is built at once. Off: it waits for Create, so several strokes make one build. Kept for the session.</summary>
         internal bool BuildOnRelease { get; private set; } = true;
@@ -29,8 +30,8 @@ namespace SkiResortMod.Systems
         /// <summary>The act of the bar that waits for a press on the picked trail.</summary>
         internal TrailOp Op { get; private set; }
 
-        /// <summary>The last built step is from this opening of the tool: a right click may take it back.</summary>
-        internal bool CanUndoBuilt => m_Trails != null && m_Trails.UndoTop > m_OpenSerial;
+        /// <summary>The last step is the tool's own, from this opening: a right click may take it back. A change made in the hub is never such a step.</summary>
+        internal bool CanUndoBuilt => m_Trails != null && m_Trails.UndoTopByTool > m_OpenSerial;
 
         /// <summary>The dock's check. It cannot go on while strokes wait: they would all be built and paid at that click.</summary>
         internal string SetBuildOnRelease(bool on, string source)
@@ -164,9 +165,7 @@ namespace SkiResortMod.Systems
         private void TrackPress(UnityEngine.InputSystem.Mouse mouse) =>
             m_PressPx = math.max(m_PressPx, (mouse.position.ReadValue() - m_PressAt).magnitude);
 
-        /// <summary>The released press was a click: a short one that stayed on its spot. From far away 6 pixels are a whole trail.</summary>
-        private bool PressWasClick =>
-            m_PressPx <= TrailRightClick.ClickPixels && UnityEngine.Time.unscaledTime - m_PressTime <= TrailRightClick.TapSeconds;
+        private bool PressWasClick => TrailPressRules.IsClick(m_PressPx, UnityEngine.Time.unscaledTime - m_PressTime, m_Raw.Count);
 
         private void ClickOn()
         {
@@ -197,14 +196,38 @@ namespace SkiResortMod.Systems
             m_CancelKeyOn = on;
             if (!busy || keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
                 return;
+            DropHeld("Esc");
+        }
+
+        /// <summary>The stroke, bowl stroke or drag in the hand goes, else the waiting act. Nothing is built or changed.</summary>
+        private void DropHeld(string source)
+        {
             if (AreaMode && m_Mode == Mode.Drawing)
             {
                 m_Mode = Mode.Idle;
                 AreaClosed();
-                Mod.Log.Info($"{Tag} [direct] the bowl stroke is dropped (Esc)");
+                Mod.Log.Info($"{Tag} [direct] the bowl stroke is dropped ({source})");
                 return;
             }
-            RightClick(true, false, false, "Esc");
+            RightClick(true, false, false, source);
+        }
+
+        /// <summary>The window lost the focus (Alt + Tab, a click on another screen). Unity then reads every button as up, which would look like the
+        /// release of the stroke (InputManager.mouseOnScreen goes false with it, 1.7.0f1). A release over the hub is a real one and builds.</summary>
+        protected override void OnFocusChanged(bool hasfocus)
+        {
+            base.OnFocusChanged(hasfocus);
+            m_FocusLost |= !hasfocus;
+        }
+
+        private void UpdateFocus()
+        {
+            if (!m_FocusLost)
+                return;
+            m_FocusLost = false;
+            m_RightDown = false;   // nor is it a right click
+            if (m_Mode != Mode.Idle)
+                DropHeld("the window lost the focus");
         }
 
         private void CancelKeyOff()
@@ -246,8 +269,10 @@ namespace SkiResortMod.Systems
         /// or changes its mode while a grade is still worked out: the stroke was let go, so it is built or says why not.</summary>
         private void BuildReleasedNow(string source)
         {
-            if (!BuildOnRelease || m_Mode != Mode.Idle || CatCreateInFlight)
-                return;
+            if (!BuildOnRelease || !HasPending || CatCreateInFlight)
+                return;   // in flight: every piece is with TrailSystem, which builds it with the tool closed too
+            if (m_Mode != Mode.Idle)
+                DropHeld(source);   // the next stroke, still in the hand; it must not take the released one with it
             while (HasPending)
             {
                 int n = m_Pending.Count;

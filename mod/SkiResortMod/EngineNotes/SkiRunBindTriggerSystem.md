@@ -125,8 +125,8 @@ A new sign never takes a used number. Two signs could still have the same one. T
 or in the sign's own panel. A save can already have the pair.
 
 - The hub gives the next free number when the typed name is a default name that another area shows (`FreeForTyped`).
-- Once per load `RenameRepeatedDefaults` looks for the pair. The older sign (the lower entity index) keeps the name. The other gets the next
-  free number, with one log line. This also covers a name typed in the vanilla panel, at the next load.
+- Once per load `RenameRepeatedDefaults` looks for the pair. The sign with the lower entity index keeps the name. That is the order
+  of the save, not the age of the signs, which no save holds. The other sign gets the next free number, with one log line. This also covers a name typed in the vanilla panel, at the next load.
 - A name of the player's own stays, also when two areas have it.
 
 ### The trails of a new sign's lifts

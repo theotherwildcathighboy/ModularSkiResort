@@ -253,9 +253,21 @@ namespace SkiResortMod.Systems
         /// back, and the undo is refused when the city cannot pay it. Action + undo nets 0; doing the action again books StepMoney again.</summary>
         public static int UndoMoney(int charged) => charged;
 
-        /// <summary>An undo step whose trails are all gone does nothing: a delete without a step of its own (the Resort Planner's Undo) paid back
-        /// all they had paid. Not for a step that only bent loose ends (<paramref name="joins"/>): it also holds the trail they joined.</summary>
-        public static bool UndoIsVoid(bool joins, int changed, int live) => !joins && changed > 0 && live == 0;
+        /// <summary>An undo step whose trails are gone does nothing. They went without a step of their own: the Resort Planner's Undo paid back all
+        /// they had paid, a bulldozed Welcome Sign pays nothing. <paramref name="created"/>, <paramref name="changed"/>: the trails the step made and
+        /// changed, and how many of each stand. A split or cut whose piece is gone is void too: its undo would give the piece back for free.
+        /// <paramref name="joins"/>: the changed trails only bent their ends to the new one. A delete holds neither and is never void.</summary>
+        public static bool UndoIsVoid(bool joins, int created, int createdLive, int changed, int changedLive) =>
+            created + changed > 0 && (createdLive + changedLive == 0 || (!joins && changed > 0 && (changedLive == 0 || createdLive < created)));
+
+        /// <summary>The Charged an undo reverses, with the trail the step created: gone, its fee (<paramref name="createdFee"/>) stays out.</summary>
+        public static int LiveCharged(int charged, int createdFee, bool createdLive, IReadOnlyList<int> costs, Func<int, bool> live) =>
+            LiveCharged(charged - createdFee, costs, live) + (createdLive ? createdFee : 0);
+
+        /// <summary>The snow of an undone step lies as it did only for a short while: 6 game hours. Later the snow of today stays, or an undo would
+        /// bring back a sheet that melted or was skied off long ago. A re-created trail then starts with the natural snow.</summary>
+        public const uint SnowBackFrames = 262144u / 24u * 6u;
+        public static bool SnowComesBack(uint frame, uint taken) => unchecked(frame - taken) <= SnowBackFrames;
 
         /// <summary>The Charged an undo reverses. <paramref name="costs"/>: what each trail of the step paid, null or empty for a step of one trail.
         /// A trail that is gone was refunded with everything it paid, so its cost stays out.</summary>

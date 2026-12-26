@@ -28,6 +28,7 @@
     <Compile Include="StepBack.cs" />
     <!-- Press.cs, TB-PR1..TB-PR6: the trail tool's left button and build on release -->
     <Compile Include="Press.cs" />
+    <Compile Include="UndoSteps.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPressRules.cs" Link="TrailPressRules.cs" />
     <Compile Include="SummerMelt.cs" />
     <Compile Include="TrailNumbers.cs" />

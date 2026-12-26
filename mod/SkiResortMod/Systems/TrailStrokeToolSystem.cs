@@ -455,6 +455,9 @@ namespace SkiResortMod.Systems
             if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
                 applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
             UpdateCancelKey(keyboard);   // Esc drops the stroke, the drag or the waiting act first (TrailStrokeToolSystem.Direct.cs)
+            UpdateFocus();               // so does a game window that lost the focus
+            if (CatReportIsIn)
+                CatCreateReported();     // before the input: a press in this update starts the next stroke (TrailStrokeToolSystem.Grade.cs)
             if (CatCreateInFlight)
             {
                 m_RightDown = false;
@@ -602,7 +605,7 @@ namespace SkiResortMod.Systems
                     PickTrail(Hover, source);
                     break;
                 case RightClickAct.UndoBuilt:
-                    m_Trails.RequestUndo(source, m_OpenSerial);
+                    m_Trails.RequestUndo(source, m_OpenSerial, true);
                     break;
             }
             return act;

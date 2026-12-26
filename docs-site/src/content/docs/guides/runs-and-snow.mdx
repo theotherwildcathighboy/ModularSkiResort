@@ -11,11 +11,11 @@ import Icon from '../../../components/Icon.astro'
 
 Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail is built and paid. The tooltip shows the price while you draw. **Esc** or a right click during the stroke cancels it.
 
-- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back the last thing you built or changed since you opened the tool. **Ctrl+Z** undoes the last create, delete or edit, also an older one.
+- **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back the last thing you built or changed with the tool since you opened it. **Ctrl+Z** undoes the last create, delete or edit, also an older one or one made in the hub.
 - **Refused:** a trail that cannot be built is dropped, and the tooltip says why. Nothing is charged.
 - **Change a trail:** click it. Its points show, and the dock shows **Split**, **Cut**, **Add point**, **Trees** and **Delete**. Drag a point to move it, or a side to change the width. Click the ground to let go.
 - **Undo** gives back the money, the snow, the felled trees and the ground of a cat track.
-- **Snow stays:** a deleted trail comes back with its snow and grooming when you undo. Splitting, cutting and joining trails also keeps the snow where it lies.
+- **Snow stays:** a deleted trail comes back with its snow and grooming when you undo within 6 hours of game time. Later it starts with today's natural snow. Splitting, cutting and joining trails also keeps the snow where it lies.
 - **Several strokes:** turn off **Build on release** in the dock. The strokes then wait as a preview, **Enter** builds them and **Esc** drops them. A stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
 - **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target. The **Snapping** check in the dock turns this off.

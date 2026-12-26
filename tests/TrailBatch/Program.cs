@@ -117,6 +117,7 @@ namespace TrailBatch
             ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
             PendingTests();   // the trail tool's pending trail (Pending.cs)
             PressTests();      // TB-PR: the left button, the picked trail, build on release (Press.cs)
+            UndoStepTests();   // TB-UN: what an undo gives back (UndoSteps.cs)
             StepBackTests();   // TB-RC: the right click, Snapping, a cat track's stations and guns (StepBack.cs)
             StrokeJoinTests();   // a trail drawn in several strokes joins into one; corridor-touch snaps (StrokeJoin.cs)
             SchemeColorTests();   // r37: the trail tool paints in the shown grading scheme (SchemeColors.cs)
@@ -434,12 +435,10 @@ namespace TrailBatch
                     city += alive[i] ? 0 : TrailRules.Refund(paid[i]);
                     live += alive[i] ? 1 : 0;
                 }
-                if (!TrailRules.UndoIsVoid(false, paid.Length, live))
+                if (!TrailRules.UndoIsVoid(false, 0, 0, paid.Length, live))
                     city += TrailRules.UndoMoney(TrailRules.LiveCharged(9000, paid, i => alive[i]));
                 Check(city == 0, "TB-r363u", $"guns on three trails, {live} left at the undo: the city ends at {city}, not 0");
             }
-            Check(TrailRules.UndoIsVoid(false, 1, 0) && !TrailRules.UndoIsVoid(false, 1, 1) && !TrailRules.UndoIsVoid(false, 0, 0) && !TrailRules.UndoIsVoid(true, 2, 0),
-                  "TB-r363u", "one toggle on a trail that is gone is no step; a create, a delete and a join of loose ends are");
             Check(TrailRules.LiveCharged(700, null, i => false) == 700 && TrailRules.LiveCharged(-300, new int[0], i => false) == -300, "TB-r363u", "a step of one trail keeps its sum");
             // TB-r363p two pending trails, a pump house at one: the fee is the sum of what each is built with
             var two = new List<TrailShape> { TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 30f), TrailRules.Line(new float2(900f, 0f), new float2(900f, 300f), 30f) };
