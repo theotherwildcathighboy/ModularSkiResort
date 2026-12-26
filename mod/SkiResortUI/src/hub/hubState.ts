@@ -45,6 +45,9 @@ export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "hist
 /** The view the History button left. A second click on the lit button goes back there. Local only. */
 export const historyBack$ = bindLocalValue<HubView>("overview");
 
+/** The History view starts with the day (the status row opens it) or, false, with the charts (the season page and the news open it). Local only. */
+export const historyToday$ = bindLocalValue<boolean>(true);
+
 /** The season page's season (the year of its first month). -1 = the one C# names first (SeasonReportArea.season). Local only. */
 export const seasonPick$ = bindLocalValue<number>(-1);
 

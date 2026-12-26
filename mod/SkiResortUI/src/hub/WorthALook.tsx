@@ -18,7 +18,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
-import { folds$, historyBack$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
+import { folds$, historyBack$, historyToday$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
 import { monthOfKey, yearOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
 import { freshNews, knownNews } from "./newsRules";
@@ -132,7 +132,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
       return {
         icon: <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.lookIcon, styles.glyphWarnTone)} />,
         title: <LocText entry={HUB_FMT.lookDangerWord} args={{ WORD: n >= 0 ? t(HUB_LOC[DANGER_WORDS[n]]) : "–" }} />,
-        detail: t(HUB_LOC.lookDanger), tip: null, open: () => { historyBack$.update("overview"); view$.update("history"); },
+        detail: t(HUB_LOC.lookDanger), tip: null, open: () => { historyBack$.update("overview"); historyToday$.update(true); view$.update("history"); },
       };
     }
     default:

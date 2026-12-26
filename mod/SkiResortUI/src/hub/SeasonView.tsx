@@ -27,7 +27,7 @@ import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
 import { ICON_NO_POWER } from "./hubRules";
 import { textScale } from "./iconKey";
-import { historyBack$, seasonCard$, seasonPick$, view$, viewRoom$ } from "./hubState";
+import { historyBack$, historyToday$, seasonCard$, seasonPick$, view$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
@@ -284,7 +284,7 @@ function HistoryLink({ t }: { t: Translate }): JSX.Element {
   return (
     <Tip tip={t(HUB_LOC.tileTipHistory)}>
       <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink) }}
-        onSelect={() => { historyBack$.update("season"); view$.update("history"); }}>
+        onSelect={() => { historyBack$.update("season"); historyToday$.update(false); view$.update("history"); }}>
         <div className={styles.infoLabel}>{t(HUB_LOC.tileHistory)}</div>
         <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.seasonLinkMark} />
       </Button>

@@ -23,7 +23,7 @@ import {
   rangeEnabled, seasonIsOneYear, setSeasonFirstMonth0, sumAreas, windowOf, yearOfKey, yearOnYear,
 } from "./historyRules";
 import type { HistoryBucket, HistoryRange } from "./historyRules";
-import { historyRange$, historyScope$ } from "./hubState";
+import { historyRange$, historyScope$, historyToday$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
@@ -145,6 +145,7 @@ export function HistoryView(): JSX.Element {
   const scope = useValue(historyScope$);
   const rangeRaw = useValue(historyRange$);
   const inches = useUnits().depthImperial;   // snow depth in cm or inches (Options > Weather)
+  const dayFirst = useValue(historyToday$);
   const todayBreak = useTodayPageBreak();   // no break after a summer Today card (TodayCard.useTodayPageBreak)
   const [hover, setHover] = useState(-1);
   const cur = currentResort(resortEntries(resorts), selected);
@@ -394,12 +395,12 @@ export function HistoryView(): JSX.Element {
   return (
     <>
       {/* Today on the mountain is the first page (nothing while the area has no day to show), then a page break */}
-      <TodayCard />
-      {todayBreak && <div className={styles.pageBreak} />}
+      {dayFirst && <TodayCard />}
+      {dayFirst && todayBreak && <div className={styles.pageBreak} />}
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
       {/* in summer the row follows the day's events on one page: a line keeps it apart from them */}
-      {!todayBreak && <Divider />}
+      {dayFirst && !todayBreak && <Divider />}
       {signRow && <SeasonLink sign={signRow.sign} t={t} />}
       {scopeRow}
       {rangeRow}

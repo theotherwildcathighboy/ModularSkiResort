@@ -591,15 +591,16 @@ function run(srcDir) {
     const histTsx = fs.readFileSync(path.join(srcDir, "hub", "HistoryView.tsx"), "utf8");
     const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
     const seasonTsx = fs.readFileSync(path.join(srcDir, "hub", "SeasonView.tsx"), "utf8");
-    eq("T12.35 six view tiles; the season page and the status line open the History view, its first page is Today on the mountain (then a page break); the header has words, no History button",
+    eq("T12.35 six view tiles; the status line opens the History view at its first page, Today on the mountain (then a page break), the season page and a record's news open it at the charts; the header has words, no History button",
       [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction", "news"];'),
         state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction" && v !== "news");'),
         tilesTs.includes("{HUB_TILES.map((v) => {"), tilesTs.includes("HUB_VIEWS.map"),
-        seasonTsx.includes('onSelect={() => { historyBack$.update("season"); view$.update("history"); }}'), seasonTsx.includes("<HistoryLink t={t} />"),
+        seasonTsx.includes('onSelect={() => { historyBack$.update("season"); historyToday$.update(false); view$.update("history"); }}'), seasonTsx.includes("<HistoryLink t={t} />"),
         tilesTs.includes('(view === "attraction" || view === "season" || view === "history" || view === "news")'), !/tileHistory|historyBack|IconLegend/.test(header),
-        histTsx.indexOf("<TodayCard />") >= 0 && histTsx.indexOf("<TodayCard />") < histTsx.indexOf("<div className={styles.pageBreak} />") &&
+        histTsx.indexOf("{dayFirst && <TodayCard />}") >= 0 && histTsx.indexOf("<TodayCard />") < histTsx.indexOf("{dayFirst && todayBreak && <div className={styles.pageBreak} />}") &&
           histTsx.indexOf("<div className={styles.pageBreak} />") < histTsx.indexOf("<PagePart name={t(HUB_LOC.pageHistoryGuests)} />"),
-        statusTsx.includes('if (view === "history") view$.update(historyBack$.value);') && statusTsx.includes('const todayOpen = todayOk && view === "history";'),
+        statusTsx.includes('if (view === "history" && dayFirst) { view$.update(historyBack$.value); return; }') && statusTsx.includes("historyToday$.update(true);") &&
+          statusTsx.includes('const todayOpen = todayOk && view === "history" && dayFirst;') && fs.readFileSync(path.join(srcDir, "hub", "NewsView.tsx"), "utf8").includes('toggleFold("history", "records"); historyToday$.update(false);'),
         header.includes("{t(HUB_LOC.mapOpen)}")],
       [true, true, true, false, true, true, true, true, true, true, true]);
   }
@@ -1991,7 +1992,7 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
-      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockMoreOn",
+      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "pagerKeepTail", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
       "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "scoreRow", "passRow",

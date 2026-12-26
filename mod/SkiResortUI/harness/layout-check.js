@@ -282,8 +282,16 @@
     // The season card stands in place of the season page until the player closes it
     const close = q(cls("cardWays") + " button", panel());
     if (close) { close.click(); await settle(); }
-    return qa(cls("seasonLink"), panel()).find((e) => e.textContent.trim() === "History") || null;
+    const link = qa(cls("seasonLink"), panel()).find((e) => e.textContent.trim() === "History") || null;
+    if (!link) return null;
+    // "History" opens the charts, never the day; the status line then puts the day before them (view 6 = all of it)
+    link.click();
+    await settle();
+    if (dayShown()) return null;
+    return q(cls("statusButton"), panel()) || { click() {} };
   }
+  /** The Today card is on the page (its heading is the first row of the History view the status line opens). */
+  const dayShown = () => qa(cls("infoHeader"), panel()).some((e) => e.textContent.trim() === "Today on the mountain");
   /** Opens view v. Returns "" or why it does not show: a season page that is not there must fail and never pass as Finances. */
   async function openView(v) {
     const b = await viewButton(v);
@@ -685,7 +693,7 @@
         note("history paging, strip closed: checked");
       }
       for (const sc of [1, 1.1, 1.2, 1.25, 1.35, 1.5]) {
-        const mustFit = sc <= (closed ? 1.35 : 1.25);
+        const mustFit = sc <= (closed ? 1.35 : v === 0 ? 1.1 : 1.25);   // the Overview (view 0) shares the panel with the mountain picture
         const tag = `text scale ${sc}, strip ${closed ? "closed" : "open"}`;
         setScale(sc);
         await settle();

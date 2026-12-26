@@ -35,7 +35,7 @@ export function SeasonLink({ sign, t, header }: { sign: Entity; t: Translate; he
   if (!r || r.months <= 0) return <></>;
   return (
     <Tip tip={t(HUB_LOC.seasonLinkTip)}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink, header && styles.infoHeader) }}
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink, header && styles.infoHeader, header && styles.pagerKeepTail) }}
         onSelect={() => { seasonPick$.update(-1); view$.update("season"); }}>
         <div className={styles.infoLabel}><SeasonName season={r.season} /></div>
         <div className={styles.infoValue}><SignedNum value={r.net} unit={Unit.Money} /></div>

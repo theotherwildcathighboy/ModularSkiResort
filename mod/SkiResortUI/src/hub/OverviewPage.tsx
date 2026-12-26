@@ -162,7 +162,7 @@ function Month({ row, l, city, last, loss, t }: {
   return (
     <>
       <PagePart name={monthName(city.month, t)} />
-      <div className={cx(styles.infoLine, styles.infoHeader)}>
+      <div className={cx(styles.infoLine, styles.infoHeader, styles.pagerKeepTail)}>
         <div className={styles.infoLabel}>{t(HUB_LOC.ovThisMonth)}</div>
         <StableWidth samples={samples} align="end" className={cx(styles.scoreNow, styles.scoreMonth)}>{monthName(city.month, t)}</StableWidth>
         <StableWidth samples={samples} align="end" className={cx(styles.scoreLast, styles.scoreMonth)}>{last ? monthName(city.month, t, 1) : ""}</StableWidth>

@@ -25,7 +25,7 @@ import {
   statusWord, todayAvailable, todaySummer, trailListOrder, trailsNightClosed, trailsOpenNow, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
-import { applyWorldPick, historyBack$, problemsOpen$, view$ } from "./hubState";
+import { applyWorldPick, historyBack$, historyToday$, problemsOpen$, view$ } from "./hubState";
 import { Mountain } from "./Mountain";
 import { mountainOn, mountainStorm } from "./mountainRules";
 import { OverviewReason } from "./OverviewReason";
@@ -567,7 +567,8 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
   // the status line opens the Today card only while there is a day to show; when that ends, an open card closes.
   const todayOk = todayAvailable(row, l);
   const view = useValue(view$);
-  const todayOpen = todayOk && view === "history";
+  const dayFirst = useValue(historyToday$);
+  const todayOpen = todayOk && view === "history" && dayFirst;
   // The lesser facts give way before the sentence is cut (useStatusDrop): the key is everything the line draws
   const drop = useStatusDrop(statusRef, [liftState.kind, limited, l ? l.runsOpen : "", l ? l.runsPartly : "", row ? row.runs : "", l ? l.status : "", condWord ? condWord[1] : "",
     snow && l ? `${l.snowDepthCm}|${l.snowPct}|${l.snowEstimated}` : "", seasonHint ? seasonHint[1] : "", inches, waiting].join("|"));
@@ -601,8 +602,10 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
           {todayOk ? (
             <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.statusButton, todayOpen && styles.buttonOn) }}
               onSelect={() => {
-                if (view === "history") view$.update(historyBack$.value);
-                else { if (view !== "season") historyBack$.update(view); view$.update("history"); }
+                if (view === "history" && dayFirst) { view$.update(historyBack$.value); return; }
+                if (view !== "season" && view !== "history") historyBack$.update(view);
+                historyToday$.update(true);
+                view$.update("history");
               }}>
               {statusInner}
               <Glyph src={todayOpen ? "Media/Glyphs/ThickStrokeArrowUp.svg" : "Media/Glyphs/ThickStrokeArrowDown.svg"} className={styles.statusChevron} />
