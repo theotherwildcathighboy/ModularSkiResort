@@ -66,25 +66,35 @@ export function StarCount({ sign }: { sign: Entity }): JSX.Element {
   );
 }
 
-function needValue(n: StarNeed, t: Translate): ReactNode {
+/** Only a trail and a lift have a length to reach. A shorter one can stand there, so the row names it. */
+const hasLength = (n: StarNeed): boolean => n.kind === STAR_NEED.Trail || n.kind === STAR_NEED.Lift;
+
+function needValue(n: StarNeed, imperial: boolean, t: Translate): ReactNode {
+  if (isOneThing(n) && hasLength(n)) return <LocText entry={HUB_FMT.starNoneLong} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial) }} />;
   if (isOneThing(n)) return t(HUB_LOC.starNone);
   if (n.months < n.monthsNeeded) return <LocText entry={HUB_FMT.starMonths} args={{ N: numArg(n.months, Unit.Integer), GOAL: numArg(n.monthsNeeded, Unit.Integer) }} />;
   if (n.kind === STAR_NEED.YearProfit) return <SignedNum value={n.now} unit={Unit.Money} />;
   return <LocText entry={HUB_FMT.starNow} args={{ N: numArg(n.now, Unit.Integer), GOAL: numArg(n.goal, Unit.Integer) }} />;
 }
 
-/** One month in the tip of the good months: its three numbers and what made it fall short. */
+/** One month in the tip of the good months: the numbers that count for this star and what made it fall short. */
 function MonthLine({ m, star, t }: { m: StarMonth; star: number; t: Translate }): JSX.Element {
   const MONTH = monthName(m.month, t), N = numArg(m.guests, Unit.Integer), WHY = t(WHY_TEXT[monthWhy(m, star)]);
-  return m.open < 0 ? <LocText entry={HUB_FMT.starMonthOld} args={{ MONTH, N, WHY }} />
+  if (m.open < 0) return <LocText entry={HUB_FMT.starMonthOld} args={{ MONTH, N, WHY }} />;
+  return star < MAX_STARS ? <LocText entry={HUB_FMT.starMonthFour} args={{ MONTH, N, OPEN: numArg(m.open, Unit.Percentage), WHY }} />
     : <LocText entry={HUB_FMT.starMonthLine} args={{ MONTH, N, OPEN: numArg(m.open, Unit.Percentage), FULL: numArg(m.full, Unit.Percentage), WHY }} />;
 }
 
-/** The tips with a number in them. null = NEED_TEXT has the tip, or there is none. */
-function NeedTip({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element | null {
+/** What counts as a trail or as a lift: for the stars and for the season goals. */
+export function LengthTip({ lift }: { lift: boolean }): JSX.Element {
+  const args = { LENGTH: meterArg(COUNT_FROM_M, Unit.Length, useUnits().lengthImperial) };
+  return lift ? <LocText entry={HUB_FMT.starTipLift} args={args} /> : <LocText entry={HUB_FMT.starTipTrail} args={args} />;
+}
+
+/** The tips with a number in them. */
+function NeedTip({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial, star = area.stars + 1;
-  if (n.kind === STAR_NEED.Trail) return <LocText entry={HUB_FMT.starTipTrail} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial) }} />;
-  if (n.kind === STAR_NEED.Lift) return <LocText entry={HUB_FMT.starTipLift} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial) }} />;
+  if (hasLength(n)) return <LengthTip lift={n.kind === STAR_NEED.Lift} />;
   if (n.kind === STAR_NEED.Hotel) return <LocText entry={HUB_FMT.starTipHotel} args={{ LENGTH: meterArg(HOTEL_WALK_M, Unit.Length, imperial) }} />;
   const args = { N: numArg(GOOD_GUESTS[star >= MAX_STARS ? 1 : 0], Unit.Integer), OPEN: numArg(LIFT_OPEN_PCT, Unit.Percentage), FULL: numArg(FULL_MAX_PCT, Unit.Percentage) };
   return (
@@ -97,13 +107,13 @@ function NeedTip({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Transl
 const TIP_WITH_NUMBERS: readonly number[] = [STAR_NEED.Trail, STAR_NEED.Lift, STAR_NEED.Hotel, STAR_NEED.GoodMonths];
 
 function NeedRow({ n, area, t }: { n: StarNeed; area: ResortStarsArea; t: Translate }): JSX.Element {
-  const [name, tip] = NEED_TEXT[n.kind], share = Math.round(100 * needShare(n)), months = n.kind === STAR_NEED.GoodMonths;
+  const [name, tip] = NEED_TEXT[n.kind], share = Math.round(100 * needShare(n)), months = n.kind === STAR_NEED.GoodMonths, imperial = useUnits().lengthImperial;
   return (
     <Tip tip={TIP_WITH_NUMBERS.indexOf(n.kind) >= 0 ? <NeedTip n={n} area={area} t={t} /> : tip && t(tip)}>
       <div className={styles.starNeed}>
         <div className={styles.starNeedLine}>
           <div className={styles.starNeedName}>{t(name)}</div>
-          <div className={styles.starNeedValue}>{needValue(n, t)}</div>
+          <div className={styles.starNeedValue}>{needValue(n, imperial, t)}</div>
         </div>
         {months && (
           <div className={styles.starMonths}>
@@ -137,7 +147,7 @@ function KnownFor({ area, t }: { area: ResortStarsArea; t: Translate }): JSX.Ele
       tip={<TipLines lines={[
         <LocText key="p" entry={HUB_FMT.knownTip} args={{ PCT: numArg(SPECIALTY_PCT, Unit.Percentage) }} />, t(HUB_LOC.knownTipFamilies),
         <LocText key="e" entry={HUB_FMT.knownTipExperts} args={{ HEIGHT: meterArg(EXPERT_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipNight),
-        <LocText key="b" entry={HUB_FMT.knownTipBig} args={{ HEIGHT: meterArg(BIG_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipMost)]} />} />
+        <LocText key="b" entry={HUB_FMT.knownTipBig} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial), HEIGHT: meterArg(BIG_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipMost)]} />} />
   );
 }
 
@@ -162,7 +172,7 @@ export function ResortStars({ sign, t }: { sign: Entity; t: Translate }): JSX.El
         tip={<TipLines lines={[
           <LocText key="n" entry={HUB_FMT.starCount} args={{ N: numArg(area.stars, Unit.Integer), MAX: numArg(MAX_STARS, Unit.Integer) }} />,
           missing.length > 0 && t(HUB_LOC.starTipNext),
-          missing.length > 0 && done.length > 0 && <LocText key="d" entry={HUB_FMT.starDone} args={{ LIST: done.map((n) => t(NEED_TEXT[n.kind][0])).join(", ") }} />, t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
+          missing.length > 0 && done.length > 0 && <LocText key="d" entry={HUB_FMT.starDone} args={{ LIST: done.map((n) => t(NEED_TEXT[n.kind][0])).join(" · ") }} />, t(HUB_LOC.starTip), t(HUB_LOC.starTipBonus)]} />} />
       {near.map((n) => <NeedRow key={n.kind} n={n} area={area} t={t} />)}
       {more.length > 0 && (
         <Fold view="overview" id="stars" label={t(HUB_LOC.starMore)} value={numArg(more.length, Unit.Integer)}>

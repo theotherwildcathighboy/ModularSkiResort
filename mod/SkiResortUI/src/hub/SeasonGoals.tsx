@@ -13,6 +13,7 @@ import { Fold } from "./fit";
 import { GOAL_PCT, buildsNow, cardGoals, goalShare, goalsOf, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
 import { monthOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { LengthTip } from "./ResortStars";
 import { FlexBar, Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -48,8 +49,9 @@ function goalValue(g: SeasonGoalRow): ReactNode {
 /** `from`: SeasonGoalsArea.from. Before that month a goal of the season only says from when it counts, the one to build counts already. */
 function GoalLine({ g, from, t }: { g: SeasonGoalRow; from: number; t: Translate }): JSX.Element {
   const share = Math.round(100 * goalShare(g)), later = from >= 0 && !buildsNow(g);
+  const long = g.kind === SEASON_GOAL.Trails || g.kind === SEASON_GOAL.Lifts;
   return (
-    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : g.atEnd && t(HUB_LOC.goalTipEnd)}>
+    <Tip tip={g.reached ? t(HUB_LOC.goalReached) : long ? <LengthTip lift={g.kind === SEASON_GOAL.Lifts} /> : g.atEnd && t(HUB_LOC.goalTipEnd)}>
       <div className={styles.starNeed}>
         <div className={styles.starNeedLine}>
           <div className={styles.starNeedName}>{t(GOAL_TEXT[g.kind])}</div>

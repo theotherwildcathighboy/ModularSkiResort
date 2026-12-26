@@ -1,5 +1,5 @@
 // The pure rules of what a ski area is known for: at most two specialties, the strongest, each from what stands there (with everything open).
-// Its own guests come MorePct more often, nobody comes less. Nothing is saved: SeasonGoalSystem works it out at every check, and a new answer has to
+// Its own guests come MorePct more often, nobody comes less. Nothing is saved: ResortStarSystem works it out at every check, and a new answer has to
 // hold for a day (Hold).
 // The groups are ones the ski day knows already: the age, the rating a skier starts at, the hour, resident or tourist. Tests: ResortBatch SP-*.
 
@@ -90,6 +90,15 @@ namespace SkiResortMod.Systems
                 return false;
             k.Mask = k.Next;
             return true;
+        }
+
+        /// <summary>For the log and the bridge.</summary>
+        public static string Text(int mask, string between)
+        {
+            string s = "";
+            for (Specialty x = Specialty.Families; x <= Specialty.BigMountain; x++)
+                s += !Has(mask, x) ? "" : (s.Length > 0 ? between : "") + x;
+            return s;
         }
 
         public static bool Has(int mask, Specialty s) => (mask & 1 << (int)s) != 0;
