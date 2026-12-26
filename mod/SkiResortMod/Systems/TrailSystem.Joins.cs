@@ -296,7 +296,7 @@ namespace SkiResortMod.Systems
                 return false;
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, shape);
             int geometry = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, geometry, fs, 0, false));
             int dropRefund = fs?.DroppedRefund ?? 0;
@@ -308,7 +308,7 @@ namespace SkiResortMod.Systems
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             Version++;   // Trails() reads the new shape from here on (the tree pass reads the other glades through it)
             if (TrailTreeRules.EditFells(IsGladeTrail(e)))
-                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
+                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source, step);
             DropNotice(fs);
             Mod.Log.Info($"{Tag} [{what}] {SkiLog.Ent(e)}: {snap.Points.Length} -> {shape.Count} points, m_Paid {t.m_Paid} kept{SpreadLine(fs)} ({source})");
             return true;

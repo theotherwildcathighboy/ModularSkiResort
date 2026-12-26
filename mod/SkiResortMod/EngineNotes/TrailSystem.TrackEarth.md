@@ -32,7 +32,8 @@ No Trail* file names `HeightmapWriter`. A door file names its own writer only. T
 Every path sets `LastCatTracks` (`CatTracksResult`: the request's sequence, the pieces built, the join index of the refused or
 failed piece). The first line of the apply sets "nothing built", so an exception also reports. The tool keeps the pieces not built.
 
-The ground stays graded after the undo or the delete of a created track. Only Connect takes its ground back.
+The ground stays graded after the delete of a track. The undo of a create or of a Connect takes its ground back.
+The step holds one `GroundPatch` per written piece (see the end of this page).
 
 ## JoinTrackEnds (Connect)
 

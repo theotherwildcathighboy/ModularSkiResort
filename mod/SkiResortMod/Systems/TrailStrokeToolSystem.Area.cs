@@ -91,6 +91,7 @@ namespace SkiResortMod.Systems
         {
             if (AreaMode == on)
                 return;
+            BuildReleasedNow("mode switch");
             Closed();
             AreaMode = on;
             if (on)

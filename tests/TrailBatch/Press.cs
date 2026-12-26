@@ -1,0 +1,86 @@
+// The trail tool's left button, the picked trail and build on release (TrailPressRules). Cases TB-PR1..TB-PR6:
+// - TB-PR1 a press: a handle of the picked trail edits, a press on any other ground or trail starts a stroke
+// - TB-PR2 the bar's acts and the short ways (Shift, Alt) work on the picked trail only; on another trail they pick it
+// - TB-PR3 a click picks, unpicks, or says a trail needs a length; it never builds
+// - TB-PR4 a released stroke is built once or dropped with its reason, never kept and never tried twice
+// - TB-PR5 a felled tree does not stand up on a trail that lies there now
+// - TB-PR6 the tool's sources: one shape for the price and the build, undo by serial, trees and ground on the undo step
+
+using System;
+using System.Linq;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace TrailBatch
+{
+    internal static partial class Program
+    {
+        private static void PressTests()
+        {
+            var all = (TrailPressOn[])Enum.GetValues(typeof(TrailPressOn));
+            var ops = (TrailOp[])Enum.GetValues(typeof(TrailOp));
+            bool[] bits = { false, true };
+
+            const string P = "TB-PR1";
+            foreach (TrailPressOn on in all)
+            {
+                TrailPressAct want = on == TrailPressOn.PickedNode ? TrailPressAct.MoveNode : on == TrailPressOn.PickedEdge ? TrailPressAct.MoveEdge : TrailPressAct.Stroke;
+                Check(TrailPressRules.Press(on, TrailOp.None, false, false) == want, P, $"a plain press on {on}: {want}");
+            }
+
+            const string O = "TB-PR2";
+            foreach (TrailPressOn on in all) foreach (TrailOp op in ops) foreach (bool shift in bits) foreach (bool alt in bits)
+            {
+                TrailPressAct act = TrailPressRules.Press(on, op, shift, alt);
+                bool other = on == TrailPressOn.Trail || on == TrailPressOn.Bowl;
+                bool edit = act != TrailPressAct.None && act != TrailPressAct.Stroke && act != TrailPressAct.Pick;
+                Check(!edit || TrailPressRules.OnPicked(on), O, $"{act} only on the picked trail (on {on}, act {op}, shift {shift}, alt {alt})");
+                if (other && (op != TrailOp.None || shift || alt))
+                    Check(act == TrailPressAct.Pick, O, $"an edit on another trail picks it ({on}: {act})");
+                if (op != TrailOp.None)
+                    Check(act != TrailPressAct.Stroke, O, $"a waiting act never starts a stroke ({on}, {op})");
+                if (shift)
+                    Check(act != TrailPressAct.Stroke, O, $"Shift never starts a stroke ({on})");
+            }
+            Check(TrailPressRules.Press(TrailPressOn.PickedBody, TrailOp.Split, false, false) == TrailPressAct.SplitHere &&
+                  TrailPressRules.Press(TrailPressOn.PickedNode, TrailOp.Cut, false, false) == TrailPressAct.CutHere &&
+                  TrailPressRules.Press(TrailPressOn.PickedEdge, TrailOp.Point, false, false) == TrailPressAct.AddPoint, O, "each act of the bar, also on a handle");
+            Check(TrailPressRules.Press(TrailPressOn.PickedEnd, TrailOp.None, true, false) == TrailPressAct.SplitOrJoin &&
+                  TrailPressRules.Press(TrailPressOn.PickedEnd, TrailOp.None, false, true) == TrailPressAct.MoveNode &&
+                  TrailPressRules.Press(TrailPressOn.PickedBody, TrailOp.None, false, true) == TrailPressAct.AddPoint, O, "the short ways as before");
+
+            const string C = "TB-PR3";
+            foreach (bool picked in bits)
+            {
+                Check(TrailPressRules.Click(TrailPressOn.Trail, picked) == TrailClickAct.Pick && TrailPressRules.Click(TrailPressOn.Bowl, picked) == TrailClickAct.Pick, C, "a click on a trail picks it");
+                Check(TrailPressRules.Click(TrailPressOn.Ground, picked) == (picked ? TrailClickAct.Unpick : TrailClickAct.TooShort), C, "a click on the ground lets go, or says why nothing was built");
+            }
+            Check(all.Where(TrailPressRules.OnPicked).All(on => TrailPressRules.Click(on, true) == TrailClickAct.None), C, "a click on the picked trail keeps it");
+
+            const string N = "TB-PR4";
+            Check(TrailPressRules.Next(true, false, "REFUSE_MONEY") == DirectBuild.Wait && TrailPressRules.Next(true, true, null) == DirectBuild.Wait, N, "nothing happens while a create is out");
+            Check(TrailPressRules.Next(false, true, "REFUSE_LAND") == DirectBuild.Drop && TrailPressRules.Next(false, false, "REFUSE_MONEY") == DirectBuild.Drop, N, "a refused stroke goes at once");
+            Check(TrailPressRules.Next(false, true, null) == DirectBuild.Wait && TrailPressRules.Next(false, false, null) == DirectBuild.Build, N, "a cat track waits for its grade, a trail does not");
+
+            const string T = "TB-PR5";
+            var ring = new[] { new float2(0f, 0f), new float2(20f, 0f), new float2(20f, 100f), new float2(0f, 100f) };
+            var rings = new[] { null, ring };
+            float4[] boxes = TrailTreeRules.Boxes(rings);
+            Check(TrailTreeRules.Taken(new float2(10f, 50f), rings, boxes) && !TrailTreeRules.Taken(new float2(30f, 50f), rings, boxes) &&
+                  !TrailTreeRules.Taken(new float2(10f, 120f), rings, boxes), T, "inside a trail that stands: no tree; beside it: the tree is back");
+            Check(!TrailTreeRules.Taken(float2.zero, new float2[][] { null }, TrailTreeRules.Boxes(new float2[][] { null })), T, "a bowl has no ring and takes no tree away");
+
+            const string S = "TB-PR6";
+            string tool = CtSrc("TrailStrokeToolSystem.cs"), direct = CtSrc("TrailStrokeToolSystem.Direct.cs"), sys = CtSrc("TrailSystem.cs");
+            Check(tool.Split(new[] { "= StrokeShape()" }, StringSplitOptions.None).Length == 3 && tool.Split(new[] { "TrailEditRules.SnapRaw(" }, StringSplitOptions.None).Length == 2, S,
+                  "the readout and the release use one shape: the price shown is the price charged");
+            Check(tool.Contains("m_OpenSerial = m_Trails.UndoSerial;") && tool.Contains("RequestUndo(source, m_OpenSerial)") && sys.Contains("UndoTop <= floor"), S,
+                  "a right click undoes only what was built since the tool opened");
+            Check(CtSrc("TrailSystem.TrackEarth.cs").Contains("step.Ground.Add(new GroundPatch { Rect = plans[k].Rect, Pre = plans[k].Pre, After = plans[k].After })"), S, "the undo of a cat track has its ground");
+            Check(sys.Contains("StandTreesUp(step.Felled)") && new[] { "TrailSystem.Edit.cs", "TrailSystem.Joins.cs", "TrailSystem.TrackEarth.cs" }.All(f => CtSrc(f).Contains("source, step)")), S,
+                  "the undo of a create, an edit and a join has its trees");
+            Check(CtSrc("TrailSystem.Edit.cs").Contains("Take(e, true)") && CtSrc("TrailSystem.Joins.cs").Contains("Take(e, true)"), S, "and its snow");
+            Check(direct.Contains("on && HasPending"), S, "strokes that wait for Create are never built by the check");
+        }
+    }
+}

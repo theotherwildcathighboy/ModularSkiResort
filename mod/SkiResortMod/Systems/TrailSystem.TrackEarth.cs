@@ -1,7 +1,7 @@
 // The cat track grade's apply, the terrain door of the trail tool's Cat track mode (gate TRAILTERRAIN: the only file that names TrackBed).
 // ApplyCatTracks (PostTool, one request with every pending piece in join order):
 // trail rules and money, a dry pass with every guard (any refusal: nothing is written), the verified writes, then a trail per written piece.
-// The ground stays graded on undo. A failed write stops; the tool keeps the pieces not built (LastCatTracks).
+// The undo of a created track takes its ground back. A failed write stops; the tool keeps the pieces not built (LastCatTracks).
 // JoinTrackEnds (PostTool, the hub's Connect): each loose end of a cat track bends onto its host and only the bent stretch is graded. An end
 // that cannot be graded stays and says why (JoinRefusal, the trail's row in the hub). One undo step takes the shape and the ground back.
 // Logs: one "[track]" line per apply and per refusal. Engine notes: EngineNotes/TrailSystem.TrackEarth.md
@@ -155,7 +155,10 @@ namespace SkiResortMod.Systems
                 Entity made = Create(t.Shape, TrailRules.TrailCatTrack, flags, $"cat track {k + 1}/{n} ({source})", true);
                 if (made == Entity.Null)
                     continue;
-                FellTreesIn(made, t.Shape, null, "cat track " + source);   // the one tree rule (TrailSystem.Trees.cs)
+                UndoStep step = m_Undo[m_Undo.Count - 1];   // Create pushed it: the undo takes this piece's ground and trees back
+                if (plans[k].Changed > 0)
+                    step.Ground.Add(new GroundPatch { Rect = plans[k].Rect, Pre = plans[k].Pre, After = plans[k].After });
+                FellTreesIn(made, t.Shape, null, "cat track " + source, step);   // the one tree rule (TrailSystem.Trees.cs)
                 ApplyCreateJoins(made, t.Joins, source);
             }
             double trailsMs = sw.Elapsed.TotalMilliseconds;

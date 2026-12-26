@@ -210,7 +210,7 @@ namespace SkiResortMod.Systems
             bool readout = (drawing || pending) && live != null;
             string promptKey = PromptKey(mode, hover);
             // over a readout, no "Draw a trail" / "New trail, not built yet": the readout is the trail
-            if (promptKey != null && !(readout && (promptKey == "PROMPT" || promptKey == "PROMPT_PENDING")))
+            if (promptKey != null && !(readout && (promptKey == "PROMPT" || promptKey == "PROMPT_DIRECT" || promptKey == "PROMPT_PENDING")))
             {
                 m_Prompt.value = LocalizedString.Id(Prefix + promptKey);
                 AddMouseTooltip(m_Prompt);
@@ -399,8 +399,12 @@ namespace SkiResortMod.Systems
                         return "PROMPT_PENDING";
                 }
             }
+            if (m_Tool.Op != TrailOp.None)
+                return m_Tool.Op == TrailOp.Split ? "PROMPT_OP_SPLIT" : m_Tool.Op == TrailOp.Cut ? "PROMPT_OP_CUT" : "PROMPT_OP_POINT";
             if (hover == Entity.Null)
-                return "PROMPT";
+                return m_Tool.BuildOnRelease ? "PROMPT_DIRECT" : "PROMPT";
+            if (hover != m_Tool.Picked)
+                return "PROMPT_PICK";
             switch (m_Tool.HoverHandle)
             {
                 case TrailStrokeToolSystem.HandleKind.Node:

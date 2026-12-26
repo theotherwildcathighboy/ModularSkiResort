@@ -685,7 +685,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
-                    "Opens the trail tool, then the bowl brush, then closes. Ctrl + mouse wheel sets the width or brush size. Default " +
+                    "Opens and closes the trail tool. Ctrl + mouse wheel sets the width or brush size. Default " +
                     "Ctrl+Shift+T."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleTrailTool), "Toggle trail tool" },

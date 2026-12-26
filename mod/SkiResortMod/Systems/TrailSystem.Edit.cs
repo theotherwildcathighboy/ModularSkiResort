@@ -61,6 +61,10 @@ namespace SkiResortMod.Systems
         public void RequestSplit(Entity trail, int node, string source) =>
             m_Requests.Add(new Request { Op = Op.Split, Target = trail, Index = node, Source = source });
 
+        /// <summary>Queues a split at the place <paramref name="atM"/> m along the trail (the bar's Split): a control node is set there.</summary>
+        internal void RequestSplitAt(Entity trail, float atM, string source) =>
+            m_Requests.Add(new Request { Op = Op.Split, Target = trail, Index = -1, At = atM, Source = source });
+
         /// <summary>Queues a join of two trails whose end and start meet (either order).</summary>
         public void RequestJoin(Entity a, Entity b, string source) =>
             m_Requests.Add(new Request { Op = Op.Join, Target = a, Other = b, Source = source });
@@ -137,7 +141,7 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[{what}] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, true);   // with its snow: the undo lays it back as it was
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, newPaid, fs, 0, false).Unpinned());
             int dropRefund = fs?.DroppedRefund ?? 0;
@@ -151,9 +155,9 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             // the new ground the edit gave the trail loses its trees (TrailTreeRules; a glade trail keeps its trees, the glade tool
-            // sets them). Felled trees stay on this step's undo (the bulldozer's rule).
+            // sets them). This step's undo stands them up again.
             if (TrailTreeRules.EditFells(IsGladeTrail(e)))
-                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
+                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source, step);
             SlopeBand band = RateRing(shape, out SlopeBand b, out float g) ? b : SlopeBand.Flat;
             Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band, band == SlopeBand.Flat ? float.NaN : g);
             DropNotice(fs);
@@ -162,7 +166,7 @@ namespace SkiResortMod.Systems
                          $"{SpreadLine(fs)} ({source})");
         }
 
-        private void SplitAt(Entity e, int k, string source)
+        private void SplitAt(Entity e, int k, float atM, string source)
         {
             if (!IsLiveTrail(e))
             {
@@ -172,6 +176,8 @@ namespace SkiResortMod.Systems
             if (RefuseBowl(e, "split", source))
                 return;
             TrailShape shape = ShapeOf(e);
+            if (k < 0)
+                shape = TrailEditRules.InsertNode(shape, atM, out k);   // the snapshot below keeps the points as they were
             if (!TrailEditRules.Split(shape, k, out TrailShape head, out TrailShape tail))
             {
                 Refuse("REFUSE_SPLIT", 0, $"[split] {SkiLog.Ent(e)} at point {k} of {shape.Count}: not an inner node, or a piece under " +
@@ -415,7 +421,7 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[features] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, k2 != t.m_Kind);   // Groomed <-> natural: with its snow
             const int unparkRefund = 0;
             if (unpark)
                 Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");

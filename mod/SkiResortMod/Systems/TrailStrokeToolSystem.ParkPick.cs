@@ -36,6 +36,7 @@ namespace SkiResortMod.Systems
             string r = Activate(0f, source);
             if (!Active)
                 return r;
+            BuildReleasedNow("park mode");
             Closed();
             ParkPicking = true;
             m_ParkPickOnStart = true;

@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, clampGladeLevel, hubTriggers } from "../bindings";
+import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, TRAIL_OP, clampGladeLevel, hubTriggers, sameEntity, NULL_ENTITY } from "../bindings";
 import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, SignToolState } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { buildMeta } from "./buildItems";
@@ -135,6 +135,38 @@ function modeCell(draw: DrawRun, t: Translate): DockCell {
   };
 }
 
+/** The picked trail's bar: its name and what can be done to it. It takes the Mode cell's place until a click on the ground. */
+function pickedCell(draw: DrawRun, t: Translate): DockCell {
+  const op = (key: string, text: LocEntry, tip: LocEntry, id: number) =>
+    ({ key, label: t(text), tip: t(tip), on: draw.op === id, disabled: draw.pickedBowl, onSelect: () => hubTriggers.setDrawRun("op", id) });
+  return {
+    key: "picked",
+    label: draw.pickedName,
+    wide: true,
+    control: (
+      <Seg items={[
+        op("split", HUB_LOC.dockSplit, HUB_LOC.dockSplitTip, TRAIL_OP.Split),
+        op("cut", HUB_LOC.dockCut, HUB_LOC.dockCutTip, TRAIL_OP.Cut),
+        op("point", HUB_LOC.dockPoint, HUB_LOC.dockPointTip, TRAIL_OP.Point),
+        { key: "trees", label: t(HUB_LOC.sectionTrees), on: false, tip: t(HUB_LOC.treesApplyTo), onSelect: () => hubTriggers.gladeToggle() },
+        { key: "delete", label: t(HUB_LOC.dockDelete), on: false, tip: t(HUB_LOC.dockDeleteTip), onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) },
+      ]} />
+    ),
+  };
+}
+
+/** The first row of the drawing modes: what waits, what is picked, else the modes. */
+function headCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
+  if (draw.pending && !draw.direct) return pendingCells(draw, buildKey, t);
+  return [sameEntity(draw.picked, NULL_ENTITY) ? modeCell(draw, t) : pickedCell(draw, t)];
+}
+
+/** Build on release: off, strokes wait for Create. */
+function directCell(draw: DrawRun, t: Translate): DockCell {
+  return { key: "direct", label: t(HUB_LOC.dockDirect), room: true,
+    control: <Check on={draw.pending && !draw.direct ? null : draw.direct} tip={t(HUB_LOC.dockDirectTip)} onSet={(on) => hubTriggers.setDrawRun("direct", on ? 1 : 0)} /> };
+}
+
 /* A drawn trail waits for Create. Create and Cancel take the Mode cell's place (a mode change would drop the trail);
  * each button carries its key as the vanilla key cap: the player's Build key (keys.build, no cap when unbound) and Esc (the frontend's Back
  * closes the tool, which discards the trail). A blocked Create is off and its tooltip says why (C# pendingBlock: too short, no money; a
@@ -184,12 +216,13 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: Order
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
   const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
   return [
-    ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
+    ...headCells(draw, t, buildKey),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
     { key: "guns", label: t(HUB_LOC.runPropsGuns), room: true, control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? tip("guns") : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
     snapCell(draw, t),
     { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? tip("lights") : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
     { key: "signs", label: t(HUB_LOC.trailSigns), control: <Check on={draw.signs} tip={t(HUB_LOC.dockSigns)} onSet={(on) => hubTriggers.setDrawRun("signs", on ? 1 : 0)} /> },
+    directCell(draw, t),
   ];
 }
 
@@ -259,7 +292,7 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
  *  fold (the first page has no free cell; Dig only is wide, so its label fits at every text scale). One width over every piece. */
 function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
-    ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
+    ...headCells(draw, t, buildKey),
     { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
       control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     snapCell(draw, t),
@@ -267,6 +300,7 @@ function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[
       control: <Check on={draw.skiWay} tip={t(HUB_LOC.catTrackSkiWayTip)} onSet={(on) => hubTriggers.setDrawRun("skiWay", on ? 1 : 0)} /> },
     { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope),
       control: <Check on={draw.evenSlope} tip={t(HUB_LOC.catTrackEvenSlopeTip)} onSet={(on) => hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)} /> },
+    directCell(draw, t),
   ];
 }
 

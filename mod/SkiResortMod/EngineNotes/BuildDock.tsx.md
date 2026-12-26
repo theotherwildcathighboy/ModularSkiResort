@@ -15,6 +15,9 @@ There is one cell builder per tool: trail, bowl, park, cat track, trees, planner
 The merge overlay has no cell builder. A lift station or a lift line adds the Type row. This row has one chip per complete lift type.
 It is locked while a line is drawn.
 
+The first row of the trail tool (`headCells`) shows Create and Cancel while a trail waits. Else it shows the bar of the picked trail. With no
+picked trail it shows the Mode chips.
+
 ## Key hints and the view toggle
 
 The key hints list the mouse actions and keys of the tool (`hubRules.toolKeyHints`). They show the player's own chords (C#

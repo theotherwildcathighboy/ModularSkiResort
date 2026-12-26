@@ -24,5 +24,12 @@ The filter is the planner's: a Tree, with no Owner (sub-objects stay), not Delet
 
 ## The end state
 
-The end state is the bulldozer's (`RunAreaEmit.DeleteLikeBulldozer`): plain Deleted, with the structural changes after the read. Felled
-trees stay felled on Undo and on a delete, and nothing is billed. The system never writes the terrain.
+The end state is the bulldozer's (`RunAreaEmit.DeleteLikeBulldozer`): plain Deleted, with the structural changes after the read. Nothing is
+billed. The system never writes the terrain. A delete of the trail leaves the ground bare.
+
+## Undo
+
+`FellTreesIn` records each tree on the undo step of its caller (`FelledTree`: prefab, transform, `Tree`, seed, elevation and the glade
+member). The undo creates them again from the prefab's archetype (`StandTreesUp`), with their age and state. That is how the game creates a planted tree. The entity is
+new, so nothing that pointed at the old one finds it. A tree stays away when a trail, a road, a building or another object stands on its place
+now (`TrailTreeRules.Taken`, `Occupied`). The planner's build has no step here, so its trees stay felled. The record is not saved, like the undo itself.

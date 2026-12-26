@@ -227,6 +227,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailSignSystem.Closures.md`](TrailSignSystem.Closures.md) -> TrailSignSystem.Closures: the live closed, seasonal and hazard sign layers, trailhead names and gantry lodges
 - [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem.Plan: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
 - [`TrailSnowRules.md`](TrailSnowRules.md) -> TrailSnowRules: the per-segment snow model (made vs natural depth, open bars and continuity, bill, ice, melt)
+- [`TrailStrokeToolSystem.Direct.md`](TrailStrokeToolSystem.Direct.md) -> TrailStrokeToolSystem.Direct: press, pick and build on release
 - [`TrailStrokeToolSystem.Grade.md`](TrailStrokeToolSystem.Grade.md) -> TrailStrokeToolSystem.Grade: the trail tool's Cat track mode, its split solve, Create and rate on release
 - [`TrailStrokeToolSystem.Lots.md`](TrailStrokeToolSystem.Lots.md) -> TrailStrokeToolSystem.Lots: which building lots the trail tool reads, when it reads them, and what a readout pays
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)

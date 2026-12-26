@@ -199,7 +199,7 @@ namespace TrailBatch
             Check(!TrailEditRules.PastEnd(next, last, wall) && !TrailEditRules.PastEnd(next, last, wall + 2f * on) && TrailEditRules.PastEnd(next, last, wall + 4f * on) &&
                   TrailEditRules.PastEnd(next, 0, next.Pos[0] - 4f * on) && !TrailEditRules.PastEnd(next, 0, next.Pos[0] + 4f * on) &&
                   !TrailEditRules.PastEnd(null, 0, on), "TB-JN2", "PastEnd: beyond the end no wall handle, on the dot and beside the trail it stays");
-            Check(tool.Contains("HoverHandle == HandleKind.Node && Hover != Entity.Null && !HoverBuiltEnd)") && tool.Contains("TrailEditRules.EndDrawsOn(HoverNode, s.Count, false)") &&
+            Check(CtSrc("TrailStrokeToolSystem.Direct.cs").Contains("HoverBuiltEnd ? TrailPressOn.PickedEnd : TrailPressOn.PickedNode") && tool.Contains("TrailEditRules.EndDrawsOn(HoverNode, s.Count, false)") &&
                   pend.Contains("TrailEditRules.EndDrawsOn(HoverNode, m_Pending[HoverPiece].Count, false)") && tool.Contains("TrailEditRules.PastEnd(s, k, m_Cursor)"),
                   "TB-JN2", "a press on a built or a pending end does not read the one rule");
         }

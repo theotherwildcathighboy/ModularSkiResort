@@ -1016,6 +1016,17 @@ export const HUB_LOC = {
   dockGarbage: ["SkiResort.Hub.DOCK[Garbage]", "Garbage"],
   dockSnapping: ["SkiResort.Hub.DOCK[Snapping]", "Snapping"],
   dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails. Off: new strokes join only each other."],
+  dockDirect: ["SkiResort.Hub.DOCK[Direct]", "Build on release"],
+  dockDirectTip: ["SkiResort.Hub.DOCK[DirectTip]", "A trail is built and paid when you let go. Off: strokes wait for Create."],
+  /* the bar of the picked trail */
+  dockSplit: ["SkiResort.Hub.DOCK[Split]", "Split"],
+  dockSplitTip: ["SkiResort.Hub.DOCK[SplitTip]", "Makes two trails at the place you click."],
+  dockCut: ["SkiResort.Hub.DOCK[Cut]", "Cut"],
+  dockCutTip: ["SkiResort.Hub.DOCK[CutTip]", "Removes the section you click and refunds its part."],
+  dockPoint: ["SkiResort.Hub.DOCK[Point]", "Add point"],
+  dockPointTip: ["SkiResort.Hub.DOCK[PointTip]", "A new point bends the trail."],
+  dockDelete: ["SkiResort.Hub.DOCK[DeletePicked]", "Delete"],
+  dockDeleteTip: ["SkiResort.Hub.DOCK[DeletePickedTip]", "Removes the trail and refunds what it cost."],
   dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets signs at its junctions."],
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],

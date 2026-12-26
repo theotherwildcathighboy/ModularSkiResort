@@ -93,6 +93,7 @@ namespace SkiResortMod.Systems
         private sealed class UndoStep
         {
             public string What;
+            public int Serial;   // PushUndo: steps in order over the session (UndoSerial, UndoTop)
             public readonly List<Entity> Created = new List<Entity>();
             public readonly List<KeyValuePair<Entity, Snapshot>> Changed = new List<KeyValuePair<Entity, Snapshot>>();
             public readonly List<Snapshot> Deleted = new List<Snapshot>();
@@ -101,8 +102,10 @@ namespace SkiResortMod.Systems
             public readonly List<int> Costs = new List<int>();
             /// <summary>Changed holds trails whose ends joined the created trail (TrailSystem.Joins.cs), not the trail a piece was cut from.</summary>
             public bool Joins;
-            /// <summary>The ground a cat track's Connect wrote (TrailSystem.TrackEarth.cs): the undo takes it back too.</summary>
+            /// <summary>The ground a cat track's create or Connect wrote (TrailSystem.TrackEarth.cs): the undo takes it back too.</summary>
             public readonly List<GroundPatch> Ground = new List<GroundPatch>();
+            /// <summary>The trees that fell for the step: the undo stands them up again (TrailSystem.Trees.cs).</summary>
+            public readonly List<FelledTree> Felled = new List<FelledTree>();
         }
 
         private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns }
@@ -121,7 +124,7 @@ namespace SkiResortMod.Systems
             public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
             public bool NoUndo;             // Op.Delete from the planner's batch Undo: no trail-tool undo step
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
-            public float At, Lateral;
+            public float At, Lateral;       // Op.Split with Index -1: the place on the trail (m)
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
             public List<Entity> Targets;    // Op.SnowGuns
             public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order, Index = its sequence (TrailSystem.TrackEarth.cs)
@@ -172,6 +175,10 @@ namespace SkiResortMod.Systems
         public Entity LastCreated { get; private set; }
 
         public int UndoCount => m_Undo.Count;
+        /// <summary>The serial of the last step pushed this session (0: none).</summary>
+        public int UndoSerial { get; private set; }
+        /// <summary>The serial of the step the next undo takes back (0: none).</summary>
+        public int UndoTop => m_Undo.Count > 0 ? m_Undo[m_Undo.Count - 1].Serial : 0;
 
         protected override void OnCreate()
         {
@@ -247,10 +254,10 @@ namespace SkiResortMod.Systems
             m_Requests.Add(new Request { Op = Op.Delete, Target = trail, Source = source, NoUndo = true });
         }
 
-        /// <summary>Queues one undo step.</summary>
-        public void RequestUndo(string source)
+        /// <summary>Queues one undo step. Steps up to the serial <paramref name="floor"/> stay (the tool's right click).</summary>
+        public void RequestUndo(string source, int floor = 0)
         {
-            m_Requests.Add(new Request { Op = Op.Undo, Source = source });
+            m_Requests.Add(new Request { Op = Op.Undo, Index = floor, Source = source });
         }
 
         /// <summary>Queues a typed custom name (the vanilla NameSystem: it survives save, load and the entity remap).</summary>
@@ -349,7 +356,7 @@ namespace SkiResortMod.Systems
                 {
                     Entity made = Create(r.Shape, r.Kind, r.Flags, r.Source, true);
                     if (made != Entity.Null)
-                        FellTreesIn(made, r.Shape, null, "create " + r.Source);   // as the planner's build (TrailSystem.Trees.cs)
+                        FellTreesIn(made, r.Shape, null, "create " + r.Source, m_Undo[m_Undo.Count - 1]);   // as the planner's build (TrailSystem.Trees.cs)
                     ApplyCreateJoins(made, r.Joins, r.Source);
                     break;
                 }
@@ -357,7 +364,7 @@ namespace SkiResortMod.Systems
                     Delete(r.Target, r.Source, !r.NoUndo);
                     break;
                 case Op.Undo:
-                    Undo(r.Source);
+                    Undo(r.Index, r.Source);
                     break;
                 case Op.Rename:
                     if (IsLiveTrail(r.Target))
@@ -367,7 +374,7 @@ namespace SkiResortMod.Systems
                     Edit(r.Target, r.Shape, r.Text, r.Source);
                     break;
                 case Op.Split:
-                    SplitAt(r.Target, r.Index, r.Source);
+                    SplitAt(r.Target, r.Index, r.At, r.Source);
                     break;
                 case Op.Join:
                     JoinTrails(r.Target, r.Other, r.Source);
@@ -569,14 +576,14 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ undo
 
-        private void Undo(string source)
+        private void Undo(int floor, string source)
         {
             while (m_Undo.Count > 0 && IsVoid(m_Undo[m_Undo.Count - 1]))
             {
                 Mod.Log.Info($"{Tag} [undo] the {m_Undo[m_Undo.Count - 1].What} is dropped: its trail is gone and was refunded ({source})");
                 m_Undo.RemoveAt(m_Undo.Count - 1);
             }
-            if (m_Undo.Count == 0)
+            if (m_Undo.Count == 0 || UndoTop <= floor)
             {
                 Notice("UNDO_NONE", 0);
                 Mod.Log.Info($"{Tag} [undo] nothing to undo ({source})");
@@ -634,9 +641,10 @@ namespace SkiResortMod.Systems
             }
             Undone++;
             Version++;
+            int trees = StandTreesUp(step.Felled);   // after Version: the trails that stand now keep their ground (TrailSystem.Trees.cs)
             Notice(back < 0 ? "UNDONE" : back > 0 ? "UNDONE_REFUND" : "UNDONE_FREE", math.abs(back));
-            Mod.Log.Info($"{Tag} [undo] the {step.What}: {removed} removed, {step.Changed.Count} restored, {recreated} re-created, money " +
-                         $"{(back >= 0 ? "+" : "")}{back} ({source})");
+            Mod.Log.Info($"{Tag} [undo] the {step.What}: {removed} removed, {step.Changed.Count} restored, {recreated} re-created, " +
+                         $"{trees} of {step.Felled.Count} felled tree(s) stand again, money {(back >= 0 ? "+" : "")}{back} ({source})");
         }
 
         private bool IsVoid(UndoStep step)
@@ -828,6 +836,7 @@ namespace SkiResortMod.Systems
 
         private void PushUndo(UndoStep step)
         {
+            step.Serial = ++UndoSerial;
             m_Undo.Add(step);
             if (m_Undo.Count > TrailRules.UndoDepth)
                 m_Undo.RemoveAt(0);

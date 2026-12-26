@@ -43,7 +43,7 @@ re-solves every piece (TB-CT10).
 1. `UpdateGrade` runs each update in the mode. When the pending revision or the params change, `Sync` makes new entries.
 2. `SolveQuick` runs on each new entry on the main thread. It finds the grade path from the spine points, the ground, the rect,
    the obstacles and the quick profile. Then it draws the overlay lines. It never builds a raster (GradeBatch GR-31 gate).
-3. After `GradeDebounceMs` (150 ms), with no drag in progress, `LaunchFull` starts `GradeSolver.Run` on a worker. The input is a
+3. After `GradeDebounceMs` (150 ms, or at once with "Build on release"), with no drag in progress, `LaunchFull` starts `GradeSolver.Run` on a worker. The input is a
    `HeightSnapshot` of the rect and the wet layer (`TrackBed.TryInput`). One job runs at a time.
 4. `PollGrade` takes a finished job. A result for an entry that left the book is dropped (`Take`).
 
