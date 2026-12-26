@@ -21,7 +21,6 @@ MUZZLE. muzzle() gives the center and the direction of the mouth. The manifest h
 """
 
 import argparse
-import json
 import math
 import os
 import sys
@@ -38,9 +37,11 @@ if HERE not in sys.path:
 import cs2_asset        # noqa: E402
 import cs2_compose      # noqa: E402
 import cs2_liftdress    # noqa: E402
+import cs2_validate     # noqa: E402
 import cs2_weather      # noqa: E402
 import lift_tower       # noqa: E402
 import snow_props as SP  # noqa: E402
+from carrier_split import manifest_args  # noqa: E402
 
 V = mathutils.Vector
 NAME = "SkiAvalancheCannon"
@@ -1037,7 +1038,7 @@ def triangulate(obj):
     bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-def make(out_root, finish=True, atlas=ATLAS):
+def make(out_root, finish=True, atlas=ATLAS, args=None):
     SP.clear_scene()
     parts = build()
     bpy.context.view_layer.update()
@@ -1087,13 +1088,12 @@ def make(out_root, finish=True, atlas=ATLAS):
     e.location = V((c.y, -c.x, c.z))
     e.rotation_euler = V((t.y, -t.x, t.z)).to_track_quat("Z", "Y").to_euler()
     bpy.context.collection.objects.link(e)
-    man = {"name": NAME, "tris": [tris] + lt, "atlas": atlas, "tint": TINT,
+    man = {"generator": "avalanche_cannon.py", "args": args, "tris": [tris] + lt, "atlas_px": atlas, "tint": TINT,
            "bounds_game_m": {"min": [round(-hi[0], 3), round(lo[2], 3), round(-hi[1], 3)],
                              "max": [round(-lo[0], 3), round(hi[2], 3), round(-lo[1], 3)]},
            "muzzle_game": {"position": [round(v, 3) for v in gc], "direction": [round(v, 4) for v in gt], "bore_radius": R_IN},
            "slopes": slope_report(), "audit": bad, "px_per_m": SP.LAST_REPACK["final"]["px_per_m"] if finish and SP.LAST_REPACK else None}
-    with open(os.path.join(d, f"{NAME}.manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump(man, fh, indent=2)
+    cs2_validate.write_manifest(d, NAME, man)
     print(f"[cannon] muzzle, game local: position {man['muzzle_game']['position']}, direction {man['muzzle_game']['direction']}")
     for row in man["slopes"]:
         print("[cannon] slope", row)
@@ -1111,7 +1111,7 @@ def main():
     ap.add_argument("--stage", help="render the review views into this folder (avalanche_cannon_stage.py)")
     ap.add_argument("--views", default="all")
     a = ap.parse_args(argv)
-    obj, d = make(a.out, finish=not a.no_finish, atlas=a.atlas)
+    obj, d = make(a.out, finish=not a.no_finish, atlas=a.atlas, args=manifest_args(a, os.path.join(HERE, "..", "..")))
     if a.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.blend))
     if a.stage:

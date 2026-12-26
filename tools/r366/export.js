@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Builds the assets of the new looks with Blender, one after the other, and stops at the first failed check (all rights reserved, see LICENSE).
- *   node tools/r366/export.js --group towers|buildings [--with gondola,pump,riser,tram]          prints the commands, builds nothing
+ *   node tools/r366/export.js --group towers|buildings|cannon [--with gondola,pump,riser,tram]          prints the commands, builds nothing
  *   ... --go [--from <step>] [--only <step,...>]    builds into assets/import. A folder that is there already stops the run, --again replaces it
  * Checks of each step: exit code 0, the PASS line, no validation error, the triangles of the reviewed build, the hash of the shared sheet.
  * One Blender at a time at BelowNormal, started only with 6 GB of free RAM. A step over its time limit is stopped (--minutes <n>: another limit).
@@ -92,6 +92,8 @@ const GROUPS = {
         ...(on.includes("riser") ? [{ id: "riser", script: "pump_riser.py", asset: "SkiPumpRiserB", dir: into("props", "B"), tris: [548, 246, 109],
             args: [...words("--look built --letter B --out"), into("props", "B")] }] : []),
     ],
+    cannon: () => [{ id: "cannon", script: "avalanche_cannon.py", asset: "SkiAvalancheCannon", dir: into("buildings", "A"), tris: [3103, 1529, 489],
+        args: ["--out", into("buildings", "A")] }],
 };
 
 // the tram top draws the sheet of base H: its maps must lie beside the build under the name of letter G. Git ignores maps, so they are looked for in every checkout
@@ -154,7 +156,7 @@ function check(step, started, code, log) {
 
 (async () => {
     const group = arg("--group");
-    if (!GROUPS[group]) die("give --group towers or buildings");
+    if (!GROUPS[group]) die("give --group towers, buildings or cannon");
     const on = switches.parse(arg("--with"));
     if (on.length && group !== "buildings") die("--with belongs to --group buildings");
     let steps = GROUPS[group](on);
