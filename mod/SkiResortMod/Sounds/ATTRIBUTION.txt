@@ -10,8 +10,7 @@ https://freesound.org/s/419318/
 Creative Commons 0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 Used in: drive-tbar.wav (cut, leveled, mixed to mono)
 
-"Cable Car Tower Pass.wav" by digifishmusic
-https://freesound.org/s/38643/
-Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
-Changes: cut, leveled, mixed to mono, with short fades; the chair and T-bar sounds also sped up
-Used in: pass-cabin.wav, pass-cabin-2.wav, pass-chair.wav, pass-chair-2.wav, pass-chair-3.wav, pass-chair-4.wav, pass-tbar.wav, pass-tbar-2.wav
+"Passing Chairlift Tower" by andriiperevodchyk
+https://freesound.org/s/519459/
+Creative Commons 0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Used in: pass-chair.wav, pass-chair-2.wav, pass-chair-3.wav, pass-chair-4.wav, pass-cabin.wav, pass-cabin-2.wav, pass-tbar.wav, pass-tbar-2.wav (cut, leveled, speed changed)
