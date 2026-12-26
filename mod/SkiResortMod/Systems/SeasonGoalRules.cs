@@ -167,14 +167,14 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>A month with skiers. Where the ski days are not known (months of older releases), its guests count as skiers, unless the watch says that no lift
-        /// had an hour of the ski season in it.</summary>
+        /// <summary>A month with skiers. Where the ski days are not known (months of older releases), its guests count as skiers. From the first watched month on
+        /// it also needs an hour of the ski season with a lift in service (a month without hours and rides has no row).</summary>
         private static bool SkiMonth(in StarMonth m, List<SkiSeasonMonthRow> watched)
         {
             if (m.SkiDays >= 0)
                 return m.SkiDays > 0;
             int key = m.Key, at = watched.FindIndex(w => w.Key == key);
-            return m.Guests > 0 && (at < 0 || watched[at].Day > 0);
+            return m.Guests > 0 && (at >= 0 ? watched[at].Day > 0 : watched.Count == 0 || key < watched[0].Key);
         }
 
         // ---- The goals

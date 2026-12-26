@@ -298,6 +298,8 @@ namespace ResortBatch
             var months = new List<StarMonth> { Ski(July, 425, -1, -60618), Ski(July + 1, 425, -1, -60618), Ski(July + 5, 640, -1, -22000), Ski(July + 6, 1900, 900, 91000), Ski(July + 7, 10, 1, 0) };
             var watch = new List<SkiSeasonMonthRow> { Watch(July, 0, 0, 900), Watch(July + 1, 0, 0, 900), Watch(July + 5, 1000, 0, 900) };
             C(At(R.Season(July, months, watch), 1, 0), "SG-10", "July and August without ski season hours are no ski months, December is one");
+            watch.RemoveAt(1);
+            C(At(R.Season(July, months, watch), 1, 0) && At(R.Season(July, months, watch.GetRange(1, 1)), 3, 2), "SG-10", "no row after the first one: nothing ran; before the first one nobody watched, so July is the edge and August and December are a loss");
         }
 
         private static GoalFacts Built(GoalFacts f, in SeasonGoal g)
