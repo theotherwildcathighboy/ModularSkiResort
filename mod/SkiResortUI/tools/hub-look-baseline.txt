@@ -110,11 +110,11 @@ a03-attraction-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22
 a03-attraction-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a03-attraction-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a03-attraction-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a03-attraction-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a03-attraction-1080 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a03-attraction-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a03-attraction-1080 | font | 22 | h-panel-close
-a03-attraction-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a03-attraction-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a03-attraction-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a03-attraction-1080 | color | rgb(255, 255, 255) | div
 a03-attraction-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -156,11 +156,11 @@ a03-attraction-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22
 a03-attraction-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a03-attraction-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a03-attraction-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a03-attraction-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a03-attraction-2160 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a03-attraction-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a03-attraction-2160 | font | 22 | h-panel-close
-a03-attraction-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a03-attraction-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a03-attraction-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a03-attraction-2160 | color | rgb(255, 255, 255) | div
 a03-attraction-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -203,11 +203,11 @@ a04-attraction-fold0-1080 | control | pickerChip "Mountain restaurant¢640,000" 
 a04-attraction-fold0-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a04-attraction-fold0-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a04-attraction-fold0-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a04-attraction-fold0-1080 | font | 14 | div infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a04-attraction-fold0-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a04-attraction-fold0-1080 | font | 22 | h-panel-close
-a04-attraction-fold0-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a04-attraction-fold0-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a04-attraction-fold0-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a04-attraction-fold0-1080 | color | rgb(255, 255, 255) | div
 a04-attraction-fold0-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -250,11 +250,11 @@ a04-attraction-fold0-2160 | control | pickerChip "Mountain restaurant¢640,000" 
 a04-attraction-fold0-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a04-attraction-fold0-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a04-attraction-fold0-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a04-attraction-fold0-2160 | font | 14 | div infoLabel infoOp infoValue markSlot problemMoreButton problemText stableValue statusText.statusHintWarn valueLead
 a04-attraction-fold0-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a04-attraction-fold0-2160 | font | 22 | h-panel-close
-a04-attraction-fold0-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a04-attraction-fold0-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a04-attraction-fold0-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a04-attraction-fold0-2160 | color | rgb(255, 255, 255) | div
 a04-attraction-fold0-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -296,11 +296,11 @@ a05-attraction-fold1-1080 | control | pickerChip "Mountain restaurant¢640,000" 
 a05-attraction-fold1-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a05-attraction-fold1-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a05-attraction-fold1-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a05-attraction-fold1-1080 | font | 14 | div infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a05-attraction-fold1-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a05-attraction-fold1-1080 | font | 22 | h-panel-close
-a05-attraction-fold1-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a05-attraction-fold1-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a05-attraction-fold1-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a05-attraction-fold1-1080 | color | rgb(255, 255, 255) | div
 a05-attraction-fold1-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -342,11 +342,11 @@ a05-attraction-fold1-2160 | control | pickerChip "Mountain restaurant¢640,000" 
 a05-attraction-fold1-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a05-attraction-fold1-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a05-attraction-fold1-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a05-attraction-fold1-2160 | font | 14 | div infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a05-attraction-fold1-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a05-attraction-fold1-2160 | font | 22 | h-panel-close
-a05-attraction-fold1-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a05-attraction-fold1-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a05-attraction-fold1-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a05-attraction-fold1-2160 | color | rgb(255, 255, 255) | div
 a05-attraction-fold1-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1179,11 +1179,11 @@ a12-tab-lifts-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22;
 a12-tab-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a12-tab-lifts-1080 | font | 12 | buildLeadText buildStep buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a12-tab-lifts-1080 | font | 12 | buildLeadText buildStep buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a12-tab-lifts-1080 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText statusText.statusHintWarn
 a12-tab-lifts-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a12-tab-lifts-1080 | font | 22 | h-panel-close
-a12-tab-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a12-tab-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a12-tab-lifts-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a12-tab-lifts-1080 | color | rgb(255, 255, 255) | div
 a12-tab-lifts-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1224,11 +1224,11 @@ a12-tab-lifts-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22;
 a12-tab-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a12-tab-lifts-2160 | font | 12 | buildLeadText buildStep buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a12-tab-lifts-2160 | font | 12 | buildLeadText buildStep buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a12-tab-lifts-2160 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText statusText.statusHintWarn
 a12-tab-lifts-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a12-tab-lifts-2160 | font | 22 | h-panel-close
-a12-tab-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a12-tab-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a12-tab-lifts-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a12-tab-lifts-2160 | color | rgb(255, 255, 255) | div
 a12-tab-lifts-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1270,11 +1270,11 @@ a13-tab-runs-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; 
 a13-tab-runs-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a13-tab-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a13-tab-runs-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a13-tab-runs-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a13-tab-runs-1080 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a13-tab-runs-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a13-tab-runs-1080 | font | 22 | h-panel-close
-a13-tab-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a13-tab-runs-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a13-tab-runs-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a13-tab-runs-1080 | color | rgb(255, 255, 255) | div
 a13-tab-runs-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1316,11 +1316,11 @@ a13-tab-runs-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; 
 a13-tab-runs-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a13-tab-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a13-tab-runs-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a13-tab-runs-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a13-tab-runs-2160 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a13-tab-runs-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a13-tab-runs-2160 | font | 22 | h-panel-close
-a13-tab-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a13-tab-runs-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a13-tab-runs-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a13-tab-runs-2160 | color | rgb(255, 255, 255) | div
 a13-tab-runs-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1364,11 +1364,11 @@ a14-tab-buildings-1080 | control | pickerChip "Mountain restaurant¢640,000" | h
 a14-tab-buildings-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a14-tab-buildings-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a14-tab-buildings-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a14-tab-buildings-1080 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText statusText.statusHintWarn
 a14-tab-buildings-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a14-tab-buildings-1080 | font | 22 | h-panel-close
-a14-tab-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a14-tab-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a14-tab-buildings-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a14-tab-buildings-1080 | color | rgb(255, 255, 255) | div
 a14-tab-buildings-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1412,11 +1412,11 @@ a14-tab-buildings-2160 | control | pickerChip "Mountain restaurant¢640,000" | h
 a14-tab-buildings-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a14-tab-buildings-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a14-tab-buildings-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a14-tab-buildings-2160 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText statusText.statusHintWarn
 a14-tab-buildings-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a14-tab-buildings-2160 | font | 22 | h-panel-close
-a14-tab-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a14-tab-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a14-tab-buildings-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a14-tab-buildings-2160 | color | rgb(255, 255, 255) | div
 a14-tab-buildings-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1461,11 +1461,11 @@ a15-problems-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; 
 a15-problems-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a15-problems-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a15-problems-1080 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a15-problems-1080 | font | 12 | buildLeadText buildTileLabel div famLabel mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a15-problems-1080 | font | 14 | div infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText.statusHintWarn
 a15-problems-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a15-problems-1080 | font | 22 | h-panel-close
-a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a15-problems-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a15-problems-1080 | color | rgb(255, 255, 255) | div
 a15-problems-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1510,11 +1510,11 @@ a15-problems-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; 
 a15-problems-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a15-problems-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a15-problems-2160 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a15-problems-2160 | font | 12 | buildLeadText buildTileLabel div famLabel mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a15-problems-2160 | font | 14 | div infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText.statusHintWarn
 a15-problems-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a15-problems-2160 | font | 22 | h-panel-close
-a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a15-problems-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a15-problems-2160 | color | rgb(255, 255, 255) | div
 a15-problems-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1562,11 +1562,11 @@ a16-areas-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad
 a16-areas-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a16-areas-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a16-areas-1080 | font | 12 | areaHeadName buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap lookDetail mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a16-areas-1080 | font | 12 | areaHeadName buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap lookDetail mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a16-areas-1080 | font | 14 | areaHeadName areaItemName areaItemName.areaNameOn div h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoOp infoValue markSlot overlayItemName pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a16-areas-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a16-areas-1080 | font | 22 | h-panel-close
-a16-areas-1080 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a16-areas-1080 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a16-areas-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a16-areas-1080 | color | rgb(255, 255, 255) | div h-btn.segButton h-btn.segButton.segButtonNext stableValue
 a16-areas-1080 | color | rgb(65, 216, 128) | stableValue tileValue.tileValueGood
@@ -1614,11 +1614,11 @@ a16-areas-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad
 a16-areas-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a16-areas-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a16-areas-2160 | font | 12 | areaHeadName buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap lookDetail mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a16-areas-2160 | font | 12 | areaHeadName buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap lookDetail mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a16-areas-2160 | font | 14 | areaHeadName areaItemName areaItemName.areaNameOn div h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoOp infoValue markSlot overlayItemName pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a16-areas-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a16-areas-2160 | font | 22 | h-panel-close
-a16-areas-2160 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a16-areas-2160 | color | rgb(240, 251, 255) | areaHeadName areaItemName areaItemName.areaNameOn areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee overlayItemName pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a16-areas-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a16-areas-2160 | color | rgb(255, 255, 255) | div h-btn.segButton h-btn.segButton.segButtonNext stableValue
 a16-areas-2160 | color | rgb(65, 216, 128) | stableValue tileValue.tileValueGood
@@ -1662,11 +1662,11 @@ a17-merge-card-1080 | control | pickerChip "Flagship lodge¢1,250,000" | h=22; p
 a17-merge-card-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a17-merge-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a17-merge-card-1080 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a17-merge-card-1080 | font | 12 | buildLeadText buildTileLabel div famLabel mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a17-merge-card-1080 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText statusText.statusHintWarn
 a17-merge-card-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a17-merge-card-1080 | font | 22 | h-panel-close
-a17-merge-card-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a17-merge-card-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a17-merge-card-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a17-merge-card-1080 | color | rgb(255, 255, 255) | div
 a17-merge-card-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -1710,11 +1710,11 @@ a17-merge-card-2160 | control | pickerChip "Flagship lodge¢1,250,000" | h=22; p
 a17-merge-card-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a17-merge-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a17-merge-card-2160 | font | 12 | buildLeadText buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a17-merge-card-2160 | font | 12 | buildLeadText buildTileLabel div famLabel mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a17-merge-card-2160 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText statusText.statusHintWarn
 a17-merge-card-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a17-merge-card-2160 | font | 22 | h-panel-close
-a17-merge-card-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn tileValue
+a17-merge-card-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText span statusHint.statusHintOn tileValue
 a17-merge-card-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a17-merge-card-2160 | color | rgb(255, 255, 255) | div
 a17-merge-card-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -2248,11 +2248,11 @@ a20-tip-status-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22
 a20-tip-status-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a20-tip-status-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a20-tip-status-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a20-tip-status-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a20-tip-status-1080 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a20-tip-status-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a20-tip-status-1080 | font | 22 | h-panel-close
-a20-tip-status-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a20-tip-status-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a20-tip-status-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a20-tip-status-1080 | color | rgb(255, 255, 255) | div
 a20-tip-status-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
@@ -2294,11 +2294,11 @@ a20-tip-status-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22
 a20-tip-status-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a20-tip-status-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a20-tip-status-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn tileCaption
+a20-tip-status-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
 a20-tip-status-2160 | font | 14 | div infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText.statusHintWarn
 a20-tip-status-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a20-tip-status-2160 | font | 22 | h-panel-close
-a20-tip-status-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn tileValue
+a20-tip-status-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel div dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a20-tip-status-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a20-tip-status-2160 | color | rgb(255, 255, 255) | div
 a20-tip-status-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood

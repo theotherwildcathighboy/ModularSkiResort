@@ -269,6 +269,9 @@
     if (!t[v].history || !season) return season;
     season.click();
     await settle();
+    // The season card stands in place of the season page until the player closes it
+    const close = q(cls("cardWays") + " button", panel());
+    if (close) { close.click(); await settle(); }
     return qa(cls("seasonLink"), panel()).find((e) => e.textContent.trim() === "History") || null;
   }
   /** Opens view v. Returns "" or why it does not show: a season page that is not there must fail and never pass as Finances. */
