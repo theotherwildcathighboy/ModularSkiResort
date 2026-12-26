@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Totals over the enabled candidates (enabled[i] for result.Runs[i]). A null or short array counts a run as enabled.
         /// Variety = the score's rule (green, blue and black or double black: SkiResortScore.VarietyAll). <paramref name="fees"/>: the
-        /// fee of each run as built (the planner's trails: TrailRules.Fee on the trail shape; -1 = not built, counts 0), null = the area fee.</summary>
+        /// fee of each run as built (the planner's trails: TrailRules.Fee on the trail shape; -1 = never built, counts nowhere), null = the area fee.</summary>
         public static void Sum(AutoPlanResult result, bool[] enabled, QuickTotals t, int[] fees = null)
         {
             t.Clear();
@@ -260,10 +260,12 @@ namespace SkiResortMod.Systems
                 return;
             for (int b = 0; b < 5; b++)
                 t.Target[b] = result.BandTarget[b];
-            t.Runs = result.Runs.Count;
             for (int i = 0; i < result.Runs.Count; i++)
             {
                 AutoRun run = result.Runs[i];
+                if (fees != null && i < fees.Length && fees[i] < 0)
+                    continue;
+                t.Runs++;
                 if (run == null || (enabled != null && i < enabled.Length && !enabled[i]))
                     continue;
                 t.Enabled++;
@@ -279,6 +281,19 @@ namespace SkiResortMod.Systems
             }
             t.Variety = t.Count[(int)SlopeBand.Green] > 0 && t.Count[(int)SlopeBand.Blue] > 0 &&
                         t.Count[(int)SlopeBand.Black] + t.Count[(int)SlopeBand.DoubleBlack] > 0;
+        }
+
+        /// <summary>The trail a planned run is built as, before its ends are snapped, with its trail kind and flags. Null: the run has no
+        /// centerline or is shorter than a trail may be, so it is not built and counts nowhere.</summary>
+        public static TrailShape TrailOf(AutoRun run, out byte kind, out int flags)
+        {
+            RunFeatures f = run == null ? RunFeatures.Unknown : RunFeatures.FromKind((int)run.Kind);
+            if (f.IsCatTrack)
+                f = RunFeatures.FromKind((int)run.Kind, false);   // a planner cat track has no snow guns
+            kind = PlannerTrailRules.KindOf(f);
+            flags = PlannerTrailRules.FlagsOf(kind, f);
+            TrailShape s = kind == TrailRules.TrailUnknown ? null : PlannerTrailRules.ShapeOf(run.Centerline, run.HalfLeft, run.HalfRight, run.AreaM2, run.LengthM);
+            return TrailRules.Refusal(s) == null ? s : null;
         }
 
         /// <summary>The fee of result run i: fees[i] when given (a negative entry = not built = 0), else the area fee (FeeOf).</summary>
@@ -371,8 +386,6 @@ namespace SkiResortMod.Systems
         }
 
         // ---------------------------------------------------------------- knobs (the hub sends ints)
-
-        public static AutoDensity ClampDensity(int v) => v >= 0 && v <= (int)AutoDensity.Dense ? (AutoDensity)v : AutoDensity.Normal;
 
         /// <summary>Kinds bit set. Groomed is always on. The hub's three feature chips are the other
         /// bits (Natural = leave black runs natural, Snowmaking = snowmaking near the base, Night = light the two lowest).</summary>

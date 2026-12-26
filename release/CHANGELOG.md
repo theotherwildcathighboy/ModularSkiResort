@@ -210,7 +210,7 @@ Notes...
 - A trail you built can become a graded road later, and go back: the Ground row of the trail in the hub. The price is in the tooltip.
 - That row also has Undo while the last change was made to that trail.
 - Graded roads can have night lights, and their signs can be off from the start.
-- Undo now also gives back the trees that a trail felled and the ground that a cat track graded. A deleted glade comes back with its trees.
+- Undo now also gives back the trees that a trail felled and the ground that a cat track graded. The Resort Planner's Undo gives back the trees too. A deleted glade comes back with its trees.
 - Undo brings back the snow of a trail only within 6 hours of game time. After that, the snow on the mountain today stays.
 - Undo no longer pays for a trail that the Resort Planner's Undo or a bulldozed Welcome Sign already removed.
 - To draw one trail in several strokes, turn off "Build on release" in the dock. The strokes then wait for Create.
@@ -238,6 +238,13 @@ Notes...
 - A new trail that starts at the end of a built trail no longer bends that trail. To move the end, hold Alt and drag it.
 - When you draw several trails at once, only the ones you cannot build turn red.
 - The tooltip of the trail tool never has more than five lines.
+
+**Resort Planner:**
+- After a scan, the Resort Planner shows up to three plans to pick from: First winter, Growing resort and Whole mountain. Each has a small map, its lifts, its trails by difficulty and its price.
+- The planner starts with Growing resort. A click on another plan changes the trails and lifts on the map.
+- First winter is one lift with a few trails. The trails and lifts that a plan leaves out stay on the map in gray, and a click adds them.
+- A click on a lift in the plan also switches the lifts and trails that go with it. Your changes stay when the planner scans the region again.
+- The setting "How many" is gone. The plans take its place.
 
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.

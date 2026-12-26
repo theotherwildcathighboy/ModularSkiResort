@@ -1598,9 +1598,9 @@ a18-planner-1080 | control | h-btn.h-selected.treeToolButton.buttonOn "Resort Pl
 a18-planner-1080 | control | h-btn.segButton "Scan" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-btn.segButton.segButtonNext "Build" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-btn.segButton.segButtonNext "Undo" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a18-planner-1080 | control | h-btn.segButton "Few" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a18-planner-1080 | control | h-btn.h-selected.segButton.segButtonNext.buttonOn "Normal" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a18-planner-1080 | control | h-btn.segButton.segButtonNext "Many" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
+a18-planner-1080 | control | planCard "First winterLifts: 1 · Trail" | h=232.7; pad=5 6 5 6; font=12; radius=4; bg=rgba(0, 0, 0, 0.25); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.15)
+a18-planner-1080 | control | planCard.planCardOn.h-selected "Growing resortLifts: 3 · Tra" | h=232.7; pad=5 6 5 6; font=12; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgb(75, 195, 241)
+a18-planner-1080 | control | planCard "Whole mountainLifts: 6 · Tra" | h=232.7; pad=5 6 5 6; font=12; radius=4; bg=rgba(0, 0, 0, 0.25); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.15)
 a18-planner-1080 | control | toggleAct "Snowmaking near the base" | h=22; pad=1 6 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | toggleAct "Light the two lowest" | h=22; pad=1 6 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | toggleAct.h-selected "Leave black trails natural" | h=22; pad=1 6 1 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -1645,17 +1645,18 @@ a18-planner-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; ra
 a18-planner-1080 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a18-planner-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a18-planner-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot pisteToggle.h-selected planMixItem planRowSub.warnText quickCaption quickLine quickLine.warnText quickLineTotals statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
-a18-planner-1080 | font | 14 | cardLine cardSlotName h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
+a18-planner-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot pisteToggle.h-selected planCardDim planCardNote planMixItem planRowSub.warnText quickCaption quickLine quickLine.warnText statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
+a18-planner-1080 | font | 14 | cardLine cardSlotName h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue planCardName planCardPrice planCardPrice.planCardTooDear problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
 a18-planner-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a18-planner-1080 | font | 22 | h-panel-close
 a18-planner-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a18-planner-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap pisteToggle.h-selected planMixItem problemText quickLine quickLine.warnText quickLineTotals rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
-a18-planner-1080 | color | rgb(255, 203, 0) | planRowSub.warnText statusText.statusHintWarn
-a18-planner-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext seasonDash stableValue
+a18-planner-1080 | color | rgb(223, 95, 127) | planCardPrice.planCardTooDear
+a18-planner-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap pisteToggle.h-selected planCardName planCardPrice planMixItem problemText quickLine quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a18-planner-1080 | color | rgb(255, 203, 0) | planCardNote planRowSub.warnText statusText.statusHintWarn
+a18-planner-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext seasonDash stableValue
 a18-planner-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a18-planner-1080 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
-a18-planner-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText cardSlotName colLabel div dockLabel dockStep dockStep.dockStepNext famLabel infoLabel liftMarkSlot planMixItem quickCaption rowName stableValue tileCaption toggleLegendWord
+a18-planner-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText cardSlotName colLabel div dockLabel dockStep dockStep.dockStepNext famLabel infoLabel liftMarkSlot planCardDim planMixItem quickCaption rowName stableValue tileCaption toggleLegendWord
 a18-planner-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1674,9 +1675,9 @@ a18-planner-2160 | control | h-btn.h-selected.treeToolButton.buttonOn "Resort Pl
 a18-planner-2160 | control | h-btn.segButton "Scan" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-btn.segButton.segButtonNext "Build" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-btn.segButton.segButtonNext "Undo" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a18-planner-2160 | control | h-btn.segButton "Few" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a18-planner-2160 | control | h-btn.h-selected.segButton.segButtonNext.buttonOn "Normal" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a18-planner-2160 | control | h-btn.segButton.segButtonNext "Many" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a18-planner-2160 | control | planCard "First winterLifts: 1 · Trail" | h=231.8; pad=5 6 5 6; font=12; radius=4; bg=rgba(0, 0, 0, 0.25); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.15)
+a18-planner-2160 | control | planCard.planCardOn.h-selected "Growing resortLifts: 3 · Tra" | h=231.8; pad=5 6 5 6; font=12; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgb(75, 195, 241)
+a18-planner-2160 | control | planCard "Whole mountainLifts: 6 · Tra" | h=231.8; pad=5 6 5 6; font=12; radius=4; bg=rgba(0, 0, 0, 0.25); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.15)
 a18-planner-2160 | control | toggleAct "Snowmaking near the base" | h=22; pad=0.5 6 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | toggleAct "Light the two lowest" | h=22; pad=0.5 6 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | toggleAct.h-selected "Leave black trails natural" | h=22; pad=0.5 6 0.5 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -1721,17 +1722,18 @@ a18-planner-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; ra
 a18-planner-2160 | control | h-btn.actionButton.fitText "Use as lodge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a18-planner-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a18-planner-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot pisteToggle.h-selected planMixItem planRowSub.warnText quickCaption quickLine quickLine.warnText quickLineTotals statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
-a18-planner-2160 | font | 14 | cardLine cardSlotName h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
+a18-planner-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch colLabel div dockLabel dockStep dockStep.dockStepNext dockStep.dockStepNext.dockStepNow famLabel keyCap liftMarkSlot pisteToggle.h-selected planCardDim planCardNote planMixItem planRowSub.warnText quickCaption quickLine quickLine.warnText statusHint.statusHintOn tileCaption toggleLabel toggleLegendWord
+a18-planner-2160 | font | 14 | cardLine cardSlotName h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext infoLabel infoValue planCardName planCardPrice planCardPrice.planCardTooDear problemMoreButton problemText rowName seasonDash stableValue statusText.statusHintWarn
 a18-planner-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a18-planner-2160 | font | 22 | h-panel-close
 a18-planner-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a18-planner-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap pisteToggle.h-selected planMixItem problemText quickLine quickLine.warnText quickLineTotals rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
-a18-planner-2160 | color | rgb(255, 203, 0) | planRowSub.warnText statusText.statusHintWarn
-a18-planner-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext seasonDash stableValue
+a18-planner-2160 | color | rgb(223, 95, 127) | planCardPrice.planCardTooDear
+a18-planner-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine div dockStep.dockStepNext.dockStepNow famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap pisteToggle.h-selected planCardName planCardPrice planMixItem problemText quickLine quickLine.warnText rowName span stableValue statusHint.statusHintOn tileValue toggleLabel
+a18-planner-2160 | color | rgb(255, 203, 0) | planCardNote planRowSub.warnText statusText.statusHintWarn
+a18-planner-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.treeToolButton.buttonOn h-btn.segButton h-btn.segButton.segButtonNext seasonDash stableValue
 a18-planner-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a18-planner-2160 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
-a18-planner-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText cardSlotName colLabel div dockLabel dockStep dockStep.dockStepNext famLabel infoLabel liftMarkSlot planMixItem quickCaption rowName stableValue tileCaption toggleLegendWord
+a18-planner-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText cardSlotName colLabel div dockLabel dockStep dockStep.dockStepNext famLabel infoLabel liftMarkSlot planCardDim planMixItem quickCaption rowName stableValue tileCaption toggleLegendWord
 a19-runs-big-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | areaName "Mount Saint Bernadette Backc" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-

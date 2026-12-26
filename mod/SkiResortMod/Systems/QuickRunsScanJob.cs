@@ -3,7 +3,7 @@
 // class (WorkerTests, the rf-scan and rf-replay modes), so what the host measures is what the tool runs.
 // Order: the refusal ladder first (the realizer with no plan: area, relief, blocked share, a few hundred ms), so a refused region is
 // never planned. Then the plan (or the cached plan: the tool's last two plans, keyed by snapshot, region, obstacles, lifts, access and
-// options, so a Kinds change or a density switched back only realizes again), then the realizer.
+// options, so a Kinds change only realizes again), then the realizer, then the plans to pick from (PlanChoiceRules).
 // Progress (0 to 1) and cancel go through the planner's own: one cancel token for both, a canceled job has Canceled set and no result.
 // The job owns its result: no later job writes it, so the tool publishes it as it is.
 // Inputs from the game (InputsFrom): other areas, unowned tiles and existing runs leave the planner's mask with the clearance
@@ -47,8 +47,11 @@ namespace SkiResortMod.Systems
         public AutoPlanResult Result;
         public Planned Plan;
         public readonly RealizeReport Report = new RealizeReport();
+        /// <summary>The plans to pick from, smallest first (PlanChoiceRules.Of).</summary>
+        public PlanChoice[] Choices = new PlanChoice[0];
+        public Exception ChoicesError;   // the result is good without them
         public bool FromCache, Canceled, Refused;
-        public double PrecheckMs, RealizeMs, TotalMs;
+        public double PrecheckMs, RealizeMs, ChoicesMs, TotalMs;
 
         private volatile RunsFirstPlanner m_Planner;
         private volatile int m_Stage;   // 0 checks, 1 planning, 2 realizing, 3 done
@@ -145,7 +148,23 @@ namespace SkiResortMod.Systems
             if (res.Canceled || (cancel != null && cancel.Requested))
                 Canceled = true;
             else
+            {
                 Result = res;
+                // 4. The plans to pick from: parts of this result, no second plan
+                long tc = System.Diagnostics.Stopwatch.GetTimestamp();
+                try
+                {
+                    PlanChoice[] choices = PlanChoiceRules.Of(res);
+                    foreach (PlanChoice c in choices)
+                        c.Map = PlanChoiceMap.Of(res, Input.Region, c.Runs, c.Lifts);
+                    Choices = choices;
+                }
+                catch (Exception e)
+                {
+                    ChoicesError = e;
+                }
+                ChoicesMs = SkiFrameCost.Ms(tc);
+            }
             Finish(t0);
         }
 

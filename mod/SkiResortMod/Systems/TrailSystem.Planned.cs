@@ -4,8 +4,8 @@
 //   * CreatePlanned: the ordinary Create (the trail rules' refusal, the fee by plan area charged now into m_Paid, the sign link, a name of
 //     the pool, the rules stamp), WITHOUT a trail-tool undo step and WITHOUT a trail-tool notice (the planner's batch has its own Undo and
 //     its own notice line). The made entity (or Null for a refusal) goes into the outbox under the planner's tag.
-//   * TakePlanned: the planner collects the outbox the frame after (its batch list, the tree clearing, the bind line).
-//   * The planner's Undo deletes its trails through RequestDeleteNoUndo: the refund of m_Paid, riders first, the Deleted tag; no tool step.
+//   * TakePlanned: the planner collects the outbox the frame after.
+//   * The planner's Undo: RequestDeleteNoUndo (refund, no tool step), then RequestStandTrees. Requests apply in order: the trails are gone by then.
 // The outbox is cleared at load (OnGameLoadingComplete clears the requests; a planner build never spans a load: the tool closes).
 
 using System.Collections.Generic;
@@ -30,6 +30,13 @@ namespace SkiResortMod.Systems
         internal void RequestPlanned(TrailShape shape, byte kind, int flags, int tag, string source)
         {
             m_Requests.Add(new Request { Op = Op.Planned, Shape = shape, Kind = kind, Flags = flags, Index = tag, Source = source });
+        }
+
+        /// <summary>Queues the return of felled trees (StandTreesUp). Queue it after the deletes of the trails that felled them.</summary>
+        internal void RequestStandTrees(List<FelledTree> felled, string source)
+        {
+            if (felled.Count > 0)
+                m_Requests.Add(new Request { Op = Op.StandTrees, Trees = felled, Source = source });
         }
 
         /// <summary>Planned requests still waiting for this system's update.</summary>

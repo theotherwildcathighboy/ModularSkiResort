@@ -3,7 +3,8 @@
 // - TB-UN2 which steps are void, and what a step pays back when only some of its trails stand
 // - TB-UN3 the snow of a step lies as it did for 6 game hours, then the snow of today stays; TB-UN4 the parts of today's snow by place
 // - TB-UN5 a still press is a click however long it lasts, and two snaps alone draw no trail
-// - TB-UN6 the sources: the glade trees of a cut and a delete, the focus, a released track at a close, a right click and the hub's changes
+// - TB-UN6 the sources: the glade trees of a cut and a delete, the focus, a released track at a close, a right click and the hub's changes,
+//   and the planner's Undo: its trees after its trails
 
 using System;
 using System.Collections.Generic;
@@ -102,6 +103,10 @@ namespace TrailBatch
                   "a close drops the stroke in the hand, then builds the released one");
             Check(sys.Contains("(toolOnly && UndoTopByTool == 0)") && !sys.Substring(sys.IndexOf("static bool IsToolOp(", StringComparison.Ordinal), 260).Contains("Op.Features"), F,
                   "a right click takes back no change made in the hub");
+            string plan = CtSrc("QuickRunsToolSystem.Build.cs"), planTrails = CtSrc("QuickRunsToolSystem.Trails.cs");
+            int undone = plan.IndexOf("if (UndoTrail(b, out int trailPaid))", StringComparison.Ordinal);
+            Check(undone > 0 && plan.IndexOf("RequestStandTrees(felled", StringComparison.Ordinal) > undone && plan.Contains("felled.AddRange(b.Felled);") &&
+                  planTrails.Contains("\"planner build\", fell);"), F, "the planner's Undo asks for its trees after the deletes of the trails that felled them");
             foreach (string file in new[] { "TrailSystem.Edit.cs", "TrailSystem.Ground.cs", "TrailSystem.Joins.cs" })
             {
                 string[] takes = CtSrc(file).Split(new[] { "    Snapshot snap" }, StringSplitOptions.None);

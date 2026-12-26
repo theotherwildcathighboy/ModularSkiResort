@@ -255,7 +255,7 @@ namespace TrailBatch
                 "TrailSystem fells inside every created trail (one tree rule, r247: no opt-out)");
             Check(edit.Contains("if (TrailTreeRules.EditFells(IsGladeTrail(e)))\n                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), "),
                 "TB-TF4d", "a handle edit fells on the new ground only (the old ring), never on a glade trail");
-            Check(planner.Contains("felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, \"planner build\");") &&
+            Check(planner.Contains("felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, \"planner build\", fell);") &&
                   !planner.Contains("RunAreaEmit.DeleteLikeBulldozer") && !planner.Contains("private int FellTreesIn("), "TB-TF4e",
                 "the planner's build fells through the same TrailSystem.FellTreesIn (no felling of its own)");
             Check(cat.Contains("FellTreesIn(made, t.Shape, null, \"cat track \" + source, step);") && !cat.Contains("ClearTrees"), "TB-TF4f",
