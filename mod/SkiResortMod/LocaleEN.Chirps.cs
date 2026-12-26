@@ -92,6 +92,9 @@ namespace SkiResortMod
                 { "SkiResort.Chirp[ResortStar]:0", "{LINK_1} has one more resort star. Thank you, skiers!" },
                 { "SkiResort.Chirp[ResortStar]:1", "One more star for {LINK_1}. More tourists hear about the mountain now." },
                 { "SkiResort.Chirp[ResortStar]:2", "{LINK_1} earned a new star today. The whole team is proud." },
+                { "SkiResort.Chirp[SeasonGoals]:0", "All three season goals reached at {LINK_1}. What a winter!" },
+                { "SkiResort.Chirp[SeasonGoals]:1", "Three goals set, three goals reached. See you on opening morning at {LINK_1}!" },
+                { "SkiResort.Chirp[SeasonGoals]:2", "Word gets around: {LINK_1} reached every goal of the season." },
 
                 // --- 8. The evening sweep is over and every patroller is home (Ski Patrol). {LINK_1} = the ski area. ----
                 { "SkiResort.Chirp[PatrolAllClear]:0", "All clear at {LINK_1}. The last patroller is off the mountain. Good night." },

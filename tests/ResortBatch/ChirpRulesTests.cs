@@ -75,8 +75,8 @@ namespace ResortBatch
             C(string.Join(",", names) == "SkiChirpNoPowerRider,SkiChirpNoPowerPatrol,SkiChirpSeasonOpen,SkiChirpSeasonOpenGuns,SkiChirpRecordDay," +
                                          "SkiChirpPowderFresh,SkiChirpPowderDeep,SkiChirpNewLift,SkiChirpNewLifts,SkiChirpLocalUpKid,SkiChirpLocalUp," +
                                          "SkiChirpAvalancheHurt,SkiChirpAvalancheCutOff,SkiChirpAvalancheRoad,SkiChirpPatrolAllClear,SkiChirpPatrolSweepPartial," +
-                                         "SkiChirpAvalancheLarge,SkiChirpAvalancheBuildings,SkiChirpAvalancheStreet,SkiChirpResortStar",
-              W, "the 20 saved chirp prefab names, in order: " + string.Join(",", names));
+                                         "SkiChirpAvalancheLarge,SkiChirpAvalancheBuildings,SkiChirpAvalancheStreet,SkiChirpResortStar,SkiChirpSeasonGoals",
+              W, "the 21 saved chirp prefab names, in order: " + string.Join(",", names));
             C(R.AccountPrefabName(SkiChirpAccount.Mountain) == "SkiChirpAccountMountain" && R.AccountPrefabName(SkiChirpAccount.Patrol) == "SkiChirpAccountPatrol",
               W, "the 2 saved account prefab names");
             C(R.Accounts.Length == 2, W, "two accounts");
@@ -88,7 +88,7 @@ namespace ResortBatch
                 if (R.Variants(k) == 3) three++;
                 else if (R.Variants(k) == 2) two++;
             }
-            C(three == 11 && two == 9, W, $"variants: 11 kinds with 3, 9 with 2 (got {three} / {two})");
+            C(three == 12 && two == 9, W, $"variants: 12 kinds with 3, 9 with 2 (got {three} / {two})");
             C(R.Variants(SkiChirpKind.NoPowerPatrol) == 2 && R.Variants(SkiChirpKind.SeasonOpenGuns) == 2 && R.Variants(SkiChirpKind.NewLifts) == 2 &&
               R.Variants(SkiChirpKind.AvalancheCutOff) == 2 && R.Variants(SkiChirpKind.AvalancheRoad) == 2 && R.Variants(SkiChirpKind.PatrolSweepPartial) == 2,
               W, "the two-variant kinds");
@@ -100,13 +100,13 @@ namespace ResortBatch
             foreach (SkiChirpKind k in R.Kinds)
                 if (R.AccountOf(k) == SkiChirpAccount.Mountain)
                     mountain++;
-            C(mountain == 12, W, $"Mountain Report sends 12 kinds (got {mountain})");
+            C(mountain == 13, W, $"Mountain Report sends 13 kinds (got {mountain})");
             var events = new HashSet<SkiChirpEvent>();
             foreach (SkiChirpKind k in R.Kinds)
                 events.Add(R.EventOfKind(k));
             C(events.Count == 9 && !events.Contains(SkiChirpEvent.None), W, "the kinds cover the nine events");
             var unique = new HashSet<string>(names);
-            C(unique.Count == 20, W, "names unique");
+            C(unique.Count == 21, W, "names unique");
         }
 
         // CH-2
@@ -422,6 +422,8 @@ namespace ResortBatch
                 s.Commit(star, R.KindOf(SkiChirpEvent.Star, false, 4, false, false), 10L);
                 C(s.SentKinds[0] == SkiChirpKind.ResortStar && s.Offer(Cand(SkiChirpEvent.Star, 1, 1, 20L)) == SkiChirpOffer.Duplicate, W,
                   "a star said today is not said again today");
+                C(R.KindOf(SkiChirpEvent.Star, false, R.GoalsDetail, false, false) == SkiChirpKind.SeasonGoals && R.EventOfKind(SkiChirpKind.SeasonGoals) == SkiChirpEvent.Star, W,
+                  "the season goals share the star's place");
             }
 
             // one chirp per slide (Subject = the slide's trail): the first fact queues, a more serious one replaces it, a lesser one is a duplicate

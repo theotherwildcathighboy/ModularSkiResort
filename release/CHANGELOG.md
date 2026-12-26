@@ -99,8 +99,24 @@ Notes...
 - Five stars: 200 and 1,000 guests, with lifts open in 80 % of their hours.
 - A ski area never loses a star. A bad day, a storm or a closed season changes nothing. A new Welcome Sign on the same lifts gets the stars of the old one.
 - An existing city gets the stars that its records show when you load it.
+- The stars also stand beside the ski area's name in the title bar of the hub, in the list of ski areas and on the saved trail map poster.
 - Each star adds 1 % to the resort tourism bonus, up to 5 %, on top of the limit in the options. It counts while the ski area still has the attraction for that star.
 - After each ski season, the hub has a season card with guests, net, lift rides and the best month beside the season before. A new record gets a stamp. The row "The ski season is over" on the first page opens it.
+
+**Season goals:**
+- Each ski season sets three goals for your ski area: one to build, one about guests, and one about running the hill. The goals fit your hill.
+- The hub shows them under the stars, on one line. A click opens a bar for each goal. The season card shows the result.
+- Each goal you reach brings 3 % more skiers in the next season, 9 % at most. With all three, the first morning of the next season brings a crowd.
+- A missed goal costs nothing. You can play without them.
+- An existing city gets its first goals when you load it.
+
+**What a ski area is known for:**
+- What you build gives a ski area a name for something. Its own guests then come 15 % more often, and nobody comes less often.
+- Families: a ski school, 2 green trails and 2 lodges bring more children and teenagers.
+- Steep trails: 2 black trails, a third of all trails, and 400 m (1,310 ft) of vertical bring more expert skiers.
+- Night skiing: 3 lit trails, or half of all trails, bring more residents in the evening.
+- Big mountain: 8 lifts and 600 m (1,970 ft) of vertical bring more tourists.
+- A ski area is known for at most two of these. The hub shows them under the stars and in the tooltips of the list of ski areas.
 
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.

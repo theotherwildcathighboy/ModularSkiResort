@@ -400,6 +400,8 @@ namespace SkiResortMod.Systems
         public sealed class Facts
         {
             public string Area = "", Title = "Trail map", Safety = "Stay off closed trails.", North = "N";
+            /// <summary>The ski area's resort stars, 0 to 5: a row under its name (Stars).</summary>
+            public int Stars;
             /// <summary>The season line from the game's calendar ("Winter 2031-32", SeasonText); empty = none (no line is drawn).</summary>
             public string Season = "";
             public string StatsTitle = "Mountain stats", KeyTitle = "Map key", LiftsTitle = "Lifts";
@@ -807,7 +809,7 @@ namespace SkiResortMod.Systems
         /// that is free (CartoucheFree); false when no corner is free (the band carries the title then) and nothing is drawn. The reserved
         /// box is the plate, so no name is placed over it.</summary>
         public static bool Cartouche(List<float> cmd, List<string> strings, string area, string title, string season, int w, int paintH, float[] horizon,
-            float[] resort, float[] lines, float[] spots, float4 compass, out float4 box)
+            float[] resort, float[] lines, float[] spots, float4 compass, out float4 box, int stars = 0)
         {
             box = default;
             Lettering lt = LetteringOf(paintH);
@@ -817,7 +819,7 @@ namespace SkiResortMod.Systems
                 CartoucheLayout c = CartoucheLayoutOf(area, title, season, w, paintH, scale);
                 if (!CartoucheFree(inset, inset, c.W, c.H, w, paintH, horizon, lines, spots, compass, lt))
                     continue;
-                DrawCartouche(cmd, strings, area, title, season, c, inset, inset, resort, paintH);
+                DrawCartouche(cmd, strings, area, title, season, c, inset, inset, resort, paintH, stars);
                 box = new float4(inset, inset, c.W, c.H);
                 return true;
             }
@@ -825,7 +827,7 @@ namespace SkiResortMod.Systems
         }
 
         private static void DrawCartouche(List<float> cmd, List<string> strings, string area, string title, string season, CartoucheLayout c, float x0, float y0,
-            float[] resort, int paintH)
+            float[] resort, int paintH, int stars)
         {
             float k = c.K, x1 = x0 + c.W, y1 = y0 + c.H;
             Rect(cmd, x0, y0, x1, y1, PanoPaper, 0.9f);
@@ -835,7 +837,12 @@ namespace SkiResortMod.Systems
             float y = y0 + c.Pad;
             Text(cmd, AddString(strings, area), cx, y + c.Name * 0.8f, innerW, c.Name, PosterText.WeightBold, AlignCenter, Ink);
             y += c.Name * 1.0f + c.Name * 0.12f;
-            Emblem(cmd, resort, paintH, x0 + c.PadX, x1 - c.PadX, y + c.Emblem, c.Emblem, math.max(1f, 2.4f * k));
+            // the stars stand in the emblem's place: the plate has one size, so a star never costs it its free corner of the sky
+            float star = c.Emblem * 0.8f;
+            if (stars > 0)
+                Stars(cmd, stars, cx - StarsWidth(stars, star) * 0.5f, y + c.Emblem * 0.5f, star, Accent);
+            else
+                Emblem(cmd, resort, paintH, x0 + c.PadX, x1 - c.PadX, y + c.Emblem, c.Emblem, math.max(1f, 2.4f * k));
             y += c.Emblem + c.Name * 0.1f;
             if (!string.IsNullOrEmpty(title))
                 Text(cmd, AddString(strings, title), cx, y + c.Sub * 0.92f, innerW, c.Sub, DisplayWeight, AlignCenter, BandDim, track: 0.04f);
@@ -844,6 +851,27 @@ namespace SkiResortMod.Systems
                 Text(cmd, AddString(strings, season.ToUpperInvariant()), cx, y + c.SeasonPx * 0.95f, innerW, c.SeasonPx, PosterText.WeightBold, AlignCenter, Accent,
                     track: 0.14f);
         }
+
+        /// <summary>A row of <paramref name="n"/> filled stars (0 to 5), each px high, from x on, their centers on y. A star is five triangles, each from a tip
+        /// to the far corners of the middle: they overlap, so no seam shows.</summary>
+        public static void Stars(List<float> cmd, int n, float x, float y, float px, float3 rgb)
+        {
+            float r = px * 0.5f, inner = r * 0.381966f;
+            for (int i = 0; i < math.clamp(n, 0, MaxStars); i++)
+            {
+                var c = new float2(x + r + i * px * StarStep, y);
+                for (int k = 0; k < 5; k++)
+                {
+                    float tip = math.PI * (-0.5f + 0.4f * k);
+                    Tri(cmd, c + r * new float2(math.cos(tip), math.sin(tip)), c + inner * new float2(math.cos(tip + 0.6f * math.PI), math.sin(tip + 0.6f * math.PI)),
+                        c + inner * new float2(math.cos(tip - 0.6f * math.PI), math.sin(tip - 0.6f * math.PI)), rgb);
+                }
+            }
+        }
+
+        public const int MaxStars = 5;
+        private const float StarStep = 1.2f;
+        public static float StarsWidth(int n, float px) => n > 0 ? px * (1f + (math.min(n, MaxStars) - 1) * StarStep) : 0f;
 
         /// <summary>Which emblem the cartouche draws. Default 1 (the line drawing). 0: the ski mountain's silhouette as a
         /// solid in the accent ink. 1: the same outline as a fine line over a light fill. (A field, so the host's renders can pick either.)</summary>
@@ -1035,7 +1063,8 @@ namespace SkiResortMod.Systems
                 ty += b.TitlePx * 0.78f;
                 Text(cmd, AddString(strings, f.Area), b.TitleX, ty, b.TitleW, b.TitlePx, PosterText.WeightBold, AlignLeft, Ink);
                 ty += b.SubtitlePx * 1.45f;
-                Text(cmd, AddString(strings, f.Title), b.TitleX, ty, b.TitleW, b.SubtitlePx, DisplayWeight, AlignLeft, BandDim);
+                Text(cmd, AddString(strings, f.Title), b.TitleX, ty, b.TitleW - StarsWidth(f.Stars, b.SubtitlePx), b.SubtitlePx, DisplayWeight, AlignLeft, BandDim);
+                Stars(cmd, f.Stars, b.TitleX + b.TitleW - StarsWidth(f.Stars, b.SubtitlePx), ty - b.SubtitlePx * 0.35f, b.SubtitlePx, Accent);
                 ty += b.BodyPx * 2.2f;
                 Text(cmd, AddString(strings, f.Safety), b.TitleX, ty, b.TitleW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
             }
@@ -1233,19 +1262,21 @@ namespace SkiResortMod.Systems
 
         /// <summary>The title plate of a picture without the band (Screen): the area's name over "Trail map" on a paper plate, top left.
         /// Returns its reserved box.</summary>
-        public static float4 TitlePlate(List<float> cmd, List<string> strings, string area, string title, int paintH, float maxW)
+        public static float4 TitlePlate(List<float> cmd, List<string> strings, string area, string title, int paintH, float maxW, int stars = 0)
         {
             float k = paintH / 1080f;
             float big = 30f * k, small = 17f * k, pad = 14f * k;
             // the plate fits its words (an estimate: Overpass averages under 0.62 em bold and 0.55 em regular a character; the text still
             // shrinks to the plate when a name runs wider)
-            float fit = math.max((area ?? "").Length * 0.62f * big, (title ?? "").Length * 0.55f * small) + 2f * pad + 4f * k;
+            float starW = StarsWidth(stars, small);
+            float fit = math.max((area ?? "").Length * 0.62f * big, (title ?? "").Length * 0.55f * small + starW + small) + 2f * pad + 4f * k;
             float w = math.clamp(fit, 180f * k, math.min(maxW, 520f * k)), h = big * 1.1f + small * 1.5f + 2f * pad;
             float x0 = 16f * k, y0 = 16f * k;
             Rect(cmd, x0, y0, x0 + w, y0 + h, PanoPaper, 0.9f);
             Rect(cmd, x0, y0, x0 + math.max(2f, 4f * k), y0 + h, Ink);
             Text(cmd, AddString(strings, area), x0 + pad + 4f * k, y0 + pad + big * 0.8f, w - 2f * pad, big, PosterText.WeightBold, AlignLeft, Ink);
-            Text(cmd, AddString(strings, title), x0 + pad + 4f * k, y0 + pad + big * 1.1f + small * 1.1f, w - 2f * pad, small, PosterText.WeightRegular, AlignLeft, Dim);
+            Text(cmd, AddString(strings, title), x0 + pad + 4f * k, y0 + pad + big * 1.1f + small * 1.1f, w - 2f * pad - starW, small, PosterText.WeightRegular, AlignLeft, Dim);
+            Stars(cmd, stars, x0 + w - pad - starW, y0 + pad + big * 1.1f + small * 0.75f, small, Accent);
             return new float4(x0, y0, w, h);
         }
 

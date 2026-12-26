@@ -10,6 +10,7 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
 import { resortStars$ } from "../bindings";
+import type { SeasonWatchMonth } from "../bindings";
 import type { Translate } from "../l10n";
 import { BarChart, HISTORY_COLOR } from "./HistoryChart";
 import { axisLabels, bucketTitle, slotsOf } from "./HistoryView";
@@ -18,6 +19,7 @@ import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Act, Glyph, LocText, Num, PagePart, SignedNum, TipLines, cx, numArg } from "./parts";
 import { SeasonName } from "./SeasonLink";
 import { STAR_GLYPH, StarMarks } from "./ResortStars";
+import { CardGoals } from "./SeasonGoals";
 import { starsOf } from "./starRules";
 import type { SeasonCard as Card } from "./starRules";
 import styles from "./hub.module.scss";
@@ -36,7 +38,7 @@ function CardRow({ name, value, before }: { name: string; value: ReactNode; befo
   );
 }
 
-export function SeasonCard({ sign, name, card, onClose, t }: { sign: Entity; name: string; card: Card; onClose: () => void; t: Translate }): JSX.Element {
+export function SeasonCard({ sign, name, card, watch, onClose, t }: { sign: Entity; name: string; card: Card; watch: readonly SeasonWatchMonth[]; onClose: () => void; t: Translate }): JSX.Element {
   const [hover, setHover] = useState(-1);
   const stars = starsOf(useValue(resortStars$), sign);
   const round = Math.round, b = card.before;
@@ -70,6 +72,7 @@ export function SeasonCard({ sign, name, card, onClose, t }: { sign: Entity; nam
       {card.rides >= 0 && <CardRow name={t(HUB_LOC.cardRides)} value={<Num value={card.rides} unit={Unit.Integer} />} before={b && b.rides >= 0 && before(b.rides, Unit.Integer)} />}
       {card.best && <CardRow name={t(HUB_LOC.historyBestMonth)} value={monthName(monthOfKey(card.best.key), t)}
           before={<LocText entry={HUB_FMT.cardGuests} args={{ N: numArg(round(card.best.guests), Unit.Integer) }} />} />}
+      <CardGoals sign={sign} season={card.season} watch={watch} t={t} />
       <div className={cx(styles.cardPart, styles.cardEnd)}>
         <BarChart slots={slotsOf(card.months)} up={[{ key: "g", color: HISTORY_COLOR.tourists, value: (i) => (card.months[i].none ? 0 : card.months[i].guests) }]} down={[]}
           line={null} behind={null} scale={{ top, bottom: 0 }} height={CARD_CHART_H} hover={hover} onHover={setHover} topLabel={topLabel} bottomLabel={null} sizers={[topLabel, "0"]}

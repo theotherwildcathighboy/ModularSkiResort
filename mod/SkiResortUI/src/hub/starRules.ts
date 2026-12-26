@@ -10,6 +10,8 @@ import { monthBuckets, seasonFirstKey, seasonTotals, seasonsOf, sumRange } from 
 import type { HistoryBucket } from "./historyRules";
 
 export const MAX_STARS = 5;
+/** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM. */
+export const SPECIALTY_PCT = 15, EXPERT_VERTICAL_M = 400, BIG_VERTICAL_M = 600;
 /** The hint of the Overview that opens the season card (C# HiddenHintRules.IsId: small letters and digits). */
 export const CARD_HINT = "seasoncard";
 

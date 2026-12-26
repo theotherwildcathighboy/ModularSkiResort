@@ -335,7 +335,7 @@ export function SeasonView(): JSX.Element {
     </div>
   );
   if (card && sign && cur.row && (asked === season || waits)) {
-    return <SeasonCard sign={sign} name={cur.row.name} card={card} t={t} onClose={() => {
+    return <SeasonCard sign={sign} name={cur.row.name} card={card} watch={report ? report.watch : []} t={t} onClose={() => {
       seasonCard$.update(-1);
       setClosed(season);
       if (isNews) hubTriggers.hideHint(sign, CARD_HINT);

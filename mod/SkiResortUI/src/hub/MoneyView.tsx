@@ -590,7 +590,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
         soldOut={passesSoldOut(l, win)} noLift={passesNoLift(l, win)} t={t} />
       {rows.map((r) => {
         const there = shut.find((o) => sameEntity(o.sign, r.sign));
-        return there && <div key={entityId(r.sign)} className={styles.priceRowText}>
+        return there && <div key={entityId(r.sign)} className={cx(styles.priceRowText, styles.priceRowWraps)}>
           <LocText entry={HUB_FMT.moneyPassNotGood} args={{ AREA: r.name, PRICE: numArg(there.passEarly, Unit.Money) }} />
         </div>;
       })}

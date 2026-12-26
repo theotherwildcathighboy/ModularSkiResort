@@ -593,6 +593,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 154 (season goals and specialties): new binding `seasonGoals`, one row `{ sign, season, goals, last, crowdDue }` per ski area with goals. `goals` and `last` are rows of
+  `SeasonGoalRow` `{ kind, goal, now, holds, reached, atEnd }`. `kind` is `SeasonGoalKind`. `last` is the season before, empty in the first one.
+  `ResortStarsArea.specialties` = what the area is known for (`Specialty`, at most two).
 - 153 (plans to pick from): `quickRuns.choices` lists up to three plans, smallest first. An entry has size, picked, lifts, trails, count by band,
   euGreen, price, skiers, tooDear and waits (lifts whose towers need fitting by hand). Its `map` holds 8 SVG path texts (`PLAN_MAP`). It is empty without a preview. `choiceEdited` says that the player
   switched lifts or trails since the pick. `density` is gone, and `quickRunsSet` takes

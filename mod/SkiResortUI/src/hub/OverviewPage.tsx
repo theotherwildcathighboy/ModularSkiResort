@@ -46,6 +46,7 @@ import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
 import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
 import { ResortStars } from "./ResortStars";
+import { SeasonGoals } from "./SeasonGoals";
 import { cardSeason } from "./starRules";
 import { SyncCard, SyncLine } from "./SyncCard";
 import { WorthALook } from "./WorthALook";
@@ -313,6 +314,7 @@ export function OverviewPage(): JSX.Element {
         </>
       )}
       {!steps && <ResortStars sign={sign} t={t} />}
+      {!steps && <SeasonGoals sign={sign} t={t} />}
       {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} morning={{ own: morning.own, away: morning.away, hut: findBuildItem(build, "patrolHut")?.locked === false }} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
       {!missing && <PassSale l={l} city={city} t={t} />}
       {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}

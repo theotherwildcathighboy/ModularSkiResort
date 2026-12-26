@@ -522,8 +522,8 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 153, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
-    resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [],
+  const base = { hubOpen: false, contract: 154, guide: { steps: false, lift: NULL }, lightingState: 2, simulationPaused: false, hubMotion: false, hiddenHints: [], avalancheMornings: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+    resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [], seasonGoals: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, ground: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -1764,14 +1764,26 @@
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
       // The resort stars and the season card: a season that is over, with and without a record
       const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
-      const starred = (stars, needs) => ({ resortStars: [{ sign: SIGN, stars, needs }] });
+      const starred = (stars, needs, specialties) => ({ resortStars: [{ sign: SIGN, stars, needs, specialties: specialties || [] }] });
       S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
       S["Overview, four stars, a loss"] = day(starred(4, [need(5, 188, 200), need(6, 1133, 1000, { done: true }), need(9, 71, 80, { months: 12, monthsNeeded: 12 })]));
       S["Overview, five stars"] = day(starred(5, []));
+      const manyStars = { resortStars: [[SIGN, 3, [1, 3]], [SIGN2, 5, [2, 4]], [SIGN3, 1, []]].map(([sign, stars, specialties]) => ({ sign, stars, needs: [], specialties })) };
+      S["Overview, three areas with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars);
+      S["Overview, long name with stars"] = Object.assign({}, S["Overview, three areas and a loose lift"], manyStars, { selectedResort: SIGN2 });
+      // The season goals: a new season, a season nearly there with last season's reward, and the card with and without its last season
+      const goal = (kind, now, goal, o) => Object.assign({ kind, goal, now, holds: false, reached: false, atEnd: kind >= 12 }, o), got = { holds: true, reached: true };
+      const goalsRow = (season, goals, last, crowdDue) => ({ seasonGoals: [{ sign: SIGN, season, goals, last, crowdDue: !!crowdDue }] });
+      const thisSeason = one.seasonReport[0].season;
+      S["Overview, new season goals"] = day(Object.assign(starred(3, [need(5, 122, 150), need(6, 410, 500)]), goalsRow(thisSeason, [goal(1, 2, 5), goal(9, 310, 800), goal(12, -42000, 0)], [])));
+      S["Overview, season goals nearly there"] = day(Object.assign(starred(5, [], [2, 4]), goalsRow(thisSeason, [goal(8, 7, 7, got), goal(10, 921, 970), goal(15, 1312000, 1501000)], [goal(1, 0, 9, got), goal(9, 0, 6750, got), goal(14, 0, 85, got)], true)));
       const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
       S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));
       const lateReport = report(over.history[0], false, []);
       S["Overview, season card of a resort open all year"] = Object.assign({}, S["Overview, season card waits"], { seasonReport: [Object.assign({}, lateReport, { card: lateReport.season - 1 })] });
+      const overSeason = card.seasonReport[0].card;
+      S["Season card, goals so far"] = Object.assign({}, S["Overview, season card waits"], goalsRow(overSeason, [goal(1, 5, 5, got), goal(9, 700, 800), goal(12, 47000, 0, { holds: true })], []));
+      S["Season card, goals final"] = Object.assign({}, S["Overview, season card waits"], goalsRow(overSeason + 1, [goal(8, 7, 8), goal(10, 0, 970), goal(14, -1, 85)], [goal(1, 0, 5, got), goal(9, 0, 800, got), goal(12, 0, 0, got)], true));
       const big = Object.assign({}, over.history[0]);
       for (const k of ["tourists", "residents", "ticketIncome", "lodgeIncome"]) big[k] = big[k].map((v, i) => (i >= big.flags.length - 12 ? Math.round(v * 1.4) : v));
       S["Season card, a record"] = Object.assign({}, card, starred(4, []), { history: [big], seasonReport: [report(big, true, [])] });

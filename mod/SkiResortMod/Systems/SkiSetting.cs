@@ -43,6 +43,12 @@ namespace SkiResortMod.Systems
         /// <summary>Base station of the lower gondola of a mid station: 1 = the pair runs for sightseers off-season, 0 = it stands. No row = not
         /// chosen yet (MidStationRules.OpensInSummer).</summary>
         public const int SummerOpen = 9;
+        /// <summary>Sign: the season year of the season goals with the day of its opening crowd (SeasonGoalRules.PackSeason). No row = no goals yet.</summary>
+        public const int GoalSeason = 12;
+        /// <summary>Sign: the three goals of that season, one number each (SeasonGoalRules.Pack).</summary>
+        public const int GoalBuild = 13, GoalGuests = 14, GoalRun = 15;
+        /// <summary>Sign: the goals of the season before. What was reached there is this season's reward.</summary>
+        public const int LastGoalBuild = 16, LastGoalGuests = 17, LastGoalRun = 18;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

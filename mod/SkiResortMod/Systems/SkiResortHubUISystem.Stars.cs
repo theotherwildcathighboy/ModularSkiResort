@@ -1,5 +1,5 @@
 // SkiResortHubUISystem, the resort stars' binding.
-//   `resortStars` (bindings.ts ResortStarsArea): per ski area with a score its stars and what the next one needs (ResortStarSystem.View), also while
+//   `resortStars` (bindings.ts ResortStarsArea): per ski area with a score its stars, what the next one needs (ResortStarSystem.View) and its specialties, also while
 //            the game is paused. Panel binding, no Demand: pushed while observed, when a check ran, an area's score or the area set moved.
 // One shape per TypeBegin.
 
@@ -24,7 +24,8 @@ namespace SkiResortMod.Systems
             if (active)
             {
                 m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>();
-                int check = m_StarSystem.CheckRevision, resorts = m_Stats.ResortsRevision, scores = m_Attractiveness.Generation;
+                m_GoalSystem ??= World.GetOrCreateSystemManaged<SeasonGoalSystem>();
+                int check = m_StarSystem.CheckRevision + m_GoalSystem.CheckRevision, resorts = m_Stats.ResortsRevision, scores = m_Attractiveness.Generation;
                 if (!m_StarsWasActive || check != m_StarsCheck || resorts != m_StarsResorts || scores != m_StarsScores)
                 {
                     m_StarsCheck = check;
@@ -39,6 +40,7 @@ namespace SkiResortMod.Systems
         private void WriteResortStars(IJsonWriter writer)
         {
             m_StarSystem ??= World.GetOrCreateSystemManaged<ResortStarSystem>();
+            m_GoalSystem ??= World.GetOrCreateSystemManaged<SeasonGoalSystem>();
             m_StarSigns.Clear();
             for (int i = 0; i < m_Stats.ResortCount; i++)
             {
@@ -74,6 +76,15 @@ namespace SkiResortMod.Systems
                     writer.Write(n.Done);
                     writer.TypeEnd();
                 }
+                writer.ArrayEnd();
+                writer.PropertyName("specialties");
+                int known = m_GoalSystem.SpecialtiesOf(sign), count = 0;
+                for (int s = 1; s <= (int)Specialty.BigMountain; s++)
+                    count += SpecialtyRules.Has(known, (Specialty)s) ? 1 : 0;
+                writer.ArrayBegin((uint)count);
+                for (int s = 1; s <= (int)Specialty.BigMountain; s++)
+                    if (SpecialtyRules.Has(known, (Specialty)s))
+                        writer.Write(s);
                 writer.ArrayEnd();
                 writer.TypeEnd();
             }

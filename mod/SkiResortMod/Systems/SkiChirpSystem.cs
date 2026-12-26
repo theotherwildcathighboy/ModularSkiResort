@@ -221,7 +221,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>ResortStarSystem: the area has <paramref name="stars"/> stars now, more than before.</summary>
-        internal void OfferStar(Entity sign, int stars)
+        internal void OfferStar(Entity sign, int stars) => OfferPraise(sign, stars);
+
+        /// <summary>SeasonGoalSystem: the area reached all three goals of the season that ended.</summary>
+        internal void OfferGoals(Entity sign) => OfferPraise(sign, SkiChirpRules.GoalsDetail);
+
+        private void OfferPraise(Entity sign, int detail)
         {
             if (!m_Armed || m_Disabled || !On)
                 return;
@@ -231,14 +236,14 @@ namespace SkiResortMod.Systems
                 EnsureDay(frame);
                 SkiChirpOffer r = m_Book.Offer(new SkiChirpCandidate
                 {
-                    Event = SkiChirpEvent.Star, Sign = KeyOf(sign), Subject = KeyOf(sign), Detail = stars, Frame = frame, Season = SeasonNow(),
+                    Event = SkiChirpEvent.Star, Sign = KeyOf(sign), Subject = KeyOf(sign), Detail = detail, Frame = frame, Season = SeasonNow(),
                 });
                 m_OffersLoad++;
-                Line($"Chirp [offer] star {stars} at ski area {SkiLog.Ent(sign)}: {r} (queue {m_Book.Queue.Count}, sent today {m_Book.SentToday} of {SkiChirpRules.DayCap})");
+                Line($"Chirp [offer] {(detail == SkiChirpRules.GoalsDetail ? "season goals" : "star " + detail)} at ski area {SkiLog.Ent(sign)}: {r} (queue {m_Book.Queue.Count}, sent today {m_Book.SentToday} of {SkiChirpRules.DayCap})");
             }
             catch (Exception ex)
             {
-                Fail(ex, nameof(OfferStar));
+                Fail(ex, nameof(OfferPraise));
             }
         }
 

@@ -3293,6 +3293,11 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// A line with the name of a ski area can be longer than the panel.
+.priceRowWraps {
+  white-space: normal;
+}
+
 // The pass sale has stopped at its limit (after .priceRowText, which it overrides).
 .soldOutText {
   color: var(--hubCaution);
@@ -6127,6 +6132,8 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .areaItemName {
+  flex-shrink: 1;
+  min-width: 0rem;
   font-size: var(--fontSizeS);
   line-height: 125%;
   overflow: hidden;
@@ -6429,6 +6436,30 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubGold);
 }
 
+.starCount {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 7rem;
+  font-size: var(--fontSizeS);
+  color: var(--hubTextDim);
+}
+
+.starCountMark {
+  flex-shrink: 0;
+  width: calc(14rem * var(--fontScale));
+  height: calc(14rem * var(--fontScale));
+  margin-left: 2rem;
+}
+
+.areaItemHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0rem;
+}
+
 .starNeed {
   display: flex;
   flex-direction: column;
@@ -6585,6 +6616,48 @@ $tabH: calc(24rem * var(--fontScale));
   padding-left: 10rem;
   text-align: right;
   white-space: nowrap;
+  color: var(--hubTextDim);
+}
+
+.cardGoals {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6rem 16rem 2rem 16rem;
+}
+
+.cardGoal {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.cardGoalMark {
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+  margin-right: 8rem;
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.cardGoalDone {
+  background-color: var(--hubGold);
+}
+
+.cardGoalName {
+  color: var(--normalTextColor);
+}
+
+.cardGoalOpen {
+  color: var(--hubTextDim);
+}
+
+.cardGoalWord {
+  padding-top: 3rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
   color: var(--hubTextDim);
 }
 

@@ -134,6 +134,7 @@ namespace SkiResortMod.Systems
                 HeadCapacity = Hub("LIFT_CAPACITY", "Capacity"),
             };
             f.Season = SeasonLine();
+            f.Stars = StarsOnMap(area);
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
             // the trails and lifts of the area (mountainFacts: the lit trails and the snowmaking share are the pistes'; the Trails and Lifts
