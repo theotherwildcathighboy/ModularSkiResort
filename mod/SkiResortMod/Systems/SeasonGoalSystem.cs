@@ -4,8 +4,7 @@
 //   Season  the month of the ledger and the map's climate name it. The first check of a new one sets the goals. The player's season dates have no part.
 //   Load    an area without the rows gets goals for the season that runs, after its winter for the coming one, with no reward.
 //   Readers SkiDaySystem (WordOfMouth, the opening crowd) and the hub (SkiResortHubUISystem.Goals.cs, View: also while paused).
-// It also keeps what each area is known for (SpecialtyRules), worked out at every check from the same facts.
-// Logs: "Goals [new]", "Goals [reached]", "Goals [crowd]" and "Goals [known]".
+// Logs: "Goals [new]", "Goals [reached]" and "Goals [crowd]".
 
 using Colossal.Entities;
 using System;
@@ -71,7 +70,6 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_FrameKnown = false;
             m_Goals.Clear();
-            m_Specialties.Clear();
             CheckRevision++;
         }
 
@@ -125,7 +123,6 @@ namespace SkiResortMod.Systems
                 return true;   // no goals to build what the conversion gives
             if (!m_Stars.Stock(sign, out GoalFacts facts))
                 return false;
-            KnownFor(sign, SpecialtyRules.Of(facts));
             int season = SeasonNow(out int firstMonth);
             SeasonGoals old = GoalsOf(sign);
             m_Stars.View(sign, m_Needs, out _, out _);
@@ -198,30 +195,6 @@ namespace SkiResortMod.Systems
                 EntityManager.SetSetting(sign, key, row);   // perf-sync-ok: a few times per sign and season
         }
 
-        // ---- What the area is known for (SpecialtyRules), not saved
-
-        private readonly Dictionary<Entity, SpecialtyRules.Known> m_Specialties = new Dictionary<Entity, SpecialtyRules.Known>();
-
-        private void KnownFor(Entity sign, int mask)
-        {
-            m_Specialties.TryGetValue(sign, out SpecialtyRules.Known known);
-            bool turned = SpecialtyRules.Hold(ref known, mask, m_Simulation.frameIndex);
-            m_Specialties[sign] = known;
-            if (!turned)
-                return;
-            Mod.Log.Info($"Goals [known] ski area {SkiLog.Ent(sign)} is known for: {(mask == 0 ? "nothing yet" : string.Join(", ", Names(mask)))}");
-        }
-
-        private static IEnumerable<string> Names(int mask)
-        {
-            for (Specialty s = Specialty.Families; s <= Specialty.BigMountain; s++)
-                if (SpecialtyRules.Has(mask, s))
-                    yield return s.ToString();
-        }
-
-        /// <summary>The area's specialties as bits, 0 before its first check after a load.</summary>
-        internal int SpecialtiesOf(Entity sign) => m_Specialties.TryGetValue(sign, out SpecialtyRules.Known known) ? known.Mask : 0;
-
         // ---- The reward
 
         /// <summary>The factor on the chance of a ski day at this area today.</summary>
@@ -266,7 +239,7 @@ namespace SkiResortMod.Systems
             bestMonth = 0;
             foreach (StarMonth m in m_Months)
                 bestMonth = Math.Max(bestMonth, m.Guests);
-            m_SeasonReport.CopyMonths(sign, Entity.Null, m_Watched);
+            m_SeasonReport.CopyMonths(sign, Entity.Null, m_Watched, SeasonReportRules.HubMonths);
             for (int i = 0; i < m_Watched.Count; i++)
                 m_Watched[i] = SeasonReportRules.InService(m_Watched[i]);
         }
@@ -314,7 +287,7 @@ namespace SkiResortMod.Systems
                 bool known = View(sign, now, out SeasonGoals g, out int from);
                 sb.Append(sb.Length > 1 ? "," : "").Append("{\"sign\":\"").Append(sign.Index).Append(':').Append(sign.Version).Append("\",\"set\":").Append(g.Set ? "true" : "false")
                   .Append(",\"known\":").Append(known ? "true" : "false").Append(",\"season\":").Append(g.Season).Append(",\"from\":").Append(from).Append(",\"crowdDay\":").Append(g.CrowdDay)
-                  .Append(",\"wordOfMouth\":").Append(WordOfMouth(sign).ToString("0.##", CultureInfo.InvariantCulture)).Append(",\"knownFor\":\"").Append(string.Join(" ", Names(SpecialtiesOf(sign)))).Append("\",\"goals\":[");
+                  .Append(",\"wordOfMouth\":").Append(WordOfMouth(sign).ToString("0.##", CultureInfo.InvariantCulture)).Append(",\"knownFor\":\"").Append(SpecialtyRules.Text(m_Stars.SpecialtiesOf(sign), " ")).Append("\",\"goals\":[");
                 for (int i = 0; i < now.Count; i++)
                     sb.Append(i > 0 ? "," : "").Append("{\"kind\":\"").Append(now[i].Goal.Kind).Append("\",\"goal\":").Append(now[i].Goal.Number).Append(",\"now\":").Append(now[i].Now)
                       .Append(",\"holds\":").Append(now[i].Holds ? "true" : "false").Append(",\"reached\":").Append(now[i].Goal.Reached ? "true" : "false").Append('}');

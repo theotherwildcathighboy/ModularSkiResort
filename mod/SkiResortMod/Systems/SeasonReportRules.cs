@@ -121,6 +121,9 @@ namespace SkiResortMod.Systems
                 : new SkiSeasonMonthRow { Day = day, Storm = Part(storm), Off = lifts > 0 ? Part(off) : day, Closed = shut };
         }
 
+        /// <summary>Months that a Welcome Sign keeps, twenty years: the resort stars count good months over the whole game. The hub reads the newest.</summary>
+        public const int AreaMonths = 240, HubMonths = 36;
+
         /// <summary>A watched month without the hours in which the player had lifts closed (an area: their share of its lifts), for the hub's
         /// "Lifts open": a choice of the player is no fault. The findings read the whole month.</summary>
         public static SkiSeasonMonthRow InService(SkiSeasonMonthRow m)

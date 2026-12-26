@@ -1527,7 +1527,8 @@ function run(srcDir) {
     // page 4830 -> 5600: the season goals (fifteen kinds of goal, three show in a fold), their tip and their two lines on the season card.
     // page 5600 -> 6040: what a ski area is known for: one line under the stars, its tip names what the four need.
     // page 6040 -> 6620: what the stars 3 to 5 ask for (the counts, the extras, the good months with their reasons); three show, the others in a fold and in tips.
-    const HUB_TEXT_BUDGET = { page: 6620, overview: 19434, card: 816, trails: 11430, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15090 };
+    // page 6620 -> 6700: the length that a trail and a lift need, in the first star's rows and in the Big mountain tip; what counts as an extra, by name.
+    const HUB_TEXT_BUDGET = { page: 6700, overview: 19434, card: 816, trails: 11430, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
@@ -5034,7 +5035,7 @@ function run(srcDir) {
     eq("T-known.1 the specialties and the numbers in the texts are the C# ones", [Object.entries(BIND.SPECIALTY), ST.SPECIALTY_PCT, ST.EXPERT_VERTICAL_M, ST.BIG_VERTICAL_M],
       [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM")]);
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), has = (s) => text.includes(s);
-    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts and`)],
+    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts from {LENGTH} on`)],
       [true, true, 3, true, 2, true]);
   }
 

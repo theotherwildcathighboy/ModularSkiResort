@@ -3,7 +3,8 @@
 ## What is stored
 
 The history already holds guests, money and snow for each month of a ski area. It does not say why a month was poor. `SkiSeasonMonth` adds that
-part, one row for each month: 36 months on the Welcome Sign and 24 months on the base station of a lift.
+part, one row for each month: 240 months on the Welcome Sign and 24 months on the base station of a lift. The hub reads the newest 36 months of the
+sign. The resort stars read all of them. A month that fell out of a full record is no good month (`ResortStarRules.Look`).
 
 - **Lift hours:** frames inside the lift hours while the season dates are open. The night runs count when the area has them.
 - **No open trail:** the part of the lift hours without an open trail. For a lift it counts the trails at its top station, and only while the

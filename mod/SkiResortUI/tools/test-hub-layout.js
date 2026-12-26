@@ -1303,7 +1303,8 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R392.push([`r392-1-near-${tag}`, h, { scenario: "Overview, stars, much is missing", view: 0, fs }], [`r392-2-all-${tag}`, h, { scenario: "Overview, stars, much is missing", view: 0, fold: 0, fs }],
     [`r392-3-months-${tag}`, h, { scenario: "Overview, four stars, a loss", view: 0, fold: 0, fs, hover: "Good months" }], [`r392-4-green-${tag}`, h, { scenario: "Overview, stars, no green trail", view: 0, fs, hover: "Resort stars" }],
-    [`r392-5-wait-${tag}`, h, { scenario: "Overview, stars wait for old runs", view: 0, fs }], [`r392-6-next-${tag}`, h, { scenario: "Overview, goals for next season", view: 0, fold: 0, fs }]);
+    [`r392-5-wait-${tag}`, h, { scenario: "Overview, stars wait for old runs", view: 0, fs }], [`r392-6-next-${tag}`, h, { scenario: "Overview, goals for next season", view: 0, fold: 0, fs }],
+    [`r392-7-first-${tag}`, h, { scenario: "Overview, no star, a short trail", view: 0, fs }], [`r392-8-four-${tag}`, h, { scenario: "Overview, stars, two good months left", view: 0, fs, hover: "Good months" }]);
 }
 
 // The resort stars on the Overview, the row of the season card and the card. `--list=r381`.
