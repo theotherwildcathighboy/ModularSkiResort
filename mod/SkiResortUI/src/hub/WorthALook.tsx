@@ -144,7 +144,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
 }
 
 function AsideText({ r, a, t }: { r: LookRow; a: PutAside; t: Translate }): JSX.Element {
-  if (a.until < 0) return <>{t(HUB_LOC.ovHideToday)}</>;
+  if (a.until < 0) return <>{t(HUB_LOC.ovHiddenToday)}</>;
   const args = { MONTH: monthShortName(monthOfKey(a.until), t), YEAR: String(yearOfKey(a.until)) };
   return hintCount(r) >= 0 ? <LocText entry={HUB_FMT.ovUntilMore} args={args} /> : <LocText entry={HUB_FMT.ovUntil} args={args} />;
 }

@@ -1785,7 +1785,7 @@ function run(srcDir) {
     for (const m of catalogCs.matchAll(/new LodgeDef\(\d+, "\w+", [\w.]+, "(\w+)",[\s\S]*?capacity: (\d+)/g)) cap[m[1]] = Number(m[2]);
     const rulesCs = fs.readFileSync(path.join(csDir, "Systems", "SkiDayRules.cs"), "utf8");
     const boost = /PowderCapacityBoost = ([0-9.]+)/.exec(rulesCs);
-    const tipLodges = (hubTuples.find((s) => /^To raise the skier room, build more or bigger lodges/.test(s)) || "");
+    const tipLodges = (hubTuples.find((s) => /^To fit more skiers, build more or bigger lodges/.test(s)) || "");
     eq("T43 LODGE_SKIER_ROOM = SkiCatalog capacities; the tip's powder share = PowderCapacityBoost",
       [ITEMS.LODGE_SKIER_ROOM.map(([id, n]) => [id, n, cap[id]]).filter(([, n, c]) => n !== c), ITEMS.LODGE_SKIER_ROOM.length === Object.keys(cap).length,
         boost ? tipLodges.includes(Math.round(Number(boost[1]) * 100) + "%") : "no PowderCapacityBoost"],
@@ -3476,7 +3476,7 @@ function run(srcDir) {
       eq("T-r254.2 the texts and their places; C# publishes openSeason, hashes it and passes it to the season hint",
         [/statusLineSnow: \["[^"]+", "Closed: waiting for snow"\]/.test(texts), /schoolClosedNoTrail: \["[^"]+", "Closed: waiting for snow"\]/.test(texts),
           /kind === "snow"\) return live\.topTempKnown\s*\? <LocText entry=\{HUB_FMT\.statusLineSnowTemp\}[^\n]*live\.topTempC, Unit\.Temperature[^\n]*\s*: <>\{t\(HUB_LOC\.statusLineSnow\)\}<\/>/.test(src("StatusBlock.tsx")), src("TodayCard.tsx").includes("HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed"),
-          /todayTipNewSnow: \[.*stands for a whole month/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
+          /todayTipNewSnow: \[.*a whole month of game time/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
           cs254("SkiResortStatsSystem.cs").includes("m_OffSeason.IsOffSeason(sign), live.OpenSeason,") && cs254("SkiResortStatsSystem.cs").includes("h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u)"),
           cs254("SkiResortHubUISystem.cs").includes('writer.PropertyName("openSeason");')],
         [true, true, true, true, true, true, true]);
@@ -3957,7 +3957,7 @@ function run(srcDir) {
           todayCardTsx.includes("closedLiftIds("), runListTsx.includes("(shut ? <LocText key=\"o\" entry={HUB_FMT.runOpenSnow}"),
           /writer\.PropertyName\("runsClosed"\);\s*writer\.Write\(r\.RunsClosed\);\s*writer\.PropertyName\("liftsClosed"\);\s*writer\.Write\(r\.LiftsClosed\);/.test(hubUiCs),
           textOf("tileTipClosed"), textOf("runOpenSnow")],
-        [true, true, true, true, true, "Closed now: {N}", "Snow: {PCT} of it has at least {KEEP} of snow"]);
+        [true, true, true, true, true, "Closed now: {N}", "Snow: at least {KEEP} on {PCT} of it"]);
       const lc = hsc[A + ", hazards lifts closed"];
       eq("T-haz.10 harness: the closures scenario reads 0 / 3 lifts and 2 / 4 trails (its open cat track is no trail); every live row carries both counts",
         [!!lc && R.liftsTile(lc.resorts[0], lc.resortLive[0]).open, !!lc && R.runsTile(lc.resorts[0], lc.resortLive[0]).open,
@@ -4628,7 +4628,7 @@ function run(srcDir) {
         [status.includes("HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }}"),
           status.includes('case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />;'),
           text.includes('"{NAME}: {N} in line"'), text.includes('"To shorten the line, add a lift beside it."'),
-          text.includes('"The line holds more skiers than a quarter of the lift\'s hourly capacity."')],
+          text.includes('"More skiers wait than the lift takes in 15 minutes."')],
         [true, true, true, true, true]);
     }
     // The mod's own errors: every SkiingOff detail and LiftOut has a row, a tip and a cost line, and the click goes to the lift or nowhere
@@ -4850,7 +4850,7 @@ function run(srcDir) {
       [txt("todayLiftsRunningTwo"), txt("statusLimited"), txt("todayNoEventsYet"), txt("todayEventStormEasing"), txt("todayEventRidersReleased"),
         txt("todayEventSweepStart"), txt("liftRunsUntil"), txt("todayReasonStorm")],
       ["{RUN} of {ALL} running · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
-        "Evening sweep under way: {N} trails", "Open until {TIME}", "{N} storm hold"]);
+        "Evening sweep started: {N} trails", "Open until {TIME}", "{N} storm hold"]);
     const read = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const today = read("TodayCard.tsx"), skier = read("SkierFolds.tsx"), lt = read("LiftTable.tsx"), sb = read("StatusBlock.tsx"), hv = read("HistoryView.tsx");
     eq("T-r191.10 sources: TodayCard words the two new events and gates the busiest lift; SkierFolds splits the summer; LiftTable says Open until; StatusBlock filters idle lifts and says Limited; History keeps its headers with the charts and explains the hatch",
@@ -5128,7 +5128,7 @@ function run(srcDir) {
     eq("T-known.1 the specialties and the numbers in the texts are the C# ones", [Object.entries(BIND.SPECIALTY), ST.SPECIALTY_PCT, ST.EXPERT_VERTICAL_M, ST.BIG_VERTICAL_M],
       [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM")]);
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), has = (s) => text.includes(s);
-    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts from {LENGTH} on`)],
+    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts at least {LENGTH} long`)],
       [true, true, 3, true, 2, true]);
   }
 
