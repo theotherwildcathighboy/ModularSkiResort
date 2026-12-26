@@ -9,17 +9,23 @@ The pure rules are `SlopeLoadRules.cs`. The city side is `SkiHazardSystem.Load.c
 - **The unit.** Meters of snow as it falls, 0.33 m for an hour of snow. A place gets 40 to 60 such meters in a snowy year. They settle by 22 % a day, and
   each degree above 1 °C takes 0.15 m an hour. Without any slide the load comes to 9 to 13 m in the snowy climates.
 - **Low.** Below 9 m a blast is the small release that harms nothing. The patrol clears each of its trails from 1 m on, every morning
-  before the lifts open. It costs nothing, closes nothing and says nothing. A cannon that protects a trail alone fires a shot for it, with its gas and its closure
+  before the lifts open, also a trail that the player closed. It costs nothing, closes nothing and says nothing. A cannon that protects a trail alone fires a shot for it, with its gas and its closure
   until the lifts open.
-- **Why a controlled trail never gets there.** One day of snow without a break adds less than 8 m, and it starts from less than 1 m.
-- **High.** From 9 m on a blast brings down a slide of size 3, from 10.5 m on size 4, from 12 m on size 5. The slope caps the size. A trail
-  with a patrol or a cannon then stays closed (`HoldStep`). Only snow, trees and trails in the way: the blast comes before the lifts open, without
+- **Why a covered trail does not get there.** One day of snow without a break adds less than 8 m, and it starts from less than 1 m.
+- **The cap.** On a covered trail the load stops at 8.99 m (`Capped`), unless the player chose "stay closed" on an avalanche morning. That choice leaves the snow
+  on the slope, and `FlagSkipped` keeps it until the next clearing. So the first morning of a new patrol hut or cannon in the middle of the winter is a
+  small release. So is the first one after debris, and after the avalanches were off for more than 2 hours. With the avalanches or the natural
+  disasters off no trail goes past the cap.
+- **No slide by itself.** On a trail with a working patrol or cannon nothing comes down that the player did not order or that could reach
+  something. That holds for a trail that waits for an answer, and for one that the player keeps closed.
+- **High.** From 9 m on a blast brings down a slide of size 3, from 10.5 m on size 4, from 12 m on size 5. The slope caps the size. No small release
+  runs there any more. A trail with a patrol or a cannon then stays closed (`HoldStep`). Only snow, trees and trails in the way: the blast comes before the lifts open, without
   a question. A building, a road, a track or a lift in the way: the hub shows them and asks.
 - **The question.** "Fire" costs the patrol's price or the cannon's gas. The blast comes when nobody is on the trail, on a trail that it crosses or at a
-  building in the way. When it reaches more than the hub showed, it asks again. "Keep closed" asks no more. The load then goes down by thaw or
-  by a slide of its own.
-- **Nobody clears it.** On a trail without a patrol and a cannon the load raises the chance of a natural slide. So it does on a trail that the
-  player closed. Up to 4.5 m the factor is 1, from 12 m on it is 3. It multiplies the chance that the danger gives, so a slope that never slides still does not.
+  building in the way. When it reaches more than the hub showed, it asks again. "Keep closed" asks no more. No slide comes down, the snow
+  settles and thaws, and the trail opens when the load is under 9 m. The price is the closed trail.
+- **A trail that the player closed** gets no large blast and no question (`LoadHold.Closed`). An order that waits is void when the player closes the trail.
+- **Nobody clears it.** On a trail without a patrol and a cannon the load raises the chance of a natural slide. Up to 4.5 m the factor is 1, from 12 m on it is 3. It multiplies the chance that the danger gives, so a slope that never slides still does not.
 - **After a slide.** Size 3 and more take all of the load. Size 2 leaves a quarter, size 1 a half.
 - **Out of the season** a patrol that rests still clears its zones, so an area does not open under 12 m of snow.
 - **What is saved.** The load, the hour up to which it counts and the player's choice, on the trail. A trail without it starts at 0, so an old

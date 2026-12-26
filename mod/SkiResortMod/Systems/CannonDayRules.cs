@@ -1,5 +1,5 @@
-// The day of a trail that only an avalanche cannon protects. It is never more dangerous than a bare trail (AV-K6): on a day with a shot it is as safe as
-// after the patrol's blast, on a day without one it closes and slides as a bare trail does.
+// The day of a trail that only an avalanche cannon protects. No slide comes down on it by itself, as on a trail of the patrol. On a day with a shot it
+// stays open as after the patrol's blast, on a day without one it closes for danger as a bare trail does.
 // Pure file (AvalancheRules), linked into tests/ResortBatch (AV-K6). Engine notes: EngineNotes/AvalancheCannonRules.md
 
 using Unity.Mathematics;
@@ -10,9 +10,6 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The patrol's blast or a cannon's shot made the trail safe for <paramref name="dayKey"/>.</summary>
         public static bool ControlledOn(in HazardState s, int dayKey) => (s.Flags & AvalancheRules.FlagControlToday) != 0 && s.DayKey == dayKey;
-
-        /// <summary>No daytime slide on the trail: the patrol covers it, or a cannon does and fired today.</summary>
-        public static bool SafeToday(bool byPatrol, bool byCannon, in HazardState s, int dayKey) => byPatrol || (byCannon && ControlledOn(s, dayKey));
 
         /// <summary>One hourly pass over a trail that only a cannon protects (AvalancheRules.Step is the one of all the others).
         /// <paramref name="fires"/>: the cannon can fire now. Its first such pass of a day decides: it fires for a trail that is closed for danger, or from

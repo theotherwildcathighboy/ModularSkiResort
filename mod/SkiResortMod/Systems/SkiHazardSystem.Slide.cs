@@ -221,8 +221,7 @@ namespace SkiResortMod.Systems
             bool changed = ClearDebrisIfDone(trail, ref hz, now);
             bool debrisNow = (hz.m_Flags & AvalancheRules.FlagDebris) != 0 && AvalancheRules.FrameAfter(hz.m_DebrisUntilFrame, now);
             bool decided = hz.SlideDecidedOn(dayKey);
-            bool loose = Uncontrolled(trail, m);
-            SlideGate g = HazardSlideRules.Gate(true, SkiResortSettings.AvalanchesOn, NaturalDisastersOn, !loose && !m.CannonOnly, hourOfDay, decided, debrisNow,
+            SlideGate g = HazardSlideRules.Gate(true, SkiResortSettings.AvalanchesOn, NaturalDisastersOn, m.Covered, hourOfDay, decided, debrisNow,
                                                 m.H, false);
             if (g == SlideGate.DisastersOff && m.H >= HazardSlideRules.SlideFrom && HazardSlideRules.InWindow(hourOfDay) && !m.Covered &&
                 !debrisNow && m.Gate != Entity.Null && (!m_DisastersOffDay.TryGetValue(m.Gate, out int logged) || logged != dayKey))
@@ -238,8 +237,7 @@ namespace SkiResortMod.Systems
                 return changed;
             }
             // the dice first (one roll a day, the same answer at every pass): no path and no building scan on the many days without a slide
-            double share = loose ? SlopeLoadRules.ChanceFactor(m.LoadM) : AvalancheCannonRules.SlideShareOf(false, m.CannonOnly);
-            double chance = math.min(1.0, HazardSlideRules.Chance(m.H) * share), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
+            double chance = math.min(1.0, HazardSlideRules.Chance(m.H) * SlopeLoadRules.ChanceFactor(m.LoadM)), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
             bool slides = m.HasRelease && dice < chance;
             byte size = slides ? RolledSize(trail, m, dayKey, 0) : (byte)0;
             TrailMemo aimed = size > 0 ? Aimed(trail, m, size) : m;

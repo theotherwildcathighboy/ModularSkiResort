@@ -2565,9 +2565,10 @@ export interface AvalancheMorning {
   trail: Entity;
 }
 
-/** SnowLoad.state and the snowLoad trigger's argument (Ordered or Kept). C# LoadHold. Bare = nobody clears the snow. Auto = closed, and blasted before
- *  the lifts open. Asks = closed, and the player decides. Kept = the player keeps it closed. Ordered = blasted when nobody is in the way. */
-export const SNOW_LOAD = { Bare: 0, Auto: 1, Asks: 2, Kept: 3, Ordered: 4 } as const;
+/** SnowLoad.state and the snowLoad trigger's argument (Ordered or Kept). C# LoadHold. Bare = no patrol and no cannon clears the snow. Auto = closed, and blasted before
+ *  the lifts open. Asks = closed, and the player decides. Kept = the player keeps it closed. Ordered = blasted when nobody is in the way.
+ *  Closed = the player closed the trail, so no blast comes. */
+export const SNOW_LOAD = { Bare: 0, Auto: 1, Asks: 2, Kept: 3, Ordered: 4, Closed: 5 } as const;
 
 /** `snowLoads`: one row per trail whose snow load is high: its next slide or blast can be a large avalanche. */
 export interface SnowLoad {

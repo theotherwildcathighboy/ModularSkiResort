@@ -19,6 +19,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>m_Flags: the player ordered the large blast, or keeps the trail closed instead.</summary>
         public const int FlagOrdered = 1 << 0, FlagKept = 1 << 1;
+        /// <summary>m_Flags: the player let a morning's blast go by ("stay closed"), so the load may pass SlopeLoadRules.HighM.</summary>
+        public const int FlagSkipped = 1 << 2;
+        private const int OwnFlags = FlagOrdered | FlagKept | FlagSkipped;
 
         /// <summary>The load in mm of snow as it falls.</summary>
         public int m_LoadMm;
@@ -35,13 +38,13 @@ namespace SkiResortMod.Systems
 
         public float LoadM => m_LoadMm / 1000f;
 
-        /// <summary>The value with another load; <paramref name="choice"/>: the player's choice bits. Every other field as read.</summary>
-        public SkiTrailLoad With(float loadM, int hour, int choice)
+        /// <summary>The value with another load; <paramref name="flags"/>: the player's choice bits. Every other field as read.</summary>
+        public SkiTrailLoad With(float loadM, int hour, int flags)
         {
             SkiTrailLoad v = this;
             v.m_LoadMm = (int)math.round(math.max(0f, loadM) * 1000f);
             v.m_Hour = hour;
-            v.m_Flags = (m_Flags & ~(FlagOrdered | FlagKept)) | (choice & (FlagOrdered | FlagKept));
+            v.m_Flags = (m_Flags & ~OwnFlags) | (flags & OwnFlags);
             return v;
         }
 

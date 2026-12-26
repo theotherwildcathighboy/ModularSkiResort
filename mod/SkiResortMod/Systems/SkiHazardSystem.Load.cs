@@ -1,8 +1,8 @@
 // The snow load of the start zones in the city (rules: SlopeLoadRules.cs, saved: SkiTrailLoad.cs). Main thread, in the hourly pass.
 //   Count     every pass adds the hours since the last one. A slide or a blast takes the load away (LoadSlid, LoadCleared).
-//   Clearing  the patrol clears its trails from RoutineM on before the lifts open, without a closure. A cannon that protects a trail alone fires
-//             a shot for it (CannonDayRules.Step, due).
-//   High      a patrol or cannon trail whose blast would bring a real slide down stays closed. The blast comes before the lifts open when only
+//   Clearing  the patrol clears its trails from RoutineM on before the lifts open, without a closure, also those that the player closed. A cannon that
+//             protects a trail alone fires a shot for it (CannonDayRules.Step, due).
+//   High      a patrol or cannon trail whose blast would bring a real slide down stays closed. No slide comes down there by itself. The blast comes before the lifts open when only
 //             snow, trees and trails lie in its way. Else the hub shows what does, and the player decides (ChooseLoad).
 //   Blast     never with people on the trail or in the way. It is the slide of SkiHazardSystem.Slide.cs, with everything that one does.
 
@@ -76,15 +76,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A blast on this trail waits for the pass or for the player, and it is closed.</summary>
-        internal bool IsHeld(Entity trail) => m_High.TryGetValue(trail, out HighLoad l) && l.State != LoadHold.Bare;
-
-        /// <summary>Nobody controls the snow of this trail now, so a slide can come down on its own.</summary>
-        private bool Uncontrolled(Entity trail, in TrailMemo m) => !m.Covered || (m_High.TryGetValue(trail, out HighLoad l) && l.State != LoadHold.Auto);
+        internal bool IsHeld(Entity trail) => m_High.TryGetValue(trail, out HighLoad l) && SlopeLoadRules.Holds(l.State);
 
         // ------------------------------------------------------------------------------------------------ the count
 
-        /// <summary>The load of <paramref name="trail"/> at this pass. A patrol that rests for the season still clears the zones before its area opens.</summary>
-        private float LoadStep(Entity trail, in TrailMemo m, float[] precip, float[] ambient, int hourNow, float baseH, float lapse, float freezing)
+        /// <summary>The load of <paramref name="trail"/> at this pass. A patrol that rests for the season still clears the zones before its area opens.
+        /// <paramref name="debris"/>: debris lies on the trail, so nobody can clear its zone.</summary>
+        private float LoadStep(Entity trail, in TrailMemo m, bool debris, float[] precip, float[] ambient, int hourNow, float baseH, float lapse, float freezing)
         {
             if (!CanSlide(m))
                 return 0f;
@@ -98,7 +96,11 @@ namespace SkiResortMod.Systems
             float load = SlopeLoadRules.Until(had.LoadM, had.m_Hour, hourNow, precip, ambient, m.StartY, baseH, lapse, freezing);
             if (load > SlopeLoadRules.RoutineM && !m.Covered && PatrolRests(m.Gate))
                 load = SlopeLoadRules.RoutineM;
-            EntityManager.SetComponentData(trail, had.With(load, hourNow, load >= SlopeLoadRules.HighM ? had.m_Flags : 0));   // perf-sync-ok: once a game hour; only the main thread writes this type
+            int since = SlopeLoadRules.HoursSince(had.m_Hour, hourNow, precip?.Length ?? 0);
+            int skipped = m.Covered && !debris && LargeOn && since <= SlopeLoadRules.GapHours ? had.m_Flags & SkiTrailLoad.FlagSkipped : 0;
+            load = SlopeLoadRules.Capped(load, m.Covered, skipped != 0, LargeOn, since);
+            int choice = load >= SlopeLoadRules.HighM ? had.m_Flags & (SkiTrailLoad.FlagOrdered | SkiTrailLoad.FlagKept) : 0;
+            EntityManager.SetComponentData(trail, had.With(load, hourNow, choice | skipped));   // perf-sync-ok: once a game hour; only the main thread writes this type
             return load;
         }
 
@@ -114,10 +116,10 @@ namespace SkiResortMod.Systems
             return rests;
         }
 
-        private void SetLoad(Entity trail, float loadM)
+        private void SetLoad(Entity trail, float loadM, int flags = 0)
         {
             if (EntityManager.TryGetComponent(trail, out SkiTrailLoad had))
-                EntityManager.SetComponentData(trail, had.With(loadM, had.m_Hour, 0));   // perf-sync-ok: once a slide or a blast; only the main thread writes this type
+                EntityManager.SetComponentData(trail, had.With(loadM, had.m_Hour, flags));   // perf-sync-ok: once a slide or a blast; only the main thread writes this type
             if (m_Memo.TryGetValue(trail, out TrailMemo m))
             {
                 m.LoadM = loadM;
@@ -142,11 +144,18 @@ namespace SkiResortMod.Systems
             SetLoad(trail, 0f);
         }
 
+        /// <summary>The player chose "stay closed" this morning, so the snow stays.</summary>
+        private void LoadSkipped(Entity trail)
+        {
+            if (EntityManager.TryGetComponent(trail, out SkiTrailLoad had) && (had.m_Flags & SkiTrailLoad.FlagSkipped) == 0)
+                EntityManager.SetComponentData(trail, had.With(had.LoadM, had.m_Hour, had.m_Flags | SkiTrailLoad.FlagSkipped));   // perf-sync-ok: after a click, once a trail; only the main thread writes this type
+        }
+
         /// <summary>The patrol's work on a morning without a control closure.</summary>
         private void ClearRoutine(Entity trail, in TrailMemo m, double hourOfDay)
         {
             if (m.Covered && !m.CannonOnly && m.LoadM >= SlopeLoadRules.RoutineM && AvalancheMorningRules.QuietWindow(hourOfDay) && !m_High.ContainsKey(trail) &&
-                !m_Reason.ContainsKey(trail) && !PlayerClosedTrail(trail) && m_Carriers.CarriersOn(trail) == 0)
+                !m_Reason.ContainsKey(trail) && m_Carriers.CarriersOn(trail) == 0)
                 LoadCleared(trail);
         }
 
@@ -156,14 +165,14 @@ namespace SkiResortMod.Systems
         private bool LargeOn => SkiResortSettings.AvalanchesOn && NaturalDisastersOn;
 
         /// <summary>What a high load means for <paramref name="trail"/> at this pass. True: it is closed for it (IsHeld).</summary>
-        private bool HoldStep(Entity trail, in TrailMemo m, in SkiTrailHazard hz, uint now, double hourOfDay, int dayKey)
+        private bool HoldStep(Entity trail, in TrailMemo m, in SkiTrailHazard hz, uint now, int dayKey)
         {
-            bool before = IsHeld(trail), held = HoldNow(trail, m, hz, now, hourOfDay, dayKey);
+            bool before = IsHeld(trail), held = HoldNow(trail, m, hz, now, dayKey);
             m_HoldsMoved |= before != held;
             return held;
         }
 
-        private bool HoldNow(Entity trail, in TrailMemo m, in SkiTrailHazard hz, uint now, double hourOfDay, int dayKey)
+        private bool HoldNow(Entity trail, in TrailMemo m, in SkiTrailHazard hz, uint now, int dayKey)
         {
             bool was = m_High.TryGetValue(trail, out HighLoad l);
             byte size = m.LoadM >= SlopeLoadRules.HighM && LargeOn && !TrailHazardEditRules.Lies(hz, now)
@@ -173,15 +182,13 @@ namespace SkiResortMod.Systems
                 m_High.Remove(trail);
                 return false;
             }
-            bool works = m.Covered && !PlayerClosedTrail(trail);
-            if (works && !(was && l.State != LoadHold.Bare) && hourOfDay < AvalancheRules.ControlHour)
-                works = false;   // the patrol starts at ControlHour
+            bool closed = PlayerClosedTrail(trail);
             int choice = EntityManager.TryGetComponent(trail, out SkiTrailLoad saved) ? saved.m_Flags : 0;
-            if (!works)
+            if (!m.Covered || closed)
             {
-                if ((choice & SkiTrailLoad.FlagOrdered) != 0 && (!m.Covered || PlayerClosedTrail(trail)))
-                    SetChoice(trail, 0);   // nobody can carry out the order now: the next patrol asks again
-                m_High[trail] = new HighLoad { State = LoadHold.Bare, Size = size, SeenDay = int.MinValue };
+                if ((choice & SkiTrailLoad.FlagOrdered) != 0)
+                    SetChoice(trail, 0);   // nobody can carry out the order now: the next patrol, or the open trail, asks again
+                m_High[trail] = new HighLoad { State = m.Covered ? LoadHold.Closed : LoadHold.Bare, Size = size, SeenDay = int.MinValue };
                 return false;
             }
             if (l.Size != size || l.SeenDay != dayKey || l.SeenTrails != m_Trails.Version)
@@ -207,7 +214,7 @@ namespace SkiResortMod.Systems
         }
 
         private static LoadHold StateOf(int choice, bool clear) =>
-            SlopeLoadRules.StateOf((choice & SkiTrailLoad.FlagOrdered) != 0, (choice & SkiTrailLoad.FlagKept) != 0, clear);
+            SlopeLoadRules.StateOf(true, false, (choice & SkiTrailLoad.FlagOrdered) != 0, (choice & SkiTrailLoad.FlagKept) != 0, clear);
 
         /// <summary>What the slide of <paramref name="l"/>'s size reaches, by the tests that the slide itself uses.</summary>
         private TrailMemo CountReach(Entity trail, in TrailMemo m, ref HighLoad l)
@@ -262,8 +269,9 @@ namespace SkiResortMod.Systems
                     Published();
                     break;   // one per update
                 }
-                if (m_High.ContainsKey(trail))
-                    m_High[trail] = l;
+                m_High[trail] = l;
+                if (!SlopeLoadRules.Holds(l.State))
+                    Published();
             }
             RefreshLoads();
         }
@@ -272,6 +280,12 @@ namespace SkiResortMod.Systems
         private bool BlastLarge(Entity trail, in TrailMemo m, ref HighLoad l, uint now)
         {
             l.NextTry = now + LoadTryFrames;
+            if (!LargeOn || PlayerClosedTrail(trail))
+            {
+                SetChoice(trail, 0);   // since the last pass: the order is void, and the next pass says what the trail is now
+                l.State = LoadHold.Closed;
+                return false;
+            }
             if (m_Carriers.CarriersOn(trail) != 0 || !EntityManager.TryGetComponent(trail, out SkiTrailHazard hz))
                 return false;
             if (l.State == LoadHold.Auto && m.CannonOnly)
@@ -330,7 +344,7 @@ namespace SkiResortMod.Systems
         private void SetChoice(Entity trail, int choice)
         {
             if (EntityManager.TryGetComponent(trail, out SkiTrailLoad had))
-                EntityManager.SetComponentData(trail, had.With(had.LoadM, had.m_Hour, choice));   // perf-sync-ok: a click; only the main thread writes this type
+                EntityManager.SetComponentData(trail, had.With(had.LoadM, had.m_Hour, choice | (had.m_Flags & SkiTrailLoad.FlagSkipped)));   // perf-sync-ok: a click; only the main thread writes this type
         }
 
         /// <summary>The player's choice for a held trail: LoadHold.Ordered or LoadHold.Kept. Works while the game is paused. <paramref name="why"/>:
@@ -338,7 +352,8 @@ namespace SkiResortMod.Systems
         internal bool ChooseLoad(Entity trail, LoadHold next, out string why)
         {
             why = "no large blast waits here";
-            if (!m_Armed || m_Disabled || !m_SeenOn || !m_High.TryGetValue(trail, out HighLoad l) || l.State == LoadHold.Bare || !m_Memo.TryGetValue(trail, out TrailMemo m))
+            if (!m_Armed || m_Disabled || !m_SeenOn || !m_High.TryGetValue(trail, out HighLoad l) || !SlopeLoadRules.Holds(l.State) || !LargeOn || PlayerClosedTrail(trail) ||
+                !m_Memo.TryGetValue(trail, out TrailMemo m))
                 return false;
             if ((next != LoadHold.Ordered && next != LoadHold.Kept) || next == l.State)
             {
@@ -379,7 +394,7 @@ namespace SkiResortMod.Systems
                 if (m_Memo.TryGetValue(kv.Key, out TrailMemo m) && m.Gate != Entity.Null && EntityManager.Exists(kv.Key))
                 {
                     HighLoad l = kv.Value;
-                    bool bare = l.State == LoadHold.Bare, cannon = m.Cannon != Entity.Null;
+                    bool bare = !SlopeLoadRules.Holds(l.State), cannon = m.Cannon != Entity.Null;
                     m_LoadsNew.Add(new SnowLoad
                     {
                         Trail = kv.Key, Sign = m.Gate, Name = NameOf(kv.Key), State = l.State, Size = l.Size, Buildings = l.Buildings, Roads = l.Roads, Lifts = l.Lifts,
@@ -407,7 +422,7 @@ namespace SkiResortMod.Systems
                 return "{\"any\":false}";
             if (setM >= 0f)
             {
-                SetLoad(trail, setM);
+                SetLoad(trail, setM, m.Covered && setM >= SlopeLoadRules.HighM ? SkiTrailLoad.FlagSkipped : 0);   // else the next hour caps it
                 EntityManager.TryGetComponent(trail, out had);   // perf-sync-ok: the dev bridge only
                 m_LastHour = int.MinValue;
             }

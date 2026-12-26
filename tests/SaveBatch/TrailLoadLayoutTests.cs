@@ -38,6 +38,8 @@ namespace SaveBatch
                     SkiTrailLoad next = back.With(1.25f, 3, SkiTrailLoad.FlagOrdered);
                     check(next.m_LoadMm == 1250 && next.m_Hour == 3 && next.m_Flags == (0x50 | SkiTrailLoad.FlagOrdered) && next.m_Spare == spare &&
                           next.With(-1f, 3, 0).m_LoadMm == 0 && next.With(float.NaN, 3, 0).m_LoadMm == 0, "SL-TL2", "With changed another field, or wrote a load below zero");
+                    SkiTrailLoad skipped = back.With(1f, 3, SkiTrailLoad.FlagSkipped | 0x100);
+                    check(skipped.m_Flags == (0x50 | SkiTrailLoad.FlagSkipped) && skipped.With(1f, 3, 0).m_Flags == 0x50, "SL-TL2", "the morning that the player let go by is not kept, or a foreign bit came in");
                 }
             check(SkiTrailLoad.New(5).m_LoadMm == 0 && SkiTrailLoad.New(5).m_Hour == 5, "SL-TL3", "a trail without a record starts with snow");   // SPARE-OK: test
             Program.Info("SL-TL TrailLoad v1 = 17 B");

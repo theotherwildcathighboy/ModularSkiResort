@@ -60,7 +60,7 @@ export function LoadRow({ l, t }: { l: SnowLoad; t: Translate }): JSX.Element {
 export function LoadLine({ trail, t }: { trail: Entity; t: Translate }): JSX.Element | null {
   const l = useValue(snowLoads$).find((x) => sameEntity(x.trail, trail));
   if (!l) return null;
-  const S = SNOW_LOAD, why = l.state === S.Bare ? HUB_LOC.loadBare : l.state === S.Auto ? HUB_LOC.loadAuto : l.state === S.Ordered ? HUB_LOC.loadOrdered : HUB_LOC.loadHeld;
+  const S = SNOW_LOAD, why = l.state === S.Bare ? HUB_LOC.loadBare : l.state === S.Closed ? HUB_LOC.loadClosed : l.state === S.Auto ? HUB_LOC.loadAuto : l.state === S.Ordered ? HUB_LOC.loadOrdered : HUB_LOC.loadHeld;
   return (
     <>
       <InfoLine label={t(HUB_LOC.loadLabel)} value={t(HUB_LOC.loadHigh)} tip={<TipLines lines={[...facts(l), t(why)]} />} />

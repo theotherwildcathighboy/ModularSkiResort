@@ -829,8 +829,8 @@ namespace SkiResortMod.Systems
                     m_Added++;
                 }
                 HazardState before = hz.State;
-                m.LoadM = LoadStep(trail, m, precip, ambient, hourNow, baseH, lapse, freezing);   // SkiHazardSystem.Load.cs
-                bool held = HoldStep(trail, m, hz, now, hourOfDay, dayKey);
+                m.LoadM = LoadStep(trail, m, TrailHazardEditRules.Lies(hz, now), precip, ambient, hourNow, baseH, lapse, freezing);   // SkiHazardSystem.Load.cs
+                bool held = HoldStep(trail, m, hz, now, dayKey);
                 double areaH = m.Gate != Entity.Null && m_AreaDanger.TryGetValue(m.Gate, out double ad) ? ad : double.NaN;
                 bool experts = m.Covered && !m.CannonOnly && m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Band == (sbyte)SlopeBand.DoubleBlack;
                 HazardState after = held ? SlopeLoadRules.Held(before, now, dayKey)

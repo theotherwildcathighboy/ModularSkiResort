@@ -2,7 +2,7 @@
 //   Danger   AvalancheRules reads the last 24 hours. It alone says when a slide can come and when the patrol closes a trail.
 //   Load     says how large the slide is. On a trail that nobody controls it also raises the chance of one that the danger allows.
 //   Release  the patrol and the cannons clear a zone from RoutineM on, before the lifts open. One day of snow cannot reach HighM from there.
-//            From HighM on a blast brings a real slide down (BlastSize).
+//            From HighM on a blast brings a real slide down (BlastSize). A covered trail gets there only when the player kept its snow (Capped).
 // Meters are snow as it falls (RunSnowRules.MapAddPerPrecipHourM an hour), from the same year table as the danger.
 // Pure file (RunSnowRules, AvalancheRules), linked into tests/ResortBatch (AV-W1..AV-W5). Engine notes: EngineNotes/SlopeLoadRules.md
 
@@ -13,11 +13,12 @@ namespace SkiResortMod.Systems
     /// <summary>What happens on a trail with a high snow load. bindings.ts SNOW_LOAD. APPEND ONLY.</summary>
     public enum LoadHold : byte
     {
-        Bare = 0,      // nobody clears it: no patrol and no cannon, or the player closed the trail
+        Bare = 0,      // nobody clears it: no patrol and no cannon
         Auto = 1,      // closed: nothing stands in the way, so the blast comes before the lifts open
         Asks = 2,      // closed: the slide reaches a building, a road, a track or a lift, so the player decides
         Kept = 3,      // closed: the player keeps it closed
         Ordered = 4,   // closed: the blast comes when nobody is in the way
+        Closed = 5,    // the player closed the trail: no blast while it is closed
     }
 
     public static class SlopeLoadRules
@@ -29,6 +30,8 @@ namespace SkiResortMod.Systems
         public const float ChanceFromM = 0.5f * HighM;
         public const double ChanceMost = 3.0;            // the factor on a natural slide's chance at Size5M
         public const double HoldHours = 1.5;             // a held trail stays closed this long after the last hourly pass
+        public const float CapM = HighM - 0.01f;         // the most on a covered trail without the player's own choice
+        public const int GapHours = 2;                   // more hours without a pass: the avalanches were off
 
         /// <summary>The load after one more hour.</summary>
         public static float Hour(float loadM, bool snows, float overThawC)
@@ -52,6 +55,15 @@ namespace SkiResortMod.Systems
             return loadM;
         }
 
+        /// <summary>The table hours from the last count to <paramref name="hourNow"/>.</summary>
+        public static int HoursSince(int lastHour, int hourNow, int tableHours) => tableHours <= 0 ? 0 : ((hourNow - lastHour) % tableHours + tableHours) % tableHours;
+
+        /// <summary>A covered trail keeps a high load only as the result of the player's own choice, a morning that stays closed (<paramref name="skipped"/>).
+        /// The load of a new patrol's or cannon's trail, of one that comes back from under debris and of one whose hours were not counted stops just under
+        /// HighM, so the next clearing is a small release. <paramref name="large"/>: a large slide can come down at all. Without it nothing builds up.</summary>
+        public static float Capped(float loadM, bool covered, bool skipped, bool large, int hoursSince) =>
+            loadM < HighM || (large && hoursSince <= GapHours && (!covered || skipped)) ? loadM : CapM;
+
         /// <summary>The size of the slide that a blast brings down. Under LargeSize it is the small release that harms nothing.</summary>
         public static byte BlastSize(float loadM) => (byte)(loadM >= Size5M ? 5 : loadM >= Size4M ? 4 : loadM >= HighM ? LargeSize : 1);
 
@@ -64,8 +76,13 @@ namespace SkiResortMod.Systems
         /// <summary>The factor on the chance of a natural slide where nobody controls the snow: 1 up to ChanceFromM, ChanceMost from Size5M on.</summary>
         public static double ChanceFactor(float loadM) => 1.0 + (ChanceMost - 1.0) * math.saturate((loadM - ChanceFromM) / (double)(Size5M - ChanceFromM));
 
-        /// <summary>A held trail. <paramref name="clear"/>: only snow, trees and trails lie in the way, the only case without a question.</summary>
-        public static LoadHold StateOf(bool ordered, bool kept, bool clear) => ordered ? LoadHold.Ordered : kept ? LoadHold.Kept : clear ? LoadHold.Auto : LoadHold.Asks;
+        /// <summary>A trail with a high load. <paramref name="covered"/>: a patrol or a cannon works for it. <paramref name="closed"/>: the player closed it.
+        /// <paramref name="clear"/>: nothing in the way needs a question.</summary>
+        public static LoadHold StateOf(bool covered, bool closed, bool ordered, bool kept, bool clear) =>
+            !covered ? LoadHold.Bare : closed ? LoadHold.Closed : ordered ? LoadHold.Ordered : kept ? LoadHold.Kept : clear ? LoadHold.Auto : LoadHold.Asks;
+
+        /// <summary>The state itself closes the trail.</summary>
+        public static bool Holds(LoadHold state) => state != LoadHold.Bare && state != LoadHold.Closed;
 
         /// <summary>A trail that waits for its large release stays closed, as under the patrol's control.</summary>
         public static HazardState Held(HazardState s, uint now, int dayKey)

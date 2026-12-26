@@ -96,7 +96,7 @@ namespace SkiResortMod.Systems
                 if (!ReadMorning(trail, m, hour, dayKey, now, out MorningTrail t) || t.HeldFrom != 0 || !(t.Gains || t.Quiet || (decided && t.Waits)))
                 {
                     if (decided)
-                        NotFired(trail);   // it slid by itself in this pass
+                        NotFired(trail);   // a slide from another trail reached it in this pass
                     continue;
                 }
                 OpenAt(trail, m, t, AvalancheMorningRules.BlastUntil(t.Hz.m_UntilFrame, hour, now), now);
@@ -118,7 +118,7 @@ namespace SkiResortMod.Systems
             m_CannonShots[area] = m_CannonShots.TryGetValue(area, out int n) ? n + 1 : 1;
         }
 
-        /// <summary>The trail's hour came before the shot (people were below it), or a slide did: a trail that only a cannon protects is a bare one today.</summary>
+        /// <summary>The trail's hour came before the shot (people were below it), or a slide did: a trail that only a cannon protects closes today as a bare one does.</summary>
         private void NotFired(Entity trail)
         {
             if (!m_Memo.TryGetValue(trail, out TrailMemo m) || !m.CannonOnly || !EntityManager.TryGetComponent(trail, out SkiTrailHazard hz))

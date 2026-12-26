@@ -1,7 +1,7 @@
 // SlopeLoadTests - the snow load of a trail's start zone (SlopeLoadRules.cs).
 //   AV-W1  the hour: snow adds, settles and thaws, never below zero; the step over many hours is the hours one by one, over the year's end too
 //   AV-W2  the size of a blast by the load, what a slide leaves, the size roll and the factor on a natural slide's chance
-//   AV-W3  a zone that is cleared every day can never reach a large blast, on any weather
+//   AV-W3  a zone that is cleared every day can never reach a large blast, on any weather; a covered trail never does without the player's own choice
 //   AV-W4  source gates: no blast without the read of who is in the way, no question left out, the load never touches the danger
 //   AV-W5  years on every climate: slides, blasts and buildings for "always cleared", "one morning in three" and "never", with and without the factor, and with the size by the day's snow alone
 
@@ -68,8 +68,13 @@ namespace ResortBatch
             HazardState s = SlopeLoadRules.Held(new HazardState { Flags = AvalancheRules.FlagRiskClosed | 1 << 20 }, 5000, 77);
             check(AvalancheRules.ReasonOf(s, 5000) == HazardReason.Control && AvalancheRules.ReasonOf(s, AvalancheRules.FrameAfter(s.UntilFrame, 5000) ? (uint)s.UntilFrame + 1 : 5000) == HazardReason.None && s.DayKey == 77 &&
                   (s.Flags & 1 << 20) != 0 && AvalancheRules.FrameAfter(s.UntilFrame, 5000 + (uint)AvalancheRules.FramesPerHour), "AV-W2", "a held trail is not closed until past the next pass, or lost a flag bit");
-            check(SlopeLoadRules.StateOf(false, false, true) == LoadHold.Auto && SlopeLoadRules.StateOf(false, false, false) == LoadHold.Asks && SlopeLoadRules.StateOf(false, true, true) == LoadHold.Kept &&
-                  SlopeLoadRules.StateOf(true, false, false) == LoadHold.Ordered, "AV-W2", "a blast that reaches something does not ask");
+            check(SlopeLoadRules.StateOf(true, false, false, false, true) == LoadHold.Auto && SlopeLoadRules.StateOf(true, false, false, false, false) == LoadHold.Asks &&
+                  SlopeLoadRules.StateOf(true, false, false, true, true) == LoadHold.Kept && SlopeLoadRules.StateOf(true, false, true, false, false) == LoadHold.Ordered, "AV-W2", "a blast that reaches something does not ask");
+            foreach (bool any in new[] { false, true })
+                check(SlopeLoadRules.StateOf(false, any, any, any, any) == LoadHold.Bare && SlopeLoadRules.StateOf(true, true, any, any, any) == LoadHold.Closed, "AV-W2",
+                      "a trail without a patrol or a cannon is held, or a blast is due on a trail that the player closed");
+            check(!SlopeLoadRules.Holds(LoadHold.Bare) && !SlopeLoadRules.Holds(LoadHold.Closed) && SlopeLoadRules.Holds(LoadHold.Auto) && SlopeLoadRules.Holds(LoadHold.Asks) && SlopeLoadRules.Holds(LoadHold.Kept) &&
+                  SlopeLoadRules.Holds(LoadHold.Ordered), "AV-W2", "the wrong states close a trail");
             HazardState calm = CannonDayRules.Step(default, 0.1, true, 5000, 5.2, 9), due = CannonDayRules.Step(default, 0.1, true, 5000, 5.2, 9, true), idle = CannonDayRules.Step(default, 0.1, false, 5000, 5.2, 9, true);
             check(!CannonDayRules.ControlledOn(calm, 9) && CannonDayRules.ControlledOn(due, 9) && !CannonDayRules.ControlledOn(idle, 9), "AV-W2", "a cannon does not clear a calm day's snow, or fires when it cannot");
         }
@@ -83,6 +88,34 @@ namespace ResortBatch
                 after = SlopeLoadRules.Hour(after, true, -5f);
             }
             check(worst < SlopeLoadRules.HighM && after < SlopeLoadRules.HighM, "AV-W3", $"a day of snow brings {worst:F2} m: a large blast on a trail that is cleared every day");
+            for (float m = 0f; m <= SlopeLoadRules.MostM; m += 0.25f)
+                foreach (bool covered in new[] { false, true })
+                    foreach (bool skipped in new[] { false, true })
+                        foreach (bool large in new[] { false, true })
+                            foreach (int gap in new[] { 0, 1, 2, 3, 287 })
+                            {
+                                float got = SlopeLoadRules.Capped(m, covered, skipped, large, gap);
+                                bool free = large && gap <= 2 && (!covered || skipped);   // only nature on a bare trail, or the player's own choice
+                                check(got == (free || m < 9f ? m : SlopeLoadRules.CapM) && (free || SlopeLoadRules.BlastSize(got) < SlopeLoadRules.LargeSize), "AV-W3",
+                                      $"{m} m, covered {covered}, skipped {skipped}, large slides {large}, {gap} hours since the last count: {got} m");
+                            }
+            check(SlopeLoadRules.HoursSince(286, 1, 288) == 3 && SlopeLoadRules.HoursSince(5, 5, 288) == 0 && SlopeLoadRules.HoursSince(5, 9, 0) == 0, "AV-W3", "the hours since the last count are wrong over the year's end, or without a table");
+            var snow = new float[48];
+            var frost = new float[48];
+            for (int h = 0; h < 48; h++)
+            {
+                snow[h] = 1f;
+                frost[h] = -9f;
+            }
+            float late = SlopeLoadRules.MostM;   // a new patrol in the worst winter: the snow of months, a storm that never ends, a clearing each morning
+            for (int h = 1; h <= 480; h++)
+            {
+                late = SlopeLoadRules.Capped(SlopeLoadRules.Until(late, (h - 1) % 48, h % 48, snow, frost, 100f, 0f, 0.01f, 0f), true, false, true, 1);
+                if (h % 24 != 6)
+                    continue;
+                check(SlopeLoadRules.BlastSize(late) < SlopeLoadRules.LargeSize, "AV-W3", $"a new patrol's blast after {h} hours starts a large avalanche");
+                late = 0f;
+            }
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  load/AV-W3 24 hours of snow on {0} m that nobody cleared: {1:F2} m, a large blast needs {2}", SlopeLoadRules.RoutineM, worst, SlopeLoadRules.HighM));
         }
 
@@ -97,6 +130,16 @@ namespace ResortBatch
             check(load.Split(new[] { "Slide(trail, aimed" }, StringSplitOptions.None).Length == 2 && blast.Contains("if (l.ReachesMore(seen))") && load.Contains("l.Size > seen.Size || l.ReachesMore(seen)"), "AV-W4", "a second place starts a large blast, or it reaches more than the player saw");
             check(load.Contains("l.State == LoadHold.Ordered || (l.State == LoadHold.Auto && AvalancheMorningRules.QuietWindow(hour))"), "AV-W4", "a blast without an order can come while the lifts run, or with a question open");
             check(load.Contains("SkiResortSettings.AvalanchesOn && NaturalDisastersOn"), "AV-W4", "a large blast ignores the avalanche or the natural disaster switch");
+            foreach (string file in new[] { "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Daytime.cs" })
+                check(File.ReadAllText(Path.Combine(SystemsDir, file)).Contains(file.Contains("Slide.cs") ? "NaturalDisastersOn, m.Covered, hourOfDay" : "m.Covered, hourOfDay, HazardRules.TakesSkiers("), "AV-W4",
+                      "a natural slide can come down on a trail with a patrol or a cannon: " + file);
+            int routine = load.IndexOf("private void ClearRoutine(", StringComparison.Ordinal);
+            string clear = routine < 0 ? "" : load.Substring(routine, load.IndexOf("LoadCleared(trail);", routine, StringComparison.Ordinal) - routine);
+            check(clear.Contains("!m_High.ContainsKey(trail)") && !clear.Contains("PlayerClosedTrail"), "AV-W4", "the patrol does not clear a trail that the player closed, or takes a high load with a small release");
+            string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
+            check(look.Contains("if (!m.HasRelease || m_High.ContainsKey(trail))") && look.Contains("LoadSkipped(trail);"), "AV-W4", "a small release takes a high load, or a morning that the player let go by is not remembered");
+            int stop = blast.IndexOf("if (!LargeOn || PlayerClosedTrail(trail))", StringComparison.Ordinal);
+            check(stop > 0 && stop < blast.IndexOf("CarriersOn(trail)", StringComparison.Ordinal) && stop < seen, "AV-W4", "a blast does not first ask for the switches and for the player's closed trail");
             check(!rules.Contains("SlopeLoadRules"), "AV-W4", "the danger reads the snow load: the closures and the avalanche mornings would move");
         }
 
