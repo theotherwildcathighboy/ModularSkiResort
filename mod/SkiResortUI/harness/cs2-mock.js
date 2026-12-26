@@ -320,7 +320,8 @@
     if (arg == null) return "";
     if (typeof arg === "string" || typeof arg === "number") return String(arg);
     if (React.isValidElement(arg) && arg.type && typeof arg.type.renderString === "function") return arg.type.renderString(loc || localization, arg.props);
-    return arg; // a React element: interleaved below
+    if (React.isValidElement(arg)) return "[" + (typeof arg.type === "string" ? arg.type : (arg.type && arg.type.name) || "") + "/]"; // the game prints any other element so
+    return arg;
   }
   const LocalizedString = React.memo(function LocalizedString(props) {
     const text = localization.translate(props.id, props.fallback == null ? (props.showIdOnFail ? props.id : "") : props.fallback) || "";

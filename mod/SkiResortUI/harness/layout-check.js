@@ -16,7 +16,7 @@
  *   - Runs / Lifts views are the one exception. Their list (class listAll) draws every row with no pager and may
  *     scroll. The check asserts that no pager row is drawn and records their overflow as "scrolls".
  *   - The tab row and the first tile row keep their place on every build tab (2026-11-07).
- *   - Lodges family: one tile row (r28: the five tiers and the Merge tile) and no tile label cut at
+ *   - Lodges family: one tile row (r28: the five tiers and the tile "Use as lodge") and no tile label cut at
  *     text scale 1. Lifts tile "built / drawn". The footer opens like the game's toolbar (openTab).
  * The harness panel frame is a stand-in for the game's, so the report also gives each case's slack (rem left).
  * MIN_SLACK_REM is a margin rule for the title bar / padding difference.
@@ -710,6 +710,9 @@
     const nViews = tiles().length;
     const touching = new Set();   // each pair of colliding texts once per scenario and scale
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
+    // An element the game cannot turn into text prints "[name/]" ("about [Pf/]" in the build card, round 39); the mock prints it so too.
+    const unprinted = /\S*\s?\[[A-Za-z_$][\w$]*\/\]\S*/.exec(document.body.textContent || "");
+    if (unprinted) fail(`the game cannot print this argument: "${unprinted[0]}"`);
     // r36 (docs critic 2026-12-09: the header read "Not linked to a s..."): the header's area name shows text of ours whole at text scale 1.
     // Only a name the player chose may cut there (PLAYER_NAMES: the area list and the tooltip have it whole). At 1.25 a cut is allowed: the
     // area list and the name's tooltip show the whole text. The harness drew the long text whole, Gameface did not (raw frame u4-start-c,
@@ -1700,8 +1703,10 @@
   }
 
   /** The cards beside the game's selected-info panel (src/hub/SideCard.tsx), with the longest words each one has. */
-  const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known", "Ash Flat, bus card",
-    "Ash Flat, staff card", "Ash Flat, snow report card", "Ash Flat, merge card every tier", "Ash Flat, merge card too far"];
+  const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known",
+    "Ash Flat, building card, lodge", "Ash Flat, building card, patrol", "Ash Flat, building card, grooming shed", "Ash Flat, building card, bus depot",
+    "Ash Flat, snow report card", "Ash Flat, building card, cannot pay", "Ash Flat, building card, used as a lodge",
+    "Ash Flat, building card, used, too far", "Ash Flat, building card, hotel", "Ash Flat, building card, hotel, outlines on", "Ash Flat, building card, too far"];
   /** The game's panel: alone, with a scroll bar, behind the family list, behind the stops of a transit line, and as tall as it gets. */
   const CARD_PANELS = [["alone", { side: "" }], ["scroll bar", { side: "", scroll: true }], ["family list", { side: "household" }], ["family list, scroll bar", { side: "household", scroll: true }],
     ["line stops", { side: "line" }], ["family list, tall panel", { side: "household", rows: 20 }]];

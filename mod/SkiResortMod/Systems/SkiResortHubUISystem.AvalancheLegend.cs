@@ -1,5 +1,5 @@
 // SkiResortHubUISystem, the avalancheLegend binding (bindings.ts AvalancheLegendState): the legend of the avalanche areas beside the game's
-// Disaster Control panel. Always observed, like busCard. Two bools a frame, no push while the view is closed or the option is off.
+// Disaster Control panel. Always observed. Two bools a frame, no push while the view is closed or the option is off.
 // The colors are AvalancheZoneColors, the ones that SkiAvalancheMapSystem draws. EngineNotes/SkiAvalancheMapSystem.md, The legend.
 
 using System;

@@ -1,151 +1,28 @@
-// SkiResortHubUISystem, merged buildings (MergeRules header). The merge card beside the game's selected-info panel follows the
-// selection like the Ski Bus card. It shows for a merged building, or for a building that could be merged (or is too small),
-// while the city has a ski area. The card's buttons are the triggers mergeBuilding (entity, tier) and unmergeBuilding (entity).
-// SkiMergeSystem does the work. The Overview's "Merged buildings" fold reads `mergedLodges`: one row per merged building of the selected
-// area, any state.
-// The fold's overlay chip fires armMergeOverlay (bool). `mergeOverlay` says whether SkiMergeOverlaySystem is armed and how many
-// buildings it tints (green: a tier fits, gray: lot too small).
-// The card names the area the building joins and says, before a merge, whether it is Near: within SlopesideMaxM of that area's runs or lift
-// stations (SkiResortAttractivenessSystem.WouldCountSlopeside, the test of the count). So a player sees before paying that it would not count.
-// The Buildings tab's Mergeable buildings toggle and the fold's chip both fire armMergeOverlay.
-// The card and the overlay state also say whether any ski area has a run outline or a lift station (Geometry, TryGetSlopesideBounds)
-// and the reach in meters (ReachM = SlopesideMaxM). With none, nothing can be Near: the card warns and its Merge button is off, and the
-// overlay chip says there is nothing to outline.
-// The card shows beside the game's selected-info panel only while the hub is open, the overlay is armed, or the building is
-// merged. AffordMask says which tiers the city can pay now.
+// SkiResortHubUISystem, city buildings used as lodges (MergeRules header; the code says merge). The card is SkiResortHubUISystem.Card.cs; its
+// buttons are the triggers makeLodge (entity) and stopLodge (entity), and SkiMergeSystem does the work. The tile "Use as lodge" fires
+// armMergeOverlay (bool). `mergeOverlay` says whether SkiMergeOverlaySystem is armed and how many buildings it outlines (green: can be a lodge,
+// blue: a hotel of a ski area, gray: lot too small), and whether any ski area has a trail or a lift station yet (Geometry), with the reach in
+// meters (ReachM = SlopesideMaxM). `buildings` carries the rows of the used buildings (RefreshMergedRows).
 // Engine notes: EngineNotes/SkiMergeSystem.md
 
 using System;
 using System.Collections.Generic;
 using Colossal.Entities;
 using Colossal.UI.Binding;
-using Game.Common;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
 {
     public sealed partial class SkiResortHubUISystem
     {
-        /// <summary>The merge card refreshes twice a second at 60 fps, and at once after an action.</summary>
-        private const int MergeCardRefreshFrames = 30;
-
-        /// <summary>bindings.ts MergeCardState. Tier -1 = not merged. AllowedMask: bit t = tier t fits the lot (MergeRules.AllowedMask).
-        /// Refusal / State / Outcome: MergeRules.Refusal, MergeRules.State, SkiMergeSystem.Outcome numbers. Charge[t]: what merging (or
-        /// changing) to tier t costs now. Monthly[t]: its monthly fee. Area: the area it belongs to, or would join. Near: within
-        /// SkiDayRules.SlopesideMaxM of a run outline or lift station of that area now (WouldCountSlopeside, the last recompute's geometry). For a merged building, the State says it.
-        /// Geometry: some ski area has a run outline or a lift station (TryGetSlopesideBounds). ReachM:
-        /// SkiDayRules.SlopesideMaxM in whole meters, for the card's "no runs or lift stations yet" warning.
-        /// AffordMask: bit t = the city can pay Charge[t] now (PlayerMoney). The card turns the fee red and the button off when
-        /// the chosen tier is not payable.</summary>
-        public struct HubMergeCardState : IJsonWritable, IEquatable<HubMergeCardState>
-        {
-            public bool Shown;
-            public Entity Building;
-            public string Name;
-            public string Area;
-            public int Tier;
-            public int AllowedMask;
-            public int Refusal;
-            public int State;
-            public int Outcome;
-            public int[] Charge;
-            public int[] Monthly;
-            public bool Near;
-            public bool Geometry;
-            public int ReachM;
-            public int AffordMask;
-
-            public void Write(IJsonWriter writer)
-            {
-                writer.TypeBegin("SkiResortMod.MergeCardState");
-                writer.PropertyName("shown");
-                writer.Write(Shown);
-                writer.PropertyName("building");
-                UnityWriters.Write(writer, Building);
-                writer.PropertyName("name");
-                writer.Write(Name ?? "");
-                writer.PropertyName("area");
-                writer.Write(Area ?? "");
-                writer.PropertyName("tier");
-                writer.Write(Tier);
-                writer.PropertyName("allowedMask");
-                writer.Write(AllowedMask);
-                writer.PropertyName("refusal");
-                writer.Write(Refusal);
-                writer.PropertyName("state");
-                writer.Write(State);
-                writer.PropertyName("outcome");
-                writer.Write(Outcome);
-                writer.PropertyName("charge");
-                WriteInts(writer, Charge);
-                writer.PropertyName("monthly");
-                WriteInts(writer, Monthly);
-                writer.PropertyName("near");
-                writer.Write(Near);
-                writer.PropertyName("geometry");
-                writer.Write(Geometry);
-                writer.PropertyName("reachM");
-                writer.Write(ReachM);
-                writer.PropertyName("affordMask");
-                writer.Write(AffordMask);
-                writer.TypeEnd();
-            }
-
-            private static void WriteInts(IJsonWriter writer, int[] values)
-            {
-                int n = values?.Length ?? 0;
-                writer.ArrayBegin((uint)n);
-                for (int i = 0; i < n; i++)
-                    writer.Write(values[i]);
-                writer.ArrayEnd();
-            }
-
-            public bool Equals(HubMergeCardState other)
-            {
-                return Shown == other.Shown && Building == other.Building && Tier == other.Tier && AllowedMask == other.AllowedMask &&
-                       Refusal == other.Refusal && State == other.State && Outcome == other.Outcome && Near == other.Near &&
-                       Geometry == other.Geometry && ReachM == other.ReachM && AffordMask == other.AffordMask &&
-                       string.Equals(Name ?? "", other.Name ?? "", StringComparison.Ordinal) &&
-                       string.Equals(Area ?? "", other.Area ?? "", StringComparison.Ordinal) &&
-                       SameInts(Charge, other.Charge) && SameInts(Monthly, other.Monthly);
-            }
-
-            private static bool SameInts(int[] a, int[] b)
-            {
-                int n = a?.Length ?? 0;
-                if (n != (b?.Length ?? 0))
-                    return false;
-                for (int i = 0; i < n; i++)
-                {
-                    if (a[i] != b[i])
-                        return false;
-                }
-                return true;
-            }
-
-            public override bool Equals(object obj) => obj is HubMergeCardState other && Equals(other);
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    int h = Shown ? 1 : 0;
-                    h = h * 31 + Building.GetHashCode();
-                    h = h * 31 + Tier;
-                    h = h * 31 + State;
-                    h = h * 31 + Outcome;
-                    return h;
-                }
-            }
-        }
-
-        /// <summary>bindings.ts MergeOverlayState. Geometry and ReachM are the card's: with no run outline and no lift
-        /// station the overlay scans nothing, and the hub says so.</summary>
+        /// <summary>bindings.ts MergeOverlayState. With no run outline and no lift station (Geometry false) the overlay has no
+        /// building to offer, and the hub says so.</summary>
         public struct HubMergeOverlay : IJsonWritable, IEquatable<HubMergeOverlay>
         {
             public bool Armed;
             public int Allowed;
             public int TooSmall;
+            public int Hotels;
             public bool Geometry;
             public int ReachM;
 
@@ -158,6 +35,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Allowed);
                 writer.PropertyName("tooSmall");
                 writer.Write(TooSmall);
+                writer.PropertyName("hotels");
+                writer.Write(Hotels);
                 writer.PropertyName("geometry");
                 writer.Write(Geometry);
                 writer.PropertyName("reachM");
@@ -166,21 +45,17 @@ namespace SkiResortMod.Systems
             }
 
             public bool Equals(HubMergeOverlay other) =>
-                Armed == other.Armed && Allowed == other.Allowed && TooSmall == other.TooSmall && Geometry == other.Geometry && ReachM == other.ReachM;
+                Armed == other.Armed && Allowed == other.Allowed && TooSmall == other.TooSmall && Hotels == other.Hotels && Geometry == other.Geometry && ReachM == other.ReachM;
 
             public override bool Equals(object obj) => obj is HubMergeOverlay other && Equals(other);
 
-            public override int GetHashCode() => (Armed ? 1 : 0) ^ (Allowed * 397) ^ (TooSmall * 7919) ^ (Geometry ? 104729 : 0);
+            public override int GetHashCode() => (Armed ? 1 : 0) ^ (Allowed * 397) ^ (TooSmall * 7919) ^ (Hotels * 31) ^ (Geometry ? 104729 : 0);
         }
 
         private ValueBinding<HubMergeOverlay> m_MergeOverlayBinding;   // panel binding, no Demand
         private SkiMergeOverlaySystem m_MergeOverlay;
-        private ValueBinding<HubMergeCardState> m_MergeCard;   // always observed. A compare per frame until a building is selected
-        private RawValueBinding m_Merged;
         private SkiMergeSystem m_Merge;
-        private Entity m_MergeCardSelected, m_MergeCardBuilding;
-        private int m_MergeCardTicks;
-        private int m_MergedRowsRevision = int.MinValue, m_MergedPushRevision, m_MergedRowsTickFrame = -1;
+        private int m_MergedRowsRevision = int.MinValue, m_MergedPushRevision, m_MergedRowsFrames;
         private readonly List<SkiResortAttractivenessSystem.MergedView> m_MergedViewScratch = new List<SkiResortAttractivenessSystem.MergedView>(4);
         private readonly List<MergedRow> m_MergedRows = new List<MergedRow>(4);
 
@@ -194,20 +69,16 @@ namespace SkiResortMod.Systems
             public int Monthly;
         }
 
-        private void ResetMergeCard()
+        private void ResetMerged()
         {
-            m_MergeCardSelected = m_MergeCardBuilding = Entity.Null;
-            m_MergeCardTicks = 0;
             m_MergedRows.Clear();
             m_MergedRowsRevision = int.MinValue;
             m_MergedPushRevision++;
         }
 
-        private void OnMergeBuilding(Entity building, int tier) =>
-            Trigger("mergeBuilding", new Request { Kind = RequestKind.MergeBuilding, Entity = building, Int = tier });
+        private void OnUseAsLodge(Entity building) => Trigger("makeLodge", new Request { Kind = RequestKind.UseAsLodge, Entity = building });
 
-        private void OnUnmergeBuilding(Entity building) =>
-            Trigger("unmergeBuilding", new Request { Kind = RequestKind.UnmergeBuilding, Entity = building });
+        private void OnStopLodge(Entity building) => Trigger("stopLodge", new Request { Kind = RequestKind.StopLodge, Entity = building });
 
         private void OnArmMergeOverlay(bool on) =>
             Trigger("armMergeOverlay", new Request { Kind = RequestKind.ArmMergeOverlay, Bool = on });
@@ -231,63 +102,32 @@ namespace SkiResortMod.Systems
                 Armed = o.Armed,
                 Allowed = o.Armed ? o.AllowedCount : 0,
                 TooSmall = o.Armed ? o.TooSmallCount : 0,
-                Geometry = HasSlopeside(),
+                Hotels = o.Armed ? o.HotelCount : 0,
+                Geometry = m_Attractiveness.TryGetSlopesideBounds(out _, out _),
                 ReachM = (int)SkiDayRules.SlopesideMaxM,
             });
         }
 
-        /// <summary>Some ski area has a run outline or a lift station (the overlay's TryGetSlopesideBounds). False in a fresh ski area with only a sign:
-        /// nothing can be Near, so a merge there would be billed and never count.</summary>
-        private bool HasSlopeside() => m_Attractiveness.TryGetSlopesideBounds(out _, out _);
-
         private SkiMergeSystem MergeSystem => m_Merge ?? (m_Merge = World.GetOrCreateSystemManaged<SkiMergeSystem>());
 
-        private void ApplyMerge(Entity building, int tier, string source)
+        private void ApplyUseAsLodge(Entity building, string source)
         {
-            SkiMergeSystem.Outcome outcome = MergeSystem.Merge(building, tier);
-            LastTriggerText = $"mergeBuilding {SkiLog.Ent(building)} tier {tier}: {outcome}{SourceSuffix(source)}";
-            m_MergeCardTicks = 0;   // refresh the card on the next frame
+            SkiMergeSystem.Outcome outcome = MergeSystem.Merge(building);
+            LastTriggerText = $"makeLodge {SkiLog.Ent(building)}: {outcome}{SourceSuffix(source)}";
+            m_CardTicks = 0;   // refresh the card on the next frame
         }
 
-        private void ApplyUnmerge(Entity building, string source)
+        private void ApplyStopLodge(Entity building, string source)
         {
             SkiMergeSystem.Outcome outcome = MergeSystem.Unmerge(building);
-            LastTriggerText = $"unmergeBuilding {SkiLog.Ent(building)}: {outcome}{SourceSuffix(source)}";
-            m_MergeCardTicks = 0;
+            LastTriggerText = $"stopLodge {SkiLog.Ent(building)}: {outcome}{SourceSuffix(source)}";
+            m_CardTicks = 0;
         }
 
-        /// <summary>The merge card: follows the game's selection. Hidden (a struct compare) unless the selected building is merged or could be.
-        /// Refreshed every MergeCardRefreshFrames while one is.</summary>
-        private void PushMergeCard()
-        {
-            Entity selected = m_MergeCard.active ? m_SelectedInfo.selectedEntity : Entity.Null;
-            if (selected != m_MergeCardSelected)
-            {
-                m_MergeCardSelected = selected;
-                m_MergeCardBuilding = MergeCardBuildingOf(selected);
-                m_MergeCardTicks = 0;
-            }
-            if (m_MergeCardBuilding == Entity.Null || !MergeCardMayShow(m_MergeCardBuilding))
-            {
-                m_MergeCardTicks = 0;   // shown at once when the hub opens or the overlay arms
-                m_MergeCard.Update(default);
-                return;
-            }
-            if (--m_MergeCardTicks > 0)
-                return;
-            m_MergeCardTicks = MergeCardRefreshFrames;
-            m_MergeCard.Update(MergeCardNow());
-        }
-
-        /// <summary>the card sits beside the game's selected-info panel, so an ordinary building must not get it while the hub is closed.
-        /// It shows when the hub is open, when the merge overlay is armed, or when the building is already merged (unmerge stays reachable).</summary>
-        private bool MergeCardMayShow(Entity building) =>
-            IsOpen || MergeOverlay.Armed || EntityManager.HasComponent<SkiMergedLodge>(building);
-
-        /// <summary>A merged building's name for the card and the fold: the player's own name as typed, else the game's localized
+        /// <summary>The name of a city building for the Buildings view: the player's own name as typed, else the game's localized
         /// name, else the localized "Assets.NAME[prefab]" of its prefab (a building from another mod whose Localization points nowhere),
         /// else the asset id as words (HubRules.ReadableBuildingName).</summary>
-        private string MergedBuildingName(Entity building)
+        private string CityBuildingName(Entity building)
         {
             if (m_NameSystem.TryGetCustomName(building, out string custom) && !string.IsNullOrEmpty(custom))
                 return custom;
@@ -312,106 +152,15 @@ namespace SkiResortMod.Systems
             return HubRules.ReadableBuildingName(name);
         }
 
-        /// <summary>The building the card shows for a selection: one that is merged, or a kind that can be merged while a ski area exists.
-        /// A too-small lot counts, so the card says why. Null for anything else, our own buildings included.</summary>
-        private Entity MergeCardBuildingOf(Entity selected)
-        {
-            if (selected == Entity.Null || !EntityManager.Exists(selected))
-                return Entity.Null;
-            if (EntityManager.HasComponent<SkiMergedLodge>(selected))
-                return selected;
-            if (ResortPresence.Signs <= 0)
-                return Entity.Null;
-            MergeRules.Facts facts = SkiMergeSystem.ReadFacts(EntityManager, m_PrefabCatalog, selected, forTag: false);
-            MergeRules.Kind kind = MergeRules.Classify(facts, out MergeRules.Refusal refusal);
-            return kind != MergeRules.Kind.None || refusal == MergeRules.Refusal.TooSmall ? selected : Entity.Null;
-        }
-
-        private HubMergeCardState MergeCardNow()
-        {
-            Entity b = m_MergeCardBuilding;
-            if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b))
-                return default;
-            SkiMergeSystem merge = MergeSystem;
-            int tiers = SkiCatalog.Lodges.Count;
-            var card = new HubMergeCardState
-            {
-                Shown = true,
-                Building = b,
-                Name = MergedBuildingName(b),
-                Tier = -1,
-                State = (int)MergeRules.State.Unknown,
-                Outcome = merge.LastOutcomeBuilding == b ? (int)merge.LastOutcome : 0,
-                Charge = new int[tiers],
-                Monthly = new int[tiers],
-            };
-            bool merged = EntityManager.TryGetComponent(b, out SkiMergedLodge tag);
-            Entity joins = Entity.Null;
-            card.Near = EntityManager.TryGetComponent(b, out Game.Objects.Transform transform) &&
-                        m_Attractiveness.WouldCountSlopeside(transform.m_Position.xz, out joins);
-            if (!merged)
-                card.Area = AreaNameOf(joins);
-            card.Geometry = HasSlopeside();
-            card.ReachM = (int)SkiDayRules.SlopesideMaxM;
-            MergeRules.Facts facts = SkiMergeSystem.ReadFacts(EntityManager, m_PrefabCatalog, b, forTag: merged);
-            MergeRules.Classify(facts, out MergeRules.Refusal refusal);
-            card.Refusal = (int)refusal;
-            card.AllowedMask = MergeRules.AllowedMask(facts.LotCells, tiers);
-            long money = merge.CityMoney();
-            for (int t = 0; t < tiers; t++)
-            {
-                card.Charge[t] = merge.ChargeFor(b, t);
-                card.Monthly[t] = merge.MonthlyFeeOf(b, t);
-                if (money >= card.Charge[t])
-                    card.AffordMask |= 1 << t;
-            }
-            if (merged)
-            {
-                card.Tier = tag.m_Tier;
-                if (m_Attractiveness.TryGetMergedView(b, out SkiResortAttractivenessSystem.MergedView view))
-                {
-                    card.State = (int)view.State;
-                    card.Area = AreaNameOf(view.Sign);
-                }
-            }
-            return card;
-        }
-
-        /// <summary>True while the merge card shows: it names the area of the building from the stats rows (AreaNameOf).</summary>
-        private bool MergeCardNeedsStats()
-        {
-            Entity b = m_MergeCardBuilding;
-            return b != Entity.Null && EntityManager.Exists(b) && MergeCardMayShow(b);
-        }
-
-        private string AreaNameOf(Entity sign)
-        {
-            if (sign == Entity.Null)
-                return "";
-            return m_Stats.TryGetResort(sign, out ResortStats row) ? row.Name : "";
-        }
-
-        /// <summary>`mergedLodges`: rebuilt when the attraction system's merged views move (or every MergeCardRefreshFrames for names and
-        /// fees while the panel shows it). Pushed through the usual ArrayPush.</summary>
-        private void PushMerged()
-        {
-            bool active = m_Merged.active;
-            if (active)
-                RefreshMergedRows();
-            PushArray(m_MergedPush, active, m_MergedPushRevision, m_MergedRows.Count);
-        }
-
-        /// <summary>The merged rows, rebuilt when the merged views moved (or on the merge card's refresh tick for names and fees). Called
-        /// by `mergedLodges` and, by `buildings` (its merged rows are these): the second call in one frame finds them current.</summary>
+        /// <summary>The merged rows of `buildings`, rebuilt when the merged views moved, else every SkiDayRefreshFrames for names and fees.</summary>
         private void RefreshMergedRows()
         {
             int revision = m_Attractiveness.MergedRevision;
-            if (revision != m_MergedRowsRevision || (m_MergeCardTicks == MergeCardRefreshFrames && m_MergedRowsTickFrame != UnityEngine.Time.frameCount))
-            {
-                m_MergedRowsRevision = revision;
-                m_MergedRowsTickFrame = UnityEngine.Time.frameCount;
-                RebuildMergedRows();
-            }
+            if (revision == m_MergedRowsRevision && ++m_MergedRowsFrames < SkiDayRefreshFrames)
+                return;
+            m_MergedRowsRevision = revision;
+            m_MergedRowsFrames = 0;
+            RebuildMergedRows();
         }
 
         private void RebuildMergedRows()
@@ -428,7 +177,7 @@ namespace SkiResortMod.Systems
                 {
                     Sign = v.Sign,
                     Building = v.Building,
-                    Name = MergedBuildingName(v.Building),
+                    Name = CityBuildingName(v.Building),
                     Tier = v.Tier,
                     State = (int)v.State,
                     Monthly = MergeRules.Billed(v.State) ? MergeSystem.MonthlyFeeOf(v.Building, v.Tier) : 0,
@@ -446,31 +195,6 @@ namespace SkiResortMod.Systems
             m_MergedRows.Clear();
             m_MergedRows.AddRange(rows);
             m_MergedPushRevision++;
-        }
-
-        /// <summary>`mergedLodges` (bindings.ts MergedLodgeRow).</summary>
-        private void WriteMergedLodges(IJsonWriter writer)
-        {
-            writer.ArrayBegin((uint)m_MergedRows.Count);
-            for (int i = 0; i < m_MergedRows.Count; i++)
-            {
-                MergedRow r = m_MergedRows[i];
-                writer.TypeBegin("SkiResortMod.MergedLodgeRow");
-                writer.PropertyName("sign");
-                UnityWriters.Write(writer, r.Sign);
-                writer.PropertyName("building");
-                UnityWriters.Write(writer, r.Building);
-                writer.PropertyName("name");
-                writer.Write(r.Name ?? "");
-                writer.PropertyName("tier");
-                writer.Write(r.Tier);
-                writer.PropertyName("state");
-                writer.Write(r.State);
-                writer.PropertyName("monthly");
-                writer.Write(r.Monthly);
-                writer.TypeEnd();
-            }
-            writer.ArrayEnd();
         }
     }
 }

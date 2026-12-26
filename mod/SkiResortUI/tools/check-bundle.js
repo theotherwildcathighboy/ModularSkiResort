@@ -199,7 +199,7 @@ const PANEL_BINDINGS = new Set([
  * component's subscriptions with the panel closed.
  */
 const ALWAYS_MOUNTED_FILES = new Set([
-  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BusCard.tsx", "hub/StaffCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
+  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BuildingCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
 ]);
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([
@@ -249,6 +249,11 @@ const ENUM_PAIRS = [
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
   ["BUILDING_KIND", "Systems/BuildingRowRules.cs", "BuildingKind"],  // contract 95 (r30 buildings)
   ["BUILDING_STATE", "Systems/BuildingRowRules.cs", "BuildingState"],  // contract 95
+  ["CARD_KIND", "Systems/ResortCardRules.cs", "CardKind"],
+  ["CARD_SLOT", "Systems/ResortCardRules.cs", "CardSlot"],
+  ["CARD_ACTION", "Systems/ResortCardRules.cs", "CardAction"],
+  ["CARD_FACT", "Systems/ResortCardRules.cs", "CardFact"],
+  ["CARD_WHY", "Systems/ResortCardRules.cs", "CardWhy"],
 ];
 /** Rule R19: components the game can render as a placeholder argument (a renderString and a propsAreEqual: LocText carries
  * LocalizedString's, src/hub/parts.tsx) */
@@ -1627,6 +1632,10 @@ function lintFixerRules(ts, parsed, entryMaps, errors) {
       if (ts.isConditionalExpression(v)) return [...argElements(v.whenTrue, depth), ...argElements(v.whenFalse, depth)];
       if (ts.isBinaryExpression(v) && shortCircuit.has(v.operatorToken.kind)) return [...argElements(v.left, depth), ...argElements(v.right, depth)];
       if (ts.isIdentifier(v) && depth < 1) return declsOf(v.text).flatMap((init) => argElements(init, depth + 1));
+      // a helper of this file, "const num = (v) => <Num .../>": the element it returns is the argument
+      if (ts.isCallExpression(v) && ts.isIdentifier(v.expression) && depth < 2) {
+        return declsOf(v.expression.text).filter((init) => ts.isArrowFunction(init) && !ts.isBlock(init.body)).flatMap((init) => argElements(init.body, depth + 1));
+      }
       return [];
     };
 

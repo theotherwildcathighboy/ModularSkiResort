@@ -438,6 +438,11 @@ export function slopeArg(pct: number, u: DisplayUnits): JSX.Element | string {
   return numArg(slopeValue(pct, u.slopePercent), u.slopePercent ? Unit.Percentage : Unit.Angle);
 }
 
+/** "{N} of {TOTAL}" */
+export function ofTotal(N: JSX.Element | string, TOTAL: JSX.Element | string): JSX.Element {
+  return <LocText entry={HUB_FMT.todayOfTotal} args={{ N, TOTAL }} />;
+}
+
 /** An area in hectares as a value or a <LocText> argument: "3.2 ha", or "7.9 acres" when `imperial` (DisplayUnits.lengthImperial;
  *  vanilla's own area unit would show m² / ft² for a run). Unknown (negative, missing) gives "–". */
 export function areaArg(ha: number | undefined, imperial: boolean): JSX.Element | string {

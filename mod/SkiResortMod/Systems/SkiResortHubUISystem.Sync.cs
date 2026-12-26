@@ -167,7 +167,7 @@ namespace SkiResortMod.Systems
                     writer.PropertyName("step");
                     writer.Write(it.Step);
                     writer.PropertyName("name");
-                    writer.Write(MergedBuildingName(it.Entity) ?? "");
+                    writer.Write(CityBuildingName(it.Entity) ?? "");
                     writer.PropertyName("include");
                     writer.Write(it.Include);
                     writer.PropertyName("state");
