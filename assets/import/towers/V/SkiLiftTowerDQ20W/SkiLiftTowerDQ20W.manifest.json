@@ -1,19 +1,19 @@
 {
   "name": "SkiLiftTowerDQ20W",
-  "written_utc": "2026-12-26T13:28:09Z",
+  "written_utc": "2026-12-26T14:31:01Z",
   "blender": "5.3.1",
   "files": {
     "SkiLiftTowerDQ20W.fbx": {
       "bytes": 346700,
-      "sha1": "6e5b0512df8d9159ab1def4acad8a350f821c256"
+      "sha1": "e3cc1be3c5bbf7c70d55d4a1bdb099671bf4356e"
     },
     "SkiLiftTowerDQ20W_LOD1.fbx": {
       "bytes": 161116,
-      "sha1": "a779d97211d4417652a225c50f4291b74b3aeff8"
+      "sha1": "e4f958e9cbd52dd2c09f5a6bcce3171de9beb3a6"
     },
     "SkiLiftTowerDQ20W_LOD2.fbx": {
       "bytes": 60700,
-      "sha1": "026e563487f1b87f9e3eb97778bb36b3a22ecfaf"
+      "sha1": "b56f7c6f5622769e157b2242a9562f88fbbfaac2"
     },
     "settings.json": {
       "bytes": 1316,
@@ -230,6 +230,21 @@
     "lane_y": 18.2589
   },
   "generator": "lift_head.py --export --letter W",
+  "args": {
+    "keys": "DQ20",
+    "out": null,
+    "export": true,
+    "import_root": null,
+    "preview": null,
+    "lineup": null,
+    "report": null,
+    "letter": "W",
+    "masttop": null,
+    "look": "built",
+    "member_letter": "V",
+    "atlas_root": null
+  },
+  "atlas_px": 1024,
   "skin": {
     "rule": "DECISIONS 594 / 600: skinned to Root / TrainFront / TrainBack / Head; TrainPitchSystem turns Head to the mean of the halves relative to the mast (clamped to HeadRelMax), the halves to head +- the half-break",
     "bones": {

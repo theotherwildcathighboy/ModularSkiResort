@@ -1,19 +1,19 @@
 {
   "name": "SkiLiftTowerDQ12ComboW",
-  "written_utc": "2026-12-26T13:28:43Z",
+  "written_utc": "2026-12-26T14:31:36Z",
   "blender": "5.3.1",
   "files": {
     "SkiLiftTowerDQ12ComboW.fbx": {
       "bytes": 329900,
-      "sha1": "0297dc9d31e0bd21c494e22a2be5b04a2bc1409a"
+      "sha1": "45f0ab996e0132010b4685804279d1abba42b1dd"
     },
     "SkiLiftTowerDQ12ComboW_LOD1.fbx": {
       "bytes": 164796,
-      "sha1": "0a41f2c0e59331dad6a1abdafb3704de676a3595"
+      "sha1": "a397d91d841ea7f68eb9957334fa7cd41adab97e"
     },
     "SkiLiftTowerDQ12ComboW_LOD2.fbx": {
       "bytes": 61644,
-      "sha1": "488d9b76b266305099607a4af2c7a02004a96acd"
+      "sha1": "8ef9d1d7323ff21021617636b71b17b6f548d9c0"
     },
     "settings.json": {
       "bytes": 1376,
@@ -232,6 +232,21 @@
     "lane_y": 10.2589
   },
   "generator": "lift_head.py --export --letter W",
+  "args": {
+    "keys": "DQ12Combo",
+    "out": null,
+    "export": true,
+    "import_root": null,
+    "preview": null,
+    "lineup": null,
+    "report": null,
+    "letter": "W",
+    "masttop": null,
+    "look": "built",
+    "member_letter": "V",
+    "atlas_root": null
+  },
+  "atlas_px": 1024,
   "skin": {
     "rule": "DECISIONS 594 / 600: skinned to Root / TrainFront / TrainBack / Head; TrainPitchSystem turns Head to the mean of the halves relative to the mast (clamped to HeadRelMax), the halves to head +- the half-break",
     "bones": {
