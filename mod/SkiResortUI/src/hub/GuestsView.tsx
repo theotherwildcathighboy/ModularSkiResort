@@ -3,7 +3,7 @@
  * what is counted. Fixed slots only (StableWidth cells, fixed-height note slots), so a state change moves nothing.
  * Last month is never a fake 0 (hubRules.lastMonthMark): "full" = a whole month, "partial" = counted since the load, "none" = "–".
  * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$. SkierFolds (its own file) adds the
- * "Skiers today" and "Residents on skis" folds after the trips.
+ * "Skiers today" and "Residents who ski" folds after the trips.
  * Engine notes: EngineNotes/GuestsView.tsx.md
  */
 import { useValue } from "cs2/api";

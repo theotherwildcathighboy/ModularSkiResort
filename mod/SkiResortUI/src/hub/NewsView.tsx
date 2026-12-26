@@ -81,8 +81,11 @@ function newsParts(n: NewsRow, c: City): Parts {
     }
     case NEWS.Danger:
       return {
-        icon: warn(false), open: seasonPage, title: n.count > 1 ? <LocText entry={HUB_FMT.newsDanger} args={{ N: count }} /> : t(HUB_LOC.newsDangerOne),
-        detail: <LocText entry={HUB_FMT.newsDangerMost} args={{ N: numArg(n.total, Unit.Integer) }} />,
+        icon: warn(false), open: seasonPage,
+        // On a single day the most trails are all the trails, so the title has the number and there is no second line
+        title: n.count > 1 ? <LocText entry={HUB_FMT.newsDanger} args={{ N: count }} />
+          : n.total > 1 ? <LocText entry={HUB_FMT.newsDangerOne} args={{ N: numArg(n.total, Unit.Integer) }} /> : t(HUB_LOC.newsDangerTrail),
+        detail: n.count > 1 ? <LocText entry={HUB_FMT.newsDangerMost} args={{ N: numArg(n.total, Unit.Integer) }} /> : undefined,
       };
     case NEWS.NoPower:
       return {

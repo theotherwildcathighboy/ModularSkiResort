@@ -40,14 +40,14 @@ Skiers change trails only where trails meet. Two trails meet when their edges co
 
 - **Loose end:** a trail end that nothing holds. It is not at a lift station of its role, not on another trail, and skiers do not get across there. A trail top belongs at a top station, a bottom at a base station.
 - **When you build:** a new trail or cat track bends the loose ends of existing trails that lie within reach of it onto itself. **Ctrl+Z** takes the trail and its joins back in one step. A join is free. The trail keeps what it paid and its rating.
-- **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The tooltip of the triangle names the end and the trail it could join. "Worth a look" in the hub counts these ends in one line, and a click goes from one trail to the next.
+- **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The tooltip of the triangle names the end and the trail it could join. The list *Notices* in the hub counts these ends in one line, and a click goes from one trail to the next.
 - **Connect:** on the selected trail, joins every loose end that has a trail in reach. It is free and one undo step, and it works on trails from older saves and after later edits.
 - **Cat tracks:** a new trail does not bend an existing cat track. **Connect** does: it joins a loose end to the trail or cat track in reach and grades only the new stretch. It is refused where that stretch would be too steep, cross a highway or reach a building's lot, and the trail's row gives the reason. An end beside a lift station, a lodge or another building of the resort is not loose.
 - **Never moved:** the ends of a bowl. A bowl takes no joins. The trails of one converted run do not join each other.
 
 ## Rating
 
-Rating = slope of the **hardest unavoidable pitch**: the crux of the easiest line from trail top to trail bottom. A flat runout cannot hide a steep pitch, and one corner on a bank cannot make a double black.
+Rating = slope of the **steepest pitch** that skiers cannot avoid: the crux of the easiest line from trail top to trail bottom. A flat runout cannot hide a steep pitch, and one corner on a bank cannot make a double black.
 
 | Slope of that pitch | North American | European | Worth (before size and type) |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Snow guns need water from a **pump house** (hub > **Services** family). It needs
 - **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
 - **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail of the ski area that has none, for the price it shows. Click it twice.
 - **Enough pumps:** the tooltips of that button and of the **Snowmaking** check show the area with snow guns and the area that the pumps feed.
-- **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house in this ski area*.
+- **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house*.
 
 Temperature, season and depth: [Snow Conditions](#snow-conditions).
 
@@ -253,8 +253,8 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 - **Cat tracks:** the same open and close depths as a trail, without the top-to-bottom rule. Its made snow is not drawn but counts. It builds and melts by the trail rule. So a cat track and a trail over the same height open and close together, at any game speed.
 - **Powder day:** fresh snow in the last 24 hours. More locals go skiing. See [Passes and Lessons](/guides/passes-and-lessons/).
 - **Units:** the docs are metric. The hub shows snow depth and temperature in the units of option **Units: temperature and snow depth** (Auto follows the game's setting).
-- **Trail text:** *Open · 100 %*, *Patchy: 45 % of it has enough snow to ski*, or *Closed: 40 % of it has 50 cm of snow. It opens at 60%*. Once the depth is reached: *It opens in the morning*.
-- **Estimated snow:** after a save load, or for a new sign, snow is estimated from the day's temperature until the first measurement. Marked **≈**, and the trail line says *estimated from the day's temperature*.
+- **Trail text:** *Open · 100 %*, *Patchy: enough snow on 45 % of it*, or *Closed: 50 cm of snow on 40 % of it. It opens at 60%*. Once the depth is reached: *It opens in the morning*.
+- **Estimated snow:** after a save load, or for a new sign, snow is estimated from the day's temperature until the first measurement. Marked **≈**, and the trail line says *Estimated from the temperature*.
 - **No open trail:** the ski area counts as summer sightseeing. Lodges and lifts count at a reduced share. After one game hour with no open trail, T-bars, chairlifts and gondolas stop. The aerial tram keeps running as sightseeing. So do two gondolas with a [mid station](/guides/lifts/#mid-station) that you have open in summer.
 
 <Shot src="snow-guns.jpg" label="Early season: snow guns build a base on the lower trails while natural snow covers only the summit." />
@@ -287,7 +287,7 @@ The snow report is a board with two columns, **Summit** and **Base**. They are t
 |---|---|
 | **Temperature** | The air now at that elevation. Higher is colder. |
 | **Snowfall now** | How hard it snows at that elevation at the moment: *None*, *Light*, *Steady* or *Heavy*. Rain counts as *None*. |
-| **Snow depth** | The snow on the ground at that point, as the trails read it: fresh snow packed down, not as it fell. After a load it reads *Snow depth is not measured yet.* until the first measurement. |
+| **Snow depth** | The snow on the ground at that point, as the trails read it: fresh snow packed down, not as it fell. After a load it reads *No snow depth yet.* until the first measurement. |
 | **New snow, 24 hours** | The snow that fell in the last 24 game hours at that elevation, shown as it lies now. It is never more than the depth row. It can exceed the day's rise in depth, because the older snow packs down under the new. |
 | **Season snowfall** | All the snow that fell since the first day of the ski season, as it fell: melt and packing do not reduce it. The note under the board names the day, for example *October 1*. It is never less than the depth row. |
 

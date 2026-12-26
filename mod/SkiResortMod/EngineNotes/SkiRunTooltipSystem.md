@@ -11,7 +11,7 @@ Up to six lines:
 
 1. Band name ("Blue square", ...): `StringTooltip`, Info (Warning for Flat). It shows the rated band
    (`SkiRunDrawFeedbackSystem.TryGetDifficulty`).
-2. "Hardest unavoidable pitch: 32 %": `IntTooltip`, unit "percentage". The value is `RatingGrade`, the crux of the easiest line. With a
+2. "Steepest pitch: 32 %": `IntTooltip`, unit "percentage". The value is `RatingGrade`, the crux of the easiest line. With a
    broken Mask (`Readout.Connected` false, P90 fallback), the line reads "Typical steep pitch (run outline broken, rating
    approximate): 32 %" in Warning color, with its own path.
 3. "Length: 864 m": `IntTooltip`, unit "length". The value is `Readout.Length`, horizontal meters.
@@ -22,7 +22,7 @@ Up to six lines:
    from `SkiRunRater.SlopeReadout`. A suffix names the deciding factor (`SkiRunRater.NoteLine`, keys `SLOPE_AVG_MAX_NARROW` / `_WIDE` /
    `_SHARE` / `_GENTLE`). It is unverified in game how a `LocalizedNumber` arg with these units renders (vanilla passes units this way,
    ModManager.cs:341, GraphicsSettings.cs:654).
-6. "Steepest patch (avoidable): 45 %": `IntTooltip`. It shows only when `SkiSlopeClassifier.SteepestPatchShown` is true (Connected, a real
+6. "Steepest spot: 45 %": `IntTooltip`. It shows only when `SkiSlopeClassifier.SteepestPatchShown` is true (Connected, a real
    margin above the crux, a different rounded percentage, a higher band than shown). It explains red cells on a run rated easier. It
    never shows in polyline mode.
 

@@ -1644,7 +1644,7 @@ export function cityIncomeShown(l: ResortLive | null, _city: CityStats): boolean
   return !!l && l.cityIncomeEst >= 0;
 }
 
-/** "Tourist spending drawn" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
+/** "Tourist spending" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
  *  statistic is money tourists bring minus money they take home (HouseholdInitializeSystem :242, HouseholdMoveAwaySystem :173), so it
  *  is their spending at city businesses, not city money: it is never added to the resort's net.
  *  null when the Money row is not drawn (no figure). */
@@ -1653,7 +1653,7 @@ export function touristSpendingDrawn(l: ResortLive | null, city: CityStats): num
   return l.cityIncomeEst;
 }
 
-/** The "Staying at resort hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
+/** The "Staying at nearby hotels" row: drawn when the area has a hotel (C# sends -1 without one). */
 export function hotelShown(l: ResortLive | null): boolean {
   return !!l && typeof l.hotelGuests === "number" && l.hotelGuests >= 0;
 }
@@ -3193,7 +3193,7 @@ export function liftsLimited(r: LiftReasons, s: TodayLifts): boolean {
   return r.parts.some((p) => p.kind === "storm" || p.kind === "noPower" || p.kind === "debris" || p.kind === "stopped" || p.kind === "other");
 }
 
-/** The empty Events list's words. "calm" ("Nothing unusual today.") only while nothing is wrong now. With a lift out for any reason but
+/** The empty Events list's words. "calm" ("No events today.") only while nothing is wrong now. With a lift out for any reason but
  *  a plain close (liftReasons), or a band row of severity 2 (`bandSevere`), "none" ("No events listed yet."): the calm line stood under a
  *  "no power" band while riders hung on a stopped chair. */
 export function noEventsWord(r: LiftReasons, bandSevere: boolean): "calm" | "none" {
@@ -3541,7 +3541,7 @@ export function snowStake(depthCm: number, newCm: number, inches: boolean): Snow
 }
 
 /** The Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical
- *  skied, Lessons, Groomed last night, Busiest lift, Longest line, the events list and its "Nothing unusual today." line) show the dash while the
+ *  skied, Lessons, Groomed last night, Busiest lift, Longest line, the events list and its "No events today." line) show the dash while the
  *  ledger has no row for the area (the ledger is off, not ready, or the area is not listed): `a` is null. The New snow row shows the snow
  *  report's number (SkiSnowReportSystem, the same one the ledger copies hourly as newSnowCm), and the card holds it back with the ledger: a
  *  day card whose ledger is off claims nothing about the day. Lifts and Last ride come from the lift rows (status, lastRideMin), never from
