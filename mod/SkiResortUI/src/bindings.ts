@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 165;
+export const HUB_CONTRACT = 166;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -864,6 +864,9 @@ export interface LiftLineState {
   /** the LiftTypeDef.Id the tool uses (fixedGrip, detachable, gondola, tram): the base station's type once a line
    *  starts, else the preset type (a tile or a lift's Edit), else "" (the tool opened by its key, before the first station). "" while off. */
   type: string;
+  /** The angle of the next mid station as seen riding up: left, straight or right. "" = no gondola station on the tool, none in the city that
+   *  could be its other half, or a loose line end in reach, which the station joins. */
+  midStation: string;
 }
 
 /** One top cluster of the Quick runs preview: `label` is a locale key (QUICK_POD[Beginner], QUICK_POD[MidStation], QUICK_CLUSTER). */
@@ -2672,6 +2675,7 @@ export const TRIGGER = {
   uiLayout: "uiLayout",
   setPisteMap: "setPisteMap",
   hoverRun: "hoverRun",
+  liftMidStation: "liftMidStation",  // the angle of the next mid station (left, straight, right)
   liftLineToggle: "liftLineToggle",  // the lift-line generator
   quickRunsToggle: "quickRunsToggle",  // the Quick runs tool
   quickRunsSet: "quickRunsSet",
@@ -2811,7 +2815,7 @@ export const FALLBACK = {
   /** Metric, °C, degrees until C# says otherwise. */
   displayUnits: 0,
   history: EMPTY_HISTORY,
-  liftLine: { available: false, active: false, state: "", type: "" } as LiftLineState,
+  liftLine: { available: false, active: false, state: "", type: "", midStation: "" } as LiftLineState,
   quickRuns: EMPTY_QUICK_RUNS,
   /** Off until C# says otherwise (the option's default). */
   slopeOverlay: false,
@@ -2994,6 +2998,7 @@ export const hubTriggers = {
   /** Tree tool on/off. */
   gladeToggle: (): void => fire(TRIGGER.gladeToggle),
   /** Lift-line generator on / off: C# LiftLineToolSystem.TryActivate("hub") / Deactivate(). */
+  liftMidStation: (way: string): void => fire(TRIGGER.liftMidStation, way),
   liftLineToggle: (): void => fire(TRIGGER.liftLineToggle),
   /** Quick runs tool on / off: C# QuickRunsToolSystem.TryActivate("hub") / Deactivate(). C# refuses (and logs) while the tool is unavailable. */
   quickRunsToggle: (): void => fire(TRIGGER.quickRunsToggle),

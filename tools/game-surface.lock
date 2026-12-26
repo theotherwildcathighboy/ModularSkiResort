@@ -679,8 +679,10 @@ type Game.Rendering.BlendWeights struct 68cdd84cbb m_Weight0:BlendWeight m_Weigh
 type Game.Rendering.Bone struct 8577b30561 burst:w:BullwheelBoneSystem,TrainBoneSystem m_Position:float3 m_Rotation:quaternion m_Scale:float3
 type Game.Rendering.BoneHistory struct 5fdafef2a5 m_Matrix:float4x4
 type Game.Rendering.CameraUpdateSystem class edf1128610
+type Game.Rendering.ColorSet struct 9d3d0385bb m_Channel0:Color m_Channel1:Color m_Channel2:Color
 type Game.Rendering.CompleteRenderingSystem class 77101eff0e
 type Game.Rendering.CullingInfo struct c3c14133b2 burst:w:SkiCarrierSystem,SkiGroomerSystem,SkiRiderComposeSystem,SkiRiderGearSystem m_Bounds:Bounds3 m_Radius:float m_CullingIndex:int m_Mask:BoundsMask m_MinLod:byte m_PassedCulling:byte
+type Game.Rendering.CustomMeshColor struct 2363468288 m_ColorSet:ColorSet
 type Game.Rendering.DecalLayers enum 8ec5f41944 Terrain=1 Roads=2 Buildings=4 Vehicles=8 Creatures=16 Other=32
 type Game.Rendering.EditorGizmoSystem class e6cc05a12c
 type Game.Rendering.EffectRangeRenderSystem class 0b2f5d0a9f

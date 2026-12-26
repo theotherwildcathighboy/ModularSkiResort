@@ -1,9 +1,11 @@
 // The two loops of a mid station and the seam between them: where it is, when the cabins run through, and which cabins cross.
 // No entity is read here: ChairPinSystem.Seam.cs brings the stations, the holds and the clock (tests/MoverBench SeamBench runs the same code).
+// At an angle (MidBend) the seam is the plane in the middle of the turn, and each loop runs half of the curve between the two fronts.
 // Every change of a speed, an offset or a turn keeps the cabins where they are, or happens while no cabin is where it would show.
 
 using System;
 using System.Collections.Generic;
+using Colossal.Mathematics;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -31,7 +33,12 @@ namespace SkiResortMod.Systems
         /// <summary>The seam between the lower lift's top station and the upper lift's base station, <paramref name="topFrontM"/> and
         /// <paramref name="baseFrontM"/> from their origins to their fronts. Gives both loops their turn there and the same seconds between cabins. Null
         /// with the reason, and nothing changed, when that does not work.</summary>
-        public static LiftLoopSeam Make(LiftLoopCache.Loop lower, LiftLoopCache.Loop upper, float3 top, float topFrontM, float3 bas, float baseFrontM, out string why)
+        public static LiftLoopSeam Make(LiftLoopCache.Loop lower, LiftLoopCache.Loop upper, float3 top, float topFrontM, float3 bas, float baseFrontM, out string why) =>
+            Make(lower, upper, top, topFrontM, bas, baseFrontM, MidBend.Straight, default, default, out why);
+
+        /// <summary>The same for a pair at an angle. <paramref name="topWay"/>, <paramref name="baseWay"/>: the way up at the two stations, level.</summary>
+        public static LiftLoopSeam Make(LiftLoopCache.Loop lower, LiftLoopCache.Loop upper, float3 top, float topFrontM, float3 bas, float baseFrontM,
+                                        MidBend bend, float3 topWay, float3 baseWay, out string why)
         {
             why = null;
             if (lower.m_Seam != null || upper.m_Seam != null)
@@ -45,6 +52,12 @@ namespace SkiResortMod.Systems
             {
                 why = "no turn found";
                 return null;
+            }
+            LiftLoopSeam seam;
+            if (bend != MidBend.Straight)
+            {
+                seam = Bent(lower, upper, top + topWay * topFrontM, topWay, bas - baseWay * baseFrontM, baseWay, lowerIn, lowerOut, upperIn, upperOut, out why);
+                return seam == null ? null : Fit(seam, ref why);
             }
             float3 axis = bas - top;
             axis.y = 0f;
@@ -63,9 +76,48 @@ namespace SkiResortMod.Systems
                 why = FormattableString.Invariant($"the lanes do not meet ({math.distance(up1, up2):F2} m up, {math.distance(down1, down2):F2} m down)");
                 return null;
             }
-            var seam = new LiftLoopSeam { Lower = lower, Upper = upper, Up = 0.5f * (up1 + up2), Down = 0.5f * (down1 + down2), Axis = axis };
+            seam = new LiftLoopSeam { Lower = lower, Upper = upper, Up = 0.5f * (up1 + up2), Down = 0.5f * (down1 + down2), Axis = axis };
             seam.LowerTurn = LiftLoopCache.MakeSeamTurn(lower, true, seam.Up, seam.Down);
             seam.UpperTurn = LiftLoopCache.MakeSeamTurn(upper, false, seam.Down, seam.Up);
+            return Fit(seam, ref why);
+        }
+
+        /// <summary>The curves of a pair at an angle. <paramref name="a"/>, <paramref name="b"/> = the middle of the two fronts,
+        /// <paramref name="wayA"/>, <paramref name="wayB"/> = the way up there. Each lane turns evenly from one front to the other.</summary>
+        private static LiftLoopSeam Bent(LiftLoopCache.Loop lower, LiftLoopCache.Loop upper, float3 a, float3 wayA, float3 b, float3 wayB,
+                                         float3 lowerIn, float3 lowerOut, float3 upperIn, float3 upperOut, out string why)
+        {
+            why = null;
+            float y = 0.5f * (lowerIn.y + upperIn.y), angle = math.acos(math.clamp(math.dot(wayA, wayB), -1f, 1f));
+            float3 mid = math.normalizesafe(wayA + wayB), outside = math.normalizesafe(wayA - wayB);
+            float3 OnFront(float3 p, float3 front, float3 way)
+            {
+                p += way * math.dot(front - p, way);
+                p.y = y;
+                return p;
+            }
+            float3 upA = OnFront(lowerIn, a, wayA), upB = OnFront(upperOut, b, wayB), downA = OnFront(lowerOut, a, wayA), downB = OnFront(upperIn, b, wayB);
+            float3 Mid(float3 p, float3 q) => 0.5f * (p + q) + outside * (0.5f * math.distance(p, q) * math.tan(0.25f * angle));
+            float upOff = math.abs(math.dot(upB - upA, outside)), downOff = math.abs(math.dot(downB - downA, outside));
+            if (!(angle > 0.1f && angle < 1f) || !(upOff <= MaxOffsetM && downOff <= MaxOffsetM) || math.dot(upB - upA, mid) < 0.5f || math.dot(downB - downA, mid) < 0.5f)
+            {
+                why = FormattableString.Invariant($"the lanes do not meet at an angle of {math.degrees(angle):F0} degrees ({upOff:F2} m up, {downOff:F2} m down)");
+                return null;
+            }
+            var seam = new LiftLoopSeam { Lower = lower, Upper = upper, Up = Mid(upA, upB), Down = Mid(downA, downB), Axis = mid };
+            // An eighth of the angle: half of the turn as one curve
+            float handle = 4f / 3f * math.tan(0.125f * angle) / (2f * math.sin(0.5f * angle));
+            Bezier4x3 Half(float3 p, float3 wayP, float3 q, float3 wayQ, float chord) => new Bezier4x3(p, p + wayP * (handle * chord), q - wayQ * (handle * chord), q);
+            float up = math.distance(upA, upB), down = math.distance(downA, downB);
+            seam.LowerTurn = LiftLoopCache.MakeSeamTurn(lower, true, Half(upA, wayA, seam.Up, mid, up), Half(seam.Down, -mid, downA, -wayA, down));
+            seam.UpperTurn = LiftLoopCache.MakeSeamTurn(upper, false, Half(downB, -wayB, seam.Down, -mid, down), Half(seam.Up, mid, upB, wayB, up));
+            return seam;
+        }
+
+        /// <summary>Gives both loops their turn and the same seconds between cabins, or says why not.</summary>
+        private static LiftLoopSeam Fit(LiftLoopSeam seam, ref string why)
+        {
+            LiftLoopCache.Loop lower = seam.Lower, upper = seam.Upper;
             if (seam.LowerTurn == null || seam.UpperTurn == null)
             {
                 why = "the seam is too far behind a wheel";
@@ -114,6 +166,7 @@ namespace SkiResortMod.Systems
         {
             Gain(BehindM(lowerClock, upperClock));
             Turn(true);
+            Crossings(lowerClock, upperClock, new List<(int, int)>());   // none yet: from here on they count, the next pass's too
         }
 
         /// <summary>The seam of the last build, whose loops kept every cabin where it was.</summary>
@@ -249,8 +302,9 @@ namespace SkiResortMod.Systems
             MidSeamRules.LastPast(loop.m_Offsets[order[0]] + loop.m_SpeedMps * timeS, loop.m_Length / order.Length, seamS, order.Length, earlyM);
 
         /// <summary>The cabins that crossed the seam since the last pass, oldest first: one of the lower loop with the one of the upper loop that takes its
-        /// place, as places in the loops' lists. Asked once in every pass while the seam is open and nothing stands.</summary>
-        public void Crossings(double timeS, List<(int Lower, int Upper)> into)
+        /// place, as places in the loops' lists. Asked once in every pass while the seam is open, and in the pass in which both lifts stop too: their
+        /// cabins still moved in it. The clocks as in Step.</summary>
+        public void Crossings(double lowerClock, double upperClock, List<(int Lower, int Upper)> into)
         {
             into.Clear();
             if (m_OrderDirty)
@@ -260,12 +314,12 @@ namespace SkiResortMod.Systems
                 m_UpperOrder = OrderOf(Upper);
                 m_LastRank = m_LastChair >= 0 ? Array.IndexOf(m_LowerOrder, m_LastChair) : -1;
             }
-            int n = m_LowerOrder.Length, now = LastPast(Lower, m_LowerOrder, LowerTurn.SeamS, timeS, 0.0);
+            int n = m_LowerOrder.Length, now = LastPast(Lower, m_LowerOrder, LowerTurn.SeamS, lowerClock, 0.0);
             int passed = m_LastRank < 0 ? 0 : MidSeamRules.Passed(m_LastRank, now, n);
             if (m_LastRank >= 0 && passed == 0)
                 return;
             // The lower cabin crossed in this frame. The upper one did too, but for the rounding of a clock of days
-            int upperNow = LastPast(Upper, m_UpperOrder, UpperTurn.SeamS, timeS, 0.05);
+            int upperNow = LastPast(Upper, m_UpperOrder, UpperTurn.SeamS, upperClock, 0.05);
             for (int k = passed - 1; k >= 0; k--)
                 into.Add((m_LowerOrder[(now + k) % n], m_UpperOrder[(upperNow + k) % m_UpperOrder.Length]));
             m_LastRank = now;

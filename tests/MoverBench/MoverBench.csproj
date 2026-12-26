@@ -44,6 +44,7 @@
     <Compile Include="SeamBench.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MidSeamRules.cs" Link="MidSeamRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopSeam.cs" Link="LiftLoopSeam.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MidStationRules.cs" Link="MidStationRules.cs" />
     <Compile Include="ChairNumberBench.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberRules.cs" Link="ChairNumberRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberGlyphs.cs" Link="ChairNumberGlyphs.cs" />

@@ -72,6 +72,15 @@ namespace SkiResortMod.Systems
         /// <summary>The other half of a mid station.</summary>
         internal bool TryGetPartner(Entity station, out Entity partner) => m_PartnerOf.TryGetValue(station, out partner);
 
+        /// <summary>The angle of the mid station that this station is half of; Straight when it is none.</summary>
+        internal MidBend BendOf(Entity station)
+        {
+            for (int i = 0; i < m_Pairs.Count; i++)
+                if (m_Pairs[i].Top == station || m_Pairs[i].Base == station)
+                    return m_Pairs[i].Bend;
+            return MidBend.Straight;
+        }
+
         /// <summary>The base station of the lift that ends at the front of this base station, or Null.</summary>
         internal Entity LowerBaseOf(Entity upperBase) =>
             m_Census != null && m_PartnerOf.TryGetValue(upperBase, out Entity top) && m_Census.TryGetOppositeStation(top, out Entity low) && low != upperBase
@@ -118,6 +127,7 @@ namespace SkiResortMod.Systems
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_Flow = World.GetOrCreateSystemManaged<ElectricityFlowSystem>();
             m_TransformRO = GetComponentLookup<Transform>(isReadOnly: true);
+            m_ObjectPrefabs = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             Mod.Log.Info($"{nameof(MidStationSystem)} created");
         }
 
@@ -133,6 +143,7 @@ namespace SkiResortMod.Systems
             m_Last.Clear();
             m_PartnerOf.Clear();
             m_Fed.Clear();
+            ForgetBends();
             Revision++;
             SummerRevision++;
             if (m_Armed)
@@ -162,6 +173,7 @@ namespace SkiResortMod.Systems
                 SetRideThrough();
                 SetSummer();
                 Feed();
+                StandBends();
                 m_Passed = true;
             }
             catch (Exception ex)
@@ -170,6 +182,7 @@ namespace SkiResortMod.Systems
                 m_PartnerOf.Clear();
                 Revision++;
                 SummerRevision++;
+                RemoveBends();
                 m_Error.Fail(nameof(MidStationSystem), " — two gondolas at a mid station count as two lifts until the next game load", ex);
             }
         }
@@ -200,7 +213,7 @@ namespace SkiResortMod.Systems
             MidStationRules.FindPairs(m_Stations, m_Pairs);
             bool same = m_Last.Count == m_Pairs.Count;
             for (int i = 0; same && i < m_Pairs.Count; i++)
-                same = m_Pairs[i].Top == m_Last[i].Top && m_Pairs[i].Base == m_Last[i].Base;
+                same = m_Pairs[i].Top == m_Last[i].Top && m_Pairs[i].Base == m_Last[i].Base && m_Pairs[i].Bend == m_Last[i].Bend;
             if (same)
                 return;
             m_PartnerOf.Clear();
@@ -208,7 +221,7 @@ namespace SkiResortMod.Systems
             {
                 m_PartnerOf[m_Pairs[i].Top] = m_Pairs[i].Base;
                 m_PartnerOf[m_Pairs[i].Base] = m_Pairs[i].Top;
-                Mod.Log.Info($"MidStation: top station {SkiLog.Ent(m_Pairs[i].Top)} and base station {SkiLog.Ent(m_Pairs[i].Base)} stand front to front");
+                Mod.Log.Info($"MidStation: top station {SkiLog.Ent(m_Pairs[i].Top)} and base station {SkiLog.Ent(m_Pairs[i].Base)} stand front to front ({m_Pairs[i].Bend})");
             }
             if (m_Pairs.Count == 0)
                 Mod.Log.Info("MidStation: no mid station left");
@@ -262,7 +275,7 @@ namespace SkiResortMod.Systems
                 if (top.Def == null || bas.Def == null)
                     continue;
                 MidStationRules.Measure(top.At, top.Def, bas.At, bas.Def, out float gap, out float lateral, out float yaw, out float step);
-                sb.Append("\ntop ").Append(SkiLog.Ent(m_Pairs[i].Top)).Append(" + base ").Append(SkiLog.Ent(m_Pairs[i].Base))
+                sb.Append('\n').Append(m_Pairs[i].Bend).Append(": top ").Append(SkiLog.Ent(m_Pairs[i].Top)).Append(" + base ").Append(SkiLog.Ent(m_Pairs[i].Base))
                   .Append($" at ({bas.At.Position.x:F1}, {bas.At.Position.y:F1}, {bas.At.Position.z:F1}): gap {gap:F2} m, aside {lateral:F2} m, turned {yaw:F2} deg, step {step:F2} m")
                   .Append(", lower lift ").Append(LowerBaseOf(m_Pairs[i].Base) == Entity.Null ? "not complete" : "base " + SkiLog.Ent(LowerBaseOf(m_Pairs[i].Base)))
                   .Append(m_Fed.Contains(m_Pairs[i].Base) ? ", power from the lower lift" : HasOwnPower(m_Pairs[i].Base) ? ", own power" : ", no power")
