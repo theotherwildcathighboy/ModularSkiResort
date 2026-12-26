@@ -226,7 +226,7 @@
   "Assets.NAME[SkiDetachableHV]": "Detachable Quad Chairlift",
   "Assets.DESCRIPTION[SkiDetachableHV]": "Four-seat chairs that detach from the rope in the stations.",
   "Assets.NAME[SkiGondolaHV]": "Gondola",
-  "Assets.DESCRIPTION[SkiGondolaHV]": "Eight-seat cabins on a long-span rope. With a mid station it also takes sightseers in summer.",
+  "Assets.DESCRIPTION[SkiGondolaHV]": "Eight-seat cabins on a long-span rope. Two gondolas can join at a mid station.",
   "Assets.NAME[SkiTramHV]": "Aerial Tram",
   "Assets.DESCRIPTION[SkiTramHV]": "Two large cabins shuttle between the base and top terminals. Keeps running in summer for sightseers.",
   "Assets.NAME[SkiDQBaseStationBuilding]": "Detachable Quad Chairlift: Base Station",

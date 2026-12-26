@@ -144,7 +144,7 @@ namespace LiftBatch
 
         private static void Ms9Summer()
         {
-            Check(MidStationRules.OpensInSummer(firstPass: false), "summer", "a new pair stands in summer");
+            Check(MidStationRules.OpensInSummer(firstPass: false) == MidStationRules.SummerRides, "summer", "a new pair does not follow the switch");
             Check(!MidStationRules.OpensInSummer(firstPass: true), "summer", "a pair of an old save starts to cost its full upkeep");
             for (int bits = 0; bits < 32; bits++)
             {
