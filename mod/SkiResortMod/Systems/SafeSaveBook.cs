@@ -10,24 +10,34 @@ using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>What a save changes on a guest's creature. The path state and the blocker are whole values, the two others are flags.</summary>
+    internal struct SafeSaveValues : IEquatable<SafeSaveValues>
+    {
+        public uint BodyFlags, SeatFlags, PathState, BlockerKind;
+        public long Blocker;
+
+        public bool Equals(SafeSaveValues o) => BodyFlags == o.BodyFlags && SeatFlags == o.SeatFlags && PathState == o.PathState &&
+                                                BlockerKind == o.BlockerKind && Blocker == o.Blocker;
+    }
+
     /// <summary>One guest on a vehicle of ours, as it was before the save. Entities are SkiFaultBook.Key values, 0 = none.</summary>
     internal struct SafeSaveGuest
     {
         public long Body, Vehicle, Citizen;
-        public uint BodyFlags, SeatFlags;             // in the running city
-        public uint SavedBodyFlags, SavedSeatFlags;   // in the save
-        public bool Cart, Engaged;                    // the vehicle and the citizen had their tag
+        public SafeSaveValues Was, Saved;   // in the running city, in the save
+        public bool Cart, Engaged;          // the vehicle and the citizen had their tag
     }
 
     internal interface ISafeSaveCity
     {
         void Read(List<SafeSaveGuest> into);
-        void SetFlags(long body, uint bodyFlags, uint seatFlags);
+        void Write(long body, in SafeSaveValues values);
         void TakeTags(List<long> vehicles, List<long> citizens);
         void GiveTags(List<long> vehicles, List<long> citizens);
 
-        /// <summary>True when the guest reads as before the save, or its creature is gone.</summary>
-        bool IsAsBefore(in SafeSaveGuest guest);
+        /// <summary>The guest's values and tags now (a tag whose entity is gone counts as there). False when the creature is gone, is on no
+        /// vehicle, or is already on its way out of one.</summary>
+        bool Now(in SafeSaveGuest guest, out SafeSaveValues now, out long vehicle, out bool cart, out bool engaged);
 
         void Error(string consequence, Exception e);
     }
@@ -57,11 +67,11 @@ namespace SkiResortMod.Systems
         public void Mark(ISafeSaveCity city)
         {
             PutBack(city);
+            if (Off || Pending)
+                return;   // the notes stay: they are the way back of an earlier save
             m_Guests.Clear();
             m_Vehicles.Clear();
             m_Citizens.Clear();
-            if (Off || Pending)
-                return;
             try
             {
                 city.Read(m_Guests);
@@ -78,7 +88,7 @@ namespace SkiResortMod.Systems
                 m_Tries = 0;
                 Pending = true;   // before the first change
                 foreach (SafeSaveGuest g in m_Guests)
-                    city.SetFlags(g.Body, g.SavedBodyFlags, g.SavedSeatFlags);
+                    city.Write(g.Body, g.Saved);
                 city.TakeTags(m_Vehicles, m_Citizens);
             }
             catch (Exception e)
@@ -88,33 +98,30 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Right after the game wrote the city, and before each simulation frame while something is still pending.</summary>
+        /// <summary>Right after the game wrote the city, and before each simulation frame while something is still pending. The first try gives
+        /// all tags at once. The city may have moved on before a later one, so that one touches only guests who are still wrong.</summary>
         public void PutBack(ISafeSaveCity city)
         {
             if (!Pending)
                 return;
             Exception first = null;
-            try
+            if (m_Tries == 0)
             {
-                city.GiveTags(m_Vehicles, m_Citizens);
-            }
-            catch (Exception e)
-            {
-                first = e;
+                try
+                {
+                    city.GiveTags(m_Vehicles, m_Citizens);
+                }
+                catch (Exception e)
+                {
+                    first = e;
+                }
             }
             int wrong = 0;
             foreach (SafeSaveGuest g in m_Guests)
             {
                 try
                 {
-                    if (city.IsAsBefore(g))
-                        continue;
-                    city.SetFlags(g.Body, g.BodyFlags, g.SeatFlags);
-                    if (city.IsAsBefore(g))
-                        continue;
-                    GiveOne(city, g);
-                    if (!city.IsAsBefore(g))
-                        wrong++;
+                    SetBack(city, g);
                 }
                 catch (Exception e)
                 {
@@ -128,20 +135,44 @@ namespace SkiResortMod.Systems
                 Fault(city, $"{wrong} of {m_Guests.Count} guests are not back in their seats after try {m_Tries}", first);
         }
 
-        private void GiveOne(ISafeSaveCity city, in SafeSaveGuest g)
+        /// <summary>Takes what the save left on the guest off again. A guest who left the seat it had stays as it is.</summary>
+        private void SetBack(ISafeSaveCity city, in SafeSaveGuest g)
+        {
+            if (!city.Now(g, out SafeSaveValues now, out long vehicle, out bool cart, out bool engaged) || vehicle != g.Vehicle)
+                return;
+            SafeSaveValues back = Back(now, g);
+            if (!back.Equals(now))
+                city.Write(g.Body, back);
+            if (g.Cart && !cart)
+                Give(city, g.Vehicle, 0);
+            if (g.Engaged && !engaged)
+                Give(city, 0, g.Citizen);
+        }
+
+        /// <summary>The values now, with what the save changed set back. A flag that the save did not change keeps its value now, and so does
+        /// a path or a blocker that was written since.</summary>
+        internal static SafeSaveValues Back(in SafeSaveValues now, in SafeSaveGuest g)
+        {
+            SafeSaveValues v = now;
+            v.BodyFlags = Bits(now.BodyFlags, g.Was.BodyFlags, g.Saved.BodyFlags);
+            v.SeatFlags = Bits(now.SeatFlags, g.Was.SeatFlags, g.Saved.SeatFlags);
+            if (now.PathState == g.Saved.PathState)
+                v.PathState = g.Was.PathState;
+            if (now.Blocker == g.Saved.Blocker && now.BlockerKind == g.Saved.BlockerKind)
+            {
+                v.Blocker = g.Was.Blocker;
+                v.BlockerKind = g.Was.BlockerKind;
+            }
+            return v;
+        }
+
+        private static uint Bits(uint now, uint was, uint saved) => (now & ~(was ^ saved)) | (was & (was ^ saved));
+
+        private void Give(ISafeSaveCity city, long vehicle, long citizen)
         {
             m_One.Clear();
-            if (g.Cart)
-            {
-                m_One.Add(g.Vehicle);
-                city.GiveTags(m_One, m_None);
-                m_One.Clear();
-            }
-            if (g.Engaged)
-            {
-                m_One.Add(g.Citizen);
-                city.GiveTags(m_None, m_One);
-            }
+            m_One.Add(vehicle != 0 ? vehicle : citizen);
+            city.GiveTags(vehicle != 0 ? m_One : m_None, vehicle != 0 ? m_None : m_One);
         }
 
         private void Fault(ISafeSaveCity city, string consequence, Exception e)

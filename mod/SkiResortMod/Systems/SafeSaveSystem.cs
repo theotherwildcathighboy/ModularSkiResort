@@ -8,12 +8,14 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Citizens;
 using Game.Common;
 using Game.Creatures;
 using Game.Objects;
+using Game.Pathfind;
 using Game.Prefabs;
 using Game.Tools;
 using Game.Vehicles;
@@ -65,8 +67,8 @@ namespace SkiResortMod.Systems
 
         private void OnUpdateBody()
         {
-            long t0 = Stopwatch.GetTimestamp();
             DevBefore();
+            long t0 = Stopwatch.GetTimestamp();
             m_Book.Mark(this);
             m_MarkMs = SkiFrameCost.Ms(t0);
         }
@@ -79,10 +81,11 @@ namespace SkiResortMod.Systems
             long t0 = Stopwatch.GetTimestamp();
             bool fine = !m_Book.Off;
             m_Book.PutBack(this);
+            double backMs = SkiFrameCost.Ms(t0);
             DevAfter();
             if (fine && !m_Book.Off)
                 Mod.Log.Info($"Safe save: {m_Book.Guests} guest(s) on {m_Book.Vehicles} vehicle(s) written as getting off and put back " +
-                             $"({m_MarkMs:F2} + {SkiFrameCost.Ms(t0):F2} ms)");
+                             $"({m_MarkMs:F2} + {backMs:F2} ms)");
         }
 
         // Dev builds only (SafeSaveSystem.Debug.cs): a fault at a named step, and the city compared before and after a save.
@@ -107,15 +110,14 @@ namespace SkiResortMod.Systems
                     if (!em.HasComponent<SkiCustodyVehicle>(v))
                         continue;   // a car, a bus, a ride of the game
                     Entity z = residents[i].m_Citizen;
+                    SafeSaveValues was = ValuesOf(bodies[i], residents[i], seats[i]);
                     into.Add(new SafeSaveGuest
                     {
                         Body = SkiFaultBook.Key(bodies[i].Index, bodies[i].Version),
                         Vehicle = SkiFaultBook.Key(v.Index, v.Version),
                         Citizen = SkiFaultBook.Key(z.Index, z.Version),
-                        BodyFlags = (uint)residents[i].m_Flags,
-                        SeatFlags = (uint)seats[i].m_Flags,
-                        SavedBodyFlags = (uint)GettingOff(residents[i].m_Flags),
-                        SavedSeatFlags = (uint)InSeat(seats[i].m_Flags),
+                        Was = was,
+                        Saved = SavedOf(was),
                         Cart = em.HasComponent<AmusementRideCart>(v),
                         Engaged = em.HasComponent<EngagedInActivity>(z),
                     });
@@ -124,17 +126,50 @@ namespace SkiResortMod.Systems
             DevThrow("read");
         }
 
-        void ISafeSaveCity.SetFlags(long body, uint bodyFlags, uint seatFlags)
+        /// <summary>What the save holds: getting off, in the seat, and the walker state that every release of ours sets (SkiCustodyRelease.ResetWalker):
+        /// a new path to find and no blocker. A path left Failed or Stuck, or a stale blocker (StuckMovingObjectSystem then sets Stuck, on
+        /// seated guests too), would make the game delete the guest at the first step.</summary>
+        internal static SafeSaveValues SavedOf(in SafeSaveValues was) => new SafeSaveValues
+        {
+            BodyFlags = (uint)GettingOff((ResidentFlags)was.BodyFlags),
+            SeatFlags = (uint)InSeat((CreatureVehicleFlags)was.SeatFlags),
+            PathState = (uint)PathFlags.Obsolete,
+        };
+
+        private SafeSaveValues ValuesOf(Entity c, in Game.Creatures.Resident r, in CurrentVehicle s)
+        {
+            var v = new SafeSaveValues { BodyFlags = (uint)r.m_Flags, SeatFlags = (uint)s.m_Flags, PathState = (uint)PathFlags.Obsolete };
+            if (EntityManager.TryGetComponent(c, out PathOwner path))
+                v.PathState = (uint)path.m_State;
+            if (EntityManager.TryGetComponent(c, out Blocker b))
+            {
+                v.Blocker = SkiFaultBook.Key(b.m_Blocker.Index, b.m_Blocker.Version);
+                v.BlockerKind = (uint)b.m_Type << 8 | b.m_MaxSpeed;
+            }
+            return v;
+        }
+
+        void ISafeSaveCity.Write(long body, in SafeSaveValues values)
         {
             EntityManager em = EntityManager;
             Entity c = EntityOf(body);
             Game.Creatures.Resident r = em.GetComponentData<Game.Creatures.Resident>(c);
-            r.m_Flags = (ResidentFlags)bodyFlags;
+            r.m_Flags = (ResidentFlags)values.BodyFlags;
             em.SetComponentData(c, r);
             DevThrow("flags");
             CurrentVehicle s = em.GetComponentData<CurrentVehicle>(c);
-            s.m_Flags = (CreatureVehicleFlags)seatFlags;
+            s.m_Flags = (CreatureVehicleFlags)values.SeatFlags;
             em.SetComponentData(c, s);
+            if (em.TryGetComponent(c, out PathOwner path))
+            {
+                path.m_State = (PathFlags)values.PathState;
+                em.SetComponentData(c, path);
+            }
+            if (em.HasComponent<Blocker>(c))
+                em.SetComponentData(c, new Blocker
+                {
+                    m_Blocker = EntityOf(values.Blocker), m_Type = (BlockerType)(values.BlockerKind >> 8), m_MaxSpeed = (byte)values.BlockerKind,
+                });
         }
 
         void ISafeSaveCity.TakeTags(List<long> vehicles, List<long> citizens)
@@ -155,16 +190,23 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponent<EngagedInActivity>(z);
         }
 
-        bool ISafeSaveCity.IsAsBefore(in SafeSaveGuest g)
+        bool ISafeSaveCity.Now(in SafeSaveGuest g, out SafeSaveValues now, out long vehicle, out bool cart, out bool engaged)
         {
             EntityManager em = EntityManager;
             Entity c = EntityOf(g.Body), v = EntityOf(g.Vehicle), z = EntityOf(g.Citizen);
-            if (!em.HasComponent<CurrentVehicle>(c) || !em.HasComponent<Game.Creatures.Resident>(c))
-                return true;   // gone or off the vehicle since: nothing to put back
-            return (uint)em.GetComponentData<Game.Creatures.Resident>(c).m_Flags == g.BodyFlags &&
-                   (uint)em.GetComponentData<CurrentVehicle>(c).m_Flags == g.SeatFlags &&
-                   (!g.Cart || !em.Exists(v) || em.HasComponent<AmusementRideCart>(v)) &&
-                   (!g.Engaged || !em.Exists(z) || em.HasComponent<EngagedInActivity>(z));
+            now = default;
+            vehicle = 0;
+            cart = engaged = true;
+            if (!em.TryGetComponent(c, out CurrentVehicle seat) || !em.TryGetComponent(c, out Game.Creatures.Resident r))
+                return false;
+            const CreatureVehicleFlags Out = CreatureVehicleFlags.Exiting;
+            if ((seat.m_Flags & Out) != 0 && ((CreatureVehicleFlags)g.Was.SeatFlags & Out) == 0)
+                return false;   // the game walks it out: a seat flag now would leave it on the vehicle for good
+            now = ValuesOf(c, r, seat);
+            vehicle = SkiFaultBook.Key(seat.m_Vehicle.Index, seat.m_Vehicle.Version);
+            cart = !em.Exists(v) || em.HasComponent<AmusementRideCart>(v);
+            engaged = !em.Exists(z) || em.HasComponent<EngagedInActivity>(z);
+            return true;
         }
 
         void ISafeSaveCity.Error(string consequence, Exception e) =>

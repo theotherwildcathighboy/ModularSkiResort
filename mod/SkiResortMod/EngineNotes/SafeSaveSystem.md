@@ -10,10 +10,14 @@ Each guest on a vehicle with `SkiCustodyVehicle` is written as getting off:
 
 - Creature: `Resident.m_Flags` with `Disembarking`. `CurrentVehicle.m_Flags` with `Ready`, without `Entering` and `Exiting`.
 - Vehicle: no `AmusementRideCart`. Citizen: no `EngagedInActivity`.
+- Walker: `PathOwner.m_State` is `Obsolete` only, and `Blocker` is empty. Every release of ours sets the same (`SkiCustodyRelease`). A seat can
+  keep `Failed` or `Stuck` from the walk before it. `ResidentAISystem` deletes a walker with `Stuck` (StuckLoop). `StuckMovingObjectSystem` reads
+  `Blocker` on seated guests too, every 4 frames, and sets `Stuck` again. So both are cleared.
 
 The bare game then runs its own way out of a vehicle (`ResidentAISystem.cs`, 1.7.0f1). `TickInVehicle` finds Ready and Disembarking and calls
 `ExitVehicle`. That takes `Relative` off, gives the walking components back and puts the guest at the vehicle's place. The next tick takes
-`CurrentVehicle` off. The empty box stays. `RidePassengerAnimation` stays on the creature too. Only `RelativeObjectSystem` reads it, and only
+`CurrentVehicle` off. Then it finds a new way to its target. A guest far from every walkway (more than about 100 m) finds none, and the game
+sends it home. The empty box stays. `RidePassengerAnimation` stays on the creature too. Only `RelativeObjectSystem` reads it, and only
 for a creature with `Relative`. So it shows at most in the pose in a later car ride, until the creature goes into a building.
 
 No saved type of ours is needed. `SkiCustodyVehicle` and the seat (`Relative`, `RidePassengerAnimation`) are saved as before.
@@ -26,9 +30,15 @@ all go through it, paused or not. `SafeSaveSystem` stands before `BeginPrefabSer
 What runs later (`WriteSystem`) works on the written buffer. No frame, no tick and no system of ours sees the saved state.
 
 - `UpdateSystem.Update` catches per system. When the serializer throws, the way back still runs.
-- What each guest had is noted before the first change. The way back checks each guest and sets single ones when the batch failed.
-- What is still wrong is tried again in `PreSimulation`: in `LateUpdate`, before any tick, also while paused. After 60 tries the rider system's
-  own checks have it (`Riders [assert]` clears Disembarking, the tag pass gives a carrier its cart tag).
+- What each guest had is noted before the first change. A second save while something is still pending keeps these notes and changes nothing.
+- The first try gives all tags at once, then checks each guest. It runs in the same update, or before the first tick.
+- What is still wrong is tried again in `PreSimulation`: in `LateUpdate`, before any tick, also while paused. Ticks can run between two tries. So
+  a later try touches only a guest who is still on the same vehicle and not on the way out. It sets back only what still reads as in the save.
+  That is the changed flag bits, and a path state or a blocker that nobody wrote since. Tags are given per guest.
+- After 60 tries the way back ends. The rider system then repairs only a part by itself. `Riders [assert]` clears Disembarking on a seated
+  guest. The tag pass gives a **lift carrier** its cart tag. A carrier of a line, a trail or a lunch gets no cart tag. No citizen gets
+  `EngagedInActivity`, so such a guest can start a trip of the game from its seat. This needs a write that fails in 60 frames in a row.
+  It has a log line and no repair of its own.
 - One fault turns the safe save off until the game restarts. Saves are then written as before. Nothing else is switched off.
 
 Taking a tag off and giving it back moves an entity to another chunk and back. Every value is the same after the save, but the order of

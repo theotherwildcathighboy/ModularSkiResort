@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"Safe save [dev]: {differ} of {m_DevWas.Count} guest(s) differ after the save ({m_DevIs.Count} now)");
         }
 
-        /// <summary>One number per guest: its flags and timer, its seat, and how many components it, its vehicle and its citizen have.</summary>
+        /// <summary>One number per guest: its flags and timer, its seat, its path state and blocker, and how many components it, its vehicle and its citizen have.</summary>
         private void Print(Dictionary<Entity, uint> into)
         {
             into.Clear();
@@ -96,7 +96,9 @@ namespace SkiResortMod.Systems
                     uint a = math.hash(new uint4((uint)r.m_Flags, (uint)r.m_Timer, (uint)seat.m_Flags, (uint)v.Index));
                     uint b = math.hash(new uint4((uint)Count(em, c), (uint)Count(em, v), (uint)Count(em, z), (uint)z.Index));
                     uint tags = (em.HasComponent<AmusementRideCart>(v) ? 1u : 0u) | (em.HasComponent<EngagedInActivity>(z) ? 2u : 0u);
-                    into[c] = math.hash(new uint4(a, b, tags, (uint)c.Index));
+                    SafeSaveValues kept = ValuesOf(c, r, seat);
+                    uint walk = math.hash(new uint4(kept.PathState, kept.BlockerKind, (uint)(kept.Blocker >> 32), (uint)kept.Blocker));
+                    into[c] = math.hash(new uint4(a, b, tags ^ walk, (uint)c.Index));
                 }
             }
         }
