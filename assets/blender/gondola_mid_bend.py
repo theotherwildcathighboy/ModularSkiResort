@@ -20,7 +20,9 @@ if HERE not in sys.path:
 
 import cs2_asset  # noqa: E402
 import cs2_bake  # noqa: E402
+import cs2_compose  # noqa: E402
 import cs2_preview  # noqa: E402
+import cs2_uv  # noqa: E402
 import cs2_validate  # noqa: E402
 import far_shell  # noqa: E402
 import lift_gondola_shell as G  # noqa: E402
@@ -45,6 +47,8 @@ LOD1_GONE = ("skinrib_", "batten_", "railhang_", "tire", "rail_pm_1", "rail_pn_1
 LOD2_GONE = LOD1_GONE + ("belt_", "post_", "rail_", "lamp_", "detrail_")
 DENSITY = {"roof_shell": 1.2, "soffit": 0.8, "eavesof_": 0.8}               # all of it is close to the camera
 LOD_TOL = {1: 0.03, 2: far_shell.CURVE_TOL}
+
+CEILING = ((0.0, 3.0, 4.5, 6.0), (0.74, 0.74, 0.82, 0.93))    # (m from the center line, factor): the shade on the halls' eave at the joint
 
 L = RADIUS * math.radians(TURN) / MODULES
 CUTS = [L * (i / STEPS - 0.5) for i in range(STEPS + 1)]
@@ -163,6 +167,20 @@ def module(p):
 # Finish and bend
 # --------------------------------------------------------------------------------------------------------------------------
 
+def shade_ceiling(base, mesh, table):
+    """The halls' walls shade their eave, and the bend is baked without halls: its ceiling takes the same tone (linear BaseColor)."""
+    size = base.shape[0]
+    parts = cs2_compose.part_indices(mesh)
+    f = np.ones((size, size), np.float32)
+    for poly, sl, mask, X, Y, q, P, _ppm in cs2_compose.iter_face_rasters(mesh, size, cs2_uv.UNIQUE_LAYER, 1.0):
+        if not table[int(parts[poly.index]) - 1].startswith("eavesof_"):
+            continue
+        qm, Pm, Mt = cs2_compose._affine_uv_to_world(q, P)
+        x = np.abs(Pm[0] + (X - qm[0]) * Mt[0, 0] + (Y - qm[1]) * Mt[1, 0])
+        f[sl] = np.where(mask, np.interp(x, *CEILING), f[sl])
+    base[..., 0:3] *= f[..., None]
+
+
 def bake(t, table, sources, p, folder, name, atlas, ao):
     """The stations' texture pass without their signs and labels."""
     inner = lift_terminal.make_post_compose(t, [])
@@ -175,6 +193,7 @@ def bake(t, table, sources, p, folder, name, atlas, ao):
         D.draw_roof_seams(base, nrm, msk, mesh, table, p)
         if D.flatten_spec(p):
             D.flatten_boards(base, mesh, table, p)
+        shade_ceiling(base, mesh, table)
         D.ctl_8bit_exclusive(ctl)
         return base, nrm, msk, ctl
     hook = D.SteppedWeather(paint, lambda s: D.gd_weather_spec(name, s), G.WEATHER_STEPS,
