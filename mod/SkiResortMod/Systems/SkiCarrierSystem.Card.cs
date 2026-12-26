@@ -25,6 +25,7 @@ namespace SkiResortMod.Systems
                 f.Walks = c.Phase == PhaseWalk;
                 f.WalkGoal = f.Walks ? (BootWalkGoal)c.WalkKind : default;
                 f.Break = c.Rest.Stands(c.S);
+                f.Fell = f.Break && c.Rest.Kind == RestFall;
                 f.HasRun = !f.Walks && c.Phase != PhaseTransfer && c.Run != Entity.Null;
                 run = f.HasRun ? c.Run : Entity.Null;
                 baseStation = c.Base;

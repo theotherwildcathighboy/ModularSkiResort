@@ -238,12 +238,16 @@ namespace SkiResortMod.Systems
                 float3 pos = new float3(p.Position.x, 0f, p.Position.y);
                 pos.y = TerrainUtils.SampleHeight(ref Heights, pos) + c.RibbonLift + RiderGearRules.GearClearM;
                 float2 heading = p.Heading;
-                float across = 0f;   // 1 = it stands at the side of the trail, the skis across the slope
-                bool rests = c.Rest.Kind != RestNone && math.abs(c.S - c.Rest.At.S) < SkiStopRules.TurnInM;
+                float across = 0f, down = 0f, stoodS = 0f;   // across 1 = it stands at the side of the trail, the skis across the slope; down 1 = it fell
+                bool rests = c.Rest.Kind != RestNone && math.abs(c.S - c.Rest.At.S) < SkiStopRules.FallInM, fall = rests && c.Rest.Kind == RestFall;
                 if (rests)
                 {
+                    float own = SkiPoseRules.Own(c.Body.Index, c.Body.Version);
                     across = SkiStopRules.Across(c.Rest.At, c.S);
-                    heading = SkiStopRules.Turned(heading, across * SkiStopRules.YawRad(c.Rest.At, SkiPoseRules.Own(c.Body.Index, c.Body.Version)));
+                    stoodS = c.Rest.Arrived > 0f ? ClockS - c.Rest.Arrived : 0f;
+                    if (fall)
+                        down = SkiStopRules.Down(c.Rest.At, c.S, stoodS, own);
+                    heading = SkiStopRules.Turned(heading, across * (fall ? SkiStopRules.FallYawRad(own) : SkiStopRules.YawRad(c.Rest.At, own)));
                 }
                 float3 fwd = new float3(heading.x, 0f, heading.y);
                 float3 behind = pos - fwd * SkiCarrierRules.SlopeProbeM, ahead = pos + fwd * SkiCarrierRules.SlopeProbeM;
@@ -258,20 +262,25 @@ namespace SkiResortMod.Systems
                 float3 normal = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
                 float crossRad = SkiCarrierRules.CrossSlope(normal, fwd);
                 float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad) * (1f - across);   // who stands stands upright, on the uphill edges
+                roll = math.lerp(roll, crossRad + SkiStopRules.FallRollRad, down);
+                float edge = math.lerp(roll - crossRad, SkiStopRules.FallEdgeRad, down);   // the gear against the snow
                 byte board = c.Line.Board;
-                pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // skis or board off the snow along its normal; the rider moves with them
+                pos += normal * SkiCarrierRules.BoardLift(edge);   // skis or board off the snow along its normal; the rider moves with them
                 float slopeDown = SkiCarrierRules.SlopeDown(behind, ahead);
                 float tilt = board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg);
                 // the hands' middle: the poles' grips stay in the hands of the frame the body shows (SkiPoseRules.Hand)
                 float3 hand;
+                float lie = 0f;   // 1 = the poles lie in the snow
                 if (Posture)
                 {
                     float own = SkiPoseRules.Own(c.Body.Index, c.Body.Version);
                     float frame = SkiPoseRules.Frame(p.SpeedMps, SkiPoseRules.Turn(c.Line, c.Path, c.S), c.Line.Tier, own);
                     c.Look = new SkierLook { T = board == SkiCarrierRules.BoardNone ? frame / SkiPoseRules.Fps : SkiPoseRules.BoardTime(ClockS, own) };
                     tilt = SkiPoseRules.TiltRad(p.SpeedMps, tilt);
-                    if (rests && board == SkiCarrierRules.BoardNone)
-                        c.Look = SkiPoseRules.Stand(c.Rest.At, c.S, frame, c.Rest.Arrived > 0f ? ClockS - c.Rest.Arrived : 0f, LeaveS(c.Rest) - ClockS, own, out hand);
+                    if (fall)
+                        c.Look = SkiPoseRules.Fall(c.Rest.At, c.S, frame, stoodS, LeaveS(c) - ClockS, own, out hand, out lie);
+                    else if (rests && board == SkiCarrierRules.BoardNone)
+                        c.Look = SkiPoseRules.Stand(c.Rest.At, c.S, frame, stoodS, LeaveS(c) - ClockS, own, out hand);
                     else
                         hand = SkiPoseRules.Hand(frame);
                 }
@@ -284,7 +293,7 @@ namespace SkiResortMod.Systems
                 Write(c.Carrier, pos, rot);
                 if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
                 {
-                    SkiCarrierRules.GearAxes(behind, ahead, normal, roll - crossRad, out float3 skiFwd, out float3 skiUp);
+                    SkiCarrierRules.GearAxes(behind, ahead, normal, edge, out float3 skiFwd, out float3 skiUp);
                     quaternion gearRot = quaternion.LookRotationSafe(skiFwd, skiUp);
                     if (board != SkiCarrierRules.BoardNone)
                         gearRot = math.mul(gearRot, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, BoardFlip)));
@@ -296,6 +305,13 @@ namespace SkiResortMod.Systems
                     // the shafts point down and back to the snow instead of reading as a bar at chest height (RiderGearRules.PoleCounterRad)
                     float counter = RiderGearRules.PoleCounterRad(rot, normal, slopeShare * slopeDown + tilt, RiderGearRules.TipMarginM, hand);
                     RiderGearRules.CounterPose(pos, rot, counter, hand, out float3 polePos, out quaternion poleRot);
+                    if (lie > 0f)
+                    {
+                        SkiCarrierRules.GearAxes(behind, ahead, normal, 0f, out float3 snowFwd, out float3 snowUp);
+                        RiderGearRules.LyingPoles(pos, quaternion.LookRotationSafe(snowFwd, snowUp), out float3 lieAt, out quaternion lieRot);
+                        polePos = math.lerp(polePos, lieAt, lie);
+                        poleRot = math.slerp(poleRot, lieRot, lie);
+                    }
                     Write(c.Poles, polePos, poleRot);   // the grips stay in the hands
                 }
                 c.Prev2 = c.Prev1;
@@ -351,12 +367,16 @@ namespace SkiResortMod.Systems
                     return s;
                 if (c.Rest.Arrived <= 0f)
                     c.Rest.Arrived = math.max(1e-3f, ClockS);
-                return ClockS < LeaveS(c.Rest) ? at.S : s;
+                return ClockS < LeaveS(c) ? at.S : s;
             }
 
-            /// <summary>When it goes on, on ClockS.</summary>
-            private static float LeaveS(in SkierRest r) =>
-                r.LeaveAt < 0f ? 0f : math.clamp(r.LeaveAt, r.Arrived + SkiStopRules.MinStandS, r.Arrived + SkiStopRules.MaxStandS);
+            /// <summary>When it goes on, on ClockS. Who fell gets up first.</summary>
+            private static float LeaveS(in CarrierState c)
+            {
+                SkierRest r = c.Rest;
+                float least = r.Kind == RestFall ? SkiStopRules.FallS(SkiPoseRules.Own(c.Body.Index, c.Body.Version)) : r.LeaveAt < 0f ? 0f : SkiStopRules.MinStandS;
+                return math.clamp(r.LeaveAt, r.Arrived + least, r.Arrived + SkiStopRules.MaxStandS);
+            }
 
             /// <summary>What the skier keeps clear of around s.</summary>
             private ClearNear Near(in CarrierState c, float s)

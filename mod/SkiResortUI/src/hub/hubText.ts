@@ -2112,6 +2112,7 @@ export const SKIER_DOING_TEXT: readonly (LocEntry | null)[] = [
   ["SkiResort.Hub.SKIER_DOING[Home]", "On the way home"],
   ["SkiResort.Hub.SKIER_DOING[WaitFamily]", "Waiting for the family"],
   ["SkiResort.Hub.SKIER_DOING[Break]", "Taking a break"],
+  ["SkiResort.Hub.SKIER_DOING[Fell]", "Getting up after a fall"],
 ];
 
 /* What the skier of the skier card came in with, index = C# SkierTicket. */

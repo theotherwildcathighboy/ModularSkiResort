@@ -102,7 +102,8 @@ Notes...
 - Skiers go around park features, halfpipe walls, signs and trees.
 - Skiers bend their knees in every turn and stand up between two turns. They stand lower when they ski fast.
 - Some skiers stop at the side of a trail for a short break, alone or in a small group. A family stops together. The skier card says "Taking a break".
-- Nobody stops on a closed or dark trail, near a lift, near a road or at a park feature.
+- Now and then a skier falls and gets up again. Nobody is hurt. It happens more often on a trail that is too hard for the skier.
+- Nobody stops or falls on a closed or dark trail, near a lift, near a road or at a park feature.
 
 **Guests on the way:**
 - Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.

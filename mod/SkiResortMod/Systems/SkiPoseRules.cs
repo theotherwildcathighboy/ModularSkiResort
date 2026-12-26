@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         public static readonly bool Posture = true;
 
         /// <summary>The clips a skier can show in place of its squat (SkierLook.Clip).</summary>
-        public const byte ClipNone = 0, ClipIdle = 1;
+        public const byte ClipNone = 0, ClipIdle = 1, ClipSit = 2;
 
         /// <summary>The clips' frames a second.</summary>
         public const float Fps = 30f;
@@ -119,6 +119,43 @@ namespace SkiResortMod.Systems
             hand = math.lerp(Hand(frame), IdleHand, up);
             return new SkierLook { T = t, W = up, Clip = ClipIdle };
         }
+
+        /// <summary>Ground_SitDown goes from standing (frame 0) to a deep crouch with one hand on the ground. From frame 20 on the feet leave the
+        /// skis, so a fall uses it only up to here. Played backward it is the way up.</summary>
+        private const float SitFrame = 19f;
+
+        /// <summary>The body of a skier who falls: it goes down over the last meters, sits, gets up, stands (Idle, while others of its group still
+        /// wait), and skis on. The second clip changes only while it has no weight. <paramref name="lie"/>: 1 = the poles lie in the snow.</summary>
+        public static SkierLook Fall(in SkiStop p, float s, float frame, float stoodS, float leaveS, float own, out float3 hand, out float lie)
+        {
+            lie = 0f;
+            if (s < p.S)
+            {
+                float down = SkiStopRules.Down(p, s, 0f, own);
+                lie = SkierClear.Smooth((down - 0.3f) / 0.5f);
+                hand = Hand(frame);
+                return new SkierLook { T = math.lerp(frame, SitFrame, down) / Fps, W = SkierClear.Smooth((down - 0.25f) / 0.6f), Clip = ClipSit };
+            }
+            float up = SkiStopRules.Upright(p, s);
+            frame = math.lerp(frame, StandFrame, up);
+            hand = math.lerp(Hand(frame), IdleHand, up);
+            if (s > p.S)
+                return new SkierLook { T = frame / Fps };
+            float sit = SkiStopRules.FallSitS(own), rise = stoodS - sit, ready = rise - SkiStopRules.RiseS, wait = ready - SkiStopRules.ReadyS;
+            lie = 1f - SkierClear.Smooth((rise - 0.4f) / 1.1f);
+            if (wait > 0f)
+                return new SkierLook { T = StandFrame / Fps, W = SkierClear.Smooth(math.min(wait, leaveS) / 0.8f), Clip = ClipIdle };
+            if (ready > 0f)
+                return new SkierLook
+                {
+                    T = math.max(FirstS, StandFrame / Fps * SkierClear.Smooth((ready - 0.4f) / 0.8f)), W = 1f - SkierClear.Smooth(ready / 0.4f), Clip = ClipSit,
+                };
+            float sway = SkierClear.Smooth(math.min(stoodS, -rise) / 0.5f) * (1f - math.cos(2f * math.PI * stoodS / 1.7f));
+            return new SkierLook { T = math.max(FirstS, (SitFrame * (1f - SkierClear.Smooth(rise / SkiStopRules.RiseS)) - sway) / Fps), W = 1f, Clip = ClipSit };
+        }
+
+        /// <summary>A clip time of 0 means none.</summary>
+        private const float FirstS = 1e-3f;
 
         /// <summary>The boarders' clip (Vehicle_Scooter01Stopped) is a loop of 122 frames in which hands and feet stand still and the hips and
         /// the head move a little: it plays. The only clip with the feet as wide as the bindings has no deeper knee.</summary>

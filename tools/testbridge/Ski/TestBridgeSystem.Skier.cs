@@ -18,8 +18,8 @@
 //            (the body's share of the slope pitch), boardYaw (deg), flip (0 / 1: the board mesh 180 deg more)}. Returns the per-style
 //            clip indices, names and lengths and the live values. A load puts the production values back.
 //   moments  {often (absent = unchanged)}: SkiCarrierSystem.DevMoments: the short breaks at the side of a trail: places, groups and stops this
-//            load, who stands where now (x, y, z for the camera, the body for the citizen's panel). often true: every skier who can stops, until
-//            the next load; the places, distances and times stay the player's.
+//            load, who stands where now (x, y, z for the camera, the body for the citizen's panel). often true: every skier who can stops, every third one with a fall (kind 2),
+//            until the next load; the places, distances and times stay the player's.
 //   riders   {n (8), board (-1 any, 0 skis, 1 regular, 2 goofy)}: SkiCarrierSystem.DevRiders: body, carrier, gear, poles, role, tier.
 //   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
 //            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:

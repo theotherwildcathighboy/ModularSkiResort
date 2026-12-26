@@ -46,6 +46,19 @@ the squat waits at frame 36, where it stands upright, and Idle plays only at wei
 comes up and would leave the pole. A boarder keeps its bent stance: its blend slot is in use, and in every other clip the feet stand
 closer than the bindings.
 
+## Falls
+
+Now and then a skier falls at such a place and gets up again. Nobody is hurt, and nothing else in the city hears of it. How often per
+trail: 1 in 150 on a trail below its level, 1 in 40 at its level, 1 in 12 on a harder one. A fall takes a free place for itself, so all
+rules above hold: no lift ramp, no halfpipe, no road, no line of others. A party stops beside the one who fell and goes on with it.
+
+The skier brakes with 5 m/s2 and goes down over the last 5 m. It ends with the skis across the slope and the hill on its left, because
+`Ground_SitDown` puts the left hand on the ground and no clip can be mirrored. The body lies 38 deg toward the hill, the skis edge
+15 deg. The clip gives only frames 0 to 19: from frame 20 on the feet leave the skis. It sits 2.6 to 4 s and gets up with the clip played
+backward. The poles lie flat on the downhill side (`RiderGearRules.LyingPoles`).
+
+A boarder never falls: in this clip its feet would stand between the bindings.
+
 ## Traffic and cost
 
 `SampleTraffic` leaves out the skiers who stand, so a break makes no trail crowded. In `MoveJob` a stop adds a few curve evaluations. On

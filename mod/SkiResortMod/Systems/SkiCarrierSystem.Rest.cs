@@ -1,6 +1,6 @@
 // SkiCarrierSystem, the short breaks at the side of a trail. When a skier starts a trail, PlanRest decides once whether and where it stops:
 // it opens a group at a free place (SkiRestSpots), or joins one on its way. A party stops together or not at all, and leaves when its last
-// member had a moment. MoveJob does the rest from CarrierState.Rest (SkiStopRules). A trail that closes or goes dark sends everybody on.
+// member had a moment. Now and then a skier falls there instead and gets up again; its party stops beside it. MoveJob does the rest from CarrierState.Rest (SkiStopRules). A trail that closes or goes dark sends everybody on.
 // Memory only: after a load everybody skis on. Main thread; per frame one compare per skier, and a few reads for those with a stop.
 // Engine notes: EngineNotes/SkiStopRules.md
 
@@ -14,7 +14,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCarrierSystem
     {
-        internal const byte RestNone = 0, RestBreak = 1;
+        internal const byte RestNone = 0, RestBreak = 1, RestFall = 2;
 
         /// <summary>A skier's stop on the trail it skis (job-visible).</summary>
         private struct SkierRest
@@ -58,13 +58,13 @@ namespace SkiResortMod.Systems
         private const float RestStationM = 25f;
 
         private readonly Dictionary<int, PartyRest> m_PartyRests = new Dictionary<int, PartyRest>();
-        private int m_RestSeq, m_RestGroups, m_RestStops, m_RestSentOn;
+        private int m_RestSeq, m_RestGroups, m_RestStops, m_RestSentOn, m_RestFalls;
         private bool m_DevMoments;   // bridge: everybody who can stops
 
         private void ForgetRest()
         {
             m_PartyRests.Clear();
-            m_RestSeq = m_RestGroups = m_RestStops = m_RestSentOn = 0;
+            m_RestSeq = m_RestGroups = m_RestStops = m_RestSentOn = m_RestFalls = 0;
             m_DevMoments = false;
         }
 
@@ -80,6 +80,10 @@ namespace SkiResortMod.Systems
                 sp.Groups = new RestGroup[spots.Length];
             uint now = m_Simulation.frameIndex;
             var roll = new Random(math.max(1u, math.hash(new uint3((uint)c.Body.Index, (uint)c.Body.Version, now))));
+            // a boarder never falls: no clip has its feet as wide as the bindings but the one it rides in
+            bool falls = SkiStopRules.Falls && c.Line.Board == SkiCarrierRules.BoardNone && SkiStance.Working &&
+                         roll.NextFloat() < (m_DevMoments ? 0.33f : SkiStopRules.FallShare(c.Line.Tier, sp.Band));
+            byte kind = falls ? RestFall : RestBreak;
             int party = m_Riders.PartyOf(c.Body);
             if (party != 0)
             {
@@ -90,14 +94,14 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_Riders.PartyMembers(party, m_PartyMembers);
-                int spot = m_PartyMembers.Count <= SkiStopRules.Slots && (m_DevMoments || roll.NextFloat() < RestPartyShare) && MayRest(c)
-                    ? OpenRest(ref c, sp, party, ref roll) : -1;
+                int spot = m_PartyMembers.Count <= SkiStopRules.Slots && (falls || m_DevMoments || roll.NextFloat() < RestPartyShare) && MayRest(c)
+                    ? OpenRest(ref c, sp, party, kind, ref roll) : -1;
                 if (m_PartyRests.Count >= PartyCacheCap)
                     m_PartyRests.Clear();
                 m_PartyRests[party] = new PartyRest { SpineId = sp.Id, Spot = spot, Seq = spot >= 0 ? sp.Groups[spot].Seq : 0, At = now };
                 return;
             }
-            bool join = m_DevMoments || roll.NextFloat() < RestJoinShare, open = m_DevMoments || roll.NextFloat() < RestOpenShare;
+            bool join = !falls && (m_DevMoments || roll.NextFloat() < RestJoinShare), open = falls || m_DevMoments || roll.NextFloat() < RestOpenShare;
             if (!(join || open) || !MayRest(c))
                 return;
             if (join)
@@ -105,7 +109,7 @@ namespace SkiResortMod.Systems
                     if (JoinRest(ref c, sp, i, false))
                         return;
             if (open)
-                OpenRest(ref c, sp, 0, ref roll);
+                OpenRest(ref c, sp, 0, kind, ref roll);
         }
 
         /// <summary>No break for a patroller at work or at the end of the ski day.</summary>
@@ -128,7 +132,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A new group at a free place on the skier's way, from a random one on. -1: none fits.</summary>
-        private int OpenRest(ref CarrierState c, Spine sp, int party, ref Random roll)
+        private int OpenRest(ref CarrierState c, Spine sp, int party, byte kind, ref Random roll)
         {
             RestSpot[] spots = sp.Clear.Rests;
             int first = roll.NextInt(spots.Length);
@@ -136,12 +140,13 @@ namespace SkiResortMod.Systems
             {
                 int i = (first + k) % spots.Length;
                 RestGroup g = sp.Groups[i];
-                if (g != null && g.FreeAt > m_ClockS || !Fits(c, sp, i, 0, out SkiStop at, out float eta) || NearStation(sp, spots[i]))
+                if (g != null && g.FreeAt > m_ClockS || !Fits(c, sp, i, 0, kind, out SkiStop at, out float eta) || NearStation(sp, spots[i]))
                     continue;
-                float leave = eta + RestHoldS + RestHoldMoreS * roll.NextFloat();
-                sp.Groups[i] = g = new RestGroup { Seq = ++m_RestSeq, Party = party, Kind = RestBreak, FirstLeave = leave, LeaveAt = leave, FreeAt = leave + RestFreeS };
+                float leave = eta + (kind == RestFall ? SkiStopRules.FallS(1f) : RestHoldS + RestHoldMoreS * roll.NextFloat());
+                sp.Groups[i] = g = new RestGroup { Seq = ++m_RestSeq, Party = party, Kind = kind, FirstLeave = leave, LeaveAt = leave, FreeAt = leave + RestFreeS };
                 Take(ref c, g, i, at, eta);
                 m_RestGroups++;
+                m_RestFalls += kind == RestFall ? 1 : 0;
                 return i;
             }
             return -1;
@@ -153,7 +158,7 @@ namespace SkiResortMod.Systems
         {
             RestGroup g = sp.Groups[spot];
             if (g == null || g.Taken >= SkiStopRules.Slots || g.FreeAt <= m_ClockS || !family && (g.Party != 0 || g.Kind != RestBreak) ||
-                !Fits(c, sp, spot, g.Taken, out SkiStop at, out float eta))
+                !Fits(c, sp, spot, g.Taken, RestBreak, out SkiStop at, out float eta))
                 return false;
             if (family)
             {
@@ -168,18 +173,18 @@ namespace SkiResortMod.Systems
 
         private void Take(ref CarrierState c, RestGroup g, int spot, in SkiStop at, float eta)
         {
-            c.Rest = new SkierRest { At = at, LeaveAt = g.LeaveAt + g.Taken * RestApartS, Group = g.Seq, Kind = g.Kind, Spot = (byte)spot, Slot = (byte)g.Taken };
+            c.Rest = new SkierRest { At = at, LeaveAt = g.LeaveAt + g.Taken * RestApartS, Group = g.Seq, Kind = g.Taken == 0 ? g.Kind : RestBreak, Spot = (byte)spot, Slot = (byte)g.Taken };
             g.Taken++;
             g.LastEta = eta;
             m_RestStops++;
         }
 
-        private bool Fits(in CarrierState c, Spine sp, int spot, int slot, out SkiStop at, out float eta)
+        private bool Fits(in CarrierState c, Spine sp, int spot, int slot, byte kind, out SkiStop at, out float eta)
         {
             RestSpot r = sp.Clear.Rests[spot];
             float s = SkiStopRules.SlotS(r.S, slot), half = HalfAt(sp, s), usable = SkiCarrierRules.UsableHalfWidth(half);
             eta = (float)m_ClockS + SkiStopRules.EtaS(c.Line, usable, c.S, s);
-            return SkiStopRules.Plan(c.Line, usable, math.max(c.S, c.Path.SStart) + 10f, s, r.Side * (half - SkiStopRules.EdgeM), SkiStopRules.BrakeMps2, out at) &&
+            return SkiStopRules.Plan(c.Line, usable, math.max(c.S, c.Path.SStart) + 10f, s, r.Side * (half - SkiStopRules.EdgeM), kind == RestFall ? SkiStopRules.FallBrakeMps2 : SkiStopRules.BrakeMps2, out at) &&
                    s + at.Out < c.Path.SEnd - NearEndM && NoForkIn(c, sp, s - at.In, s + at.Out);
         }
 
@@ -249,7 +254,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Bridge (skier, moments): <paramref name="often"/> = every skier who can stops; the counts and who stands where now.</summary>
+        /// <summary>Bridge (skier, moments): <paramref name="often"/> = every skier who can stops, every third one with a fall; the counts and who stands where now.</summary>
         public string DevMoments(bool? often)
         {
             m_Job.Complete();
@@ -270,7 +275,7 @@ namespace SkiResortMod.Systems
                     at.Append(at.Length > 0 ? "," : "").Append(System.FormattableString.Invariant(
                         $"{{\"kind\":{c.Rest.Kind},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{c.Rest.LeaveAt - m_ClockS:F1}}}"));
             }
-            sb.Append(",\"places\":").Append(places).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops).Append(",\"sentOn\":")
+            sb.Append(",\"places\":").Append(places).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops).Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":")
               .Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("]}");
             return sb.ToString();
         }

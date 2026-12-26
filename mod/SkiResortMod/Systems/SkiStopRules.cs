@@ -23,6 +23,39 @@ namespace SkiResortMod.Systems
         /// <summary>Off switch: false = nobody stops on a trail.</summary>
         public static readonly bool Stops = true;
 
+        /// <summary>Off switch: false = nobody falls.</summary>
+        public static readonly bool Falls = true;
+
+        /// <summary>A fall: the skier brakes hard and goes down over the last meters.</summary>
+        public const float FallBrakeMps2 = 5f, FallInM = 5f;
+
+        /// <summary>It sits in the snow for a moment, gets up, and takes its stance (s).</summary>
+        private const float SitS = 3.3f, SitOwnS = 0.7f;
+        public const float RiseS = 1.2f, ReadyS = 1.2f;
+
+        public static float FallSitS(float own) => SitS + SitOwnS * own;
+
+        /// <summary>From the fall to its feet.</summary>
+        public static float FallS(float own) => FallSitS(own) + RiseS + ReadyS;
+
+        /// <summary>How often a skier falls on a trail with a free place: rarely below its level, more often on a trail that is too hard. Bands as
+        /// SkiCarrierRules.BandFits reads them.</summary>
+        public static float FallShare(byte tier, sbyte band)
+        {
+            int over = (band < 0 ? 2 : band) - tier - 1;
+            return over < 0 ? 1f / 150f : over == 0 ? 1f / 40f : 1f / 12f;
+        }
+
+        /// <summary>0 = on its feet, 1 = down in the snow. <paramref name="stoodS"/>: s since it came to its place.</summary>
+        public static float Down(in SkiStop p, float s, float stoodS, float own) =>
+            s < p.S ? SkierClear.Smooth(1f - (p.S - s) / FallInM) : s > p.S ? 0f : 1f - SkierClear.Smooth((stoodS - FallSitS(own)) / RiseS);
+
+        /// <summary>A skier who falls ends with the skis across the slope and the hill on its left, where the clip puts its hand down.</summary>
+        public static float FallYawRad(float own) => -math.radians(80f + 5f * own);
+
+        /// <summary>The body lies toward the hill, the skis only a little, rad against the snow (left).</summary>
+        public const float FallRollRad = -38f * math.PI / 180f, FallEdgeRad = -15f * math.PI / 180f;
+
         /// <summary>A skier stands this far inside the edge of the trail. The skis lie across the slope and reach 0.85 m to each side; the lines
         /// of the others end SkiCarrierRules.EdgeMarginM inside the edge.</summary>
         public const float EdgeM = 0.4f;

@@ -6,6 +6,8 @@
 // - SP-4  the hands' table has no step; the boarders' clip time runs and stays inside the loop.
 // - SP-5  a stop at the side of the trail: no jump in the clip's time, the blend or the hands from the last turn to the next one; Idle plays
 //         only while it has all of the body.
+// - SP-6  a fall: the same, and the second clip changes only while it has no weight; the crouch never uses the frames where the feet leave the
+//         skis; it always gets up before it goes on; the poles lie flat on the snow. How often: rarer on an easy trail than on a hard one.
 
 using System;
 using System.Collections.Generic;
@@ -28,6 +30,58 @@ namespace LiftBatch
             Poles();
             Tables();
             Stands();
+            Falls();
+        }
+
+        private static void Falls()
+        {
+            const float dt = 1f / 60f;
+            float mostT = 0f, mostW = 0f, mostDown = 0f, longest = 0f;
+            for (int k = 0; k < 200; k++)
+            {
+                byte tier = (byte)(k % 4);
+                float own = k / 100f - 1f, v = 4f + 0.05f * k, s = 60f, time = 0f, came = -1f, leave = 0f, downWas = -1f;
+                SkiLine line = SkiCarrierRules.LineFor(tier, (uint)k * 77u);
+                Check(SkiStopRules.Plan(line, 12f, 0f, 100f, 13f, SkiStopRules.FallBrakeMps2, out SkiStop at), "SP-6", "no room for a fall");
+                var path = new SkiPath { SEnd = 1000f };
+                SkierLook was = default;
+                for (; s < 115f && time < 90f; time += dt)
+                {
+                    float speed = SkiStopRules.Speed(at, s, v), next = s + speed * dt;
+                    if (s <= at.S && next >= at.S && came < 0f)
+                    {
+                        came = time;
+                        leave = time + SkiStopRules.FallS(own) + (k % 3) * 4f;   // alone, or its family still comes
+                    }
+                    if (s <= at.S && next >= at.S && time < leave)
+                        next = at.S;
+                    s = next;
+                    float stood = came < 0f ? 0f : time - came, frame = SkiPoseRules.Frame(speed, SkiPoseRules.Turn(line, path, s), tier, own);
+                    SkierLook look = SkiPoseRules.Fall(at, s, frame, stood, came < 0f ? 0f : leave - time, own, out _, out float lie);
+                    float down = SkiStopRules.Down(at, s, stood, own);
+                    if (downWas >= 0f)
+                    {
+                        mostDown = math.max(mostDown, math.abs(down - downWas) / dt);
+                        mostW = math.max(mostW, math.abs(look.W - was.W) / dt);
+                        mostT = math.max(mostT, math.abs(look.T - was.T) / dt);
+                        Check(look.Clip == was.Clip || math.min(look.W, was.W) < 0.01f, "SP-6", $"the clip changes from {was.Clip} at {was.W:F2} to {look.Clip} at {look.W:F2}");
+                    }
+                    Check(look.T > 0f && (look.Clip != SkiPoseRules.ClipSit || look.W < 0.5f || look.T <= 30f / SkiPoseRules.Fps), "SP-6", $"the crouch shows {look.T:F2} s at {look.W:F2}");
+                    Check(s <= at.S || down == 0f && lie == 0f && look.W < 0.02f, "SP-6", "it skis on before it stands");
+                    was = look;
+                    downWas = down;
+                }
+                Check(time < 60f && was.W == 0f, "SP-6", $"skier {k} stays down");
+                longest = math.max(longest, SkiStopRules.FallS(own));
+            }
+            Check(mostT < 3f && mostW < 6f && mostDown < 4f, "SP-6", $"the clip runs at {mostT:F2}, the blend changes by {mostW:F1} a second, it goes down by {mostDown:F1} a second");
+            RiderGearRules.LyingPoles(float3.zero, quaternion.identity, out float3 pole, out quaternion turn);
+            float3 grip = pole + math.mul(turn, RiderGearRules.PoleHand), tip = pole + math.mul(turn, RiderGearRules.PoleTip);
+            Check(math.abs(grip.y - tip.y) < 1e-3f && grip.y > RiderGearRules.BasketR && grip.y < 0.08f && grip.z > tip.z + 1f, "SP-6", $"the poles lie from {grip} to {tip}");
+            for (byte t = 0; t < 4; t++)
+                for (sbyte b = 1; b <= 4; b++)
+                    Check(SkiStopRules.FallShare(t, b) == (b < t + 1 ? 1f / 150f : b == t + 1 ? 1f / 40f : 1f / 12f), "SP-6", $"tier {t}, band {b}: {SkiStopRules.FallShare(t, b)}");
+            Report.Add($"a fall: the clip at most {mostT:F2} times its speed, the blend {mostW:F1} a second; on its feet after {longest:F1} s at most");
         }
 
         private static void Stands()
