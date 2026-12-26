@@ -262,6 +262,9 @@ def parse_args(argv=None):
                     help="r23 (with --glass win): the interior keyword the sheet owner (the school) was built with, so every "
                          "sharer's sharedAssets and --finalize name the same owner folder. Pass it to all builds of the letter. "
                          "Default: the school recipe's keyword")
+    ap.add_argument("--sheet-owner-letter", default=None,
+                    help="with --sheet-dir: the letter of the sheet owner, for a building that shares the sheet of another letter "
+                         "(the owner folder stands in the same --out). Default: this build's letter")
     ap.add_argument("--far-glass", default="lod1", choices=("lod1", "lod12"),
                     help="B2 / T310: which far LODs carry the plain-glass `_Gls` sub-mesh (tiled kit v2, --glass gls; `_Win` lit rooms keep LOD2 "
                          "so rooms stay lit past the LOD2 switch). lod1 (default) = LOD1 only: "
@@ -2576,7 +2579,7 @@ def sheet_owner(args, letter):
     kw = getattr(args, "sheet_owner_keyword", None)
     if kw and kw != rc.interior:   # r23: the school built with --interior-keyword <kw> owns the sheet; every sharer names it the same
         rc = replace(rc, asset=rc.asset.replace(rc.interior, kw), interior=kw)
-    oname = asset_base(rc, getattr(args, "glass", "win")) + letter
+    oname = asset_base(rc, getattr(args, "glass", "win")) + (getattr(args, "sheet_owner_letter", None) or letter)
     root = os.path.abspath(args.out) if args.out else os.path.join(IMPORT_ROOT, rc.category, letter)
     return os.path.join(root, oname), oname
 
