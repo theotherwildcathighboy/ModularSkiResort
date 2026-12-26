@@ -825,9 +825,10 @@ export const HUB_LOC = {
   seasonHoursStorm: ["SkiResort.Hub.SEASON_PAGE[HoursStorm]", "Storm hold"],
   seasonHoursOff: ["SkiResort.Hub.SEASON_PAGE[HoursOff]", "No power or no finished lift"],
   seasonFindings: ["SkiResort.Hub.SEASON_PAGE[Findings]", "What to improve"],
-  seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "What cost money this season and brought no or too few guests."],
+  seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "What cost money or stood still."],
   seasonFindGuns: ["SkiResort.Hub.SEASON_PAGE[FindGuns]", "To keep it open, add snow guns to one of its trails."],
-  seasonFindBus: ["SkiResort.Hub.SEASON_PAGE[FindBus]", "To bring guests, draw a bus line to a lodge."],
+  seasonFindPower: ["SkiResort.Hub.SEASON_PAGE[FindPower]", "To open it, connect its power."],
+  seasonFindBus: ["SkiResort.Hub.SEASON_PAGE[FindBus]", "To bring guests, add a bus line."],
   // The Overview (OverviewPage.tsx) and its list Worth a look (WorthALook.tsx). LOOK = what a row costs, in one short sentence
   tileOverview: ["SkiResort.Hub.TILE[Overview]", "Overview"],
   ovLook: ["SkiResort.Hub.OVERVIEW[Look]", "Worth a look"],
@@ -1642,8 +1643,10 @@ export const HUB_FMT = {
   /* the slider's line ({PRICE} = the early price, the slider's) and, while the sale months are not known, the same with the Demand word */
   moneyPassLine: ["SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}"],
   /* the same while the price is automatic: the tooltip says how: {N} = PASS_AUTO_TICKETS, {TICKET} = the area's ticket. [AutoPart] when only a part of it counts (hubRules.autoTicket): the
-   tooltip then says why, {MAX} = PASS_AUTO_MAX. The [Next] forms: this season's plan is locked, so the slider sets the next one */
+   tooltip then says why, {MAX} = PASS_AUTO_MAX. The [Next] forms: this season's plan is locked and its sale is over, so the slider sets the next one. [Now]: it is locked
+   and on sale: {PRICE} = the price in force, and moneyPassNext names the slider */
   moneyPassLineAuto: ["SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic"],
+  moneyPassLineNow: ["SkiResort.Hub.MONEY_PASS_LINE[Now]", "Season pass {PRICE} · this season"],
   moneyPassLineNext: ["SkiResort.Hub.MONEY_PASS_LINE[Next]", "Next season's pass, early price {PRICE}"],
   moneyPassLineAutoNext: ["SkiResort.Hub.MONEY_PASS_LINE[AutoNext]", "Next season's pass {PRICE} · automatic"],
   moneyPassTipAutoWhole: ["SkiResort.Hub.MONEY_PASS_TIP[AutoWhole]", "The automatic price is {N} day tickets of {TICKET}."],
@@ -1737,7 +1740,8 @@ export const HUB_FMT = {
   seasonFindEnd: ["SkiResort.Hub.SEASON_PAGE[FindEnd]", "To save about {MONEY}, end the season in {MONTH}."],
   seasonFindOpen: ["SkiResort.Hub.SEASON_PAGE[FindOpen]", "To save about {MONEY}, open the season in {MONTH}."],
   seasonFindLift: ["SkiResort.Hub.SEASON_PAGE[FindLift]", "{LIFT}: no open trail in {MONTHS}"],
-  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Ski bus depot: no bus line to a lodge in {MONTHS}"],
+  seasonFindNoPower: ["SkiResort.Hub.SEASON_PAGE[FindNoPower]", "{LIFT}: no power in {MONTHS}"],
+  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Bus depot: no line to a lodge in {MONTHS}"],
   /* the Overview. {NAME} = a cost row's label */
   ovMore: ["SkiResort.Hub.OVERVIEW_FMT[More]", "More to look at: {N}"],
   ovHidden: ["SkiResort.Hub.OVERVIEW_FMT[Hidden]", "{N} hidden"],

@@ -24,6 +24,7 @@ import {
 } from "./historyRules";
 import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
+import { ICON_NO_POWER } from "./hubRules";
 import { textScale } from "./iconKey";
 import { historyBack$, seasonPick$, view$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -45,6 +46,7 @@ export const FINDING_ICON: Readonly<Record<number, string>> = {
   [SEASON_FINDING.OpenLater]: "Media/Game/Icons/Calendar.svg",
   [SEASON_FINDING.LiftNoTrail]: HUB_ICON.lift.src,
   [SEASON_FINDING.DepotNoLine]: "Media/Game/Icons/BusLine.svg",
+  [SEASON_FINDING.LiftNoPower]: ICON_NO_POWER,
 };
 
 /** The head: the season's name between two arrows, and its result at the right. An arrow without a season on its side is dim and does nothing. */
@@ -226,9 +228,10 @@ function monthsArg(mask: number, t: Translate): JSX.Element | string {
 /** What a finding saw. */
 export function findingFact(f: SeasonFinding, lifts: readonly LiftRow[], t: Translate): JSX.Element {
   const months = monthsArg(f.monthMask, t);
-  const lift = lifts.find((l) => sameEntity(l.entity, f.lift));
+  const lift = lifts.find((l) => sameEntity(l.entity, f.lift)), LIFT = lift ? lift.name : t(HUB_LOC.todaySomeLift);
   switch (f.kind) {
-    case SEASON_FINDING.LiftNoTrail: return <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT: lift ? lift.name : t(HUB_LOC.todaySomeLift), MONTHS: months }} />;
+    case SEASON_FINDING.LiftNoTrail: return <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT, MONTHS: months }} />;
+    case SEASON_FINDING.LiftNoPower: return <LocText entry={HUB_FMT.seasonFindNoPower} args={{ LIFT, MONTHS: months }} />;
     case SEASON_FINDING.DepotNoLine: return <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months }} />;
     default: return f.guests > 0 ? <LocText entry={HUB_FMT.seasonFindFew} args={{ MONTHS: months, N: numArg(f.guests, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.seasonFindNone} args={{ MONTHS: months }} />;
@@ -240,13 +243,14 @@ export function findingLever(f: SeasonFinding, t: Translate): JSX.Element | stri
   const money = numArg(f.worth, Unit.Money);
   switch (f.kind) {
     case SEASON_FINDING.LiftNoTrail: return t(HUB_LOC.seasonFindGuns);
+    case SEASON_FINDING.LiftNoPower: return t(HUB_LOC.seasonFindPower);
     case SEASON_FINDING.DepotNoLine: return t(HUB_LOC.seasonFindBus);
     case SEASON_FINDING.EndEarlier: return <LocText entry={HUB_FMT.seasonFindEnd} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
     default: return <LocText entry={HUB_FMT.seasonFindOpen} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
   }
 }
 
-/** One finding: the fact and what it cost, then the change. */
+/** One finding: the fact and what it cost (a lift without power: not known, so nothing), then the change. */
 function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow[]; t: Translate }): JSX.Element {
   return (
     <div className={styles.seasonFind}>
@@ -254,7 +258,7 @@ function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow
       <div className={styles.seasonFindText}>
         <div className={styles.seasonFindFact}>
           <div className={styles.seasonFindWhat}>{findingFact(f, lifts, t)}</div>
-          <div className={styles.seasonFindCost}><SignedNum value={-f.cost} unit={Unit.Money} /></div>
+          {f.cost > 0 && <div className={styles.seasonFindCost}><SignedNum value={-f.cost} unit={Unit.Money} /></div>}
         </div>
         <div className={styles.seasonFindLever}>{findingLever(f, t)}</div>
       </div>
@@ -297,7 +301,7 @@ export function SeasonView(): JSX.Element {
   const year = useMemo(() => (area ? monthBuckets(area, seasonFirstKey(season), seasonFirstKey(season) + 11) : []), [area, season]);
   const before = useMemo(() => compareSeason(area, season), [area, season]);
   const hours = !city && report ? liftHours(report.watch, season) : null;
-  const findings = !city && report && report.over === season ? report.findings : [];
+  const findings = !city && report && report.over === season ? [...report.noPower, ...report.findings] : [];
 
   const scope = history.length > 1 && (
     <div className={styles.histControls}>

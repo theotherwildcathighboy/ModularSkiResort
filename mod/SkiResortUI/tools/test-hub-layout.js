@@ -1292,6 +1292,7 @@ const R362 = [];
 for (const [fs, h] of [[1, 1440], [1.5, 1080]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
   R362.push([`r362-1-finances-closed-${tag}`, h, { scenario: ASH, view: 5, fold: 0, fs }], [`r362-2-finances-${tag}`, h, { scenario: ASH, view: 5, fs }],
+    [`r362-5-pass-locked-${tag}`, h, { scenario: `${ASH}, passes sold out`, view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }],
     [`r362-3-finances-pass-${tag}`, h, { scenario: ASH, view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }], [`r362-4-guests-${tag}`, h, { scenario: ASH, view: 4, fs }]);
 }
 

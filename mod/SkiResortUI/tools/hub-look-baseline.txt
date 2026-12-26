@@ -10,9 +10,9 @@ a01-start-card-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a01-start-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a01-start-card-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a01-start-card-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a01-start-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a01-start-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -35,9 +35,9 @@ a01-start-card-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a01-start-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a01-start-card-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a01-start-card-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a01-start-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a01-start-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -49,9 +49,9 @@ a01-start-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNorm
 a01-start-card-2160 | color | rgb(75, 195, 241) | busCardTitle plainTitle startNum
 a01-start-card-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel mergeTierFee pickerLabel
 a02-not-connected-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a02-not-connected-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a02-not-connected-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a02-not-connected-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a02-not-connected-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a02-not-connected-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a02-not-connected-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a02-not-connected-1080 | control | h-floating | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a02-not-connected-1080 | control | h-btn | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -62,9 +62,9 @@ a02-not-connected-1080 | color | rgb(240, 251, 255) | h-btn.actionButton.mergeAc
 a02-not-connected-1080 | color | rgb(75, 195, 241) | busCardTitle
 a02-not-connected-1080 | color | rgba(240, 251, 255, 0.7) | infoLabel mergeTierFee pickerLabel
 a02-not-connected-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a02-not-connected-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a02-not-connected-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a02-not-connected-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a02-not-connected-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a02-not-connected-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a02-not-connected-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a02-not-connected-2160 | control | h-floating | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a02-not-connected-2160 | control | h-btn | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -104,9 +104,9 @@ a03-attraction-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a03-attraction-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a03-attraction-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a03-attraction-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a03-attraction-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a03-attraction-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a03-attraction-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -150,9 +150,9 @@ a03-attraction-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a03-attraction-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a03-attraction-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a03-attraction-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a03-attraction-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a03-attraction-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a03-attraction-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -197,9 +197,9 @@ a04-attraction-fold0-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a04-attraction-fold0-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a04-attraction-fold0-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a04-attraction-fold0-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a04-attraction-fold0-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a04-attraction-fold0-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -244,9 +244,9 @@ a04-attraction-fold0-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a04-attraction-fold0-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a04-attraction-fold0-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a04-attraction-fold0-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a04-attraction-fold0-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a04-attraction-fold0-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a04-attraction-fold0-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -290,9 +290,9 @@ a05-attraction-fold1-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a05-attraction-fold1-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a05-attraction-fold1-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a05-attraction-fold1-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a05-attraction-fold1-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a05-attraction-fold1-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -336,9 +336,9 @@ a05-attraction-fold1-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a05-attraction-fold1-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a05-attraction-fold1-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a05-attraction-fold1-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a05-attraction-fold1-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a05-attraction-fold1-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a05-attraction-fold1-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -382,9 +382,9 @@ a06-attraction-fold2-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a06-attraction-fold2-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a06-attraction-fold2-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a06-attraction-fold2-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a06-attraction-fold2-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a06-attraction-fold2-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -427,9 +427,9 @@ a06-attraction-fold2-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a06-attraction-fold2-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a06-attraction-fold2-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a06-attraction-fold2-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a06-attraction-fold2-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a06-attraction-fold2-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -493,9 +493,9 @@ a07-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radiu
 a07-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a07-runs-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a07-runs-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a07-runs-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a07-runs-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a07-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -561,9 +561,9 @@ a07-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radiu
 a07-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a07-runs-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a07-runs-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a07-runs-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a07-runs-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a07-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -610,9 +610,9 @@ a08-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radi
 a08-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08-lifts-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a08-lifts-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08-lifts-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a08-lifts-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -659,9 +659,9 @@ a08-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radi
 a08-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08-lifts-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a08-lifts-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08-lifts-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a08-lifts-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -712,9 +712,9 @@ a08b-buildings-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a08b-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08b-buildings-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a08b-buildings-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08b-buildings-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08b-buildings-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a08b-buildings-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08b-buildings-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08b-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08b-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -763,9 +763,9 @@ a08b-buildings-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a08b-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08b-buildings-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a08b-buildings-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08b-buildings-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08b-buildings-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a08b-buildings-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08b-buildings-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08b-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08b-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -811,9 +811,9 @@ a08c-buildings-folds-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a08c-buildings-folds-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08c-buildings-folds-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a08c-buildings-folds-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08c-buildings-folds-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08c-buildings-folds-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a08c-buildings-folds-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08c-buildings-folds-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08c-buildings-folds-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -859,9 +859,9 @@ a08c-buildings-folds-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; fo
 a08c-buildings-folds-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08c-buildings-folds-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a08c-buildings-folds-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08c-buildings-folds-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08c-buildings-folds-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a08c-buildings-folds-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08c-buildings-folds-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08c-buildings-folds-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08c-buildings-folds-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -905,9 +905,9 @@ a09-guests-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; rad
 a09-guests-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a09-guests-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a09-guests-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a09-guests-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a09-guests-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a09-guests-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -952,9 +952,9 @@ a09-guests-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; rad
 a09-guests-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a09-guests-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a09-guests-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a09-guests-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a09-guests-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a09-guests-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1001,9 +1001,9 @@ a10-finances-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a10-finances-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a10-finances-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a10-finances-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a10-finances-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a10-finances-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a10-finances-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1048,9 +1048,9 @@ a10-finances-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a10-finances-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a10-finances-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a10-finances-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a10-finances-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a10-finances-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a10-finances-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1089,9 +1089,9 @@ a11-history-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; ra
 a11-history-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a11-history-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a11-history-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a11-history-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a11-history-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a11-history-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1130,9 +1130,9 @@ a11-history-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; ra
 a11-history-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a11-history-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a11-history-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a11-history-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a11-history-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a11-history-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1173,9 +1173,9 @@ a12-tab-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; 
 a12-tab-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a12-tab-lifts-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a12-tab-lifts-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a12-tab-lifts-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a12-tab-lifts-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1218,9 +1218,9 @@ a12-tab-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; 
 a12-tab-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a12-tab-lifts-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a12-tab-lifts-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a12-tab-lifts-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a12-tab-lifts-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a12-tab-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1264,9 +1264,9 @@ a13-tab-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a13-tab-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a13-tab-runs-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a13-tab-runs-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a13-tab-runs-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a13-tab-runs-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a13-tab-runs-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1310,9 +1310,9 @@ a13-tab-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a13-tab-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a13-tab-runs-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a13-tab-runs-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a13-tab-runs-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a13-tab-runs-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a13-tab-runs-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1358,9 +1358,9 @@ a14-tab-buildings-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h
 a14-tab-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a14-tab-buildings-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a14-tab-buildings-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a14-tab-buildings-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a14-tab-buildings-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1406,9 +1406,9 @@ a14-tab-buildings-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h
 a14-tab-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a14-tab-buildings-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a14-tab-buildings-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a14-tab-buildings-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a14-tab-buildings-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a14-tab-buildings-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1455,9 +1455,9 @@ a15-problems-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a15-problems-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a15-problems-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a15-problems-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a15-problems-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a15-problems-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a15-problems-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1504,9 +1504,9 @@ a15-problems-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a15-problems-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a15-problems-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a15-problems-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a15-problems-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a15-problems-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a15-problems-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1556,9 +1556,9 @@ a16-areas-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radi
 a16-areas-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a16-areas-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a16-areas-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a16-areas-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a16-areas-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a16-areas-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1608,9 +1608,9 @@ a16-areas-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radi
 a16-areas-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a16-areas-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a16-areas-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a16-areas-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a16-areas-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a16-areas-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1655,10 +1655,10 @@ a17-merge-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24
 a17-merge-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a17-merge-card-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a17-merge-card-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a17-merge-card-1080 | control | pickerChip.pickerChipOn.h-selected "Flagship lodge¢1,250,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a17-merge-card-1080 | control | pickerChip "Flagship lodge¢1,250,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a17-merge-card-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1703,10 +1703,10 @@ a17-merge-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24
 a17-merge-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a17-merge-card-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a17-merge-card-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a17-merge-card-2160 | control | pickerChip.pickerChipOn.h-selected "Flagship lodge¢1,250,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a17-merge-card-2160 | control | pickerChip "Flagship lodge¢1,250,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a17-merge-card-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -1783,9 +1783,9 @@ a18-planner-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; ra
 a18-planner-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a18-planner-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a18-planner-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a18-planner-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a18-planner-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a18-planner-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -1863,9 +1863,9 @@ a18-planner-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; ra
 a18-planner-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a18-planner-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a18-planner-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a18-planner-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a18-planner-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a18-planner-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -2029,9 +2029,9 @@ a19-runs-big-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a19-runs-big-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a19-runs-big-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a19-runs-big-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a19-runs-big-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a19-runs-big-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a19-runs-big-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -2195,9 +2195,9 @@ a19-runs-big-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; r
 a19-runs-big-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a19-runs-big-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a19-runs-big-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a19-runs-big-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a19-runs-big-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a19-runs-big-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
@@ -2242,9 +2242,9 @@ a20-tip-status-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a20-tip-status-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a20-tip-status-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a20-tip-status-1080 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a20-tip-status-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a20-tip-status-1080 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a20-tip-status-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
@@ -2288,9 +2288,9 @@ a20-tip-status-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12;
 a20-tip-status-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a20-tip-status-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a20-tip-status-2160 | control | pickerChip.pickerChipOn.h-selected "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a20-tip-status-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a20-tip-status-2160 | control | pickerChip "Mountain restaurant¢640,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a20-tip-status-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)

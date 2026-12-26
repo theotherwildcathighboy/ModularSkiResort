@@ -14,7 +14,7 @@ import { Unit } from "cs2/l10n";
 import { hubTriggers, mergeCard$ } from "../bindings";
 import type { BuildItemId, MergeCardState } from "../bindings";
 import { useT } from "../l10n";
-import { mergeAffordable, mergeGate } from "./hubRules";
+import { firstMergeTier, mergeAffordable, mergeGate } from "./hubRules";
 import type { LocEntry } from "../l10n";
 import styles from "./hub.module.scss";
 import { HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
@@ -48,7 +48,7 @@ export function MergeCard(): JSX.Element | null {
   if (!card.shown) return null;
   const tiers = allowedTiers(card);
   const merged = card.tier >= 0;
-  const chosen = pick >= 0 ? pick : merged ? card.tier : tiers.length > 0 ? tiers[tiers.length - 1] : -1;
+  const chosen = pick >= 0 ? pick : merged ? card.tier : firstMergeTier(tiers, card.charge, card.monthly);
   const state = merged ? MERGE_STATE[card.state] : undefined;
   const tooSmall = card.refusal === REFUSAL_TOO_SMALL || tiers.length === 0;
   const monthly = chosen >= 0 ? card.monthly[chosen] ?? 0 : 0;

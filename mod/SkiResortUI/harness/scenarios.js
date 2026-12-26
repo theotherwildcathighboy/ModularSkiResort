@@ -1568,7 +1568,7 @@
       - h.liftCost[i] - h.runCost[i] - Math.max(0, h.buildingsCost[i]) - Math.max(0, h.wagesCost[i]);
     const finding = (kind, months, month, guests, cost, worth, lift) =>
       ({ kind, monthMask: months.reduce((a, m) => a | (1 << m), 0), month, guests, cost, worth, lift: lift || NULL });
-    const report = (h, over, findings) => {
+    const report = (h, over, findings, noPower = []) => {
       const last = h.firstMonthKey + h.flags.length - 1, season = seasonAt(h, last), watch = [];
       let months = 0, net = 0;
       h.flags.forEach((f, i) => {
@@ -1576,7 +1576,7 @@
         if (n !== null && seasonAt(h, key) === season) { months++; net += n; }
         if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0, offMin: m === 1 ? 30 : 0 });
       });
-      return { sign: h.sign, season, over: over ? season : season - 1, months, net, findings, watch };
+      return { sign: h.sign, season, over: over ? season : season - 1, months, net, findings, noPower, watch };
     };
     const two = [finding(1, [3, 4], 2, 0, 69200, 52200), finding(3, [2], -1, 0, 9000, 0, E(302))];
     for (const k of Object.keys(S)) if (S[k].history && S[k].history.length > 0) S[k].seasonReport = S[k].history.map((h, i) => report(h, false, i === 0 ? two : []));
@@ -1597,7 +1597,7 @@
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
       seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
-        .sort((a, b) => b.worth - a.worth)), report(S["Ash Flat, closed for the summer"].history[1], false, [])] });
+        .sort((a, b) => b.worth - a.worth), [finding(5, [0, 1], -1, 0, 0, 0, E(302))]), report(S["Ash Flat, closed for the summer"].history[1], false, [])] });
     // One young ski area in April of its second season: the pass sale of August stands far over the winter, last season cost more than it earned
     const y = historyOf(SIGN, 2027 * 12 + 3 - 21, 22, 1, {});
     const PASS = { 6: 0, 7: 132000, 8: 6000, 9: 17000, 10: 6000, 11: 1000 }, WIN = { 0: 25000, 1: 54000, 2: 24000, 3: 1500 }, COST = { 11: 14000, 0: 46000, 1: 46000, 2: 47000, 3: 35000, 4: 35000 };

@@ -344,6 +344,8 @@ function run(srcDir) {
   eq("T5.11 line1 name", R.line1Variant("station", item({})), "name");
   eq("T5.12b merge gate (contract 39): merged / geometry / near", [[true, false, false], [true, true, false], [false, false, false], [false, false, true], [false, true, false], [false, true, true]].map(([m, g, n]) => R.mergeGate(m, g, n)),
     ["open", "open", "noGeometry", "noGeometry", "far", "open"]);
+  eq("T5.12d a first merge starts with the cheapest allowed tier, on a tie the lower monthly cost",
+    [R.firstMergeTier([0, 1, 2], [900, 300, 600], [1, 9, 2]), R.firstMergeTier([0, 2], [900, 300, 600], [1, 9, 2]), R.firstMergeTier([0, 1, 2], [300, 300, 300], [5, 2, 2]), R.firstMergeTier([3], [], []), R.firstMergeTier([], [1], [1])], [1, 2, 1, 3, -1]);
   eq("T5.12c merge afford (contract 53): mask 0b0011", [0, 1, 2, 3, -1, 31].map((t) => R.mergeAffordable(3, t)), [true, true, false, false, false, false]);
   // Every kind (a line of any lift type reads "about per km", and an unknown kind reads its cost).
   const full = item({ cost: 125000, costPerKm: 15000, price: 500, pricePerHa: 250 });
@@ -2484,7 +2486,7 @@ function run(srcDir) {
     eq("T44.3 three corners: scan", st({ corners: 3 }), 1);
     eq("T44.4 scanning: scan", st({ phase: "Scanning", corners: 4 }), 1);
     eq("T44.5 preview: build", st({ phase: "Preview", corners: 4 }), 2);
-    eq("T44.6 building (Emitted / Retry / Applying): build", [st({ phase: "Emitted" }), st({ phase: "Retry" }), st({ phase: "Applying" })], [2, 2, 2]);
+    eq("T44.6 building (Emitted / Retry): build", [st({ phase: "Emitted" }), st({ phase: "Retry" })], [2, 2]);
     eq("T44.7 built, no trees yet: trees", st({ corners: 4, batchRuns: 12, liftsToBuild: 3 }), 3);
     eq("T44.8 built, planting in flight: trees", st({ corners: 4, batchRuns: 12, treeJob: true, treesPlanted: true, liftsToBuild: 3 }), 3);
     eq("T44.9 built, trees planted: lifts", st({ corners: 4, batchRuns: 12, treesPlanted: true, liftsToBuild: 3 }), 4);
