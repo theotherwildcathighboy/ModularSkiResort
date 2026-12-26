@@ -774,7 +774,7 @@
     resorts: resorts.map((r, i) => i === 0 ? Object.assign({}, r, { capacityPerHour: 1734 }) : r),
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0], { liftsComplete: 3, liftsCounted: 3, liftsClosed: 2, liftsHeld: 2, lodgeSeason: 1 }), live2] });
   // A gondola with a mid station: the upper lift stands first in the list and names its lower one (LiftRow.below). Winter, and a summer with both open.
-  const midPair = (name, upper) => { const s = window.SkiScenarios[name], g = { type: "gondola", seats: 8, speedMps: 6.0, state: 0, status: 0, capacityPerHour: 2800, powered: true, counted: true, hasTop: true, towers: 9, gaps: 0 };
+  const midPair = (name, upper) => { const s = window.SkiScenarios[name], g = { type: "gondola", seats: 8, speedMps: 6.0, state: 0, status: 0, capacityPerHour: 2800, powered: true, counted: true, hasTop: true, towers: 9, gaps: 0, costRunning: 5200, costClosed: 520, costMonth: 5200 };
     return Object.assign({}, s, { lifts: [Object.assign({}, lifts[2], g, { name: "Summit Gondola", customName: true, below: E(302), sights: upper }), Object.assign({}, lifts[1], g, { name: "Valley Gondola", customName: true, sights: upper, summer: 1 }),
       Object.assign({}, lifts[0], upper ? { status: 5, capacityPerHour: -1, runsServed: 0 } : {})] }); };
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a gondola with a mid station"] = midPair("Ash Flat (runs, lifts, problems)", false);

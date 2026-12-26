@@ -1288,9 +1288,10 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
 
 // Fold headings with their result: Finances with every fold closed, as it opens, with the season pass open, and Guests. `--list=r362`.
 const R386 = [];
-// A gondola with a mid station in the Lifts view, winter and summer. `--list=r386`.
+// A gondola with a mid station in the Lifts view, winter and summer, and the lower lift's card with its summer switch. `--list=r386`.
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 2160]]) for (const [s, tag] of [["", "winter"], [", summer", "summer"]])
-  R386.push([`r386-${tag}-${h}-fs${fs * 100}`, h, { scenario: "Ash Flat (runs, lifts, problems), a gondola with a mid station" + s, view: 2, fs }]);
+  R386.push([`r386-${tag}-${h}-fs${fs * 100}`, h, { scenario: "Ash Flat (runs, lifts, problems), a gondola with a mid station" + s, view: 2, fs }],
+    [`r386-${tag}-card-${h}-fs${fs * 100}`, h, { scenario: "Ash Flat (runs, lifts, problems), a gondola with a mid station" + s, view: 2, clickLift: "Valley Gondola", fs }]);
 
 const R362 = [];
 for (const [fs, h] of [[1, 1440], [1.5, 1080]]) {
