@@ -81,6 +81,11 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Lifts.cs" Link="RunsFirstRealizer.Lifts.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Graph.cs" Link="RunsFirstRealizer.Graph.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Close.cs" Link="RunsFirstRealizer.Close.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstRealizer.Smooth.cs" Link="RunsFirstRealizer.Smooth.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LineSmoothRules.cs" Link="LineSmoothRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowCapacityRules.cs" Link="SnowCapacityRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomCapacityRules.cs" Link="GroomCapacityRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomNetwork.cs" Link="GroomNetwork.cs" />
     <!-- The resort plan types (the realizer fills them) and the height snapshot -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Plan.cs" Link="SkiRunAutoPlanner.Plan.cs" />
@@ -89,6 +94,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrackClimbRules.cs" Link="TrackClimbRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRatingRules.cs" Link="SkiRunRatingRules.cs" />
     <!-- Score terms (SizeFactor, BandValueOf, VerticalRefM) and RunKind -->
@@ -117,6 +123,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <!-- T7: the planner builds trails (PlannerTrails.cs): the trail shape rules, the snap and junction rules -->
     <Compile Include="PlannerTrails.cs" />
+    <Compile Include="PlannerCorners.cs" />
     <Compile Include="ChoiceHost.cs" />
     <Compile Include="ChoiceTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlanChoiceRules.cs" Link="PlanChoiceRules.cs" />

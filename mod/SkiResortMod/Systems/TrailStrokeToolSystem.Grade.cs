@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
         private static readonly UnityEngine.Color[] GradeColors =
         {
             new UnityEngine.Color(0.25f, 0.85f, 0.35f, 0.9f),   // within the limit
-            new UnityEngine.Color(1.0f, 0.75f, 0.15f, 0.9f),    // up to 5 points over
+            new UnityEngine.Color(1.0f, 0.75f, 0.15f, 0.9f),    // up to 5 points over, and a climb on foot (wider)
             new UnityEngine.Color(0.95f, 0.2f, 0.2f, 0.95f),    // beyond
         };
 
@@ -244,6 +244,7 @@ namespace SkiResortMod.Systems
             e.Path = path;
             e.Prof = haveRect && !tooLarge ? GradeSolver.QuickProfile(path, ground, p, obs.Runs, lots) : GradeProfile.Solve(path, ground, p);
             GradeQuickSolves++;
+            SetClimb(e, lots?.Pins(path, ground, p));
             BuildGradeLines(e);
             if (!haveRect || tooLarge)
             {
@@ -356,11 +357,12 @@ namespace SkiResortMod.Systems
             e.Ring = res.Ring;
             e.Checking = false;
             GradeFullSolves++;
+            SetClimb(e, GradeLots.Of(c.Map, c.Obstacles.Lots)?.Pins(e.Path, c.Ground, e.Params));
             BuildGradeLines(e);
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "{0} [grade] {1}: {2}; {3}; guard {4}{5}; outline {6}; {7}; [cost] main {8:F1} ms (quick {9:F1}, snapshot {10:F1}), solve {11:F1} ms " +
                 "(raster {12:F1}, guards {13:F1}, outline {14:F1}), rect {15} x {16}{17}; edit to result {18:F0} ms{19}",
-                Tag, mode, res.Prof.Feasible ? "feasible" : $"INFEASIBLE (shortfall {res.Prof.ShortfallM:F0} m)",
+                Tag, mode + ClimbText(e.Path, e.Climb), res.Prof.Feasible ? "feasible" : $"INFEASIBLE (shortfall {res.Prof.ShortfallM:F0} m)",
                 GradeInput.Describe(e.Path, res.Prof, res.Raster, e.Params), e.Guard,
                 e.Guard != GradeGuardKind.None ? $" at ({e.GuardAt.x:F0}, {e.GuardAt.y:F0})" : string.Empty,
                 e.Ring != null ? e.Ring.Length + " node(s)" : "none", res.Raster.Describe(), c.QuickMs + snapMs, c.QuickMs, snapMs, res.TotalMs,
@@ -402,6 +404,56 @@ namespace SkiResortMod.Systems
             Mod.Log.Info(sb.ToString());
         }
 
+        // ------------------------------------------------------------------------------------------------------------ climbs on foot
+
+        /// <summary>The climb on foot of a solved piece (TrackClimbRules, on the graded heights) and its warning.</summary>
+        private static void SetClimb(TrackPieceGrade e, GradePins lots)
+        {
+            e.Climb = TrackClimbRules.Of(e.Path, e.Prof);
+            e.ClimbMsg = TrackClimbRules.Msg(e.Path, e.Prof, e.PlanParams ?? e.Params, e.Climb, lots);
+        }
+
+        /// <summary>The same for the readout, at its cadence: a trail on the ground as it is, a cat track on the profile alone (no lot or
+        /// crossed run).</summary>
+        private void ClimbOf(Live live, System.Func<float2, float> height)
+        {
+            GradeParams p = GradeParamsNow();
+            GradePath path = GradePath.Build(CatTrackModeRules.PathPoints(live.Shape), p.SampleStepM);
+            if (path == null)
+                return;
+            live.ClimbPathM = path.LengthM;
+            if (!CatTrackMode)
+            {
+                live.Climb = TrackClimbRules.OnGround(path, height, TrackClimbRules.SpeedCap(false));
+                live.ClimbMsg = TrackClimbRules.Msg(live.Climb);
+                return;
+            }
+            GradeProfile prof = GradeProfile.Solve(path, GradeInput.SolveGround(path, p, height), p);
+            live.Climb = TrackClimbRules.Of(path, prof);
+            live.ClimbMsg = TrackClimbRules.Msg(path, prof, p, live.Climb);
+        }
+
+        private static string ClimbText(GradePath path, TrackClimb c)
+        {
+            if (c == null || !c.Warn)
+                return string.Empty;
+            TrackClimb.Stretch s = c.Stretches[c.Worst];
+            float2 at = c.SpotOn(path);
+            return string.Format(CultureInfo.InvariantCulture, ", CLIMB {0:F1} m on foot in {1} stretch(es), the longest {2:F1} m from {3:F0} to {4:F0} m at ({5:F0}, {6:F0})",
+                c.ClimbM, c.Stretches.Count, s.ClimbM, s.FromM, s.ToM, at.x, at.y);
+        }
+
+        /// <summary>The climbs of the readout's shape: the steepest window's bar in the warning color.</summary>
+        private static void DrawClimb(TrailOverlayQueue buffer, ref TerrainHeightData hd, Live live)
+        {
+            if (!live.Climb.Warn || live.Shape == null || live.Shape.Count < 2 || !(live.ClimbPathM > 0f))
+                return;
+            float[] arc = TrailRules.Arc(live.Shape.Pos);
+            float k = arc[arc.Length - 1] / live.ClimbPathM;   // the grade path is a curve through the shape's points
+            foreach (TrackClimb.Stretch s in live.Climb.Stretches)
+                DrawBar(buffer, ref hd, live.Shape, arc, s.FromM * k, s.ToM * k, GradeColors[1]);
+        }
+
         // ------------------------------------------------------------------------------------------------------------ create
 
         /// <summary>CreatePending in Cat track mode (the book synced, the trail rules and the money passed on the priced shapes,
@@ -437,7 +489,7 @@ namespace SkiResortMod.Systems
                 // the built trail follows the graded center line, so the bench and the trail agree at a hard corner (DESIGN 3.A.3);
                 // the same cached shape the dock fee priced (PricedPiece), so the charge is the fee shown
                 TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];
-                pieces.Add(new TrailSystem.TrackPiece { Shape = built, Path = e.Path, Prof = e.Prof, Params = pp, Joins = JoinsOfPiece(i) });
+                pieces.Add(new TrailSystem.TrackPiece { Shape = built, Path = e.Path, Prof = e.Prof, Params = pp, Joins = JoinsOfPiece(i), Climb = e.ClimbMsg });
                 sent.Add(m_Pending[i]);
             }
             m_CatSeq = m_Trails.RequestCatTracks(pieces, $"stroke {Strokes} ({source})");
@@ -493,8 +545,8 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ overlay
 
-        /// <summary>A piece's overlay: the grade class along the centerline in runs of 4 samples, a cut or fill tick on both edges every 3
-        /// samples (length = the depth times its slope run).</summary>
+        /// <summary>A piece's overlay: the grade class along the centerline in runs of 4 samples, wider and in the warning color where skiers
+        /// climb on foot, a cut or fill tick on both edges every 3 samples (length = the depth times its slope run).</summary>
         private static void BuildGradeLines(TrackPieceGrade e)
         {
             var g = new GradeLines();
@@ -508,9 +560,10 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < path.Count - 1; i += 4)
             {
                 int j = math.min(i + 4, path.Count - 1), cls = 0;
+                bool climb = e.Climb.Warn && e.Climb.Covers((i + j) / 2);
                 for (int k = i; k < j; k++)
                     cls = math.max(cls, GradeProfile.GradeClass(math.abs(prof.SegGrade[k]), p.MaxGrade));
-                Add(g, P(path, prof, i, 0f), P(path, prof, j, 0f), GradeColors[cls], 3f);
+                Add(g, P(path, prof, i, 0f), P(path, prof, j, 0f), GradeColors[climb ? math.max(cls, 1) : cls], climb ? 6f : 3f);
             }
             for (int i = 0; i < path.Count; i += 3)
             {
@@ -569,7 +622,7 @@ namespace SkiResortMod.Systems
                 string state = e.NoGrading ? "no grading" : !e.Quick ? "new" : e.Checking ? "checking" : e.Ok ? "ok" : "refused";
                 sb.Append(i == 0 ? "" : "; ").Append($"{i + 1} {state}");
                 if (e.Prof != null)
-                    sb.Append($" {e.Path.LengthM:F0} m max {e.Prof.MaxGradeAbs * 100f:F0} % feasible {e.Prof.Feasible} guard {e.Guard}");
+                    sb.Append($" {e.Path.LengthM:F0} m max {e.Prof.MaxGradeAbs * 100f:F0} % feasible {e.Prof.Feasible} guard {e.Guard}{ClimbText(e.Path, e.Climb)}");
             }
             sb.Append($"; solves quick {GradeQuickSolves} full {GradeFullSolves}, jobs dropped {m_Book.Dropped} canceled {m_Book.Canceled}, job {(m_GradeTask != null ? "out" : "none")}");
             return sb.ToString();

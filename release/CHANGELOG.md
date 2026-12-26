@@ -217,6 +217,7 @@ Notes...
 - Click a trail to change it. Only that trail shows its points now, so you can draw next to any other trail.
 - The dock shows Split, Cut, Add point, Park, Trees and Delete for the trail you clicked.
 - One tool draws every trail. The Shape row has Trail, Graded road, Dig only and Bowl. A graded road is the cat track of before, and the cat tracks in your saves stay as they are.
+- The trail tool warns when skiers must climb 3 m or more on foot on a trail or cat track, for example out of a small valley. It marks the place on the ground, and you can still build. In the Trails list, the tooltip of the trail says the same.
 - A trail you built can become a graded road later, and go back: the Ground row of the trail in the hub. The price is in the tooltip.
 - That row also has Undo while the last change was made to that trail.
 - Graded roads can have night lights, and their signs can be off from the start.
@@ -256,6 +257,8 @@ Notes...
 - A click on a lift in the plan also switches the lifts and trails that go with it. Your changes stay when the planner scans the region again.
 - The setting "How many" is gone. The plans take its place.
 - The planner no longer makes trails shorter than about 100 m. Such a piece is now part of the trail it continues, or a cat track. Trails you already have stay as they are.
+- The planner's cat tracks now run in smooth lines and no longer in steps, and sharp corners of its trails are rounded. Cat tracks you already have stay as they are.
+- Every new cat track has snow guns, also the ones from the planner. You can turn them off for each cat track. The button that adds snow guns to your trails now includes cat tracks, for free.
 - Planned stations now keep about 30 m from the lines of other lifts, planned or built. Where the ground leaves no room, a station can still stand closer.
 - After the lifts are built, one line says how many base stations still need a road or a wire with power, with a button to each one. It goes away when all have power.
 - The first click on Build no longer scans the region again when nothing has changed.

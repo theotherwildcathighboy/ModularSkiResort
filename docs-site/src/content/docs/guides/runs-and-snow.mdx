@@ -24,6 +24,7 @@ Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a 
 - **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
 - **Length:** a trail is at least **30 m** long. A shorter trail is not built.
 - **City limits:** you can build a trail only on map tiles that your city owns. The trail turns red where it leaves them, and the tooltip tells you to buy the tile first. The same rule holds for cat tracks, bowls and halfpipes. A trail that already lies outside stays. You can still edit it, but not move it onto more land outside.
+- **Uphill parts:** skiers go from the higher end to the lower one. The tooltip warns when they must climb **3 m** or more on foot, for example out of a small valley. An amber bar marks the place. You can still build the trail. Rolls and flat benches that skiers cross with their speed do not count. The same warning is there for cat tracks, not for bowls.
 - **Money:** the fee row turns red when the city cannot pay it, and the tooltip says so. The trail is not built then.
 
 <Shot src="run-draw.jpg" label="A trail being drawn: each stretch in the color of its slope, the steepest 30 m marked, and the tooltip." />
@@ -95,7 +96,7 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
     <Icon name="run-cat-track" alt="Cat track icon" />
     **Role:** link across the hill. It carries lift service to the trails it meets lower down (see [Lift Service](#lift-service)). Graded no steeper than **14°** by the [cat track tool](#cat-track-tool), so always rated **green** (European: green or blue). It counts **a quarter** of a trail its size in score and capacity, and crosses other trails without changing them.
     **Pricing:** as groomed. **Upkeep**, per ha of plan area per month: grooming **150** while its guns can run. Snowmaking **+87.50** for the part of the track where the guns make snow now. Lights add **300** in its snow season, guns on or off, and change only the look.
-    **Snow guns:** on one side of the track. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
+    **Snow guns:** on from the start on every new cat track, also in the planner. Turn them off in its row. They stand on one side of the track. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
   </TabItem>
 </Tabs>
 
@@ -168,7 +169,7 @@ Snow guns need water from a **pump house** (hub > **Services** family). It needs
 - **Pumps:** one comes with the pump house. Buy and sell the others in its row in the [Buildings](/guides/hub-panel/#buildings) view. Prices: [Grooming Shed and Pump House](/reference/buildings/#grooming-shed-and-pump-house).
 - **Default order:** green trails, cat tracks, blue, black, double black. Within a color, trails with a lift first, then the smaller ones.
 - **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
-- **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail of the ski area that has none, for the price it shows. Click it twice.
+- **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail and cat track of the ski area that has none, for the price it shows. Cat tracks get them free. Click it twice.
 - **Enough pumps:** the tooltips of that button and of the **Snowmaking** check show the area with snow guns and the area that the pumps feed.
 - **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house*.
 
@@ -191,6 +192,7 @@ A cat track is a trail on a graded road. Draw it and let go. The tool cuts and f
 
 - **Cost:** grading is free, like vanilla terraforming. The track pays the cat track fee.
 - **Refused:** land outside the city limits, a path that cannot stay under 14° (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
+- **Uphill parts:** the tool warns when skiers must climb **3 m** or more on foot ([Drawing](#drawing)). Go around that part, or use **Even slope** when the warning names it. Skiers are slower on a cat track, so a roll stops them sooner than on a trail.
 - **Even slope:** a check under **More options**, off by default and kept for the next game. On, the track has one slope from end to end. Off, it follows the ground and moves as little earth as it can.
 - **Crossing trails:** the crossed trail keeps its own slope and difficulty. It is graded at most **2 m** along the track, fading out toward its edges, and the grading fades in over the **15 m** before the trail. If that would change the trail's difficulty, the tool grades less or refuses. Where 2 m is not enough the plan turns red: cross more level, not down the fall line.
 - **Terrain:** trees in the corridor are removed (not inside a crossed trail). Trails are rated again after the terrain changes.

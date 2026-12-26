@@ -187,6 +187,14 @@ namespace TrailBatch
                   !TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailNatural, 0), "TB-CL8",
                 "FeeNeutral does not read exactly the kind, snowmaking and lights");
 
+            // the hub's Add snow guns: a cat track from an older save gets them for nothing, and m_Paid stays
+            SkiTrail track = ClosedSample(TrailRules.FlagOpen | TrailRules.FlagTwoWay).WithKind(TrailRules.TrailCatTrack).WithPaid(paid);
+            int c8 = FeaturesMoneyAt(track, TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking, 9000f, 0, out int p8, out _, out _, out bool free);
+            Check(c8 == 0 && p8 == paid && free, "TB-CL8b", $"snow guns on a cat track charged {c8}, m_Paid {paid} -> {p8}");
+            const int guns = TrailRules.FlagSnowmaking;
+            Check(TrailRules.TakesGuns(TrailRules.TrailCatTrack, 0) && TrailRules.TakesGuns(TrailRules.TrailGroomed, TrailRules.FlagLights) && !TrailRules.TakesGuns(TrailRules.TrailCatTrack, guns) &&
+                  !TrailRules.TakesGuns(TrailRules.TrailGroomed, guns) && !TrailRules.TakesGuns(TrailRules.TrailNatural, 0) && !TrailRules.TakesGuns(TrailRules.TrailBowl, 0), "TB-CL8b", "which trails Add snow guns takes");
+
             FeeLowerTests();
         }
 

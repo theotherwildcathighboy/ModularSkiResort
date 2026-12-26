@@ -240,11 +240,13 @@
     <Compile Include="CatTrackMode.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackModeRules.cs" Link="CatTrackModeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrackClimbRules.cs" Link="TrackClimbRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeSolve.cs" Link="CatTrackGradeSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeHold.cs" Link="CatTrackGradeHold.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LineSmoothRules.cs" Link="LineSmoothRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.Derived.cs" Link="TrailSignRules.Derived.cs" />

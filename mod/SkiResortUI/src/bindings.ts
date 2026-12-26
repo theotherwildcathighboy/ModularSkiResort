@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 162;
+export const HUB_CONTRACT = 164;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1665,6 +1665,8 @@ export interface RunRow {
   digCost: number;
   /** The trail tool's last undo step changed this trail (undoTrail takes it back). */
   undo: boolean;
+  /** m, the height skiers climb on foot on a trail or cat track (C# TrackClimbRules). 0 = none. */
+  climbM: number;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */

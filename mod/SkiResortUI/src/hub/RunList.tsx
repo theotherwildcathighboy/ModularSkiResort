@@ -20,7 +20,7 @@ import { DANGER_WORDS, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackR
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, ColumnLength, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
+import { BandMarker, ColumnLength, Glyph, HalfDot, InfoLine, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, meterArg, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
@@ -162,6 +162,7 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
       hz === RUN_HAZARD.Debris && (until ? <LocText key="hd" entry={HUB_FMT.runHazardDebrisTime} args={{ TIME: until }} /> : t(HUB_LOC.runHazardDebris)),
       !!live && live.hazardLevel >= 1 && live.hazardLevel < DANGER_WORDS.length
         && <LocText key="hv" entry={HUB_FMT.runHazardLevel} args={{ LEVEL: t(HUB_LOC[DANGER_WORDS[live.hazardLevel]]) }} />,
+      row.climbM > 0 && <LocText key="cl" entry={HUB_FMT.runClimb} args={{ M: meterArg(row.climbM, Unit.Height, units.lengthImperial) }} />,
       gapLine,
       thinLine,
       icyLine,

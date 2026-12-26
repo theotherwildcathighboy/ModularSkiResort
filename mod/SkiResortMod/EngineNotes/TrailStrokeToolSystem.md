@@ -35,7 +35,8 @@ The fee, its label, the skiers line and Create read them.
 - **The ski area** is the one of the trail's middle, as in `TrailSystem`. Before the stroke it is the one under the cursor, and before that the
   one the hub shows. Each pending stroke has its own answer. The check is on when one of them
   gets snow guns. The fee label and the check's tooltip then say how many.
-- **Cat tracks** get guns from the start, with or without a pump house (`CatGuns`). They cost nothing to build.
+- **Cat tracks** get guns from the start, with or without a pump house (`CatGuns`). They cost nothing to build. The planner's cat
+  tracks (`PlannerTrailRules.FlagsOf`) and a trail that becomes a graded road (`TrailSystem.GradeToRoad`) get them too.
 - The Resort Planner has a snowmaking check of its own with the same default (EngineNotes/QuickRunsToolSystem.md, Hub). Conversions, splits, joins and cuts keep what a trail had. Natural trails and bowls
   carry no guns.
 - Built trails never change by themselves. Without a pump house their guns stand still and cost no upkeep.

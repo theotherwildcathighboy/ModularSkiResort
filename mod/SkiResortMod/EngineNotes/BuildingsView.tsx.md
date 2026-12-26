@@ -25,10 +25,10 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
   together. With two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
   building has no fold.
 
-While open groomed trails of the area have no snow guns (`gunless`), `GunlessLine` stands under the first pump house, also with the fold closed.
+While open groomed trails or cat tracks of the area have no snow guns (`gunless`), `GunlessLine` stands under the first pump house, also with the fold closed.
 Its button adds them to those trails. The price is on the button (`gunsCost`), without a number when it is 0. The first click arms it for 4 s and
 the second one buys, because Ctrl+Z works only while the trail tool is open. The purchase is one charge and one undo step
-(`TrailSystem.AddSnowGuns`). The button is off when the city cannot pay the sum. Cat tracks do not count. Trails that the player has closed stay
+(`TrailSystem.AddSnowGuns`). The button is off when the city cannot pay the sum. A cat track gets its guns for nothing. Trails that the player has closed stay
 out, and the tooltip counts them (`gunlessClosed`). `PumpFeedLine` compares the area with snow guns to the area that the pumps feed.
 
 During the free season the panel shows its notice line above the Attraction, Trails and Buildings views (HubPanel `noticeShown`).
