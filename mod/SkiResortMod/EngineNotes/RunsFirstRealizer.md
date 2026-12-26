@@ -86,12 +86,12 @@ relation still uses the planner's samples. The plan and its hash do not change.
 
 The outline and the joins can make new corners: an end that reaches to a trail, or a narrow place that moves the center line. So
 `PlannerTrailRules.RoundCorners` runs last, on the shapes that are built. It rounds only sharp corners, and only the points beside them
-move. The pitch may reach the steepest pitch of the trail plus 0.02 (a cat track: the limits of the planner). The trail keeps its line in
-two places: beside an end of another trail that would lose it, and at a steep place that would give the trail a harder rating.
+move. The pitch may reach the steepest pitch of the trail plus 0.02 (a cat track: the limits of the planner). The trail keeps its line
+beside an end of another trail that would lose it. It also keeps its line at a steep place that would give it a harder rating.
 
 A switchback keeps its bend. The test is `tests/AutoGenBatch/PlannerCorners.cs`. A turn of 45 degrees or more between two 10 m legs is
-a corner. It is a bend when the trail turns 80 degrees or more over 50 m there, or when the line before the rounding turned back there
-(110 degrees or more). A corner with an end of another trail on it is a junction and does not count.
+a corner. It is a bend when the trail turns 80 degrees or more over 50 m there. It is also a bend when the line before the rounding
+turned 110 degrees or more there. A corner with an end of another trail on it is a junction and does not count.
 
 ## Junctions
 

@@ -14,8 +14,7 @@
 //     other trails and the live ones. So the realizer's junctions (a piste end extended into another run's outline, the pieces of a split
 //     source) become trail junctions within TrailEditRules.HoldM (FindJunctions), which the run graph and the signs read. A snapped
 //     end replaces the points behind its projection on the spine. A snap that would leave a shape the trail rules refuse is not applied.
-//   * An end that skiers still cannot pass then (SkiLinkRules) joins the trail its corridor touches, as the hub's Connect does (JoinEnds).
-//     Last, sharp corners are rounded (RoundCorners).
+//   * An end that skiers still cannot pass then joins the trail its corridor touches (JoinEnds). Last, sharp corners are rounded (RoundCorners).
 // No terrain write and no grading anywhere: the realizer's graded elements are painted (the grade tool grades).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-PL*) and tests/AutoGenBatch (realizer runs).
 

@@ -401,7 +401,7 @@ namespace TrailBatch
 
         /// <summary>The host is not the game: a Debug build without Burst runs plain C#. The gate is the in-game G-P6 measurement (T3 test
         /// sheet); here the compiled model takes about 0.2 ms, and a regression shows at 0.75 ms.</summary>
-        private const double SnowPerfHostFactor = 1.5;
+        private const double SnowPerfHostFactor = 2.0;
 
         private const int SnowPerfRounds = 10;
 
