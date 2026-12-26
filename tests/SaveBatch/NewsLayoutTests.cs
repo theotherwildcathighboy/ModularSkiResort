@@ -1,7 +1,7 @@
 // SL-NW (1.2): the hub's news, a buffer on the city entity (SkiNews), and which entries join (SkiNewsRules).
 //   NW1 one v1 row of 35 bytes, the last of the table. NW2 every field and unknown flag bit survives; the self-alias; the numbers of the kinds.
 //   NW3 joining: a goal more, a worse avalanche of the day, a day more with closed trails; the same thing twice is one entry.
-//   NW4 a full list loses the oldest entry that is no star, first ride or season result; MarkRead ends "new" and nothing else.
+//   NW4 a full list loses the oldest record, then the oldest entry that is no star, first ride or season result; MarkRead ends "new" and nothing else.
 //   NW5 one entry without power per area and season: the worst lift, its hours, the number of months.
 //   NW6 a season's result comes at the first look after its last month, also after the dates changed, and once.
 //   NW7 a bulldozed sign leaves its entries at a lift without the season results, and the next sign takes them.
@@ -75,6 +75,22 @@ namespace SaveBatch
             Put(results, SkiNewsKind.Avalanche, 200, a, 1, 2, lift);
             check(results.Count == SkiNewsRules.Max && results[0].m_Month == 103 && results[results.Count - 1].Kind == SkiNewsKind.Avalanche, "SL-NW4",
                 "a full list of season results loses the newest entry, not the oldest: " + Text(results));
+            var full = new List<SkiNews>();
+            Put(full, SkiNewsKind.NoPower, 100, a, 1, 0);
+            Put(full, SkiNewsKind.Record, 101, a, 1, 0);
+            Put(full, SkiNewsKind.Record, 102, a, 2, 0);
+            for (int i = 3; i < SkiNewsRules.Max; i++)
+                Put(full, SkiNewsKind.Star, 100 + i, a, i, 0);
+            Put(full, SkiNewsKind.Avalanche, 200, a, 1, 0);
+            Put(full, SkiNewsKind.Danger, 201, a, 1, 0);
+            check(full.Count == SkiNewsRules.Max && full[0].Kind == SkiNewsKind.NoPower && full.All(r => r.Kind != SkiNewsKind.Record), "SL-NW4", "a record's line stays longer than an older entry: " + Text(full));
+            bool record3 = Put(full, SkiNewsKind.Record, 202, a, 3, 0), record4 = Put(full, SkiNewsKind.Record, 203, a, 4, 0);
+            check(record3 && record4 && full.Count == SkiNewsRules.Max && full.Count(r => r.Kind == SkiNewsKind.Record) == 1 && full[full.Count - 1].m_Key == 4 && full[0].Kind == SkiNewsKind.Star,
+                "SL-NW4", "in a full list a new record does not replace the older one: " + Text(full));
+            var stars = new List<SkiNews>();
+            for (int i = 0; i < SkiNewsRules.Max; i++)
+                Put(stars, SkiNewsKind.Star, 100 + i, a, i, 0);
+            check(!Put(stars, SkiNewsKind.Record, 200, a, 1, 0) && stars.Count == SkiNewsRules.Max && stars.All(r => r.Kind == SkiNewsKind.Star), "SL-NW4", "a record drives out a star: " + Text(stars));
             SkiNews later = rows[0];
             later.m_Flags = 0x81;
             rows[0] = later;

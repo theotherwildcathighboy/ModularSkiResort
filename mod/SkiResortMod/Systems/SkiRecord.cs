@@ -2,8 +2,8 @@
 // CITY entity for the avalanches outside the ski areas. After the sign is bulldozed the buffer waits at one of its lifts. SkiRecordSystem is the one
 // writer, SkiRecordRules says what beats a record. No buffer = a save from before the records. An older build skips this type.
 // Layout v1 (35 bytes): frozen once released; a new field goes in a new type. A kind's meaning is frozen too: a new meaning is a new kind.
-// SPARE RULE: a later build gives m_Flags or m_Spare a meaning without a version bump, so a writer changes only its own fields of the row there is. A
-// row of an unknown kind stays as read and the hub does not draw it.
+// SPARE RULE: a later build gives another bit of m_Flags or m_Spare a meaning without a version bump, so a writer changes only its own fields of the
+// row there is. A row of an unknown kind stays as read and the hub does not draw it.
 // Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-RC.
 
 using Colossal.Serialization.Entities;
@@ -39,7 +39,8 @@ namespace SkiResortMod.Systems
         AvalanchesDay = 11,
         /// <summary>Buildings one avalanche destroyed, on the trail m_Subject (city: the place it hit).</summary>
         BuildingsLost = 12,
-        /// <summary>Months without an injured skier: the longest run that is over (it ended in m_Month). m_Extra = the month in which the run of now began.</summary>
+        /// <summary>Months without an injured skier: the longest run that is over (it ended in m_Month). m_Extra = the month in which the run of now began,
+        /// moved on by every month in which no avalanche could injure anybody.</summary>
         NoInjury = 13,
     }
 
@@ -50,6 +51,9 @@ namespace SkiResortMod.Systems
     {
         /// <summary>Layout version written by this build.</summary>
         public const byte CurrentVersion = 1;
+
+        /// <summary>m_Flags bit 0, NoInjury: the run of now began with an injury, not with the area's first skier.</summary>
+        public const byte FlagAfterInjury = 1 << 0;
 
         /// <summary>SkiRecordKind.</summary>
         public byte m_Kind;

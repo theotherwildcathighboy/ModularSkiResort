@@ -122,7 +122,7 @@ namespace SkiResortMod.Systems
                 Note(SkiNews.New(SkiNewsKind.Avalanche, Now, sign, Today, trail, hurt));   // SPARE-OK: a new entry
         }
 
-        /// <summary>The ski area broke a record on the day that is over (SkiRecordSystem, at most one a day).</summary>
+        /// <summary>The ski area broke a record on the day that is over (SkiRecordSystem, at most one a day in the city).</summary>
         internal void NoteRecord(Entity sign, in SkiRecord r, int month, int key) => Note(SkiNews.New(SkiNewsKind.Record, month, sign, key, r.m_Subject, r.m_Value, r.m_Extra));   // SPARE-OK: a new entry
 
         /// <summary>The player closes the entry of a record.</summary>

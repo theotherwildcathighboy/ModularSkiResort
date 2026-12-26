@@ -91,6 +91,8 @@ namespace ResortBatch
         {
             Check(G() == DaySlideGate.Roll, "AV-D1", "every gate open does not roll");
             Check(G(on: false) == DaySlideGate.SwitchOff && G(av: false) == DaySlideGate.SwitchOff, "AV-D1", "a switch off rolls");
+            Check(HazardWorldRules.CanInjure(true, true, true, true) && !HazardWorldRules.CanInjure(false, true, true, true) && !HazardWorldRules.CanInjure(true, false, true, true) &&
+                  !HazardWorldRules.CanInjure(true, true, false, true) && !HazardWorldRules.CanInjure(true, true, true, false), "AV-D1", "each switch alone ends the injuries");
             Check(G(inj: false) == DaySlideGate.InjuriesOff && G(inj: false, dis: false) == DaySlideGate.InjuriesOff, "AV-D1",
                   "the injury option off rolls (or is not checked before the disasters)");
             Check(G(dis: false) == DaySlideGate.DisastersOff, "AV-D1", "the city's Natural disasters off rolls");

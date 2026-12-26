@@ -5100,6 +5100,13 @@ function run(srcDir) {
     eq("T-record.5 the kinds are C#'s saved numbers, each with a name; a news line names its record by its key",
       [saved.filter(([k]) => k !== "None"), saved.filter(([k]) => k !== "None" && !tsx.includes("[RECORD." + k + "]: HUB_LOC.")), /\* 32 \+ \(int\)kind/.test(mod("Systems/SkiRecordRules.cs")), [news.kind, news.value]], [Object.entries(K), [], true, [K.Line, 80]]);
     const page = read(path.join("hub", "NewsView.tsx"));
+    // The game's label is empty for a trail without a typed name and a prefab name for a lift: only a building or a road may take it
+    const hub = fs.readdirSync(path.resolve(__dirname, "..", "..", "SkiResortMod", "Systems")).filter((f) => /^SkiResortHubUISystem.*\.cs$/.test(f));
+    const labels = hub.flatMap((f) => [...mod("Systems/" + f).matchAll(/GetRenderedLabelName\(([^)]*)\)/g)].map((m) => f.slice(21, -3) + " " + m[1])).sort();
+    const place = mod("Systems/SkiResortHubUISystem.Records.cs");
+    eq("T-record.7 the hub names trails and lifts by its own rows, never by the game's label", [labels, /if \(sign == Entity\.Null\)\s+return m_NameSystem\.GetRenderedLabelName/.test(place), /TryLiftOfBase\(r\.m_Subject/.test(place), /TryRunName\(r\.m_Subject/.test(place)],
+      [["Merge building", "Records r.m_Subject", "SkiDay road", "SkierCard place"], true, true, true]);
+    eq("T-record.8 the trophy is for good news", Object.keys(K).filter((k) => RC.ofAvalanches(K[k])), ["Avalanche", "AvalanchesDay", "BuildingsLost"]);
     eq("T-record.6 only a record's line has an x", [page.includes("n.kind !== NEWS.Record ? <div className={styles.lookClose} />"), (page.match(/closeRecordNews/g) || []).length], [true, 1]);
   }
 

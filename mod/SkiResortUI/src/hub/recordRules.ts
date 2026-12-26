@@ -20,6 +20,9 @@ export const FIRST_RECORDS = 6;
 /** The kinds whose date is a season, not a month. */
 export const OF_SEASON: readonly number[] = [RECORD.SeasonGuests, RECORD.SeasonNet, RECORD.SeasonMonths];
 
+/** Its news line has the sign of an avalanche, not the trophy. */
+export const ofAvalanches = (kind: number): boolean => kind === RECORD.Avalanche || kind === RECORD.AvalanchesDay || kind === RECORD.BuildingsLost;
+
 /** `now`: the run without an injured skier still goes on. */
 export interface RecordLine { row: RecordRow; value: number; now: boolean }
 

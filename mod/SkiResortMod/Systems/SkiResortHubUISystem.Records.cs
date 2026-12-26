@@ -1,7 +1,8 @@
 // SkiResortHubUISystem, the records' binding.
 //   `records` (bindings.ts RecordRow): the books of SkiRecordSystem, every ski area's and the city's (sign Null: the avalanches outside the ski areas).
-//             The hub picks the best of all areas itself. `name` = the lift, the trail or the place, "" when there is none or it is gone. Panel
-//             binding, no Demand: pushed while observed, when a book or the set of areas changed.
+//             The hub picks the best of all areas itself. `name` = the lift or the trail as the hub's own rows name it, outside the ski areas the place,
+//             "" when there is none or it is gone. Months without an injury have no row while nobody can be injured. Panel binding, no Demand: pushed
+//             while observed, when a book, the areas, the lifts or the trails changed.
 // One shape per TypeBegin.
 
 using System.Collections.Generic;
@@ -15,7 +16,7 @@ namespace SkiResortMod.Systems
         private RawValueBinding m_RecordsBinding;
         private SkiRecordSystem m_RecordSystem;
         private bool m_RecordsWasActive;
-        private int m_RecordsSeen, m_RecordsResorts;
+        private (int Books, int Resorts, int Lifts, int Runs, bool CanInjure) m_RecordsSeen;
         private readonly List<SkiRecord> m_RecordRows = new List<SkiRecord>(16);
         private readonly List<(Entity Sign, SkiRecord Row)> m_RecordOut = new List<(Entity, SkiRecord)>(64);
 
@@ -28,11 +29,10 @@ namespace SkiResortMod.Systems
             if (active)
             {
                 m_RecordSystem ??= World.GetOrCreateSystemManaged<SkiRecordSystem>();
-                int revision = m_RecordSystem.Revision, resorts = m_Stats.ResortsRevision;
-                if (!m_RecordsWasActive || revision != m_RecordsSeen || resorts != m_RecordsResorts)
+                var now = (m_RecordSystem.Revision, m_Stats.ResortsRevision, m_Stats.LiftsRevision, m_Stats.RunsRevision, SkiRecordSystem.CanInjure);
+                if (!m_RecordsWasActive || now != m_RecordsSeen)
                 {
-                    m_RecordsSeen = revision;
-                    m_RecordsResorts = resorts;
+                    m_RecordsSeen = now;
                     m_RecordsBinding.Update();
                 }
             }
@@ -67,16 +67,31 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("before");
                 writer.Write(r.m_Before);
                 writer.PropertyName("name");
-                writer.Write(r.m_Subject != Entity.Null && EntityManager.Exists(r.m_Subject) ? m_NameSystem.GetRenderedLabelName(r.m_Subject) ?? "" : "");
+                writer.Write(RecordPlace(sign, r));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
         }
 
+        /// <summary>The game's own name of a trail or lift is its prefab or nothing, so those come from the hub's rows. A place in the city is a building.</summary>
+        private string RecordPlace(Entity sign, in SkiRecord r)
+        {
+            if (r.m_Subject == Entity.Null || !EntityManager.Exists(r.m_Subject))
+                return "";
+            if (sign == Entity.Null)
+                return m_NameSystem.GetRenderedLabelName(r.m_Subject) ?? "";
+            if (r.Kind == SkiRecordKind.Line)
+                return TryLiftOfBase(r.m_Subject, out LiftStats lift) ? lift.Name ?? "" : "";
+            return TryRunName(r.m_Subject, out string name) ? name : "";
+        }
+
         private void AddRecords(Entity owner, Entity sign)
         {
-            if (m_RecordSystem.Copy(owner, m_RecordRows))
-                foreach (SkiRecord r in m_RecordRows)
+            if (!m_RecordSystem.Copy(owner, m_RecordRows))
+                return;
+            bool canInjure = SkiRecordSystem.CanInjure;
+            foreach (SkiRecord r in m_RecordRows)
+                if (canInjure || r.Kind != SkiRecordKind.NoInjury)
                     m_RecordOut.Add((sign, r));
         }
     }

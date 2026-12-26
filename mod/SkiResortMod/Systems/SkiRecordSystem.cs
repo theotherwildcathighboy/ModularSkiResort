@@ -4,9 +4,8 @@
 //          and once after a load, those too. So a city from before the records starts with what its months hold.
 //   Note   a slide on a trail (SkiHazardSystem) and one outside the ski areas (SkiMapSlideSystem) report themselves. Snow the player clears on purpose
 //          (morning control, blasts, cannons) is no record.
-//   Area   a bulldozed Welcome Sign leaves its book at one of its lifts, and the next sign with that lift takes it (as SkiNewsSystem).
-//   News   at 05:00 the best broken record of the day that is over is one line in the news.
-// The busiest day is the one source of Today's record event and its chirp, the best season that of the season card's stamp.
+//   Area   a bulldozed Welcome Sign leaves its book at one of its lifts, and the next new sign with that lift takes it (as SkiNewsSystem).
+//   News   at 05:00 the city's best broken record of the day that is over is one line. Today's record event and the season card read the same book.
 
 using System;
 using System.Collections.Generic;
@@ -15,6 +14,7 @@ using Game;
 using Game.City;
 using Game.Prefabs;
 using Game.Simulation;
+using SkiResortMod.Settings;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
@@ -45,6 +45,7 @@ namespace SkiResortMod.Systems
         private readonly List<StarMonth> m_Stored = new List<StarMonth>(64);
         private readonly List<SkiSeasonMonthRow> m_Watched = new List<SkiSeasonMonthRow>(64);
         private readonly List<RecordMonth> m_Months = new List<RecordMonth>(64);
+        private readonly List<(Entity Sign, SkiRecord Row)> m_Broken = new List<(Entity, SkiRecord)>(8);
         private readonly Dictionary<Entity, int> m_HistorySeen = new Dictionary<Entity, int>();
         private readonly Dictionary<Entity, (int Month, int Best)> m_BestBefore = new Dictionary<Entity, (int, int)>();   // the busiest day before the one of Month
         private readonly Dictionary<Entity, (int Day, int Count)> m_Slides = new Dictionary<Entity, (int, int)>();
@@ -96,6 +97,10 @@ namespace SkiResortMod.Systems
         }
 
         // ---- Read side
+
+        /// <summary>False: no avalanche can injure anybody here (options, or the city's Natural disasters). The months without an injury then neither count nor show.</summary>
+        internal static bool CanInjure => HazardWorldRules.CanInjure(SkiResortSettings.MountainHazardsOn, SkiResortSettings.AvalanchesOn, SkiResortSettings.AvalancheInjuriesOn,
+                                                                     SkiHazardSystem.Current != null && SkiHazardSystem.Current.NaturalDisastersOn);
 
         /// <summary>The owner of the records outside the ski areas.</summary>
         internal Entity City => m_City.City;
@@ -174,7 +179,7 @@ namespace SkiResortMod.Systems
                 if (lift.Sign != sign || !EntityManager.LiveObject(lift.Base))
                     continue;
                 if (Copy(lift.Base, m_Other))
-                    SkiRecordRules.Join(m_Rows, m_Other);
+                    SkiRecordRules.Join(m_Rows, m_Other, MonthOf(DayNow));
                 Store(lift.Base);
                 return;
             }
@@ -190,7 +195,7 @@ namespace SkiResortMod.Systems
                 if (lift.Sign != sign || !Copy(lift.Base, m_Other))
                     continue;
                 Copy(sign, m_Rows);
-                SkiRecordRules.Join(m_Rows, m_Other);
+                SkiRecordRules.Join(m_Rows, m_Other, MonthOf(DayNow));
                 Store(sign);
                 EntityManager.RemoveComponent<SkiRecord>(lift.Base);   // perf-sync-ok: once per new sign
                 Mod.Log.Info($"Records [taken] ski area {SkiLog.Ent(sign)}: {m_Other.Count} record(s) of a Welcome Sign that is gone, from lift {SkiLog.Ent(lift.Base)}");
@@ -213,6 +218,9 @@ namespace SkiResortMod.Systems
             try
             {
                 int day = DayNow, first = FirstMonth;
+                bool over = m_Day != int.MinValue && day != m_Day;
+                int paused = over && !CanInjure ? MonthOf(day) - MonthOf(m_Day) : 0;
+                m_Broken.Clear();
                 m_Ledger.CopyAreaSigns(m_Signs);
                 foreach (Entity sign in m_Signs)
                 {
@@ -220,12 +228,16 @@ namespace SkiResortMod.Systems
                         continue;
                     bool had = Copy(sign, m_Rows);
                     bool changed = Months(sign, first, !had);
-                    if (m_Day != int.MinValue && day != m_Day)
-                        changed |= Tell(sign, MonthOf(m_Day), first);
+                    int broken = over ? SkiRecordRules.News(m_Rows, MonthOf(m_Day), first) : -1;
+                    if (broken >= 0)
+                        m_Broken.Add((sign, m_Rows[broken]));   // before Today moves the row on
+                    changed |= SkiRecordRules.Pause(m_Rows, paused);
                     changed |= Today(sign, MonthOf(day), first);
                     if (changed)
                         Store(sign);
                 }
+                if (m_Broken.Count > 0)
+                    Tell(MonthOf(m_Day), first);
                 m_Day = day;
             }
             catch (Exception e)
@@ -243,12 +255,9 @@ namespace SkiResortMod.Systems
             m_HistorySeen[sign] = revision;
             ResortStarSystem.StoredMonths(EntityManager, sign, m_Stored);
             m_SeasonReport.CopyMonths(sign, Entity.Null, m_Watched);
-            m_Months.Clear();
-            foreach (StarMonth m in m_Stored)
-            {
-                int at = m_Watched.FindIndex(w => w.Key == m.Key);
-                m_Months.Add(new RecordMonth { Key = m.Key, Guests = m.Guests, SkiDays = m.SkiDays, Net = m.Net, NetKnown = m.Known, Rides = at >= 0 ? m_Watched[at].Rides : -1 });
-            }
+            for (int i = 0; i < m_Watched.Count; i++)
+                m_Watched[i] = SeasonReportRules.InService(m_Watched[i]);
+            SkiRecordRules.Months(m_Stored, m_Watched, DayIsMonth, m_Months);
             if (!SkiRecordRules.FromMonths(m_Rows, m_Months, first, m_Counter.Ledger.MonthKey))
                 return false;
             if (started)
@@ -260,7 +269,7 @@ namespace SkiResortMod.Systems
         private bool Today(Entity sign, int month, int first)
         {
             bool changed = false;
-            if (m_SkiDays.IsArmed && m_SkiDays.MonthKey != SkiDayRules.NoMonth && m_SkiDays.TryGetArea(sign, out SkiDayAreaView view))
+            if (DayIsMonth && m_SkiDays.IsArmed && m_SkiDays.MonthKey != SkiDayRules.NoMonth && m_SkiDays.TryGetArea(sign, out SkiDayAreaView view))
             {
                 int at = SkiRecordRules.Find(m_Rows, SkiRecordKind.BusiestDay);
                 SkiRecord old = at >= 0 ? m_Rows[at] : default;
@@ -283,18 +292,18 @@ namespace SkiResortMod.Systems
             return changed | SkiRecordRules.Watch(m_Rows, month);
         }
 
-        /// <summary>The day that is over: its broken record goes to the news.</summary>
-        private bool Tell(Entity sign, int month, int first)
+        /// <summary>The day that is over: the best of the broken records goes to the news. The others are not told.</summary>
+        private void Tell(int month, int first)
         {
-            int at = SkiRecordRules.News(m_Rows, month, first);
-            if (at < 0)
-                return false;
-            SkiRecord r = m_Rows[at];
-            r.m_Told = SeasonReportRules.SeasonOfKey(month, first);
-            m_Rows[at] = r;
+            (Entity sign, SkiRecord r) = m_Broken[SkiRecordRules.Best(m_Broken)];
+            Copy(sign, m_Rows);
+            int at = SkiRecordRules.Find(m_Rows, r.Kind);
+            SkiRecord told = m_Rows[at];
+            told.m_Told = SeasonReportRules.SeasonOfKey(month, first);
+            m_Rows[at] = told;
+            Store(sign);
             SkiNewsSystem.Current?.NoteRecord(sign, r, month, SkiRecordRules.NewsKey(r.Kind, month, first));
             Mod.Log.Info($"Records [{r.Kind}] ski area {SkiLog.Ent(sign)}, {SkiMoneyRules.YearOfKey(month)}-{SkiMoneyRules.MonthOfKey(month):00}: {r.m_Value}, before this season {r.m_Before}");
-            return true;
         }
 
         private void Store(Entity owner)
@@ -308,6 +317,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The ski day, from 05:00 to 05:00, as the day ledger counts it.</summary>
         private int DayNow => SkiDayRules.LearnDayKey(SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear), m_Time.normalizedTime * 24.0);
+
+        /// <summary>A month is one day. A mod can give the year more days: then a month's counts are no record of a day.</summary>
+        private bool DayIsMonth => m_Time.daysPerYear == SeasonReportRules.Months;
 
         /// <summary>The month of a day: the day itself at the game's 12 days a year.</summary>
         private int MonthOf(int day) => SkiRecordRules.MonthOfDay(day, m_Time.daysPerYear);

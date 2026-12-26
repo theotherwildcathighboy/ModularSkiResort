@@ -26,7 +26,7 @@ import { lookLayout } from "./overviewRules";
 import type { LookRow } from "./overviewRules";
 import { AssetIcon, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg, useUnits } from "./parts";
 import { recordName, recordValue } from "./Records";
-import { recordOfNews } from "./recordRules";
+import { ofAvalanches, recordOfNews } from "./recordRules";
 import { STAR_GLYPH } from "./ResortStars";
 import { SeasonName } from "./SeasonLink";
 import { HintRow } from "./WorthALook";
@@ -98,7 +98,7 @@ function newsParts(n: NewsRow, c: City): Parts {
     case NEWS.Record: {
       const r = recordOfNews(n), at = lift ? lift.name : trail ? trail.name : "";
       return {
-        icon: <AssetIcon src="Media/Game/Icons/Trophy.svg" className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsRecord} args={{ NAME: recordName(r.kind, t) }} />,
+        icon: ofAvalanches(r.kind) ? warn(false) : <AssetIcon src="Media/Game/Icons/Trophy.svg" className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsRecord} args={{ NAME: recordName(r.kind, t) }} />,
         detail: at !== "" ? <>{at}</> : undefined, worth: recordValue(r.kind, r.value, r.extra, c.inches, t),
         open: here ? () => { if (!isFoldOpen(folds$.value, "history", "records")) toggleFold("history", "records"); openFor(c, n.sign, "history"); } : undefined,
       };
