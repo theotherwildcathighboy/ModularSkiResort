@@ -22,7 +22,7 @@ The tool does not call v2 any more. The scan runs the runs-first planner and the
 The job:
 - `Systems/QuickRunsScanJob.cs` is one scan as a pure job. The tool runs it on a worker (`Task.Run`). The test host runs the same class.
 - Step 1 is the refusal ladder. The realizer runs with no plan. A refused region is never planned.
-- Step 2 is the plan. The tool keeps the last two plans. The key is the snapshot, the region, the obstacles, the lifts, the access points, the options and the bare flag.
+- Step 2 is the plan. The tool keeps the last two plans. The key is the snapshot, the region, the obstacles, the lifts, the access points, the lodge roads, the options and the bare flag.
 - Step 3 is the realizer. It makes the `AutoPlanResult` and the `ResortPlan` that all readers use. Their types did not change.
 - One cancel token stops both. The planner returns within 250 ms. The job then has no result.
 - The progress is the planner progress times 0.85. The realizer gives no progress, so the bar shows 0.925 while it works.
@@ -65,6 +65,11 @@ its worker, after the realizer. So a pick plans nothing and needs no second scan
   says it in one line.
 - `QuickRunsRules.TrailOf` gives the trail of a planned run. A run shorter than `TrailRules.MinLengthM` has none. It is never built, so no count and no price holds it.
 - No T-bar is proposed. The parts hold only lifts of the scan's own plan.
+- A lift that no guest could reach is in no part, not in Whole either (`RoadFed`, `Net.Reach`). The skiers' own rule decides: a lodge feeds
+  a base within its 1,500 m walk when no other lift is more than 150 m nearer. `AutoPlanInput.LodgeRoads` holds the points of the ordinary
+  roads. A highway is none, as no lodge can stand on it. A standing lift or trail that ends at the base brings its skiers too. From the fed
+  lifts the rule follows the plan's graph. The scan still plans the lift, it stays on the map in gray, and a click adds it.
+- The rule does nothing when no road is known or no lift of the plan is fed: then the road is still to come.
 
 `QuickRunsToolSystem.Choices.cs` sets the switches of the picked plan (`PlanChoiceRules.Toggles`). They are the switches a click sets, so
 Build and Build lifts work as before. `m_KeepIds` holds the runs that stay on although their lift is off. The rest of the plan stays on the
@@ -84,6 +89,14 @@ map in the look of a left-out trail.
   points, so a plan of 9 km2 sends about 5 KB.
 - Cost: 0.4 to 8 ms on the worker beside a scan of 2 to 7 s (11 regions, desktop). The `[cost] plans to pick from` line gives it per scan.
 - The host mode `rf-choices <out html> [regions file]` prints the plans and draws their maps. `tests/AutoGenBatch/ChoiceTests.cs` checks them.
+
+## Trail ends that skiers pass
+A planned run may end up to 39 m from the line of the trail it joins (`ContactM`). Skiers go on to a trail only within half its width plus
+12 m, and `PlannerTrailRules.SnapEnds` reaches half the width plus 4 m. In between, a trail was a dead end. `PlannerTrailRules.JoinEnds`
+runs after the snap. It tests each planned end with `SkiLinkRules.Passes`, the reaches of the run graph for one end. It bends an end that
+fails onto a trail its corridor touches, as Connect does. It tries the three nearest trails and keeps a join only when skiers pass then.
+It never bends an end over blocked ground, and never moves a trail that stands. The `QuickRuns [trails]` line counts the joined and the
+loose ends. Tests: TrailBatch TB-LS (52 trails of a city), AutoGenBatch `LooseGate` (a first build and one beside it).
 
 Build order: cat tracks, then pistes, then lifts. Every run is built as a spine trail through TrailSystem (QuickRunsToolSystem.Trails.cs).
 The planner's cat tracks are not graded.

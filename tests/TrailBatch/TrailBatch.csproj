@@ -218,6 +218,8 @@
     <!-- StrokeJoin.cs, TB-SJ1..TB-SJ10: a trail drawn in several strokes joins into one; a stroke end snaps where the corridors touch -->
     <Compile Include="StrokeJoin.cs" />
     <Compile Include="LooseJoin.cs" />
+    <Compile Include="LooseSkiers.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
     <Compile Include="SnapBox.cs" />
     <Compile Include="PropPlanCost.cs" />
     <!-- OverlayThin.cs, TB-OV1..TB-OV7: the trail tool overlay draws fewer lines for the same picture (TrailOverlayRules.cs), its draw job draws the managed loop's lines (TrailOverlayKernel.cs) -->

@@ -164,6 +164,7 @@ namespace TrailBatch
             TrailLotTests();   // TB-LOT: the trail tool warns when a stroke crosses a resort building lot (TrailLot.cs)
             NaturalSnowTests();   // TB-NS, TB-NL8: natural trails show the game's snow, the first build after a load (NaturalSnow.cs)
             LooseJoinTests();   // TB-JL: loose trail ends join a new trail and the hub's Connect button (LooseJoin.cs)
+            LooseSkierTests();   // TB-LS: only the ends where skiers do not get through are loose, and the planner joins them (LooseSkiers.cs)
             SnapBoxTests();   // TB-SB: the trail tool snap with TrailBox, the spine point without an arc table (SnapBox.cs)
             PropPlanCostTests();   // TB-PP: the prop plan's slot test, the same plans for less work (PropPlanCost.cs)
             OverlayThinTests();   // TB-OV: the trail tool overlay, fewer lines for the same picture (OverlayThin.cs)

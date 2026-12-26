@@ -1368,11 +1368,11 @@
     // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
     S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
     // Trail 2's bottom stops short of the Cat Track. The picked trail's title row has Connect (its tip names the
-    // cat track). C# sends the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track); the band leaves it out.
+    // cat track). C# sends the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track).
     S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"] = Object.assign({}, pick, {
       runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { joinBottom: E(205) }) : r)),
       problems: [
-        { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: -1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
+        { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: 1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
       ] });
     // Connect left the end as it was: the picked trail's title has the reason under it (Trail 2: the city limits; the Cat Track: a fixed one, one with a length)
     const looseEnd = S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"];
@@ -1384,13 +1384,12 @@
     S["Ash Flat, no tool on (runs, lifts, problems), trail not graded"] = Object.assign({}, pick, {
       runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { undo: true }) : r)),
       joinRefused: { trail: E(202), partly: false, ground: true, why: "TOO_STEEP", shortM: 640 } });
-    // Ten loose trail ends in one area (a converted Corwen save). C# sends at most MaxBandRows (8) rows and `count` = all ten on each: the band
-    // leaves them out, the Trails list marks the trails.
+    // Ten loose trail ends in one area (a converted Corwen save): one row with the count, and the Trails list marks the trails.
     S["Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends"] = Object.assign({}, pick, {
       // the rows carry the joins C# sends (RunRow.joinTop / joinBottom): the Runs list marks them
       runs: pick.runs.map((r) => (r.entity.index === 206 ? r : Object.assign({}, r, { joinTop: r.entity.index % 2 ? E(205) : NULL, joinBottom: r.entity.index % 2 ? NULL : E(201) }))),
-      problems: [201, 202, 203, 204, 205, 206, 201, 202].map((n, i) => ({ sign: SIGN, code: 37, severity: 1, subject: E(n), subjectTop: E(n === 205 ? 201 : 205),
-        name: "", count: 10, pct: -1, factor: "", more: 0, detail: i % 2, ifFixed: -1, buildItem: "" })) });
+      problems: [{ sign: SIGN, code: 37, severity: 1, subject: E(201), subjectTop: E(205),
+        name: "", count: 10, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" }] });
     // a long lift name on a trail's detail (the serving lift's value is one ellipsis line, the full name its tooltip)
     S["Ash Flat, no tool on (runs, lifts, problems), long lift name"] = Object.assign({}, pick, {
       lifts: pick.lifts.map((l) => (l.entity.index === 301 ? Object.assign({}, l, { name: "Village Gondola Express to the Summit Lodge" }) : l)) });

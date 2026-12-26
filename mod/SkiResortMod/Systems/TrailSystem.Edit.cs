@@ -783,6 +783,34 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The same stations with their heights (the skiers' reach, SkiLinkRules).</summary>
+        internal void LiftStations(List<float3> tops, List<float3> bottoms)
+        {
+            tops.Clear();
+            bottoms.Clear();
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null || !m_LiftCensus.IsArmed)
+                return;
+            for (int i = 0; i < m_LiftCensus.StationCount; i++)
+            {
+                LiftCensus.Station st = m_LiftCensus.StationAt(i);
+                if (math.all(math.isfinite(st.Position)))
+                    (st.IsBase ? bottoms : tops).Add(st.Position);
+            }
+        }
+
+        /// <summary>The terrain height at a plan point, for a pure rule that asks for a few (0 without height data).</summary>
+        internal System.Func<float2, float> GroundY()
+        {
+            TerrainHeightData hd = m_Terrain.GetHeightData();
+            return p =>
+            {
+                TerrainHeightData h = hd;
+                return h.isCreated ? TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y)) : 0f;
+            };
+        }
+
         /// <summary>The lift stations' solid ground (StationGroundRules), from the census. Empty when it is not armed.</summary>
         internal void LiftStationGrounds(List<StationGround> into)
         {

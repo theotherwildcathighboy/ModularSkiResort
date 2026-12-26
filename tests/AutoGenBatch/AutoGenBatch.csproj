@@ -126,6 +126,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLinkRules.cs" Link="SkiLinkRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailJoinRules.cs" Link="TrailJoinRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEndRules.cs" Link="TrailEndRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSourceRules.cs" Link="RunSourceRules.cs" />
   </ItemGroup>
   <ItemGroup>

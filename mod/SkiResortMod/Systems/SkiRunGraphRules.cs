@@ -383,13 +383,13 @@ namespace SkiResortMod.Systems
         /// <summary>...and at most this much higher than the end (a skier skates a few meters up, never climbs).</summary>
         public const float RunOutClimbM = SkiCarrierRules.RunOutClimbM;
         /// <summary>A run end joins another run whose spine passes within its half width plus this (m).</summary>
-        public const float JoinMarginM = 12f;
+        public const float JoinMarginM = SkiLinkRules.JoinMarginM;
         /// <summary>The same for a bowl's fall line: the bowl is wide and its lines sit inside it.</summary>
         public const float BowlJoinMarginM = 30f;
         /// <summary>At least this much of the other run below the entry point (m).</summary>
-        public const float ChainMinM = 20f;
+        public const float ChainMinM = SkiLinkRules.ChainMinM;
         /// <summary>The other run's end lies at least this much lower than this end (m): every hop goes down, so no loop.</summary>
-        public const float ChainDropM = 1f;
+        public const float ChainDropM = SkiLinkRules.ChainDropM;
         /// <summary>Hops between two lifts at most (a guard; the height rule already forbids loops).</summary>
         public const int MaxHops = 16;
         /// <summary>Top transfer: another lift's base station within this of a lift's top station (plan, m) is a link: a skier at the
@@ -496,8 +496,7 @@ namespace SkiResortMod.Systems
                     if (b.EndY > a.EndY - ChainDropM)
                         continue;
                     float d = SpineDistanceMemo.Distance(memo, b.Shape, end, out float at, out float w);
-                    float reach = w * 0.5f + (b.Bowl ? BowlJoinMarginM : JoinMarginM);
-                    if (d > reach || b.LengthM - at < ChainMinM)
+                    if (!SkiLinkRules.Joins(d, w, b.LengthM - at, b.Bowl ? BowlJoinMarginM : JoinMarginM))
                         continue;
                     exits.Add(new RunExit { Kind = RunExitKind.Run, Target = k, EntryM = at, DistanceM = d });
                 }
@@ -538,7 +537,7 @@ namespace SkiResortMod.Systems
                 if (start.x < a.Box.x - pad || start.y < a.Box.y - pad || start.x > a.Box.z + pad || start.y > a.Box.w + pad)
                     continue;
                 float d = SpineDistanceMemo.Distance(memo, a.Shape, start, out float at, out float w);
-                if (!TrailRules.CorridorsTouch(d, w, b.Shape.Width[0], margin) || at < ChainMinM || a.LengthM - at < ChainMinM)
+                if (!SkiLinkRules.Branches(d, w, b.Shape.Width[0], at, a.LengthM, margin))
                     continue;
                 float entry = BranchEntryM(d, b.LengthM);
                 if (b.LengthM - entry < ChainMinM)

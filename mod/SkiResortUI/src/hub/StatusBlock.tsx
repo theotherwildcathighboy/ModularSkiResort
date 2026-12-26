@@ -14,18 +14,18 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, SNOW_NOW, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, POWER_CAUSE, PROBLEM, REACH_CAUSE, SEASON_HINT, SNOW_NOW, WORLD_PICK_KIND, buildings$, city$, convert$, entityId, hubTriggers, isNullEntity, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, nextLooseTrail, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOverNight, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
-  statusWord, todayAvailable, todaySummer, trailsNightClosed, trailsOpenNow, trailsBySnow, trailsOf,
+  statusWord, todayAvailable, todaySummer, trailListOrder, trailsNightClosed, trailsOpenNow, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
-import { historyBack$, problemsOpen$, view$ } from "./hubState";
+import { applyWorldPick, historyBack$, problemsOpen$, view$ } from "./hubState";
 import { Mountain } from "./Mountain";
 import { mountainOn, mountainStorm } from "./mountainRules";
 import { OverviewReason } from "./OverviewReason";
@@ -33,7 +33,7 @@ import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, ST
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
 import { clockText } from "./trailMapRules";
 import { IconText } from "./iconText";
-import { currentResort, liftsOf, resortEntries } from "./resortData";
+import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import styles from "./hub.module.scss";
 
 export function StatusSentence({ row, live, lifts, limited, waiting, t }: {
@@ -192,6 +192,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftBend": return <LocText entry={HUB_FMT.problemLiftBend} args={{ NAME, DEG: numArg(p.detail / 10, Unit.Angle), N }} />;
     case "liftTrainLimit": return <LocText entry={HUB_FMT.problemLiftTrainLimit} args={{ NAME, N }} />;
     case "liftLowSpan": return <LowSpanText p={p} t={t} NAME={NAME} />;
+    case "trailLooseEnd": return p.count === 1 ? <>{t(HUB_LOC.problemTrailLooseEndOne)}</> : <LocText entry={HUB_FMT.problemTrailLooseEnd} args={{ N }} />;
     case "summitLodgeNotLiftServed": return <LocText entry={HUB_FMT.problemSummitLodgeNotLiftServed} args={{ N }} />;
     case "schoolNoGreenRun": return <>{t(p.detail === 1 ? HUB_LOC.problemSchoolNoOpenRun : HUB_LOC.problemSchoolNoGreenRun)}</>;
     case "schoolsNotLinked": return <LocText entry={HUB_FMT.problemSchoolsNotLinked} args={{ N }} />;
@@ -281,11 +282,24 @@ export function bandClick(b: BandRow): ProblemClick {
   return b.group.length >= 2 ? "liftsView" : problemClick(b.row);
 }
 
+/** The trail the loose-end row went to last (its entityId): the next click goes on from there. */
+let looseAt = "";
+
+function toLooseTrail(p: ProblemRow): void {
+  const next = nextLooseTrail(trailListOrder(runsOf(runs$.value, selectedResort$.value)), looseAt);
+  const entity = next ? next.entity : p.subject;
+  if (isNullEntity(entity)) return;
+  looseAt = entityId(entity);
+  applyWorldPick({ seq: 0, kind: WORLD_PICK_KIND.Trail, entity, top: NULL_ENTITY });
+  hubTriggers.focusRun(entity);
+}
+
 export function runClick(click: ProblemClick, p: ProblemRow): void {
   if (click === "sign") hubTriggers.focusBuilding(p.subject);
   else if (click === "lift") hubTriggers.focusLift(p.subject, p.subjectTop);
   else if (click === "liftsView") view$.update("lifts");
   else if (click === "runsView") view$.update("runs");
+  else if (click === "looseTrail") toLooseTrail(p);
 }
 
 /** The single band rows whose row says it all: problemTip has no body for them, so a tooltip would only repeat the title. */
@@ -381,6 +395,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftBend": body = t(HUB_LOC.problemTipLiftBend); break;
     case "liftTrainLimit": body = t(HUB_LOC.problemTipLiftTrainLimit); break;
     case "liftLowSpan": body = <LowSpanTip p={p} t={t} />; break;
+    case "trailLooseEnd": body = t(HUB_LOC.trailJoinEndWhy); break;
     case "summitLodgeNotLiftServed":
       body = <LocText entry={HUB_FMT.problemTipSummitLodgeNotLiftServed}
         args={{ LIFT: numArg(RULE_DIST_M.summitLift, Unit.Length), TRAIL: numArg(RULE_DIST_M.summitTrail, Unit.Length) }} />;

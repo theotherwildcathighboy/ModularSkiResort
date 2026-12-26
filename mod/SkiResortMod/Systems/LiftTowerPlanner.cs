@@ -2474,11 +2474,16 @@ namespace SkiResortMod.Systems
         public static float LowSpanTol(LiftTowerPlanConstants c) => KeepTol(c);
 
         /// <summary>A span whose lowest carrier passes <paramref name="clearM"/> above the ground warns (LiftLowSpan) under the floor
-        /// <paramref name="floorM"/> less LowSpanTolM. Warn only: the line is never changed.</summary>
+        /// <paramref name="floorM"/> less LowSpanTolM.</summary>
         public static bool LowSpan(float clearM, float floorM) => clearM < floorM - LowSpanTolM;
 
         /// <summary>LowSpan with the floor and the tolerance of a lift type.</summary>
         public static bool LowSpan(float clearM, LiftTowerPlanConstants c) => clearM < c.FloorM - LowSpanTol(c);
+
+        /// <summary>A low span to fit again (LiftTowerFitSystem.GroundRose): it was not low the last time it was measured
+        /// (<paramref name="beforeM"/> NaN), or it lost this much since. A span the fit cannot clear is so asked for once, not again and again.</summary>
+        public const float RefitDropM = 0.25f;
+        public static bool SpanSank(float beforeM, float nowM) => float.IsNaN(beforeM) || nowM <= beforeM - RefitDropM;
 
         /// <summary>The signed xz offset of <paramref name="p"/> from the chord <paramref name="a"/> -> <paramref name="b"/> (left of
         /// the direction is positive). 0 for a chord shorter than 1 mm.</summary>

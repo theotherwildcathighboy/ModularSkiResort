@@ -69,6 +69,7 @@ const COST_TEXT: Readonly<Partial<Record<ProblemVariant, LocEntry>>> = {
   lodgeNotSlopeside: HUB_LOC.lookReach,
   summitLodgeNotLiftServed: HUB_LOC.lookSummit,
   schoolNoGreenRun: HUB_LOC.lookSchool,
+  trailLooseEnd: HUB_LOC.lookLooseEnd,
   depotNoRoad: HUB_LOC.lookDepotRoad,
   depotNoLine: HUB_LOC.lookDepotLine,
   hazardClosed: HUB_LOC.problemTipHazardClosed,

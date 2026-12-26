@@ -128,7 +128,8 @@ LiftClearanceSystem measures every lift edge's HV rope lanes (the carriers' lane
 `MeasureBends` keeps the row's lowest such edge in the same walk. The row fields are `LowSpan`, `LowClearM`, `LowFrom` (the last tower
 walked, 0 = the start station), `LowTo` (the next tower walked, 0 = the walk ends first), `LowEdge` and `LowAt`. They are hashed. The
 system runs after the census: on census builds, on Updated lift edges and every 600 frames (raised terrain updates no lift entity). It
-takes at most 256 samples a frame. A changed set calls `RequestBuild("low spans")`. Tests: LiftBatch BT-12.
+takes at most 256 samples a frame. A changed set calls `RequestBuild("low spans")`. A span that is newly low, or
+sank further, first goes to `LiftTowerFitSystem.GroundRose`, which fits its line again. Tests: LiftBatch BT-12.
 
 ## Pure file
 The file uses only `using System;`, `System.Collections.Generic` and `Unity.Mathematics` (the test-host rule of tests/SlopeBatch).

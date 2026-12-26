@@ -675,8 +675,6 @@ namespace SkiResortMod.Systems
         private readonly List<HubProblemLift> m_PLifts = new List<HubProblemLift>(8);
         private readonly List<int> m_PLiftRows = new List<int>(8);
         private readonly List<HubProblem> m_POut = new List<HubProblem>(16);
-        private readonly List<TrailSystem.LooseEndRow> m_PLoose = new List<TrailSystem.LooseEndRow>(TrailSystem.MaxLooseRows);   // the area's loose trail ends
-        private readonly List<bool> m_PLooseTops = new List<bool>(TrailSystem.MaxLooseRows);
         // Reused scratch (no per-recompute allocation).
         private readonly List<int> m_CensusResort = new List<int>(8);                              // census row → resort (−1 Not linked)
         private readonly List<LiftServedRule.Lift> m_AreaServeLifts = new List<LiftServedRule.Lift>(8);   // one area's lifts
@@ -4106,10 +4104,7 @@ namespace SkiResortMod.Systems
                 SchoolFacts(notLinked ? Entity.Null : sign, out int schoolsHere, out Entity firstSchool,
                             out int schoolsNoRoad, out Entity firstSchoolNoRoad);
                 // the area's trail ends short of another trail (TrailSystem.Joins.cs); none on the Not linked entry
-                m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, TrailSystem.MaxLooseRows, m_PLoose, out int looseTotal);
-                m_PLooseTops.Clear();
-                foreach (TrailSystem.LooseEndRow le in m_PLoose)
-                    m_PLooseTops.Add(le.Top);
+                int looseEnds = m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, out TrailSystem.LooseEndRow loose);
                 var input = new HubProblemInput
                 {
                     Unlinked = notLinked,
@@ -4160,7 +4155,7 @@ namespace SkiResortMod.Systems
                     // Road-less top-level schools join LodgeNoRoad. Unlinked ones get their Not linked row.
                     SchoolsNoRoad = notLinked ? 0 : schoolsNoRoad,
                     FreeSchools = notLinked ? schoolsHere : 0,
-                    LooseEnds = m_PLooseTops, LooseEndsTotal = looseTotal,
+                    LooseEnds = looseEnds, LooseFirstTop = loose.Top,
                 };
                 HubProblems.Build(in input, m_POut);
                 for (int i = 0; i < m_POut.Count; i++)
@@ -4213,11 +4208,11 @@ namespace SkiResortMod.Systems
                         subject = lift.LowEdge;
                         subjectTop = Entity.Null;
                     }
-                    // TrailLooseEnd: the trail (the click picks it) and the trail it could join
-                    if (p.Code == HubProblemCode.TrailLooseEnd && p.Item >= 0 && p.Item < m_PLoose.Count)
+                    // TrailLooseEnd: the first trail and the trail beside it (the hub's click goes on through the trails' own rows)
+                    if (p.Code == HubProblemCode.TrailLooseEnd)
                     {
-                        subject = m_PLoose[p.Item].Trail;
-                        subjectTop = m_PLoose[p.Item].Host;
+                        subject = loose.Trail;
+                        subjectTop = loose.Host;
                     }
                     // LodgeNoRoad: the lodge's cat track stops short. Detail = the meters it lacks, the top = what it stops short of (Null: a linked track)
                     int detail = p.Detail;

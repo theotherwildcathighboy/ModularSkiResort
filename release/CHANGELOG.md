@@ -260,6 +260,8 @@ Notes...
 - Planned stations now keep about 30 m from the lines of other lifts, planned or built. Where the ground leaves no room, a station can still stand closer.
 - After the lifts are built, one line says how many base stations still need a road or a wire with power, with a button to each one. It goes away when all have power.
 - The first click on Build no longer scans the region again when nothing has changed.
+- Skiers now get from every planned trail to the next one. Until now, some trails ended a few meters short of another trail, and skiers did not go on there.
+- The planner leaves out a lift that no guest could reach, because no lodge can feed its base station and no trail leads there. It stays on the map in gray, and a click adds it.
 
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
@@ -278,6 +280,8 @@ Notes...
 - "Other figures" is gone from the Finances view. The season's pass sales are in "Season pass", last month's ticket income is in the tooltip of the lift tickets, and the tourist spending is in the Attraction view.
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
+- Trail ends that stop short of another trail are one line in "Worth a look" now, with their number. A click goes from one trail to the next. An end where skiers get across anyway no longer counts, and its trail has no warning mark.
+- When the ground rises under a lift line, for example from a new trail, the towers now adjust so that the chairs do not hang too low.
 - At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.
 - The card of a building no longer covers the game's panel when a list of stops or residents stands beside it. At large text sizes, its labels are no longer cut.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.

@@ -163,7 +163,7 @@ export const PROBLEM = {
   HazardDebris: 34,  // trails a slide buried (sev 1). Uses `count`
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
-  TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
+  TrailLooseEnd: 37,  // trail ends that stop short of another trail and that skiers do not pass (sev 1), one row per area. `count` = how many, `subject` = the first trail, `subjectTop` = the trail beside it, `detail` 0 = its top, 1 = its bottom
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
   DepotNoLine: 39,  // a bus depot with a road stands and no line serves a lodge of any ski area (sev 1). `subject` = the first such depot
   SkiingOff: 40,  // guests do not ski after an error of the mod. `detail` = SKIING_OFF. sev 3 (all) or 2 (the way down only). `subject` = the sign
@@ -1653,7 +1653,7 @@ export interface RunRow {
   parkWait: number;
   parkWaitNowCm: number;
   parkWaitNeedCm: number;
-  /** The trails its loose top / bottom stops short of (C# TrailSystem.LooseEndsOf: the corridors touch, nothing holds the end): the
+  /** The trails its loose top / bottom stops short of (C# TrailSystem.LooseEndsOf: the corridors touch, skiers do not get across): the
    *  row's Join loose end (joinLooseEnd). Null when none. */
   joinTop: Entity;
   joinBottom: Entity;

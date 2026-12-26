@@ -491,6 +491,7 @@ namespace SkiResortMod.Systems
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             input.Pinned = CollectPinned(region);
             input.Access = CollectAccess(region);
+            input.LodgeRoads = CollectLodgeRoads(region);
             input.TreeLineY = !m_TreeLineStale && m_TreeLineEst.Source != TreeLineSource.None && math.isfinite(m_TreeLineEst.Height)
                 ? m_TreeLineEst.Height
                 : float.NaN;
@@ -591,6 +592,50 @@ namespace SkiResortMod.Systems
             h = (h ^ (uint)id.Index) * 16777619u;
             h = (h ^ (uint)id.Version) * 16777619u;
             return h;
+        }
+
+        /// <summary>The points of the ordinary roads (TrailSystem.IsMajorRoad: no highway) within a lodge's walk of the region's bounds, as the
+        /// centers of the LodgeRoadCellM squares they pass (AutoPlanInput.LodgeRoads): a dense city gives few points. Sorted, null when none.</summary>
+        private float2[] CollectLodgeRoads(float2[] region)
+        {
+            const float LodgeRoadCellM = 50f;
+            if (!PlanGeometry.BBox(region, out float2 lo, out float2 hi))
+                return null;
+            var box = new Bounds2(lo - PlanChoiceRules.LodgeWalkM, hi + PlanChoiceRules.LodgeWalkM);
+            var cells = new HashSet<int2>();
+            if (m_NetSearch == null)
+                m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new NativeList<Entity>(1024, Allocator.Temp);
+            try
+            {
+                var it = new XzBoxCollector(box, found);
+                tree.Iterate(ref it);
+                for (int i = 0; i < found.Length; i++)
+                {
+                    Entity e = found[i];
+                    if (!EntityManager.HasComponent<Game.Net.Road>(e) || !EntityManager.HasComponent<Game.Net.Edge>(e) ||
+                        EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
+                        !EntityManager.TryGetComponent(e, out Game.Net.Curve curve) || !EntityManager.TryGetComponent(e, out Game.Prefabs.PrefabRef prefab) ||
+                        TrailSys.IsMajorRoad(prefab.m_Prefab))
+                        continue;
+                    int steps = math.max(1, (int)math.ceil(curve.m_Length / LodgeRoadCellM));
+                    for (int k = 0; k <= steps; k++)
+                        cells.Add((int2)math.floor(MathUtils.Position(curve.m_Bezier, k / (float)steps).xz / LodgeRoadCellM));
+                }
+            }
+            finally
+            {
+                found.Dispose();
+            }
+            if (cells.Count == 0)
+                return null;
+            var points = new List<float2>(cells.Count);
+            foreach (int2 c in cells)
+                points.Add((new float2(c) + 0.5f) * LodgeRoadCellM);
+            points.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            return points.ToArray();
         }
 
         /// <summary>Road edge samples (both ends of each live road edge plus every AccessStepM along its curve, the step widened so the

@@ -1,7 +1,7 @@
-// Loose trail ends that join another trail: the join a built trail makes at draw time, the hub's Connect and its band row.
-// One rule with the conversion (TrailConvertRules.JoinLooseEnds, TrailEditRules.JoinLooseEnd: both half widths + CorridorMarginM).
+// Loose trail ends that join another trail: at the build, by the hub's Connect, in a conversion (TrailConvertRules, TrailEditRules.JoinLooseEnd).
 // Held ends: TrailEndRules.Held. A bowl hosts nothing; a trail of the same group (one old run's network) hosts no sibling. A cat track's
 // loose ends are listed and Connect joins them (graded, TrailSystem.TrackEarth.cs), but a trail built beside it never moves them.
+// Listed: only an end where skiers do not get through (SkiLinkRules.Passes, the caller's passes test).
 // Pure file: System + Unity.Mathematics (tests/TrailBatch LooseJoin.cs, tests/MigrationBatch JoinEnds.cs).
 
 using System;
@@ -88,10 +88,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every loose end of the trails that a trail of another group could take (the hub's "Join loose end" and its band
         /// row): LooseEndsOf for each trail. The host index is into <paramref name="shapes"/>. <paramref name="prune"/>: as in JoinsOnto.
-        /// <paramref name="buildings"/>: as in LooseEndsOf.</summary>
+        /// <paramref name="buildings"/>, <paramref name="passes"/>: as in LooseEndsOf.</summary>
         public static List<LooseJoin> LooseEnds(IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<long> groups,
                                                 IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, bool prune = true,
-                                                IReadOnlyList<float2[]> buildings = null)
+                                                IReadOnlyList<float2[]> buildings = null, Func<TrailShape, int, bool, bool> passes = null)
         {
             var r = new List<LooseJoin>();
             int n = shapes == null ? 0 : shapes.Count;
@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
             var map = new List<int>();
             List<TrailBox> boxes = prune ? TrailBox.Of(shapes) : null, hostBoxes = prune ? new List<TrailBox>(n) : null;
             for (int i = 0; i < n; i++)
-                LooseEndsOf(i, shapes, kinds, groups, liftTops, liftBottoms, hosts, map, r, false, boxes, hostBoxes, buildings);
+                LooseEndsOf(i, shapes, kinds, groups, liftTops, liftBottoms, hosts, map, r, false, boxes, hostBoxes, buildings, null, passes);
             return r;
         }
 
@@ -109,11 +109,13 @@ namespace SkiResortMod.Systems
         /// shape (the hub applies both in one edit; the bends are at most 45 % of the trail each, so they never overlap). Returns how many.
         /// <paramref name="boxes"/> (TrailBox.Of(shapes)) with <paramref name="hostBoxes"/> (a scratch list) skip the trails out of reach:
         /// the same answer; null scans every trail. <paramref name="buildings"/>: the lots of the resort buildings (TrailEndTargets); null =
-        /// not known yet, and then no end of a cat track counts as loose, since it may serve one. <paramref name="refused"/>: as in JoinsOnto.</summary>
+        /// not known yet, and then no end of a cat track counts as loose, since it may serve one. <paramref name="refused"/>: as in JoinsOnto.
+        /// <paramref name="passes"/> (the shape, its index, at its start): true = skiers get through there as it is, so the end is not loose.</summary>
         public static int LooseEndsOf(int i, IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<long> groups,
                                       IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, List<TrailShape> hosts, List<int> map,
                                       List<LooseJoin> into, bool chain, IReadOnlyList<TrailBox> boxes = null, List<TrailBox> hostBoxes = null,
-                                      IReadOnlyList<float2[]> buildings = null, Func<int, TrailShape, bool> refused = null)
+                                      IReadOnlyList<float2[]> buildings = null, Func<int, TrailShape, bool> refused = null,
+                                      Func<TrailShape, int, bool, bool> passes = null)
         {
             TrailShape s = shapes[i];
             byte kind = kinds[i];
@@ -134,7 +136,7 @@ namespace SkiResortMod.Systems
                 if (TrailEndRules.Held(atStart, s.Pos[k], s.Width[k], i, kind, targets))
                     continue;
                 TrailShape j = JoinOnto(s, atStart, hosts, out SnapPoint snap, hostBoxes);
-                if (j == null || (refused != null && refused(i, j)))
+                if (j == null || (refused != null && refused(i, j)) || (passes != null && passes(s, i, atStart)))
                     continue;
                 into.Add(new LooseJoin { Trail = i, AtStart = atStart, Host = map[snap.Target], Snap = snap, Shape = j });
                 found++;

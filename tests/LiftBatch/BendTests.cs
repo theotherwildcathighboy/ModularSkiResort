@@ -233,6 +233,13 @@ namespace LiftBatch
             float gd = LiftTowerPlanConstants.For("gondola").FloorM, tram = LiftTowerPlanConstants.For("tram").FloorM;
             Check(fg == 3f && dq == 3f && gd == 3f && tram == 5f, W, $"floors FG/DQ/GD 3 m, tram 5 m; got {fg}/{dq}/{gd}/{tram}");
             Check(LiftTowerPlanner.LowSpanTolM == LiftTowerPlanner.KeepTolM, W, "the warning's tolerance is the fit's keep tolerance");
+            // the ground rose under a line: it is fitted again once, not at every pass that finds it low
+            Check(LiftTowerPlanner.SpanSank(float.NaN, 2.2f) && LiftTowerPlanner.SpanSank(2.4f, 2.1f) && !LiftTowerPlanner.SpanSank(2.2f, 2.2f) && !LiftTowerPlanner.SpanSank(2.2f, 2.1f) &&
+                  !LiftTowerPlanner.SpanSank(2.0f, 2.3f), W, "a new low span, one that sank further, the same one, live noise, one that rose");
+            string pass = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftClearanceSystem.cs"));
+            string fits = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftTowerFitSystem.cs"));
+            Check(pass.IndexOf("?.GroundRose(sank);", StringComparison.Ordinal) > 0 && pass.IndexOf("?.GroundRose(sank);", StringComparison.Ordinal) < pass.IndexOf("RequestBuild(\"low spans\")", StringComparison.Ordinal) &&
+                  fits.Contains("m_Pending.Add((comps[c], baseline && !rose));"), W, "the lines are handed over before the census build that queues them, and the load's keep does not stop them");
             // The field figures (r49 Corwen; DECISIONS 588's bridge cases)
             Check(!LiftTowerPlanner.LowSpan(2.5f, fg), W, "Gully Express 2.5 m (FG, the planner's own line within KeepTolM): no warning");
             Check(!LiftTowerPlanner.LowSpan(2.59f, fg), W, "2.59 m (detail 25 rounds down from up to 2.59): no warning");

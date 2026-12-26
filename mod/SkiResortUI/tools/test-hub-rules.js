@@ -1560,7 +1560,8 @@ function run(srcDir) {
     // guests 5650 -> 5710: the room's tip after sunset, when only the lit trails count (in place of the trails' tip).
     // overview 19434 -> 19460, card 816 -> 1010, buildings 1640 -> 1795, build 4215 -> 4365: the avalanche cannon: its line of the Today page (two
     // forms, one shows), its card (six lines, at most four show), why one clears nothing (four lines, one shows), its tile.
-    const HUB_TEXT_BUDGET = { page: 6980, news: 600, overview: 19460, card: 1010, trails: 11430, lifts: 3060, guests: 5710, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
+    // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
+    const HUB_TEXT_BUDGET = { page: 6980, news: 600, overview: 19600, card: 1010, trails: 11430, lifts: 3060, guests: 5710, buildings: 1795, money: 6380, history: 1420, season: 2220, build: 4365, tools: 15090 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -1874,10 +1875,10 @@ function run(srcDir) {
       [band.length, band[1].group.length, band[band.length - 1].row.code, R.bandSlots(band).more], [8, 4, 32, 7]);
   }
   {
-    // Loose trail ends draw no band row, however many C# sends, and a real problem behind them is the first row
-    const loose = (n, total) => Array.from({ length: n }, (_, i) => P(A, 37, 1, { subject: E(100 + i), subjectTop: E(200), detail: i % 2, count: total }));
-    eq("T39.3 eight loose-end rows (count 10) draw no band row; beside a No power row: one band line, no more problems",
-      [R.bandRowsOf(loose(8, 10), A).length, R.foldBandRows(R.bandRowsOf(loose(2, 2).concat([P(A, 6, 2, { name: "Lift 1" })]), A)).map((b) => b.row.code)], [0, [6]]);
+    // Loose trail ends are one row with a count (C# sends one), behind a real problem (C# sorts by severity)
+    const loose = P(A, 37, 1, { subject: E(100), subjectTop: E(200), count: 49 });
+    eq("T39.3 49 loose trail ends: one band line, after the No power row",
+      R.foldBandRows(R.bandRowsOf([P(A, 6, 2, { name: "Lift 1" }), loose], A)).map((b) => [b.row.code, b.group.length, b.row.count]), [[6, 1, -1], [37, 1, 49]]);
     // The pager moves a section heading (with its divider and PagePart) to the next page with its board
     // rows: 0 PagePart, 1 content, 2 PagePart, 3 divider, 4 heading, 5 board (does not fit). A heading at a page start stays.
     const h = [false, false, false, false, true, false], m = [true, false, true, true, false, false], ht = [0, 40, 0, 9, 30, 200];
@@ -4891,11 +4892,17 @@ function run(srcDir) {
   {
     // loose trail ends (code 37) and the snow stake
     const hubRulesCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
-    eq("T-r206.1 code 37 TrailLooseEnd: the C# enum value; no band row, for its top and its bottom: its trail's row marks it, and it hides no real problem",
-      [BIND.PROBLEM.TrailLooseEnd, /TrailLooseEnd = (\d+),/.exec(hubRulesCs)?.[1] === "37", R.problemVariant(P(A, 37, 1, { detail: 0 })),
-        R.problemVariant(P(A, 37, 1, { detail: 1 })), R.bandRowsOf([P(A, 37, 1, { detail: 1 }), P(A, 4, 2, { pct: 50 })], A).map((p) => p.code),
+    eq("T-r206.1 code 37 TrailLooseEnd: the C# enum value; one hint row with the count, and the trail's own row marks the end",
+      [BIND.PROBLEM.TrailLooseEnd, /TrailLooseEnd = (\d+),/.exec(hubRulesCs)?.[1] === "37", R.problemVariant(P(A, 37, 1, { count: 12 })),
+        R.problemClick(P(A, 37, 1, { count: 12 })), R.bandRowsOf([P(A, 4, 2, { pct: 50 }), P(A, 37, 1, { count: 12 })], A).map((p) => p.code),
         /p\.joinTop !== null \|\| p\.joinBottom !== null\) && <Glyph src="Media\/Glyphs\/Warning\.svg"/.test(fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"))],
-      [37, true, null, null, [4], true]);
+      [37, true, "trailLooseEnd", "looseTrail", [4, 37], true]);
+    const end = (i, top, bottom) => ({ entity: { index: i, version: 1 }, joinTop: { index: top, version: 1 }, joinBottom: { index: bottom, version: 1 } });
+    const none = (i) => ({ entity: { index: i, version: 1 }, joinTop: BIND.NULL_ENTITY, joinBottom: BIND.NULL_ENTITY });
+    const list = [none(1), end(2, 5, 0), none(3), { ...none(4), joinBottom: { index: 1, version: 1 } }];
+    const hop = (last, rows = list) => { const r = R.nextLooseTrail(rows, last); return r && r.entity.index; };
+    eq("T-r206.1b nextLooseTrail: the first loose trail, the next one per click, round again; a trail that is connected or gone since; none",
+      [hop(""), hop("2:1"), hop("4:1"), hop("2:1", [none(1), none(2), none(3), list[3]]), hop("9:1"), hop("", [none(1)])], [2, 4, 2, 4, 2, null]);
     const st = (d, n, inches) => { const s = R.snowStake(d, n, inches); return s && [Math.round(s.topCm), +s.depthAt.toFixed(3), +s.newFromAt.toFixed(3), s.ticks.length,
       s.ticks.filter((k) => k.label !== null).map((k) => k.label)]; };
     eq("T-r206.2 snowStake: unknown depth none; 0 in, 30 in with 18 cm new, 120 in the short scale; 150 in and 315 in the tall one (the map's top fits)",
