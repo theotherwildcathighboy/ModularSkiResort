@@ -116,8 +116,8 @@
     varietyBands: 7, verticalShortM: 0,
     // Contract 48 (T212): every band and a cat track count while open.
     bandsWhenOpen: 15,
-    // Contract 50 (T226 / T225): 2 lift lines and 3 lodge points (size 2 + 0.5 + 0.75 = 3.25 %) x 90 % open = 2.93 %; one merged hotel.
-    bonusPct: 2.93, bonusSizePct: 3.25, bonusLiftLines: 2, bonusTierPoints: 3, bonusOpenSharePct: 90,
+    // 2 stars (2 % each) x 90 % open = 3.6 %; one merged hotel.
+    bonusPct: 3.6, bonusSizePct: 4, bonusStars: 2, bonusOpenSharePct: 90,
     hotelGuests: 1240, hotelRented: 482, hotelRooms: 1029,
     // Contract 53 (T237 / T238): nothing closed for the off-season.
     lodgesOffSeason: 0, schoolOffSeason: false,
@@ -152,7 +152,7 @@
     dayWorthPct: 100, passLimit: 430, passesInForce: 420, passLimitBy: 1, passTicket: 65, seasonPassTicket: 65, passSeasonPct: 100, skiDaysRoom: 480,
     budgets: [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29],
   };
-  const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
+  const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusStars: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
     { sign: SIGN, code: 5, severity: 2, subject: E(302), subjectTop: E(312), name: "Lift 2", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 51, buildItem: "" },   // B5b: attraction 44 -> 51 powered
     { sign: SIGN, code: 6, severity: 2, subject: E(303), subjectTop: E(313), name: "Lift 3", count: 1, pct: 0, factor: "", more: 0, detail: 1, ifFixed: 4, buildItem: "liftGondola" },
@@ -505,8 +505,8 @@
     for (const g of [...grades].reverse()) ground.unshift(Math.round(ground[0] + g * 1.2));
     return { ground, grades, bands: grades.map(bandOf), band: bandOf(Math.max(...pcts)), gradePct: Math.max(...pcts) };
   };
-  const base = { hubOpen: false, contract: 143, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
-    resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
+  const base = { hubOpen: false, contract: 170, hubMotion: false, hiddenHints: [], toolFacts: NO_FACTS, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+    resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [], resortStars: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -1566,6 +1566,7 @@
     const seasonAt = (h, key) => Math.floor((key - first(h)) / 12);
     const netAt = (h, i) => h.flags[i] & 16 ? null : h.ticketIncome[i] + h.lodgeIncome[i] + h.passIncome[i] + h.lessonIncome[i]
       - h.liftCost[i] - h.runCost[i] - Math.max(0, h.buildingsCost[i]) - Math.max(0, h.wagesCost[i]);
+    const guestsAt = (h, i) => h.tourists[i] + h.residents[i];
     const finding = (kind, months, month, guests, cost, worth, lift) =>
       ({ kind, monthMask: months.reduce((a, m) => a | (1 << m), 0), month, guests, cost, worth, lift: lift || NULL });
     const report = (h, over, findings, noPower = []) => {
@@ -1574,7 +1575,7 @@
       h.flags.forEach((f, i) => {
         const key = h.firstMonthKey + i, m = ((key % 12) + 12) % 12, n = netAt(h, i);
         if (n !== null && seasonAt(h, key) === season) { months++; net += n; }
-        if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0, offMin: m === 1 ? 30 : 0 });
+        if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0, offMin: m === 1 ? 30 : 0, rides: Math.round(guestsAt(h, i) * 9.4) });
       });
       return { sign: h.sign, season, over: over ? season : season - 1, months, net, findings, noPower, watch };
     };
@@ -1593,7 +1594,7 @@
     const of = (rows, months) => rows.reduce((a, k) => a + months.reduce((b, m) => b + h[k][h.flags.length - 12 + ((m + 6) % 12)], 0), 0);
     const guestsIn = (months) => of(["tourists", "residents"], months), costIn = (months) => of(["liftCost", "runCost", "buildingsCost", "wagesCost"], months);
     const spring = [2, 3, 4], lossIn = (months) => Math.round((costIn(months) - of(["ticketIncome", "lodgeIncome", "lessonIncome"], months)) * 0.8 / 100) * 100;
-    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { history: [h, S["Ash Flat, closed for the summer"].history[1]],
+    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { hiddenHints: [{ sign: SIGN, ids: ["seasoncard"] }], history: [h, S["Ash Flat, closed for the summer"].history[1]],
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
       seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
@@ -1676,6 +1677,18 @@
       const LONG = "Kaiserschmarrn-Panoramasesselbahn Hinterwald";
       S["Overview, long texts"] = Object.assign({}, one, { problems: one.problems.map((p) => (p.name ? Object.assign({}, p, { name: LONG }) : p)), lifts: one.lifts.map((l) => Object.assign({}, l, { name: LONG })), operations: ops,
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
+      // The resort stars and the season card: a season that is over, with and without a record
+      const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
+      const starred = (stars, needs) => ({ resortStars: [{ sign: SIGN, stars, needs }] });
+      S["Overview, three stars"] = day(starred(3, [need(5, 122, 150), need(6, 410, 500), need(8, 212000, 0, { months: 9, monthsNeeded: 12 })]));
+      S["Overview, four stars, a loss"] = day(starred(4, [need(5, 208, 240), need(6, 1133, 1000, { done: true }), need(9, 71, 80, { months: 12, monthsNeeded: 12 })]));
+      S["Overview, five stars"] = day(starred(5, []));
+      const card = Object.assign({}, over, { hiddenHints: [], resorts: [row()], problems: [], history: [over.history[0]], seasonReport: [report(over.history[0], true, [])], lifts: okLifts });
+      S["Overview, season card waits"] = Object.assign({}, card, starred(3, [need(5, 122, 150), need(8, -38000, 0, { months: 12, monthsNeeded: 12 })]));
+      const big = Object.assign({}, over.history[0]);
+      for (const k of ["tourists", "residents", "ticketIncome", "lodgeIncome"]) big[k] = big[k].map((v, i) => (i >= big.flags.length - 12 ? Math.round(v * 1.4) : v));
+      S["Season card, a record"] = Object.assign({}, card, starred(4, []), { history: [big], seasonReport: [report(big, true, [])] });
+      S["Season card, long name, season report"] = Object.assign({}, S["Season card, a record"], starred(5, []), { resorts: [Object.assign({}, row(), { name: "Garmisch-Partenkirchener Zugspitzgebiet", customName: true })] });
       for (const n of Object.keys(S)) if (/^Overview, /.test(n)) S[n] = Object.assign({}, S[n], {   // no tool runs there
         build: S[n].build.map((b) => Object.assign({}, b, { active: false })), glade: Object.assign({}, S[n].glade, { active: false }) });
     }

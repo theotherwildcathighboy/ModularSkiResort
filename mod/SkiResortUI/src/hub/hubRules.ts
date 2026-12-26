@@ -1642,17 +1642,10 @@ export function bonusCapped(city: CityStats): boolean {
   return city.tourismBonusCapPct > 0 && city.tourismBonusSumPct > city.tourismBonusCapPct + 0.005;
 }
 
-/** The area's bonus parts for the tip, in percent: base (2 when the area qualifies, else 0), lift lines x 0.25, lodge points x 0.25, and
- *  the open share 0..100. null without a score (-1). The numbers are TourismBonusRules' (ResortBatch TB-1). */
-export function bonusParts(l: ResortLive | null): { base: number; lifts: number; lodges: number; openPct: number } | null {
+/** The area's bonus parts for the tip: its stars, what they give in percent (C# TourismBonusRules), the open share 0..100. null without a score (-1). */
+export function bonusParts(l: ResortLive | null): { stars: number; size: number; openPct: number } | null {
   if (!l || !(l.bonusPct >= 0) || !(l.bonusSizePct >= 0)) return null;
-  const qualifies = l.bonusSizePct > 0;
-  return {
-    base: qualifies ? 2 : 0,
-    lifts: qualifies ? 0.25 * l.bonusLiftLines : 0,
-    lodges: qualifies ? 0.25 * l.bonusTierPoints : 0,
-    openPct: l.bonusOpenSharePct,
-  };
+  return { stars: Math.max(0, l.bonusStars), size: l.bonusSizePct, openPct: l.bonusOpenSharePct };
 }
 
 /** The Net's eight rows of the month so far, in the
@@ -1805,8 +1798,8 @@ export function scoreBarParts(attraction: number, full: number): [number, number
   return [a, f - a, SCORE_MAX - f];
 }
 
-/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of SCORE_MAX, C# SkiResortScore.MaxAttraction). */
-export const SCORE_TICKS: readonly number[] = [10, 50, 120, 240];
+/** The score bar's ticks: the attraction the stars 2 to 5 need (C# ResortStarRules.AttractionGoal), out of SCORE_MAX (C# SkiResortScore.MaxAttraction). */
+export const SCORE_TICKS: readonly number[] = [50, 100, 150, 240];
 export const SCORE_MAX = 300;
 
 export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
@@ -1835,7 +1828,7 @@ export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; gr
 
 /** The label row as flex cells, each label's cell centered on its tick (a
  *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
- *  Park 10 [0, 20], Attraction 50 [30, 70], Landmark 120 [85, 155] of 300. Gaps of 0 are left out. */
+ *  50 [25, 75], 100 [75, 125], 150 [125, 175], 240 [195, 285] of 300. Gaps of 0 are left out. */
 export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
   const out: ScoreLabelCell[] = [];
   let prev = 0;

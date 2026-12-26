@@ -1,13 +1,10 @@
 // Resort city tourism bonus: the pure rules. ResortTourismBonusSystem applies the result as ONE relative city
 // Attractiveness modifier (the vanilla airport pattern); the hub shows it.
 //
-//   size  = BasePct + PerLiftLinePct x lift lines + PerTierPointPct x lodge tier points     (an area needs >= 1 running lift and >= 1 lodge)
-//   bonus = size x open share                                                              (per ski area)
-//   city  = min(cap, sum of the areas' bonuses)                                            (cap = the "Resort tourism bonus" option, 0 = off)
+//   size  = PerStarPct x the area's stars (ResortStarRules)
+//   bonus = size x open share                              (per ski area)
+//   city  = min(cap, sum of the areas' bonuses)            (cap = the "Resort tourism bonus" option, 0 = off)
 //
-// Lift lines   = the area's complete, powered census rows (Result.LiftsCounted): one lift line, not its sections.
-// Tier points  = Hut 1, Mid 2, Summit 3, Grand 3, a merged lodge 2, the A-frame 1 (smallest tier beside the hut; the
-//                ruling names no A-frame value). Active lodges only: an off-season lodge the mod closed does not count.
 // Open share   = what the score counts now over what it would count fully open: (RunsValue + LiftsApplied) / (RunsValueFull + LiftsValue).
 //                In season with every run open it is 1. Closed runs lower it. In summer the runs count 0 and the lifts their summer share,
 //                so a summer-open resort keeps a small part (Result fields of the same recompute, SkiResortScore step 4-6).
@@ -23,16 +20,12 @@ namespace SkiResortMod.Systems
 {
     public static class TourismBonusRules
     {
-        public const double BasePct = 2.0;
-        public const double PerLiftLinePct = 0.25;
-        public const double PerTierPointPct = 0.25;
+        public const double PerStarPct = 2.0;
 
         // The option "Resort tourism bonus" (the city-wide cap), percent: 0-20, step 1, default 10, 0 = off.
         public const int CapMinPct = 0;
         public const int CapMaxPct = 20;
         public const int CapDefaultPct = 10;
-
-        public const int MergedTierPoints = 2;
 
         /// <summary>A logged line when the applied city bonus moved at least this many percentage points since the last line, or turned
         /// on / off (the open share moves it in small steps all day).</summary>
@@ -41,34 +34,8 @@ namespace SkiResortMod.Systems
         /// <summary>The option's value clamped to [CapMinPct, CapMaxPct].</summary>
         public static int ClampCapPct(int pct) => pct < CapMinPct ? CapMinPct : pct > CapMaxPct ? CapMaxPct : pct;
 
-        /// <summary>Tier points of one active lodge. <paramref name="lodgeId"/> = LodgeDef.Id. A merged building counts MergedTierPoints
-        /// whatever its tier. An unknown id counts 1.</summary>
-        public static int TierPointsOf(string lodgeId, bool merged)
-        {
-            if (merged)
-                return MergedTierPoints;
-            switch (lodgeId)
-            {
-                case "aFrame":
-                case "hut":
-                    return 1;
-                case "mid":
-                    return 2;
-                case "summit":
-                case "grand":
-                    return 3;
-                default:
-                    return 1;
-            }
-        }
-
-        /// <summary>The area's size term in percent. 0 without a running lift line or without a lodge.</summary>
-        public static double AreaSizePct(int liftLines, int tierPoints)
-        {
-            if (liftLines < 1 || tierPoints < 1)
-                return 0.0;
-            return BasePct + PerLiftLinePct * liftLines + PerTierPointPct * tierPoints;
-        }
+        /// <summary>The area's size term in percent.</summary>
+        public static double AreaSizePct(int stars) => PerStarPct * ResortStarRules.Clamp(stars);
 
         /// <summary>The area's open share, 0..1: (runsValue + liftsApplied) / (runsValueFull + liftsValue). 0 when the full value is 0 or
         /// any input is not finite.</summary>

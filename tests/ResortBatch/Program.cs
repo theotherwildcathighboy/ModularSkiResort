@@ -98,6 +98,7 @@ namespace ResortBatch
             DarkSignalTests.Run(Check);
             SkiAreaRadiusTests.Run(Check);
             TourismBonusTests.Run(Check);
+            ResortStarTests.Run(Check);
             ResortPresenceTests.Run(Check);
             RulesStampTests.Run(Check);
             SyncCatalogTests.Run(Check);

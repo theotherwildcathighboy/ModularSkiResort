@@ -1,7 +1,6 @@
 // Tests for TourismBonusRules.cs (T226 resort city tourism bonus, DECISIONS 666) and TouristDayMean (T225).
-//   TB-1 constants: base 2 %, 0.25 % per lift line and lodge point, cap 0-20 default 10, merged lodge 2 (the ruling, and the Options text)
-//   TB-2 tier points by lodge id; every catalog lodge maps to a ruled value
-//   TB-3 area size: needs a running lift line and a lodge
+//   TB-1 constants: 2 % a star, cap 0-20 default 10 (the ruling, and the Options text)
+//   TB-2 area size by stars
 //   TB-4 open share: in season, closed runs, summer, empty, not finite
 //   TB-5 city sum and cap, off at 0, the vanilla Relative stacking
 //   TB-6 log step
@@ -24,7 +23,6 @@ namespace ResortBatch
         {
             s_Check = check;
             Constants();
-            TierPoints();
             AreaSize();
             OpenShare();
             CityAndStack();
@@ -39,40 +37,17 @@ namespace ResortBatch
         private static void Constants()
         {
             const string W = "tourism TB-1 constants";
-            C(R.BasePct == 2.0 && R.PerLiftLinePct == 0.25 && R.PerTierPointPct == 0.25, W, "base 2 %, 0.25 % per lift line and per lodge point");
+            C(R.PerStarPct == 2.0, W, "2 % a star");
             C(R.CapMinPct == 0 && R.CapMaxPct == 20 && R.CapDefaultPct == 10, W, "the option: 0-20 %, default 10 %");
-            C(R.MergedTierPoints == 2, W, "a merged lodge counts 2 points");
             C(R.ClampCapPct(-5) == 0 && R.ClampCapPct(25) == 20 && R.ClampCapPct(7) == 7, W, "the cap clamps to 0..20");
         }
 
         // TB-2
-        private static void TierPoints()
-        {
-            const string W = "tourism TB-2 tier points";
-            C(R.TierPointsOf("hut", false) == 1 && R.TierPointsOf("aFrame", false) == 1, W, "Mountain Hut 1, A-Frame 1");
-            C(R.TierPointsOf("mid", false) == 2, W, "Chalet 2");
-            C(R.TierPointsOf("summit", false) == 3 && R.TierPointsOf("grand", false) == 3, W, "Summit 3, Grand 3");
-            C(R.TierPointsOf("grand", true) == 2 && R.TierPointsOf("hut", true) == 2, W, "a merged building counts 2 whatever its tier");
-            C(R.TierPointsOf(null, false) == 1 && R.TierPointsOf("unknown", false) == 1, W, "an unknown id counts 1");
-            // A new lodge tier must get a ruled value: every catalog id is one of the five named above.
-            for (int i = 0; i < SkiCatalog.Lodges.Count; i++)
-            {
-                string id = SkiCatalog.Lodges[i].Id;
-                C(id == "aFrame" || id == "hut" || id == "mid" || id == "summit" || id == "grand", W,
-                    "catalog lodge '" + id + "' has a ruled tier point value (add it to TierPointsOf and the Options text)");
-            }
-        }
-
-        // TB-3
         private static void AreaSize()
         {
-            const string W = "tourism TB-3 area size";
-            C(R.AreaSizePct(0, 3) == 0.0, W, "no running lift line: 0");
-            C(R.AreaSizePct(2, 0) == 0.0, W, "no lodge: 0");
-            C(Near(R.AreaSizePct(1, 1), 2.5, 1e-9), W, "one lift and a hut: 2 + 0.25 + 0.25 = 2.5 %");
-            // Ash Flat (tourism-lab): 8 lift lines, own lodges 1 + 2 + 2 + 3 + 3 = 11, two merged hotels 4 -> 15 points.
-            C(Near(R.AreaSizePct(8, 15), 7.75, 1e-9), W, "8 lift lines, 15 points: 2 + 2 + 3.75 = 7.75 %");
-            C(Near(R.AreaSizePct(40, 40), 22.0, 1e-9), W, "a huge area: 2 + 10 + 10 = 22 % (only the city cap limits it)");
+            const string W = "tourism TB-2 area size";
+            C(R.AreaSizePct(0) == 0.0 && R.AreaSizePct(1) == 2.0 && R.AreaSizePct(4) == 8.0 && R.AreaSizePct(5) == 10.0, W, "2 % a star, five stars 10 %");
+            C(R.AreaSizePct(-1) == 0.0 && R.AreaSizePct(9) == 10.0, W, "a number out of range is clamped");
         }
 
         // TB-4

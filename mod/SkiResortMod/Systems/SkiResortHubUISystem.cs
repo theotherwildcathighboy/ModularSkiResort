@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 143;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 170;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -978,6 +978,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
             AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
             AddBinding(m_HintsBinding = new RawValueBinding(Group, "hiddenHints", GuardWriter("hiddenHints", WriteHiddenHints)));   // the hidden hints, panel binding, no Demand (.Hints.cs)
+            AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(new TriggerBinding<Entity, string>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
@@ -2752,6 +2753,7 @@ namespace SkiResortMod.Systems
                 case "skiDay": return m_SkiDayBinding;
                 case "seasonReport": return m_SeasonBinding;
                 case "hiddenHints": return m_HintsBinding;
+                case "resortStars": return m_StarsBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
                 default: return null;
             }
@@ -3516,6 +3518,7 @@ namespace SkiResortMod.Systems
             PushSkiDay();       // the day ledger and the resident scan, while observed
             PushSeason();       // the season report, while observed
             PushHints();        // the hidden hints, while observed
+            PushStars();        // the resort stars, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushToolFacts();    // the small card's numbers, while observed
@@ -4291,10 +4294,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.BonusPct));
                 writer.PropertyName("bonusSizePct");
                 writer.Write(Fin(r.BonusSizePct));
-                writer.PropertyName("bonusLiftLines");
-                writer.Write(Fin(r.BonusLiftLines));
-                writer.PropertyName("bonusTierPoints");
-                writer.Write(Fin(r.BonusTierPoints));
+                writer.PropertyName("bonusStars");
+                writer.Write(Fin(r.BonusStars));
                 writer.PropertyName("bonusOpenSharePct");
                 writer.Write(Fin(r.BonusOpenSharePct));
                 writer.PropertyName("hotelGuests");

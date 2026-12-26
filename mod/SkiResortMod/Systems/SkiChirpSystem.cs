@@ -220,6 +220,28 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>ResortStarSystem: the area has <paramref name="stars"/> stars now, more than before.</summary>
+        internal void OfferStar(Entity sign, int stars)
+        {
+            if (!m_Armed || m_Disabled || !On)
+                return;
+            try
+            {
+                uint frame = m_Simulation.frameIndex;
+                EnsureDay(frame);
+                SkiChirpOffer r = m_Book.Offer(new SkiChirpCandidate
+                {
+                    Event = SkiChirpEvent.Star, Sign = KeyOf(sign), Subject = KeyOf(sign), Detail = stars, Frame = frame, Season = SeasonNow(),
+                });
+                m_OffersLoad++;
+                Line($"Chirp [offer] star {stars} at ski area {SkiLog.Ent(sign)}: {r} (queue {m_Book.Queue.Count}, sent today {m_Book.SentToday} of {SkiChirpRules.DayCap})");
+            }
+            catch (Exception ex)
+            {
+                Fail(ex, nameof(OfferStar));
+            }
+        }
+
         // ================================================================ the pass
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -338,7 +360,7 @@ namespace SkiResortMod.Systems
                     target = c.Merged ? sign : subject;
                     break;
                 default:
-                    // SeasonOpen, Record, Powder, Slide and AllClear (the Ski Patrol sends the injuries and the all clear)
+                    // SeasonOpen, Record, Powder, Star, Slide and AllClear (the Ski Patrol sends the injuries and the all clear)
                     kind = SkiChirpRules.KindOf(c.Event, c.Merged, c.Detail, false, false);
                     sender = SkiChirpRules.AccountOf(kind) == SkiChirpAccount.Patrol ? m_Patrol : m_Mountain;
                     target = sign;

@@ -48,6 +48,8 @@ $tabH: calc(24rem * var(--fontScale));
   --hubKindNatural: rgba(236, 244, 252, 0.7);
   --hubKindSnowmaking: rgba(110, 205, 255, 1);
   --hubKindNight: rgba(255, 196, 70, 1);
+  --hubGold: rgba(255, 206, 84, 1);         // the resort stars and the season card's stamp
+  --hubStarOff: rgba(255, 255, 255, 0.18);
   --hubPlanSale: rgba(76, 175, 80, 0.45);   // T284: a pass plan month on sale (MonthStrip)
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
   --hubKindCatTrack: rgba(110, 200, 120, 1);
@@ -3729,11 +3731,22 @@ $tabH: calc(24rem * var(--fontScale));
 
 // A label's cell is centered on its tick (hubRules.scoreLabelCells), so a centered text sits under the tick
 .scoreLabel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 1;
   flex-basis: 0rem;
   min-width: 0rem;
   white-space: nowrap;
-  text-align: center;
+}
+
+.scoreLabelStar {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-left: 2rem;
+  background-color: var(--hubGold);
 }
 
 .scoreGap {
@@ -5191,6 +5204,12 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // A fault: the edge in the warning color, beside its icon and the missing x
+.lookGold {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--hubGold);
+}
+
 .lookFault {
   border-left-width: 3rem;
   border-left-style: solid;
@@ -6230,6 +6249,204 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 1;
   flex-basis: 0rem;
   min-width: 0rem;
+}
+
+// The resort stars (ResortStars.tsx): five marks, then a line and a bar for each thing the next star needs
+.starMarks {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.starMark {
+  flex-shrink: 0;
+  width: calc(17rem * var(--fontScale));
+  height: calc(17rem * var(--fontScale));
+  margin-left: 2rem;
+  background-color: var(--hubStarOff);
+}
+
+.starMarkLarge {
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+}
+
+.starMarkOn {
+  background-color: var(--hubGold);
+}
+
+.starNeed {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 3rem 10rem 4rem 10rem;
+}
+
+.starNeedLine {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.starNeedName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  color: var(--hubTextDim);
+}
+
+.starNeedValue {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
+  color: var(--normalTextColor);
+}
+
+.starFill {
+  background-color: var(--hubGold);
+}
+
+// The season card (SeasonCard.tsx)
+.cardPart {
+  flex-shrink: 0;
+  margin-left: 6rem;
+  margin-right: 6rem;
+  background-color: var(--hubCardBg);
+}
+
+.cardTop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 6rem;
+  padding: 10rem 6rem 0rem 6rem;
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+}
+
+.cardEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: 6rem;
+  padding: 4rem 6rem 10rem 6rem;
+  border-bottom-left-radius: 3rem;
+  border-bottom-right-radius: 3rem;
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0rem 10rem 8rem 10rem;
+}
+
+.cardHeadText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.cardArea {
+  font-size: var(--fontSizeL);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.cardSeason {
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.cardStamp {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  flex-shrink: 0;
+  margin-bottom: 8rem;
+  padding: 6rem 14rem;
+  border-width: 2rem;
+  border-style: solid;
+  border-top-color: var(--hubGold);
+  border-right-color: var(--hubGold);
+  border-bottom-color: var(--hubGold);
+  border-left-color: var(--hubGold);
+  border-radius: 4rem;
+  color: var(--hubGold);
+}
+
+.cardStampGlyph {
+  flex-shrink: 0;
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+  margin-right: 10rem;
+  background-color: var(--hubGold);
+}
+
+.cardStampTitle {
+  font-size: var(--fontSizeM);
+  line-height: 125%;
+  font-weight: bold;
+}
+
+.cardStampText {
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.cardRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 3rem 16rem;
+  line-height: 130%;
+  font-size: var(--fontSizeS);
+}
+
+.cardName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  color: var(--hubTextDim);
+}
+
+.cardValue {
+  flex-shrink: 0;
+  font-size: var(--fontSizeM);
+  white-space: nowrap;
+  color: var(--normalTextColor);
+}
+
+.cardBefore {
+  flex-shrink: 0;
+  width: 44%;
+  padding-left: 10rem;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--hubTextDim);
+}
+
+.cardNote {
+  padding: 6rem 10rem 0rem 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubGood);
+}
+
+.cardWays {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  padding: 8rem 10rem 0rem 10rem;
 }
 
 .syncCard {

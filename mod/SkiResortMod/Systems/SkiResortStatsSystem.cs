@@ -133,13 +133,13 @@ namespace SkiResortMod.Systems
         // Result.
         public int BandsWhenOpen;
         // The area's part of the resort tourism bonus (ResortTourismBonusSystem.AreaView):
-        // BonusPct = size x open share in percent (before the city-wide cap), BonusSizePct = the size term, BonusLiftLines / BonusTierPoints
-        // its inputs, BonusOpenSharePct = the open share 0..100. -1 (and -1f) without a score.
+        // BonusPct = size x open share in percent (before the city-wide cap), BonusSizePct = the size term, BonusStars = the stars it
+        // counts, BonusOpenSharePct = the open share 0..100. -1 (and -1f) without a score.
         // HotelGuests / HotelRented / HotelRooms = the merged buildings counted in this area: the people of the tourist households renting
         // their rooms, the rooms rented, the rooms (LodgingProvider). Their own row, never added into lodge guests. -1 without a merged
         // hotel in the area.
         public float BonusPct, BonusSizePct;
-        public int BonusLiftLines, BonusTierPoints, BonusOpenSharePct;
+        public int BonusStars, BonusOpenSharePct;
         public int HotelGuests, HotelRented, HotelRooms;
         // LodgesOffSeason = the area's lodges the resort closed for the off-season (0 none). SchoolOffSeason = its
         // ski school is closed that way. The hub says "Closed: off-season" for them, not "Deactivated".
@@ -3389,14 +3389,13 @@ namespace SkiResortMod.Systems
                 {
                     live.BonusPct = bonus.BonusPct;
                     live.BonusSizePct = bonus.SizePct;
-                    live.BonusLiftLines = bonus.LiftLines;
-                    live.BonusTierPoints = bonus.TierPoints;
+                    live.BonusStars = bonus.Stars;
                     live.BonusOpenSharePct = bonus.OpenSharePct;
                 }
                 else
                 {
                     live.BonusPct = live.BonusSizePct = -1f;
-                    live.BonusLiftLines = live.BonusTierPoints = live.BonusOpenSharePct = -1;
+                    live.BonusStars = live.BonusOpenSharePct = -1;
                 }
                 HotelRentersOf(sign, out live.HotelGuests, out live.HotelRented, out live.HotelRooms);
                 live.LodgesOffSeason = work.LodgesClosedByResort;
@@ -3668,7 +3667,7 @@ namespace SkiResortMod.Systems
                 // no ski area: the lesson, pre-season and city-income numbers unknown.
                 LessonsThisMonth = -1, LessonsLastMonth = -1, LessonIncomeMonth = -1, PassesPreSeason = -1, PassIncomePreSeason = -1, CityIncomeEst = -1,
                 // no ski area: no tourism bonus part, no resort hotel.
-                BonusPct = -1f, BonusSizePct = -1f, BonusLiftLines = -1, BonusTierPoints = -1, BonusOpenSharePct = -1,
+                BonusPct = -1f, BonusSizePct = -1f, BonusStars = -1, BonusOpenSharePct = -1,
                 HotelGuests = -1, HotelRented = -1, HotelRooms = -1,
                 // no ski area: no prices of its own.
                 AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
@@ -4559,8 +4558,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.BandsWhenOpen);
                 h = MixF(h, r.BonusPct);
                 h = MixF(h, r.BonusSizePct);
-                h = Mix(h, (uint)r.BonusLiftLines);
-                h = Mix(h, (uint)r.BonusTierPoints);
+                h = Mix(h, (uint)r.BonusStars);
                 h = Mix(h, (uint)r.BonusOpenSharePct);
                 h = Mix(h, (uint)r.HotelGuests);
                 h = Mix(h, (uint)r.HotelRented);

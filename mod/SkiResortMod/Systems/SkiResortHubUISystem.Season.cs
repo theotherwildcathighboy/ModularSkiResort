@@ -118,6 +118,8 @@ namespace SkiResortMod.Systems
                 writer.Write(SeasonMinutes(m.Storm));
                 writer.PropertyName("offMin");
                 writer.Write(SeasonMinutes(m.Off));
+                writer.PropertyName("rides");
+                writer.Write(m.Rides);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

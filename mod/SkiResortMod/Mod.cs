@@ -375,6 +375,8 @@ namespace SkiResortMod
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
             // The season report's own counters (SkiSeasonMonth, saved). Not anchored: it counts the frames since its last pass.
             updateSystem.UpdateAt<SkiSeasonReportSystem>(SystemUpdatePhase.GameSimulation);
+            // The resort stars (SkiSetting.Stars, saved). Not anchored: it reads closed months, the ledger's month and the last score.
+            updateSystem.UpdateAt<ResortStarSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
             // system's year climate table (TryHazardClimate) of the same frame. Main thread, interval 256, one full pass per game hour; its
             // closures reach skiers through TrailRunSource / the catalog (UIUpdate) and the carrier graph (Modification4B) on later frames.

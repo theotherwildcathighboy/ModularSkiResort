@@ -280,7 +280,7 @@
   }
   const viewFault = (v, button) => tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) ? "" : button ? "How it adds up did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
     : tiles()[v] && tiles()[v].history ? (button && !q(cls("seasonHead"), panel()) ? "" : "no row opened the History view")
-    : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
+    : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) || q(cls("cardTop"), panel()) ? ""
     : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
   /**
    * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut

@@ -69,6 +69,16 @@ Notes...
 - A pass is worth less to residents in a shorter season and more in a longer one, from 50 % to 125 % of one for the map's own season. Only months with snow count. You still set the price.
 - With the map's own months, the season pass sells as before.
 
+**Resort stars:**
+- Every ski area now has one to five stars, on the first page of the hub. Under them you see what the next star still needs, each with a bar.
+- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50 and 100 guests in one month.
+- Three stars: 100 and 250 guests, with green, blue and black trails. Four stars: 150 and 500 guests, with a profit over twelve months.
+- Five stars: 240 and 1,000 guests, with lifts open in 80 % of their hours.
+- A ski area never loses a star. A bad day, a storm or a closed season changes nothing.
+- An existing city gets the stars that its records show when you load it.
+- The resort tourism bonus now counts the stars: 2 % for each. The limit in the options stays.
+- After each ski season, the hub has a season card with guests, net, lift rides and the best month beside the season before. A new record gets a stamp. The row "The ski season is over" on the first page opens it.
+
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
 - A large resort gets one picture for each part of the mountain, in the hub and on the poster. You can rename a part, turn its picture, move a lift to another part, or leave a part off the poster.
