@@ -25,7 +25,7 @@ namespace PanoramaBatch
 {
     internal static class BackFixtures
     {
-        public const string BowlName = "fixture-backbowl", LargeName = "fixture-large", HillName = "fixture-hill";
+        public const string BowlName = "fixture-backbowl", LargeName = "fixture-large", HillName = "fixture-hill", FlatName = "fixture-flat";
 
         private sealed class Spec
         {
@@ -201,14 +201,25 @@ namespace PanoramaBatch
             return s;
         }
 
+        /// <summary>A plain with a bank of 10 m: the flattest ski area a player can build a lift in.</summary>
+        private static Spec Flat()
+        {
+            var s = new Spec { Title = "Plain View", BoxMin = -400f, BoxSize = 800f, Height = (x, z) => 100f + 10f / (1f + (float)Math.Exp(-z / 45.0)) + 0.6f * (float)Math.Sin(x / 90.0), MainHalf = 1300f, MainCell = 8f, BackHalf = 7200f, BackCell = 36f, TreeStep = 24f, TreeLine = 0.9f };
+            s.Lifts.Add(("Tow", "tbar", new float2(-10f, -170f), new float2(10f, 170f)));
+            s.Trails.Add(("Easy Way", 1, 1, 30f, new[] { new float2(30f, 165f), new float2(100f, 40f), new float2(80f, -90f), new float2(10f, -170f) }));
+            s.Buildings.Add(("Plain Lodge", "lodge", new float2(40f, -205f), 24f, 14f, 8f));
+            return s;
+        }
+
         // ---- writing --------------------------------------------------------------------------------------------------------------------
 
-        /// <summary>Writes the scenes into <paramref name="outDir"/> (fixture-backbowl, fixture-large, fixture-hill).</summary>
+        /// <summary>Writes the scenes into <paramref name="outDir"/> (fixture-backbowl, fixture-large, fixture-hill, fixture-flat).</summary>
         public static void WriteAll(string outDir)
         {
             Write(Path.Combine(outDir, BowlName), Bowl());
             Write(Path.Combine(outDir, LargeName), Large());
             Write(Path.Combine(outDir, HillName), Hill());
+            Write(Path.Combine(outDir, FlatName), Flat());
         }
 
         private static float2 ToMap(float2 p, Spec s) =>

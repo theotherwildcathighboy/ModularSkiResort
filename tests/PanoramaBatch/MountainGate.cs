@@ -1,7 +1,7 @@
 // MountainGate.cs - PB-mountain: the hub's painted mountain (PanoramaSystem.Mountain): 880 x 480, no names, the foot of the picture free for
 // the hub's words. Every station and rope point lies inside the picture and above the foot, the ropes the hub hangs its chairs on have both ends,
 // and a picture without a free foot keeps every pixel. A flat hill of 40 m paints too.
-// `--mountain` paints the scene of --scene (or the four fixtures) into --out; with `--harness DIR` also mountain-TAG.png and .js for the hub's harness.
+// `--mountain` paints the scene of --scene (or the invented scenes) into --out; with `--harness DIR` also mountain-TAG.png and .js for the hub's harness.
 
 using System;
 using System.Collections.Generic;
@@ -103,12 +103,12 @@ namespace PanoramaBatch
                 $"window.SkiMountain[\"{tag}\"] = {System.Text.Json.JsonSerializer.Serialize(new { url = $"/harness/mountain-{tag}.png", lifts, lodges })};\n");
         }
 
-        /// <summary>The four invented scenes: the ridge with a back side, the large resort, the 40 m hill, and Ash Flat.</summary>
+        /// <summary>The five invented scenes: Ash Flat, the ridge with a back side, the large resort, a hill of 40 m and a bank of 10 m.</summary>
         public static void Mountains(string fixtures, string outDir, string harnessDir, Action<bool, string, string> check, Action<string> info)
         {
             Fixture.Write(Path.Combine(fixtures, "fixture-ashflat"));
             BackFixtures.WriteAll(fixtures);
-            foreach (string name in new[] { "ashflat", "backbowl", "large", "hill" })
+            foreach (string name in new[] { "ashflat", "backbowl", "large", "hill", "flat" })
             {
                 Scene s = Scene.Load(Path.Combine(fixtures, "fixture-" + name));
                 if (name == "ashflat")
@@ -118,7 +118,7 @@ namespace PanoramaBatch
                     PanoramaState st = Parity.Run(ref wk, 0f, 320, 200);
                     check(st.Bottom == 0f && PanoramaPasses.BottomShareOf(in st) == PanoramaPasses.BottomShareOf(st.RoadBand), "PB-mountain", "a map's picture ends where it did");
                 }
-                Mountain(s, name, outDir, name == "ashflat" ? harnessDir : null, check, info);
+                Mountain(s, name, outDir, harnessDir, check, info);
             }
         }
     }
