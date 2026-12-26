@@ -1297,6 +1297,14 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
     [`r391-6-areas-${tag}`, h, { scenario: "Overview, three areas with stars", view: 0, areas: 1, fs, hover: "Garmisch-Partenkirchener Zugspitzgebiet" }], [`r391-7-name-${tag}`, h, { scenario: "Overview, long name with stars", view: 0, fs }]);
 }
 
+// Hints that are put aside: avalanche rows for today, a counted one until there are more, one without a count. `--list=r393`.
+const R393 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  R393.push([`r393-1-danger-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs }], [`r393-2-aside-${tag}`, h, { scenario: "Overview, trails closed for danger", view: 0, fs, hideHint: 2 }],
+    [`r393-3-winter-${tag}`, h, { scenario: "Overview, winter day", view: 0, fs, hideHint: 3 }], [`r393-4-list-${tag}`, h, { scenario: "Overview, hidden hints", view: 0, fs, click: "2 put aside" }]);
+}
+
 // What the next star needs: the nearest three, the fold, the good months with their tip, old runs that wait, the goals of a coming season. `--list=r392`.
 const R392 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
@@ -1372,7 +1380,7 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-06b-station-${tag}`, h, at({ scenario: "Overview, a station alone" })], [`r369-06c-dark-${tag}`, h, at({ scenario: "Overview, a first lift without power" })],
     [`r369-03b-warm-${tag}`, h, at({ scenario: "Overview, warm week in January" })], [`r369-02b-off-${tag}`, h, at({ scenario: "Overview, skiing stopped by an error" })],
     [`r369-07-two-areas-${tag}`, h, at({ scenario: "Overview, two areas" })], [`r369-08-open-${tag}`, h, at({ scenario: "Overview, winter day", allFolds: 1 })],
-    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 hidden" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
+    [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 put aside" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
     [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
     [`r369-13-page2-${tag}`, h, at({ scenario: "Overview, winter day", page: 2 })]);
   R369.push([`r369-20-card-trail-${tag}`, h, { scenario: "Card, trail drawn", fs }], [`r369-21-card-refused-${tag}`, h, { scenario: "Card, trail refused", fs }],
@@ -1816,8 +1824,8 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    const { hideHint, drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    delete p.hideHint; delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
@@ -1829,6 +1837,13 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button')).find((e) => (e.textContent || '').trim() === want);
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: button "${want}" not found`);
+    }
+    if (hideHint) {   // the x of the first rows of "Worth a look". Prints each row: its text, its height before and after
+      const rows = await evalAsync(b, `(async () => { const xs = Array.from(document.querySelectorAll('.h-panel button[class*="sr-lookClose_"]')).slice(0, ${hideHint});
+        const cards = xs.map((x) => x.parentElement), high = cards.map((c) => c.offsetHeight);
+        for (const x of xs) { x.click(); await new Promise((r) => setTimeout(r, 200)); }
+        return cards.map((c, i) => c.textContent + " | " + high[i] + " -> " + c.offsetHeight); })()`, 10000);
+      console.log(`shot ${file}: ${JSON.stringify(rows)}`);
     }
     if (p.dockMore) await evalAsync(b, `(async () => { const el = document.querySelector('.h-panel button[class*="sr-dockMore_"]'); if (el) { el.click(); await new Promise((r) => setTimeout(r, 300)); } return !!el; })()`, 10000);   // the dock's second page
     if (chevron) {   // hubui: close the build strip with its chevron
@@ -2140,6 +2155,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
+    if (shotsArg && process.argv.includes("--list=r393")) { await shots(b, base, path.resolve(shotsArg), R393); return 0; }
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
     if (shotsArg && process.argv.includes("--list=r391")) { await shots(b, base, path.resolve(shotsArg), R391); return 0; }
     if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }

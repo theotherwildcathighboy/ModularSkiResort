@@ -1,10 +1,12 @@
 /*
  * src/hub/WorthALook.tsx - the Overview's one list of faults and hints: what is wrong or idle and what that costs (overviewRules.lookRows).
- * A row opens the page or the place it is about. A fault has no x: it stays until it is repaired. A hint has one: C# keeps it hidden until the
- * next ski season, and "N hidden" brings it back. The folds "more" and "hidden" belong to the view "overview".
+ * A row opens the page or the place it is about. A fault has no x: it stays until it is repaired. A hint has one: C# puts it aside until the
+ * next ski season, trails closed for avalanches for today only, and it shows again when it counts more (overviewRules.putAside). The row keeps
+ * its place with Undo until the page closes. "N put aside" brings it back later. The folds "more" and "hidden" belong to the view "overview".
  * An avalanche morning stands above the list (MorningRow.tsx).
  * Panel file (gate R11): subscribes hiddenHints$, folds$. The rows come from OverviewPage.tsx.
  */
+import { useRef, useState } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -16,17 +18,16 @@ import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { folds$, historyBack$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
-import { HUB_FMT, HUB_LOC } from "./hubText";
+import { monthOfKey, yearOfKey } from "./historyRules";
+import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
 import { MorningAway, MorningRow } from "./MorningRow";
-import { lookLayout } from "./overviewRules";
-import type { LookRow, LookWorth } from "./overviewRules";
+import { forToday, hintCount, lookLayout, putAside } from "./overviewRules";
+import type { LookRow, LookWorth, PutAside } from "./overviewRules";
 import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg } from "./parts";
 import { STAR_GLYPH } from "./ResortStars";
 import { FINDING_ICON, findingFact, findingLever } from "./SeasonView";
 import { BandText, ProblemIconEl, ProblemText, bandClick, bandTip, runClick } from "./StatusBlock";
 import styles from "./hub.module.scss";
-
-const NO_IDS: readonly string[] = [];
 
 /** What a problem costs, in one short sentence. A problem that is not here has none: its name says it all. */
 const COST_TEXT: Readonly<Partial<Record<ProblemVariant, LocEntry>>> = {
@@ -139,22 +140,29 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
   }
 }
 
-/** One row. `hidden`: it stands in the opened "N hidden" list and has the button that brings it back. */
-function Row({ r, c, hidden }: { r: LookRow; c: LookContext; hidden?: boolean }): JSX.Element {
-  const { icon, title, detail, tip, open } = rowParts(r, c);
+function AsideText({ r, a, t }: { r: LookRow; a: PutAside; t: Translate }): JSX.Element {
+  if (a.until < 0) return <>{t(HUB_LOC.ovHideToday)}</>;
+  const args = { MONTH: monthShortName(monthOfKey(a.until), t), YEAR: String(yearOfKey(a.until)) };
+  return hintCount(r) >= 0 ? <LocText entry={HUB_FMT.ovUntilMore} args={args} /> : <LocText entry={HUB_FMT.ovUntil} args={args} />;
+}
+
+/** `aside`: the row is put aside. It says until when and has the button that brings it back, as Undo with `fresh` (its height at the click). */
+function Row({ r, c, aside, fresh, onHide }: { r: LookRow; c: LookContext; aside: PutAside | null; fresh: string | null; onHide: (id: string, height: string) => void }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  const { icon, title, detail, tip, open } = rowParts(r, c), hidden = aside !== null;
   const inner = (
     <>
       {icon}
       <div className={styles.lookText}>
         <div className={styles.lookTitle}>{title}</div>
-        {detail !== null && <div className={styles.lookDetail}>{detail}</div>}
+        {aside ? <div className={styles.lookDetail}><AsideText r={r} a={aside} t={c.t} /></div> : detail !== null && <div className={styles.lookDetail}>{detail}</div>}
       </div>
-      {r.worth && <WorthCell worth={r.worth} t={c.t} />}
+      {!hidden && r.worth && <WorthCell worth={r.worth} t={c.t} />}
       {!hidden && <div className={styles.lookGo}>{open && <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.lookGoGlyph} />}</div>}
     </>
   );
   return (
-    <div className={cx(styles.lookRow, r.fault && styles.lookFault, r.kind === "card" && styles.lookGold, hidden && styles.lookHidden)}>
+    <div ref={box} style={hidden && fresh !== null ? { minHeight: fresh } : undefined} className={cx(styles.lookRow, r.fault && styles.lookFault, r.kind === "card" && styles.lookGold, hidden && styles.lookHidden)}>
       <Tip tip={tip}>
         {open && !hidden
           ? <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookMain }} onSelect={open}>{inner}</Button>
@@ -162,11 +170,14 @@ function Row({ r, c, hidden }: { r: LookRow; c: LookContext; hidden?: boolean })
       </Tip>
       {hidden ? (
         <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.lookBring)} onSelect={() => hubTriggers.showHint(c.sign, r.id)}>
-          {c.t(HUB_LOC.ovBring)}
+          {c.t(fresh !== null ? HUB_LOC.trailUndo : HUB_LOC.ovBring)}
         </Button>
       ) : r.fault ? <div className={styles.lookClose} /> : (
-        <Tip tip={c.t(HUB_LOC.ovHide)}>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookClose }} onSelect={() => hubTriggers.hideHint(c.sign, r.id)}>
+        <Tip tip={c.t(forToday(r) ? HUB_LOC.ovHideToday : HUB_LOC.ovHide)}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.lookClose }} onSelect={() => {
+            onHide(r.id, `${box.current ? box.current.offsetHeight : 0}px`);
+            hubTriggers.hideHint(c.sign, r.id, hintCount(r));
+          }}>
             <Glyph src="Media/Glyphs/Close.svg" className={styles.lookCloseGlyph} />
           </Button>
         </Tip>
@@ -180,8 +191,12 @@ export interface LookMornings { own: AvalancheMorning | null; away: ReadonlyArra
 
 export function WorthALook({ rows, morning, c }: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; morning: LookMornings; c: LookContext }): JSX.Element {
   const folds = useValue(folds$);
-  const area = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, c.sign));
-  const { top, more, hidden } = lookLayout(rows, area ? area.ids : NO_IDS);
+  const area = useValue(hiddenHints$).find((x) => x && sameEntity(x.sign, c.sign)) ?? null;
+  const [fresh, setFresh] = useState<Readonly<Record<string, string>>>({});
+  const key = (id: string): string => `${c.sign.index} ${id}`;
+  const { top, more, hidden } = lookLayout(rows, area, (id) => fresh[key(id)] !== undefined);
+  const row = (r: LookRow): JSX.Element => <Row key={r.id} r={r} c={c} aside={putAside(r, area)} fresh={fresh[key(r.id)] ?? null}
+    onHide={(id, height) => setFresh({ ...fresh, [key(id)]: height })} />;
   const moreOpen = isFoldOpen(folds, "overview", "more"), hiddenOpen = hidden.length > 0 && isFoldOpen(folds, "overview", "hidden");
   const { t } = c;
   return (
@@ -201,15 +216,15 @@ export function WorthALook({ rows, morning, c }: { rows: { faults: readonly Look
           <div>{t(HUB_LOC.problemNone)}</div>
         </div>
       )}
-      {top.map((r) => <Row key={r.id} r={r} c={c} />)}
+      {top.map(row)}
       {more.length > 0 && (
         <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, moreOpen && styles.foldRowOpen, styles.lookMore) }} onSelect={() => toggleFold("overview", "more")}>
           <div className={styles.infoLabel}><LocText entry={HUB_FMT.ovMore} args={{ N: numArg(more.length, Unit.Integer) }} /></div>
           <Glyph src={moreOpen ? GLYPH_LESS : GLYPH_MORE} className={styles.foldEnd} />
         </Button>
       )}
-      {moreOpen && more.map((r) => <Row key={r.id} r={r} c={c} />)}
-      {hiddenOpen && hidden.map((r) => <Row key={r.id} r={r} c={c} hidden />)}
+      {moreOpen && more.map(row)}
+      {hiddenOpen && hidden.map(row)}
     </>
   );
 }

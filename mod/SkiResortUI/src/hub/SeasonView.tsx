@@ -338,7 +338,7 @@ export function SeasonView(): JSX.Element {
     return <SeasonCard sign={sign} name={cur.row.name} card={card} watch={report ? report.watch : []} t={t} onClose={() => {
       seasonCard$.update(-1);
       setClosed(season);
-      if (isNews) hubTriggers.hideHint(sign, CARD_HINT);
+      if (isNews) hubTriggers.hideHint(sign, CARD_HINT, -1);
     }} />;
   }
   return (

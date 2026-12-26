@@ -33,7 +33,7 @@ window.__TRIG_TABLE = {
   "skiResort.gladeSetLevel": ["int"],
   "skiResort.gladeSetTreeLine": ["bool"],
   "skiResort.gladeToggle": [],
-  "skiResort.hideHint": ["Entity","string"],
+  "skiResort.hideHint": ["Entity","string","int"],
   "skiResort.hoverRun": ["Entity"],
   "skiResort.joinLooseEnd": ["Entity"],
   "skiResort.setTrailGround": ["Entity","int"],
