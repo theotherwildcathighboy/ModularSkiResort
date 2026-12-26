@@ -310,7 +310,9 @@ def parse_args(argv=None):
                     help="v2 = conservative cull (whole-face samples vs the play camera ring) + rake soffits "
                          "(cs2_bldg.CULL_KIT; v1 = byte-identical)")
     ap.add_argument("--look", default="off", choices=("off", "built"),
-                    help="built = the second look of the A-frame lodge (lodge_aframe_built.py)")
+                    help="built = the second look: L1 lodge_aframe_built.py, L3 lodge_chalet_built.py, "
+                         "L4 lodge_summit_built.py, L5 lodge_grand_built.py, "
+                         "school school_built.py, pumphouse pumphouse_built.py")
     ap.add_argument("--ppm-report", action="store_true",
                     help="manifest ppm_by_material + smooth_by_material (the T16 measure; "
                          "no effect on the maps)")
@@ -324,6 +326,9 @@ def parse_args(argv=None):
     if args.room_seed is None:          # r149: the same for the room seed
         del args.room_seed
     return args
+
+
+LOOK_RECIPES = ("L1", "L3", "L4", "L5", "school", "pumphouse")
 
 
 def select_recipe(args):
@@ -2011,8 +2016,8 @@ def run(recipe, args):
     if getattr(args, "tower_trim", "dark") != "dark":
         opts["tower_trim"] = args.tower_trim           # r136: absent on a shipped build
     if getattr(args, "look", "off") != "off":
-        if recipe.massing != "aframe":
-            raise RuntimeError(f"{recipe.key}: --look {args.look} is made for the A-frame lodge (L1)")
+        if recipe.key not in LOOK_RECIPES:
+            raise RuntimeError(f"{recipe.key}: --look {args.look} is made for {', '.join(LOOK_RECIPES)}")
         opts["look"] = args.look                       # absent on a shipped build
     clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
     if clock_hands.bones_on():
@@ -2064,7 +2069,7 @@ def run(recipe, args):
         recipe = replace(recipe, sub_objects=tuple(recipe.sub_objects) + tuple(opts.pop("extra_rows")))
     step_base = None
     if opts.get("recipe_replace"):          # r4/tex: a builder option changed recipe fields (ground parts, LOD lists)
-        step_base = {k: list(v) for k, v in sorted(opts["recipe_replace"].items())}
+        step_base = {k: list(v) if isinstance(v, (tuple, list)) else str(v) for k, v in sorted(opts["recipe_replace"].items())}
         recipe = replace(recipe, **opts.pop("recipe_replace"))
     door2 = None
     if dk:                                  # door kit v2: the registry of its parts (exact names)

@@ -612,8 +612,14 @@ def build_chalet(recipe, opts):
                                                (A_X1, A2_Y1))]
     P += K.boxes_part("trim_corners", [((x - 0.09, y - 0.09, z0), (x + 0.09, y + 0.09, z1))
                                        for x, y, z0, z1 in cb], "trim")
+    prefixes = PREFIXES
+    if opts.get("look") == "built":                # lodge.py --look built: the walls of lodge_chalet_built.py
+        import types
+        import lodge_chalet_built as CB
+        P = CB.rework(P, types.SimpleNamespace(**globals()), opts)
+        prefixes = PREFIXES + CB.PREFIXES
     # ---- C11 -----------------------------------------------------------------------------------------
-    bad = sorted(o.name for o, _m in P if not o.name.startswith(PREFIXES + K.KIT2_PARTS))  # + window kit v2
+    bad = sorted(o.name for o, _m in P if not o.name.startswith(prefixes + K.KIT2_PARTS))  # + window kit v2
     if bad:
         raise RuntimeError(f"L3: parts outside the prefix table: {bad[:8]}")
     return P

@@ -10,7 +10,7 @@ jobs.json is a list of {"key", "mesh": name or list | "vanilla": name | "built":
 shipped mesh whose colors it takes; "shipped_maps": true = its textures too),
 "mate": folder of a second new build that stands turned by half a turn, "mate_y" meters along Y from the first,
 "shots": [...], "light": "day" | "dusk" | "snow",
-"ground": "snow" | "grass", "slot1": [r, g, b] a trial color for recolor slot 1, in the values of the prefab}.
+"ground": "snow" | "grass", "sun": compass turn of the sun (135 lights the -Y side, 315 the +Y side), "slot1": [r, g, b] a trial color for recolor slot 1, in the values of the prefab}.
 A shot is [name, [dx, dy, dz], distance m, aim, width px, height px, tilt]. The picture shows what a 1080 px high game frame with
 its 45 degree lens shows at that distance, cropped to width x height, so a pixel here is a pixel in the game.
 aim: "center" (distance 0 = frame the whole asset), "low" (1.5 m over the ground), "top2.5" (2.5 m under the top),
@@ -520,7 +520,7 @@ def main():
         except (KeyError, FileNotFoundError, AssertionError, RuntimeError) as e:
             print(f"[view] SKIP {j['key']}: {e!r}")
             continue
-        st = Stage(j.get("light", "day"), a.samples, j.get("ground", "snow"))
+        st = Stage(j.get("light", "day"), a.samples, j.get("ground", "snow"), float(j.get("sun", 135.0)))
         st.dress(objs)
         bpy.context.view_layer.update()
         st.shoot(objs, j["shots"], a.out, j["key"])

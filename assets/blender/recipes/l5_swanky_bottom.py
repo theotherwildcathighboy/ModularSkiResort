@@ -3318,6 +3318,11 @@ def build_l5(recipe, opts):
     from cs2_bldg import RoofSpec, WallRef, WinSpec
     register_materials()
     fine = bool(getattr(recipe, "fine_detail", False))
+    built = opts.get("look") == "built"           # lodge.py --look built: the facade of lodge_grand_built.py
+    if built:
+        import types
+        import lodge_grand_built as GB
+        names = types.SimpleNamespace(**globals())
     bd = opts.get("texpass", "off") != "off"     # r4/tex: the belt-floor balcony doors stand on the belt (balcony_stack)
     rows = SUB_OBJECT_ROWS + (FINE_ROWS if fine else ()) + (FIRE_ROWS if _struct() else ())
     GABLE_WINS.clear()
@@ -3413,7 +3418,9 @@ def build_l5(recipe, opts):
             P += lp
     for k, (s0, s1) in enumerate(((-33.9, -28.2), (-19.9, -13.1), (13.1, 19.9), (28.2, 33.9))):
         P += curtain_at(f"mgr{k}", "+X", M_X1, s0, s1)
-    for k, yc in enumerate((-32.0, -16.0, 16.0, 32.0)):
+    if built:
+        P += GB.road_face(names) + GB.court_face(names)
+    for k, yc in enumerate(() if built else (-32.0, -16.0, 16.0, 32.0)):
         for j, d in enumerate((-2.0, 2.0)):
             P += window_column(f"mr{k}{j}", "+X", M_X1, yc + d, UPPER, gf=False)
     xg_fronts = []
@@ -3433,7 +3440,7 @@ def build_l5(recipe, opts):
         P += curtain_at(f"mgc{k}", "-X", M_X0, s0, s1)
     P += balcony_stack("mcb0", "-X", M_X0, -8.0, UPPER, belt_door=bd)
     P += balcony_stack("mcb1", "-X", M_X0, 8.0, UPPER, belt_door=bd)
-    for j, d in enumerate((-2.0, 2.0)):
+    for j, d in enumerate(() if built else (-2.0, 2.0)):
         P += window_column(f"mc{j}", "-X", M_X0, d, UPPER, gf=False)
     for k, yc in enumerate(XG_COURT):
         ps, front = cross_gable(f"c{k}", "-X", M_X0, yc, Z_F[1], X_MEET_COURT, wall_mat=SID_HI, wall_mat_lo=SID_LO,
@@ -3458,14 +3465,16 @@ def build_l5(recipe, opts):
             if k == 1:                  # revision 4: the terrace door bay (POOL_DOORS, below)
                 continue
             P += curtain_at(f"wgc{tag}{k}", cside, cplane, s0, s1)
-        for j, x in enumerate((-27.8, -24.2, -12.6, -10.2)):
+        if built:
+            P += GB.wing_faces(names, tag, cside, cplane, oside, oplane)
+        for j, x in enumerate(() if built else (-27.8, -24.2, -12.6, -10.2)):
             P += window_column(f"wc{tag}{j}", cside, cplane, x, UPPER, gf=False)
         meet = (0.5 * (y0 + y1)) + (W_RIDGE - XG_RIDGE) * (1.0 if y1 < 0 else -1.0)
         ps, front = cross_gable(f"w{tag}", cside, cplane, XG_WING, Z_F[1], meet, wall_mat=SID_HI, wall_mat_lo=SID_LO,
                                 glulam=GLU, brackets=True, gable_mat=GBL)
         P += ps
         xg_fronts.append((cside, front, f"w{tag}", "B" if y1 < 0 else "A"))
-        for j, x in enumerate((-27.0, -23.0, -15.0, -11.0)):
+        for j, x in enumerate(() if built else (-27.0, -23.0, -15.0, -11.0)):
             P += window_column(f"wo{tag}{j}", oside, oplane, x, UPPER, gf=True)
         sy = -1.0 if y1 < 0 else 1.0
         P += K.chimney(f"w{tag}", -19.0, oplane + sy * 0.8, 2.4, 1.6, W_CHIM_TOP, base_z=CHIM_FOOT(),
@@ -3503,9 +3512,12 @@ def build_l5(recipe, opts):
         inner, outer = ("+Y", "-Y") if y1 < 0 else ("-Y", "+Y")
         dorms += [(wspecs[tag], inner, -26.5), (wspecs[tag], inner, -11.5),
                   (wspecs[tag], outer, -25.0)]
-    for k, (spec, side, u) in enumerate(dorms):
-        ps = K.dormer(f"d{k}", spec, u, w=2.4, h=1.7, room=f"dorm{k}",
-                      win=WinSpec(1.3, 1.2, 0.25, lights=2), side=side, setback=1.0,
+    dorms = [(*d, 2.4, WinSpec(1.3, 1.2, 0.25, lights=2)) for d in dorms]
+    if built:
+        dorms = GB.dormers(names, mspec, wspecs)
+    for k, (spec, side, u, dw, dwin) in enumerate(dorms):
+        ps = K.dormer(f"d{k}", spec, u, w=dw, h=1.7, room=f"dorm{k}",
+                      win=dwin, side=side, setback=1.0,
                       pitch_deg=45.0, wall_mat=SID_HI, valley=bd)   # v1: the dormer ridge dies into the roof
         flip_dormer_cheeks(ps, f"d{k}", side)   # coplanar hygiene (-X / +Y sides)
         P += ps
@@ -3722,6 +3734,9 @@ def build_l5(recipe, opts):
         # drive) now starts at cs2_bldg.GROUND_LIFT like every other building's
         n_low = lower_lift_bottoms(P, LIFT, K.GROUND_LIFT)
         check(n_low > 0, "close look: no part started at LIFT")
+
+    if built:
+        P = GB.finish(names, P, recipe, opts)
 
     # ---------------- UV-island hygiene (see unbevelled) ----------------------------------
     unbevelled(P, "truss_xg", "trim_trussxg")

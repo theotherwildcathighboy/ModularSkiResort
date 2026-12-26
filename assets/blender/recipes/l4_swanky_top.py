@@ -693,6 +693,11 @@ def build_l4(recipe, opts):
         P += K.window_bay(f"cel{j}", WallRef("-X", CANT_FACE), -y - 0.9, -y + 0.9,
                           WinSpec(1.2, 1.2, -5.5, lights=1), room="cellar")
 
+    if opts.get("look") == "built":                # lodge.py --look built: the walls of lodge_summit_built.py
+        import types
+        import lodge_summit_built as SB
+        P = SB.rework(P, types.SimpleNamespace(**globals()), opts)
+
     # ---------------- UV-island hygiene (recipes/l5_swanky_bottom.unbevelled) ---------------
     SW.unbevelled(P, "truss_ueg", "trim_trussueg")
     SW.unbevelled(P, "truss_d", "trim_trussd")
