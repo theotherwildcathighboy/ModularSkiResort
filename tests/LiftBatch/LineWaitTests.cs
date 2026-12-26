@@ -166,7 +166,7 @@ namespace LiftBatch
                           "PartyFollowsHome(r, now);"), W, "the order: wait over, budget, open lift, lunch, near opening, home with the family");
             s_Check(Body(party, "private Entity RerouteTarget(Rider r, Entity from, bool openOnly)").Contains("openOnly ? NearestLift(near, from, false)"), W,
                     "the way out of a wait can lead to another waiting lift");
-            s_Check(Body(day, "private OutingSkip TakeSolo(").Contains("EntryLiftOf(lodge, citizen)") &&
+            s_Check(Body(day, "private OutingSkip TakeSoloNow(").Contains("EntryLiftOf(lodge, citizen)") &&
                     Body(door, "private bool WatchToDoor(").Contains("EntryLiftOf(lodge, citizen)") &&
                     Body(wait, "private Entity EntryLiftOf(").Contains("m_WaitGaveUp.Contains(citizen)"), W,
                     "a guest that gave up walks from its lodge back into the same line");

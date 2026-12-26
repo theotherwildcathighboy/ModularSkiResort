@@ -92,5 +92,5 @@ reader. `SkierCounts(run)` gives the skiers per `SegmentM` segment of a run.
 ## Log discipline
 
 "Skiers" lines: created, the stance and gear lines once per load, ARMED and adoption per load, and one line per removal event. A summary of
-handoffs comes every 4096 frames while skiers ski. The graph line comes when its counts change. An EXCEPTION line disables the system for
-the load.
+handoffs comes every 4096 frames while skiers ski. The graph line comes when its counts change. An EXCEPTION line names one
+skier that is out, or the full stop of the skiers (`EngineNotes/SkiRiderSystem.md`, Faults).
