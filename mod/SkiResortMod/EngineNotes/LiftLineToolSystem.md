@@ -99,7 +99,11 @@ is the plan that a click at that spot opens (`OpenLine`), so nothing changes at 
   tooltip leaves its estimate out.
 - `TryFacts` gives rise, riders per hour and price to the tooltip and to the hub's card. The price is an estimate
   (`LiftActRules.Cost`): line, plus the stations that the open ends still need. It leaves out the tower heights, which the game's price has.
-- A mouse over the hub keeps the last plan. A plan to the cursor writes no log line (`PlanLog`).
+- A draft never says that the line cannot be built, because the exact plan can find towers where the draft has none. It holds back the
+  clearance of a crossing (`CrossKey`), the rope of a T-bar (`TBarLine`), `PLAN_BAND` and `PLAN_STEEP` (`ShownPlanKey`). What no plan can
+  change still stands at once: a flat angle, a station or tower in the way, the ground under a T-bar. The plan line of a draft is blue, never green.
+- A mouse over the hub rests where it left the ground (`LooksNow`, `m_LiveEnd`). So that spot still gets its exact plan and its preview.
+  A plan to the cursor writes no log line (`PlanLog`).
   When it is clicked or dropped, `LiftLine [cost]` gives the number of plans and the mean and last time (`LogLive`). It gives the worst time while the mouse moved and at rest.
 
 ## The first station (`LiftLineToolSystem.Start.cs`)
@@ -364,20 +368,23 @@ aims at what the player sees and removes the section under the cursor:
   - Layer PowerlineHigh, matched by ConnectLayers (RaycastJobs.cs:562-563).
   - A node hit on an edge's end goes to that edge (BulldozeToolSystem.cs:1656-1658).
   - It only names a section the rope cache holds, and only when the cursor ray passes its ropes within 12 m (`LiftRopePick.MissM`).
-- Click: the section goes only when it was highlighted for 0.25 s before the button went down (`HoldS`, `TrackLitSection`). A click before
-  that removes nothing and places nothing. The log then has a `click ... too soon` line.
+- Time (`LiftRopePick.HoverTime`, RP-10): the section turns red after the cursor was on it for 0.25 s (`HoldS`). The red, the tooltip, the
+  game's delete preview and the click that removes come together.
+  - Before that the tool acts as if no rope were there: the new station stands at the cursor, and a click places it.
+  - From a red section to the next one, nothing is red for that time and no station shows. A click then does nothing. The log has a
+    `click between two sections` line.
 - Priority: a loose end, or a station that can still take a line, keeps its click (the redraw starts there). A station that already has its
   line yields to the rope.
 - Delete: the tool writes the definition that BulldozeToolSystem.AddEntity writes for an unowned edge (BulldozeToolSystem.cs:731-780).
   The definition is CreationDefinition {m_Original = edge, CreationFlags.Delete} + Updated + a NetCourse of the edge's curve and its two nodes
   (m_FixedIndex -1, no OwnerDefinition). GenerateEdgesSystem makes the Temp with TempFlags.Delete (GenerateEdgesSystem.cs:1371-1376). This is
-  the game's own delete preview. It stands while the section is hovered (Clear + destroy + emit only when the hover changes). A click
+  the game's own delete preview. It stands while the section is red (Clear + destroy + emit only when the hover changes). A click
   applies once that Temp exists and base `GetAllowApply` holds (no Error, original not deleted, ToolBaseSystem.cs:533-540). Then applyMode is
   Apply for one frame and the tool destroys the definition, as BulldozeToolSystem.Apply (:1618-1640). ApplyNetSystem deletes the edge and
   pays the refund (CostSystem.cs:189, ApplyNetSystem.cs:662-664). Both end nodes stay with their other sections, so the gap is redrawn from
   its two loose ends. If no preview exists within 30 frames of the click, or on a refusal, the tool shows a `SECTION_REFUSED` notice and
   logs a WARN.
-- Overlay: the hovered section's ropes draw in red (width a quarter of the tolerance). The tooltip shows `SECTION` (type and the horizontal
+- Overlay: the red section's ropes draw about 3 px wide from any distance (`RedWidthM`, 0.4 to 8 m). The tooltip shows `SECTION` (type and the horizontal
   length, as the plan line counts a span).
 - Neighbors: like the bulldozer's delete, the sections at both end nodes get Temp copies and the game validates them. So a solid object on
   them refuses the delete. The carriers and their grips are passable while the tool runs (Carriers passable, above).

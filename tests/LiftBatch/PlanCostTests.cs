@@ -4,6 +4,7 @@
 // PW-2 the cost at rest and under a moving cursor (Draft), per type at its longest, with 0 to 8 crossings, also ones no towers can meet.
 // PW-3 the slow lines of the field: a T-bar over a detachable it cannot clear, and long lines over five lifts, one of the same type.
 // PW-4 a draft is a fair picture: the same verdict on almost every line, and the towers within one or two.
+// PW-5 a line that meets a crossing as it stands is built so. A fixed tower under the crossed rope is the reason of the refusal.
 // LIFTBATCH_ONLY=plancost=<seeds>=<file>: one text line per case, to compare two versions of the planner.
 
 using System;
@@ -28,6 +29,7 @@ namespace LiftBatch
             Pw2Cost(check);
             Pw3Field(check);
             Pw4Draft(check);
+            Pw5AsItStands(check);
         }
 
         private static void Pw1Shortcuts(Func<bool, string, string, bool> check)
@@ -117,7 +119,7 @@ namespace LiftBatch
         private static void Pw4Draft(Func<bool, string, string, bool> check)
         {
             const string W = "plan-cost/PW-4";
-            int lines = 0, verdict = 0, far = 0, most = 0;
+            int lines = 0, verdict = 0, far = 0, most = 0, held = 0;
             foreach (var k in Cases(8))
             {
                 if (k.Extra != 0)
@@ -130,15 +132,83 @@ namespace LiftBatch
                 lines++;
                 bool ok = exact.CrossingsRefused == 0 && exact.Clear, okDraft = draft.CrossingsRefused == 0 && draft.Clear;
                 verdict += ok == okDraft ? 1 : 0;
+                // What the player reads while the mouse travels: a refusal there is one at rest too
+                LiftLineInput.CrossKey(draft, false, out bool said, out _, draft: true);
+                LiftLineInput.CrossKey(draft, false, out bool found, out _);
+                LiftLineInput.CrossKey(exact, false, out bool refused, out _);
+                check(!said || refused, W, k.Name + ": the draft says a refusal that the exact plan does not have");
+                TBarRefusal bar = LiftLineInput.TBarLine(draft, e.BaseIsB == true, false, at, false, null, 0f, draft: true);
+                check(bar == TBarRefusal.None || LiftLineInput.TBarLine(exact, e.BaseIsB == true, false, at, false, null) != TBarRefusal.None, W, k.Name + ": the draft says " + bar + ", the exact plan nothing");
+                held += found && !said ? 1 : 0;
                 if (!ok || !okDraft)
                     continue;
                 int off = math.abs(draft.LineTowers - exact.LineTowers);
                 most = math.max(most, off);
                 far += off > 2 ? 1 : 0;
             }
-            s_Report.Add("PW-4 " + lines + " drafts: " + verdict + " with the exact plan's verdict, " + far + " more than two towers off (most " + most + ")");
+            s_Report.Add("PW-4 " + lines + " drafts: " + verdict + " with the exact plan's verdict, " + far + " more than two towers off (most " + most + "), " + held + " refusals held back until the mouse rests");
+            check(held > 10, W, "the sweep has drafts with a refusal to hold back: " + held);
             check(verdict >= 0.9f * lines, W, "the draft's verdict holds at rest on " + verdict + " of " + lines);
             check(far <= 0.03f * lines, W, far + " of " + lines + " drafts are more than two towers off");
+        }
+
+        private static void Pw5AsItStands(Func<bool, string, string, bool> check)
+        {
+            const string W = "plan-cost/PW-5";
+            int stands = 0, pins = 0;
+            foreach (string type in Types)
+                foreach (float length in new[] { 500f, 0.7f * LiftLengthRules.MaxM(type) })
+                    for (uint seed = 1; seed <= 6; seed++)
+                    {
+                        LiftTowerPlan bare = Case(type, length, seed, 0, 0, out LiftTerrainSampler at, out LiftTerrainSampler back).Replan(at, back);
+                        if (!bare.Clear || bare.LineTowers < 2)
+                            continue;
+                        string name = type + " " + length + " m #" + seed, crossed = type == "gondola" ? "detachable" : "gondola";
+                        // The crossed rope far down: the plan's record gives this line's height and the separation it needs there
+                        LiftPlanCrossing Read(float s)
+                        {
+                            LiftLineEdit e = Case(type, length, seed, 0, 0, out _, out _);
+                            e.Crossings = new[] { Crossed(crossed, s, at(s, 0f) - 60f, 90f, 0f, 200f) };
+                            return e.Replan(at, back).Crossings[0];
+                        }
+                        for (int k = 1; k < bare.Nodes.Length - 2; k += 3)
+                        {
+                            float mid = 0.5f * (bare.Nodes[k].AlongM + bare.Nodes[k + 1].AlongM);
+                            LiftPlanCrossing r = Read(mid);
+                            if (r.Refusal != LiftCrossRefusal.None || bare.Nodes[k + 1].AlongM - bare.Nodes[k].AlongM < 40f)
+                                continue;
+                            float rope = r.CrossedY + r.PlannedM, foot = r.RequiredM - r.CrossedMaxM + bare.Constants.NetHeightMinM,
+                                  under = bare.Constants.NetHeightMaxM - r.CrossedMinM + foot;
+                            foreach (float spare in new[] { 0.01f, 0.3f })
+                                foreach (bool over in new[] { true, false })
+                                {
+                                    LiftLineEdit e = Case(type, length, seed, 0, 0, out _, out _);
+                                    e.Crossings = new[] { Crossed(crossed, mid, over ? rope - r.RequiredM - spare : rope + under + spare, 90f, 0f, 200f) };
+                                    LiftTowerPlan p = e.Replan(at, back);
+                                    check(p.Clear && p.CrossingsRefused == 0, W, name + ": crossed at " + mid + " m, " + spare + " m to spare " + (over ? "over" : "under") + " it: " + p.Crossings[0].Refusal +
+                                          ", planned " + p.Crossings[0].PlannedM + " of " + p.Crossings[0].RequiredM);
+                                    stands++;
+                                }
+                        }
+                        int t = 1 + bare.LineTowers / 2;
+                        float pin = bare.Nodes[t].AlongM;
+                        LiftPlanCrossing low = Read(0.5f * (pin + bare.Nodes[t + 1].AlongM));
+                        LiftLineEdit fixedTower = Case(type, length, seed, 0, 0, out _, out _);
+                        fixedTower.Replan(at, back);
+                        if (low.Refusal != LiftCrossRefusal.None || fixedTower.AddPin(pin) != LiftLineEditResult.Done)
+                            continue;
+                        fixedTower.Crossings = new[] { Crossed(crossed, pin + 1f, low.CrossedY + low.PlannedM - low.RequiredM - 3f, 90f, 0f, 200f) };
+                        foreach (bool draft in new[] { false, true })
+                        {
+                            fixedTower.Draft = draft;
+                            LiftTowerPlan p = fixedTower.Replan(at, back);
+                            string key = LiftLineInput.CrossKey(p, false, out bool refused, out _);
+                            check(refused && key == "CROSS_OWN_TOWER", W, name + (draft ? " (draft)" : "") + ": a fixed tower stands under the crossed rope at " + pin + " m, got " + key);
+                        }
+                        pins++;
+                    }
+            s_Report.Add("PW-5 " + stands + " crossings that the line meets as it stands, " + pins + " with a fixed tower under them");
+            check(stands > 200 && pins > 20, W, "the sweep has both: " + stands + " / " + pins);
         }
 
         internal static readonly string[] Types = { "tbar", "fixedGrip", "detachable", "gondola", "tram" };

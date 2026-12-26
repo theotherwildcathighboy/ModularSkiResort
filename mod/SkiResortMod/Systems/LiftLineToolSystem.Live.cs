@@ -2,7 +2,7 @@
 // price, riders per hour and what is wrong, before the second click. Where the mouse rests, the plan is the one a click there gives
 // (OpenLine), so nothing changes at the click. While it travels, the plan is a draft on coarser ground (LiftLineEdit.Draft). LiftLivePace
 // says when it is planned again. The two stations stand as the game's own preview all the time, and at rest the whole lift does.
-// A mouse over the hub keeps the last plan, so the card there keeps its numbers. A live plan writes no log line.
+// A mouse over the hub rests where it left the ground, so the card there gets the exact numbers. A live plan writes no log line.
 
 using Unity.Entities;
 using Unity.Mathematics;
@@ -13,6 +13,7 @@ namespace SkiResortMod.Systems
     {
         private bool m_LivePlan;        // m_Edit is the line to the cursor (PickTop), not a picked line
         private bool m_LiveDraft;       // that plan is a draft (LiftLivePace.DraftNow)
+        private LineEnd m_LiveEnd;      // where the cursor's click would end the line, or would have before the mouse left the ground
         private float3 m_LiveCursor;    // the cursor's end, and when it last moved
         private float m_LiveStillAt, m_LivePlannedAt, m_LivePlanS;
         private float m_DraftS, m_ExactS, m_ExactAt = float.NegativeInfinity;   // each kind keeps its own pace, so a slow exact plan does not hold up the next draft
@@ -24,14 +25,16 @@ namespace SkiResortMod.Systems
         {
             if (m_State != ToolState.PickTop)
                 return;
-            if (!m_HasHit)
+            if (!LiftLivePace.LooksNow(m_HasHit, m_LivePlan))
                 return;
-            if (!TryLiveEnd(out LineEnd end))
+            LineEnd end = m_LiveEnd;
+            if (m_HasHit ? !TryLiveEnd(out end) : !EndAlive(end))
             {
                 DropLive();
                 m_LandStanding = false;
                 return;
             }
+            m_LiveEnd = end;
             float now = UnityEngine.Time.unscaledTime;
             float3 at = EndPos(end);
             float still = StillS(at);
@@ -155,6 +158,9 @@ namespace SkiResortMod.Systems
             cost = LiftActRules.Cost(m_Type, m_Edit.LengthM, Comes(StationRole.Base), Comes(StationRole.Top));
             return true;
         }
+
+        /// <summary>The plan in hand is a draft: what stops the build is not said yet.</summary>
+        internal bool Drafting => m_LivePlan && m_LiveDraft;
 
         /// <summary>The game's own preview stands, and with it the game's own price at the cursor.</summary>
         internal bool GamePreview => m_Ghost || m_StationsShown;

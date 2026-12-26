@@ -237,6 +237,31 @@ namespace LiftBatch
             check(exacts == 10, pw, $"LA-6 one exact plan per rest, no more: {exacts}");
             check(drafts >= 40, pw, $"LA-6 the drafts go on after an exact plan: {drafts}");
             check(wrong == 0, pw, $"LA-6 half a second into each rest the exact plan stands ({wrong} frames without)");
+            // The mouse goes straight onto the hub: no ground under it any more, and the exact plan of its last spot still comes, once
+            now = 0f; at = 0f; lineAt = inf; draftAt = exactAt = -10f; stillAt = 0f; isDraft = false;
+            int onHub = 0;
+            for (int f = 0; f < 60 * 3; f++)
+            {
+                now += 1f / 60f;
+                bool ground = now < 1f;
+                if (ground) { at += 1.5f; stillAt = now; }
+                if (!LiftLivePace.LooksNow(ground, !float.IsPositiveInfinity(lineAt)))
+                    continue;
+                float still = now - stillAt, gone = float.IsPositiveInfinity(lineAt) ? inf : math.abs(at - lineAt);
+                bool draft = LiftLivePace.DraftNow(still);
+                if (!LiftLivePace.PlanNow(gone, now - (draft ? draftAt : exactAt), draft ? draftS : exactS, still, isDraft))
+                    continue;
+                lineAt = at;
+                draftAt = now;
+                exactAt = draft ? exactAt : now;
+                onHub += ground || draft ? 0 : 1;
+                isDraft = draft;
+            }
+            check(onHub == 1 && !isDraft && lineAt == at, pw, $"LA-6 the mouse on the hub: {onHub} exact plan(s), draft {isDraft}, {at - lineAt} m from the last spot");
+            check(!LiftLivePace.LooksNow(false, false), pw, "LA-6 no line and no ground: nothing to plan");
+            // While the mouse travels, nothing that stops the build is said of the plan
+            foreach (var (key, shown) in new[] { ("PLAN_BAND", "PLAN_CLEAR"), ("PLAN_STEEP", "PLAN_CLEAR"), ("PLAN_LOW", "PLAN_LOW"), ("PLAN_CLEAR", "PLAN_CLEAR") })
+                check(LiftLineInput.ShownPlanKey(key, true) == shown && LiftLineInput.ShownPlanKey(key, false) == key, pw, "LA-6 a draft with " + key + " shows " + shown);
         }
 
         // LA-7: a drawn line and the order the queue gets are one lift, on ground that rises, tilts and rolls

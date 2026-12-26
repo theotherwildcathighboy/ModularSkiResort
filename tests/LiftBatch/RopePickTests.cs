@@ -312,6 +312,7 @@ namespace LiftBatch
             const float camM = 3661.6f;
             Check(math.abs(camM * FovTan * LiftRopePick.ScreenFrac - 52.85f) < 0.05f, W, "the camera of the field case");
             Check(LiftRopePick.Tolerance(camM, FovTan) == LiftRopePick.MaxTolM && LiftRopePick.MaxTolM == 12f, W, "the reach ends at 12 m, got " + F(LiftRopePick.Tolerance(camM, FovTan)));
+            var time = new LiftRopePick.HoverTime<int>();
             var sc = new Scene();
             float3 a = new float3(0f, 100f, 0f), d = new float3(0f, 100f, 200f);
             sc.Rope(0, a, d, 0.02f);
@@ -325,8 +326,19 @@ namespace LiftBatch
                 Check(math.abs(miss - off) < 0.05f, W, "MissM is the distance from the ray to the rope: " + F(miss) + " for " + F(off));
             }
             Check(float.IsPositiveInfinity(LiftRopePick.MissM(sc.Pts, sc.Ropes, 7, mid, mid + new float3(1f, 0f, 0f))), W, "a section without ropes is out of reach");
-            Check(!LiftRopePick.Removes(0f) && !LiftRopePick.Removes(0.24f) && LiftRopePick.Removes(0.25f) && !LiftRopePick.Removes(float.NaN), W,
-                  "a click removes only what was highlighted for a quarter of a second");
+            // Red, its text and the click that removes come together. Until then a rope is not there for the tool.
+            const LiftRopePick.Hover ground = LiftRopePick.Hover.Ground, wait = LiftRopePick.Hover.Wait, red = LiftRopePick.Hover.Red;
+            foreach (var (at, on, want, what) in new[]
+            {
+                (0.00f, 0, ground, "no rope"), (0.10f, 7, ground, "a rope under the cursor"), (0.34f, 7, ground, "the same rope for 0.24 s"), (0.36f, 7, red, "the same rope for 0.26 s"),
+                (0.90f, 7, red, "it stays red"), (1.00f, 8, wait, "from a red section to the next one"), (1.20f, 8, wait, "the next one for 0.2 s"), (1.26f, 8, red, "the next one for 0.26 s"),
+                (1.30f, 9, wait, "a third one"), (1.40f, 7, wait, "and back before the third was red"), (1.50f, 0, ground, "off the ropes"), (1.55f, 7, ground, "on a rope again"),
+                (1.70f, 8, ground, "across a crossing of two ropes"), (1.90f, 8, ground, "the second for 0.2 s"), (1.96f, 8, red, "the second for 0.26 s"),
+            })
+                Check(time.Step(on, at) == want && time.State == want, W, what + ": " + time.State + ", want " + want);
+            // The red is as wide on the screen as before the reach had an end: a quarter of the screen share, 0.4 to 8 m.
+            foreach (var (away, wide) in new[] { (50f, 0.4f), (500f, 1.80f), (1500f, 5.41f), (camM, 8f) })
+                Check(math.abs(LiftRopePick.RedWidthM(away, FovTan) - wide) < 0.02f, W, "the red rope " + away + " m away is " + F(LiftRopePick.RedWidthM(away, FovTan)) + " m wide, want " + F(wide));
         }
 
         private static void Rp9Cost()

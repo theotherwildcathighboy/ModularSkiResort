@@ -270,6 +270,10 @@ namespace SkiResortMod.Systems
         /// <summary>The plan made now is a draft: the cursor still travels.</summary>
         public static bool DraftNow(float stillS) => !(stillS >= RestS);
 
+        /// <summary>The line to the cursor is looked at this frame. A mouse that left the ground (over the hub) still rests: its last spot gets the
+        /// exact plan.</summary>
+        public static bool LooksNow(bool onGround, bool lineStands) => onGround || lineStands;
+
         public static bool FollowNow(float movedM, float sinceShownS) => movedM > RestMoveM && sinceShownS >= FollowS;
 
         public static bool PreviewNow(float movedM, float stillS) => movedM <= RestMoveM && stillS >= PreviewRestS;

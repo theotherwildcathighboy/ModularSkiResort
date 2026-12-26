@@ -101,7 +101,7 @@ namespace SkiResortMod.Systems
             LiftTowerPlan plan = lift != null && lift.IsActive ? lift.Edit?.Plan : null;
             if (plan == null || plan.Nodes == null || plan.Nodes.Length < 2)
                 return HubToolFacts.None;
-            string key = LiftLineInput.PlanKey(plan, out float length);
+            string key = LiftLineInput.ShownPlanKey(LiftLineInput.PlanKey(plan, out float length), lift.Drafting);
             lift.TryFacts(out float rise, out float skiers, out long cost);
             return new HubToolFacts
             {

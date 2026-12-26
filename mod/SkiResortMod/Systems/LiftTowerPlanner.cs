@@ -1844,6 +1844,7 @@ namespace SkiResortMod.Systems
                 barred |= m_XBefore[i] != LiftCrossRefusal.None;
             }
             var under = new bool[n];   // under is worth a plan
+            var hopeless = new bool[n];   // neither side is
             bool choice = false, noPass = false;
             for (int i = 0; i < n && !barred; i++)
             {
@@ -1852,8 +1853,7 @@ namespace SkiResortMod.Systems
                 under[i] = UnderRoom(Crossings[i], c, terrain) >= 0f && (Exhaustive || CrossPossible(Crossings[i], false, terrain, lengthM, ropeA, ropeB, c, pinned));
                 if (!over && !under[i])
                 {
-                    m_XBefore[i] = LiftCrossRefusal.Clearance;
-                    noPass = true;
+                    hopeless[i] = noPass = true;
                 }
                 // Over is impossible: under at once. Not when an earlier crossing still has both sides to try: its choice is made with this one over.
                 if (!over && under[i] && (Draft || !choice))
@@ -1867,12 +1867,28 @@ namespace SkiResortMod.Systems
                     m_XSides = s;
                     return PlanOnce(terrain, lengthM, ropeA, ropeB, c, seeds, terrainFromB);
                 }
-                if (barred || noPass)
+                LiftTowerPlan Judged()
                 {
-                    LiftTowerPlan bare = With(new LiftCrossSide[n]);
-                    for (int i = 0; i < n && i < bare.Crossings.Length; i++)
-                        if (bare.Crossings[i].Refusal == LiftCrossRefusal.Clearance)
-                            bare.Crossings[i].Side = LiftCrossSide.Over;   // its numbers are the over side's
+                    m_XJudgeOnly = true;
+                    LiftTowerPlan p = With(sides);
+                    m_XJudgeOnly = false;
+                    return PassUnder(p);
+                }
+                if (barred)
+                    return With(new LiftCrossSide[n]);
+                if (noPass)
+                {
+                    // Refused at the crossings without a side, by the judge of the built nodes. A line that meets one by a centimeter stands after all.
+                    LiftTowerPlan bare = Judged();
+                    bool stands = true;
+                    for (int i = 0; i < n; i++)
+                        stands &= !hopeless[i] || bare.Crossings[i].Refusal == LiftCrossRefusal.None;
+                    for (int i = 0; i < n && !stands; i++)
+                        if (!hopeless[i] && bare.Crossings[i].Refusal == LiftCrossRefusal.Clearance)
+                        {
+                            bare.Crossings[i].Side = LiftCrossSide.None;   // another one refuses the line, so this one is not the reason
+                            bare.Crossings[i].Refusal = LiftCrossRefusal.None;
+                        }
                     return bare;
                 }
                 // No towers meet the crossings, but some meet the line without them: the line is refused, and the soft search (the longest of all)
@@ -1882,15 +1898,17 @@ namespace SkiResortMod.Systems
                 LiftTowerPlan best = With(sides), free = null;
                 if (best == null)
                 {
-                    m_XJudgeOnly = true;
-                    free = With(sides);
-                    m_XJudgeOnly = false;
+                    free = Judged();
                     if (!free.Clear)
                     {
                         if (Draft || c.FollowsGround)
-                            return Refused(free, false);   // a T-bar out of its band cannot be built, crossed or not (LiftLineInput.TBarLine)
+                            return free;   // a T-bar out of its band cannot be built, crossed or not (LiftLineInput.TBarLine)
                         m_StopAtFail = false;
                         best = With(sides);
+                    }
+                    else if (Array.Exists(free.Crossings, x => x.Refusal == LiftCrossRefusal.OwnTower))
+                    {
+                        return free;   // a fixed tower is in the way of every plan
                     }
                 }
                 for (int i = 0; i < n && !(Draft && best == null); i++)
@@ -1920,6 +1938,8 @@ namespace SkiResortMod.Systems
                     if (more > (Draft ? 0 : 1) && (best = With(all)) != null)
                         sides = all;
                 }
+                if (best == null && free.CrossingsRefused == 0)
+                    return free;   // it meets them all as it stands
                 if (best == null && !Draft)
                 {
                     // What comes after the exact searches has some towers they do not: the splits stand closer to a crossing, and the pairs of the
@@ -1946,7 +1966,7 @@ namespace SkiResortMod.Systems
                     best = null;
                 }
                 if (best == null)
-                    return Refused(free, true);
+                    return free;   // refused: no towers meet the crossings
                 // A crossing neither side can meet is refused (Clearance). Its constraint is dropped and the line is planned without it.
                 // The preview then shows the line as it would stand, rather than a search's last resort (a row of the tallest towers). The
                 // refused record (side tried, separation required and reached) is the constrained plan's. The same applies when every
@@ -1968,7 +1988,9 @@ namespace SkiResortMod.Systems
                 }
                 else if (!best.Clear && !Draft)
                 {
-                    free = free ?? With(new LiftCrossSide[n]);
+                    free = free ?? Judged();
+                    if (free.Clear && free.CrossingsRefused == 0)
+                        return free;
                     if (free.Clear)
                     {
                         relaxed = free;
@@ -2012,14 +2034,29 @@ namespace SkiResortMod.Systems
         /// <summary>The plan does not heed its crossings, only judges them on their sides (BuildCrossings).</summary>
         private bool m_XJudgeOnly;
 
-        /// <summary>The line without its crossings, <paramref name="free"/> (m_XJudgeOnly), refused (Clearance) at those it does not meet.
-        /// <paramref name="some"/>: no towers meet them, so when it seems to meet each one, all are refused.</summary>
-        private static LiftTowerPlan Refused(LiftTowerPlan free, bool some)
+        /// <summary>The line without its crossings (m_XJudgeOnly) was judged over each of them. A crossing that it passes under with the
+        /// separation needed there is met too.</summary>
+        private static LiftTowerPlan PassUnder(LiftTowerPlan free)
         {
-            bool all = some && free.CrossingsRefused == 0;
+            LiftTowerPlanConstants c = free.Constants;
             for (int i = 0; i < free.Crossings.Length; i++)
-                if (all || free.Crossings[i].Refusal != LiftCrossRefusal.None)
-                    free.Crossings[i].Refusal = LiftCrossRefusal.Clearance;
+            {
+                LiftPlanCrossing x = free.Crossings[i];
+                float need = c.NetHeightMaxM - x.CrossedMinM + (x.RequiredM - x.CrossedMaxM + c.NetHeightMinM);   // the slope terms and the margin are the same on both sides
+                if (x.Refusal != LiftCrossRefusal.Clearance || x.Side != LiftCrossSide.Over || -x.PlannedM < need - Tol)
+                    continue;
+                float band = CrossBandM(x.AngleDeg, 2f * c.HalfWidthM, x.CrossedWidthM);
+                bool tower = false;
+                for (int q = 1; q < free.Nodes.Length - 1; q++)
+                    tower |= math.abs(free.Nodes[q].AlongM - x.AlongM) < band - Tol;
+                if (tower)
+                    continue;
+                x.Side = LiftCrossSide.Under;
+                x.RequiredM = need;
+                x.PlannedM = -x.PlannedM;
+                x.Refusal = LiftCrossRefusal.None;
+                free.Crossings[i] = x;
+            }
             return free;
         }
 
@@ -5236,8 +5273,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every caller crossing judged on the nodes as built (heads, tram pedestal floats). For each crossing it finds the drawn
         /// edge's curve at the crossing point, the separation the side needs there (box clearance + both footprints' slope terms +
-        /// CrossMarginM) and the plan's own. A crossing is refused when a tower of this line stands in the crossed corridor (a pin: the
-        /// search keeps new towers out) or the separation is short. Along stays in the caller's frame.</summary>
+        /// CrossMarginM) and the plan's own. A crossing is refused when a tower of this line stands in the crossed corridor (OwnTower for a
+        /// pin: the search keeps new towers out. Clearance for a tower of a plan that does not heed its crossings) or the separation is
+        /// short. Along stays in the caller's frame.</summary>
         private LiftPlanCrossing[] BuildCrossings(LiftPlanNode[] nodes)
         {
             if (m_XSides == null || Crossings == null || Crossings.Count == 0)
@@ -5269,9 +5307,12 @@ namespace SkiResortMod.Systems
                 if (side != LiftCrossSide.None)
                 {
                     float band = CrossBandM(x.AngleDeg, wN, x.CrossedWidthM);
-                    for (int q = 1; q < nodes.Length - 1 && x.Refusal == LiftCrossRefusal.None; q++)
+                    LiftCrossRefusal tower = LiftCrossRefusal.None;
+                    for (int q = 1; q < nodes.Length - 1 && tower != LiftCrossRefusal.OwnTower; q++)
                         if (math.abs(m_S[m_K[q]] - ws) < band - Tol)
-                            x.Refusal = LiftCrossRefusal.OwnTower;
+                            tower = m_XJudgeOnly && (nodes[q].Flags & LiftPlanNodeFlags.Seed) == 0 ? LiftCrossRefusal.Clearance : LiftCrossRefusal.OwnTower;
+                    if (x.Refusal == LiftCrossRefusal.None)
+                        x.Refusal = tower;
                     if (x.Refusal == LiftCrossRefusal.None && x.PlannedM < x.RequiredM - Tol)
                         x.Refusal = LiftCrossRefusal.Clearance;
                 }

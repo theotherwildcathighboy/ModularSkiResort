@@ -61,8 +61,14 @@ namespace SkiResortMod.Systems
         private Entity m_LoggedHover = Entity.Null;
         private int m_SectionLogs, m_SectionsDeleted;
 
-        /// <summary>A built section is under the cursor (first pick step only).</summary>
-        internal bool SectionHovered => m_HoverSection >= 0 && m_HoverSection < m_RopeSections.Count;
+        private LiftRopePick.HoverTime<Entity> m_SectionTime;   // since when that section is under the cursor
+        private float m_SectionWidthM;                          // of the red ropes
+
+        /// <summary>A built section is red (first pick step only): a click removes it.</summary>
+        internal bool SectionHovered => OnSection && m_SectionTime.State == LiftRopePick.Hover.Red;
+        /// <summary>The cursor's click belongs to the ropes, so no new station stands there.</summary>
+        private bool SectionTakesClick => OnSection && m_SectionTime.State != LiftRopePick.Hover.Ground;
+        private bool OnSection => m_HoverSection >= 0 && m_HoverSection < m_RopeSections.Count;
         internal string HoverSectionTypeId => SectionHovered && m_RopeSections[m_HoverSection].Type != null ? m_RopeSections[m_HoverSection].Type.Id : string.Empty;
         internal float HoverSectionLengthM => SectionHovered ? m_RopeSections[m_HoverSection].LengthM : 0f;
 
@@ -96,7 +102,7 @@ namespace SkiResortMod.Systems
         {
             m_HoverSection = -1;
             m_HoverBySheet = false;
-            m_LitSection = Entity.Null;
+            m_SectionTime = default;
         }
 
         /// <summary>Every lift-line edge's rope lanes as polylines (LiftRopePick.AddRope), rebuilt when the census rebuilt (a line drawn, a
@@ -177,27 +183,38 @@ namespace SkiResortMod.Systems
         private bool EdgeAlive(Entity edge) =>
             edge != Entity.Null && EntityManager.Exists(edge) && !EntityManager.HasComponent<Deleted>(edge) && !EntityManager.HasComponent<Temp>(edge);
 
-        /// <summary>First pick step: the section under the cursor. A rope within LiftRopePick's tolerance wins. With none near, the vanilla
-        /// Net raycast of the last frame (the sheet the bulldozer hits) is the fallback. A loose end or a station that can still take a
-        /// line keeps its click (the redraw starts there). A station that already has its line yields to the rope.</summary>
+        /// <summary>First pick step: the section under the cursor, and what a click there means (LiftRopePick.Hover). Until it is red, a station
+        /// under the rope keeps the cursor.</summary>
         private void UpdateSection(LiftTypeDef want, bool live)
         {
+            FindSection(want, live, out int tested);
+            m_SectionTime.Step(OnSection ? m_RopeSections[m_HoverSection].Edge : Entity.Null, UnityEngine.Time.unscaledTime);
+            if (SectionTakesClick)
+                m_HoverStation = -1;   // a station with its line (or none) under the rope: the rope wins
+            if (SectionHovered)
+                LogHover(tested);
+            else
+                m_LoggedHover = Entity.Null;
+        }
+
+        /// <summary>The section under the cursor (m_HoverSection). A rope within LiftRopePick's tolerance wins. With none near, the vanilla
+        /// Net raycast of the last frame (the sheet the bulldozer hits) is the fallback. A loose end or a station that can still take a
+        /// line keeps its click (the redraw starts there). A station that already has its line yields to the rope.</summary>
+        private void FindSection(LiftTypeDef want, bool live, out int tested)
+        {
+            tested = 0;
             m_HoverSection = -1;
             m_HoverBySheet = false;
             Entity sheetEdge = ReadFallback(out m_SheetHit);
             if (!live || !m_CameraUpdate.TryGetViewer(out Viewer viewer) || viewer.camera == null)
             {
                 m_FallbackQueued = false;
-                m_LoggedHover = Entity.Null;
                 return;
             }
             Line3.Segment line = ToolRaycastSystem.CalculateRaycastLine(viewer.camera);   // the tool raycast's own line (ToolRaycastSystem.cs:69-78)
             QueueFallback(line);
             if (m_HoverLoose >= 0 || (m_HoverStation >= 0 && !StationHasLine(m_HoverStation)))
-            {
-                m_LoggedHover = Entity.Null;
                 return;
-            }
             RefreshRopes(false);
             m_RopeSectionOn.Clear();
             for (int i = 0; i < m_RopeSections.Count; i++)
@@ -205,12 +222,13 @@ namespace SkiResortMod.Systems
             float fovTan = math.tan(math.radians(viewer.camera.fieldOfView) * 0.5f);   // as RaycastSystem.PerformRaycast (RaycastSystem.cs:857)
             float maxCam = m_HasHit ? math.distance(line.a, m_Hit) : math.distance(line.a, line.b);
             if (LiftRopePick.Pick(m_RopePoints, m_Ropes, m_RopeSectionOn, line.a, line.b, fovTan, maxCam, m_RopeScratch,
-                    out LiftRopePick.Hit hit, out int tested))
+                    out LiftRopePick.Hit hit, out tested))
             {
                 if (EdgeAlive(m_RopeSections[hit.Section].Edge))
                 {
                     m_HoverSection = hit.Section;
                     m_HoverRope = hit;
+                    m_SectionWidthM = LiftRopePick.RedWidthM(hit.CamM, fovTan);
                 }
                 else
                 {
@@ -225,17 +243,9 @@ namespace SkiResortMod.Systems
                         continue;
                     m_HoverSection = i;
                     m_HoverBySheet = true;
+                    m_SectionWidthM = LiftRopePick.RedWidthM(math.distance(line.a, m_SheetHit), fovTan);
                     break;
                 }
-            }
-            if (m_HoverSection >= 0)
-            {
-                m_HoverStation = -1;   // a station with its line (or none) under the rope: the rope wins
-                LogHover(tested);
-            }
-            else
-            {
-                m_LoggedHover = Entity.Null;
             }
         }
 
@@ -281,7 +291,7 @@ namespace SkiResortMod.Systems
             m_FallbackQueued = true;
         }
 
-        /// <summary>The preview follows the hover: the hovered section's delete definition stands (its Temps are the game's own delete
+        /// <summary>The preview follows the hover: the red section's delete definition stands (its Temps are the game's own delete
         /// preview) and is replaced only when the hover changes (applyMode Clear + destroy + emit in one frame, the bulldozer's pattern,
         /// BulldozeToolSystem.cs:1686-1739). A pending click keeps its section's definition.</summary>
         private void SyncSectionPreview()
@@ -339,30 +349,13 @@ namespace SkiResortMod.Systems
             ecb.AddComponent(e, course);
         }
 
-        /// <summary>The section the player has seen highlighted, and since when (unscaled time).</summary>
-        private Entity m_LitSection;
-        private float m_LitAt;
-
-        /// <summary>Once per frame after the pick: a section that is new under the cursor starts its time (LiftRopePick.HoldS).</summary>
-        private void TrackLitSection()
-        {
-            Entity lit = SectionHovered ? m_RopeSections[m_HoverSection].Edge : Entity.Null;
-            if (lit == m_LitSection)
-                return;
-            m_LitSection = lit;
-            m_LitAt = UnityEngine.Time.unscaledTime;
-        }
-
-        /// <summary>A click on a hovered section: delete it when its preview stands, else wait for the preview (DeleteWaitFrames). A click on a
-        /// section that was not highlighted yet does nothing at all: the player may have meant the ground.</summary>
+        /// <summary>A click on a red section: delete it when its preview stands, else wait for the preview (DeleteWaitFrames). On the way from a
+        /// red section to the next one nothing is red, and the click does nothing.</summary>
         private void ClickSection()
         {
             if (!SectionHovered)
-                return;
-            float litS = UnityEngine.Time.unscaledTime - m_LitAt;
-            if (!LiftRopePick.Removes(litS))
             {
-                Mod.Log.Info($"LiftLine [section] click {litS:F2} s after {SkiLog.Ent(m_LitSection)} was highlighted: too soon, nothing removed and nothing placed");
+                Mod.Log.Info("LiftLine [section] click between two sections, before the next one was red: nothing removed and nothing placed");
                 return;
             }
             m_DelPending = m_RopeSections[m_HoverSection].Edge;
@@ -462,12 +455,11 @@ namespace SkiResortMod.Systems
                          $"{SkiLog.Ent(s.End)}) {how}{(m_SectionLogs == SectionLogLines ? " (further hover lines: every 25th)" : string.Empty)}");
         }
 
-        /// <summary>The hovered section's ropes in the pick overlay, in the bulldozer's red, about 3 px wide at any distance.</summary>
+        /// <summary>The red section's ropes in the pick overlay, in the bulldozer's red.</summary>
         private void DrawSection(OverlayRenderSystem.Buffer buffer)
         {
             if (!SectionHovered)
                 return;
-            float width = m_HoverBySheet ? 1f : math.clamp(m_HoverRope.TolM * 0.25f, 0.4f, 8f);
             var round = new float2(1f, 1f);
             for (int r = 0; r < m_Ropes.Count; r++)
             {
@@ -476,7 +468,7 @@ namespace SkiResortMod.Systems
                     continue;
                 for (int i = 0; i < rope.Count - 1; i++)
                     buffer.DrawLine(SectionColor, SectionColor, 0f, (OverlayRenderSystem.StyleFlags)0, new Line3.Segment(m_RopePoints[rope.First + i], m_RopePoints[rope.First + i + 1]),
-                        width, round);
+                        m_SectionWidthM, round);
             }
         }
     }
