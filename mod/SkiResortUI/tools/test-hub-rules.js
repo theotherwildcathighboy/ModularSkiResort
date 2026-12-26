@@ -1572,8 +1572,9 @@ function run(srcDir) {
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
-    // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), and one row for several large blasts.
-    const HUB_TEXT_BUDGET = { page: 6735, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), one row for several large blasts, and what a trail
+    // that stays closed costs: its snow stays.
+    const HUB_TEXT_BUDGET = { page: 6765, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],

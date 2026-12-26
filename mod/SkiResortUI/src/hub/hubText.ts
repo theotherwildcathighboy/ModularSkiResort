@@ -1011,7 +1011,7 @@ export const HUB_LOC = {
   mornOpenTip: ["SkiResort.Hub.MORNING[OpenTip]", "The danger is low enough."],
   mornNotToday: ["SkiResort.Hub.MORNING[NotToday]", "not today"],
   mornClosed: ["SkiResort.Hub.MORNING[Closed]", "Stay closed today"],
-  mornClosedTip: ["SkiResort.Hub.MORNING[ClosedTip]", "The trails can still open today."],
+  mornClosedTip: ["SkiResort.Hub.MORNING[ClosedTip]", "Their snow stays on the slope. The trails can still open today."],
   mornWatch: ["SkiResort.Hub.MORNING[Watch]", "Watch"],
   mornHut: ["SkiResort.Hub.MORNING[Hut]", "Place a patrol hut"],
   mornBlastQuietTip: ["SkiResort.Hub.MORNING[BlastQuietTip]", "These trails then skip avalanche control today. No undo."],
