@@ -175,11 +175,11 @@ function PlanMap({ c, whole }: { c: QuickRunsChoice; whole: QuickRunsChoice }): 
   return (
     <div className={styles.planCardMap}>
       <svg className={styles.planCardSvg} viewBox={`0 0 ${PLAN_MAP_W} ${PLAN_MAP_H}`}>
-        <path d={c.map[PLAN_MAP.Region]} fill={MAP_COLOR.edge} stroke="none" />
+        <path d={c.map[PLAN_MAP.Region]} fill="none" stroke={MAP_COLOR.flat} strokeWidth={1.5} />
         {strokes.map(([i, color]) => line("r" + i, whole.map[i], color, 1.5, 0.35))}
         {line("rl", whole.map[PLAN_MAP.Lifts], MAP_COLOR.lift, 1.5, 0.35)}
-        {strokes.map(([i, color]) => line("p" + i, c.map[i], color, i === PLAN_MAP.Tracks ? 3 : 5))}
-        {line("le", c.map[PLAN_MAP.Lifts], MAP_COLOR.edge, 9)}
+        {strokes.map(([i, color]) => line("p" + i, c.map[i], color, i === PLAN_MAP.Tracks ? 2 : 3.5))}
+        {line("le", c.map[PLAN_MAP.Lifts], MAP_COLOR.edge, 8)}
         {line("l", c.map[PLAN_MAP.Lifts], MAP_COLOR.lift, 5)}
       </svg>
     </div>
@@ -209,7 +209,7 @@ function PlanCards({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: bool
           </div>
         ))}
       </div>
-      {q.choiceEdited && <div className={cx(styles.quickLine, styles.warnText)}>{t(HUB_LOC.quickPlanEdited)}</div>}
+      {q.choiceEdited && <div className={cx(styles.quickLine, styles.planCardNote)}>{t(HUB_LOC.quickPlanEdited)}</div>}
     </>
   );
 }

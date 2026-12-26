@@ -6241,6 +6241,11 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubBad);
 }
 
+// The line that says a pick drops the player's changes. It stands under the cards, and .quickLine sets a color of its own.
+.planCardNote {
+  color: var(--hubCaution);
+}
+
 .planCardDim {
   color: var(--hubTextDim);
 }
