@@ -319,12 +319,18 @@ function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
     { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
       control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     signsCell(draw, t),
-    lightsCell(draw, t, featureTip(t, "lights", true)),
+    // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on
+    { key: "slope", label: "", room: true,
+      control: (
+        <Seg items={[
+          { key: "smoothRolls", label: t(HUB_LOC.catTrackSmoothRolls), on: draw.smoothRolls, tip: t(HUB_LOC.catTrackSmoothRollsTip),
+            onSelect: () => hubTriggers.setDrawRun("smoothRolls", draw.smoothRolls ? 0 : 1) },
+          { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope), on: draw.evenSlope, tip: t(HUB_LOC.catTrackEvenSlopeTip),
+            onSelect: () => hubTriggers.setDrawRun("evenSlope", draw.evenSlope ? 0 : 1) },
+        ]} />
+      ) },
     snapCell(draw, t),
-    { key: "smoothRolls", label: t(HUB_LOC.catTrackSmoothRolls),
-      control: <Check on={draw.smoothRolls} tip={t(HUB_LOC.catTrackSmoothRollsTip)} onSet={(on) => hubTriggers.setDrawRun("smoothRolls", on ? 1 : 0)} /> },
-    { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope),
-      control: <Check on={draw.evenSlope} tip={t(HUB_LOC.catTrackEvenSlopeTip)} onSet={(on) => hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)} /> },
+    lightsCell(draw, t, featureTip(t, "lights", true)),
     directCell(draw, t),
   ];
 }

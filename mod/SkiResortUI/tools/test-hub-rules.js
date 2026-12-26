@@ -1422,15 +1422,16 @@ function run(srcDir) {
   eq("T32.3 OkFooter reads no cat track tool value (the mode comes with drawRun; ok panel only: the mismatch footer has no dock)",
     [stripSrc.includes("catTrackDeleteMode$"), stripSrc.includes("catTrackSkiWay$"),
       /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [false, false, false]);
-  eq("T32.4b Even slope: a check of a graded road that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
-    [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf("function roadCells("), BIND.HUB_CONTRACT >= 120],
+  eq("T32.4b Even slope: a chip of a graded road that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
+    [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", draw.evenSlope ? 0 : 1)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf("function roadCells("), BIND.HUB_CONTRACT >= 120],
     [false, true, true, true]);
   {
     const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.DrawRun.cs"), "utf8");
-    eq("T32.4c Smooth rolls: the check before Even slope sends setDrawRun(\"smoothRolls\", on), off by default (contract 165); each of the two turns the other off",
-      [BIND.FALLBACK.drawRun.smoothRolls, dockSrc.includes('hubTriggers.setDrawRun("smoothRolls", on ? 1 : 0)'), dockSrc.indexOf('key: "smoothRolls"') < dockSrc.indexOf('key: "evenSlope"'), BIND.HUB_CONTRACT >= 165,
-        cs.includes('key == "evenSlope" ? on : settings.CatTrackGradeConstant && !on;') && cs.includes('key == "smoothRolls" ? on : settings.CatTrackSmoothRolls && !on;')],
-      [false, true, true, true, true]);
+    eq("T32.4c Smooth rolls: the chip before Even slope sends setDrawRun(\"smoothRolls\", on), off by default (contract 165); each of the two turns the other off; a graded road has no more cells than the two pages hold",
+      [BIND.FALLBACK.drawRun.smoothRolls, dockSrc.includes('hubTriggers.setDrawRun("smoothRolls", draw.smoothRolls ? 0 : 1)'), dockSrc.indexOf('key: "smoothRolls"') < dockSrc.indexOf('key: "evenSlope"'), BIND.HUB_CONTRACT >= 165,
+        cs.includes('key == "evenSlope" ? on : settings.CatTrackGradeConstant && !on;') && cs.includes('key == "smoothRolls" ? on : settings.CatTrackSmoothRolls && !on;'),
+        (dockSrc.slice(dockSrc.indexOf("function roadCells("), dockSrc.indexOf("function treeCells(")).match(/\n    (\{ key: |\w+Cell\(|\.\.\.headCells)/g) ?? []).length <= 1 + 2 * (2 * R.DOCK_ROWS - 1)],
+      [false, true, true, true, true, true]);
   }
   eq("T32.4 the first row of a trail and of a road is one function: strokes that wait show Create and Cancel, else the shapes; a picked trail takes the whole dock",
     [(dockSrc.match(/\.\.\.headCells\(draw, t, buildKey\),/g) ?? []).length, dockSrc.includes("return draw.pending && !draw.direct ? pendingCells(draw, buildKey, t) : [shapeCell(draw, t)];"),
