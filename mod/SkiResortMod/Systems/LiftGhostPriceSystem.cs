@@ -21,9 +21,15 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(LiftGhostPriceSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
             if (m_Error.Tripped || !m_Tool.IsActive)
                 return;
-            long perfT0 = SkiPerfMeter.Begin();
             try
             {
                 m_Tool.PriceGhost();
@@ -32,7 +38,6 @@ namespace SkiResortMod.Systems
             {
                 m_Error.Fail(nameof(LiftGhostPriceSystem), " - the price at the cursor leaves out parts of the lift until the next game load", e);
             }
-            SkiPerfMeter.End(ref m_PerfSlot, nameof(LiftGhostPriceSystem), perfT0);
         }
     }
 }
