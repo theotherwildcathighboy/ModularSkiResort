@@ -23,6 +23,7 @@ import { areaShut, buildingsAndWages, convertWaiting, liftsOpenNoRiders, liftsPo
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { monthKnown } from "./overviewRules";
 import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
@@ -66,14 +67,14 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       // skier (summer, no lift running: hubRules.areaShut) none is open; the tip names the trails with snow to open
       const rt = runsTile(row, l);
       if (rt && off) return numArgEl(rt.total);
-      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : DASH;
+      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : numArgEl(row.runs);   // how many are open is not known yet
     }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);
       // Open / drawn: every line counts, unfinished ones included; a complete lift that takes no riders now is not open.
       const lt = liftsTile(row, l);
       if (lt && off && lt.open === 0) return numArgEl(lt.drawn);
-      return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : DASH;
+      return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : numArgEl(row.liftRows);
     }
     case "buildings":
       // open now / all (an open lodge whose seats are full is open); Not linked shows the count, like the Trails and Lifts tiles.
@@ -84,14 +85,13 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
     case "guests":
       return !unlinked && l && l.guestsThisMonth >= 0 ? numArgEl(l.guestsThisMonth) : DASH;
     default:
-      // runsOpen -1 on a linked row: not known yet (paused right after a load)
-      return l && (unlinked || l.runsOpen >= 0) ? <ShortMoney value={l.netMonth} signed /> : DASH;
+      return l && (unlinked || monthKnown(l)) ? <ShortMoney value={l.netMonth} signed /> : DASH;
   }
 }
 
 /** The Finances tile's tone: +1 a gain, -1 a loss, 0 none (another tile, unknown, or zero), as vanilla's budget colors its net. */
 function moneyTone(v: HubView, l: ResortLive | null): number {
-  if (v !== "money" || !l || !(l.runsOpen >= 0) || !Number.isFinite(l.netMonth)) return 0;
+  if (v !== "money" || !monthKnown(l) || !Number.isFinite(l.netMonth)) return 0;
   return l.netMonth > 0 ? 1 : l.netMonth < 0 ? -1 : 0;
 }
 

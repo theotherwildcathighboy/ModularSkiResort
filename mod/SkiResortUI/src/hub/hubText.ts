@@ -89,6 +89,7 @@ export const HUB_LOC = {
   mergeTileFact: ["SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge"],
   mergeTileArmed: ["SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges"],
   // The Safety family's Signs tile
+  liftPartsFact: ["SkiResort.Hub.LIFT_PARTS[Fact]", "One base or top station alone."],
   signsTool: ["SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs"],
   signsTileFact: ["SkiResort.Hub.SIGNS_TILE[Fact]", "Signs you place stay when a trail's own signs are off. Trail signs keep clear of them."],
   mergeLegendFits: ["SkiResort.Hub.MERGE_LEGEND[Fits]", "Tier fits"],
@@ -115,14 +116,11 @@ export const HUB_LOC = {
   runDeleteConfirm: ["SkiResort.Hub.RUN_DELETE_CONFIRM", "Click again to delete this cat track."],
 
   startTitle: ["SkiResort.Hub.START_TITLE", "Start a ski area"],
-  startStep1: ["SkiResort.Hub.START_STEP[1]", "Welcome Sign"],
-  startStep2: ["SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and power"],
-  startStep3: ["SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift"],
   placeSign: ["SkiResort.Hub.PLACE_SIGN", "Place Welcome Sign"],
 
   statusNoRuns: ["SkiResort.Hub.STATUS_NO_RUNS", "Closed"],
   statusUnlinked: ["SkiResort.Hub.STATUS_UNLINKED", "No Welcome Sign in range"],
-  statusSettling: ["SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs"],
+  statusSettling: ["SkiResort.Hub.STATUS_SETTLING", "Snow and open trails show once time runs"],
   statusTipRule: ["SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: snow top to bottom and on 60% of the trail, then down to 40%. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40%."],
   statusTipEstimated: ["SkiResort.Hub.STATUS_TIP_ESTIMATED", "Some trails are estimated from the day's temperature until their snow can be measured."],
   statusTipGating: ["SkiResort.Hub.STATUS_TIP_GATING", "\"Trails need snow to open\" is off in Options, so every trail counts as open."],
@@ -865,6 +863,8 @@ export const HUB_LOC = {
   ovStepSign: ["SkiResort.Hub.OVERVIEW_STEP[Sign]", "Welcome Sign"],
   ovStepLift: ["SkiResort.Hub.OVERVIEW_STEP[Lift]", "A lift with power"],
   ovStepTrail: ["SkiResort.Hub.OVERVIEW_STEP[Trail]", "A trail from the top of the lift"],
+  ovStepSkier: ["SkiResort.Hub.OVERVIEW_STEP[Skier]", "The first skier"],
+  ovStepNextMonth: ["SkiResort.Hub.OVERVIEW_STEP[NextMonth]", "The season starts next month"],
   lookPoints: ["SkiResort.Hub.LOOK[Points]", "Until then it carries nobody and adds no points."],
   lookStops: ["SkiResort.Hub.LOOK[Stops]", "It stands still and still costs money."],
   lookChairs: ["SkiResort.Hub.LOOK[Chairs]", "It still scores but carries nobody."],
@@ -1772,6 +1772,7 @@ export const HUB_FMT = {
   ovWhyEfficiency: ["SkiResort.Hub.OVERVIEW_FMT[Efficiency]", "Efficiency {PCT}. At 100%: {N}"],
   ovWhyTrails: ["SkiResort.Hub.OVERVIEW_FMT[Trails]", "{OPEN} of {TOTAL} trails count"],
   toolSteepest: ["SkiResort.Hub.TOOL_CARD[Steepest]", "Steepest {SLOPE}"],
+  toolAbout: ["SkiResort.Hub.TOOL_CARD[About]", "about {COST}"],
   /* {N} = the drawn trails that wait for Create (2 or more) */
   toolCostTrails: ["SkiResort.Hub.TOOL_CARD[CostTrails]", "Cost, {N} trails"],
   toolCostTracks: ["SkiResort.Hub.TOOL_CARD[CostTracks]", "Cost, {N} cat tracks"],
@@ -1783,6 +1784,8 @@ export const HUB_FMT = {
   ovStepLiftWhat: ["SkiResort.Hub.OVERVIEW_FMT[StepLift]", "{TYPE}, {LEN}, two stations"],
   ovStepTrailWhat: ["SkiResort.Hub.OVERVIEW_FMT[StepTrail]", "Groomed, {AREA}"],
   ovStepLodge: ["SkiResort.Hub.OVERVIEW_FMT[StepLodge]", "A lodge within {DIST} of the trails"],
+  ovStepMonths: ["SkiResort.Hub.OVERVIEW_FMT[StepMonths]", "The season starts in {N} months"],
+  ovFirstRide: ["SkiResort.Hub.OVERVIEW_FMT[FirstRide]", "The first skier rides {NAME}"],
   lookGrooming: ["SkiResort.Hub.LOOK_FMT[Grooming]", "Trails missed tonight: {N}"],
   lookDangerWord: ["SkiResort.Hub.LOOK_FMT[Danger]", "Avalanche danger: {WORD}"],
   lookOtherArea: ["SkiResort.Hub.LOOK_FMT[OtherArea]", "In {AREA}"],
@@ -1975,7 +1978,6 @@ export const HUB_FMT = {
    * one distance; {PARK} / {WALK}, {LIFT} / {TRAIL} where a text names two. Moved here from HUB_LOC (an entry with a placeholder lives in
    * HUB_FMT only). */
   buildHintLodge: ["SkiResort.Hub.BUILD_HINT_LODGE", "Ski-day guests only use lodges within {DIST} of trails or stations."],
-  startStep4: ["SkiResort.Hub.START_STEP[4]", "A lodge within {DIST} of the trails"],
   problemTipNoLodge: ["SkiResort.Hub.PROBLEM_TIP[NoLodge]", "Ski days need any lodge within {DIST} of the trails or lift stations. With no lodge, attraction is 0."],
   problemTipLodgeNotSlopeside: ["SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within {DIST} of this ski area's trails or lift stations."],
   skiDaysTipNoLodge: ["SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within {DIST} of trails or stations, with a road or a cat track. The Hut and Summit need neither."],
@@ -2133,6 +2135,8 @@ export const SKIER_DOING_TEXT: readonly (LocEntry | null)[] = [
   ["SkiResort.Hub.SKIER_DOING[BackToLodge]", "Back to the lodge"],
   ["SkiResort.Hub.SKIER_DOING[Home]", "On the way home"],
   ["SkiResort.Hub.SKIER_DOING[WaitFamily]", "Waiting for the family"],
+  ["SkiResort.Hub.SKIER_DOING[Break]", "Taking a break"],
+  ["SkiResort.Hub.SKIER_DOING[Fell]", "Getting up after a fall"],
 ];
 
 /* What the skier of the skier card came in with, index = C# SkierTicket. */
@@ -2319,7 +2323,8 @@ export const KEY_WORD: Readonly<Record<string, LocEntry>> = {
 export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
   top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
-  line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
+  line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift"],
+  liftParts: ["SkiResort.Hub.BUILD_LABEL[LiftParts]", "Parts"],
   fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],   // the Safety family's ONE fence tile
   safetyFence: ["SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net"],   // the dock's Type chips of the fence
   ropeLine: ["SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line"],

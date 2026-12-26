@@ -1348,7 +1348,7 @@ namespace SkiResortMod.Systems
 
             // 5-8. Lifts and runs of the area.
             if (input.LiftRows == 0)
-                output.Add(Row(HubProblemCode.NoLift, 1, pct: input.BackcountryPct, buildItem: "baseStation"));
+                output.Add(Row(HubProblemCode.NoLift, 1, pct: input.BackcountryPct, buildItem: SkiCatalog.FixedGrip.BuildItemId));
             if (input.Runs == 0)
                 output.Add(Row(HubProblemCode.NoRuns, 1));
             if (input.RunsUnserved > 0 && input.LiftRows > 0 && input.BackcountryPct < 100)

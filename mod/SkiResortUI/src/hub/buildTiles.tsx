@@ -10,7 +10,7 @@ import { Unit } from "cs2/l10n";
 import type { BuildItem, BuildItemId, RunKind } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BUILD_ITEM_ICON, BUILD_RUN_KIND, BUILD_STEP, BUILDING_DRAW, LUXURY_LODGES, LUXURY_PRICE_TOLERANCE, ROAD_OPTIONAL_LODGES, buildMeta, stationRole,
+  BUILD_ITEM_ICON, BUILD_RUN_KIND, BUILDING_DRAW, LUXURY_LODGES, LUXURY_PRICE_TOLERANCE, ROAD_OPTIONAL_LODGES, buildMeta, stationRole,
 } from "./buildItems";
 import type { OrderedBuildItem, TerrainFit } from "./buildItems";
 import { RULE_DIST_M, SLOPESIDE_M, line1Variant, priceFullWith } from "./hubRules";
@@ -256,7 +256,6 @@ export function itemTile(e: OrderedBuildItem, t: Translate, dot: boolean, onClic
 /* One tile in its cell. The tile is the Tip's ONE child (a cs2/ui Button). */
 export function TileButton({ v }: { v: TileView }): JSX.Element {
   const kind = v.id ? BUILD_RUN_KIND[v.id] : undefined;
-  const step = v.id ? BUILD_STEP[v.id] : undefined;
   return (
     <Tip tip={v.tip ?? undefined}>
       <Button
@@ -274,7 +273,6 @@ export function TileButton({ v }: { v: TileView }): JSX.Element {
           </div>
         )}
         {kind !== undefined && kind !== 3 && <div className={cx(styles.buildStripe, styles[KIND_STRIPE[kind]])} />}
-        {step && <div className={styles.buildStep}>{step}</div>}
         {v.dot && !v.locked && <div className={styles.buildHintDot} />}
         {v.locked && <Glyph src="Media/Glyphs/Lock.svg" className={styles.buildLock} />}
       </Button>

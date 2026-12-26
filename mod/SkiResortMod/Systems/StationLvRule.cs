@@ -47,9 +47,10 @@ namespace SkiResortMod.Systems
         public static StationSupply Supply(LvStubWire wire, bool roadCarries) =>
             wire != LvStubWire.None ? StationSupply.Wire : roadCarries ? StationSupply.Road : StationSupply.None;
 
-        /// <summary>What the hub names for a lift that reads NoPower.</summary>
-        public static LiftPowerCause Cause(bool ruin, StationSupply supply) =>
-            ruin ? LiftPowerCause.Plain : supply == StationSupply.Road ? LiftPowerCause.RoadDead
+        /// <summary>What the hub names for a lift that reads NoPower. <paramref name="stubRoad"/> = its stub is joined to a road, not to a
+        /// wire.</summary>
+        public static LiftPowerCause Cause(bool ruin, StationSupply supply, bool stubRoad = false) =>
+            ruin ? LiftPowerCause.Plain : supply == StationSupply.Road || (supply == StationSupply.Wire && stubRoad) ? LiftPowerCause.RoadDead
             : supply == StationSupply.Wire ? LiftPowerCause.WireDead : LiftPowerCause.NoSupply;
 
         /// <summary>The valves follow the wire. With a valve the game takes the station out of its road's demand
@@ -122,7 +123,7 @@ namespace SkiResortMod.Systems
         {
             switch (supply)
             {
-                case StationSupply.Wire: return "powered by the wire on its stub";
+                case StationSupply.Wire: return "powered through its stub, by a wire or a road that touches it";
                 case StationSupply.Road: return "powered by the road at its lot front";
                 default: return "no wire, and no road that carries electricity";
             }

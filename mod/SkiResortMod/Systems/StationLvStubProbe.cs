@@ -26,11 +26,21 @@ namespace SkiResortMod.Systems
             return TrySupply(em, station, out _, out supply, out _, out _, out _);
         }
 
+        /// <summary>The station's supply, and whether what joins its stub is a road only: a street that touches the stub gives power as a wire
+        /// does, but the player looks for no wire there.</summary>
+        public static bool TrySupply(EntityManager em, Entity station, out StationSupply supply, out bool stubRoad)
+        {
+            bool found = TryProbe(em, station, out _, out LvStubWire wire, out int atNode, out int mid, out int roads);
+            supply = found ? StationLvRule.Supply(wire, RoadCarries(em, station)) : StationSupply.None;
+            stubRoad = roads > 0 && roads == atNode + mid;
+            return found;
+        }
+
         /// <summary>The station's supply with its stub's curve and wire counts (TryProbe).</summary>
         public static bool TrySupply(EntityManager em, Entity station, out Bezier4x3 curve, out StationSupply supply, out LvStubWire wire,
                                      out int atNode, out int mid)
         {
-            bool found = TryProbe(em, station, out curve, out wire, out atNode, out mid);
+            bool found = TryProbe(em, station, out curve, out wire, out atNode, out mid, out _);
             supply = found ? StationLvRule.Supply(wire, RoadCarries(em, station)) : StationSupply.None;
             return found;
         }
@@ -45,12 +55,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The station's LV stub: <paramref name="curve"/> is its first LV stub edge's curve (world), and the wire state with
-        /// its counts. False when the station has no LV stub edge (a top station, or a station not built yet).</summary>
-        public static bool TryProbe(EntityManager em, Entity station, out Bezier4x3 curve, out LvStubWire wire, out int atNode, out int mid)
+        /// its counts (<paramref name="roads"/>: how many of them are roads). False when the station has no LV stub edge (a top station, or a station not built yet).</summary>
+        public static bool TryProbe(EntityManager em, Entity station, out Bezier4x3 curve, out LvStubWire wire, out int atNode, out int mid,
+                                    out int roads)
         {
             curve = default;
             wire = LvStubWire.None;
-            atNode = mid = 0;
+            atNode = mid = roads = 0;
             if (!em.TryGetBuffer(station, isReadOnly: true, out DynamicBuffer<Game.Net.SubNet> buffer))
                 return false;
             // Copy first: a buffer handle must not be held across other EntityManager reads.
@@ -78,7 +89,10 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < list.Count; k++)
                     {
                         if (!OwnedBy(em, list[k], station) && IsLv(em, list[k]))
+                        {
                             mid++;
+                            roads += IsRoad(em, list[k]);
+                        }
                     }
                 }
                 else if (em.TryGetBuffer(sub, isReadOnly: true, out DynamicBuffer<ConnectedEdge> edges))
@@ -89,7 +103,10 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < list.Count; k++)
                     {
                         if (!OwnedBy(em, list[k], station) && IsLv(em, list[k]))
+                        {
                             atNode++;
+                            roads += IsRoad(em, list[k]);
+                        }
                     }
                 }
             }
@@ -104,6 +121,8 @@ namespace SkiResortMod.Systems
                    c.m_Voltage == Game.Prefabs.ElectricityConnection.Voltage.Low &&
                    !em.HasComponent<Deleted>(net) && !em.HasComponent<Temp>(net);
         }
+
+        private static int IsRoad(EntityManager em, Entity net) => em.HasComponent<RoadData>(em.GetComponentData<PrefabRef>(net).m_Prefab) ? 1 : 0;
 
         private static bool OwnedBy(EntityManager em, Entity net, Entity station)
         {

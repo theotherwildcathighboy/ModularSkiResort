@@ -39,7 +39,8 @@ namespace LiftBatch
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "supply")
             {
                 StationSupplyTests.Run(Check);
-                Console.WriteLine("SUMMARY  LiftBatch (SU only) checks=" + s_Checks + " failures=" + s_Failures);
+                LiftActTests.Run(Check);
+                Console.WriteLine("SUMMARY  LiftBatch (SU + LA only) checks=" + s_Checks + " failures=" + s_Failures);
                 return s_Failures;
             }
 
@@ -175,6 +176,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "sound")
+            {
+                LiftSoundTests.Run(Check);
+                foreach (string line in LiftSoundTests.Report)
+                    Console.WriteLine("SOUND " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (LS387 only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             CensusStraightLift();
             CensusMiddleSectionDeletedAndRedrawn();
             CensusApproachSectionDeleted();
@@ -231,6 +241,7 @@ namespace LiftBatch
 
             CatalogTests.Run(Check);
             PitchTests.Run(Check);   // The ride pitch, capacity per type, hub = day model = wait (RP-1..RP-7)
+            LiftSoundTests.Run(Check);   // the lift sounds: table, voices, tower passes, samples (LS387-*)
             LiftTypeTests.Run(Check);
             LoopCacheTests.Run(Check);
             ShuttleTests.Run(Check);
@@ -367,11 +378,15 @@ namespace LiftBatch
             PowerJoinTests.Run(Check);
             LiftIconTests.Run(Check);
             StationSupplyTests.Run(Check);
+            LiftActTests.Run(Check);
             RopePickTests.Run(Check);
             WorldPickTests.Run(Check);   // the world pick (WP-*)
             foreach (string line in WorldPickTests.Report)
                 Console.WriteLine("PICK  " + line);
             SkierCardTests.Run(Check);   // the skier card (SC-*)
+            SkiPoseTests.Run(Check);   // the skiers' bodies on a run (SP-*)
+            foreach (string line in SkiPoseTests.Report)
+                Console.WriteLine("POSE  " + line);
             BreakoverTests.Run(Check);
             foreach (string line in BreakoverTests.Report)
                 Console.WriteLine("ANGLE " + line);

@@ -150,31 +150,12 @@ export const FAMILY_GLYPH: Readonly<Partial<Record<BuildFamily, ToolGlyphName>>>
  *  trail signs (placeSign), in Safety, while C# offers a kind. Drawn on the ok panel
  *  only (they read non-core bindings). Their cards are glyph cards until card art exists. No Bowl tile (Bowl is a Mode chip of the trail
  *  tool, like Park). */
-export type ToolTileId = "trees" | "planner" | "merge" | "signs";
-export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { trees: "tree", planner: "planner", merge: "merge", signs: "signs" };
+export type ToolTileId = "trees" | "planner" | "merge" | "signs" | "liftParts";
+export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { trees: "tree", planner: "planner", merge: "merge", signs: "signs", liftParts: "parts" };
 
 /** The Trails family's tile order: the build items and the tool tiles, interleaved (a sent id or a tool tile id). Items C# did not send
  *  are skipped. */
 export const TRAILS_ORDER: readonly (BuildItemId | ToolTileId)[] = ["runGroomed", "trees", "planner"];
-
-/** The step number drawn on the lift tiles (stations first, then the line), for every lift type. */
-export const BUILD_STEP: Readonly<Partial<Record<BuildItemId, string>>> = {
-  baseStation: "1",
-  topStation: "2",
-  lift: "3",
-  baseStationDetachable: "1",
-  topStationDetachable: "2",
-  liftDetachable: "3",
-  baseStationGondola: "1",
-  topStationGondola: "2",
-  liftGondola: "3",
-  baseStationTram: "1",
-  topStationTram: "2",
-  liftTram: "3",
-  baseStationTbar: "1",
-  topStationTbar: "2",
-  liftTbar: "3",
-};
 
 /** The luxury lodge tiers: C# SkiCatalog.Lodges rows with Luxury true (summit, grand). Display only (the tile tooltip's
  *  BUILD_TIP_LUXURY line, the price tolerance). No rule hangs on it, and there is no limit on lodges of any tier.

@@ -1,7 +1,7 @@
 # SkiRoofSnowSystem: the roofs of our buildings follow the ground's snow
 
 The system writes the snow of our buildings' roofs from the snow on the ground beside them. The rules are pure (`RoofSnowRules.cs`,
-tests/BuildingBatch RW1 to RW9). Engine citations are `File.cs:line` against the Game.dll decompile 1.7.0f1.
+tests/BuildingBatch RW1 to RW11). Engine citations are `File.cs:line` against the Game.dll decompile 1.7.0f1.
 
 ## What the game does
 
@@ -30,14 +30,22 @@ while the city is below 0 degrees C, where the game never lowers a value. So the
 not ours, one from each of the first 15 chunks of the building query. It takes the median (`WriteJob`). The game treats all buildings
 the same, so this is what our roof would show without us. A share above that value is our own snow (`RoofSnowRules.Own`).
 
+A city without another building gives no sample. Then the last known value stays. Before the first sample the value is -1, and
+`CityFor` lets a roof sink by one step per pass at most.
+
 Our own cover per building stays in memory. At a load each roof takes the cover of its ground at once. The save holds one number and does
-not tell our share. A building that is placed later starts bare.
+not tell our share. When the ground or the city value is not known at that time, old snow of ours sinks one step per pass (`RoofWrite.Slow`).
+A building that is placed later starts bare.
 
 ## The cover
 
-`SkiSnowInjectionSystem.TrySampleDepthM` gives the ground's depth: the snow map with altitude and snow guns, as the mean of about 42 m
-square. `Cover` starts at 2 cm and is full at 0.5 m of snow as it fell. The roof moves one step of 255 per pass, about 6 hours of the game's
-day from bare to white. Without a measured depth the roof keeps its cover.
+`SkiSnowInjectionSystem.TrySampleLotDepthM` gives the ground's depth: the snow map with altitude and snow guns. A texel is about 14 m. The
+mean takes the texels with their center on the building's lot (`OnLot`). A small lot takes the one texel under the building. So a trail with
+snow guns beside a lodge does not whiten its roof. `Cover` starts at 2 cm and is full at 0.5 m of snow as it fell. The roof moves one step of 255 per pass, about 6 hours of the game's
+day from bare to white. 
+
+The depth can be unknown: the system measures only while there is a trail, a bowl or a run. The roof keeps its cover for 32 passes
+(`HoldPasses`). After that it goes bare step by step, and the game's own value takes over.
 
 ## The Snow flag
 
@@ -47,7 +55,7 @@ snowy, and this system follows it (`SkiSeasonDressSystem.DressOf`). The season d
 
 ## Cost
 
-One pass every 256 simulation steps. The main thread reads 9 texels per building of ours. The scan of the city's buildings and the write
+One pass every 256 simulation steps. The main thread reads the texels of each lot of ours, about 1 to 20. The scan of the city's buildings and the write
 are Burst jobs. A pass reads the scan of the pass before, so it waits for nothing. The first pass of a load waits for its own scan. The
 [cost] line gives the measured time.
 

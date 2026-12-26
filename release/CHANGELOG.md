@@ -100,6 +100,11 @@ Notes...
 - Guests without a family ride the gondola or the tram back down when no trail is open at the top. They also ride down when their day is over and the open trails are dark or too long. Chairlifts carry nobody down.
 - Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
 - Skiers go around park features, halfpipe walls, signs and trees.
+- Skiers bend their knees in every turn and stand up between two turns. They stand lower when they ski fast.
+- Some skiers stop at the side of a trail for a short break, alone or in a small group. Families usually stop together. The skier card says "Taking a break".
+- Now and then a skier falls and gets up again. Nobody is hurt. It happens more often on a trail that is too hard for the skier.
+- Some groups cheer before they ski on. A family cheers when the one who fell is up again.
+- Nobody stops or falls on a closed or dark trail, near a lift, near a road or at a park feature.
 
 **Guests on the way:**
 - Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.
@@ -149,6 +154,10 @@ Notes...
 - A lift base station at a road now takes its power from the road, like a house. It needs a low-voltage wire only away from a road. In a saved city, a station with a wire keeps it, and a station at a road without a wire starts to run.
 - The tooltip of a lift without power now says what is missing: power in its road, enough power from its wire, or any road or wire.
 - A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
+- You can now build a whole lift in one go: click the bottom, click the top, press Enter. The lift tool places both stations and the line. If a part cannot be built, nothing is, and the city keeps its money.
+- The lift tool now shows the whole lift while you move the mouse to its second end: stations, towers, rise, skiers per hour, price and what is wrong.
+- The lift tool now says so when a lift would stand outside the city limits.
+- Single base and top stations are now behind the Parts tile of the Lifts family.
 - Snow now builds up on the roofs of your lift stations, lodges and other resort buildings. It follows the snow on the ground beside each building and melts with it. Until now the roofs stayed bare unless it was freezing and snowing in the city.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
@@ -167,7 +176,9 @@ Notes...
 **Hub:**
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
 - The list "Worth a look" names each problem and what it costs you. You can hide a hint, but not a problem.
-- For a new ski area, the Overview shows what is missing for the first ski day and about what it costs.
+- In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
+- A new ski area in a city that already had skiers shows what is missing too.
+- Ctrl+Shift+J opens and closes the hub. You can set another key in the options.
 - The Attraction view now opens from the Attraction row of the Overview.
 - The list of ski areas now shows how each one is doing, with its guests and its net this month.
 - While you draw a trail or a lift, the hub shrinks to a small card, so you can see the mountain. For a trail, the card shows the difficulty, the price, the length and the slope from the side. The button "Full panel" brings the whole hub back.

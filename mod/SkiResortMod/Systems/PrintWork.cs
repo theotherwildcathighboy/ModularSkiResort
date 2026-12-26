@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
         public TF Lines;
         /// <summary>Per trail: mark shape, r, g, b, PanoramaPasses.Ink*, 1 = an area.</summary>
         public TF Marks;
-        public const int MarkStride = 6;
+        public const int MarkStride = 7;
         /// <summary>Points with a label, the higher rank first: PointMain (the main base), PointBase or PointPeak, x, y (px), the string slots of the name and the height (an empty one is left out).</summary>
         public TF Points;
         public const int PointStride = 5, PointBase = 0, PointPeak = 1, PointMain = 2;
@@ -1087,31 +1087,35 @@ namespace SkiResortMod.Systems
                         if (k > 0f && cx >= 0 && cy >= 0 && cx < W && cy < H)
                             Canvas.Set(cy * W + cx, PosterText.Pack(math.lerp(PosterText.Unpack(Canvas.Get(cy * W + cx)), ink, k)));
                     }
-                float lw = PrintRules.AreaLineShare * L.TrailW;
+                bool dry = MarkOf((int)Rec(r, 1), 6) > 0.5f;
+                float lw = (dry ? PrintRules.DryW : 1f) * PrintRules.AreaLineShare * L.TrailW;
                 int m = InkOf(r, false, lw, 1f, 0f);
                 int4 box = PanoramaRules.InkBoxEmpty;
-                PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, 0.75f, 0.75f, 2f * L.CasingW, 0f, 0f, ref box);
+                PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, dry ? PrintRules.DryEdge : 0.75f, dry ? PrintRules.DryEdge : 0.75f, 2f * L.CasingW, 0f, 0f, ref box);
                 Blend(box, PrintRules.Halo);
                 box = PanoramaRules.InkBoxEmpty;
                 PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, PrintRules.AreaLineAlpha, PrintRules.AreaLineAlpha, 0f, PrintRules.AreaDash * L.TrailW, PrintRules.AreaPeriod * L.TrailW, ref box);
-                Blend(box, ink);
+                Blend(box, dry ? math.lerp(ink, PrintRules.DryTo, PrintRules.DryPale) : ink);
             }
         }
 
         private void DrawTrails()
         {
-            for (int ink = 0; ink <= PanoramaPasses.InkCount; ink++)   // 0: every casing first, so none notches the trail it meets
+            for (int pass = 0; pass <= 2 * PanoramaPasses.InkCount + 1; pass++)   // ink 0: every casing first, so none notches the trail it meets; then the dry trails, then the others
             {
+                int ink = pass < 2 ? 0 : 1 + (pass - 2) % PanoramaPasses.InkCount;
+                bool dry = pass < 2 ? pass == 0 : pass < 2 + PanoramaPasses.InkCount;
                 int4 box = PanoramaRules.InkBoxEmpty;
                 for (int r = 0; r < RecCount; r++)
                 {
-                    if ((int)Rec(r, 0) != PrintRules.KindTrail || ink > 0 && (int)MarkOf((int)Rec(r, 1), 4) != ink)
+                    if ((int)Rec(r, 0) != PrintRules.KindTrail || ink > 0 && (int)MarkOf((int)Rec(r, 1), 4) != ink || MarkOf((int)Rec(r, 1), 6) > 0.5f != dry)
                         continue;
                     float2 g = GapOf(r);
-                    int m = InkOf(r, false, L.TrailW, g.x, g.y);
-                    PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, ink == 0 ? 0.8f : 1f, ink == 0 ? 0.8f : 1f, ink == 0 ? 2f * L.CasingW : 0f, 0f, 0f, ref box);
+                    int m = InkOf(r, false, (dry ? PrintRules.DryW : 1f) * L.TrailW, g.x, g.y);
+                    float a = ink > 0 ? 1f : dry ? PrintRules.DryEdge : 0.8f;
+                    PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, a, a, ink == 0 ? 2f * L.CasingW : 0f, 0f, 0f, ref box);
                 }
-                Blend(box, ink == 0 ? PrintRules.Halo : PrintRules.Ink(ink));
+                Blend(box, ink == 0 ? PrintRules.Halo : dry ? math.lerp(PrintRules.Ink(ink), PrintRules.DryTo, PrintRules.DryPale) : PrintRules.Ink(ink));
             }
         }
 
@@ -1129,10 +1133,10 @@ namespace SkiResortMod.Systems
                     {
                         int m = InkOf(r, hidden == 1, (hidden == 1 ? 0.75f : 1f) * L.LiftW, g.x, g.y);
                         float add = pass == 0 ? 2f * L.CasingW : 0f, on = hidden == 1 ? PrintRules.HiddenDash * L.LiftW : 0f, period = hidden == 1 ? PrintRules.HiddenPeriod * L.LiftW : 0f;
-                        PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, pass == 0 ? 0.85f : 1f, pass == 0 ? 0.85f : 1f, add, pass == 0 ? 0f : on, pass == 0 ? 0f : period, ref box);
+                        PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, pass == 0 ? L.LiftEdge : 1f, pass == 0 ? L.LiftEdge : 1f, add, pass == 0 ? 0f : on, pass == 0 ? 0f : period, ref box);
                     }
                 }
-                Blend(box, pass == 0 ? PrintRules.Halo : PrintRules.LiftInk);
+                Blend(box, pass == 0 ? PrintRules.Halo : L.LiftInk);
             }
             for (int k = 0; k + 3 < Dots.Count; k += DotStride)
             {
@@ -1144,12 +1148,12 @@ namespace SkiResortMod.Systems
                         float r = 1.5f * L.DotR + (pass == 0 ? 1.8f * L.CasingW : 0f);
                         Segs.Clear();
                         PosterText.AddPoly(ref Segs, c + 1.1f * r * d, c - 0.7f * r * d + 0.85f * r * n, c - 0.7f * r * d, c - 0.7f * r * d - 0.85f * r * n);
-                        Paint(pass == 0 ? PrintRules.Halo : PrintRules.LiftInk, 0f, 0f);
+                        Paint(pass == 0 ? PrintRules.Halo : L.LiftInk, 0f, 0f);
                     }
                     continue;
                 }
                 Disc(c, L.DotR + L.CasingW, PrintRules.Halo);
-                Disc(c, L.DotR, PrintRules.LiftInk);
+                Disc(c, L.DotR, L.LiftInk);
             }
         }
 

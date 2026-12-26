@@ -15,6 +15,8 @@ namespace SkiResortMod.Systems
         public struct HubToolFacts : IJsonWritable, IEquatable<HubToolFacts>
         {
             public int LengthM, HeightM, Towers, Cost;
+            /// <summary>Skiers per hour of the drawn lift, -1 = none.</summary>
+            public int PerHour;
             public string Why;
             /// <summary>A trail's rating (SlopeBand, -1 = none) and steepest part (%), as the cursor readout says them. About: an estimate
             /// until the mouse rests or the stroke ends.</summary>
@@ -27,7 +29,7 @@ namespace SkiResortMod.Systems
             public int Pieces;
 
             public static HubToolFacts None => new HubToolFacts
-                { LengthM = -1, HeightM = -1, Towers = -1, Cost = -1, Why = "", Band = -1, GradePct = -1, Side = TrailSide.None };
+                { LengthM = -1, HeightM = -1, Towers = -1, Cost = -1, PerHour = -1, Why = "", Band = -1, GradePct = -1, Side = TrailSide.None };
 
             public void Write(IJsonWriter writer)
             {
@@ -40,6 +42,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Towers);
                 writer.PropertyName("cost");
                 writer.Write(Cost);
+                writer.PropertyName("perHour");
+                writer.Write(PerHour);
                 writer.PropertyName("why");
                 writer.Write(Why ?? "");
                 writer.PropertyName("band");
@@ -71,7 +75,7 @@ namespace SkiResortMod.Systems
             }
 
             public bool Equals(HubToolFacts o) =>
-                LengthM == o.LengthM && HeightM == o.HeightM && Towers == o.Towers && Cost == o.Cost && string.Equals(Why, o.Why, StringComparison.Ordinal) &&
+                LengthM == o.LengthM && HeightM == o.HeightM && Towers == o.Towers && Cost == o.Cost && PerHour == o.PerHour && string.Equals(Why, o.Why, StringComparison.Ordinal) &&
                 Band == o.Band && GradePct == o.GradePct && About == o.About && Built == o.Built && Pieces == o.Pieces && (Side ?? TrailSide.None).Equals(o.Side ?? TrailSide.None);
             public override bool Equals(object obj) => obj is HubToolFacts o && Equals(o);
             public override int GetHashCode() => (LengthM * 397) ^ Cost;
@@ -98,12 +102,14 @@ namespace SkiResortMod.Systems
             if (plan == null || plan.Nodes == null || plan.Nodes.Length < 2)
                 return HubToolFacts.None;
             string key = LiftLineInput.PlanKey(plan, out float length);
+            lift.TryFacts(out float rise, out float skiers, out long cost);
             return new HubToolFacts
             {
                 LengthM = Whole(length),
-                HeightM = Whole(math.abs(plan.Nodes[plan.Nodes.Length - 1].GroundM - plan.Nodes[0].GroundM)),
+                HeightM = Whole(rise),
                 Towers = plan.LineTowers,
-                Cost = -1,   // the game's own cost line at the cursor has it
+                Cost = (int)Math.Min(int.MaxValue, cost),   // an estimate: the card says "about"
+                PerHour = Whole(skiers),
                 Why = key == "PLAN_CLEAR" ? "" : key,
             };
         }
@@ -118,6 +124,7 @@ namespace SkiResortMod.Systems
                 LengthM = Whole(p.LengthM),
                 HeightM = Whole(p.SkiedDropM),
                 Towers = -1,
+                PerHour = -1,
                 Cost = TrailRules.ReadoutPrices(live.Refusal) ? live.Fee : -1,
                 Why = live.Refusal ?? (!live.CanPay ? "REFUSE_MONEY" : live.HasGate ? "" : "NO_SIGN"),
                 Band = (int)live.Band,

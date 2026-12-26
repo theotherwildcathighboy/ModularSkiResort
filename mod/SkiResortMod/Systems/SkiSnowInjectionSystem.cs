@@ -2153,21 +2153,9 @@ namespace SkiResortMod.Systems
         public bool TrySampleDepthM(float2 xz, out float depthM)
         {
             depthM = 0f;
-            if (m_TerrainSystem == null || m_SimulationSystem == null)
+            if (!TryOpenSnapshot(xz, out NativeArray<Ushort2> data, out float2 at, out _))
                 return false;
-            SnapshotChoice snap = ChooseSnapshot(m_SimulationSystem.frameIndex);
-            if (!snap.Usable)
-                return false;
-            NativeArray<Ushort2> data = snap.FromMeasure ? m_MeasureReadback : m_Readback;
-            if (!data.IsCreated || data.Length < TexSize * TexSize)
-                return false;
-            float2 offset = m_TerrainSystem.playableOffset, size = m_TerrainSystem.playableArea;
-            if (!(size.x > 0f) || !(size.y > 0f))
-                return false;
-            float2 uv = (xz - offset) / size;
-            int cx = (int)math.floor(uv.x * TexSize), cy = (int)math.floor(uv.y * TexSize);
-            if (cx < 0 || cy < 0 || cx >= TexSize || cy >= TexSize)
-                return false;
+            int cx = (int)math.floor(at.x), cy = (int)math.floor(at.y);
             double sum = 0.0;
             int n = 0;
             for (int dy = -1; dy <= 1; dy++)
@@ -2186,6 +2174,55 @@ namespace SkiResortMod.Systems
             }
             depthM = (float)(sum / n / 65535.0 * RunSnowRules.SnowHeightScaleM);
             return true;
+        }
+
+        /// <summary>As TrySampleDepthM, over a building's lot alone: the mean of the texels (about 14 m) with their center on the lot, or the
+        /// texel under the building's center when no center lies on it. <paramref name="right"/> and <paramref name="half"/>: RoofSnowRules.OnLot.</summary>
+        internal bool TrySampleLotDepthM(float2 xz, float2 right, float2 half, out float depthM)
+        {
+            depthM = 0f;
+            if (!TryOpenSnapshot(xz, out NativeArray<Ushort2> data, out float2 at, out float2 texelM))
+                return false;
+            float2 reach = math.length(half) / texelM;
+            int2 min = math.max((int2)math.floor(at - reach), 0), max = math.min((int2)math.floor(at + reach), TexSize - 1);
+            double sum = 0.0;
+            int n = 0;
+            for (int y = min.y; y <= max.y; y++)
+                for (int x = min.x; x <= max.x; x++)
+                    if (RoofSnowRules.OnLot((new float2(x + 0.5f, y + 0.5f) - at) * texelM, right, half))
+                    {
+                        sum += data[y * TexSize + x].x;
+                        n++;
+                    }
+            if (n == 0)
+            {
+                sum = data[(int)math.floor(at.y) * TexSize + (int)math.floor(at.x)].x;
+                n = 1;
+            }
+            depthM = (float)(sum / n / 65535.0 * RunSnowRules.SnowHeightScaleM);
+            return true;
+        }
+
+        /// <summary>The newest usable snapshot and where a world point lies in it (texels), with the size of a texel in meters. False with no
+        /// usable snapshot or a point outside the playable area.</summary>
+        private bool TryOpenSnapshot(float2 xz, out NativeArray<Ushort2> data, out float2 at, out float2 texelM)
+        {
+            data = default;
+            at = texelM = default;
+            if (m_TerrainSystem == null || m_SimulationSystem == null)
+                return false;
+            SnapshotChoice snap = ChooseSnapshot(m_SimulationSystem.frameIndex);
+            if (!snap.Usable)
+                return false;
+            data = snap.FromMeasure ? m_MeasureReadback : m_Readback;
+            if (!data.IsCreated || data.Length < TexSize * TexSize)
+                return false;
+            float2 offset = m_TerrainSystem.playableOffset, size = m_TerrainSystem.playableArea;
+            if (!(size.x > 0f) || !(size.y > 0f))
+                return false;
+            at = (xz - offset) / size * TexSize;
+            texelM = size / TexSize;
+            return at.x >= 0f && at.y >= 0f && at.x < TexSize && at.y < TexSize;
         }
 
         // Bookkeeping: snapshots, the measure-only readback, the per-run table, the skip (dry / packed) and measure-only episodes, settings

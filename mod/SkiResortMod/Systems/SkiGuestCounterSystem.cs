@@ -688,6 +688,14 @@ namespace SkiResortMod.Systems
         }
 
 
+        /// <summary>Starts the ledger's month before the first tick after a load (the time is known then, TimeSystem.PostDeserialize), so a city
+        /// loaded paused can show its saved month. The first tick finds it started. Main thread.</summary>
+        internal void StartMonthNow()
+        {
+            if (IsArmed && m_Ledger.MonthKey == SkiResortLedger.NoMonth)
+                AdvanceMonth();
+        }
+
         private void AdvanceMonth()
         {
             int key = SkiMoneyRules.MonthKey(m_TimeSystem.year, m_TimeSystem.normalizedDate);
