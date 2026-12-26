@@ -7181,7 +7181,7 @@ def parse_args_v2(argv):
                     help="r4/tex: texture pass per family, pixels only (FG TEXPASS_MATERIALS, DQ TEXPASS_TOWER); the "
                          "FBX stays identical; off = the shipped maps")
     ap.add_argument("--look", choices=("classic", "built"), default="classic",
-                    help="built = the second look of the FG towers (lift_tower_built.py): anchor plate, bolted joints, "
+                    help="built = the second look of the FG and DQ towers (lift_tower_built.py): anchor plate, bolted joints, "
                          "conduit clamps, galvanized trains; classic = the shipped tower")
     ap.add_argument("--tipsign", action="store_true",
                     help="T309, ET62 only: no crash pad; the KEEP TIPS UP board wrapped on the mast under the head "

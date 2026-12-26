@@ -143,6 +143,14 @@ def use_letter(letter):
     HEAD_ATLAS.update(HEAD_ATLAS_BY_LETTER.get(letter, {}))
 
 
+def use_look(letter, member_letter, atlas_root=None):
+    """The built look (lift_tower_built.py): DQ heads on members of that look. A new head letter turns in the range of U."""
+    HEAD_RANGES.setdefault(letter, dict(HEAD_RANGES["U"]))
+    HEAD_ATLAS_BY_LETTER[letter] = {k: f"{member_letter}/SkiLiftTower{k}{member_letter}" for k in HEAD_MEMBERS if k.startswith("DQ")}
+    LT.LOOK = "built"
+    LT.TWIN_ATLAS_ROOT = os.path.abspath(atlas_root) if atlas_root else None
+
+
 def head_max(fam):
     """The head's limit relative to the mast (deg)."""
     return type_max(fam) if HEAD_REL_MAX is None else min(HEAD_REL_MAX, type_max(fam))
@@ -1119,12 +1127,27 @@ def parse(argv):
                     f"{HEAD_LETTER})")
     ap.add_argument("--masttop", default=None, help="comma keys: the mast top / ladder sheet <preview>/masttop_ladder.png "
                     "from their raw frames (rows: keys; columns: 3/4 rest, ladder rest, ladder type max, 3/4 type max)")
+    ap.add_argument("--look", choices=("classic", "built"), default="classic",
+                    help="built = the second look (lift_tower_built.py), DQ only: needs --member-letter")
+    ap.add_argument("--member-letter", dest="member_letter", default=None,
+                    help="--look built: the letter of the DQ members in that look (they give the texture layout)")
+    ap.add_argument("--atlas-root", dest="atlas_root", default=None,
+                    help="--look built with --out: a scratch folder that holds these members")
     return ap.parse_args(argv)
 
 
 def main_cli():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse(argv)
+    LT.LOOK, LT.TWIN_ATLAS_ROOT = "classic", None
+    if args.look == "built":
+        if not args.member_letter or any(not k.startswith("DQ") for k in args.keys.split(",")):
+            raise SystemExit("--look built: DQ keys only, with --member-letter")
+        if args.export and args.atlas_root:
+            raise SystemExit("--atlas-root is for previews: an export reads the members from the import tree")
+        use_look(args.letter, args.member_letter, args.atlas_root)
+    elif args.member_letter or args.atlas_root:
+        raise SystemExit("--member-letter / --atlas-root go with --look built")
     use_letter(args.letter)
     keys = list(HEAD_KEYS) if args.keys == "all" else [] if args.keys == "none" else args.keys.split(",")
     bad = [k for k in keys if k not in HEAD_KEYS]

@@ -31,6 +31,7 @@ CORNER_OUT, CORNER_W = 0.006, 0.11       # corner boards of the huts: how far th
 BACK_WIN = (1.70, 0.95)     # the panes in the back wall
 BACK_WIN_Y = (-2.35, 0.0, 2.35)
 
+LOD0_TARGET = {"base": 11000, "top": 9500}      # the generator's caps (12,000 and 10,000) stay
 LOD1_GONE = ("batten_", "legfin_", "hutcorner_", "backframe_", "backwin_")
 LOD2_GONE = ("lip_", "archtrim_")
 DENSITY = {"batten_": 0.4, "lip_": 0.5, "archtrim_": 0.7, "legfin_": 0.5, "hutcorner_": 0.6, "backframe_": 0.6, "backwin_": 0.4}
@@ -42,10 +43,11 @@ _saved = {}
 
 def install(D):
     """Set the tables that the builders and the contracts read. Every call starts from the generator's own values."""
-    names = ("PLINTH", "LOD1_DELETE", "LOD2_DELETE", "DENSITY_WEIGHTS", "MATERIALS")
+    names = ("PLINTH", "LOD1_DELETE", "LOD2_DELETE", "DENSITY_WEIGHTS", "MATERIALS", "DETAIL_LOD0_TARGET")
     if not _saved:
         _saved.update({n: getattr(D, n) for n in names})
     D.PLINTH = (2.40, 2.20, FOOT_H)
+    D.DETAIL_LOD0_TARGET = LOD0_TARGET
     D.LOD1_DELETE = _saved["LOD1_DELETE"] + LOD1_GONE
     D.LOD2_DELETE = _saved["LOD2_DELETE"] + LOD1_GONE + LOD2_GONE
     D.DENSITY_WEIGHTS = {**_saved["DENSITY_WEIGHTS"], **DENSITY}
