@@ -2164,6 +2164,34 @@ export function loneStations(rows: readonly LiftRow[] | null | undefined): { bas
   return { base, top };
 }
 
+/** The rows of an area as groups: the lifts of a gondola with a mid station together (LiftRow.below), the lowest first, every other lift alone.
+ *  A group stands where its lowest lift stood in the list. A lower lift that is not in the list leaves its upper lift alone. No row is lost. */
+export function liftGroups(rows: readonly LiftRow[]): LiftRow[][] {
+  const above = new Map<string, LiftRow>(), here = new Set<string>();
+  for (const r of rows) if (r && r.hasBase) here.add(entityId(r.entity));
+  const under = (r: LiftRow): string => {
+    const id = r.hasBase && r.below ? entityId(r.below) : "";
+    return id !== "" && id !== entityId(r.entity) && here.has(id) ? id : "";
+  };
+  for (const r of rows) {
+    const id = r ? under(r) : "";
+    if (id !== "" && !above.has(id)) above.set(id, r);
+  }
+  const uppers = new Set(above.values()), done = new Set<LiftRow>();
+  const out: LiftRow[][] = [];
+  const take = (first: LiftRow): void => {
+    const group: LiftRow[] = [];
+    for (let r: LiftRow | undefined = first; r && !done.has(r); r = r.hasBase ? above.get(entityId(r.entity)) : undefined) {
+      done.add(r);
+      group.push(r);
+    }
+    if (group.length > 0) out.push(group);
+  };
+  for (const r of rows) if (r && !uppers.has(r)) take(r);
+  for (const r of rows) if (r) take(r);   // a ring of pairs has no lowest lift
+  return out;
+}
+
 /** The distinct lift types (LiftRow.type, "" and non-strings skipped) of some rows, first-seen order. The
  *  Lifts view shows a type word per row only when an area's rows span two or more. */
 export function liftTypesOf(rows: readonly LiftRow[] | null | undefined): string[] {

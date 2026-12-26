@@ -1605,7 +1605,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms." },
                 { "SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms." },
-                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station." },
+                { "SkiResort.Hub.LIFT_MID_STATION", "Mid station" },
+                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift belongs to its base station's ski area." },
                 // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives." },
@@ -3110,6 +3111,9 @@ namespace SkiResortMod
                 { "SkiResort.PowerJoin.REFUSED", "A power line cannot connect to a ski lift." },
                 // RefusalTooltipSystem: a station snapped onto a lift line end facing away from it is refused (red preview).
                 { "SkiResort.StationFacing.REFUSED", "This station faces away from the lift line, so the line would run back through the building. Turn the station around." },
+                // RefusalTooltipSystem: a gondola station snaps front to front with another one (MidStationSnapSystem).
+                { "SkiResort.MidStation.SNAPPED", "Mid station: guests change gondolas here" },
+                { "SkiResort.MidStation.REFUSED", "Cannot build a mid station here: the hill behind it is too steep. End the lower gondola on flatter ground." },
 
                 // --- Lift line tool ----------------------------------------------------------------------------
                 // LiftLineTooltipSystem / LiftLineToolSystem through LocalizedString.Id(key, args); the log keeps the full detail. Every

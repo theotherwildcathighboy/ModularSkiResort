@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 143;
+export const HUB_CONTRACT = 220;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1693,6 +1693,9 @@ export interface LiftRow {
   costClosed: number;
   /** It is billed as closed by the player now (LiftBilling.ClosedByPlayer): costMonth is costClosed. False while riders are still on it. */
   billedClosed: boolean;
+  /** The row entity of the lift that ends at this lift's base station, front to front: the two are one gondola with a mid station.
+   *  Entity.Null = none. */
+  below: Entity;
 }
 
 /** The riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */

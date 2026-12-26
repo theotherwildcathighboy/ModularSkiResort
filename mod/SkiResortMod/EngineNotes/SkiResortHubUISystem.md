@@ -413,6 +413,8 @@ The DUMP comes from the dev tab or the hub's `dumpHub` trigger, at event time on
 Bump the contract number here and in bindings.ts (`HUB_CONTRACT`) together whenever a binding, trigger, field or meaning changes.
 Appended fields and bindings by contract:
 
+- 220: LiftRow appends `below` (Entity: the row of the lift that ends at this lift's base station, front to front. Null = none). The Lifts view
+  shows the two together, with "Mid station" between them.
 - 5: `CityStats.tripPlanner` and `tripPlannerBlocksSkiDays`.
 - 6: the 25-row `SkiCatalog` build table, PROBLEM 23-25, LiftRow type / seats / speedMps, the ResortLive lodge-ladder fields.
 - 7: ResortLive `passesSoldSeason`, `passIncomeSeason`, `passHoldersThisMonth`, `passHoldersLastMonth` and CityStats

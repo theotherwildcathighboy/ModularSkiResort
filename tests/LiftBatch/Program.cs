@@ -46,6 +46,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "mid")
+            {
+                MidStationTests.Run(Check);
+                foreach (string line in MidStationTests.Report)
+                    Console.WriteLine("MID  " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (MS only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "jointable")
             {
                 StationJoinTable.Run(Check);
@@ -345,6 +354,9 @@ namespace LiftBatch
             ChairNumberTests.Run(Check);
             LoopPaceTests.Run(Check);
             AlignTests.Run(Check);
+            MidStationTests.Run(Check);
+            foreach (string line in MidStationTests.Report)
+                Console.WriteLine("MID  " + line);
             WheelTests.Run(Check);
             CarrierPoseTests.Run(Check);
             TBarTests.Run(Check);

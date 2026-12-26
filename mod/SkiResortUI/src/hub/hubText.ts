@@ -539,7 +539,8 @@ export const HUB_LOC = {
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftTramStorm: ["SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms."],
   liftTBarStorm: ["SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms."],
-  liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station."],
+  liftMidStation: ["SkiResort.Hub.LIFT_MID_STATION", "Mid station"],
+  liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift belongs to its base station's ski area."],
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],

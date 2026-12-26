@@ -1,0 +1,71 @@
+# MidStationSystem and MidStationSnapSystem: a gondola with a mid station
+
+Engine citations are the 1.7.0f1 decompile. The rules are `MidStationRules`. LiftBatch MS-1 to MS-6 tests them (`LIFTBATCH_ONLY=mid`).
+
+## The pair
+
+A mid station is the top station of a lower gondola and the base station of an upper gondola, front to front. They stay two lifts: two base
+stations, two lines, two services, two bills. Nothing about the pair is saved. `MidStationSystem` finds the pairs again from the places of the
+stations, at each census build and every 32 frames.
+
+| | Limit |
+|---|---|
+| gap between the lot fronts | -1 to 4 m |
+| offset across the line | 2 m |
+| turn away from straight | 5 degrees |
+| step in height | 1.5 m |
+
+A snapped pair has a gap of 5 cm and no offset, turn or step. The limits are for stations that a player set by hand. Those are never moved. A
+station is in one pair at most. Of two candidates it takes the nearer one.
+
+So these cases need no code of their own:
+
+- One half is deleted or moved. The other one is a normal gondola.
+- One half is closed or held by a storm. It stops alone.
+
+## The snap
+
+The object tool snaps to roads, nets and shorelines, not to another building's front. `MidStationSnapSystem` runs at PostTool and rewrites the
+tool's definitions of this frame, as `StationJoinSystem` does for the stub. The order is load-bearing: MidStationSnap, StationJoin,
+`CourseSplitSystem`.
+
+- The station's own definition has no `OwnerDefinition` (`ObjectToolBaseSystem.UpdateObject` :1117). It gets the mate's place.
+- Its nets and surfaces have one (`CreateSubNet` :1597, `UpdateSubAreas` :2012). They are carried along as a rigid body.
+- A net that does not hang on the mesh keeps its height over the ground. The game took that height from the ground at the old place.
+- The old stub of a moved station has a delete definition without an owner. It stays as it is.
+- The tool makes definitions only when something changed. In between the preview stands, and so does the answer (`Snapped`).
+
+The preview, the validation and the building read the definitions. So the check for overlaps runs at the snapped place, and the game builds what
+it shows. The tool's own point stays at the cursor.
+
+The mate takes the partner's height. The game puts a station at the ground under its front edge, and the two fronts share that edge.
+
+There is no snap in these cases:
+
+- The snap button for existing geometry is off.
+- A loose end of a gondola line is in reach. The line wins.
+- The front is taken.
+- The front belongs to the other end of the moved station's own lift.
+
+## The ground
+
+Chair and gondola stations cut a level pad and never fill. An upper base cuts its lot and 12 m past it on the line side. On a steep hill that
+leaves a bank that no rope can clear. `MidStationRules.BaseFits` plans a test line of 260 m up the station's axis with the lift tool's own planner. A
+span in the first 90 m that is too low or too steep refuses the place. `StationFacingRefusalSystem` marks the preview red. The tooltip says why. On an even hill the limit is about 50 %. An upper base off the snap is not judged, like any other base station.
+
+## The power
+
+An upper base with no power line and no powered road gets its power from the lower lift. That is one `ElectricityFlowEdge` in the electricity
+graph. It goes from the lower base's node to the node of the upper base's low-voltage stub.
+
+| | |
+|---|---|
+| from | the lower base's stub node while it is its own consumer (`ElectricityBuildingConnection`), else the node of its road |
+| capacity | that of the stub's net |
+| direction | forward only, so a power line at the upper base never feeds the valley through it |
+| saved | by the game, as its own type. The mod knows its feeds after a load by the direction: the game's own edges into this node run both ways |
+| gone with a node | `ElectricityGraphUtils.DeleteFlowNode` (`ElectricityGraphDeleteSystem`, Modification1) |
+| gone by us | `Deleted` at Modification4B. `ElectricityGraphReferencesSystem` (ModificationEnd) takes it out of both nodes |
+
+A chain of mid stations is fed from below, lift by lift. No power at the lower base means no power at the upper one, unless it has its own.
+`MidStationSystem.IsFed` says whether a base is fed. A change tags the station `Updated`, so `PowerBridgeSystem` reads its supply again.
