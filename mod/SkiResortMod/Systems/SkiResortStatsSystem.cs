@@ -4229,8 +4229,8 @@ namespace SkiResortMod.Systems
         private LiftPowerCause PowerCauseOf(in LiftStats lift)
         {
             bool ruin = IsRuin(lift.Entity) || IsRuin(lift.Top);
-            StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply);
-            return StationLvRule.Cause(ruin, supply);
+            StationLvStubProbe.TrySupply(EntityManager, lift.Entity, out StationSupply supply, out bool stubRoad);
+            return StationLvRule.Cause(ruin, supply, stubRoad);
         }
 
         private bool IsRuin(Entity station) => EntityManager.Exists(station) && EntityManager.HasComponent<Game.Common.Destroyed>(station);

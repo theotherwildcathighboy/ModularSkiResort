@@ -848,7 +848,7 @@ export interface LiftLineState {
   available: boolean;
   /** The tool is the active tool. */
   active: boolean;
-  /** LiftLineToolSystem.ToolState name: PickBase, PickTop, Edit, Emitted, Applying ("" while unknown). */
+  /** LiftLineToolSystem.ToolState name: PickBase, PickTop, Edit, Checking, Emitted, Applying ("" while unknown). */
   state: string;
   /** the LiftTypeDef.Id the tool uses (fixedGrip, detachable, gondola, tram): the base station's type once a line
    *  starts, else the preset type (a tile or a lift's Edit), else "" (the tool opened by its key, before the first station). "" while off. */
@@ -1672,7 +1672,7 @@ export interface LiftRow {
   capacityPerHour: number;
   hasBase: boolean;
   hasTop: boolean;
-  /** Raw LiftPower != NoPower (the status mark). `counted`: it adds its value (LiftServedRule.IsPowered, not closed for a whole lift day). */
+  /** Raw LiftPower != NoPower (the status mark). Read only for a complete lift: true for a lone station, whose status says what is missing. `counted`: it adds its value (LiftServedRule.IsPowered, not closed for a whole lift day). */
   powered: boolean;
   counted: boolean;
   /** LIFT_STATUS. */
