@@ -152,9 +152,16 @@ Notes...
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 - A line at the cursor now says what the Ski Bus Depot is for while you place it.
 - A new trail that starts at the end of a built trail no longer bends that trail. To move the end, hold Alt and drag it.
+- When you draw several trails at once, only the ones you cannot build turn red.
 - The tooltip of the trail tool never has more than five lines.
 
 **Hub:**
+- The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
+- The list "Worth a look" names each problem and what it costs you. You can hide a hint, but not a problem.
+- For a new ski area, the Overview shows what is missing for the first ski day and about what it costs.
+- The Attraction view now opens from the Attraction row of the Overview.
+- The list of ski areas now shows how each one is doing, with its guests and its net this month.
+- While you draw a trail or a lift, the hub shrinks to a small card, so you can see the mountain. For a trail, the card shows the difficulty, the price, the length and the slope from the side. The button "Full panel" brings the whole hub back.
 - Each ski season has a page now: the year as a chart, its totals against the season before, the best month, and how much of the lift hours the lifts were open.
 - The season page names up to three things to improve after the last season, for example months that cost more than they earned or a lift without snow.
 - The row "Ski season" in the Finances view and above the History charts opens the page. The block "This season so far" moved there.

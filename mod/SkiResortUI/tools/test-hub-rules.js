@@ -1466,7 +1466,10 @@ function run(srcDir) {
     // page 2690: the first page (OverviewPage, OverviewReason, WorthALook, SeasonNet). It reads as sentences: each fault and hint says what it costs, and
     // of the 30 such sentences at most three stand on the page at once.
     // build 3645 -> 3960: the small card while a tool runs: its switch and what is wrong with the drawn trail or lift line (one line shows).
-    const HUB_TEXT_BUDGET = { page: 2690, overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
+    // page 2690 -> 2780, overview 19790 -> 20200: skiing that an error stopped, for everybody or on the trails, for some hours or until the next load, and a
+    // lift that takes no guests (five rows, three tips, two cost lines; one row shows).
+    // build 3960 -> 4000: the price of several drawn trails or cat tracks says of how many it is.
+    const HUB_TEXT_BUDGET = { page: 2780, overview: 20200, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4000, tools: 14555 };
     const VIEW_FILES = {
       page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
@@ -1713,7 +1716,7 @@ function run(srcDir) {
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
   eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
     propRows.includes("reshapeRun$.update(editing ? NULL_ENTITY : row.entity)"),
-    runsView.includes("useFalling(draw.active, () => reshapeRun$.update(NULL_ENTITY));"),
+    read(path.join("hub", "BuildStrip.tsx")).includes("useEffect(() => { if (!draw.active) reshapeRun$.update(NULL_ENTITY); }, [draw.active]);"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
   eq("T35.3 a cat track row shows its running cost (billed by plan area while its guns can run)",
     [read(path.join("hub", "RunList.tsx")).includes("row.kind !== RUN_KIND.Natural && row.bound && (\n        <InfoLine label={t(HUB_LOC.runCost)}")], [true]);
@@ -3900,9 +3903,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several drawn trails: 144)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 143, true]);
+      [true, 144, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4513,6 +4516,25 @@ function run(srcDir) {
           text.includes('"The line holds more skiers than a quarter of the lift\'s hourly capacity."')],
         [true, true, true, true, true]);
     }
+    // The mod's own errors: every SkiingOff detail and LiftOut has a row, a tip and a cost line, and the click goes to the lift or nowhere
+    {
+      const off = [1, 2, 3, 4].map((detail) => P(A, BIND.PROBLEM.SkiingOff, detail <= 2 ? 3 : 2, { detail })), out = P(A, BIND.PROBLEM.LiftOut, 2);
+      eq("T-off.1 codes 40 SkiingOff and 41 LiftOut: the C# values, one variant per detail, no click and the lift, warning glyphs",
+        [/SkiingOff = (\d+),/.exec(hubRulesCs)?.[1], /LiftOut = (\d+),/.exec(hubRulesCs)?.[1], BIND.PROBLEM.SkiingOff, BIND.PROBLEM.LiftOut, off.map(R.problemVariant), R.problemVariant(out),
+          off.map(R.problemClick), R.problemClick(out), [...off, out].every((p) => R.problemIcon(p).tone === "warn")],
+        ["40", "41", 40, 41, ["skiingOffForNow", "skiingOff", "trailsOffForNow", "trailsOff"], "liftOut", [null, null, null, null], "lift", true]);
+      const status = read(path.join("hub", "StatusBlock.tsx")), looks = read(path.join("hub", "WorthALook.tsx")), tips = status.slice(status.indexOf("function problemTip("));
+      const variants = [...off.map(R.problemVariant), "liftOut"];
+      eq("T-off.2 each of them has its row text, its tip and its cost line in the Overview",
+        [variants.filter((v) => !status.includes(`case "${v}": return`)), variants.filter((v) => !tips.includes(`case "${v}":`)), variants.filter((v) => !looks.includes(`\n  ${v}: HUB_LOC.`))], [[], [], []]);
+      const text = read(path.join("hub", "hubText.ts")), keys = ["PROBLEM[SkiingOffForNow]", "PROBLEM[SkiingOff]", "PROBLEM[TrailsOffForNow]", "PROBLEM[TrailsOff]", "PROBLEM[LiftOut]", "PROBLEM_TIP[SkiingOff]", "PROBLEM_TIP[TrailsOff]", "PROBLEM_TIP[LiftOut]"];
+      const lines = keys.map((k) => { const at = text.indexOf(`["SkiResort.Hub.${k}", "`); return at < 0 ? k + " is missing" : text.slice(at, text.indexOf("],", at)); });
+      eq("T-off.3 their texts name no file, log or other word of the program", lines.filter((l) => /is missing|\blog\b|exception|custody|code/i.test(l)), []);
+      const area = (index) => ({ sign: { index, version: 1 }, kind: 0, name: "x", liftRows: 1, runs: 1, lodges: 1 }), all = [7, 8].map((index) => P({ index, version: 1 }, BIND.PROBLEM.SkiingOff, 3, { detail: 2 }));
+      eq("T-off.4 skiing is off in every area at once: the Overview says it once, the list of areas in each row",
+        [OV.otherAreaFaults([area(7), area(8)], all, [], [], area(7)).length, OV.otherAreaFaults([area(7), area(8)], all, [], [], null).length,
+          [7, 8].map((i) => OV.areaFault(area(i), all, [], null, null)?.row.code)], [0, 2, [40, 40]]);
+    }
     // r143: the line levels are C#'s (LiftRiderRules): minutes of loading and floors in people, one pure rule on each side
     eq("T-r143.1 the line levels are C#'s: row 8 / 6 min, band 15 / 10 min of loading; floors 6 / 4 (row), 12 / 8 (band)",
       [constOf(/RowOnMin = (\d+)f/), constOf(/RowOffMin = (\d+)f/), constOf(/LongLineOnMin = (\d+)f/), constOf(/LongLineOffMin = (\d+)f/),
@@ -4809,11 +4831,33 @@ function run(srcDir) {
         OV.areasTotal([area(A), area(B)], [{ sign: A, runsOpen: 2, guestsThisMonth: 200, netMonth: 9000 }, { sign: B, runsOpen: -1, guestsThisMonth: -1, netMonth: 0 }]), OV.areasTotal([area(A)], [])],
       [{ guests: 200, net: 8600 }, { guests: -1, net: null }, { guests: -1, net: null }]);
     const item = (id, o) => Object.assign({ id, locked: false }, o);
+    const liftOf = (o) => Object.assign({ entity: L1, name: "Lift 1", state: BIND.LIFT_STATE.Running, powered: true }, o), runs1 = [liftOf({})];
     const shop = [item("baseStation", { cost: 100 }), item("topStation", { cost: 50 }), item("lift", { costPerKm: 200 }), item("runGroomed", { pricePerHa: 10 }), item("lodge", { cost: 500 }), item("lodgeHut", { cost: 300 })];
     const lockedLodges = shop.map((i) => (/^lodge/.test(i.id) ? Object.assign({}, i, { locked: true }) : i));
     eq("T-ov.7 the first steps' price: two stations and 500 m of line, 2 ha of trail, the cheapest lodge; done steps cost nothing; 0 while a price is unknown",
-      [OV.firstCost(area(A, { liftRows: 0, runs: 0, lodges: 0 }), shop), OV.firstCost(area(A, { lodges: 0 }), shop), OV.firstCost(area(A, { lodges: 0 }), []), OV.firstCost(area(A, { lodges: 0 }), lockedLodges), OV.firstLift(shop), OV.stepsMissing(area(A)), OV.stepsMissing(area(A, { lodges: 0 }))],
+      [OV.firstCost(area(A, { liftRows: 0, runs: 0, lodges: 0 }), [], shop), OV.firstCost(area(A, { lodges: 0 }), runs1, shop), OV.firstCost(area(A, { lodges: 0 }), runs1, []), OV.firstCost(area(A, { lodges: 0 }), runs1, lockedLodges), OV.firstLift(shop), OV.stepsMissing(area(A), runs1), OV.stepsMissing(area(A, { lodges: 0 }), runs1)],
       [570, 300, 0, 0, { type: "fixedGrip", price: 250 }, false, true]);
+    // a station alone and a lift without power are no lift: C# counts both in liftRows
+    {
+      const lone = [liftOf({ state: BIND.LIFT_STATE.StationsOnly })], half = [liftOf({ state: BIND.LIFT_STATE.Unfinished })], dark = [liftOf({ powered: false })], still = [liftOf({ state: BIND.LIFT_STATE.Static })];
+      eq("T-ov.7b the lift step is done by a complete lift with power alone; a lift that only needs power costs nothing more",
+        [[lone, half, dark, still, runs1, [], [...lone, ...runs1]].map(OV.liftDone), [lone, dark, runs1].map((x) => OV.stepsMissing(area(A), x)), [lone, dark, runs1].map((x) => OV.firstCost(area(A), x, shop)),
+          OV.areaFault(area(A), [prob(P.NoLift, 3)], lone, null, null), OV.areaFault(area(A), [prob(P.LiftNoPower, 2, { name: "L" })], dark, null, null)?.row.code],
+        [[false, false, false, true, true, false, true], [true, true, false], [250, 0, 0], null, P.LiftNoPower]);
+      const users = fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && /\.liftRows\s*(>|<=)\s*0/.test(read(path.join("hub", f))));
+      eq("T-ov.7c no other file reads a station as a lift (OverviewPage: only whether the area can have a cost)",
+        [users, (read(path.join("hub", "OverviewPage.tsx")).match(/\.liftRows/g) || []).length], [["OverviewPage.tsx"], 1]);
+    }
+    {
+      const LS = BIND.LODGE_SEASON, live1 = (o) => Object.assign({ summer: true, seasonHint: BIND.SEASON_HINT.None, openSeason: false, lodgeSeason: LS.Full, seasonOwn: false, seasonOver: false }, o);
+      eq("T-ov.8b a warm week in January closes the trails but is no off-season: the month keeps the guests and the net; July is one",
+        [OV.offSeasonNow(live1({ lodgeSeason: LS.Winter })), OV.offSeasonNow(live1({ openSeason: true })), OV.offSeasonNow(live1({ lodgeSeason: LS.Summer })), OV.offSeasonNow(live1({ summer: false })), OV.offSeasonNow(null)],
+        [false, false, true, false, false]);
+      eq("T-ov.8c the month rows and the reason line ask the same question", ["OverviewPage.tsx", "OverviewReason.tsx"].map((f) => /offSeasonNow\(l\)/.test(read(path.join("hub", f)))), [true, true]);
+      eq("T-ov.8d each month row has a key of its own, so a season change never counts from another row's number",
+        [...read(path.join("hub", "OverviewPage.tsx")).matchAll(/<MonthRow (key="(\w+)" )?id="(\w+)"/g)].filter((m) => m[3] !== "attraction").map((m) => [m[3], m[2] === m[3]]),
+        [["income", true], ["costs", true], ["guests", true], ["net", true]]);
+    }
     const l = { attraction: 40, attractionFull: 50, efficiencyPct: 80, runsOpen: 3 };
     eq("T-ov.8 the reason of the attraction, the largest cause first",
       [OV.scoreWhy(area(A, { lodges: 0 }), l, false), OV.scoreWhy(area(A), l, true), OV.scoreWhy(area(A), l, false), OV.scoreWhy(area(A, { runs: 5 }), Object.assign({}, l, { efficiencyPct: 100 }), false),
@@ -4844,6 +4888,9 @@ function run(srcDir) {
     eq("T-seen.1 counts from the seen value once per opening, never across a month, never without a change",
       [SR.countFrom(at(1412, 0, 3), 1581, 0, 4), SR.countFrom(at(1412, 0, 4), 1581, 0, 4), SR.countFrom(at(1412, 11, 3), 40, 0, 4), SR.countFrom(at(1581, 0, 3), 1581, 0, 4), SR.countFrom(null, 1581, 0, 4)],
       [1412, null, null, null, null]);
+    eq("T-seen.1b a change after the settle time is no difference to the last look; before it the first other value counts",
+      [SR.countStart(at(1412, 0, 3), 1581, 0, 4, 0), SR.countStart(at(1412, 0, 3), 1412, 0, 4, 100), SR.countStart(at(1412, 0, 3), 1581, 0, 4, SR.SETTLE_MS), SR.countStart(at(1412, 0, 3), 1581, 0, 4, SR.SETTLE_MS + 1), SR.countStart(null, 1581, 0, 4, 0)],
+      [{ start: 1412, done: true }, { start: null, done: false }, { start: 1412, done: true }, { start: null, done: true }, { start: null, done: true }]);
     const steps = [0, 100, 300, 599, 600, 900].map((ms) => SR.countAt(1412, 1581, ms));
     eq("T-seen.2 starts at the seen value, only rises to the new one, ends exactly there", [steps[0], steps[4], steps[5], steps.every((v, i) => i === 0 || v >= steps[i - 1])], [1412, 1581, 1581, true]);
     eq("T-seen.3 the number stands before the difference goes", [SR.COUNT_MS <= 700, SR.DELTA_MS > SR.COUNT_MS], [true, true]);

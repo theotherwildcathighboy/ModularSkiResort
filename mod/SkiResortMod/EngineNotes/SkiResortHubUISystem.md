@@ -589,6 +589,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 144 (several drawn trails): `toolFacts` ends with `pieces`, the drawn trails that wait for Create. `cost` is for all of them, the other facts are
+  the focus piece's. 0 while a stroke is being drawn and for a lift line. The refused pieces are red on the map (`TrailPending.Blocker`, `refused`).
 - 143 (build card): `toolFacts` has new fields at its end. `band`, `gradePct` and `about` are the rating of the cursor readout (`Live.Band`,
   `Live.Grade`, `Live.Estimate`). `built` counts each Create, and the panel plays one sound when it rises. `ground`, `grades` and `bands`
   are the side view (`TrailSideRules`, at most 48 parts). The tool makes it once per readout and keeps the arrays while they are equal.

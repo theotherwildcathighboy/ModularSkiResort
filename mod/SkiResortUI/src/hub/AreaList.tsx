@@ -104,7 +104,7 @@ function AreaRows({ t }: { t: Translate }): JSX.Element {
     // without the night and close state of its lifts, an area whose lifts are all closed says so by C#'s count
     const state = counts || !l || !(l.liftsComplete > 0) || l.liftsClosed < l.liftsComplete ? areaLifts(lifts, counts) : { kind: "closed" as const, stopped: 0 };
     const fault = unlinked ? null : areaFault(r, problems, lifts, l, counts);
-    const fresh = stepsMissing(r) && !everRan(history, r.sign);
+    const fresh = stepsMissing(r, lifts) && !everRan(history, r.sign);
     const known = !!l && (unlinked || l.runsOpen >= 0);
     return (
       <div key={key} className={cx(styles.areaItem, on && styles.areaItemOn)}>

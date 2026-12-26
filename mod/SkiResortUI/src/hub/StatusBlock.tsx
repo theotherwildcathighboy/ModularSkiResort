@@ -163,6 +163,11 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
     case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
     case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }} />;   // detail = the people in line
+    case "liftOut": return <LocText entry={HUB_FMT.problemLiftOut} args={{ NAME }} />;
+    case "skiingOffForNow": return <>{t(HUB_LOC.problemSkiingOffForNow)}</>;
+    case "skiingOff": return <>{t(HUB_LOC.problemSkiingOff)}</>;
+    case "trailsOffForNow": return <>{t(HUB_LOC.problemTrailsOffForNow)}</>;
+    case "trailsOff": return <>{t(HUB_LOC.problemTrailsOff)}</>;
     case "runsUnserved": return <LocText entry={HUB_FMT.problemRunsUnserved} args={{ N }} />;
     case "runsUnrateable": return <LocText entry={HUB_FMT.problemRunsUnrateable} args={{ N }} />;
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
@@ -334,6 +339,9 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
+    case "liftOut": body = t(HUB_LOC.problemTipLiftOut); break;
+    case "skiingOffForNow": case "skiingOff": body = t(HUB_LOC.problemTipSkiingOff); break;
+    case "trailsOffForNow": case "trailsOff": body = t(HUB_LOC.problemTipTrailsOff); break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;

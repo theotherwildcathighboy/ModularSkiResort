@@ -22,8 +22,8 @@ import type { WorldPick } from "../bindings";
 
 
 /** The trail whose Edit opened the trail tool (Entity.Null = none). While the tool is on (drawRun$.active) and
- *  this trail is the picked one, the Runs view keeps the trail's own rows (Edit lit) instead of the draw rows. RunsView clears it when the
- *  tool closes and on every pick. C# gets editTrail; this local only picks which rows show. */
+ *  this trail is the picked one, the Runs view keeps the trail's own rows (Edit lit) instead of the draw rows. The footer clears it when the
+ *  tool closes, RunsView on every pick. C# gets editTrail; this local only picks which rows show. */
 export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
 
 /** The lift row (LiftTable liftId, "entity/top") whose Edit opened the lift tool ("" = none). While the tool is on
