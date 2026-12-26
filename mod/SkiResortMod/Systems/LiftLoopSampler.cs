@@ -72,8 +72,11 @@ namespace SkiResortMod.Systems
             };
         }
 
-        /// <summary>The most a wheel at a mid station may slow a carrier down (ArcEaseOf). Above 2 it would roll back in the middle.</summary>
-        public const float MaxArcEase = 1.8f;
+        /// <summary>The most a wheel at a mid station may slow a carrier down (ArcEaseOf). At 4 it would stand in the middle.</summary>
+        public const float MaxArcEase = 2.9f;
+
+        /// <summary>From here on the slow part is longer and more even (ArcAngle). A mid station at an angle needs that at its top wheel.</summary>
+        public const float FlatArcEase = 1.8f;
 
         /// <summary>The angle around a wheel after <paramref name="d"/> meters of a half turn that takes <paramref name="length"/> meters of the
         /// carrier's way. Ease 0 = a length of half the circle, at an even speed. Above 0 the half turn takes longer: the carrier comes and leaves
@@ -83,6 +86,12 @@ namespace SkiResortMod.Systems
             if (ease == 0f)
                 return d / math.max(radius, 1e-3f);
             float x = d / math.max(length, 1e-3f);
+            if (ease > FlatArcEase)
+            {
+                // speed = low + (1 - low) (2x - 1)^4 of the loop's: full at both ends, nearly even between
+                float way = 1f + ease, low = (5f / way - 1f) * 0.25f, u = 2f * x - 1f, u2 = u * u;
+                return math.PI * way * (low * x + (1f - low) * 0.1f * (u2 * u2 * u + 1f));
+            }
             return math.PI * (x + ease * x * (1f - x) * (1f - 2f * x));
         }
 

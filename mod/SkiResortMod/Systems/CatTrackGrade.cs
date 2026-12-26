@@ -19,6 +19,8 @@ namespace SkiResortMod.Systems
     {
         FollowGround,
         ConstantGrade,
+        /// <summary>Follows the ground but never goes uphill between the higher and the lower end: humps are cut and dips are filled.</summary>
+        SmoothRolls,
     }
 
     /// <summary>The solve's knobs (settings-adjustable).</summary>
@@ -54,6 +56,8 @@ namespace SkiResortMod.Systems
         public bool NoFill;
         public float SampleStepM = 2f;
         public float SmoothM = 6f;
+        /// <summary>Smooth rolls: the line moves at most this far from the one that follows the ground. A deeper valley stays a climb.</summary>
+        public const float MaxRollEarthM = 20f;
         /// <summary>The side slopes reach at most this far beyond the flat top. Where a slope has not met the ground by then, the last
         /// BlendTexels of the reach blend into the ground. This happens on a hillside steeper than the slope, or in a very deep cut / fill.
         /// The result is a steep bank, counted and logged, never a vertical step.</summary>
@@ -97,7 +101,7 @@ namespace SkiResortMod.Systems
 
         public string Describe() =>
             $"max grade {MaxGrade * 100f:F0} %, top {TopWidthM:F1} m, cut 1:{CutRun:F1}, " + (NoFill ? "no fill, " : $"fill 1:{FillRun:F1}, ") +
-            (Mode == GradeProfileMode.FollowGround ? "follow ground" : "constant grade");
+            (Mode == GradeProfileMode.FollowGround ? "follow ground" : Mode == GradeProfileMode.SmoothRolls ? "smooth rolls" : "constant grade");
     }
 
     /// <summary>Base heightmap texel / world mapping and the R16 height encoding (engine notes: height encoding).</summary>
@@ -237,7 +241,7 @@ namespace SkiResortMod.Systems
 
         /// <summary><paramref name="pinTol"/> (null = none): per sample, NaN = free. Otherwise the profile stays within that many meters of
         /// the ground there. 0 = held to the ground like the two ends: a crossing's fade band. The tolerance goes up to InsideMaxM inside a
-        /// crossed run (GradeRaster.PinTolerance). FollowGround only: a constant grade is one straight ramp by definition. The
+        /// crossed run (GradeRaster.PinTolerance). Not for a constant grade: it is one straight ramp by definition. The
         /// final-surface guard (GradeRaster.AlongTrackSteepSample) is its only protection.
         /// <paramref name="lots"/> (null = none): how far the ground beside the lots lets each sample go (GradeLots.Pins), in both modes.
         /// With held samples both ends are held too. Where the held points force more than the limit, the profile takes the grade they
@@ -252,6 +256,7 @@ namespace SkiResortMod.Systems
             float L = path.LengthM;
             float g0 = ground[0], gn = ground[n - 1];
             var y = new float[n];
+            bool capped = false;   // Smooth rolls: a valley too deep to fill, or a hill too high to cut
 
             if (p.Mode == GradeProfileMode.ConstantGrade)
             {
@@ -260,52 +265,16 @@ namespace SkiResortMod.Systems
             }
             else
             {
-                float lip = g * ds;
-                var up = new float[n];
-                var lo = new float[n];
-                for (int i = 0; i < n; i++)
+                y = Fit(path, ground, p, g, g0, gn);
+                if (p.Mode == GradeProfileMode.SmoothRolls)
                 {
-                    up[i] = i == 0 ? ground[i] : math.max(ground[i], up[i - 1] - lip);
-                    lo[i] = i == 0 ? ground[i] : math.min(ground[i], lo[i - 1] + lip);
-                }
-                for (int i = n - 2; i >= 0; i--)
-                {
-                    up[i] = math.max(up[i], up[i + 1] - lip);
-                    lo[i] = math.min(lo[i], lo[i + 1] + lip);
-                }
-                // NoFill: the highest G-limited line at or below the ground (lo), not the midpoint of the two envelopes.
-                for (int i = 0; i < n; i++)
-                    y[i] = p.NoFill ? lo[i] : 0.5f * (up[i] + lo[i]);
-
-                int k =(int)math.floor(p.SmoothM / math.max(ds, 1e-3f));
-                if (k > 0)
-                {
-                    // Moving average, the profile reflected point-wise about each end (y(-t) = 2 y(0) - y(t)): a straight ramp stays exact, and
-                    // every term is a G-limited profile, so the average is too.
-                    var sm = new float[n];
+                    float[] even = Fit(path, WithoutRolls(ground, p.NoFill), p, g, g0, gn);
                     for (int i = 0; i < n; i++)
                     {
-                        float acc = 0f;
-                        for (int t = -k; t <= k; t++)
-                            acc += Reflected(y, i + t);
-                        sm[i] = acc / (2 * k + 1);
+                        float low = y[i] - GradeParams.MaxRollEarthM, high = y[i] + GradeParams.MaxRollEarthM;
+                        capped |= even[i] < low || even[i] > high;
+                        y[i] = math.clamp(even[i], low, high);   // between two lines within the limit: within it too
                     }
-                    y = sm;
-                    // NoFill: the average of lo can rise above the ground. The min with lo (G-limited, at or below the ground) stays
-                    // G-limited.
-                    if (p.NoFill)
-                        for (int i = 0; i < n; i++)
-                            y[i] = math.min(y[i], lo[i]);
-                }
-
-                // Pin both ends to the ground with slope cones: slope G, or the slope the two ends force when that is steeper. The steeper
-                // case is infeasible: both ends still meet the ground and the steep part shows red.
-                float gc = math.max(g, L > 0f ? math.abs(gn - g0) / L * 1.0001f : g);
-                for (int i = 0; i < n; i++)
-                {
-                    float s = path.S[i];
-                    y[i] = math.clamp(y[i], g0 - gc * s, g0 + gc * s);
-                    y[i] = math.clamp(y[i], gn - gc * (L - s), gn + gc * (L - s));
                 }
             }
 
@@ -314,7 +283,7 @@ namespace SkiResortMod.Systems
             // steeper (the end cones' rule): the bands are then all met and the profile is infeasible.
             float heldNeed = 0f;
             int heldA = -1, heldB = -1;
-            bool runs = pinTol != null && pinTol.Length == n && p.Mode == GradeProfileMode.FollowGround;
+            bool runs = pinTol != null && pinTol.Length == n && p.Mode != GradeProfileMode.ConstantGrade;
             bool byLots = lots != null && lots.Any && lots.Down.Length == n;
             if (runs || byLots)
             {
@@ -346,7 +315,10 @@ namespace SkiResortMod.Systems
                     float cone = g;
                     if (p.Mode == GradeProfileMode.ConstantGrade && L > 0f)
                         cone = math.max(cone, math.abs(gn - g0) / L * 1.0001f);
-                    if (!Cones(path, lo, hi, cone, out float[] loC, out float[] hiC))
+                    // Smooth rolls: lines that never go uphill, while the bands allow one. Else the track climbs only near what is held.
+                    bool oneWay = p.Mode == GradeProfileMode.SmoothRolls && !p.NoFill && !capped;
+                    float[] loC, hiC;
+                    if (!(oneWay && Cones(path, lo, hi, cone, out loC, out hiC, gn > g0 ? 1 : -1)) && !Cones(path, lo, hi, cone, out loC, out hiC))
                     {
                         heldNeed = HeldNeed(path, lo, hi, out heldA, out heldB);
                         Cones(path, lo, hi, math.max(cone, heldNeed * 1.0001f + 1e-5f), out loC, out hiC);
@@ -393,8 +365,108 @@ namespace SkiResortMod.Systems
             return prof;
         }
 
-        /// <summary>The cones of slope <paramref name="slope"/> through the bands. False when they cross (the bands force a steeper grade).</summary>
-        private static bool Cones(GradePath path, float[] lo, float[] hi, float slope, out float[] loC, out float[] hiC)
+        /// <summary>The line nearest to <paramref name="src"/> (the largest cut or fill is the smallest) within the grade limit, smoothed, with both
+        /// ends at <paramref name="g0"/> and <paramref name="gn"/>. A line that never rises (or never falls) stays one.</summary>
+        private static float[] Fit(GradePath path, float[] src, GradeParams p, float g, float g0, float gn)
+        {
+            int n = src.Length;
+            float ds = path.StepM, L = path.LengthM;
+            var y = new float[n];
+            float lip = g * ds;
+            var up = new float[n];
+            var lo = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                up[i] = i == 0 ? src[i] : math.max(src[i], up[i - 1] - lip);
+                lo[i] = i == 0 ? src[i] : math.min(src[i], lo[i - 1] + lip);
+            }
+            for (int i = n - 2; i >= 0; i--)
+            {
+                up[i] = math.max(up[i], up[i + 1] - lip);
+                lo[i] = math.min(lo[i], lo[i + 1] + lip);
+            }
+            // NoFill: the highest G-limited line at or below the ground (lo), not the midpoint of the two envelopes.
+            for (int i = 0; i < n; i++)
+                y[i] = p.NoFill ? lo[i] : 0.5f * (up[i] + lo[i]);
+
+            int k =(int)math.floor(p.SmoothM / math.max(ds, 1e-3f));
+            if (k > 0)
+            {
+                // Moving average, the profile reflected point-wise about each end (y(-t) = 2 y(0) - y(t)): a straight ramp stays exact, and
+                // every term is a G-limited profile, so the average is too.
+                var sm = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float acc = 0f;
+                    for (int t = -k; t <= k; t++)
+                        acc += Reflected(y, i + t);
+                    sm[i] = acc / (2 * k + 1);
+                }
+                y = sm;
+                // NoFill: the average of lo can rise above the ground. The min with lo (G-limited, at or below the ground) stays
+                // G-limited.
+                if (p.NoFill)
+                    for (int i = 0; i < n; i++)
+                        y[i] = math.min(y[i], lo[i]);
+            }
+
+            // Pin both ends to the ground with slope cones: slope G, or the slope the two ends force when that is steeper. The steeper
+            // case is infeasible: both ends still meet the ground and the steep part shows red.
+            float gc = math.max(g, L > 0f ? math.abs(gn - g0) / L * 1.0001f : g);
+            for (int i = 0; i < n; i++)
+            {
+                float s = path.S[i];
+                y[i] = math.clamp(y[i], g0 - gc * s, g0 + gc * s);
+                y[i] = math.clamp(y[i], gn - gc * (L - s), gn + gc * (L - s));
+            }
+            return y;
+        }
+
+        /// <summary>The ground without its rolls, seen from the higher end: the nearest line that never goes uphill and stays between the heights of
+        /// the ends (least squares: pool adjacent violators, O(n)). <paramref name="cutOnly"/> (Dig only): the highest line under the ground that goes
+        /// uphill only out of the lowest dip, when that is lower than the lower end. Nothing can fill that dip.</summary>
+        public static float[] WithoutRolls(float[] ground, bool cutOnly)
+        {
+            int n = ground.Length;
+            var y = new float[n];
+            if (cutOnly)
+            {
+                var right = new float[n];
+                for (int i = n - 1; i >= 0; i--)
+                    right[i] = i == n - 1 ? ground[i] : math.min(ground[i], right[i + 1]);
+                float left = float.PositiveInfinity;
+                for (int i = 0; i < n; i++)
+                {
+                    left = math.min(left, ground[i]);
+                    y[i] = math.max(left, right[i]);
+                }
+                return y;
+            }
+            float sign = ground[n - 1] > ground[0] ? 1f : -1f;   // sign x height never falls along the path
+            float low = math.min(ground[0], ground[n - 1]), high = math.max(ground[0], ground[n - 1]);
+            var sum = new double[n];
+            var count = new int[n];
+            int k = 0;
+            for (int i = 0; i < n; i++)
+            {
+                sum[k] = sign * math.clamp(ground[i], low, high);
+                count[k++] = 1;
+                while (k > 1 && sum[k - 2] * count[k - 1] > sum[k - 1] * count[k - 2])
+                {
+                    sum[k - 2] += sum[k - 1];
+                    count[k - 2] += count[k - 1];
+                    k--;
+                }
+            }
+            for (int b = 0, i = 0; b < k; b++)
+                for (int c = 0; c < count[b]; c++)
+                    y[i++] = (float)(sign * sum[b] / count[b]);
+            return y;
+        }
+
+        /// <summary>The cones of slope <paramref name="slope"/> through the bands. False when they cross (the bands force a steeper grade).
+        /// <paramref name="way"/> 1 or -1: for lines that never fall, or never rise.</summary>
+        private static bool Cones(GradePath path, float[] lo, float[] hi, float slope, out float[] loC, out float[] hiC, int way = 0)
         {
             int n = lo.Length;
             loC = (float[])lo.Clone();
@@ -402,14 +474,14 @@ namespace SkiResortMod.Systems
             for (int i = 1; i < n; i++)
             {
                 float d = slope * (path.S[i] - path.S[i - 1]);
-                hiC[i] = math.min(hiC[i], hiC[i - 1] + d);
-                loC[i] = math.max(loC[i], loC[i - 1] - d);
+                hiC[i] = math.min(hiC[i], hiC[i - 1] + (way < 0 ? 0f : d));
+                loC[i] = math.max(loC[i], loC[i - 1] - (way > 0 ? 0f : d));
             }
             for (int i = n - 2; i >= 0; i--)
             {
                 float d = slope * (path.S[i + 1] - path.S[i]);
-                hiC[i] = math.min(hiC[i], hiC[i + 1] + d);
-                loC[i] = math.max(loC[i], loC[i + 1] - d);
+                hiC[i] = math.min(hiC[i], hiC[i + 1] + (way > 0 ? 0f : d));
+                loC[i] = math.max(loC[i], loC[i + 1] - (way < 0 ? 0f : d));
             }
             for (int i = 0; i < n; i++)
                 if (loC[i] > hiC[i] + 1e-3f)
@@ -1605,11 +1677,17 @@ namespace SkiResortMod.Systems
         public readonly string Key;
         public readonly (string Name, float Value)[] Args;
 
-        private GradeMsg(string key, (string, float)[] args)
+        /// <summary>The key of the text's {REMEDY}: what helps, a sentence of its own. Null = none.</summary>
+        public readonly string Remedy;
+
+        private GradeMsg(string key, (string, float)[] args, string remedy = null)
         {
             Key = key;
             Args = args;
+            Remedy = remedy;
         }
+
+        public GradeMsg With(string remedy) => new GradeMsg(Key, Args, remedy);
 
         public bool IsEmpty => Key == null;
 
@@ -1644,7 +1722,7 @@ namespace SkiResortMod.Systems
             {
                 if (Key == null)
                     return string.Empty;
-                var sb = new System.Text.StringBuilder(Key);
+                var sb = new System.Text.StringBuilder(Key).Append(Remedy);
                 for (int i = 0; Args != null && i < Args.Length; i++)
                     sb.Append('|').Append(Args[i].Name).Append('=').Append(((int)Math.Round(Args[i].Value * 10f)).ToString(CultureInfo.InvariantCulture));
                 return sb.ToString();

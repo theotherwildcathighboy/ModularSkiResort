@@ -1,6 +1,7 @@
 // tools/testbridge/Ski/TestBridgeSystem.MidStation.cs - the mid stations (MidStationSystem, MidStationSnapSystem). Dev bridge code, never player code.
-// Op {op:"midstation"}, read only: `text` = every pair with its gap, offset, turn and step, its lower lift and where the upper base takes its power;
-// `snapped`, `partner`, `tooSteep` = the gondola station on the object tool now. By reflection: the bridge does not reference the mod.
+// Op {op:"midstation"}: `text` = every pair with its gap, offset, turn and step, its lower lift and where the upper base takes its power;
+// `snapped`, `partner`, `tooSteep`, `bend`, `offers` = the gondola station on the object tool now. {piece:"<prefab>"} = a stand-in for the piece between
+// two halves at an angle until the next load, "" = the real one, "off" = none. {lot:false} = it levels no ground. By reflection: the bridge does not reference the mod.
 using System;
 using Newtonsoft.Json.Linq;
 
@@ -12,12 +13,17 @@ namespace SkiTestBridge
         {
             object mid = R21System("MidStationSystem"), snap = R21System("MidStationSnapSystem");
             object Get(string name) => snap.GetType().GetProperty(name, kAny).GetValue(snap);
+            string piece = (string)args["piece"];
+            string stands = piece == null ? null : (string)mid.GetType().GetMethod("DevBend", kAny).Invoke(mid, new object[] { piece, (bool?)args["lot"] ?? true });
             return new JObject
             {
+                ["piece"] = stands,
                 ["text"] = (string)mid.GetType().GetMethod("DevRead", kAny).Invoke(mid, null),
                 ["snapped"] = (bool)Get("Snapped"),
                 ["partner"] = Get("Partner").ToString(),
                 ["tooSteep"] = (bool)Get("TooSteep"),
+                ["bend"] = Get("Bend").ToString(),
+                ["offers"] = (bool)Get("Offers"),
             };
         }
     }

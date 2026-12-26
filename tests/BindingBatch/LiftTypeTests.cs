@@ -34,14 +34,14 @@ namespace BindingBatch
             string ts = File.ReadAllText(Path.Combine(root, "mod", "SkiResortUI", "src", "bindings.ts"));
             Match w = Regex.Match(cs, @"TypeBegin\(""SkiResortMod\.LiftLineState""\);([\s\S]*?)TypeEnd\(\)");
             string[] written = Regex.Matches(w.Groups[1].Value, @"PropertyName\(""(\w+)""\)").Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
-            check(string.Join(",", written) == "available,active,state,type", "LT6", "HubLiftLineState writes " + string.Join(",", written));
+            check(string.Join(",", written) == "available,active,state,type,midStation", "LT6", "HubLiftLineState writes " + string.Join(",", written));
             Match i = Regex.Match(ts, @"export interface LiftLineState \{([\s\S]*?)\n\}");
             string[] declared = Regex.Matches(i.Groups[1].Value, @"^\s*(\w+):", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
-            check(string.Join(",", declared) == "available,active,state,type", "LT7", "bindings.ts LiftLineState declares " + string.Join(",", declared));
+            check(string.Join(",", declared) == "available,active,state,type,midStation", "LT7", "bindings.ts LiftLineState declares " + string.Join(",", declared));
             Match d0 = Regex.Match(ts, @"liftLine: \{([^}]*)\} as LiftLineState");
             string[] defaults = Regex.Matches(d0.Groups[1].Value, @"(\w+):").Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
-            check(string.Join(",", defaults) == "available,active,state,type", "LT8", "the liftLine default names " + string.Join(",", defaults));
-            check(Regex.IsMatch(cs, @"new HubLiftLineState\(inGame, t\.IsActive, state, t\.IsActive \? t\.PendingTypeName : """"\)"), "LT9",
+            check(string.Join(",", defaults) == "available,active,state,type,midStation", "LT8", "the liftLine default names " + string.Join(",", defaults));
+            check(Regex.IsMatch(cs, @"new HubLiftLineState\(inGame, t\.IsActive, state, t\.IsActive \? t\.PendingTypeName : """","), "LT9",
                   "LiftLineNow sends the tool's type while it runs, and \"\" while it is off");
         }
 

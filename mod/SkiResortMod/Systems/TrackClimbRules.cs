@@ -44,6 +44,15 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>What the warning reads of the game: the ground at a plan point, the lifts that stand (base xz, top xz), and whether the player
+    /// can build a T-bar now.</summary>
+    public sealed class ClimbHelp
+    {
+        public System.Func<float2, float> Height;
+        public IReadOnlyList<float4> Lifts;
+        public bool TBar;
+    }
+
     public static class TrackClimbRules
     {
         /// <summary>Friction of skis on groomed snow, and the air drag per meter (0.5 x density x drag area / mass).</summary>
@@ -54,8 +63,9 @@ namespace SkiResortMod.Systems
         public const float TrailMaxSpeed = 11f;
         /// <summary>A skater goes up this grade at most, and gains this height (m) before the legs are done. Each meter down gives one back.</summary>
         public const float SkateGrade = 0.04f, SkateClimbM = 3f;
-        /// <summary>The track warns from this height on foot (m). A climb under StretchMinM is a roll of the ground and does not count.</summary>
-        public const float WarnClimbM = 3f, StretchMinM = 1f;
+        /// <summary>From this height on foot (m) the climb is a hike-out, and the tool warns. A climb under StretchMinM is a roll of the ground
+        /// and does not count.</summary>
+        public const float WarnClimbM = 10f, StretchMinM = 2f;
         /// <summary>Two climbs with less than this between them (m) are one.</summary>
         public const float StretchGapM = 15f;
         /// <summary>Ends this close in height (m) have no downhill way: the better direction counts.</summary>
@@ -63,7 +73,10 @@ namespace SkiResortMod.Systems
         /// <summary>The heights are averaged over this far to each side (m), so the terrain cells do not count as rolls.</summary>
         public const float SmoothM = 6f;
         /// <summary>Even slope is named only with this mean grade from end to end, and with no more than this cut or fill (m).</summary>
-        public const float EvenMinGrade = 0.01f, EvenMaxEarthM = 20f;
+        public const float EvenMinGrade = 0.01f, EvenMaxEarthM = GradeParams.MaxRollEarthM;
+        /// <summary>A lift carries the skiers up a climb when its base is this near to the way into it (from the lowest ground before the climb to
+        /// its foot) and its top this near to its upper end (m).</summary>
+        public const float LiftNearM = 60f;
 
         private const float G = 9.81f;
 
@@ -92,43 +105,139 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A track or trail on the ground as it is: <paramref name="path"/> sampled with <paramref name="heightAt"/>.</summary>
-        public static TrackClimb OnGround(GradePath path, System.Func<float2, float> heightAt, float maxSpeed = MaxSpeed)
+        public static TrackClimb OnGround(GradePath path, System.Func<float2, float> heightAt, float maxSpeed = MaxSpeed) => OnGround(path, heightAt, maxSpeed, null, out float[] _);
+
+        /// <summary>The same without the climbs that a lift takes. <paramref name="y"/>: the heights read.</summary>
+        public static TrackClimb OnGround(GradePath path, System.Func<float2, float> heightAt, float maxSpeed, IReadOnlyList<float4> lifts, out float[] y)
         {
+            y = null;
             if (path == null || heightAt == null)
                 return TrackClimb.None;
-            var y = new float[path.Count];
+            y = new float[path.Count];
             for (int i = 0; i < y.Length; i++)
                 y[i] = heightAt(path.Xz[i]);
-            return Of(path.S, y, maxSpeed);
+            return WithoutLifts(Of(path.S, y, maxSpeed), path, y, lifts);
         }
 
-        /// <summary>The warning's text for a trail on the ground as it is, empty without one.</summary>
-        public static GradeMsg Msg(TrackClimb climb) => climb == null || !climb.Warn ? GradeMsg.Empty : GradeMsg.Of("UPHILL", ("CLIMB", climb.ClimbM));
+        /// <summary>The climbs that no lift carries the skiers up (<paramref name="lifts"/>: base xz, top xz). <paramref name="y"/>: the
+        /// heights along the path.</summary>
+        public static TrackClimb WithoutLifts(TrackClimb climb, GradePath path, float[] y, IReadOnlyList<float4> lifts)
+        {
+            if (climb == null || climb.Stretches.Count == 0 || lifts == null || lifts.Count == 0)
+                return climb;
+            var left = new List<TrackClimb.Stretch>();
+            float total = 0f;
+            int worst = -1;
+            foreach (TrackClimb.Stretch s in climb.Stretches)
+            {
+                if (LiftGoesUp(s, path, y, lifts))
+                    continue;
+                if (worst < 0 || s.ClimbM > left[worst].ClimbM)
+                    worst = left.Count;
+                left.Add(s);
+                total += s.ClimbM;
+            }
+            return left.Count == climb.Stretches.Count ? climb : left.Count == 0 ? TrackClimb.None : new TrackClimb { Stretches = left, ClimbM = total, Worst = worst };
+        }
 
-        /// <summary>The warning's text, empty without one. Even slope is named only where it takes the climb away.</summary>
-        public static GradeMsg Msg(GradePath path, GradeProfile prof, GradeParams p, TrackClimb climb, GradePins lots = null)
+        private static bool LiftGoesUp(TrackClimb.Stretch s, GradePath path, float[] y, IReadOnlyList<float4> lifts)
+        {
+            int foot = Foot(s, y), head = foot == s.From ? s.To : s.From, step = foot == s.From ? -1 : 1;
+            int low = foot;   // the lowest ground of the valley
+            for (int i = foot + step; i >= 0 && i < y.Length && y[i] <= y[low] + 1f; i += step)
+                if (y[i] < y[low])
+                    low = i;
+            foreach (float4 lift in lifts)
+            {
+                if (math.distance(lift.zw, path.Xz[head]) > LiftNearM)
+                    continue;
+                for (int i = foot; ; i += step)
+                {
+                    if (math.distance(lift.xy, path.Xz[i]) <= LiftNearM)
+                        return true;
+                    if (i == low)
+                        break;
+                }
+            }
+            return false;
+        }
+
+        private static int Foot(TrackClimb.Stretch s, float[] y) => y[s.From] <= y[s.To] ? s.From : s.To;
+
+        /// <summary>The warning's text for a trail on the ground as it is, empty without one.</summary>
+        public static GradeMsg Msg(TrackClimb climb, GradePath path = null, float[] y = null, ClimbHelp help = null) =>
+            climb == null || !climb.Warn ? GradeMsg.Empty : Text(climb, TBarFits(climb, path, y, help) ? "REMEDY_TBAR" : "REMEDY_AROUND");
+
+        /// <summary>The warning's text for a cat track, empty without one. It names one remedy, the first that helps: Smooth rolls, Even slope,
+        /// a T-bar, another way. <paramref name="solve"/>: the profile with other settings (null = without crossed trails and lots).</summary>
+        public static GradeMsg Msg(GradePath path, GradeProfile prof, GradeParams p, TrackClimb climb, ClimbHelp help = null, System.Func<GradeParams, GradeProfile> solve = null)
         {
             if (climb == null || !climb.Warn)
                 return GradeMsg.Empty;
-            return EvenSlopeHelps(path, prof, p, lots) ? GradeMsg.Of("UPHILL_EVEN", ("CLIMB", climb.ClimbM)) : Msg(climb);
+            solve = solve ?? (q => GradeProfile.Solve(path, prof.Ground, q));
+            bool smooth = p.Mode == GradeProfileMode.SmoothRolls;
+            string remedy =
+                p.Mode == GradeProfileMode.FollowGround && Helps(path, p, GradeProfileMode.SmoothRolls, p.NoFill, help, solve) ? "REMEDY_SMOOTH"
+                : EvenSlopeHelps(path, prof, p, help, solve) ? "REMEDY_EVEN"
+                : p.NoFill && p.Mode != GradeProfileMode.ConstantGrade && Helps(path, p, GradeProfileMode.SmoothRolls, false, help, solve) ? "REMEDY_FILL"
+                : TBarFits(climb, path, prof.Y, help) ? "REMEDY_TBAR"
+                : smooth && !p.NoFill && math.max(prof.MaxCutM, prof.MaxFillM) > GradeParams.MaxRollEarthM - 1f ? "REMEDY_DEEP" : "REMEDY_AROUND";
+            return Text(climb, remedy);
         }
 
+        private static GradeMsg Text(TrackClimb climb, string remedy) => GradeMsg.Of("UPHILL_HELP", ("CLIMB", climb.ClimbM)).With(remedy);
+
+        /// <summary>The same warning after the build: there is no other way to draw any more.</summary>
+        public static GradeMsg Built(GradeMsg msg) => msg.Remedy == "REMEDY_AROUND" || msg.Remedy == "REMEDY_DEEP" ? GradeMsg.Of("UPHILL", msg.Args) : msg;
+
         /// <summary>Is this message the climb warning (Msg)?</summary>
-        public static bool IsClimb(GradeMsg msg) => msg.Key == "UPHILL" || msg.Key == "UPHILL_EVEN";
+        public static bool IsClimb(GradeMsg msg) => msg.Key == "UPHILL" || msg.Key == "UPHILL_HELP";
+
+        /// <summary>Would this mode give a track without a climb?</summary>
+        private static bool Helps(GradePath path, GradeParams p, GradeProfileMode mode, bool noFill, ClimbHelp help, System.Func<GradeParams, GradeProfile> solve)
+        {
+            GradeParams q = p.Clone();
+            q.Mode = mode;
+            q.NoFill = noFill;
+            GradeProfile prof = solve(q);
+            return prof.Feasible && (mode != GradeProfileMode.ConstantGrade || math.max(prof.MaxCutM, prof.MaxFillM) <= EvenMaxEarthM) &&
+                   !WithoutLifts(Of(path, prof), path, prof.Y, help?.Lifts).Warn;
+        }
 
         /// <summary>Would the Even slope check give a track without a climb? Not when it is on, not for Dig only (it fills no valley), not
         /// between ends of about the same height, and not when the ramp is too steep or needs a dam.</summary>
-        public static bool EvenSlopeHelps(GradePath path, GradeProfile prof, GradeParams p, GradePins lots = null)
+        private static bool EvenSlopeHelps(GradePath path, GradeProfile prof, GradeParams p, ClimbHelp help, System.Func<GradeParams, GradeProfile> solve)
         {
-            if (path == null || prof == null || p == null || p.Mode == GradeProfileMode.ConstantGrade || p.NoFill)
-                return false;
             float drop = math.abs(prof.Ground[path.Count - 1] - prof.Ground[0]);
-            if (!(drop >= LevelEndsM && drop >= EvenMinGrade * path.LengthM))
+            return p.Mode != GradeProfileMode.ConstantGrade && !p.NoFill && drop >= LevelEndsM && drop >= EvenMinGrade * path.LengthM &&
+                   Helps(path, p, GradeProfileMode.ConstantGrade, false, help, solve);
+        }
+
+        /// <summary>Can a straight T-bar carry the skiers up the longest climb, by the limits of its own tool (TBarRules: length, grade up and
+        /// down, tilt), and is no hike-out left then?</summary>
+        public static bool TBarFits(TrackClimb climb, GradePath path, float[] y, ClimbHelp help)
+        {
+            if (help == null || !help.TBar || help.Height == null || path == null || y == null || climb.Worst < 0)
                 return false;
-            GradeParams even = p.Clone();
-            even.Mode = GradeProfileMode.ConstantGrade;
-            GradeProfile ramp = GradeProfile.Solve(path, prof.Ground, even, null, lots);
-            return ramp.Feasible && math.max(ramp.MaxCutM, ramp.MaxFillM) <= EvenMaxEarthM && !Of(path, ramp).Warn;
+            TrackClimb.Stretch s = climb.Stretches[climb.Worst];
+            if (climb.ClimbM - s.ClimbM >= WarnClimbM)
+                return false;
+            int foot = Foot(s, y);
+            float2 a = path.Xz[foot], b = path.Xz[foot == s.From ? s.To : s.From];
+            float length = math.distance(a, b);
+            if (!(length >= TBarRules.MinLengthM && length <= TBarRules.MaxLengthM))
+                return false;
+            float2 along = (b - a) / length, right = new float2(along.y, -along.x);   // the riders' track lies right of the line, seen uphill
+            int n = (int)math.ceil(4f * length / TBarRules.ShortWindowM);
+            float step = length / n;
+            float[] Row(float side)
+            {
+                var h = new float[n + 1];
+                for (int i = 0; i <= n; i++)
+                    h[i] = help.Height(a + along * (i * step) + right * side);
+                return h;
+            }
+            return TBarRules.LineRefusal(length, Row(TBarRules.HalfGaugeM), Row(TBarRules.TrackInnerM), Row(TBarRules.TrackOuterM), step, false, 0f) == TBarRefusal.None;
         }
 
         private static float[] Smoothed(float[] s, float[] y)

@@ -224,6 +224,7 @@
     <!-- Two gondolas front to front: the mate's place, the pair, the snap, the ground (MS-1 to MS-6). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\MidSeamRules.cs" Link="MidSeamRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MidStationRules.cs" Link="MidStationRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MidStationRules.Ground.cs" Link="MidStationRules.Ground.cs" />
     <Compile Include="MidStationTests.cs" />
     <!-- T256: turning bullwheels (BullwheelMath) and station nose trains (LiftAlignMath.StationNosePose) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\BullwheelMath.cs" Link="BullwheelMath.cs" />

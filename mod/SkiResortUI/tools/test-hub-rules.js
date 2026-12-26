@@ -1422,9 +1422,17 @@ function run(srcDir) {
   eq("T32.3 OkFooter reads no cat track tool value (the mode comes with drawRun; ok panel only: the mismatch footer has no dock)",
     [stripSrc.includes("catTrackDeleteMode$"), stripSrc.includes("catTrackSkiWay$"),
       /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [false, false, false]);
-  eq("T32.4b Even slope: a check of a graded road that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
-    [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf("function roadCells("), BIND.HUB_CONTRACT >= 120],
+  eq("T32.4b Even slope: a chip of a graded road that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
+    [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", draw.evenSlope ? 0 : 1)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf("function roadCells("), BIND.HUB_CONTRACT >= 120],
     [false, true, true, true]);
+  {
+    const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.DrawRun.cs"), "utf8");
+    eq("T32.4c Smooth rolls: the chip before Even slope sends setDrawRun(\"smoothRolls\", on), off by default (contract 165); each of the two turns the other off; a graded road has no more cells than the two pages hold",
+      [BIND.FALLBACK.drawRun.smoothRolls, dockSrc.includes('hubTriggers.setDrawRun("smoothRolls", draw.smoothRolls ? 0 : 1)'), dockSrc.indexOf('key: "smoothRolls"') < dockSrc.indexOf('key: "evenSlope"'), BIND.HUB_CONTRACT >= 165,
+        cs.includes('key == "evenSlope" ? on : settings.CatTrackGradeConstant && !on;') && cs.includes('key == "smoothRolls" ? on : settings.CatTrackSmoothRolls && !on;'),
+        (dockSrc.slice(dockSrc.indexOf("function roadCells("), dockSrc.indexOf("function treeCells(")).match(/\n    (\{ key: |\w+Cell\(|\.\.\.headCells)/g) ?? []).length <= 1 + 2 * (2 * R.DOCK_ROWS - 1)],
+      [false, true, true, true, true, true]);
+  }
   eq("T32.4 the first row of a trail and of a road is one function: strokes that wait show Create and Cancel, else the shapes; a picked trail takes the whole dock",
     [(dockSrc.match(/\.\.\.headCells\(draw, t, buildKey\),/g) ?? []).length, dockSrc.includes("return draw.pending && !draw.direct ? pendingCells(draw, buildKey, t) : [shapeCell(draw, t)];"),
       dockSrc.includes("&& !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);")], [2, true, true]);
@@ -1563,7 +1571,8 @@ function run(srcDir) {
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
-    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4070, tools: 14750 };
+    // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
+    const HUB_TEXT_BUDGET = { page: 6590, news: 580, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -2698,6 +2707,13 @@ function run(srcDir) {
       for (const more of [false, true]) worst = Math.max(worst, R.dockLayout(spans, more).rows.length);
     }
     eq("T246.14 fixed height: no span list of up to 8 cells shows more than DOCK_ROWS rows, folded or not", [worst, R.DOCK_ROWS, R.DOCK_COLUMNS], [2, 2, 2]);
+    {
+      const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+      const van = dock.slice(dock.indexOf("function vanillaCells("), dock.indexOf("export function dockCells("));
+      eq("T246.14b dock: a gondola station with an angle to choose shows its Type and Mid station rows, no fold; the fact row drops; the row is in no trail or road dock",
+        [R.dockLayout([2, 2, 2], false, [true, true, false]), van.indexOf("typeCell(") < van.indexOf('key: "mid"') && van.includes("directCell(") === false, (dock.match(/key: "mid"/g) ?? []).length],
+        [{ rows: [[0], [1]], fold: false, hidden: 0, dropped: 1 }, true, 1]);
+    }
     eq("T246.15 dock: no cells -> no rows, no fold; junk spans read 1", [R.dockLayout([], false), R.dockLayout([0, NaN, 5], false)],
       [{ rows: [], fold: false, hidden: 0, dropped: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0, dropped: 0 }]);
     // toolKeyHints: the player's own chords; an unbound one is left out, never a default
@@ -4002,9 +4018,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 163, true]);
+      [true, 166, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

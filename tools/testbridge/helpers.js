@@ -40,6 +40,7 @@ window.__TRIG_TABLE = {
   "skiResort.undoTrail": ["Entity"],
   "skiResort.launch": ["string"],
   "skiResort.liftLineToggle": [],
+  "skiResort.liftMidStation": ["string"],
   "skiResort.makeLodge": ["Entity"],
   "skiResort.openLift": ["Entity","Entity"],
   "skiResort.openTrail": ["Entity"],

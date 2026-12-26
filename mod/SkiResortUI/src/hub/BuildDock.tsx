@@ -312,17 +312,25 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
     .filter((c): c is DockCell => c !== null);
 }
 
-/** A graded road: the same options as a trail, without Groomed (its snow guns groom it) and with Even slope. */
+/** A graded road: the same options as a trail, without Groomed (its snow guns groom it) and with Smooth rolls and Even slope. */
 function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...headCells(draw, t, buildKey),
     { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
       control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     signsCell(draw, t),
-    lightsCell(draw, t, featureTip(t, "lights", true)),
+    // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on
+    { key: "slope", label: "", room: true,
+      control: (
+        <Seg items={[
+          { key: "smoothRolls", label: t(HUB_LOC.catTrackSmoothRolls), on: draw.smoothRolls, tip: t(HUB_LOC.catTrackSmoothRollsTip),
+            onSelect: () => hubTriggers.setDrawRun("smoothRolls", draw.smoothRolls ? 0 : 1) },
+          { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope), on: draw.evenSlope, tip: t(HUB_LOC.catTrackEvenSlopeTip),
+            onSelect: () => hubTriggers.setDrawRun("evenSlope", draw.evenSlope ? 0 : 1) },
+        ]} />
+      ) },
     snapCell(draw, t),
-    { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope),
-      control: <Check on={draw.evenSlope} tip={t(HUB_LOC.catTrackEvenSlopeTip)} onSet={(on) => hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)} /> },
+    lightsCell(draw, t, featureTip(t, "lights", true)),
     directCell(draw, t),
   ];
 }
@@ -392,12 +400,17 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: 
 
 /** A vanilla tool (a station, a building, the fence, a shed): the dock shows what vanilla's own panel cannot, the asset's facts. A snow
  *  shed adds the Width row, a fence the Type row: its siblings in the family, one chip each (a click starts that one). */
-function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
+const MID_WAYS = [["straight", HUB_LOC.midStraight], ["left", HUB_LOC.midLeft], ["right", HUB_LOC.midRight]] as const;
+
+function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildItem[], t: Translate, midStation = ""): DockCell[] {
   const cells: DockCell[] = [];
   // A lift station's siblings are its role in the other lift types (BuildStrip): the Type row
   if (kindOf(active.id) === "station") {
     const type = typeCell(siblings, active.id, false, t);
     if (type) cells.push(type);
+    if (midStation !== "") cells.push({ key: "mid", label: t(HUB_LOC.liftMidStation), wide: true, control: (
+      <Seg items={MID_WAYS.map(([way, text]) => ({ key: way, label: t(text), on: way === midStation, onSelect: () => hubTriggers.liftMidStation(way) }))} />
+    ) });
   }
   const kind = kindOf(active.id);
   if (siblings.length > 1 && (kind === "shed" || kind === "fence")) {
@@ -445,7 +458,7 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
     case "liftLine": return d ? liftCells(d.liftLine, active, siblings, t) : active ? vanillaCells(active, [], t) : [];
     case "merge": return [];   // The status line carries the overlay's legend, the Merge tile's tooltip its facts
     case "signs": return d ? signCells(d.signs, t) : [];
-    default: return active ? vanillaCells(active, siblings, t) : [];
+    default: return active ? vanillaCells(active, siblings, t, d?.liftLine.midStation) : [];
   }
 }
 

@@ -21,6 +21,13 @@ One solve per change, never per frame.
      shifted G-limited profiles: still G-limited). Both ends are pinned to the ground with slope-G cones (clamping between G-limited
      bounds keeps the limit).
    - Constant grade: the straight ramp between the two end heights.
+   - Smooth rolls: `WithoutRolls` gives the ground without its rolls (pool adjacent violators, O(n)). This is the least-squares line that never
+     goes uphill from the higher end to the lower one. It stays between the heights of the two ends. It then takes the same fit, average and end cones as
+     Follow ground. None of the three makes a falling line rise.
+     - The result stays within `MaxRollEarthM` (20 m) of the Follow ground profile. Both are G-limited, so the clamped line is too.
+     - Dig only cuts: the target is the highest falling line under the ground. A dip lower than the lower end stays, with one climb out of it.
+     - Held samples (below) use cones that allow no climb while the bands permit it. Otherwise, or when the 20 m bind, they use the normal ones, and
+       the track climbs only near what is held.
 
    A fixed height gain over a fixed path length bounds the grade from below. |dh| / L > G is infeasible (`ShortfallM` more meters
    are needed: a longer line or a switchback). The profile is still produced, and its steep part shows red.

@@ -132,11 +132,12 @@ namespace AutoGenBatch
             string w = where + " -> climbs on foot";
             List<TrailShape> shapes = PlannerShapes(res, out List<byte> kinds, out _);
             PlannerTrailRules.SnapEnds(shapes, null, null, null);
-            Climbs(w, shapes, kinds, snap, true, knownTracks);
-            Climbs(w, shapes, kinds, snap, false, knownTrails);
+            Func<float2, float> ground = p => snap.Sample(new float3(p.x, 0f, p.y));
+            Climbs(w, shapes, kinds, ground, true, knownTracks);
+            Climbs(w, shapes, kinds, ground, false, knownTrails);
         }
 
-        private static void Climbs(string w, List<TrailShape> shapes, List<byte> kinds, HeightSnapshot snap, bool catTracks, int known)
+        private static void Climbs(string w, List<TrailShape> shapes, List<byte> kinds, Func<float2, float> ground, bool catTracks, int known)
         {
             int n = 0;
             float most = 0f;
@@ -148,7 +149,7 @@ namespace AutoGenBatch
                     continue;
                 n++;
                 GradePath path = GradePath.Build(shapes[i].Pos, 2f);
-                TrackClimb c = TrackClimbRules.OnGround(path, p => snap.Sample(new float3(p.x, 0f, p.y)), TrackClimbRules.SpeedCap(catTracks));
+                TrackClimb c = TrackClimbRules.OnGround(path, ground, TrackClimbRules.SpeedCap(catTracks));
                 most = math.max(most, c.ClimbM);
                 if (c.Warn)
                     warned.Add($"{what} {i} ({path.LengthM:F0} m): {c.ClimbM:F1} m from {c.Stretches[c.Worst].FromM:F0} to {c.Stretches[c.Worst].ToM:F0} m");
@@ -195,6 +196,7 @@ namespace AutoGenBatch
             Console.WriteLine($"REPORT {w}: {shapes.Count(s => s != null)} trails beside {live.Count}, {snapped} end(s) snapped; {near} stop short of another trail, skiers do not pass at {stopped}; {joined} joined, {after} loose");
             Check(after == 0 && left == 0, w, $"{after} loose end(s) after a build, {left} the planner could not join");
             CornerGate(where, shapes, kinds, live, before);
+            Climbs(where + " -> climbs on foot, as built", shapes, kinds, link.GroundY, true, 0);
             return shapes;
         }
 

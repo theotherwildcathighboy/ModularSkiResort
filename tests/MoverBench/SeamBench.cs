@@ -1,5 +1,5 @@
 // B-10: cabins that run through a mid station. The real loop builder, sampler and seam (LiftLoopCache, LiftLoopSeam, MidSeamRules) drive two
-// gondolas front to front. The hold poll here is ChairPinSystem's (SeamGate, PollHolds) without the census.
+// gondolas front to front, straight and at an angle to the left and right. The hold poll here is ChairPinSystem's (SeamGate, PollHolds) without the census.
 // The eye follows a cabin over the seam: its number changes loops there, so every cabin the eye follows must move on without a jump, at any
 // speed of the game, while the lifts stop and start, alone or together, and while the loops are built again. No two cabins may come
 // close to each other. At last the time of the two calls per pass.
@@ -25,28 +25,40 @@ namespace MoverBench
 
         private sealed class Site
         {
-            public float3 Low, Top, Base, Summit, Axis;
+            public float3 Low, Top, Base, Summit, Axis, UpAxis;   // the way up of the lower and the upper gondola
             public float LowerM, UpperM;
+            public MidBend Bend;
         }
 
-        private static Site MakeSite(Random rng, float lowerM, float upperM)
+        private static readonly MidBend[] s_Bends = { MidBend.Straight, MidBend.Left, MidBend.Right };
+
+        private static Site MakeSite(Random rng, float lowerM, float upperM, MidBend bend = MidBend.Straight)
         {
             double heading = rng.NextDouble() * 2.0 * Math.PI;
             var s = new Site { Axis = new float3((float)Math.Cos(heading), 0f, (float)Math.Sin(heading)), LowerM = lowerM, UpperM = upperM };
             float rise = 0.2f + 0.3f * (float)rng.NextDouble();
             s.Low = new float3((float)(rng.NextDouble() * 6000.0 - 3000.0), 500f, (float)(rng.NextDouble() * 6000.0 - 3000.0));
             s.Top = s.Low + s.Axis * lowerM + new float3(0f, rise * lowerM, 0f);
+            s.Bend = bend;
+            s.UpAxis = s.Axis;
             s.Base = s.Top + s.Axis * (2f * FrontM + GapM);
-            s.Summit = s.Base + s.Axis * upperM + new float3(0f, rise * upperM, 0f);
+            if (bend != MidBend.Straight)
+            {
+                MidStationRules.Pose bas = MidStationRules.MatePose(new MidStationRules.Pose { Position = s.Top, Rotation = quaternion.LookRotation(s.Axis, math.up()) },
+                    SkiCatalog.StationByPrefab(SkiCatalog.Names.StationGondolaTop), SkiCatalog.StationByPrefab(SkiCatalog.Names.StationGondolaBase), bend);
+                s.Base = bas.Position;
+                s.UpAxis = math.mul(bas.Rotation, math.back());
+            }
+            s.Summit = s.Base + s.UpAxis * upperM + new float3(0f, rise * upperM, 0f);
             return s;
         }
 
         /// <summary>One line between two stations: both ropes in spans, the wheels where the stations have them.</summary>
-        private static void Line(List<LiftLoopCache.CableLane> lanes, ref int id, Site site, float3 a, float3 b, Entity from, Entity to)
+        private static void Line(List<LiftLoopCache.CableLane> lanes, ref int id, float3 axis, float3 a, float3 b, Entity from, Entity to)
         {
-            float3 side = 3f * new float3(site.Axis.z, 0f, -site.Axis.x);
-            a += site.Axis * AnchorM + new float3(0f, RopeUpM, 0f);
-            b += -site.Axis * AnchorM + new float3(0f, RopeUpM, 0f);
+            float3 side = 3f * new float3(axis.z, 0f, -axis.x);
+            a += axis * AnchorM + new float3(0f, RopeUpM, 0f);
+            b += -axis * AnchorM + new float3(0f, RopeUpM, 0f);
             int spans = Math.Max(1, (int)(math.distance(a, b) / 180f)), typeIndex = SkiCatalog.LiftById("gondola").Index;
             Entity last = from;
             for (int k = 0; k < spans; k++)
@@ -74,13 +86,13 @@ namespace MoverBench
         {
             int id = 100;
             var lanes = new List<LiftLoopCache.CableLane>();
-            Line(lanes, ref id, site, site.Low, site.Top, s_Low, s_Top);
-            Line(lanes, ref id, site, site.Base, site.Summit, s_Base, s_Summit);
+            Line(lanes, ref id, site.Axis, site.Low, site.Top, s_Low, s_Top);
+            Line(lanes, ref id, site.UpAxis, site.Base, site.Summit, s_Base, s_Summit);
             var stations = new List<Entity> { s_Low, s_Top, s_Base, s_Summit };
             var at = new List<float3> { site.Low, site.Top, site.Base, site.Summit };
             var up = new float3(0f, RopeUpM, 0f);
             var wheels = new List<float3> { site.Low - site.Axis * BaseWheelM + up, site.Top + site.Axis * TopWheelM + up,
-                                            site.Base - site.Axis * BaseWheelM + up, site.Summit + site.Axis * TopWheelM + up };
+                                            site.Base - site.UpAxis * BaseWheelM + up, site.Summit + site.UpAxis * TopWheelM + up };
             var byOwner = new Dictionary<int, int> { { 1, 0 }, { 2, 1 }, { 3, 2 }, { 4, 3 } };
             var roles = new List<sbyte> { (sbyte)StationRole.Base, (sbyte)StationRole.Top, (sbyte)StationRole.Base, (sbyte)StationRole.Top };
             var cache = new LiftLoopCache();
@@ -101,7 +113,7 @@ namespace MoverBench
         }
 
         private static LiftLoopSeam Seam(Site site, LiftLoopCache.Loop lower, LiftLoopCache.Loop upper, out string why) =>
-            LiftLoopSeam.Make(lower, upper, site.Top, FrontM, site.Base, FrontM, out why);
+            LiftLoopSeam.Make(lower, upper, site.Top, FrontM, site.Base, FrontM, site.Bend, site.Axis, site.UpAxis, out why);
 
         private static void Grid(LiftLoopCache.Loop loop)
         {
@@ -116,11 +128,12 @@ namespace MoverBench
             var rng = new Random(395);
             Turns(rng);
             double longest = 0.0, worst = 0.0, nearest = double.MaxValue;
-            int crossed = 0, opened = 0, closed = 0;
+            int crossed = 0, opened = 0, closed = 0, inStop = 0;
+            foreach (MidBend bend in s_Bends)
             foreach (int speed in new[] { 1, 2, 4, 8 })
                 foreach (double fps in new[] { 60.0, 24.0 })
                 {
-                    var run = new Drive(rng, speed, fps);
+                    var run = new Drive(rng, speed, fps, bend);
                     run.Go();
                     longest = Math.Max(longest, run.LongestSyncS);
                     worst = Math.Max(worst, run.WorstJumpM);
@@ -128,9 +141,10 @@ namespace MoverBench
                     crossed += run.Crossed;
                     opened += run.Opened;
                     closed += run.Closed;
+                    inStop += run.StopCrossed;
                 }
             check(crossed > 500 && opened > 20 && closed > 20, "bench/B-10", $"too little happened: {crossed} crossings, opened {opened}, closed {closed}");
-            Console.WriteLine($"INFO  bench/B-10: {crossed} cabins crossed the seam, {opened} times opened and {closed} times closed; no cabin moved more than " +
+            Console.WriteLine($"INFO  bench/B-10: {crossed} cabins crossed the seam, {opened} times opened and {closed} times closed, {inStop} cabins crossed in the frame of a stop; no cabin moved more than " +
                               $"{worst:F3} m past its own speed, none came nearer to another than {nearest:F1} m, {longest:F0} s to get in step at most");
             Cost(rng);
         }
@@ -138,10 +152,10 @@ namespace MoverBench
         /// <summary>Both forms of the turn: the same places outside it, one length, and no jump where they part.</summary>
         private static void Turns(Random rng)
         {
-            double worst = 0.0, slowest = 1.0;
-            for (int round = 0; round < 20; round++)
+            double worst = 0.0, slowest = 1.0, sharpest = 0.0, fromFront = 0.0;
+            for (int round = 0; round < 60; round++)
             {
-                Site site = MakeSite(rng, 700f + 1500f * (float)rng.NextDouble(), 700f + 1500f * (float)rng.NextDouble());
+                Site site = MakeSite(rng, 700f + 1500f * (float)rng.NextDouble(), 700f + 1500f * (float)rng.NextDouble(), s_Bends[round % 3]);
                 Build(site, 30, 30, out LiftLoopCache.Loop lower, out LiftLoopCache.Loop upper);
                 if (!s_Check(lower != null && upper != null, "bench/B-10", "the two lines did not close"))
                     return;
@@ -190,10 +204,32 @@ namespace MoverBench
                     s_Check(math.distance(comes, isLower ? seam.Up : seam.Down) < 0.05f && math.distance(goes, isLower ? seam.Down : seam.Up) < 0.05f, "bench/B-10",
                             "a cabin does not jump from one lane of the seam to the other");
                 }
+                // both ways over the seam: the same place and the same heading on both loops, and never a sharp corner on the way
+                foreach ((LiftLoopCache.Loop from, LiftLoopCache.Loop to) in new[] { (lower, upper), (upper, lower) })
+                {
+                    float3 before = default;
+                    for (double d = -30.0; d <= 30.0; d += 0.5)
+                    {
+                        LiftLoopCache.Loop on = d < 0.0 ? from : to;
+                        LiftLoopCache.Sample(on, on.m_Seam.SeamS + (d == 0.0 ? 1e-3 : d), out float3 at, out float3 way);
+                        way = math.normalize(new float3(way.x, 0f, way.z));
+                        if (d > -30.0)
+                            sharpest = Math.Max(sharpest, math.degrees(Math.Acos(Math.Min(1f, math.dot(way, before)))));
+                        before = way;
+                        if (site.Bend != MidBend.Straight && Math.Abs(d) < 7.0)
+                        {
+                            float3 mid = MidStationRules.BendPose(new MidStationRules.Pose { Position = site.Top, Rotation = quaternion.LookRotation(site.Axis, math.up()) },
+                                SkiCatalog.StationByPrefab(SkiCatalog.Names.StationGondolaTop), site.Bend).Position;
+                            fromFront = Math.Max(fromFront, math.distance(at.xz, mid.xz));
+                        }
+                    }
+                }
             }
             s_Check(worst < 0.02, "bench/B-10", $"the turn at a mid station moves a cabin outside of it by {worst:F3} m");
+            s_Check(sharpest < 4.5, "bench/B-10", $"a cabin turns by {sharpest:F1} degrees within half a meter at the seam");
+            s_Check(fromFront < 9.0, "bench/B-10", $"a cabin passes the seam {fromFront:F1} m from the piece between the halves");
             s_Check(slowest > 0.05, "bench/B-10", $"a cabin nearly stands behind the wheel ({slowest:P0} of its speed)");
-            Console.WriteLine($"INFO  bench/B-10: outside the turn no cabin moves more than {worst * 1000.0:F1} mm, behind the wheel it keeps {slowest:P0} of its speed at least");
+            Console.WriteLine($"INFO  bench/B-10: outside the turn no cabin moves more than {worst * 1000.0:F1} mm, behind the wheel it keeps {slowest:P0} of its speed at least, over the seam it turns {sharpest:F1} degrees in half a meter at most");
         }
 
         private sealed class Hold
@@ -206,7 +242,7 @@ namespace MoverBench
         private sealed class Drive
         {
             public double LongestSyncS, WorstJumpM, NearestM = double.MaxValue;
-            public int Crossed, Opened, Closed;
+            public int Crossed, Opened, Closed, StopCrossed;
 
             private readonly Random m_Rng;
             private readonly int m_Speed;
@@ -219,8 +255,11 @@ namespace MoverBench
             private int[] m_LowerEye, m_UpperEye;   // which cabin of the eye sits here
             private float3[] m_Seen;
 
-            public Drive(Random rng, int speed, double fps)
+            private readonly MidBend m_Bend;
+
+            public Drive(Random rng, int speed, double fps, MidBend bend)
             {
+                m_Bend = bend;
                 m_Rng = rng;
                 m_Speed = speed;
                 m_Fps = fps;
@@ -230,7 +269,7 @@ namespace MoverBench
 
             public void Go()
             {
-                m_Site = MakeSite(m_Rng, 900f + 900f * (float)m_Rng.NextDouble(), 900f + 900f * (float)m_Rng.NextDouble());
+                m_Site = MakeSite(m_Rng, 900f + 900f * (float)m_Rng.NextDouble(), 900f + 900f * (float)m_Rng.NextDouble(), m_Bend);
                 Build(m_Site, 1, 1, out LiftLoopCache.Loop a, out LiftLoopCache.Loop b);
                 int n1 = (int)(a.m_Length / (47.0 + 6.0 * m_Rng.NextDouble())), n2 = (int)(b.m_Length / (50.0 + 6.0 * m_Rng.NextDouble()));
                 Build(m_Site, n1, n2, out m_Lower, out m_Upper);
@@ -285,13 +324,14 @@ namespace MoverBench
                         syncFrom = t;
                     else
                         LongestSyncS = Math.Max(LongestSyncS, t - syncFrom);
-                    if (m_Seam.State == SeamState.Open && !m_LowerHold.Held && !m_UpperHold.Held)
+                    if (m_Seam.State == SeamState.Open && m_LowerHold.Held == m_UpperHold.Held)
                     {
-                        m_Seam.Crossings(t, m_Pairs);
+                        m_Seam.Crossings(Clock(m_LowerHold, t), Clock(m_UpperHold, t), m_Pairs);
+                        StopCrossed += m_LowerHold.Held ? m_Pairs.Count : 0;
                         foreach ((int i, int k) in m_Pairs)
                         {
                             Crossed++;
-                            if (m_Seam.AheadM(true, i, t) > 0.0 || m_Seam.SinceM(false, k, t) > limit + 0.05)
+                            if (m_Seam.AheadM(true, i, t) > 0.0 || m_Seam.SinceM(false, k, t) > 1.3 * limit)
                                 s_Check(false, "bench/B-10", $"a cabin that crossed is {m_Seam.SinceM(false, k, t):F2} m behind the seam, the other one {m_Seam.AheadM(true, i, t):F2} m before it");
                             (m_LowerEye[i], m_UpperEye[k]) = (m_UpperEye[k], m_LowerEye[i]);
                         }
@@ -389,7 +429,7 @@ namespace MoverBench
         /// <summary>What a mid station costs per frame on top of its cabins, and once per crossing.</summary>
         private static void Cost(Random rng)
         {
-            Site site = MakeSite(rng, 2500f, 2500f);
+            Site site = MakeSite(rng, 2500f, 2500f, MidBend.Left);
             Build(site, 100, 100, out LiftLoopCache.Loop lower, out LiftLoopCache.Loop upper);
             LiftLoopSeam seam = Seam(site, lower, upper, out _);
             Grid(lower);
@@ -409,7 +449,7 @@ namespace MoverBench
                 }
                 t += 1.0 / 60.0;
                 seam.Step(1.0 / 60.0, false, false, t, t);
-                seam.Crossings(t, pairs);
+                seam.Crossings(t, t, pairs);
             }
             watch.Stop();
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;

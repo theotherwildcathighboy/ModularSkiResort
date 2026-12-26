@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 163
+contract 166
 core build
 core buildStamp
 core contract
@@ -99,6 +99,7 @@ trigger hoverRun (Entity)
 trigger joinLooseEnd (Entity)
 trigger launch (BuildItemId)
 trigger liftLineToggle ()
+trigger liftMidStation (string)
 trigger makeLodge (Entity)
 trigger newsSeen ()
 trigger openLift (Entity, Entity)
@@ -122,7 +123,7 @@ trigger setAreaPassRise (Entity, number)
 trigger setAreaSeason (Entity, number)
 trigger setAreaTicket (Entity, number)
 trigger setAreaUseDefault (Entity, 1 | 2 | 3)
-trigger setDrawRun ("bowl" | "ground" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
+trigger setDrawRun ("bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", number)
 trigger setHubOpen (boolean)
 trigger setLiftClosed (Entity, boolean)
 trigger setLiftSummer (Entity, boolean)
@@ -301,6 +302,7 @@ shape DrawRun.pickedKind : number
 shape DrawRun.pickedName : string
 shape DrawRun.signs : boolean
 shape DrawRun.skiWay : boolean
+shape DrawRun.smoothRolls : boolean
 shape DrawRun.snap : boolean
 shape DrawRun.trackGuns : boolean
 shape GladeState.active : boolean
@@ -354,6 +356,7 @@ shape KeyHints.slope : string
 shape KeyHints.trail : string
 shape LiftLineState.active : boolean
 shape LiftLineState.available : boolean
+shape LiftLineState.midStation : string
 shape LiftLineState.state : string
 shape LiftLineState.type : string
 shape LiftRiderCount.chair : number

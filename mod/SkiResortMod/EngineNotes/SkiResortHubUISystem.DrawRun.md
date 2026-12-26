@@ -27,6 +27,9 @@ The option row is the binding `drawRun` (bindings.ts `DrawRun`). It offers these
 - Snapping (`snap`), for a trail and a graded road. On by default (`TrailStrokeToolSystem.Snapping`).
 - Even slope of a graded road (`evenSlope`). It writes the option `CatTrackGradeConstant` and saves it, so it stays for the next game. The
   pending pieces re-solve at the next update (`UpdateGrade` compares the params).
+- Smooth rolls of a graded road (`smoothRolls`). The same with the option `CatTrackSmoothRolls`. Each of the two turns the other off.
+  They are two chips in one cell, because the dock's two pages hold eight single cells and a graded road uses them all.
+  A file that has both on (edited by hand) means Even slope.
 - Snowmaking on a graded road (`trackGuns`). On at each load, for new tracks only. Existing tracks keep their flags. The build fee is the same.
 
 These options set the kind and flags that the tool builds with (`TrailStrokeToolSystem.Kind` / `Flags`). A natural trail and a bowl
