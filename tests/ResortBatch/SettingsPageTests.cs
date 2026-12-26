@@ -77,7 +77,7 @@ namespace ResortBatch
             ("CatTrackGradeConstant", "mod/SkiResortUI/src/hub/BuildDock.tsx", "evenSlope"),
             ("CatTrackWidthM", "mod/SkiResortMod/Systems/TrailStrokeToolSystem.Grade.cs", "Mod.Settings?.CatTrackWidthM"),
             ("LessonMultiplier", "mod/SkiResortUI/src/hub/LessonPrice.tsx", "hubTriggers.setAreaLesson(sign, v)"),
-            ("HiddenHubHints", "mod/SkiResortUI/src/hub/WorthALook.tsx", "hubTriggers.hideHint(c.sign, r.id)"),
+            ("HiddenHubHints", "mod/SkiResortUI/src/hub/WorthALook.tsx", "hubTriggers.hideHint(c.sign, r.id, hintCount(r))"),
         };
 
         private static Func<bool, string, string, bool> s_Check;

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 155;
+export const HUB_CONTRACT = 270;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2474,6 +2474,10 @@ export interface SeasonGoalsArea {
 export interface HiddenHintsArea {
   sign: Entity;
   ids: string[];
+  /** Per id the month key it comes back in, -1 = the next day. */
+  until: number[];
+  /** Per id the trails or buildings at the click, -1 = it counts nothing. With more of them the hint shows again (overviewRules.ts putAside). */
+  counts: number[];
 }
 
 /** AvalancheMorning.choice and the avalancheMorning trigger's argument. C# MorningChoice. None = nobody chose: the trails open as Wait says.
@@ -2682,7 +2686,7 @@ export const TRIGGER = {
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
-  hideHint: "hideHint",  // hide a hint of the Overview until the next ski season (sign, id)
+  hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
   showHint: "showHint",  // show a hidden hint again (sign, id)
   avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
@@ -3023,8 +3027,9 @@ export const hubTriggers = {
   /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
   addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
-  /** Hide a hint of a ski area until its next ski season opens. `id`: letters and digits (overviewRules.ts hintId). */
-  hideHint: (sign: Entity, id: string): void => fire(TRIGGER.hideHint, wire(sign), id),
+  /** Put a hint of a ski area aside: until its next ski season opens, avalanche rows for today. `id`: letters and digits (overviewRules.ts hintId),
+   *  `count`: the trails or buildings it counts, -1 = none (hintCount). */
+  hideHint: (sign: Entity, id: string, count: number): void => fire(TRIGGER.hideHint, wire(sign), id, count),
   showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
   /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
   avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
