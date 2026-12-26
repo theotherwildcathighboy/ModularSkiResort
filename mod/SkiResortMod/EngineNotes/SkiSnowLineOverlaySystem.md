@@ -26,7 +26,7 @@ lapse's reference elevation temperatureBaseHeight (ClimateSystem.cs:226).
 
 All of these must hold: Game mode, option ShowSnowLineWhilePlacing on, ownership prefab sets resolved, and the active tool is one of these:
 
-- the area tool holding one of our run prefabs. No base-game path gives it one now: the hub starts the trail tool, which has its own test.
+- the trail tool.
 - the object tool placing the Ski Area Welcome Sign. ToolBaseSystem.GetPrefab is null in Upgrade/Move mode (ObjectToolSystem.cs:2836-2847),
   so a sign upgrade does not show it.
 

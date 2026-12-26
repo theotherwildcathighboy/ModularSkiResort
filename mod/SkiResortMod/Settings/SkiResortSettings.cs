@@ -498,7 +498,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabBuilding, GroupTools)]
         public bool QuickRunsEnabled { get; set; }
 
-        /// <summary>While the area tool holds one of our run prefabs or the object tool places the Ski Area Welcome Sign, draw the winter
+        /// <summary>While the trail tool is active or the object tool places the Ski Area Welcome Sign, draw the winter
         /// snow line and a fainter snowmaking line on the terrain, with one tooltip line (SkiSnowLineOverlaySystem +
         /// SkiSnowLineTooltipSystem). The winter snow line is where the mean December-February climate temperature, lapsed with elevation,
         /// crosses 0 C. Read live every frame. Default on.</summary>
