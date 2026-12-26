@@ -5,13 +5,14 @@
  * missed grooming. Every worth is a number C# sent.
  * tools/test-hub-rules.js holds the oracles.
  */
-import { LIFT_STATE, PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
-import type { BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
+import { AVALANCHE_MORNING, LIFT_STATE, PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
+import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
 import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer } from "./hubRules";
 import type { BandRow, NetRowId } from "./hubRules";
 import { liftsOf } from "./resortData";
+import { CARD_HINT } from "./starRules";
 
 /** At most this many rows show closed. The others stand under "N more". */
 export const LOOK_ROWS = 3;
@@ -23,6 +24,7 @@ export type LookRow =
   | { kind: "problem"; id: string; fault: boolean; band: BandRow; worth: LookWorth | null }
   | { kind: "finding"; id: string; fault: false; finding: SeasonFinding; worth: LookWorth | null }
   | { kind: "grooming"; id: string; fault: false; missed: number; worth: LookWorth }
+  | { kind: "card"; id: string; fault: false; guests: number; season: number; running: boolean; worth: null }
   | { kind: "danger"; id: string; fault: true; worth: null }
   | { kind: "area"; id: string; fault: true; area: ResortRow; problem: ProblemRow; worth: null };
 
@@ -72,8 +74,9 @@ export function findingHolds(f: SeasonFinding, lifts: readonly LiftRow[], depotI
   return false;
 }
 
-/** The place of a hint: missed grooming first (guests stay away now), then what adds attraction, then money, then the rest. */
+/** The place of a hint: the season card (news, once a year), missed grooming first (guests stay away now), then what adds attraction, then money, then the rest. */
 function hintRank(r: LookRow): number {
+  if (r.kind === "card") return -1;
   if (r.kind === "grooming") return 0;
   if (!r.worth) return 3;
   return r.worth.kind === "attraction" ? 1 : 2;
@@ -92,6 +95,8 @@ export interface LookInput {
   danger: number;
   /** The first steps show: they name the missing lift, trail and lodge */
   firstSteps: boolean;
+  /** The season whose card waits and its guests (starRules.cardSeason). null = none */
+  card: { season: number; guests: number; running: boolean } | null;
   /** The lift step is open: it names the lift that is not ready (stepProblem) */
   liftStep?: boolean;
   /** The other ski areas with their worst fault */
@@ -123,6 +128,7 @@ export function lookRows(x: LookInput): { faults: LookRow[]; hints: LookRow[] } 
   }
   if (x.danger >= DANGER_ROW) faults.push({ kind: "danger", id: "danger", fault: true, worth: null });
   for (const a of x.areas) faults.push({ kind: "area", id: `a${a.area.sign.index}`, fault: true, area: a.area, problem: a.problem, worth: null });
+  if (x.card) hints.push({ kind: "card", id: CARD_HINT, fault: false, guests: x.card.guests, season: x.card.season, running: x.card.running, worth: null });
   if (x.guestLossPct > 0) hints.push({ kind: "grooming", id: "groom", fault: false, missed: x.missed, worth: { kind: "guests", value: -x.guestLossPct } });
   const open = x.live ? x.live.seasonOpen : -1, close = x.live ? x.live.seasonClose : -1;
   for (const f of x.findings) {
@@ -183,6 +189,25 @@ export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonl
     if (worst) out.push({ area, problem: worst.row });
   }
   return out;
+}
+
+// ---- the avalanche morning ----------------------------------------------------------------------
+
+/** Trails wait for a choice: nobody chose and a blast still helps. The launcher's mark. A quiet morning does not ask. */
+export const morningAsks = (m: AvalancheMorning): boolean => !m.quiet && m.choice === AVALANCHE_MORNING.None && m.blastMin >= 0;
+
+/** The mornings the Overview of `sign` shows: its own (null: none), and those of other areas that wait for a choice. */
+export function morningsOf(rows: readonly AvalancheMorning[], resorts: readonly ResortRow[], sign: Entity): {
+  own: AvalancheMorning | null; away: Array<{ m: AvalancheMorning; area: ResortRow }>;
+} {
+  let own: AvalancheMorning | null = null;
+  const away: Array<{ m: AvalancheMorning; area: ResortRow }> = [];
+  for (const m of rows) {
+    if (sameEntity(m.sign, sign)) { own = m; continue; }
+    const area = morningAsks(m) ? resorts.find((r) => r.kind === 0 && sameEntity(r.sign, m.sign)) : undefined;
+    if (area) away.push({ m, area });
+  }
+  return { own, away };
 }
 
 // ---- the first steps ----------------------------------------------------------------------------

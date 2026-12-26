@@ -3,7 +3,7 @@
 //   TB-2 tier points by lodge id; every catalog lodge maps to a ruled value
 //   TB-3 area size: needs a running lift line and a lodge
 //   TB-4 open share: in season, closed runs, summer, empty, not finite
-//   TB-5 city sum and cap, off at 0, the vanilla Relative stacking
+//   TB-5 city sum and cap, the stars on top, off at 0, the vanilla Relative stacking
 //   TB-6 log step
 //   TB-7 tourist day mean: warm-up, rolling window, rounding, negatives
 //   TB-8 T289 / T313 cold threshold (ColdTourismRules): open / closed / slider at -10 / a colder vanilla value preserved, the open-area test
@@ -40,6 +40,7 @@ namespace ResortBatch
         {
             const string W = "tourism TB-1 constants";
             C(R.BasePct == 2.0 && R.PerLiftLinePct == 0.25 && R.PerTierPointPct == 0.25, W, "base 2 %, 0.25 % per lift line and per lodge point");
+            C(R.PerStarPct == 1.0 && R.StarsMaxPct == 5.0, W, "a star 1 %, all stars at most 5 %");
             C(R.CapMinPct == 0 && R.CapMaxPct == 20 && R.CapDefaultPct == 10, W, "the option: 0-20 %, default 10 %");
             C(R.MergedTierPoints == 2, W, "a merged lodge counts 2 points");
             C(R.ClampCapPct(-5) == 0 && R.ClampCapPct(25) == 20 && R.ClampCapPct(7) == 7, W, "the cap clamps to 0..20");
@@ -94,11 +95,18 @@ namespace ResortBatch
         private static void CityAndStack()
         {
             const string W = "tourism TB-5 city";
-            C(Near(R.CityBonusPct(7.75, 10), 7.75, 1e-9), W, "under the cap: the sum");
-            C(Near(R.CityBonusPct(12.5, 10), 10.0, 1e-9), W, "over the cap: the cap");
-            C(R.CityBonusPct(7.75, 0) == 0.0, W, "cap 0 = off");
-            C(Near(R.CityBonusPct(30, 25), 20.0, 1e-9), W, "a cap above 20 clamps to 20");
-            C(R.CityBonusPct(double.PositiveInfinity, 10) == 0.0 && R.CityBonusPct(-1, 10) == 0.0, W, "not finite or negative: 0");
+            C(Near(R.CityBonusPct(7.75, 0, 10), 7.75, 1e-9), W, "under the cap: the sum");
+            C(Near(R.CityBonusPct(12.5, 0, 10), 10.0, 1e-9), W, "over the cap: the cap");
+            C(R.CityBonusPct(7.75, 3, 0) == 0.0, W, "cap 0 = off, the stars too");
+            C(Near(R.CityBonusPct(30, 0, 25), 20.0, 1e-9), W, "a cap above 20 clamps to 20");
+            C(R.CityBonusPct(double.PositiveInfinity, 0, 10) == 0.0 && R.CityBonusPct(-1, double.NaN, 10) == 0.0, W, "not finite or negative: 0");
+            C(Near(R.CityBonusPct(12.5, 4, 10), 14.0, 1e-9) && Near(R.CityBonusPct(7.75, 2.5, 10), 10.25, 1e-9) && Near(R.CityBonusPct(12.5, 9, 10), 15.0, 1e-9), W,
+              "the stars stand above the cap, at most 5 %");
+            C(Near(R.AreaStarsPct(4, 0.5), 2.0, 1e-9) && R.AreaStarsPct(0, 1) == 0.0 && R.AreaStarsPct(5, 0) == 0.0 && Near(R.AreaStarsPct(9, 1), 5.0, 1e-9), W, "a star's 1 % x the open share");
+            // no city gets less than from its lifts and lodges alone
+            for (int stars = 0; stars <= 5; stars++)
+                for (int cap = 1; cap <= 20; cap++)
+                    C(R.CityBonusPct(7.75, stars, cap) >= Math.Min(cap, 7.75) + stars - 1e-9, W, "each star pays at every limit");
             // Vanilla Relative stacking (CityModifierUpdateSystem.cs:229): y' = y (1 + d) + d. The lab's log: 0.2003 + 5 % -> 0.2603.
             C(Math.Abs(R.StackRelative(0.2003f, 0.05f) - 0.260315f) < 1e-5f, W, "0.2003 (1.05) + 0.05 = 0.260315");
             C(R.StackRelative(0f, 0.1f) == 0.1f, W, "no other modifier: y = d");

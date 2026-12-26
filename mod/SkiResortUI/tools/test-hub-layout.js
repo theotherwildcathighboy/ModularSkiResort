@@ -39,7 +39,7 @@
 *            --fixed-settle, --real-frames   to cross-check: fixed waits in settle(), the browser's own 60 Hz frames (20 times slower)
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass); --cards-only   only cardPass: the cards beside the game's panel
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest | --list=r369 [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest | --list=r369 | --list=morning [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1023,7 +1023,7 @@ const R23HUB = [];
 // `--list=r25dock` picks this list.
 const R25DOCK = [];
 {
-  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
+  const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["picked", "trail picked"], ["park-on", "park on a trail"],
     ["cat-track", "cat track"], ["cat-skiway", "cat track, ski way"], ["cat-pending", "cat track, pending"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"],
@@ -1252,10 +1252,10 @@ const LEGEND_BOXES = `(() => { const r = parseFloat(getComputedStyle(document.do
   return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / r * 10) / 10); };
   const head = document.querySelector('[class*="sr-avaHead"]');
   return { panel: box(document.querySelector("#h-infoview .active-infoview-panel_aTq")), legend: box(head && head.parentElement), toolbar: Math.round(innerHeight / r) - 100 }; })()`;
-// The Cat track dock's fold page: Dig only and Even slope, off and on, with pieces waiting, and the check's tooltip. `--list=r304`.
+// The graded road's fold page: Snapping, Signs, Even slope and Build on release, off and on, with pieces waiting, and a check's tooltip. `--list=r304`.
 const R304 = [];
 for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
-  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (2)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
+  const at = (name, o) => Object.assign({ scenario: `r25 dock: cat track${name}`, view: 1, tab: "trails", fs, clickRange: "More options (4)" }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="evenSlope"] button' })]);
 }
@@ -1284,6 +1284,19 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
     [`r359-3-runs-${tag}`, h, { scenario: ASH, view: 7, fs }], [`r359-4-finances-${tag}`, h, { scenario: ASH, view: 5, fs }],
     [`r359-5-summer-history-${tag}`, h, { scenario: over, view: 6, fs }],
     [`r359-6-one-area-${tag}`, h, { scenario: "Ash Flat, one ski area in April, season report", view: 7, chevron: 1, fs }]);
+}
+
+// The resort stars on the Overview, the row of the season card and the card. `--list=r381`.
+const R381 = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
+  R381.push([`r381-1-three-${tag}`, h, { scenario: "Overview, three stars", view: 0, fs }], [`r381-2-four-${tag}`, h, { scenario: "Overview, four stars, a loss", view: 0, fs }],
+    [`r381-3-five-${tag}`, h, { scenario: "Overview, five stars", view: 0, fs }], [`r381-4-waits-${tag}`, h, { scenario: "Overview, season card waits", view: 0, fs }],
+    [`r381-5-card-${tag}`, h, { scenario: "Overview, season card waits", view: 7, fs }], [`r381-6-record-${tag}`, h, { scenario: "Season card, a record", view: 7, fs }],
+    [`r381-7-long-${tag}`, h, { scenario: "Season card, long name, season report", view: 7, fs }], [`r381-8-score-${tag}`, h, { scenario: ASH, view: 8, fs }],
+    [`r381-11-waits-${tag}`, h, { scenario: "Finances, automatic ticket waits", view: 5, fs }], [`r381-12-passes-${tag}`, h, { scenario: "Finances, two pass prices", view: 5, fold: 1, page: fs === 1 ? 1 : 3, fs }],
+    [`r381-13-allyear-${tag}`, h, { scenario: "Overview, season card of a resort open all year", view: 0, fs }],
+    [`r381-9-auto-${tag}`, h, { scenario: "Finances, automatic ticket", view: 5, fs, hover: "Automatic ticket" }], [`r381-10-own-${tag}`, h, { scenario: "Finances, own ticket", view: 5, fs }]);
 }
 
 // Fold headings with their result: Finances with every fold closed, as it opens, with the season pass open, and Guests. `--list=r362`.
@@ -1346,6 +1359,15 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-30-areas-${tag}`, h, at({ scenario: "Overview, two areas", areas: 1 })], [`r369-31-areas-three-${tag}`, h, at({ scenario: "Overview, three areas and a loose lift", areas: 1 })],
     [`r369-32-season-${tag}`, h, at({ scenario: "Overview, winter day", view: 7 })], [`r369-33-areas-one-${tag}`, h, at({ scenario: "Overview, winter day", areas: 1 })],
     [`r369-22-card-lift-${tag}`, h, { scenario: "Card, lift line too steep", fs }], [`r369-23-card-planner-${tag}`, h, { scenario: "Card, planner", fs }]);
+}
+
+// The avalanche morning: the choice, its answers, no patrol, another area, the launchers' mark. `--list=morning`.
+const MORNING = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`, at = (n, o) => Object.assign({ scenario: `Overview, avalanche morning${n}`, view: 0, fs }, o);
+  MORNING.push([`morn-01-ask-${tag}`, h, at("")], [`morn-02-blasted-${tag}`, h, at(", blasted")], [`morn-03-closed-${tag}`, h, at(", stay closed")], [`morn-04-late-${tag}`, h, at(", closed past the time")],
+    [`morn-05-no-patrol-${tag}`, h, at(", no patrol")], [`morn-06-other-${tag}`, h, at(" in another area")], [`morn-07-whole-${tag}`, h, at("", { whole: 1 })], [`morn-09-quiet-${tag}`, h, at(", quiet")], [`morn-10-quiet-tip-${tag}`, h, at(", quiet", { hover: "Blast now" })], [`morn-11-not-today-${tag}`, h, at(", not today", { hover: "Blast now" })],
+    [`morn-08-tip-${tag}`, h, at("", { hover: "Blast now" })]);
 }
 
 // What moves and answers: the numbers after a while away. `--list=joy`.
@@ -2085,8 +2107,10 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }
     if (shotsArg && process.argv.includes("--list=guide")) { await shots(b, base, path.resolve(shotsArg), GUIDE); return 0; }
+    if (shotsArg && process.argv.includes("--list=morning")) { await shots(b, base, path.resolve(shotsArg), MORNING); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
+    if (shotsArg && process.argv.includes("--list=r381")) { await shots(b, base, path.resolve(shotsArg), R381); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
     if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
     if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }

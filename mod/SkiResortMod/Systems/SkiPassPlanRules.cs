@@ -36,6 +36,9 @@ namespace SkiResortMod.Systems
         public const byte FlagDefaultEarly = 8;   // with FlagOwnPlan: only the rise or the months are the area's own, the early price is the default one.
                                                   // m_EarlyPrice then holds that price as of the edit: an older version sells at it
 
+        public const byte FlagLockedTicket = 16;  // the lock is of a build with the automatic ticket. A locked plan without it was sold against the
+                                                  // price of the Options: the automatic ticket waits for the next season (TicketWaits)
+
         // SkiSeasonPassArea.m_Flags bits
         public const byte AreaFlagPool = 1;       // sold by an area on the default plan: valid at the areas on the default plan that season ...
         public const byte AreaFlagPriced = 2;     // ... whose early price is not far above the price of the pass (OpensPrice). Passes sold before this flag have none
@@ -240,6 +243,11 @@ namespace SkiResortMod.Systems
         /// <summary>The area's day ticket: its own with FlagOwnTicket, else the Options ticket. 0 = tickets off.</summary>
         public static int TicketOf(bool has, byte flags, int ticketPrice, int optionsTicket)
             => SkiMoneyRules.ClampTicketPrice(has && (flags & FlagOwnTicket) != 0 ? ticketPrice : optionsTicket);
+
+        /// <summary>The automatic ticket starts with the next season here: this season's passes were locked before there was one, at a price that fits
+        /// the day ticket of the Options.</summary>
+        public static bool TicketWaits(bool has, byte flags, int lockSeason, int season)
+            => has && lockSeason == season && lockSeason != NoLock && (flags & FlagLockedTicket) == 0;
 
         /// <summary>Resolves an area. <paramref name="has"/> = the sign carries a SkiPassPlan (its fields follow). Without one, or with flags
         /// 0 and no lock for this season, it is exactly the Options default: the Options ticket and DefaultPlan(<paramref name="defaultEarly"/>, DefaultEarly).

@@ -171,7 +171,7 @@ function selfTest() {
     for (const f of ['SkiSkierCarrier.cs', 'LiftLineIconAsset.cs', 'SkiChirpRules.cs', 'SkiChirpCatalog.cs', 'AvalancheCloudAsset.cs', 'LiftSoundAsset.cs', 'LiftSoundRules.cs']) put(f, real(f));
     const base = derive(sys);
     t('derives the real source', base.length >= 24 && base.some((e) => e.name === 'SkiSkierCarrierA') && base.some((e) => e.name === 'SkiLiftLineNeeded'));
-    t('21 chirp-family names (19 kinds + 2 accounts)', base.filter((e) => e.maker === 'SkiChirpCatalog.cs').length === 21);
+    t('22 chirp-family names (20 kinds + 2 accounts)', base.filter((e) => e.maker === 'SkiChirpCatalog.cs').length === 22);
     t('chirp types follow AccountOf', base.find((e) => e.name === 'SkiChirpLocalUp').type === 'ChirpPrefab' && base.find((e) => e.name === 'SkiChirpSeasonOpen').type === 'ServiceChirpPrefab');
     const saved = base.filter((e) => e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));
     const unsaved = base.filter((e) => !e.saved).map((e) => ({ name: e.name, type: e.type, maker: e.maker, since: '1.1.0' }));
@@ -188,7 +188,7 @@ function selfTest() {
     t('a renamed carrier FAILS (exit 1)', rc.code === 1 && rc.lines.some((l) => l.includes('StaticObjectPrefab:SkiSkierCarrierA')));
     put('SkiSkierCarrier.cs', real('SkiSkierCarrier.cs'));
     // an appended chirp kind is NEW, not a FAIL
-    put('SkiChirpRules.cs', real('SkiChirpRules.cs').replace('AvalancheStreet = 18,', 'AvalancheStreet = 18, BrandNew = 19,').replace(/SkiChirpKind\.AvalancheStreet,(\r?\n)/, 'SkiChirpKind.AvalancheStreet, SkiChirpKind.BrandNew,$1'));
+    put('SkiChirpRules.cs', real('SkiChirpRules.cs').replace('ResortStar = 19,', 'ResortStar = 19, BrandNew = 20,').replace(/SkiChirpKind\.ResortStar,(\r?\n)/, 'SkiChirpKind.ResortStar, SkiChirpKind.BrandNew,$1'));
     const nw = compare(derive(sys), saved, unsaved, files);
     t('an appended kind is NEW (exit 2)', nw.code === 2 && nw.lines.some((l) => l.startsWith('NEW ') && l.includes('SkiChirpBrandNew')));
     put('SkiChirpRules.cs', real('SkiChirpRules.cs'));

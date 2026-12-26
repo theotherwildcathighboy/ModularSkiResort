@@ -1,5 +1,5 @@
 // The trail tool's right click, Snapping check and new cat track options (r255). Cases TB-RC1..TB-RC7:
-// - TB-RC1 the act of a right click in every state: at most one step, nothing built is ever deleted
+// - TB-RC1 the act of a right click in every state: at most one step, an older trail is never touched
 // - TB-RC2 what counts as a click: 6 px, or a short tap while the left hand draws
 // - TB-RC3 strokes joined into one piece come back one at a time, more of them than the built trails' undo depth
 // - TB-RC4 a partly built graded create takes the steps: no step back may discard the rest at once
@@ -31,15 +31,16 @@ namespace TrailBatch
             const string W = "TB-RC1";
             bool[] bits = { false, true };
             foreach (bool shift in bits) foreach (bool pend in bits) foreach (bool built in bits) foreach (bool bowl in bits) foreach (bool can in bits)
-            foreach (bool busy in bits) foreach (bool made in bits)
+            foreach (bool busy in bits) foreach (bool made in bits) foreach (bool picked in bits) foreach (bool undo in bits)
             {
-                Check(TrailRightClick.Decide(true, false, busy, made, shift, pend, built, bowl, can) == RightClickAct.DropStroke, W, "while drawing: the stroke only");
-                Check(TrailRightClick.Decide(false, true, busy, made, shift, pend, built, bowl, can) == RightClickAct.DropDrag, W, "while dragging: the drag only");
-                RightClickAct idle = TrailRightClick.Decide(false, false, busy, made, shift, pend, built, bowl, can);
-                RightClickAct want = busy ? made ? RightClickAct.StepBack : RightClickAct.None
-                    : shift ? pend ? RightClickAct.CutPending : built ? bowl ? RightClickAct.RefuseBowlCut : RightClickAct.CutBuilt : RightClickAct.None
-                    : can ? RightClickAct.StepBack : RightClickAct.None;
-                Check(idle == want, W, $"idle: {idle}, want {want} (busy {busy}, made {made}, shift {shift}, piece {pend}, built {built}, bowl {bowl}, steps {can})");
+                Check(TrailRightClick.Decide(true, false, busy, made, shift, pend, built, picked, bowl, can, undo) == RightClickAct.DropStroke, W, "while drawing: the stroke only");
+                Check(TrailRightClick.Decide(false, true, busy, made, shift, pend, built, picked, bowl, can, undo) == RightClickAct.DropDrag, W, "while dragging: the drag only");
+                RightClickAct idle = TrailRightClick.Decide(false, false, busy, made, shift, pend, built, picked, bowl, can, undo);
+                RightClickAct back = can ? RightClickAct.StepBack : undo ? RightClickAct.UndoBuilt : RightClickAct.None;
+                RightClickAct want = busy ? made ? back : RightClickAct.None
+                    : shift ? pend ? RightClickAct.CutPending : !built ? RightClickAct.None : !picked ? RightClickAct.PickBuilt : bowl ? RightClickAct.RefuseBowlCut : RightClickAct.CutBuilt
+                    : back;
+                Check(idle == want, W, $"idle: {idle}, want {want} (busy {busy}, made {made}, shift {shift}, piece {pend}, built {built}, picked {picked}, bowl {bowl}, steps {can}, undo {undo})");
             }
             Check(TrailRightClick.IsClick(6f, 5f, false) && !TrailRightClick.IsClick(7f, 0.05f, false), "TB-RC2", "idle: 6 px, at any time");
             Check(TrailRightClick.IsClick(80f, 0.2f, true) && !TrailRightClick.IsClick(80f, 0.5f, true), "TB-RC2", "with a stroke in hand: a short tap counts, a camera drag does not");

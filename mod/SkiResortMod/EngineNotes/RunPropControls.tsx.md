@@ -1,6 +1,6 @@
 # RunPropControls.tsx: the rows of a picked trail or run area
 
-The trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette are in the build dock (BuildDock.tsx).
+The trail tool's draw rows (Shape, Groomed, Snowmaking, Night lights, Signs) and the park palette are in the build dock (BuildDock.tsx).
 The rows here are the per-trail ones, and they use the dock's words.
 
 ## A picked trail (RunRow.trailKind > 0)
@@ -9,8 +9,11 @@ The rows here are the per-trail ones, and they use the dock's words.
    second click closes the tool. It has no tooltip. The trash (`deleteTrail`) refunds the trail.
 2. Closed: a check box (`setTrailClosed`) on any trail kind. C# owns the value (`RunRow.closed`, the saved FlagClosed).
 3. The trail's stats (RunList `TrailStats`). Groomed, Snowmaking and Night lights are the row's toggles.
-4. Signs On / Off (`setTrailSigns`): the trail's generated signs. A bowl carries none.
-5. A groomed trail then has Terrain park On / Off (`setTrailPark`). While it is on, the facts line of the park follows. Then
+4. Ground (`setTrailGround`): As it is, Graded road or Dig only, not for a bowl. The tooltip has the price (`roadCost`, `digCost`). On a graded
+   road Dig only is off, because the trail does not save which of the two it is. A refusal shows its reason under the name line.
+   The name line has Undo while the last undo step is this trail's (`undoTrail`).
+5. Signs On / Off (`setTrailSigns`): the trail's generated signs. A bowl carries none.
+6. A groomed trail then has Terrain park On / Off (`setTrailPark`). While it is on, the facts line of the park follows. Then
    Features follows: Edit, Auto line and Remove all. Edit (`editParkFeatures`) opens the park mode of the trail tool on this trail,
    with the palette below.
 

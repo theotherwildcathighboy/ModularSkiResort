@@ -331,6 +331,7 @@
     { "name": "SkiChirpAvalancheLarge", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.2.0" },
     { "name": "SkiChirpAvalancheBuildings", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.2.0" },
     { "name": "SkiChirpAvalancheStreet", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.2.0" },
+    { "name": "SkiChirpResortStar", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.2.0" },
     { "name": "SkiChirpAccountMountain", "type": "ChirperAccount", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
     { "name": "SkiChirpAccountPatrol", "type": "ChirperAccount", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" }
   ],

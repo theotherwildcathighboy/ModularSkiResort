@@ -48,6 +48,9 @@ export const historyBack$ = bindLocalValue<HubView>("overview");
 /** The season page's season (the year of its first month). -1 = the one C# names first (SeasonReportArea.season). Local only. */
 export const seasonPick$ = bindLocalValue<number>(-1);
 
+/** The season whose card the season page shows in place of its sections (SeasonCard.tsx). -1 = none asked for. Local only. */
+export const seasonCard$ = bindLocalValue<number>(-1);
+
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
 export const view$ = bindLocalValue<HubView>("overview");
 

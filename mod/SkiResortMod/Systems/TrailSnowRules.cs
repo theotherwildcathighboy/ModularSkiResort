@@ -137,6 +137,25 @@ namespace SkiResortMod.Systems
 
     internal static class TrailSnowRules
     {
+        /// <summary>The parts scaled to cover <paramref name="lengthM"/> together (an undone cut gives the gap to its neighbors). Null without a part
+        /// or a length.</summary>
+        public static TrailSnowPart[] Fit(TrailSnowPart[] parts, float lengthM)
+        {
+            float sum = 0f;
+            foreach (TrailSnowPart p in parts)
+            {
+                if (p == null)
+                    return null;
+                sum += p.LengthM;
+            }
+            if (!(sum > 0f))
+                return null;
+            var fit = new TrailSnowPart[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+                fit[i] = parts[i].Over(parts[i].LengthM * lengthM / sum);
+            return fit;
+        }
+
         /// <summary>Overlaps under this are float noise, so equal segment grids give back equal values.</summary>
         private const float CarveMinM = 0.01f;
 

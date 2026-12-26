@@ -55,7 +55,7 @@ function load(srcDir, ts) {
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
     map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
-    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
+    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), star: compile(path.join(srcDir, "hub", "starRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
     mt: compile(path.join(srcDir, "hub", "mountainRules.ts")), mm: compile(path.join(srcDir, "hub", "mountainMotion.ts")) };
 }
 
@@ -64,7 +64,7 @@ const CLOCK = { at: 1000, tick: null, ended: 0, now: () => CLOCK.at, setInterval
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, star: ST, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -679,11 +679,23 @@ function run(srcDir) {
     [true, true, false, false, false]);
   eq("T16.6 bonusCapped", [R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 12.5 }), R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 10 }),
     R.bonusCapped({ tourismBonusCapPct: 0, tourismBonusSumPct: 7 }), R.bonusCapped({ tourismBonusCapPct: 10, tourismBonusSumPct: 2.9 })], [true, false, false, false]);
-  eq("T16.7 bonusParts: 2 % base, 0.25 % per lift line and lodge point, only for a qualifying area",
-    [R.bonusParts({ bonusPct: 2.93, bonusSizePct: 3.25, bonusLiftLines: 2, bonusTierPoints: 3, bonusOpenSharePct: 90 }),
-      R.bonusParts({ bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 2, bonusOpenSharePct: 100 }),
-      R.bonusParts({ bonusPct: -1, bonusSizePct: -1, bonusLiftLines: -1, bonusTierPoints: -1, bonusOpenSharePct: -1 }), R.bonusParts(null)],
-    [{ base: 2, lifts: 0.5, lodges: 0.75, openPct: 90 }, { base: 0, lifts: 0, lodges: 0, openPct: 100 }, null, null]);
+  eq("T16.7 bonusParts: 2 % base, 0.25 % per lift line and lodge point, 1 % a star, only for a qualifying area",
+    [R.bonusParts({ bonusPct: 5.63, bonusSizePct: 3.25, bonusLiftLines: 2, bonusTierPoints: 3, bonusStars: 3, bonusOpenSharePct: 90 }),
+      R.bonusParts({ bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 2, bonusStars: 0, bonusOpenSharePct: 100 }),
+      R.bonusParts({ bonusPct: -1, bonusSizePct: -1, bonusLiftLines: -1, bonusTierPoints: -1, bonusStars: -1, bonusOpenSharePct: -1 }), R.bonusParts(null)],
+    [{ base: 2, lifts: 0.5, lodges: 0.75, stars: 3, openPct: 90 }, { base: 0, lifts: 0, lodges: 0, stars: 0, openPct: 100 }, null, null]);
+  {
+    const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/TourismBonusRules.cs"), "utf8"), stars = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/ResortStarRules.cs"), "utf8");
+    eq("T16.8 the stars' part and the score bar's ticks are the C# numbers; 0 in the Options turns all of it off",
+      [[R.BONUS_PER_STAR, R.BONUS_STARS_MAX], R.bonusMax({ tourismBonusCapPct: 10 }), R.bonusMax({ tourismBonusCapPct: 0 }), [0, 0, ...R.SCORE_TICKS]],
+      [cs.match(/PerStarPct = ([\d.]+), StarsMaxPct = ([\d.]+);/).slice(1).map(Number), 15, 0, stars.match(/AttractionGoal = \{ ([\d, ]+) \}/)[1].split(",").map(Number)]);
+    const area = (i, o) => Object.assign({ sign: { index: i, version: 1 }, planOnDefault: true, areaTicket: 100, passEarly: 600 }, o), here = area(1);
+    const at = (...all) => R.passNotGoodAt(here, 600, [here, ...all]).map((l) => l.sign.index);
+    eq("T16.9 passNotGoodAt: another area on the default plan whose pass costs over a quarter more; not one with a plan of its own, without tickets, or Not linked",
+      [at(area(2, { passEarly: 750 }), area(3, { passEarly: 760 })), at(area(4, { passEarly: 1200, planOnDefault: false }), area(5, { passEarly: 1200, areaTicket: 0 }), area(0, { passEarly: 1200, sign: { index: 0, version: 0 } })),
+        R.passNotGoodAt(area(1, { planOnDefault: false }), 600, [area(2, { passEarly: 1200 })]), R.passNotGoodAt(null, 600, []), R.PASS_MARGIN_PCT],
+      [[3], [], [], [], Number(fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiPassPlanRules.cs"), "utf8").match(/PoolPriceMarginPct = (\d+);/)[1])]);
+  }
 
   // r25 hubbuild: the build half's eight families over the real BUILD_ITEMS table (the three tabs retired).
   const kindFams = {};
@@ -748,12 +760,12 @@ function run(srcDir) {
     [R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), ITEMS.FAMILY_ICON.lifts === ITEMS.BUILD_ITEM_ICON.lift,
       ITEMS.FAMILY_ICON.safety === ITEMS.BUILD_ITEM_ICON.patrolHQ, Object.keys(ITEMS.FAMILY_GLYPH)], [R.BUILD_FAMILIES.map(() => true), true, true, []]);
   {
-    // r28 F3, F4, F5 in the strip and the header: the Bowl stays a Mode chip, the sign row in the area list, the Merge tile in Lodges
+    // r28 F3, F4, F5 in the strip and the header: the Bowl is a Shape chip, the sign row in the area list, the Merge tile in Lodges
     const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
     const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
     const header = fs.readFileSync(path.join(srcDir, "hub", "AreaList.tsx"), "utf8");
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
-    eq("T17.7a no Bowl tile; the Bowl Mode chip keeps its logic (setDrawRun bowl 1); the bowl mode's dock tile is the Trail tile",
+    eq("T17.7a no Bowl tile; the Bowl chip keeps its logic (setDrawRun bowl 1); the bowl mode's dock tile is the Trail tile",
       [/bowlClick|BUILD_LABEL\.bowl/.test(strip), dock.includes('{ key: "bowl", label: t(HUB_LOC.drawShapeBowl), on: mode === "bowl", tip: t(HUB_LOC.trailBowlNote),\n          onSelect: () => hubTriggers.setDrawRun("bowl", 1) }'),
         strip.includes('case "trail": case "bowl": case "park": return trailEntry ? viewOf(trailEntry) : null;'), /BUILD_LABEL\[Bowl\]/.test(text)],
       [false, true, true, false]);
@@ -1137,7 +1149,7 @@ function run(srcDir) {
   // returns), × Efficiency, (Welcome Sign), = Attraction. An empty op keeps a row's label in the column. diminishing returns is a
   // factor (× 17 %), so its row carries ×.
   eq("T21.4 B6: operator cells on the receipt: lodge base, + fold (+ + + + terrain parks x x = sum, x diminishing returns), x efficiency, = result, sign fold; no SCORE_OF key left",
-    [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("scoreTickPark")],
+    [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("STAR_GLYPH")],
     [["", "+", "+", "+", "+", "+", "×", "×", "=", "×", "×", "=", ""], false, true]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
@@ -1371,26 +1383,30 @@ function run(srcDir) {
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
     [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} />")], [true, true]);
-  // T32 (r247, contract 107) the cat track tool folded into the trail tool: Cat track is a Mode chip (setDrawRun("catTrack")), the Ski way a
-  // check of that mode (setDrawRun("skiWay")), both read from drawRun; the old Delete mode, its value and both triggers are gone (the Runs
-  // row's trash still deletes a cat track).
+  // T32 one trail tile: a graded road (the cat track kind) and one that only digs are chips of the Shape row (setDrawRun("ground")), read from
+  // drawRun; the old cat track tool's Delete mode, its value and both triggers are gone (the Runs row's trash still deletes a cat track).
   eq("T32.1 no cat track tool values or triggers left; drawRun carries catTrack and skiWay (off)",
     [BIND.BINDING.catTrackDeleteMode, BIND.TRIGGER.setCatTrackDeleteMode, BIND.BINDING.catTrackSkiWay, BIND.TRIGGER.setCatTrackSkiWay,
       BIND.FALLBACK.drawRun.catTrack, BIND.FALLBACK.drawRun.skiWay, BIND.TRIGGER.deleteCatTrack, BIND.HUB_CONTRACT >= 107],
     [undefined, undefined, undefined, undefined, false, false, "deleteCatTrack", true]);
-  eq("T32.2 the Mode row holds Trail | Cat track | Bowl | Park; Cat track sends setDrawRun(\"catTrack\", 1), Trail leaves it with (\"catTrack\", 0)",
-    [dockSrc.includes('onSelect: () => hubTriggers.setDrawRun("catTrack", 1)'), dockSrc.includes('draw.catTrack ? hubTriggers.setDrawRun("catTrack", 0)'),
-      dockSrc.indexOf('key: "catTrack"') > dockSrc.indexOf('key: "trail"') && dockSrc.indexOf('key: "bowl"') > dockSrc.indexOf('key: "catTrack"'),
-      dockSrc.includes("focusKey={FOCUS_DISABLED}")], [true, true, true, true]);
+  eq("T32.2 the Shape row holds Trail | Graded road | Dig only | Bowl; the first three send setDrawRun(\"ground\", TRAIL_GROUND); no Park chip and no Dig only check beside it",
+    [(dockSrc.match(/ground\("(trail|road|dig)", HUB_LOC\.\w+, HUB_LOC\.\w+, TRAIL_GROUND\.(AsIs|Graded|DigOnly)\)/g) ?? []).length,
+      dockSrc.includes('hubTriggers.setDrawRun("ground", id)'), JSON.stringify(BIND.TRAIL_GROUND), /setDrawRun\("(skiWay|catTrack)"/.test(dockSrc),
+      dockSrc.includes("focusKey={FOCUS_DISABLED}")], [3, true, '{"AsIs":0,"Graded":1,"DigOnly":2}', false, true]);
   eq("T32.3 OkFooter reads no cat track tool value (the mode comes with drawRun; ok panel only: the mismatch footer has no dock)",
     [stripSrc.includes("catTrackDeleteMode$"), stripSrc.includes("catTrackSkiWay$"),
       /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [false, false, false]);
-  eq("T32.4b Even slope: a check of Cat track mode after Dig only that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
-    [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf('key: "skiWay"'), BIND.HUB_CONTRACT >= 120],
+  eq("T32.4b Even slope: a check of a graded road that sends setDrawRun(\"evenSlope\", on); drawRun carries it (off, contract 120)",
+    [BIND.FALLBACK.drawRun.evenSlope, dockSrc.includes('hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)'), dockSrc.indexOf('key: "evenSlope"') > dockSrc.indexOf("function roadCells("), BIND.HUB_CONTRACT >= 120],
     [false, true, true, true]);
-  eq("T32.4 Dig only: a check of Cat track mode that sends setDrawRun(\"skiWay\", on); pending pieces show Create and Cancel in the Mode row's place",
-    [dockSrc.includes('hubTriggers.setDrawRun("skiWay", on ? 1 : 0)'), /function catTrackCells\(draw: DrawRun[^]*?draw\.pending \? pendingCells/.test(dockSrc)], [true, true]);
-  eq("T32.5 (contract 108) Snowmaking on new cat tracks and Snapping start on; Snapping is a check of Trail and Cat track mode, one drawRun value",
+  eq("T32.4 the first row of a trail and of a road is one function: strokes that wait show Create and Cancel, else the shapes; a picked trail takes the whole dock",
+    [(dockSrc.match(/\.\.\.headCells\(draw, t, buildKey\),/g) ?? []).length, dockSrc.includes("return draw.pending && !draw.direct ? pendingCells(draw, buildKey, t) : [shapeCell(draw, t)];"),
+      dockSrc.includes("&& !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);")], [2, true, true]);
+  eq("T32.6 a built trail's Ground row sends setTrailGround with TRAIL_GROUND and shows what a road costs; its Undo shows only for its own last step; a refused grade has its note",
+    [(propRowsSrc.match(/set\(TRAIL_GROUND\.(AsIs|Graded|DigOnly)\)/g) ?? []).length, propRowsSrc.includes("hubTriggers.setTrailGround(row.entity, g)"),
+      propRowsSrc.includes("cost(row.roadCost)") && propRowsSrc.includes("cost(row.digCost)"), propRowsSrc.includes("{row.undo && <Act"),
+      propRowsSrc.includes("r.ground ? HUB_LOC.trailGroundRefused")], [3, true, true, true, true]);
+  eq("T32.5 (contract 108) Snowmaking on new cat tracks and Snapping start on; Snapping, lights and signs are one cell each for a trail and a road",
     [BIND.FALLBACK.drawRun.trackGuns, BIND.FALLBACK.drawRun.snap, dockSrc.includes('hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)'),
       dockSrc.includes('hubTriggers.setDrawRun("snap", on ? 1 : 0)'), (dockSrc.match(/^    snapCell\(draw, t\),/gm) ?? []).length, BIND.HUB_CONTRACT >= 108],
     [true, true, true, true, 2, true]);
@@ -1497,11 +1513,19 @@ function run(srcDir) {
     // build 4025 -> 4065: the price of several drawn trails or cat tracks says of how many it is.
     // page 2780 -> 3060: the opening guide (FirstSteps): what misses for the first ski day, why a lift has no power, what the first skier waits for. One step has text at a time.
     // lifts 2960 -> 3060: the switch that opens the two lifts of a mid station in summer, what it does and what both cost a month (three texts).
+    // build 4065 -> 4215, tools 14960 -> 15065: a trail is built when the button comes up (the check and its tip) and a click picks one (its bar, and
+    // one prompt per act beside the cursor, one shows); the five words of the old Mode row left. trails 11050 -> 11290: a built trail's Ground row
+    // with what a road costs, and its Undo (232 over).
+    // page 4810 -> 4830: why the upper lift of a mid station has no power (one of the reasons, one shows).
+    // page 4060 -> 4810, season 2080 -> 2220: the resort stars (nine things a star can need, at most three show) and the season card.
+    // page 3060 -> 3810: the avalanche morning (MorningRow): its line, the three choices with their times, and one short tooltip each. One line of six shows.
+    // 3810 -> 4060: the quiet morning (its title, its line in two forms, its second choice and two tooltips) and the number of trails to blast.
+    // overview 19384 -> 19434: the line of the Today page for a blast (two forms, one shows).
     // overview 20200 -> 19384, card 816: the building card stands beside the game's panel, not in the Overview. The two budgets together are the
     // overview's old one.
-    const HUB_TEXT_BUDGET = { page: 3060, overview: 19384, card: 816, trails: 11050, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 4065, tools: 14960 };
+    const HUB_TEXT_BUDGET = { page: 4830, overview: 19434, card: 816, trails: 11290, lifts: 3060, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2220, build: 4215, tools: 15065 };
     const VIEW_FILES = {
-      page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "SeasonNet"],
+      page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars"],
       overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard"],
       card: ["BuildingCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -1510,7 +1534,7 @@ function run(srcDir) {
       buildings: ["BuildingsView", "Operations"],
       money: ["MoneyView", "LessonPrice"],
       history: ["HistoryView", "HistoryChart"],
-      season: ["SeasonView", "SeasonLink", "RevenueChart"],
+      season: ["SeasonView", "SeasonLink", "RevenueChart", "SeasonCard"],
       build: ["BuildDock", "BuildStrip", "buildTiles", "ToolCard"],
     };
     const english = new Map();
@@ -1879,7 +1903,7 @@ function run(srcDir) {
     const TEXT = "calc(26rem * var(--fontScale))";
     const CONTROL_HEIGHT = {
       // text buttons: one height
-      actionButton: TEXT, segButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
+      actionButton: TEXT, segButton: TEXT, mornOption: TEXT, treeToolButton: TEXT, areaName: TEXT,
       // icon buttons, tabs, chips, check rows
       headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
@@ -1914,7 +1938,7 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
-      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
+      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
       "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "scoreRow", "passRow",
@@ -2635,9 +2659,9 @@ function run(srcDir) {
     // toolKeyHints: the player's own chords; an unbound one is left out, never a default
     const K = { build: "Enter", gladeDensity: "Ctrl+Shift+N", gladeTarget: "Ctrl+Shift+M" };
     const words = (hs) => hs.map((h) => (h.cap ? h.cap + " " : "") + (h.mouse ? h.mouse + " " : "") + h.word);
-    eq("T246.16 key hints: trail, bowl, park (picking / placing), at most 4",
-      [words(R.toolKeyHints("trail", K)), words(R.toolKeyHints("bowl", K)), words(R.toolKeyHints("park", K, { parkPicking: true })), words(R.toolKeyHints("park", K))],
-      [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], ["LMB trail"],
+    eq("T246.16 key hints: trail, bowl, park, at most 4",
+      [words(R.toolKeyHints("trail", K)), words(R.toolKeyHints("bowl", K)), words(R.toolKeyHints("park", K))],
+      [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], 
         ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
     eq("T246.17 key hints: cat track (the trail tool's), trees, planner, lift (stations / towers), a vanilla tool's one Esc hint, and none",
       [words(R.toolKeyHints("catTrack", K)), words(R.toolKeyHints("trees", K)), words(R.toolKeyHints("planner", K)),
@@ -2650,7 +2674,7 @@ function run(srcDir) {
       R.KEY_HINTS_MAX], [["LMB apply"], ["LMB corner", "RMB back"], 4]);
     // every hint word has its hubText entry (one word after its key cap)
     const allWords = new Set();
-    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs", "vanilla"]) for (const o of [{}, { parkPicking: true }, { liftStep: "Edit" }])
+    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs", "vanilla"]) for (const o of [{}, { liftStep: "Edit" }])
       for (const h of R.toolKeyHints(tool, K, o)) allWords.add(h.word);
     const kwSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
     eq("T246.19 every key hint word is a KEY_WORD entry", [...allWords].filter((w) => !kwSrc.includes(`  ${w}: ["SkiResort.Hub.KEY_WORD[`)), []);
@@ -3934,9 +3958,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 220, true]);
+      [true, 152, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4494,11 +4518,11 @@ function run(srcDir) {
     const sh = (xs) => xs.map((x) => x.kind === "space" ? "_" + x.grow : x.kind === "gap" ? "_" + x.grow : x.kind === "label" ? `L${x.index}:${x.grow}` : `${x.kind[0]}${x.at}`).join(" ");
     eq("T126.6 scoreTickRow: spaces in points, the ticks, the value marker (rounded, clamped, on a tick it replaces it); unknown: ticks only",
       [157, 50, 0, 350, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
-      ["_10 t10 _40 t50 _70 t120 _37 v157 _83 t240 _60", "_10 t10 _40 v50 _70 t120 _120 t240 _60", "v0 _10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60 v300",
-        "_10 v10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60"]);
-    eq("T126.7 scoreLabelCells: Park [0, 20], Attraction [30, 70], Landmark [85, 155], Top resort [180, 300] of 300 (each centered on its tick)",
+      ["_50 t50 _50 t100 _50 t150 _7 v157 _43 t200 _100", "_50 v50 _50 t100 _50 t150 _50 t200 _100", "v0 _50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100 v300",
+        "_10 v10 _40 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100", "_50 t50 _50 t100 _50 t150 _50 t200 _100"]);
+    eq("T126.7 scoreLabelCells: 50 [25, 75], 100 [75, 125], 150 [125, 175], 200 [175, 225] of 300 (each centered on its tick)",
       [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
-      ["L0:20 _10 L1:40 _15 L2:70 _25 L3:120", "L0:200", "L0:0 _200 L1:0", [10, 50, 120, 240], 300]);
+      ["_25 L0:50 L1:50 L2:50 L3:50 _75", "L0:200", "L0:0 _200 L1:0", [50, 100, 150, 200], 300]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "AttractionView.tsx"));
     eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",
@@ -4841,13 +4865,16 @@ function run(srcDir) {
     const prob = (code, severity, o) => Object.assign({ sign: A, code, severity, subject: NUL, subjectTop: NUL, name: "", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" }, o);
     const band = (p) => ({ row: p, group: [] }), find = (kind, mask, cost, o) => Object.assign({ kind, monthMask: mask, month: 1, guests: 0, cost, worth: 0, lift: NUL }, o);
     const lifts = [{ entity: L1, name: "Lift 1", costMonth: 900 }], live = { attraction: 40, attractionHeld: false, seasonOpen: 10, seasonClose: 3 };
-    const look = (o) => OV.lookRows(Object.assign({ band: [], findings: [], lifts, live, missed: 0, guestLossPct: 0, danger: -1, firstSteps: false, areas: [] }, o));
+    const look = (o) => OV.lookRows(Object.assign({ band: [], findings: [], lifts, live, missed: 0, guestLossPct: 0, danger: -1, firstSteps: false, card: null, areas: [] }, o));
     const ids = (rows) => rows.map((r) => r.id), worth = (rows) => rows.map((r) => r.worth && [r.worth.kind, r.worth.value]);
     const lodge = band(prob(P.LodgeNotSlopeside, 1)), noLodge = band(prob(P.NoLodge, 3)), idle = band(prob(P.LiftNoRiders, 2, { subject: L1, name: "Lift 1", detail: 1 })), rating = band(prob(P.RunsRating, 1));
     const all = look({ band: [noLodge, idle, lodge, rating], findings: [find(F.LiftNoTrail, 8, 9000, { lift: L1 }), find(F.OpenLater, 1 << 6, 100), find(F.OpenLater, 1 << 10, 70000)], guestLossPct: 8, missed: 3, danger: 3 });
     eq("T-ov.1 the list: faults in C#'s order, then high danger; hints: missed grooming, then by money, then without a number; the rating row and a finding for a closed month are not listed",
       [ids(all.faults).map((x) => x.replace(/^(p\d+)n.*/, "$1")), all.hints.map((r) => r.kind), worth(all.hints)],
       [["p" + P.NoLodge, "p" + P.LiftNoRiders, "danger"], ["grooming", "finding", "finding", "problem"], [["guests", -8], ["season", -70000], ["season", -9000], null]]);
+    eq("T-ov.1b the season card stands first of the hints and under every fault; its hint id is the one C# keeps",
+      [look({ missed: 3, guestLossPct: 8, card: { season: 2028, guests: 1200 } }).hints.map((r) => [r.kind, r.id]), look({ band: [noLodge], card: { season: 2028, guests: 1200 } }).faults.length],
+      [[["card", "seasoncard"], ["grooming", "groom"]], 1]);
     eq("T-ov.2 the worth of a fault: the attraction a repair adds, else the upkeep of a lift that carries nobody, else none; a held attraction gives none",
       [OV.problemWorth(band(prob(P.NoLodge, 3, { ifFixed: 55 })), 40, lifts), OV.problemWorth(idle, 40, lifts), OV.problemWorth(idle, 40, []), OV.problemWorth(lodge, 40, lifts),
         look({ band: [band(prob(P.NoLodge, 3, { ifFixed: 55 }))], live: Object.assign({}, live, { attractionHeld: true }) }).faults[0].worth],
@@ -4929,6 +4956,56 @@ function run(srcDir) {
       [OV.skiMonthsOf(live, 6).map((x) => (x ? 1 : 0)).join(""), OV.skiMonthsOf({ seasonOpen: -1, seasonClose: -1 }, 6), OV.skiMonthsOf({ seasonOpen: 5, seasonClose: 4 }, 6)], ["000011111100", null, null]);
     const h = (t, r) => [{ sign: A, tourists: t, residents: r }];
     eq("T-ov.10 an area that had guests is no new area", [OV.everRan(h([0, 0], [0, 4]), A), OV.everRan(h([0], [0]), A), OV.everRan(h([5], [5]), B), OV.everRan([], null)], [true, false, false, false]);
+  }
+
+  // The avalanche morning: which rows the Overview shows, and when the launcher has its mark
+  {
+    const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, X = { index: 9, version: 1 }, M = BIND.AVALANCHE_MORNING;
+    const row = (sign, o) => Object.assign({ sign, choice: M.None, quiet: false, danger: 3, newCm: 90, trails: 3, openMin: 650, later: false, blastMin: 540, cost: 4500, canPay: true, trail: A }, o);
+    const areas = [{ sign: A, kind: 0, name: "a" }, { sign: B, kind: 0, name: "b" }];
+    eq("T-morn.1 a morning asks while nobody chose and a blast still helps, also when the city cannot pay; a quiet one never asks",
+      [row(A), row(A, { canPay: false }), row(A, { blastMin: -1 }), row(A, { choice: M.Wait }), row(A, { choice: M.Closed }), row(A, { choice: M.Blast, blastMin: -1 }), row(A, { choice: M.NoPatrol, blastMin: -1 }), row(A, { quiet: true })].map(OV.morningAsks),
+      [true, true, false, false, false, false, false, false]);
+    const of = (rows, sign) => { const r = OV.morningsOf(rows, areas, sign); return [r.own && r.own.choice, r.away.map((x) => x.area.name)]; };
+    eq("T-morn.2 the own area's row shows in every state; another area's only while it asks, and never for a sign without a ski area",
+      [of([row(A, { choice: M.Closed }), row(B)], A), of([row(A, { choice: M.Closed }), row(B)], B), of([row(X)], A), of([], A)], [[M.Closed, ["b"]], [M.None, []], [null, []], [null, []]]);
+  }
+
+  // T-star: the resort stars and the season card (starRules.ts)
+  {
+    const A = { index: 7, version: 1 }, N = BIND.STAR_NEED;
+    const need = (kind, now, goal, o) => Object.assign({ kind, now, goal, months: 0, monthsNeeded: 0, done: false }, o);
+    eq("T-star.1 five marks, and only what is missing; an unknown kind draws nothing",
+      [ST.starMarks(3), ST.starMarks(0), ST.starMarks(9), ST.starMarks(NaN), ST.missingNeeds({ sign: A, stars: 1, needs: [need(N.Attraction, 60, 50, { done: true }), need(N.MonthGuests, 80, 100), need(77, 0, 1)] }).map((n) => n.kind), ST.missingNeeds(null)],
+      [[true, true, true, false, false], [false, false, false, false, false], [true, true, true, true, true], [false, false, false, false, false], [N.MonthGuests], []]);
+    eq("T-star.2 the bar: the months until all are there, then the value; a loss is empty; never outside 0 to 1",
+      [need(N.Attraction, 75, 150), need(N.MonthGuests, -1, 100), need(N.YearProfit, -5000, 0, { months: 9, monthsNeeded: 12 }), need(N.YearProfit, -5000, 0, { months: 12, monthsNeeded: 12 }), need(N.LiftHours, 60, 80, { months: 3, monthsNeeded: 3 }),
+        need(N.LiftHours, 95, 80, { months: 1, monthsNeeded: 4 }), need(N.Lift, 1, 1, { done: true })].map(ST.needShare), [0.5, 0, 0.75, 0, 0.75, 0.25, 1]);
+    // two seasons from July 2026: guests from December to March, the months between are 0
+    const first = 2026 * 12 + 6, zero = Array(24).fill(0), put = (o) => zero.map((_, i) => o[i] || 0);
+    const area = { sign: A, firstMonthKey: first, seasonFirstMonth0: 6, flags: zero, tourists: put({ 5: 100, 6: 200, 7: 150, 8: 50, 17: 120, 18: 260, 19: 160, 20: 60 }), residents: zero, skiDays: zero, ticketsPaid: zero,
+      ticketIncome: put({ 5: 10000, 6: 20000, 7: 15000, 8: 5000, 17: 12000, 18: 26000, 19: 16000, 20: 6000 }), lodgeIncome: zero, passIncome: zero, lessonIncome: zero, liftCost: put({ 5: 6000, 6: 6000, 7: 6000, 8: 6000, 17: 5000, 18: 5000, 19: 5000, 20: 5000 }),
+      runCost: zero, buildingsCost: zero, wagesCost: zero, attraction: zero, snowPct: zero, snowDepthCm: zero };
+    const w = (key, rides) => ({ key, dayMin: 1, snowMin: 0, stormMin: 0, offMin: 0, rides }), watch = [w(first + 5, 900), w(first + 11, 50), w(first + 12, 40), w(first + 17, 460), w(first + 18, 700)];
+    const card = ST.seasonCardOf(area, 2027, watch), old = ST.seasonCardOf(area, 2026, []);
+    eq("T-star.3 the card: the season's guests, net, rides and best month, the season before, the record, the months with guests",
+      [card.guests, card.net, card.rides, card.best.key, card.before, card.record, card.noLoss, card.months.map((m) => m.guests)], [600, 40000, 1200, first + 18, { guests: 500, net: 26000, rides: 950 }, 100, true, [120, 260, 160, 60]]);
+    eq("T-star.4 the first season has nothing to beat: no record; no month watched: no rides; a loss month: no note; a season without guests has no card",
+      [old.record, old.before, old.rides, old.noLoss, ST.seasonCardOf(Object.assign({}, area, { tourists: zero }), 2027, []), ST.seasonCardOf(null, 2027, [])], [0, null, -1, false, null, null]);
+    // the season before is watched from its second month on: no rides for it. A month without its wages, a gap or a summer month with a loss: no such note
+    const over = (key, i, v) => Object.assign({}, area, { [key]: area[key].map((x, j) => (j === i ? v : x)) }), late = ST.seasonCardOf(area, 2027, watch.slice(1));
+    eq("T-star.4b the rides count only over months watched from the first guest on; the note needs every month of the net, with all its costs",
+      [late.rides, late.before.rides, ST.seasonCardOf(area, 2027, watch.slice(4)).rides, [over("wagesCost", 14, -1), over("buildingsCost", 18, -1), over("flags", 15, BIND.HISTORY_FLAG.Gap), over("liftCost", 13, 900)].map((a) => ST.seasonCardOf(a, 2027, watch).noLoss)],
+      [1200, -1, -1, [false, false, false, false]]);
+    const rep = (season, card) => ({ sign: A, season, over: card, card, months: 5, net: 0, findings: [], noPower: [], watch: [] });
+    const next = Object.assign({}, area, { tourists: area.tourists.slice(0, 15).map((v, i) => (i === 14 ? 30 : v)), firstMonthKey: first });
+    const moneyRules = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SkiMoneyRules.cs"), "utf8"), moneyView = fs.readFileSync(path.join(__dirname, "..", "src/hub/MoneyView.tsx"), "utf8");
+    eq("T-ticket.1 the lowest automatic ticket is the C# default; the line names it only while the area follows its attraction and the slider rests",
+      [R.TICKET_AUTO_MIN, moneyView.includes("t(auto && !waits && !own && now === price ? HUB_LOC.moneyTicketNameAuto : HUB_LOC.moneyTicketName)"), moneyView.includes("own={!!l && l.ticketOwn} auto={city.ticketAuto}")],
+      [Number(moneyRules.match(/TicketPriceDefault = (\d+);/)[1]), true, true]);
+    eq("T-star.5 the card of the season that C# names waits, if it had guests; it says when the next season runs already",
+      [ST.cardSeason(area, rep(2027, 2027)), ST.cardSeason(area, rep(2027, -1)), ST.cardSeason(next, rep(2027, 2026)), ST.cardSeason(area, rep(2025, 2025)), ST.cardSeason(area, null), ST.cardSeason(null, rep(2027, 2027))],
+      [{ season: 2027, guests: 600, running: false }, null, { season: 2026, guests: 500, running: true }, null, null, null]);
   }
 
   // T-side: the side view of the trail being drawn

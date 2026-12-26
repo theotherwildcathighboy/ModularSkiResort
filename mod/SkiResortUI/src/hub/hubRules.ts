@@ -8,7 +8,7 @@
 import type { Entity } from "cs2/utils";
 import {
   BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKIING_OFF, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
-  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, sameEntity,
+  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, isNullEntity, sameEntity,
 } from "../bindings";
 import type {
   BuildItem, BuildItemId, CityStats, ConvertState, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
@@ -867,17 +867,14 @@ export type LiftStep = "PickBase" | "PickTop" | "Edit" | string;
 /** A tool's key hints, at most KEY_HINTS_MAX: the tool's own mouse and keys. A hint whose action the player unbound is left out (it never
  *  prints a default: keys can be rebound). Fixed keys (the mouse, Ctrl + wheel, Ctrl+Z, Esc, 1-8) are the tools' own raw input. */
 export const KEY_HINTS_MAX = 4;
-export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep; parkPicking?: boolean } = {}): KeyHint[] {
+export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep } = {}): KeyHint[] {
   const k = (cap: string, mouse: KeyHint["mouse"], word: string): KeyHint => ({ cap, mouse, word });
   let out: KeyHint[];
   switch (tool) {
     case "trail":
     case "catTrack": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "stepBack"), k("Ctrl+Z", "", "undo")]; break;
     case "bowl": out = [k("", "LMB", "paint"), k("Shift", "LMB", "cut"), k("Ctrl", "wheel", "size"), k("Ctrl+Z", "", "undo")]; break;
-    case "park":
-      out = opts.parkPicking ? [k("", "LMB", "trail")]
-        : [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")];
-      break;
+    case "park": out = [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")]; break;
     case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;
     case "planner": out = [k("", "LMB", "corner"), k(keys.build, "", "scan"), k("", "RMB", "back")]; break;
     case "signs": out = [k("", "LMB", "place"), k("", "RMB", "rotate"), k("Esc", "", "back")]; break;
@@ -1196,6 +1193,7 @@ export const PASS_PRICE_MIN = 20;
 export const PASS_PRICE_MAX = 3000;
 export const PASS_PRICE_STEP = 20;
 /** The automatic price in day tickets and its top (C# PassAutoTickets, PassAutoMax), and what it is at the default ticket (C# PassPriceDefault). */
+export const TICKET_AUTO_MIN = 100;   // the lowest automatic day ticket (C# SkiMoneyRules.AutoTicket, TicketPriceDefault)
 export const PASS_AUTO_TICKETS = 6;
 export const PASS_AUTO_MAX = 1200;
 export const PASS_PRICE_DEFAULT = 600;
@@ -1644,17 +1642,35 @@ export function bonusCapped(city: CityStats): boolean {
   return city.tourismBonusCapPct > 0 && city.tourismBonusSumPct > city.tourismBonusCapPct + 0.005;
 }
 
-/** The area's bonus parts for the tip, in percent: base (2 when the area qualifies, else 0), lift lines x 0.25, lodge points x 0.25, and
- *  the open share 0..100. null without a score (-1). The numbers are TourismBonusRules' (ResortBatch TB-1). */
-export function bonusParts(l: ResortLive | null): { base: number; lifts: number; lodges: number; openPct: number } | null {
+/** The most the stars of all areas add, above the Options cap, and what one adds (C# TourismBonusRules.StarsMaxPct, PerStarPct). */
+export const BONUS_STARS_MAX = 5, BONUS_PER_STAR = 1;
+
+/** The most the city's bonus can be. */
+export function bonusMax(city: CityStats): number {
+  return city.tourismBonusCapPct > 0 ? city.tourismBonusCapPct + BONUS_STARS_MAX : 0;
+}
+
+/** The area's bonus parts for the tip, in percent: base (2 when the area qualifies, else 0), lift lines x 0.25, lodge points x 0.25, its stars that
+ *  count, and the open share 0..100. null without a score (-1). The numbers are TourismBonusRules' (ResortBatch TB-1). */
+export function bonusParts(l: ResortLive | null): { base: number; lifts: number; lodges: number; stars: number; openPct: number } | null {
   if (!l || !(l.bonusPct >= 0) || !(l.bonusSizePct >= 0)) return null;
   const qualifies = l.bonusSizePct > 0;
   return {
     base: qualifies ? 2 : 0,
     lifts: qualifies ? 0.25 * l.bonusLiftLines : 0,
     lodges: qualifies ? 0.25 * l.bonusTierPoints : 0,
+    stars: qualifies ? BONUS_PER_STAR * Math.max(0, l.bonusStars) : 0,
     openPct: l.bonusOpenSharePct,
   };
+}
+
+/** A pass is good at another area on the default plan up to this much more than it cost (C# SkiPassPlanRules.PoolPriceMarginPct). */
+export const PASS_MARGIN_PCT = 25;
+
+/** The other areas where a pass of this area at `price` is not good, though both sell the default plan: a pass costs much more there. */
+export function passNotGoodAt(l: ResortLive | null, price: number, all: readonly ResortLive[]): ResortLive[] {
+  if (!l || !l.planOnDefault || !(price > 0)) return [];
+  return all.filter((o) => o && !sameEntity(o.sign, l.sign) && !isNullEntity(o.sign) && o.planOnDefault && o.areaTicket > 0 && o.passEarly * 100 > price * (100 + PASS_MARGIN_PCT));
 }
 
 /** The Net's eight rows of the month so far, in the
@@ -1807,8 +1823,8 @@ export function scoreBarParts(attraction: number, full: number): [number, number
   return [a, f - a, SCORE_MAX - f];
 }
 
-/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of SCORE_MAX, C# SkiResortScore.MaxAttraction). */
-export const SCORE_TICKS: readonly number[] = [10, 50, 120, 240];
+/** The score bar's ticks: the attraction the stars 2 to 5 need (C# ResortStarRules.AttractionGoal), out of SCORE_MAX (C# SkiResortScore.MaxAttraction). */
+export const SCORE_TICKS: readonly number[] = [50, 100, 150, 200];
 export const SCORE_MAX = 300;
 
 export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
@@ -1837,7 +1853,7 @@ export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; gr
 
 /** The label row as flex cells, each label's cell centered on its tick (a
  *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
- *  Park 10 [0, 20], Attraction 50 [30, 70], Landmark 120 [85, 155] of 300. Gaps of 0 are left out. */
+ *  50 [25, 75], 100 [75, 125], 150 [125, 175], 200 [175, 225] of 300. Gaps of 0 are left out. */
 export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
   const out: ScoreLabelCell[] = [];
   let prev = 0;

@@ -88,6 +88,16 @@ Notes...
 - A pass is worth less to residents in a shorter season and more in a longer one, from 50 % to 125 % of one for the map's own season. Only months with snow count. You still set the price.
 - With the map's own months, the season pass sells as before.
 
+**Resort stars:**
+- Every ski area now has one to five stars, on the first page of the hub. Under them you see what the next star still needs, each with a bar.
+- One star: a lift, a lodge, a trail and the first guest. Two stars: an attraction of 50 and 100 guests in one month.
+- Three stars: 100 and 250 guests, with green, blue and black trails. Four stars: 150 and 500 guests, with a profit over twelve months.
+- Five stars: 200 and 1,000 guests, with lifts open in 80 % of their hours.
+- A ski area never loses a star. A bad day, a storm or a closed season changes nothing. A new Welcome Sign on the same lifts gets the stars of the old one.
+- An existing city gets the stars that its records show when you load it.
+- Each star adds 1 % to the resort tourism bonus, up to 5 %, on top of the limit in the options. It counts while the ski area still has the attraction for that star.
+- After each ski season, the hub has a season card with guests, net, lift rides and the best month beside the season before. A new record gets a stamp. The row "The ski season is over" on the first page opens it.
+
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
 - A large resort gets one picture for each part of the mountain, in the hub and on the poster. You can rename a part, turn its picture, move a lift to another part, or leave a part off the poster.
@@ -107,6 +117,9 @@ Notes...
 - The avalanche danger now follows the new snow that the snow report shows.
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
+- After heavy snow you can now choose how the morning goes. The hub's Overview says how many trails wait for the ski patrol. "Blast now" costs 1,500 for each trail that opens sooner by it: you see and hear the avalanches come down, and the trails open at about 09:00. You can also wait for the patrol, which is free, or keep the trails closed for the day. If you do nothing, the trails open as before. An exclamation mark on the hub button shows that a choice is open.
+- On some mornings the trails open as usual, but the hub says that some of them will close for 2 hours later in the day. For 500 a trail you can blast early, and they stay open.
+- Where no patrol covers a dangerous trail, the same message has a button that places a patrol hut.
 - You can see the snow cloud of a large avalanche from farther away.
 - New option "Avalanches across the whole map", off by default. Avalanches then also come down steep slopes outside your ski areas, one or two in a snowy winter. They can destroy or damage buildings of every kind, and people can die. An Early Disaster Warning System warns people first. The game's Disaster Control view shows the slopes outside your ski areas where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors. The Today page and Chirper name the district or street where an avalanche hit buildings.
 
@@ -147,6 +160,10 @@ Notes...
 - The attraction of a ski area now goes up to 300, before it was 200. Only a very large ski area gets above 200. It draws more tourists and can ask more for a ticket.
 - More of the people who live close by go skiing at a resort with an attraction above 100.
 - At an attraction of 100 or less, guests react to ticket prices up to 200 as before. Your own prices stay as you set them.
+- The lift ticket is now automatic: 1 per point of attraction with everything open, at least 100. So a small ski area keeps its 100, and a large one no longer sells its days too cheaply. The season pass and the lesson follow.
+- You can still set the ticket of each ski area in its Finances view. The round arrow there goes back to the automatic price.
+- Ticket prices you set stay. Only a default price of 100 that you never changed becomes automatic. To keep 100 everywhere, turn off "Automatic lift ticket price" in the options.
+- In an existing city that already sells this season's passes, the automatic ticket starts with the next season.
 - The default season pass price is now automatic: 6 day tickets of the ski area, 1,200 at most. Until now it was 400 everywhere, so a large ski area sold its passes far too cheaply. You can still set your own price in Options or in the Finances view.
 - A default price you never changed becomes automatic with the next season's sale. Your own prices stay.
 - A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 380. So a ski area with a ticket above that sells somewhat fewer passes than before.
@@ -163,6 +180,26 @@ Notes...
 - A lift that stays closed for a full day no longer adds to the attraction, and its trails count as trails without a lift. It counts again after an hour open.
 - The tooltip of "Close lift" shows what the lift costs while it runs and while it is closed.
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
+
+**Ski areas:**
+- Two ski areas never share a default name like "Ski area 1". If two in your save do, one of them gets the next free number when you load it.
+
+**Trail tool:**
+- A trail is built when you let go of the mouse button. The price stands at the cursor while you draw. Esc or right click during the stroke cancels it.
+- A trail that cannot be built is dropped at once. The text at the cursor says why, and nothing is charged.
+- Right click after that takes back what you built since you opened the tool. It never touches an older trail.
+- Click a trail to change it. Only that trail shows its points now, so you can draw next to any other trail.
+- The dock shows Split, Cut, Add point, Park, Trees and Delete for the trail you clicked.
+- One tool draws every trail. The Shape row has Trail, Graded road, Dig only and Bowl. A graded road is the cat track of before, and the cat tracks in your saves stay as they are.
+- A trail you built can become a graded road later, and go back: the Ground row of the trail in the hub. The price is in the tooltip.
+- That row also has Undo while the last change was made to that trail.
+- Graded roads can have night lights, and their signs can be off from the start.
+- Undo now also gives back the trees that a trail felled and the ground that a cat track graded. A deleted glade comes back with its trees.
+- Undo brings back the snow of a trail only within 6 hours of game time. After that, the snow on the mountain today stays.
+- Undo no longer pays for a trail that the Resort Planner's Undo or a bulldozed Welcome Sign already removed.
+- To draw one trail in several strokes, turn off "Build on release" in the dock. The strokes then wait for Create.
+- The key of the trail tool opens and closes it. It no longer switches to the bowl brush.
+- A trail area from version 1.0, picked in the mod Find It, now opens the trail tool. Before, you could draw a new one there and pay without seeing a price.
 
 **Trails and lifts:**
 - The groomed snow of a trail now runs on to the lift stations it connects to, right up to their walls, as if a snowcat had groomed the loading and unloading areas.

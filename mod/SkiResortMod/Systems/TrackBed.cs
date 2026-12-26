@@ -99,8 +99,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The obstacles of the rect, before the raster: building lots, lift lines, the land outside the city, and the outlines of the other
         /// runs a cat track may cross (the raster keeps their ground, GradeRaster.Build keep, GradeParams.CrossBlendM). A new object: a worker job
-        /// may hold the last.</summary>
-        public GradeObstacles Obstacles(GradeMap map, int4 rect, TrailSystem trails)
+        /// may hold the last. <paramref name="self"/>: a built trail being graded, left out of them.</summary>
+        public GradeObstacles Obstacles(GradeMap map, int4 rect, TrailSystem trails, Entity self = default)
         {
             var obs = new GradeObstacles();
             Bounds2 area = HeightmapWriter.WorldBounds(map, rect);
@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
 
             // Every run of ours but cat tracks: the area runs and the trails (a trail has no area entity)
             AreaOutlines(false, area, trails, obs.Runs);
-            TrailOutlines(false, Entity.Null, area, trails, obs.Runs);
+            TrailOutlines(false, self, area, trails, obs.Runs);
             return obs;
         }
 
@@ -365,9 +365,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Re-rasters one piece on the base map as it will be when the earlier plans are written (their after-images laid over this
         /// rect's pre-image) and runs every guard. Writes nothing. <paramref name="hold"/> (null = none): the path is the end stretch of a
-        /// built track, and this ground stays.</summary>
+        /// built track, and this ground stays. <paramref name="self"/>: as Obstacles.</summary>
         public Plan PlanOn(GradeMap map, GradePath path, GradeProfile prof, GradeParams p, IReadOnlyList<Plan> earlier, TrailSystem trails, string label,
-                           GradeHold hold = null)
+                           GradeHold hold = null, Entity self = default)
         {
             var plan = new Plan();
             if (!GradeRaster.Bounds(map, path, prof, p, out int4 rect, out float reach))
@@ -383,7 +383,7 @@ namespace SkiResortMod.Systems
             plan.Rect = rect;
             plan.Pre = pre;
             double readMs = sw.Elapsed.TotalMilliseconds;   // the pre-image readback and the earlier after-images laid over it
-            GradeObstacles obs = Obstacles(map, rect, trails);
+            GradeObstacles obs = Obstacles(map, rect, trails, self);
             if (hold != null)
                 obs.Runs.AddRange(hold.Corridors);
             double obsMs = sw.Elapsed.TotalMilliseconds;

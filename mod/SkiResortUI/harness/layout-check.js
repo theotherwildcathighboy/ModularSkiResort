@@ -270,6 +270,9 @@
     if (!t[v].history || !season) return season;
     season.click();
     await settle();
+    // The season card stands in place of the season page until the player closes it
+    const close = q(cls("cardWays") + " button", panel());
+    if (close) { close.click(); await settle(); }
     return qa(cls("seasonLink"), panel()).find((e) => e.textContent.trim() === "History") || null;
   }
   /** Opens view v. Returns "" or why it does not show: a season page that is not there must fail and never pass as Finances. */
@@ -281,7 +284,7 @@
   }
   const viewFault = (v, button) => tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) ? "" : button ? "How it adds up did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
     : tiles()[v] && tiles()[v].history ? (button && !q(cls("seasonHead"), panel()) ? "" : "no row opened the History view")
-    : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
+    : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) || q(cls("cardTop"), panel()) ? ""
     : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
   /**
    * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
@@ -1773,7 +1776,7 @@
   }
 
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Guide, (the sign stands|a lift without power|all built, no snow|the first skier)|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$|^Guide, (the sign stands|a lift without power|all built, no snow|the first skier)|^Overview, avalanche morning(, no patrol|, quiet)?$|^Overview, (winter day|no mountain picture|long texts|new ski area|three areas)/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**

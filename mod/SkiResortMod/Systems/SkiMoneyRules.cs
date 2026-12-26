@@ -201,6 +201,15 @@ namespace SkiResortMod.Systems
         public static int SnapTicketPrice(int price)
             => math.min(TicketPriceMax, (ClampTicketPrice(price) + TicketPriceStep / 2) / TicketPriceStep * TicketPriceStep);
 
+        /// <summary>The automatic ticket of an area: its attraction with everything open, at least TicketPriceDefault. Rounded down to the
+        /// slider's step, so a group of tourists still accepts it in full (SkiDayRules.PartyPriceFactor). 0 = the attraction is not known yet.</summary>
+        public static int AutoTicket(int attraction)
+            => math.clamp(attraction / TicketPriceStep * TicketPriceStep, TicketPriceDefault, TicketPriceMax);
+
+        /// <summary>An options file from before the automatic ticket: it starts automatic only at the untouched default. Every other price, 0
+        /// included, is the player's and stays.</summary>
+        public static bool AutoTicketFromOld(int storedPrice) => storedPrice == TicketPriceDefault;
+
         /// <summary>Tickets need a counted open run. runStateKnown = a score is present AND not in the first-write hold. Callers: the ticket
         /// job, the gate watch, the hub. Free entry during a load hold is accepted (at most RatingHoldMaxTicks = 1,024 ticks = 16,384 frames).</summary>
         public static TicketGate TicketGateOf(int price, float efficiency, bool runStateKnown, int openRuns)

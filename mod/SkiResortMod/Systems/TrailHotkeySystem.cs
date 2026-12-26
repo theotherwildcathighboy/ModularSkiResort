@@ -2,7 +2,7 @@
 // (ToolSystem.cs:312-327), so the key is polled here, the QuickRunsHotkeySystem pattern (EngineNotes/LiftLineHotkeySystem.md):
 //   * GetAction is null before RegisterKeyBindings (ModSetting.cs:289-292).
 //   * Mod actions start disabled (ProxyAction.cs:322-349): enabled here in a loaded city.
-// ToggleTrailTool (Options, default Ctrl+Shift+T) cycles the trail tool: open, the bowl brush, closed. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
+// ToggleTrailTool (Options, default Ctrl+Shift+T) opens and closes the trail tool. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
 // The Build key (BuildLiftLine, Enter by default, shared with the lift, grading and Quick runs tools) creates the trail tool's pending
 // trail. LiftLineHotkeySystem stays the one writer of its shouldBeEnabled (live while a trail is pending); this system only reads the press.
 // Logs: one ARMED line per load (or NOT REGISTERED), one line on the first press of a load.
@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
             if (m_Toggle == null)
                 Mod.Log.Info($"{Tag} [keys]: NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)");
             else
-                SkiLog.Armed(Tag + " [keys]", $"{Tag} [keys]: ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)");
+                SkiLog.Armed(Tag + " [keys]", $"{Tag} [keys]: ARMED, {SkiResortSettings.ActToggleTrailTool} opens and closes the trail tool (default Ctrl+Shift+T)");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)

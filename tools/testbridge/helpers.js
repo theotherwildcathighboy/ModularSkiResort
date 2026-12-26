@@ -15,6 +15,7 @@ window.__cmd=(o) => engine.call("skitest.cmd", JSON.stringify(o));
 window.__TRIG_TABLE = {
   "skiResort.addAreaGuns": ["Entity"],
   "skiResort.armMergeOverlay": ["bool"],
+  "skiResort.avalancheMorning": ["Entity","int"],
   "skiResort.convertCard": ["bool"],
   "skiResort.convertKeep": [],
   "skiResort.convertRun": [],
@@ -35,6 +36,8 @@ window.__TRIG_TABLE = {
   "skiResort.hideHint": ["Entity","string"],
   "skiResort.hoverRun": ["Entity"],
   "skiResort.joinLooseEnd": ["Entity"],
+  "skiResort.setTrailGround": ["Entity","int"],
+  "skiResort.undoTrail": ["Entity"],
   "skiResort.launch": ["string"],
   "skiResort.liftLineToggle": [],
   "skiResort.makeLodge": ["Entity"],

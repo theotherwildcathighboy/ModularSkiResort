@@ -96,6 +96,19 @@ namespace SkiResortMod.Systems
             return closed && FirstKey(over, firstMonth) + Months - 1 >= firstStoredKey ? over : season;
         }
 
+        /// <summary>The months the card of the last season waits in where the lifts run on over the turn of the season.</summary>
+        public const int CardMonths = 2;
+
+        /// <summary>The season whose card waits, -1 = none. It is over: from the end of its dates to the next opening. For a season of all year and for
+        /// dates over the turn of the season: in the first CardMonths months of the season that runs.</summary>
+        public static int CardSeason(int nowKey, int firstMonth, int openMonth, int closeMonth)
+        {
+            int season = SeasonOfKey(nowKey, firstMonth), place = nowKey - FirstKey(season, firstMonth);
+            if (!DatesInside(openMonth, closeMonth, firstMonth))
+                return place < CardMonths ? season - 1 : -1;
+            return place > PlaceOf(closeMonth, firstMonth) ? season : place < PlaceOf(openMonth, firstMonth) ? season - 1 : -1;
+        }
+
         /// <summary>The hours of one pass of an area (<paramref name="day"/>: frames in its lift hours) by what kept its lifts from running. With
         /// open trails: the shares of its lifts a storm held, that stood (<paramref name="off"/>), and of those the ones the player closed. Without an
         /// open trail the lifts the player left open wait for snow, and the closed ones stay his choice. An area without a finished lift stood.</summary>
