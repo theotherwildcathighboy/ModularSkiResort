@@ -113,6 +113,30 @@ as spine trails through TrailSystem. Files:
   - While building, every hub knob and Enter wait.
 - 150 frames after the build, the tool logs one bind line: trails bound, signs, paid (`m_Paid`), charged against the preview total.
 
+## The obstacles have an order of their own
+The first Build click after a scan only scanned again, with the game paused and nothing built. The log showed the same counts, the same plan
+and another input print. The cause: the print hashed the obstacles in the order of the entity queries. That order is the order of
+the game's chunks. An entity moves to another chunk when the game adds a component to it or removes one, also while the game is paused.
+
+`QuickRunsRules.SortObstacles` now sorts the list by kind and by the print of each ring, and prints the sorted list. The planner reads the
+list in this order too. The print has three parts: areas, runs, rail. Thus the log of a rescan names the part that changed and the
+two counts. `tests/AutoGenBatch/QuickRunsTests.cs` (ObstacleOrder) checks it.
+
+## Short pieces
+The realizer cuts a run where another run crosses it, and it plans short runs around learning areas. Pieces of 30 to 60 m became trails
+with a name, a number and a row. `QuickRunsRules.TidyShort` runs on the worker after the realizer and before the plans to pick from. It
+reads each piece under 100 m:
+
+- The next piece of the same planned run (gap at most 40 m), or another run that goes straight on at the same spot (at most 15 m): the two become
+  one trail. The longer one takes the line, the length and the area. The other one keeps its place in `Runs` with `PartOf` set. It
+  makes no trail (`TrailOf` is null), it counts nowhere, and it is drawn and switched with its trail.
+- A short run never makes an easier trail harder. No join crosses a surface, an unowned tile, a rail track or water.
+- A short piste that is left joins two others from the side. It becomes a cat track, 12 m wide. The way stays, and it is no trail in any
+  count. A cat track has no number.
+
+The indices of `Runs` do not change, so the graph, the groups and the toggles stay valid. Trails that a city already has do not change. The hash of
+the realizer in the test host is the one before this step.
+
 ## Undo and refund
 Undo works from the hub's Undo button only. Right click never undoes a built batch. Each trail of the batch goes through
 `TrailSystem.RequestDeleteNoUndo`, which refunds its `m_Paid` when the queued delete applies. A trail deleted meanwhile is skipped.

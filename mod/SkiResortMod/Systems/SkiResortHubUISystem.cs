@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 159;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 160;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -3957,6 +3957,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.CapacityPerHour));
                 writer.PropertyName("ratedPerHour");
                 writer.Write(Fin(r.RatedPerHour));
+                writer.PropertyName("catTracks");
+                writer.Write(Fin(r.CatTracks));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4311,6 +4313,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.RunsClosed);
                 writer.PropertyName("liftsClosed");
                 writer.Write(r.LiftsClosed);
+                writer.PropertyName("catTracksOpen");
+                writer.Write(r.CatTracksOpen);
+                writer.PropertyName("catTracksPartly");
+                writer.Write(r.CatTracksPartly);
+                writer.PropertyName("catTracksClosed");
+                writer.Write(r.CatTracksClosed);
                 // The terrain park term. Every path writes every field.
                 writer.PropertyName("parkValue");
                 writer.Write(Fin(r.ParkValue));

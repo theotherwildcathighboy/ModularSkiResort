@@ -35,6 +35,7 @@ namespace ResortBatch
             Leaf();
             OpenState();
             Minimal();
+            NoTrail();
             GreenRule();
             School();
             Snow();
@@ -350,6 +351,29 @@ namespace ResortBatch
                     kept.Add(all[i]);
             }
             return kept;
+        }
+
+        /// <summary>CT-R396: a cat track is a run of the area, and no trail in any count: the ratings, the bands, the ones being rated.</summary>
+        private static void NoTrail()
+        {
+            const string W = "cattrack/no trail";
+            SkiResortAggregate.RunIn In(byte rate, sbyte band, bool track) => new SkiResortAggregate.RunIn
+            {
+                Resort = 0, RateState = rate, Band = band, EuGreen = band == 1, CatTrack = track, LengthM = 100f, AreaM2 = 1000f, TopM = float.NaN, BottomM = float.NaN,
+                Cover = float.NaN, NaturalCover = float.NaN,
+            };
+            var runs = new List<SkiResortAggregate.RunIn>
+            {
+                In(1, 1, false), In(1, 2, false), In(0, -1, false), In(3, -1, false), In(1, 1, true), In(1, 0, true), In(0, -1, true), In(3, -1, true),
+            };
+            var agg = new SkiResortAggregate.Agg[2];
+            SkiResortAggregate.Aggregate(runs, null, null, 1, agg);
+            SkiResortAggregate.Agg a = agg[0];
+            Check(a.Runs == 8 && a.CatTracks == 4, W, $"{a.Runs} runs, {a.CatTracks} of them cat tracks, expected 8 and 4");
+            Check(a.Rated == 2 && a.Green == 1 && a.EuGreen == 1 && a.Blue == 1 && a.Flat == 0 && a.Unrateable == 1, W,
+                  $"rated {a.Rated}, green {a.Green}, flat {a.Flat}, unrateable {a.Unrateable}: a cat track is in a trail count");
+            Check(a.Runs - a.CatTracks - a.Rated - a.Unrateable == 1, W, "one trail is being rated");
+            Check(a.RunLengthM == 800f && a.AreaM2 == 8000f, W, "length and area keep the cat tracks");
         }
 
         /// <summary>CT139-M: the cat track's minimal weight. The test uses a blue groomed + a black snowmaking run. Then it repeats with a 4 ha green

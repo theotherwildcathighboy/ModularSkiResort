@@ -281,7 +281,7 @@ namespace SkiResortMod.Systems
                 drawn++;
                 UnityEngine.Color fill, outline;
                 float width = track ? CatTrackLineM : RunWidthM, outlineWidth;
-                if (m_Refused.Contains(run.Id))
+                if (m_Refused.Contains(run.PartOf >= 0 ? r.Runs[run.PartOf].Id : run.Id))
                 {
                     fill = outline = RefusedColor;
                     outlineWidth = 0f;

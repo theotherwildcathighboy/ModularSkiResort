@@ -22,7 +22,7 @@ import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOverNight, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
-  statusWord, todayAvailable, todaySummer, trailsNightClosed, trailsOpenNow,
+  statusWord, todayAvailable, todaySummer, trailsNightClosed, trailsOpenNow, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { historyBack$, problemsOpen$, view$ } from "./hubState";
@@ -70,9 +70,10 @@ export function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   if (lifts.kind === "closed") return <>{t(STATUS_WORD.closed)}</>;
   // a lift out for a fault or the weather while others run: "Limited", never the calm "Open" (the Today card names each reason)
   const STATE = limited ? t(HUB_LOC.statusLimited) : t(STATUS_WORD[statusWord(live.status)]);
-  const OPEN = numArg(live.runsOpen, Unit.Integer);
-  const TOTAL = numArg(row.runs, Unit.Integer);
-  const PARTLY = numArg(live.runsPartly, Unit.Integer);
+  const now = trailsBySnow(live);
+  const OPEN = numArg(now.open, Unit.Integer);
+  const TOTAL = numArg(trailsOf(row), Unit.Integer);
+  const PARTLY = numArg(now.partly, Unit.Integer);
   switch (v) {
     case "partly": return <LocText entry={HUB_FMT.statusLinePartly} args={{ STATE, PARTLY, TOTAL }} />;
     case "partlyEst": return <LocText entry={HUB_FMT.statusLinePartlyEst} args={{ STATE, PARTLY, TOTAL }} />;
@@ -97,19 +98,19 @@ export function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; liv
 }
 
 function statusTip(row: ResortRow | null, live: ResortLive | null, city: CityStats, t: Translate, inches: boolean): JSX.Element | undefined {
-  if (!row || row.kind === 1 || !live || live.runsOpen < 0 || (row.runs | 0) <= 0) return undefined;
+  if (!row || row.kind === 1 || !live || live.runsOpen < 0 || trailsOf(row) <= 0) return undefined;
   const seasonTip = seasonOwnOver(live) ? HUB_LOC.seasonOwnOver : SEASON_TIP_TEXT[live.seasonHint] ?? null;
   // The hint word one layer down when the slot shows the snow. The snow pair here when the slot shows a word instead
   const hint = statusHint(row, live);
   const seasonWord = statusCondition(row, live) !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
-  const open = trailsOpenNow(row, live);   // the Trails tile's number
+  const open = trailsOpenNow(row, live), now = trailsBySnow(live);   // open = the Trails tile's number
   const snowHere = statusSnowShown(row, live);   // the pair always shows; its two numbers named here
   return (
     <TipLines
       lines={[
         <LocText key="c" entry={HUB_FMT.statusTipCounts} args={{
-          OPEN: numArg(open, Unit.Integer), PARTLY: numArg(live.runsPartly, Unit.Integer),
-          CLOSED: numArg(closedRuns(row, live) + live.runsOpen - open, Unit.Integer),
+          OPEN: numArg(open, Unit.Integer), PARTLY: numArg(now.partly, Unit.Integer),
+          CLOSED: numArg(closedRuns(row, live) + now.open - open, Unit.Integer),
         }} />,
         <IconText key="r" entry={HUB_LOC.statusTipRule} />,
         // Measured snow is the default and gets no line. Only the exceptions say how the snow is read.

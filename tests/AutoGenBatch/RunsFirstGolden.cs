@@ -19,7 +19,7 @@ namespace AutoGenBatch
         {
             ("Alpine1 full", 0x01b7743ce8a1361dUL),   // T251 (1.0.2): easier bands moved runs and connectors, not lifts
             ("Benched1 full", 0x83e758d57492bd63UL),  // r72: queue lines hang their end spans from the station anchors (L4 not shifted, L6 top 10 m)
-            ("Steep1 full", 0x0a8f3114a8e2eebbUL),    // r72: queue lines hang their end spans from the station anchors (L5 not shifted)
+            ("Steep1 full", 0xd5f8bfe5611e5c2fUL),    // 30 m from a lot to any other lift's line: L6's top 119 m off L2's line, L4 not shifted
         };
 
         private static void RunsFirstGoldenTests()
@@ -43,6 +43,7 @@ namespace AutoGenBatch
                 Check(a == s, where, $"1 thread {s:x16} != 4 threads {a:x16}");
                 Check(a == want, where, $"hash {a:x16} != recorded {want:x16}");
                 Check(LotOverlaps(first) == 0, where, $"{LotOverlaps(first)} pair(s) of station lots overlap (T171)");
+                Check(LotsBesideLines(first).Count == 0, where, "station lots beside another lift's line: " + string.Join(", ", LotsBesideLines(first)));
                 // port step R2-p1: a plain run's band in the plan is the band scorecard v7 gives it (the rater on its ribbon)
                 int differ = RunsFirst.BandDiffers(snap, first, out int plain, out double dkm);
                 Check(differ == 0, where, $"the plan's band differs from the scorecard's on {differ} of {plain} plain run(s) ({dkm:F2} km)");

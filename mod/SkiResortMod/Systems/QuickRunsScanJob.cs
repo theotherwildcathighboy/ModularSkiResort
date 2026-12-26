@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
         /// <summary>The plans to pick from, smallest first (PlanChoiceRules.Of).</summary>
         public PlanChoice[] Choices = new PlanChoice[0];
         public Exception ChoicesError;   // the result is good without them
+        public (int Joined, int Tracks) ShortPieces;   // QuickRunsRules.TidyShort
         public bool FromCache, Canceled, Refused;
         public double PrecheckMs, RealizeMs, ChoicesMs, TotalMs;
 
@@ -150,10 +151,11 @@ namespace SkiResortMod.Systems
             else
             {
                 Result = res;
-                // 4. The plans to pick from: parts of this result, no second plan
+                // 4. Short pieces go to their neighbor, then the plans to pick from: parts of this result, no second plan
                 long tc = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
+                    ShortPieces = QuickRunsRules.TidyShort(res, Blocked);
                     PlanChoice[] choices = PlanChoiceRules.Of(res);
                     foreach (PlanChoice c in choices)
                         c.Map = PlanChoiceMap.Of(res, Input.Region, c.Runs, c.Lifts);
@@ -166,6 +168,20 @@ namespace SkiResortMod.Systems
                 ChoicesMs = SkiFrameCost.Ms(tc);
             }
             Finish(t0);
+        }
+
+        /// <summary>What no trail may lead over where the realizer cut a run: a surface, an unowned tile, a rail track, water.</summary>
+        private bool Blocked(float2 p)
+        {
+            if (Input.Obstacles != null)
+                foreach (AutoObstacle ob in Input.Obstacles)
+                    if (ob?.Ring != null && ob.Ring.Length >= 3 && ob.Kind != AutoObstacleKind.CatTrack && ob.Kind != AutoObstacleKind.ExistingRun && GradeRaster.Inside(ob.Ring, p))
+                        return true;
+            HeightSnapshot s = Input.Snapshot;
+            if (s.Wet == null)
+                return false;
+            int2 t = (int2)math.round((p + s.Offset.xz) * s.Scale.xz) - new int2(s.X0, s.Z0);
+            return math.all(t >= 0) && t.x < s.Width && t.y < s.Depth && s.Wet[t.y * s.Width + t.x] != 0;
         }
 
         private void Finish(long t0)
@@ -202,7 +218,7 @@ namespace SkiResortMod.Systems
         /// Obstacles: Surface areas with SurfaceClearanceM, unowned tiles with UnownedClearanceM, rail with RailClearanceM, existing runs with the density's gap
         /// (PlanGeometry.ClearanceOf, the realizer's clearances), cat tracks none (passable). Water: the snapshot's wet layer. Existing lifts:
         /// each station lot (StationSpot: its center and the disc that holds it, blocked ground and a RunsFirstInputs.Station) and each
-        /// chord (ExistingLiftCorridorM). A row with no chord (stations with no line yet) still gives its stations.</summary>
+        /// chord (ExistingLiftCorridorM; a planned station's lot keeps more from it, RunsFirstInputs.Lines). A row with no chord (stations with no line yet) still gives its stations.</summary>
         public static RunsFirstInputs InputsFrom(AutoPlanInput input, bool bare)
         {
             if (bare || input == null)
@@ -231,7 +247,10 @@ namespace SkiResortMod.Systems
                     }
                     if (lift.Chords != null)
                         for (int c = 0; c + 1 < lift.Chords.Length; c += 2)
+                        {
                             inp.Blocked.Add(new RunsFirstInputs.Shape { Pts = new[] { lift.Chords[c], lift.Chords[c + 1] }, ClearM = ExistingLiftCorridorM });
+                            inp.Lines.Add(new[] { lift.Chords[c], lift.Chords[c + 1] });
+                        }
                 }
             return inp;
         }

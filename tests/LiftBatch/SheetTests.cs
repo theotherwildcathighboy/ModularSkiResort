@@ -49,6 +49,29 @@ namespace LiftBatch
             Ps12QueueIndex();
             Ps13QueueRule();
             Ps14QueueStation();
+            Ps15Needs();
+        }
+
+        /// <summary>PS-15: what comes after the build. A base without a road and a wire, one with a dead road, one that waits for its first
+        /// dispatch, one with power (done for good), one that was bulldozed.</summary>
+        private static void Ps15Needs()
+        {
+            const string W = "sheet/PS-15";
+            SheetNeed Need(bool stands, bool supplied, LiftPower power, out bool fed) => ResortPlanSheet.NeedOf(stands, supplied, power, out fed);
+            Check(Need(true, false, LiftPower.Powered, out bool fed) == SheetNeed.Supply && !fed, W, "no road and no wire: the game's warning is late, the line is not");
+            Check(Need(true, false, LiftPower.NoPower, out fed) == SheetNeed.Supply && !fed, W, "no road and no wire, warned");
+            Check(Need(true, true, LiftPower.NoPower, out fed) == SheetNeed.Power && !fed, W, "a road without power");
+            Check(Need(true, true, LiftPower.Pending, out fed) == SheetNeed.None && !fed && Need(true, true, LiftPower.Unknown, out fed) == SheetNeed.None && !fed, W,
+                  "a fresh supply is not judged yet: nothing shown, still asked");
+            Check(Need(true, true, LiftPower.Powered, out fed) == SheetNeed.None && fed, W, "power: done");
+            Check(Need(false, false, LiftPower.Unknown, out fed) == SheetNeed.None && fed, W, "a base that is gone asks for nothing");
+
+            ResortPlanSheet s = Make();
+            int rev = s.Revision;
+            Check(s.SetNeed(9, SheetNeed.Supply, false) && s.Revision == rev + 1 && s.Find(9).Need == SheetNeed.Supply, W, "a need is a change");
+            Check(!s.SetNeed(9, SheetNeed.Supply, false) && s.Revision == rev + 1 && !s.SetNeed(12345, SheetNeed.Supply, false), W, "the same need, an unknown key");
+            Check(ResortPlanSheet.RowText(s.Find(9)).Contains("[base needs Supply]"), W, "the dump names it: " + ResortPlanSheet.RowText(s.Find(9)));
+            Check(s.SetNeed(9, SheetNeed.None, true) && s.Find(9).Fed && s.Find(9).Need == SheetNeed.None, W, "power ends it");
         }
 
         /// <summary>PS-14 (task 2b-l): the queue's station height rule, shared by the placer, the planner and the realizer

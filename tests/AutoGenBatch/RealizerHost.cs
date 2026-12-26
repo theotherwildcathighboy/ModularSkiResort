@@ -340,6 +340,13 @@ namespace AutoGenBatch
             };
             foreach (string l in lines)
                 Console.WriteLine(l);
+            foreach (string l in plan.Log.Where(x => x.StartsWith("station lots", StringComparison.Ordinal)))
+                Console.WriteLine($"LOTS {id}: {l}");
+            Program.ShortTrailsReport(id, res, plan);
+            AutoPlanResult tidy = RunsFirstRealizer.Realize(plan, InputOf(snap, ring), null);
+            var (joined, tracks) = QuickRunsRules.TidyShort(tidy, null);
+            Console.WriteLine($"SHORT {id}: tidied, {joined} joined a neighbor, {tracks} became cat tracks");
+            Program.ShortTrailsReport(id + " tidied", tidy, plan);
             SeenReport(id, res, snap, ring, outDir, lines);   // the plan as a player sees it (RealizerHost.Seen.cs)
             if (Environment.GetEnvironmentVariable("RZ_DEBUG") == "1")
                 foreach (RunsFirstResult.Lift l in plan.Lifts)

@@ -1194,7 +1194,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.QUICK_LIFTS_CLEAR", "Clear list" },
                 { "SkiResort.Hub.QUICK_LIFTS_CLEAR_TIP", "Remove the lifts from this list. Stations and lines already built stay." },
                 { "SkiResort.Hub.QUICK_LIFTS_TOTAL", "{N} of {M} lifts to build · about {COST}" },
-                { "SkiResort.Hub.QUICK_LIFTS_ALL_BUILT", "All {N} lifts built." },
+                // After the build: the base stations of the built lifts without power ({N} of them). QUICK_LIFT_NEED: a jump button's tooltip.
+                { "SkiResort.Hub.QUICK_LIFTS_NEXT[Many]", "Next: a road or a wire with power for {N} base stations" },
+                { "SkiResort.Hub.QUICK_LIFTS_NEXT[One]", "Next: a road or a wire with power for the base station" },
+                { "SkiResort.Hub.QUICK_LIFT_NEED[Supply]", "Its base station has no road and no wire." },
+                { "SkiResort.Hub.QUICK_LIFT_NEED[Power]", "Its base station gets no power." },
                 { "SkiResort.Tooltip.QUICK_BUILDING_LIFT", "Building lift {N} / {M}" },
                 { "SkiResort.Tooltip.QUICK_STOPPING_LIFT", "Stopping after lift {N} / {M}" },
                 { "SkiResort.Tooltip.QUICK_SHEET_LINE", "{ID} · {TYPE} · {LENGTH} · {RISE} up · {COST}" },
@@ -3486,9 +3490,9 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again." },
                 // SkiRunGateCascadeSystem.Confirm, the dialog before a Welcome Sign with bound runs is bulldozed. {COUNT} is an integer.
                 { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Controls. Bulldoze it?" },
-                { "SkiResort.SignDelete.CONFIRM_MANY", "Bulldozing this Welcome Sign also deletes the {COUNT} ski trails linked to it, with their glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Controls. Bulldoze it?" },
+                { "SkiResort.SignDelete.CONFIRM_MANY", "Bulldozing this Welcome Sign also deletes the {COUNT} ski trails and cat tracks linked to it, with their glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Controls. Bulldoze it?" },
                 // The same with a second ski area: {COUNT} of {TOTAL} go, the others move with their lifts (SkiResortAttractivenessSystem.RunsThatStay).
-                { "SkiResort.SignDelete.CONFIRM_SOME", "Bulldozing this Welcome Sign also deletes {COUNT} of the {TOTAL} ski trails linked to it, with their glade trees and border props. The others move to another ski area with their lifts. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. Bulldoze it?" },
+                { "SkiResort.SignDelete.CONFIRM_SOME", "Bulldozing this Welcome Sign also deletes {COUNT} of the {TOTAL} ski trails and cat tracks linked to it, with their glade trees and border props. The others move to another ski area with their lifts. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. Bulldoze it?" },
                 // SkiSnowLineTooltipSystem, the one line under the cursor while a run or the Welcome Sign is
                 // placed. {SNOW_LINE} and {GUN_LINE} are integer elevations in world meters (LocalizedNumber<int>, unit "integer");
                 // "≈" and "·" are on the UI glyph allowlist.

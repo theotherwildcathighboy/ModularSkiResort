@@ -584,6 +584,10 @@ namespace SkiResortMod.Systems
                 writer.Write(SkiMath.Fin(planOver ? pl.OverLimitBendDeg : row.OverLimitBendDeg));
                 writer.PropertyName("overLimitCapDeg");
                 writer.Write(SkiMath.Fin(planOver ? pl.OverLimitCapDeg : row.OverLimitCapDeg));
+                writer.PropertyName("need");
+                writer.Write((int)row.Need);
+                writer.PropertyName("station");
+                UnityWriters.Write(writer, new Unity.Entities.Entity { Index = row.BaseStation.Index, Version = row.BaseStation.Version });
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

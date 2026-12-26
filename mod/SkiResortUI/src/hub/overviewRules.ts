@@ -9,7 +9,7 @@ import { AVALANCHE_MORNING, LIFT_STATE, PROBLEM, SEASON_FINDING, sameEntity } fr
 import type { AvalancheMorning, BuildItem, BuildItemId, CityStats, HiddenHintsArea, HistoryArea, LiftRow, OpeningGuide, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
-import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer } from "./hubRules";
+import { bandRowsOf, bandRowsShown, closedSeasonLine, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, seasonOpenMonth, todaySummer, trailsBySnow, trailsOf } from "./hubRules";
 import type { BandRow, NetRowId } from "./hubRules";
 import { liftsOf } from "./resortData";
 import { CARD_HINT } from "./starRules";
@@ -383,8 +383,8 @@ export function scoreWhy(row: ResortRow, l: ResortLive | null, summer: boolean):
   if (row.lodges <= 0) return "noLodge";
   if (summer || (l.runsOpen === 0 && row.runs > 0)) return "closed";
   if (l.efficiencyPct >= 0 && l.efficiencyPct < 95 && l.attractionFull > l.attraction) return "efficiency";
-  if (l.runsOpen >= 0 && l.runsOpen < row.runs) return "trails";
-  return row.runs > 0 ? "all" : null;
+  if (l.runsOpen >= 0 && trailsBySnow(l).open < trailsOf(row)) return "trails";
+  return trailsOf(row) > 0 ? "all" : null;
 }
 
 /** The twelve chart months from season month 0 on: is each a ski month? Null while the dates are not known or no month is closed. */

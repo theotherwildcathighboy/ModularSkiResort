@@ -29,6 +29,7 @@ namespace AutoGenBatch
 
             // A click on the region: the first corner closes it, and once closed a click past it adds nothing
             {
+                ObstacleOrder();
                 Check(QuickRunsRules.RegionClick(false, 0, -1, 0) == QuickRegionClick.AddCorner, W, "region click: first corner adds");
                 Check(QuickRunsRules.RegionClick(false, 2, 0, 2) == QuickRegionClick.DragCorner, W, "region click: two corners cannot close, the first drags");
                 Check(QuickRunsRules.RegionClick(false, 3, 0, 3) == QuickRegionClick.CloseRegion, W, "region click: first corner of 3 closes");
@@ -449,5 +450,41 @@ namespace AutoGenBatch
         }
 
         private static bool CatTrack_Inside(float2[] poly, float2 p) => GradeRaster.Inside(poly, p);
+
+        /// <summary>The first Build click only scanned again: the obstacles came in another order of the game's chunks, and the print followed the
+        /// order. The same obstacles give one print in any order, a real change gives another and is named by its group.</summary>
+        private static void ObstacleOrder()
+        {
+            const string W = "quick runs/obstacle order";
+            List<AutoObstacle> World(float move)
+            {
+                var list = new List<AutoObstacle>();
+                for (int i = 0; i < 77; i++)
+                {
+                    var c = new float2(i * 37 % 11 * 90f, i * 53 % 13 * 70f);
+                    var kind = i < 39 ? i % 3 == 0 ? AutoObstacleKind.Unowned : AutoObstacleKind.Surface : i == 39 ? AutoObstacleKind.ExistingRun : AutoObstacleKind.Rail;
+                    if (i == 60)
+                        c.x += move;
+                    list.Add(new AutoObstacle { Kind = kind, Ring = new[] { c, c + new float2(20f, 0f), c + new float2(20f, 20f) } });
+                }
+                return list;
+            }
+            List<AutoObstacle> a = World(0f), b = World(0f), moved = World(1f), less = World(0f);
+            var rnd = new System.Random(396);
+            for (int i = b.Count - 1; i > 0; i--)
+            {
+                int k = rnd.Next(i + 1);
+                (b[i], b[k]) = (b[k], b[i]);
+            }
+            less.RemoveAt(3);
+            ObstaclePrint pa = QuickRunsRules.SortObstacles(a), pb = QuickRunsRules.SortObstacles(b), pm = QuickRunsRules.SortObstacles(moved), pl = QuickRunsRules.SortObstacles(less);
+            Check(pa.All == pb.All && pb.Changed(in pa).Length == 0, W, "another order of the same obstacles prints differently");
+            bool same = a.Count == b.Count;
+            for (int i = 0; i < a.Count && same; i++)
+                same = a[i].Kind == b[i].Kind && a[i].Ring[0].Equals(b[i].Ring[0]);
+            Check(same, W, "the planner reads the obstacles in the game's order");
+            Check(pm.All != pa.All && pm.Changed(in pa) == "rail", W, "a moved track reads '" + pm.Changed(in pa) + "'");
+            Check(pl.All != pa.All && pl.Changed(in pa) == "areas", W, "a surface that is gone reads '" + pl.Changed(in pa) + "'");
+        }
     }
 }

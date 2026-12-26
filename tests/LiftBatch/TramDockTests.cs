@@ -80,7 +80,7 @@ namespace LiftBatch
 
             const string WR = "r168/LH168-REACH";
             string stats = File.ReadAllText(Path.Combine(Dir, "SkiResortStatsSystem.cs"));
-            check(stats.Contains("if (!m_FrozenTrails.IsFrozenArea(row.Entity))") && stats.Contains("m_ReachTops.Add(row.NodeTopPos);") &&
+            check(stats.Contains("if (!m_FrozenTrails.IsFrozenArea(row.Entity) && !catTrack)") && stats.Contains("m_ReachTops.Add(row.NodeTopPos);") &&
                   stats.Contains("LiftServedRule.CountInReach(m_ReachTops, m_ServeLifts, m_Chords, m_InReachCount);") &&
                   stats.Contains("m_ReachTops.Clear();"), WR, "the lift row's trail count still counts the frozen old runs");
 

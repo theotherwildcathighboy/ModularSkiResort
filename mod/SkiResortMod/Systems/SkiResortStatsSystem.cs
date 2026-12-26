@@ -40,7 +40,8 @@ namespace SkiResortMod.Systems
     public struct ResortStats
     {
         public Entity Sign; public int Kind; public string Name; public bool CustomName;
-        public int Runs, Rated, Flat, Green, Blue, Black, DoubleBlack;
+        public int Runs, CatTracks;            // CatTracks: of Runs. The hub's "trails" = Runs - CatTracks; the rules read Runs
+        public int Rated, Flat, Green, Blue, Black, DoubleBlack;   // trails only
         public int EuGreen;                    // of Green: shown green in European grading (crux under 15 %), the rest blue
         public float AreaM2, VerticalM;        // VerticalM: runs only (Agg.RunVerticalM). −1 = no run height
         // The area's summit and base, ONE definition: the highest and lowest run height (Agg.RunHi / RunLo), so VerticalM = SummitM - BaseM.
@@ -192,6 +193,8 @@ namespace SkiResortMod.Systems
         // lifts that take no riders now (no open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin:
         // SkiRiderSystem.ClosedWhyOf). -1 unknown.
         public int RunsClosed, LiftsClosed;
+        // The cat tracks in RunsOpen, RunsPartly and RunsClosed: the hub takes them off every count it shows as trails. 0 unknown.
+        public int CatTracksOpen, CatTracksPartly, CatTracksClosed;
         // The terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
         public float ParkValue; public int ParksCounted;
         // The bonus of a park lift (a T-bar) that serves a counted park (Result.ParkLiftValue), not in ParkValue. 0 without one.
@@ -698,6 +701,8 @@ namespace SkiResortMod.Systems
             public int HazardClosed, HazardDebris;   // trails shut for danger / debris (HazardReason 2 / 3), the problem list's counts
             public int RunsClosed, LiftsClosed;      // open trails closed now, complete lifts that take no riders now
             public int RunsUnlit;                    // open trails without lights, not in RunsClosed: the dark closes them
+            public int CatTracksOpen, CatTracksPartly, CatTracksClosed, CatTracksUnlit;   // the cat tracks in the four counts above
+            public int CatTracksUnserved, CatTracksFlat;                                  // the cat tracks in the score's RunsUnserved and RunsFlat
             public int LodgesClosedByResort;   // inactive lodges the resort closed for the off-season (OffSeasonStaffSystem.IsClosedByResort)
             public double RunsValueFull;
             public float TopM;                 // −∞ = none
@@ -2344,6 +2349,17 @@ namespace SkiResortMod.Systems
                         work.RunsOpen++;
                     else if (openNow > 0.0)
                         work.RunsPartly++;
+                    if (catTrack)
+                    {
+                        if (openNow >= 1.0)
+                            work.CatTracksOpen++;
+                        else if (openNow > 0.0)
+                            work.CatTracksPartly++;
+                        if (!served)
+                            work.CatTracksUnserved++;
+                        if (view.Input.State == SkiResortScore.BandState.Rated && view.Input.Band == SkiResortScore.BandFlat)
+                            work.CatTracksFlat++;
+                    }
                     work.RunsValueFull += HubRules.RunValueFull(in part);
                 }
                 Part(m_RunPartTicks, RunPartScore, ref tp);
@@ -2382,6 +2398,7 @@ namespace SkiResortMod.Systems
                     Resort = resort,
                     RateState = row.RateState,
                     Band = row.Band,
+                    CatTrack = catTrack,
                     EuGreen = row.Band == 1 && DisplayUnits.EuClassOf(row.Band, row.GradePct) == EuClass.Green,
                     LengthM = row.LengthM,
                     AreaM2 = row.AreaM2,
@@ -2471,9 +2488,17 @@ namespace SkiResortMod.Systems
                     m_Work[resort].HazardDebris++;
                 // a trail counted open by its snow that takes no skiers now (the player's Close or a hazard)
                 if (member && openNow >= 1.0 && trailKind > 0 && !HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.Live, (HazardReason)hazard))
+                {
                     m_Work[resort].RunsClosed++;
+                    if (catTrack)
+                        m_Work[resort].CatTracksClosed++;
+                }
                 else if (member && openNow >= 1.0 && lightSpacing <= 0)
+                {
                     m_Work[resort].RunsUnlit++;
+                    if (catTrack)
+                        m_Work[resort].CatTracksUnlit++;
+                }
                 Part(m_RunPartTicks, RunPartHazard, ref tp);
                 TrailSnowModel gunModel = TrailSnow?.ModelOf(row.Entity);   // a trail reads its own snow model, not the polygon runs' gun state
                 RunGunWhy trailGunWhy = RunGunWhy.None;
@@ -2511,8 +2536,8 @@ namespace SkiResortMod.Systems
                     GroomPct = groomPct,
                 });
                 m_RunTops.Add(row.NodeTopPos);
-                if (!m_FrozenTrails.IsFrozenArea(row.Entity))
-                    m_ReachTops.Add(row.NodeTopPos);   // an old run waiting for the conversion takes no skier: not one of the lift's trails
+                if (!m_FrozenTrails.IsFrozenArea(row.Entity) && !catTrack)
+                    m_ReachTops.Add(row.NodeTopPos);   // an old run waiting for the conversion takes no skier, a cat track is no trail
                 m_RunOutlines.Add(row.OutlineXZ); // the catalog row's arrays, by reference (the link graph keeps while they are unchanged)
                 m_RunHeights.Add(row.OutlineY);
                 m_RunAreas.Add(bound ? resort : -1);
@@ -3196,6 +3221,7 @@ namespace SkiResortMod.Systems
                     Sign = sign,
                     Kind = notLinked ? 1 : 0,
                     Runs = a.Runs,
+                    CatTracks = a.CatTracks,
                     Rated = a.Rated,
                     Flat = a.Flat,
                     Green = a.Green,
@@ -3252,9 +3278,12 @@ namespace SkiResortMod.Systems
                 {
                     live.RunsOpen = work.RunsOpen;
                     live.RunsPartly = work.RunsPartly;
+                    live.CatTracksOpen = work.CatTracksOpen;
+                    live.CatTracksPartly = work.CatTracksPartly;
                     live.OutOfHours = AreaOutOfHours(in v);
                     // after sunset with lit lifts running; once the lifts stop, the hub's tile reads 0 open by itself (hubRules.areaShut)
                     live.RunsClosed = work.RunsClosed + (live.Dark && !live.OutOfHours ? work.RunsUnlit : 0);
+                    live.CatTracksClosed = work.CatTracksClosed + (live.Dark && !live.OutOfHours ? work.CatTracksUnlit : 0);
                     live.LiftsClosed = work.LiftsClosed;
                     live.Attraction = r.Attraction;
                     live.AttractionFull = r.AttractionFullEfficiency;
@@ -4090,10 +4119,11 @@ namespace SkiResortMod.Systems
                     Factors = m_PFactors,
                     Lifts = m_PLifts,
                     LiftRows = row.LiftRows, Runs = row.Runs,
-                    RunsUnserved = hasResult ? r.RunsUnserved : 0,
+                    // the counts the rows print are trails; Runs stays the rule's number (NoRuns)
+                    RunsUnserved = hasResult ? Math.Max(0, r.RunsUnserved - work.CatTracksUnserved) : 0,
                     RunsUnrateable = a.Unrateable,
-                    RunsRating = Math.Max(0, row.Runs - row.Rated - a.Unrateable),
-                    RunsFlat = hasResult ? r.RunsFlat : 0,
+                    RunsRating = Math.Max(0, row.Runs - row.CatTracks - row.Rated - a.Unrateable),
+                    RunsFlat = hasResult ? Math.Max(0, r.RunsFlat - work.CatTracksFlat) : 0,
                     HazardClosedTrails = notLinked ? 0 : work.HazardClosed,
                     HazardDebrisTrails = notLinked ? 0 : work.HazardDebris,
                     BackcountryPct = hasResult ? r.BackcountryPercent : city.BackcountryPct,
@@ -4431,6 +4461,7 @@ namespace SkiResortMod.Systems
                 h = MixS(h, r.Name);
                 h = MixB(h, r.CustomName);
                 h = Mix(h, (uint)r.Runs);
+                h = Mix(h, (uint)r.CatTracks);
                 h = Mix(h, (uint)r.Rated);
                 h = Mix(h, (uint)(r.Flat | r.Green << 8 | r.Blue << 16 | r.Black << 24));
                 h = Mix(h, (uint)r.EuGreen);
@@ -4460,6 +4491,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.Status);
                 h = Mix(h, (uint)r.RunsOpen);
                 h = Mix(h, (uint)r.RunsPartly);
+                h = Mix(h, (uint)r.CatTracksOpen | (uint)r.CatTracksPartly << 10 | (uint)r.CatTracksClosed << 20);
                 h = MixB(h, r.SnowEstimated);
                 h = MixF(h, r.SnowPct);
                 h = MixF(h, r.SnowDepthCm);
@@ -4924,7 +4956,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < m_Runs.Count; k++)
             {
                 RunStats run = m_Runs[k];
-                if (run.Sign == r.Sign && run.Band == -2)
+                if (run.Sign == r.Sign && run.Band == -2 && !RunKindRules.IsCatTrackLink(run.Kind))
                     unrateable++;
             }
             for (int k = 0; k < m_Lifts.Count; k++)
@@ -4934,9 +4966,9 @@ namespace SkiResortMod.Systems
                     completeLifts++;
             }
             sb.Append("    resort ").Append(i + 1).Append(" '").Append(r.Name).Append("' ").Append(notLinked ? "(not linked)" : SkiLog.Ent(r.Sign))
-              .Append(": runs ").Append(r.Runs).Append(" (rated ").Append(r.Rated).Append(": ")
+              .Append(": runs ").Append(r.Runs).Append(", of them cat tracks ").Append(r.CatTracks).Append(" (trails rated ").Append(r.Rated).Append(": ")
               .Append(r.Flat).Append('/').Append(r.Green).Append('/').Append(r.Blue).Append('/').Append(r.Black).Append('/').Append(r.DoubleBlack)
-              .Append(", unrateable ").Append(unrateable).Append(", being rated ").Append(Math.Max(0, r.Runs - r.Rated - unrateable))
+              .Append(", unrateable ").Append(unrateable).Append(", being rated ").Append(Math.Max(0, r.Runs - r.CatTracks - r.Rated - unrateable))
               .Append("), area ").Append(F(r.AreaM2 / 10000f, "F1")).Append(" ha, vertical ").Append(F(r.VerticalM, "F0")).Append(" m")
               .Append(r.VerticalApprox ? " (approx)" : "")
               .Append(", lodges ").Append(r.Lodges).Append(" (").Append(hasLive ? l.LodgesActive : -1).Append(" on)")

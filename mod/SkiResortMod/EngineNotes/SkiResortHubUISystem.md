@@ -593,8 +593,12 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
-- 159 (avalanche cannons): `buildings` rows have `idle` (`CannonIdle`): why a cannon fires for no trail. `units` of a cannon is the number of trails it
+- 160 (avalanche cannons): `buildings` rows have `idle` (`CannonIdle`): why a cannon fires for no trail. `units` of a cannon is the number of trails it
   fires for. The building card has two more facts (39, 40).
+- 159 (trails without cat tracks, what comes after the build): `resorts` rows have `catTracks` (of `runs`), and `rated` and the bands
+  leave them out. `resortLive` has `catTracksOpen`, `catTracksPartly` and `catTracksClosed` (of the three run counts). Each text that
+  counts trails shows runs minus cat tracks (hubRules.ts `trailsOf`, `trailsBySnow`). The rules still read the run counts. A plan sheet row
+  has `need` (`SHEET_NEED`) and `station`: what the base station of a built lift lacks.
 - 158 (news seen): trigger `newsSeen`, the News page shows. `SetOpen(false)` ends `fresh` only after it, so a closed hub without a look at the page
   keeps the entries new.
 - 157 (news): binding `news`, the entries of `SkiNewsSystem` (saved, `SkiNews` on the city), the newest first. `kind` = `SkiNewsKind`, `fresh` =
