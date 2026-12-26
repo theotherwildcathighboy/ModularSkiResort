@@ -8,8 +8,7 @@
 // service, shared, topEnd}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
 // a trigger, an area switch or a Close lift / Open lift applied (SkiRiderSystem.ServiceRevision); pushed only when the snapshot changed.
-// Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed),
-// setLiftSummer (the lower lift of a mid station, open).
+// Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed), setLiftSummer (lift, open).
 // Reads SkiRiderSystem's public API only (L1-REPORT.md section 2, L2-REPORT.md section 2): DayCounts, RidersOf(Holding), ServiceOf,
 // IsPlayerClosed, ServiceRevision, RequestClose / RequestOpen, and L3's HubRiders (SkiRiderSystem.Hub.cs: the visible riders to name).
 // Main thread, UIUpdate.

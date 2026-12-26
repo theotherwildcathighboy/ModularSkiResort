@@ -5,8 +5,7 @@
 // MS-4 the snap: in reach only, the other role only, the nearest free front
 // MS-5 carrying a station's parts to the snapped place keeps them where they are in the station
 // MS-6 the ground behind an upper base: level and normal hills fit, a wall does not, and a steeper hill never fits better
-// MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open
-// MS-10 the wiring, by source text
+// MS-9 summer: open for a pair that appears in play, closed for one that a save brings; it runs only with both lifts complete and open; MS-10 its wiring
 
 using System;
 using System.Collections.Generic;

@@ -1298,6 +1298,9 @@ namespace SkiResortMod.Systems
         /// (SkiLiftChargeSystem.CarriesSights).</summary>
         internal bool RunsForSights(in RideLoop loop) => loop.Shuttle || (m_Charge != null && m_Charge.CarriesSights(loop.Base, loop.Top));
 
+        /// <summary>Moves whenever RunsForSights may answer otherwise.</summary>
+        internal int SightsRevision => m_Charge?.SightsRevision ?? 0;
+
         /// <summary>The line wait (s) at a base for the entry pick: its line now (LineCountAt, once per pass) plus this pass's picks.</summary>
         private float EntryWaitS(Entity baseStation)
         {

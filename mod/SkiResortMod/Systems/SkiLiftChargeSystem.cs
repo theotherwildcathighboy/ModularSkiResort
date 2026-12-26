@@ -171,6 +171,9 @@ namespace SkiResortMod.Systems
         internal bool CarriesSights(Entity baseStation, Entity top) =>
             m_Snapshots == 0 && !m_Disabled ? Mid.OpenInSummer(baseStation, top) : PairFlag(baseStation, top, PairSights);
 
+        /// <summary>Moves whenever CarriesSights may answer otherwise.</summary>
+        internal int SightsRevision => unchecked(Revision * 31 + Mid.SummerRevision);
+
         /// <summary>The lift is outside its lift hours now (LiftCharge.OutOfHours): the hub's "closed for the night". Main thread.</summary>
         internal bool IsOutOfHours(Entity stationA, Entity stationB) => PairFlag(stationA, stationB, PairOutOfHours);
 

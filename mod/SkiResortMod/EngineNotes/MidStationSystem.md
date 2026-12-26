@@ -74,19 +74,19 @@ Off-season both halves run like a tram (`LiftCharge.Sights`) while the pair is o
 (`MidStationRules.RunsInSummer`). A lodge near the lift's own base station sends the sightseers, or the lower lift brings them. The lift is then
 not closed, bills in full, and no closed trail blocks its top (`SkiRiderSystem.RunsForSights`). Any other gondola stands still in summer.
 
-- **The choice** is `SkiSetting.SummerOpen` on the lower base station. A pair without the row gets it at the next pass: 1 when it appeared in play,
-  0 when the first pass after a load finds it (a save from before the choice). The hub writes it with `setLiftSummer`.
-- **The season turns.** The graph keeps the flag per lift (`m_GraphLiftShuttle`). `SkiCarrierSystem.SyncSights` compares it every 64 frames and owes the
-  open pass, so the top opens within about a second of the charge's snapshot.
-- **After a load** the season is not known at once. Until then a pair that is open in summer counts as carrying sightseers, or the graph would block
-  its top and the line of a saved summer day would leave.
+- **The choice** is `SkiSetting.SummerOpen` on the lower base station. A pair without the row gets it at the next pass. A pair that
+  appeared in play gets 1. A pair that the first pass after a load finds gets 0: its save is from before the choice. The hub writes it with `setLiftSummer`.
+- **The season turns.** The graph keeps the flag per lift (`m_GraphLiftShuttle`). `SkiCarrierSystem.SyncSights` compares it when the charge's snapshot
+  or a pair changes (`SightsRevision`), else every 64 frames, and owes the open pass. So the top opens right after the snapshot.
+- **After a load** the season is not known at once. Until then a pair that is open in summer counts as carrying sightseers. Else the graph would
+  block its top, and the line of a saved summer day would leave.
 - **The fare** is asked at the sale (`SkiLiftChargeSystem.TakesSightseers`): no ride is sold while nobody can board.
 
 ## The power
 
 An upper base gets its power from the lower lift. That is one `ElectricityFlowEdge` in the electricity graph. It goes from the lower base's node
-to a node of the upper base's low-voltage stub. It stands as long as the pair stands and the lower base has a supply (a wire, a road or a feed of its
-own), also beside a power line of the upper base's own. Then a dead line, or one that only leads on to a consumer, cuts nothing.
+to a node of the upper base's low-voltage stub. It stands as long as the pair stands and the lower base has a supply: a wire, a road or a feed of its own.
+A power line of the upper base's own does not end it. So a dead line, or one that only leads on to a consumer, cuts nothing.
 
 No power counts twice. `ElectricityFlowJob` solves one flow over the whole graph, and a building draws through its one consumer edge
 (`ElectricityBuildingConnection.m_ConsumerEdge`, read by `DispatchElectricitySystem`). Production and trade are read from their own edges. A second
@@ -109,7 +109,7 @@ ones and deletes doubles.
 
 A chain of mid stations is fed from below, lift by lift. No power at the lower base means no power at the upper one, unless it has its own. The hub
 then says that the lower lift feeds it (`LiftPowerCause.LowerLift`). `MidStationSystem.IsFed` says whether a base is fed: `StationLvStubProbe` counts it
-as a wire, so the game's "not connected" icon goes and the ring is green. Before the first pass of a load it reads the saved feed. A change tags
+as a wire. So the game's "not connected" icon goes and the ring is green. Before the first pass of a load it reads the saved feed. A change tags
 the station `Updated`, so `PowerBridgeSystem` reads its supply again.
 
 ## Developer test: cabins that run through

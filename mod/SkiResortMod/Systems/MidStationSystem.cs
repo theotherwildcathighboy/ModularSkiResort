@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
 
         internal void SetSummerOpen(Entity lowerBase, bool open)
         {
-            EntityManager.SetSetting(lowerBase, SkiSetting.SummerOpen, open ? 1 : 0);
+            EntityManager.SetSetting(lowerBase, SkiSetting.SummerOpen, open ? 1 : 0);   // perf-sync-ok: a click, and once per pair
             SummerRevision++;
         }
 

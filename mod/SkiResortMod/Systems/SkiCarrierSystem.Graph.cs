@@ -247,14 +247,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Owes the open pass when a lift began or stopped taking the skiers its top transfers bring (SkiRiderSystem.LeadsOn): the
-        /// reach of the lifts below it changed with no trail opened or closed. Read at a close or a reopening (ServiceRevision), else every
-        /// LiftServiceFrames.</summary>
+        /// reach of the lifts below it changed with no trail opened or closed. Read at a close or a reopening (ServiceRevision), when the
+        /// sightseeing lifts change (SightsRevision), else every LiftServiceFrames.</summary>
         private void SyncLiftService()
         {
-            int rev = m_Riders.ServiceRevision;
-            if (rev == m_LiftServiceRev && m_Frame - m_LiftServiceFrame < LiftServiceFrames)
+            int rev = m_Riders.ServiceRevision, sights = m_Riders.SightsRevision;
+            if (rev == m_LiftServiceRev && sights == m_SightsRev && m_Frame - m_LiftServiceFrame < LiftServiceFrames)
                 return;
             m_LiftServiceRev = rev;
+            m_SightsRev = sights;
             m_LiftServiceFrame = m_Frame;
             for (int l = 0; l < m_LiftLeadsOn.Count && l < m_GraphLifts.Count; l++)
             {
@@ -284,7 +285,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly List<bool> m_LiftLeadsOn = new List<bool>();   // each graph lift at the last open pass (PublishTopBlocked)
-        private int m_LiftServiceRev = int.MinValue, m_LiftServiceFrame;
+        private int m_LiftServiceRev = int.MinValue, m_SightsRev, m_LiftServiceFrame;
 
         /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, and which run for
         /// sightseers: the tram, off-season also a gondola with a mid station.</summary>
