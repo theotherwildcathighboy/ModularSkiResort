@@ -1,5 +1,5 @@
 /*
- * src/hub/mountainRules.ts - the pure rules of the Overview's painted mountain (Mountain.tsx): where the chairs stand on a
+ * src/hub/mountainRules.ts - the pure rules of the Overview's painted mountain (Mountain.tsx, mountainMotion.ts): where the chairs stand on a
  * rope, which layer the hour and the weather put over the picture, which lift is at fault. Tested by tools/test-hub-rules.js (T-mountain).
  * Units: rem in the picture's box MOUNTAIN_W x MOUNTAIN_H. C# sends the picture's points in 1/10,000 of its width and height.
  */
@@ -143,6 +143,15 @@ export function chairCounts(lengths: readonly number[], trams: readonly boolean[
 
 function wanted(length: number): number {
   return 2 * Math.max(1, Math.round(length / CHAIR_GAP));
+}
+
+/** The picture's pace: a chair goes up in an eighth of the real ride. All lifts share it, so a fast lift still passes a slow one. */
+const PACE = 8;
+
+/** Seconds for one way in the picture. */
+export function wayS(l: LiftRow | null): number {
+  const ride = l && l.rideTimeS > 0 ? l.rideTimeS : l && l.lengthM > 0 && l.speedMps > 0 ? l.lengthM / l.speedMps : 240;
+  return Math.max(4, ride / PACE);
 }
 
 // ---- the state ------------------------------------------------------------------------------------------------------------------------

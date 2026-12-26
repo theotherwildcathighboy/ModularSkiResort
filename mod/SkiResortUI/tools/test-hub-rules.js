@@ -44,7 +44,7 @@ function load(srcDir, ts) {
       }
       throw new Error(`test-hub-rules: unexpected import "${spec}" from ${file} (hubRules.ts must stay pure)`);
     };
-    vm.runInNewContext(out, { require: req, module: mod, exports: mod.exports, __BUILD_STAMP__: "test", console, Map, Set, Math, Number }, { filename: abs });
+    vm.runInNewContext(out, { require: req, module: mod, exports: mod.exports, __BUILD_STAMP__: "test", console, Map, Set, Math, Number, Date: CLOCK, window: CLOCK }, { filename: abs });
     return mod.exports;
   };
   const rules = compile(path.join(srcDir, "hub", "hubRules.ts"));
@@ -56,12 +56,15 @@ function load(srcDir, ts) {
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
     map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
     ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")), side: compile(path.join(srcDir, "hub", "sideRules.ts")),
-    mt: compile(path.join(srcDir, "hub", "mountainRules.ts")) };
+    mt: compile(path.join(srcDir, "hub", "mountainRules.ts")), mm: compile(path.join(srcDir, "hub", "mountainMotion.ts")) };
 }
+
+/** The time and the timers the modules see (T-mountain.11 turns it by hand). */
+const CLOCK = { at: 1000, tick: null, ended: 0, now: () => CLOCK.at, setInterval: (fn) => { CLOCK.tick = fn; return 7; }, clearInterval: () => { CLOCK.ended++; } };
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, seen: SR, side: SV, mt: MT } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, seen: SR, side: SV, mt: MT, mm: MM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -4853,6 +4856,7 @@ function run(srcDir) {
     const moves = [...css.matchAll(/^\s*(transition|animation)[a-z-]*:.*$/gm)];
     eq("T-motion.1 every transition and animation of the hub stands under .motion", [from > 0, moves.length > 0, moves.filter((m) => m.index < from || m.index > to).map((m) => m[0].trim())], [true, true, []]);
     eq("T-motion.2 no motion takes longer than 0.7 s, none runs endlessly", moves.filter((m) => /infinite/.test(m[0]) || [...m[0].matchAll(/([\d.]+)(m?s)\b/g)].some((x) => Number(x[1]) * (x[2] === "ms" ? 0.001 : 1) > 0.7)).map((m) => m[0].trim()), []);
+    eq("T-motion.4 only the mountain's chairs move longer, and only one file sets a transition itself", fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && /style\.transition|transition:\s*[`"']|WebkitTransition/.test(fs.readFileSync(path.join(srcDir, "hub", f), "utf8"))), ["mountainMotion.ts"]);
     const sounds = fs.readFileSync(path.join(srcDir, "hub", "sounds.ts"), "utf8");
     const game = fs.readFileSync(path.join(__dirname, "..", "types", "ui.d.ts"), "utf8");
     const used = [...sounds.matchAll(/(?:: |\[)"([a-z-]+)"/g)].map((m) => m[1]);
@@ -4860,7 +4864,7 @@ function run(srcDir) {
       fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && f !== "sounds.ts" && /playSound/.test(fs.readFileSync(path.join(srcDir, "hub", f), "utf8")))], [5, [], []]);
   }
 
-  // T-mountain: the painted mountain of the Overview (mountainRules.ts)
+  // T-mountain: the painted mountain of the Overview (mountainRules.ts, mountainMotion.ts)
   {
     const pts = [1000, 8000, 1, 2000, 7000, 1, 3000, 6000, 1, 5000, 4000, 0, 7000, 2000, 1, 9000, 1000, 1], r = MT.ropeOf(pts), len = MT.ropeLength(r);
     eq("T-mountain.1 a rope keeps its ends and its bends, not each tower; one point is no rope", [r.x.length < 6, r.x[0], r.y[0], r.x[r.x.length - 1], MT.ropeOf([1, 2, 1])], [true, 44, 192, 396, null]);
@@ -4871,6 +4875,8 @@ function run(srcDir) {
     const few = MT.chairCounts([200, 40, 300], [false, false, true]), ten = MT.chairCounts(Array(10).fill(260), Array(10).fill(false));
     eq("T-mountain.3 at most 40 chairs; two on a tram, more on a longer lift, an even number; with too many lifts the shortest ones have none",
       [MT.CHAIRS_MAX, sum(many) <= 40, many[0], many[29] >= 2, few[2], few[0] > few[1], few[1] >= 2, [...many, ...few, ...ten].every((n) => n % 2 === 0), sum(ten) <= 40], [40, true, 0, true, 2, true, true, true, true]);
+    eq("T-mountain.4 a chair goes at an eighth of the real ride's time, at least 4 s; a lift without numbers still moves",
+      [MT.wayS({ rideTimeS: 400 }), MT.wayS({ rideTimeS: 8 }), MT.wayS({ rideTimeS: 0, lengthM: 1000, speedMps: 2.5 }), MT.wayS(null)], [50, 4, 50, 30]);
     const box = [1, 1.24, 1.25, 1.5].map((s) => [s, MT.mountainBox(s)]);
     eq("T-mountain.5 the picture covers its box at every text size, as wide as the panel; from 1.25 on it is the low strip",
       box.map(([s, b]) => [b.up >= 0 && MT.MOUNTAIN_H * b.zoom - b.up >= b.h, Math.abs(MT.MOUNTAIN_W * b.zoom - MT.mountainWidth(s)) < 1e-6, b.h === MT.STRIP_H]), [[true, true, false], [true, true, false], [true, true, true], [true, true, true]]);
@@ -4889,6 +4895,29 @@ function run(srcDir) {
 
     const mtCss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\r\n/g, "\n"), tsx = fs.readFileSync(path.join(srcDir, "hub", "Mountain.tsx"), "utf8");
     eq("T-mountain.14 the words lie over the picture and its dark edge", [/\n\.mtOver \{\n  position: relative;/.test(mtCss), tsx.indexOf("styles.mtEdge") > 0 && tsx.indexOf("styles.mtEdge") < tsx.indexOf("styles.mtOver")], [true, true]);
+    // The chairs in motion
+    {
+      const line = MT.ropeOf([0, 10000, 1, 10000, 10000, 1]), els = [0, 1].map(() => ({ style: {} })), xOf = (e) => Number(/translate3d\(([-\d.]+)rem/.exec(e.style.transform)[1]), clocks = new Map();
+      const lift = [{ rope: line, wayS: 44, tram: false, chairs: els.map((el, i) => ({ el, turn: i })) }], step = () => { CLOCK.at += 1000; CLOCK.tick(); };
+      clocks.set("1:1", { turned: 0.1, runs: false });
+      const m = MM.moveChairs(lift, clocks, ["1:1"]), x0 = xOf(els[0]), still = els[0].style.transition;
+      step();
+      const x1 = xOf(els[0]);
+      m.run([true]);
+      const x2 = xOf(els[0]);
+      step(); step();
+      const x3 = xOf(els[0]), other = xOf(els[1]);
+      m.run([false]);
+      const x4 = xOf(els[0]), held = els[0].style.transition;
+      step(); step();
+      eq("T-mountain.11 the chairs of a lift that stands do not move; one that runs glides 10 rem a second here, the other side comes down",
+        [x0, still, x1, Math.round(x2 - x1), Math.round(x3 - x2), other < 396, xOf(els[0]) === x4], [44, "none", 44, 10, 20, true, true]);
+      eq("T-mountain.12 a stop holds the chair where it is seen, behind the place it was on the way to", [held, x4 < x3, x3 - x4 < 20], ["none", true, true]);
+      m.stop();
+      const again = [{ style: {} }, { style: {} }];
+      MM.moveChairs([Object.assign({}, lift[0], { chairs: again.map((el, i) => ({ el, turn: i })) })], clocks, ["1:1"]).stop();
+      eq("T-mountain.13 a page that opens again finds the chairs where it left them, and no timer stays", [xOf(again[0]), CLOCK.ended], [x4, 2]);
+    }
   }
 
   const hr = require("./test-history-rules").run(srcDir);
