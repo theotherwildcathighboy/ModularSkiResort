@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Builds the assets of the new looks with Blender, one after the other, and stops at the first failed check (all rights reserved, see LICENSE).
- *   node tools/r366/export.js --group towers|buildings|cannon [--with gondola,pump,riser,tram]          prints the commands, builds nothing
+ *   node tools/r366/export.js --group towers|buildings|cannon|bend [--with gondola,pump,riser,tram]          prints the commands, builds nothing
  *   ... --go [--from <step>] [--only <step,...>]    builds into assets/import. A folder that is there already stops the run, --again replaces it
  * Checks of each step: exit code 0, the PASS line, no validation error, the triangles of the reviewed build, the hash of the shared sheet.
  * --counts: other triangle counts are printed and do not stop the run (after a change of a generator; then correct the list below).
@@ -72,11 +72,11 @@ const GROUPS = {
     buildings: (on) => [
         fixed("drive", "SkiLiftBaseStationU", "U", words("--thin-rope --no-hosted-tower --rig --comm-arm"), [9936, 3182, 500]),
         fixed("return", "SkiLiftTopStationV", "V", ["--rig", "--rig-hosted", into("towers", "Q", "SkiLiftTowerET62Q"), "--runout", "r147"], [3578, 1344, 153]),
-        detach("base", "--no-hosted-tower", "I", "detachable", "SkiDQBaseStationI", [10906, 2085, 489]),
-        detach("top", "", "I", "detachable", "SkiDQTopStationI", [9812, 2141, 489]),
+        detach("base", "--no-hosted-tower", "I", "detachable", "SkiDQBaseStationI", [10906, 2085, 437]),
+        detach("top", "", "I", "detachable", "SkiDQTopStationI", [9812, 2141, 420]),
         ...(on.includes("gondola") ? [
-            detach("base", "--gondola --hall-frame light --seam --through --rope-knuckle --no-hosted-tower --back r130", "J", "gondola", "SkiGondolaBaseStationJ", [10396, 2453, 489]),
-            detach("top", "--gondola --hall-frame light --seam --through --rope-knuckle --wx-mast flange", "J", "gondola", "SkiGondolaTopStationJ", [10334, 2315, 490]),
+            detach("base", "--gondola --hall-frame light --seam --through --rope-knuckle --no-hosted-tower --back r130", "J", "gondola", "SkiGondolaBaseStationJ", [10308, 2453, 489]),
+            detach("top", "--gondola --hall-frame light --seam --through --rope-knuckle --wx-mast flange", "J", "gondola", "SkiGondolaTopStationJ", [10334, 2315, 488]),
         ] : []),
         lodge("sheet", "SkiSchoolCommercialHighL", "L", [7366, 1106, 436], "--recipe school --glass win --interior-keyword CommercialHigh", { minutes: 45 }),
         lodge("aframe", "SkiLodgeAFrameCommercialHighL", "L", [14489, 1828, 500], `--recipe L1 --glass win --interior-keyword CommercialHigh ${OWNER}`, { dir: "lodges" }),
@@ -94,6 +94,8 @@ const GROUPS = {
     ],
     cannon: () => [{ id: "cannon", script: "avalanche_cannon.py", asset: "SkiAvalancheCannon", dir: into("buildings", "A"), tris: [3103, 1529, 489],
         args: ["--out", into("buildings", "A")] }],
+    bend: () => [{ id: "bend", script: "gondola_mid_bend.py", asset: "SkiGondolaMidBend", dir: into("props", "A"), tris: [2284, 1132, 336],
+        args: ["--out", into("props", "A")] }],
 };
 
 // the tram top draws the sheet of base H: its maps must lie beside the build under the name of letter G. Git ignores maps, so they are looked for in every checkout
@@ -159,7 +161,7 @@ function check(step, started, code, log) {
 
 (async () => {
     const group = arg("--group");
-    if (!GROUPS[group]) die("give --group towers, buildings or cannon");
+    if (!GROUPS[group]) die("give --group towers, buildings, cannon or bend");
     const on = switches.parse(arg("--with"));
     if (on.length && group !== "buildings") die("--with belongs to --group buildings");
     let steps = GROUPS[group](on);

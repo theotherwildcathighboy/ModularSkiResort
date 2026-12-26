@@ -682,7 +682,8 @@ else {
         $shOk++
     }
     # the prefabs of a type that only developer builds offer wait for their release (gate tools/check-unreleased.js)
-    $unreleased = @((Get-Content -LiteralPath (Join-Path $PSScriptRoot "unreleased-prefabs.json") -Raw | ConvertFrom-Json).prefixes)
+    $unreleasedList = Get-Content -LiteralPath (Join-Path $PSScriptRoot "unreleased-prefabs.json") -Raw | ConvertFrom-Json
+    $unreleased = @($unreleasedList.prefixes) + @($unreleasedList.objects)
     $waiting = 0
     foreach ($k in ($live.Keys | Sort-Object)) {
         $rootName = $k.Substring($k.IndexOf(':') + 1)
@@ -692,7 +693,7 @@ else {
         }
     }
     $relState = if ($shipped.released) { "released $($shipped.released)" } else { "provisional, not released" }
-    if ($waiting -gt 0) { $rows.Add("OK    SHIPPED   $waiting prefab(s) of unreleased types ($($unreleased -join ', ')) are not frozen yet") }
+    if ($waiting -gt 0) { $rows.Add("OK    SHIPPED   $waiting unreleased prefab(s) ($($unreleased -join ', ')) are not frozen yet") }
     $rows.Add("OK    SHIPPED   $shOk of $(@($shipped.prefabs).Count) frozen prefab(s) present with their CID ($relState; list of $($shipped.generated))")
 
     # A building or vehicle can be selected, and its panel shows Assets.NAME[prefab]: without a string the player reads the raw key.
