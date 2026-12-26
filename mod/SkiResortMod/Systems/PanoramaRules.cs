@@ -201,12 +201,18 @@ namespace SkiResortMod.Systems
         /// crest, the big flanks the foot, so the lit / shade split runs down from each peak like a spur). Each layer a step darker and
         /// more modeled toward the viewer (at most a third of the resort's contrast), a short haze band only at its foot.
         /// <paramref name="soft"/>: the split is a wide blend, so a broad flank shows no upright edge.</summary>
-        public static float3 SynthRidgeColor(int layer, float x01, float below, float sunSlope, uint seed, bool soft, in PanoramaStyle look, float bare = 0f)
+        public static float3 SynthRidgeColor(int layer, float x01, float below, float sunSlope, uint seed, bool soft, in PanoramaStyle look, float bare = 0f, bool calm = false)
         {
             float lt = layer / (SynthLayers - 1f);
             float3 bas = math.lerp(math.lerp(math.lerp(look.BackFar, look.Summer.BackFar, bare), look.SkyHorizon, 0.3f), math.lerp(look.BackNear, look.Summer.BackNear, bare) * 0.94f, lt);
             float con = math.lerp(0.07f, 0.16f, lt);
             float wob = (Noise(x01 * 30f + below * 2f, layer * 3.7f, seed + 11u) - 0.5f) * 0.2f;
+            if (calm)
+            {
+                // low hills in the haze: one wash each, a little lighter to the sun, no peaks and no folds
+                float3 hill = math.lerp(bas * (1f - 0.10f * lt), bas * 1.05f, math.smoothstep(-1.2f, 1.2f, sunSlope * 14f + wob));
+                return math.lerp(hill, math.lerp(look.BackHaze, look.SkyHorizon, 0.55f), 0.22f + 0.5f * math.smoothstep(0.1f, 1f, below));
+            }
             float edge = soft ? SynthSoftEdge : 0.12f;
             float lit = math.smoothstep(-edge, edge, sunSlope * 14f + wob);
             float3 shade = bas * (1f - con * new float3(1.15f, 1f, 0.55f)), litC = math.lerp(bas, math.lerp(look.BackSun, look.Summer.BackSun, bare), math.saturate(con * 3.2f));
@@ -219,6 +225,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>The flank window of SynthRidgeColor in frame widths: SynthFlankWindow.x at the crest, + .y x below.</summary>
         public static readonly float2 SynthFlankWindow = new float2(0.004f, 0.05f);
+
+        /// <summary>The crest of a calm hill layer 0..1 (the Overview's mountain): long soft waves.</summary>
+        public static float CalmRidgeProfile(float x01, int layer, uint seed) =>
+            0.72f * Noise(x01 * (1.7f + 0.9f * layer) + 3f * layer, layer * 3.1f, seed) + 0.22f * Noise(x01 * 5.3f, layer * 3.1f + 1.7f, seed + 7u) + 0.06f * Noise(x01 * 23f, layer + 0.5f, seed + 13u);
 
         /// <summary>A synthesized ridge's crest height 0..1 at x01 across the frame: ridged noise (peaks, not dunes) plus a finer octave.</summary>
         public static float SynthRidgeProfile(float x01, int layer, uint seed)
@@ -390,6 +400,8 @@ namespace SkiResortMod.Systems
             public float DMin;
             public int TableCount;
             public float Phi0, Phi1, Phi2, K, KFar, HRef;
+            /// <summary>The depth (m) the pitch takes from Phi1 to Phi2 behind the resort (BackRampM; shorter in a flat view).</summary>
+            public float RampM;
             public float Scale, ColCenter, RowBase;
             public int Width, Height;
             /// <summary>The sun's side: -1 behind the left shoulder, +1 behind the right (picked per view: more trail length in sun).</summary>
@@ -417,6 +429,7 @@ namespace SkiResortMod.Systems
                 Phi2 = math.radians(phi2Deg),
                 K = Exaggeration,
                 KFar = Exaggeration,
+                RampM = BackRampM,
                 HRef = hRef,
                 Scale = 1f,
                 SunSign = -1f,
@@ -439,9 +452,9 @@ namespace SkiResortMod.Systems
         public static float PhiAt(in View v, float d)
         {
             float t1 = math.smoothstep(v.DA, math.max(v.DB, v.DA + 1f), d);
-            float t2 = math.smoothstep(v.DB, v.DB + BackRampM, d);
+            float t2 = math.smoothstep(v.DB, v.DB + v.RampM, d);
             float phi = v.Phi0 + (v.Phi1 - v.Phi0) * t1 + (v.Phi2 - v.Phi1) * t2;
-            float past = d - (v.DB + BackRampM);
+            float past = d - (v.DB + v.RampM);
             return past > 0f ? phi * math.exp(-past / FarDecayM) : phi;
         }
 
@@ -694,7 +707,7 @@ namespace SkiResortMod.Systems
             /// streaks on open water 0..1 (WaterStreaks), and the view depth share 0 front .. 1 back of the resort (open water's gradient).
             /// All 0 on dry ground: GroundColor paints no water.</summary>
             public float Water, WaterOpen, WaterDeep, WindStreak, Glint, WaterFar;
-            /// <summary>Without snow (PanoramaSummer; Bare 0 = snow, the rest is not read then): the meadow noise 0..1, the fall colors 0..1 and
+            /// <summary>Without snow (PanoramaSummer; Bare 0 = snow, the rest is not read then): the meadow noise 0..1, the leaves (PanoramaState.Fall) and
             /// the resort's height range (m).</summary>
             public float Bare, Meadow, Fall, RangeM;
         }
@@ -791,12 +804,12 @@ namespace SkiResortMod.Systems
             float veil = math.smoothstep(StandWashFrom - 0.05f, StandWashFrom + 0.2f, s.Stand + (s.Scallop - 0.5f) * 0.25f + (s.Fine - 0.5f) * 0.08f)
                          * (0.7f + 0.6f * s.Scallop) * (1f - floor) * (1f - groom) * (1f - s.Far);
             float luma = 0.299f * c.x + 0.587f * c.y + 0.114f * c.z;
-            c = math.lerp(c, WashTint * (luma * WashDarken), WashAlpha * veil * (1f - s.Bare));
+            c = math.lerp(c, WashTint * (luma * WashDarken), WashAlpha * veil * (s.Fall > 1.5f ? 1f : 1f - s.Bare));
             if (s.Bare > 0f)
             {
                 // in leaf the stand is closed: one mass with a crisp edge, as the conifers'
                 float leaf = math.smoothstep(StandWashFrom - 0.03f, StandWashFrom + 0.04f, s.Stand + (s.Scallop - 0.5f) * 0.25f + (s.Fine - 0.5f) * 0.12f);
-                c = math.lerp(c, PanoramaSummer.LeafMass(s.Canopy, s.Fall, s.Scallop, look.Summer), leaf * s.Bare * FloorAlpha * (1f - floor) * (1f - groom) * (1f - s.Far));
+                c = math.lerp(c, PanoramaSummer.LeafMass(s.Canopy, s.Fall, s.Scallop, look.Summer), leaf * s.Bare * (s.Fall > 1.5f ? 0f : FloorAlpha) * (1f - floor) * (1f - groom) * (1f - s.Far));
             }
             // the backdrop planes, then aerial perspective
             if (s.Far > 0f)

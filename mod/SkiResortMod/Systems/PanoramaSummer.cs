@@ -22,9 +22,9 @@ namespace SkiResortMod.Systems
         {
             var s = new SummerLook
             {
-                Shadow = new float3(44f, 72f, 74f), GrassShade = new float3(76f, 108f, 76f), GrassMid = new float3(134f, 158f, 88f), GrassLit = new float3(176f, 188f, 106f),
+                Shadow = new float3(44f, 72f, 74f), GrassShade = new float3(62f, 98f, 78f), GrassMid = new float3(112f, 144f, 86f), GrassLit = new float3(178f, 184f, 104f),
                 HighShade = new float3(98f, 108f, 92f), HighMid = new float3(164f, 160f, 106f), HighLit = new float3(204f, 192f, 132f),
-                TrailMid = new float3(178f, 192f, 114f), TrailLit = new float3(208f, 212f, 140f),
+                TrailMid = new float3(162f, 182f, 114f), TrailLit = new float3(204f, 206f, 136f),
                 ScreeShade = new float3(106f, 108f, 126f), ScreeMid = new float3(162f, 154f, 146f), ScreeLit = new float3(206f, 194f, 176f),
                 Cast = new float3(0.52f, 0.62f, 0.78f), TreeShadow = new float3(0.56f, 0.68f, 0.74f), Fir = new float3(0.92f, 1.10f, 0.86f),
                 LeafShade = new float3(42f, 78f, 46f), LeafMid = new float3(86f, 124f, 54f), LeafLit = new float3(146f, 172f, 76f),
@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
             {
                 s.Shadow = new float3(28f, 62f, 82f);
                 s.GrassShade = new float3(54f, 98f, 74f);
-                s.GrassMid = new float3(122f, 160f, 72f);
+                s.GrassMid = new float3(98f, 144f, 74f);
                 s.GrassLit = new float3(186f, 200f, 96f);
                 s.Cast = new float3(0.42f, 0.55f, 0.76f);
                 s.TreeShadow = new float3(0.48f, 0.62f, 0.72f);
@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
             {
                 s.Shadow = new float3(108f, 138f, 138f);
                 s.GrassShade = new float3(142f, 166f, 128f);
-                s.GrassMid = new float3(186f, 200f, 140f);
+                s.GrassMid = new float3(172f, 192f, 140f);
                 s.GrassLit = new float3(218f, 222f, 164f);
                 s.HighShade = new float3(158f, 160f, 142f);
                 s.HighMid = new float3(206f, 200f, 158f);
@@ -95,8 +95,11 @@ namespace SkiResortMod.Systems
             SummerLook g = look.Summer;
             float high = math.smoothstep(0.45f, 0.95f, s.HeightShare + 0.35f * (s.Meadow - 0.5f)) * math.smoothstep(150f, 420f, s.RangeM);
             float3 c = math.lerp(Keys(g.GrassShade, g.GrassMid, g.GrassLit, w), Keys(g.HighShade, g.HighMid, g.HighLit, w), high);
-            // meadows differ from field to field: the painter lays a second, warmer green beside the first
-            c = math.lerp(c, c * new float3(1.10f, 1.02f, 0.88f), math.smoothstep(0.5f, 0.6f, s.Meadow) * (1f - high));
+            // the valley floor lies cooler and darker than the slopes, and meadows differ from field to field: a second, warmer green beside the first
+            c *= math.lerp(new float3(0.80f, 0.88f, 0.96f), new float3(1f), math.max(math.smoothstep(0f, 0.4f, s.HeightShare), math.smoothstep(0.6f, 0.8f, w)));
+            c = math.lerp(c, c * new float3(1.09f, 1.03f, 0.92f), math.smoothstep(0.48f, 0.62f, s.Meadow) * (1f - high));
+            // the grass dries in fall and lies pale through a winter without snow
+            c = math.lerp(c, Keys(g.HighShade, g.HighMid, g.HighLit, w) * new float3(1.02f, 0.94f, 0.84f), 0.36f * math.min(s.Fall, 2f) * (1f - high));
             float scree = math.smoothstep(31f, 40f, s.SlopeDeg + 10f * (s.Streak - 0.5f)) * (0.35f + 0.65f * high);
             c = math.lerp(c, Keys(g.ScreeShade, g.ScreeMid, g.ScreeLit, w), scree * (1f - groom));
             float trail = math.max(groom, 0.75f * math.max(s.Natural, s.Bowl));
@@ -121,7 +124,7 @@ namespace SkiResortMod.Systems
         public static float3 LeafMass(float canopy, float fall, float patch, in SummerLook g)
         {
             float3 c = math.lerp(g.LeafShade, g.LeafMid, 0.25f + 0.75f * math.saturate(canopy));
-            return math.lerp(c, math.lerp(g.FallA, g.FallB, patch) * math.lerp(0.5f, 0.95f, math.saturate(canopy)), 0.75f * fall);
+            return math.lerp(c, math.lerp(g.FallA, g.FallB, patch) * math.lerp(0.5f, 0.95f, math.saturate(canopy)), 0.75f * math.saturate(fall));
         }
 
         /// <summary>A broadleaf in leaf: a short trunk and a crown of round dabs, from its shaded foot to its sunny top.</summary>

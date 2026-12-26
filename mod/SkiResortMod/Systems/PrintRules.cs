@@ -47,7 +47,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The Overview's mountain: its content ends at this share of the height, the hub's words stand below.</summary>
-        public const float MountainBottom = 0.76f, MountainSky = 0.33f;
+        public const float MountainBottom = 0.76f, MountainSky = 0.20f;
+
+        /// <summary>A trail without snow: nobody skis it, so its line is thinner, its light edge weaker, its ink mixed with the meadow's.</summary>
+        public const float DryW = 0.62f, DryEdge = 0.35f, DryPale = 0.38f;
+        public static readonly float3 DryTo = new float3(206f, 212f, 168f);
 
         /// <summary>Its lines: small, without names. The trails are a touch stronger than on the map. A lift is a thin steel rope: the hub's
         /// chairs show it, and red is left for a lift with a fault.</summary>

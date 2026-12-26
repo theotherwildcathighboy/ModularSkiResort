@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
         public TF Lines;
         /// <summary>Per trail: mark shape, r, g, b, PanoramaPasses.Ink*, 1 = an area.</summary>
         public TF Marks;
-        public const int MarkStride = 6;
+        public const int MarkStride = 7;
         /// <summary>Points with a label, the higher rank first: PointMain (the main base), PointBase or PointPeak, x, y (px), the string slots of the name and the height (an empty one is left out).</summary>
         public TF Points;
         public const int PointStride = 5, PointBase = 0, PointPeak = 1, PointMain = 2;
@@ -1100,18 +1100,21 @@ namespace SkiResortMod.Systems
 
         private void DrawTrails()
         {
-            for (int ink = 0; ink <= PanoramaPasses.InkCount; ink++)   // 0: every casing first, so none notches the trail it meets
+            for (int pass = 0; pass <= 2 * PanoramaPasses.InkCount + 1; pass++)   // ink 0: every casing first, so none notches the trail it meets; then the dry trails, then the others
             {
+                int ink = pass < 2 ? 0 : 1 + (pass - 2) % PanoramaPasses.InkCount;
+                bool dry = pass < 2 ? pass == 0 : pass < 2 + PanoramaPasses.InkCount;
                 int4 box = PanoramaRules.InkBoxEmpty;
                 for (int r = 0; r < RecCount; r++)
                 {
-                    if ((int)Rec(r, 0) != PrintRules.KindTrail || ink > 0 && (int)MarkOf((int)Rec(r, 1), 4) != ink)
+                    if ((int)Rec(r, 0) != PrintRules.KindTrail || ink > 0 && (int)MarkOf((int)Rec(r, 1), 4) != ink || MarkOf((int)Rec(r, 1), 6) > 0.5f != dry)
                         continue;
                     float2 g = GapOf(r);
-                    int m = InkOf(r, false, L.TrailW, g.x, g.y);
-                    PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, ink == 0 ? 0.8f : 1f, ink == 0 ? 0.8f : 1f, ink == 0 ? 2f * L.CasingW : 0f, 0f, 0f, ref box);
+                    int m = InkOf(r, false, (dry ? PrintRules.DryW : 1f) * L.TrailW, g.x, g.y);
+                    float a = ink > 0 ? 1f : dry ? PrintRules.DryEdge : 0.8f;
+                    PanoramaRules.InkCover(ref Mask, W, H, ref Raw, 0, m, a, a, ink == 0 ? 2f * L.CasingW : 0f, 0f, 0f, ref box);
                 }
-                Blend(box, ink == 0 ? PrintRules.Halo : PrintRules.Ink(ink));
+                Blend(box, ink == 0 ? PrintRules.Halo : dry ? math.lerp(PrintRules.Ink(ink), PrintRules.DryTo, PrintRules.DryPale) : PrintRules.Ink(ink));
             }
         }
 
