@@ -1,8 +1,18 @@
 {
   "doc": "Third list: the looks that wait for a yes, in the order of import (tools/letter-swap.js). \"top\": the new top is this much higher, in m. Take out the rows that got no yes.",
   "swaps": [
-    { "object": "SkiGondolaBaseStationBuilding", "from": "SkiGondolaBaseStationH", "to": "SkiGondolaBaseStationJ", "top": 0.95 },
-    { "object": "SkiGondolaTopStationBuilding", "from": "SkiGondolaTopStationI", "to": "SkiGondolaTopStationJ", "top": 0.95 },
+    { "object": "SkiGondolaBaseStationBuilding", "from": "SkiGondolaBaseStationH", "to": "SkiGondolaBaseStationJ", "top": 0.95,
+      "move": [
+        [[5.15,8,-5.5],[5.15,7.6,-5.5]],
+        [[5.15,8,0.7],[5.15,7.6,0.7]],
+        [[5.15,8,6.4],[5.15,7.6,6.4]],
+        [[-5.15,8,-5.5],[-5.15,7.6,-5.5]],
+        [[-5.15,8,0.7],[-5.15,7.6,0.7]],
+        [[-5.15,8,6.4],[-5.15,7.6,6.4]],
+        [[-4.55,2.1,11.83],[-4.81,2.1,11.83]],
+        [[-5,2.8,14.98],[-5.325,2.8,14.98]]] },
+    { "object": "SkiGondolaTopStationBuilding", "from": "SkiGondolaTopStationI", "to": "SkiGondolaTopStationJ", "top": 0.95,
+      "move": [[[4.55,2.1,7.83],[4.81,2.1,7.83]]] },
     { "object": "SkiLodgeMid", "from": "SkiLodgeChaletCommercialHighK", "to": "SkiLodgeChaletCommercialHighL" },
     { "object": "SkiLodgeSummit", "from": "SkiLodgeSwankyTopCommercialHighK", "to": "SkiLodgeSwankyTopCommercialHighL" },
     { "object": "SkiSchool", "from": "SkiSchoolT", "to": "SkiSchoolL" },

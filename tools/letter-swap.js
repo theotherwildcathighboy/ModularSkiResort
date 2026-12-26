@@ -4,7 +4,8 @@
 // The Editor makes a new mesh prefab for each import. It lacks what we added to the old one by hand. For each row of the spec
 // (object, from, to) this tool copies BaseProperties, ColorProperties, EmissiveProperties and the bones from the old mesh prefabs
 // to the new ones, keeps the tower's lower bound at the ground, and points the object at the new mesh. The object keeps name, type and id.
-// It stops, and writes nothing, when: a mesh is missing or imported twice, a triangle count differs from the manifest of the
+// "move" of a row: [[old x, y, z], [new x, y, z]] pairs, the sub-objects (lights) that sit elsewhere on the new mesh.
+// It stops, and writes nothing, when: a sub-object to move is not there once, a mesh is missing or imported twice, a triangle count differs from the manifest of the
 // export, bones have other names or places, the top moved more than 2 mm ("top" of the row: the step in m that is wanted), the level list is wrong, or the game runs. Exit 0 / 1.
 'use strict';
 const fs = require('fs');
@@ -96,6 +97,21 @@ function object(name) {
   return hit[0];
 }
 
+// moves sub-objects by their place; a second run finds them at the new place and changes nothing
+function moveSubObjects(text, moves, name) {
+  const re = /("m_Object": [^\n]+\n\s+"m_Position": \{\r?\n[^\n]*\n\s+"x": )(-?[\d.eE+-]+)(,\r?\n\s+"y": )(-?[\d.eE+-]+)(,\r?\n\s+"z": )(-?[\d.eE+-]+)/g;
+  const all = [...text.matchAll(re)].map((m) => [m[2], m[4], m[6]].map(Number));
+  const at = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 0.0015);
+  for (const [a, b] of moves) {
+    const old = all.filter((p) => at(p, a)).length, now = all.filter((p) => at(p, b)).length;
+    if (old + now !== 1) die(`${name}: ${old} sub-objects at ${a}, ${now} at ${b}, not 1 in all`);
+  }
+  return text.replace(re, (m, h, x, i, y, j, z) => {
+    const hit = moves.find(([a]) => at([x, y, z].map(Number), a));
+    return hit ? h + hit[1][0] + i + hit[1][1] + j + hit[1][2] : m;
+  });
+}
+
 const out = new Map();
 const rows = JSON.parse(fs.readFileSync(specFile, 'utf8')).swaps.filter((r) => !only || only.includes(r.object));
 if (!rows.length) die('no row to do');
@@ -147,6 +163,10 @@ for (const r of rows) {
   const n = was.split('CID:' + oldMesh[0].cid).length - 1;
   if (n === 1) out.set(f, was.replace('CID:' + oldMesh[0].cid, 'CID:' + newMesh[0].cid));
   else if (n !== 0 || was.split('CID:' + newMesh[0].cid).length !== 2) die(`${r.object}: ${n} rows with ${r.from}, not 1`);
+  if (r.move) {
+    out.set(f, moveSubObjects(out.has(f) ? out.get(f) : was, r.move, r.object));
+    notes.push(`${r.move.length} sub-objects moved`);
+  }
   console.log(`${r.object}: ${r.from} -> ${r.to}${notes.length ? ' (' + notes.join(', ') + ')' : ''}`);
 }
 
