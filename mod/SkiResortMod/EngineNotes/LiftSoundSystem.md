@@ -65,3 +65,18 @@ Engine citations are the 1.7.0f1 decompile.
   A kind plays from the frame it is ready. It does not wait for this line.
 - `Lifts [sound]: the clip of ... is gone`: another mod destroyed the clip.
 - `!!! Lifts [sound]: ...`: a throw. The lifts are silent until the next load.
+
+## Overview
+
+```
+  Where     LiftSoundRules.Table is the one table: volume, pitch, reach and voices of each kind. The nearest sources get the voices,
+            so 20 lifts in view sound like the few that are near. Nothing is heard from farther than about 100 m.
+  Loops     a fixed pool of voice entities, each { PrefabRef -> our effect prefab, EffectInstance }: the way WeatherAudioSystem and
+            AudioGroupingSystem play their sounds (Game.Audio, 1.7.0f1). A Burst job writes the place and tells AudioManager's queue
+            Play or Stop. AudioManager owns the Unity sources and the fades.
+  Passes    the same job asks each tower near the camera whether a carrier's place crossed it in this frame, and queues a one shot.
+  Volume    the World group of the game's mixer: the game's own sliders and its fade on pause hold for us.
+Never saved: the serializer skips every entity with an EffectInstance (Game.Serialization/SerializerSystem.cs:203-211) and a load
+destroys them (ClearSystem). Without the mod nothing of ours is in the save.
+Structural changes: the voices, once per load. Per frame none.
+```

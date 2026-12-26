@@ -596,7 +596,8 @@
       selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }) }),
     // T209: a city loaded paused. C# sends -1 for every live number and no problem rows until the first simulation frames (HubRules.LoadSettleFrames).
     "Ash Flat, stats settling after a load": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, { runsOpen: -1, runsPartly: -1, attraction: -1,
-      attractionFull: -1, lodgesActive: -1, liftsComplete: -1, liftsCounted: -1, efficiencyPct: -1, openSharePct: -1, snowPct: -1, snowDepthCm: -1 }), live2],
+      attractionFull: -1, lodgesActive: -1, liftsComplete: -1, liftsCounted: -1, efficiencyPct: -1, openSharePct: -1, snowPct: -1, snowDepthCm: -1, liftsClosed: -1, runsClosed: -1, topTempKnown: false,
+      snowReport: Object.assign({}, live.snowReport, { known: false, baseDepthCm: -1, summitDepthCm: -1, baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, baseSnowNow: -1, summitSnowNow: -1 }) }), live2],
       selectedResort: SIGN, runs, runLive, lifts, problems: [], history, build: buildItems({ built: ["school"] }) }),
     // T207, T218: imperial lengths, one run that cannot be rated (pale orange swatch) and a run of exactly one acre (singular unit).
     "Ash Flat, imperial: one acre run, a run that cannot be rated": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN,
@@ -1651,7 +1652,7 @@
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });
       const noTrail = okLifts.map((l) => Object.assign({}, l, { status: 0, capacityPerHour: 0, costMonth: Math.round(l.costMonth / 10) }));
       const april = S["Ash Flat, one ski area in April, season report"];
-      S["Overview, spring without an open trail"] = Object.assign({}, april, { resorts: [row()], lifts: noTrail, problems: [],
+      S["Overview, spring without an open trail"] = Object.assign({}, april, { mountainPaint: "line", resorts: [row()], lifts: noTrail, problems: [],
         resortLive: [Object.assign({}, april.resortLive[0], calm, { runsOpen: 0, status: 1, snowPct: 4, snowDepthCm: 3, topTempC: 9, openSharePct: 0, attraction: 21, guestsThisMonth: 0, touristsThisMonth: 0, residentsThisMonth: 0, seasonHint: 2 })],
         seasonReport: [Object.assign({}, april.seasonReport[0], { findings: found })] });
       const over = S["Ash Flat, closed for the summer, season report"];
@@ -1725,16 +1726,17 @@
   }
 
   // `mountain` and `mountainMoves` of every scenario that has none of its own: the picture of a real resort (mountain-corwen.js), its ropes in turn
-  // for the shown area's complete lifts. `stillLifts`: the numbers of the lifts that stand although their status says they run.
+  // for the shown area's complete lifts. In summer its summer picture, with `mountainPaint: "line"` the one with a snow line (the same view). `stillLifts`: the numbers of the lifts that stand although their status says they run.
   const paint = window.SkiMountain && window.SkiMountain.corwen;
   const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
   for (const [name, v] of Object.entries(window.SkiScenarios)) {
     if (v.mountain) { window.SkiScenarios[name] = Object.assign({ mountainMoves: [] }, v); continue; }
     const sign = v.selectedResort && v.selectedResort.index ? v.selectedResort : (v.resorts.find((r) => r.kind === 0) || { sign: NULL }).sign;
     const own = v.lifts.filter((l) => same(l.sign, sign) && l.hasBase && l.hasTop).slice(0, paint ? paint.lifts.length : 0);
+    const l0 = v.resortLive && v.resortLive.find((l) => same(l.sign, sign)), look = v.mountainPaint || (l0 && l0.summer && !l0.openSeason ? "summer" : "");
     const some = !!paint && (own.length > 0 || v.runs.some((r) => same(r.sign, sign)));
     window.SkiScenarios[name] = Object.assign({}, v, {
-      mountain: { state: some ? 1 : 2, sign, url: some ? paint.url : "", lifts: own.map((l, i) => ({ entity: l.entity, top: l.top, pts: paint.lifts[i].pts })), lodges: some ? paint.lodges : [] },
+      mountain: { state: some ? 1 : 2, sign, url: some ? (look ? paint.url.replace(".png", `-${look}.png`) : paint.url) : "", lifts: own.map((l, i) => ({ entity: l.entity, top: l.top, pts: paint.lifts[i].pts })), lodges: some ? paint.lodges : [] },
       mountainMoves: own.map((l, i) => l.status === 0 && !(v.stillLifts || []).includes(i)),
     });
   }

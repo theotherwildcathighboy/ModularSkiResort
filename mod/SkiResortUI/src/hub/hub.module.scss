@@ -61,11 +61,12 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMtSky: rgba(150, 178, 206, 1);       // the painted mountain's box until its picture is there (the painter's sky)
   --hubMtNight: rgba(18, 32, 78, 0.56);
   --hubMtStorm: rgba(186, 195, 206, 0.6);
-  --hubMtChair: rgba(238, 158, 22, 1);      // a chair of a lift that runs
+  --hubMtChair: rgba(255, 178, 40, 1);      // a chair of a lift that runs
   --hubMtStill: rgba(112, 122, 136, 1);     // and of one that stands
   --hubMtChairEdge: rgba(40, 34, 28, 0.9);
   --hubMtLamp: rgba(255, 214, 140, 1);
   --hubMtLampGlow: rgba(255, 190, 100, 0.3);
+  --hubMtFlake: rgba(255, 255, 255, 0.85);
   --hubMtFault: rgba(226, 40, 32, 1);
   --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
@@ -7783,23 +7784,40 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mtChair {
   position: absolute;
-  left: -1.5rem;
-  top: -1.5rem;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 1rem;
+  left: -1.8rem;
+  top: -1.8rem;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 1.2rem;
   background-color: var(--hubMtChair);
 }
 
 .mtCabin {
-  left: -3rem;
-  top: -2rem;
-  width: 6rem;
-  height: 4rem;
+  left: -3.4rem;
+  top: -2.2rem;
+  width: 6.8rem;
+  height: 4.4rem;
 }
 
 .mtStill {
   background-color: var(--hubMtStill);
+}
+
+// A lift with a fault: its rope is red over the painted steel one
+.mtRed {
+  position: absolute;
+  height: 1.6rem;
+  margin-top: -0.8rem;
+  transform-origin: 0% 50%;
+  background-color: var(--hubMtFault);
+}
+
+.mtFlake {
+  position: absolute;
+  left: 0rem;
+  top: 0rem;
+  border-radius: 1.2rem;
+  background-color: var(--hubMtFlake);
 }
 
 // A fine screen has the pixels for an edge. On 1080 lines it would be all there is of a chair
@@ -7858,15 +7876,17 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding-top: 26rem;
+  padding-top: 34rem;
 }
 
+// Soft for its first 34 rem, then one even dark down past the last line: .mountain cuts it off. Never a height in %: the game's engine takes
+// that from the first line of words only
 .mtEdge {
   position: absolute;
   left: 0rem;
   top: 0rem;
   width: 100%;
-  height: 100%;
+  height: 240rem;
   pointer-events: none;
 }
 

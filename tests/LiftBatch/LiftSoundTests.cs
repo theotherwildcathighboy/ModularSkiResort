@@ -1,17 +1,5 @@
-// The lift sounds (LiftSoundRules, LS387-*).
-// - LS387-1 the table: one row per kind in order, sane volume, reach and pitch, weaker than the game's own sounds, few voices.
-// - LS387-2 every lift type of the catalog has its drive, its roll and its pass.
-// - LS387-3 a carrier passes a tower exactly when its place crosses it: the search against a plain walk over all carriers.
-// - LS387-4 a whole round of a loop gives one pass per carrier and tower, whatever the frame step.
-// - LS387-5 the voices: the nearest running lifts sound, 20 lifts in reach never take more than the pool, no flutter at the edge.
-// - LS387-6 a lift that stops, or leaves the list, stops its voice once, and the voice fades before it is used again.
-// - LS387-7 a much nearer lift takes the farthest voice.
-// - LS387-8 the passes: out of reach, a standing rope and a kind without a clip are silent, the gap and the budget hold at speed 8.
-// - LS387-9 towers from the segments: one per net node, none in the stations.
-// - LS387-10 the samples: the cut starts at the hit, the loop has no seam, WAV files are read, broken ones refused.
-// - LS387-12 two loops at one station: one voice, steady while either of them runs, also when a new loop cache numbers them anew.
-// - LS387-13 the first frames: a kind that can never sound holds nothing up, and the line says why the pass sound is missing.
-// - LS387-11 the source: registered once, on the World slider, no serializer, no structural change per frame.
+// The lift sounds (LiftSoundRules, LS387-1 to LS387-13): the table and the catalog (1, 2), passes at the towers (3, 4, 8, 9),
+// who gets a voice and when it stops (5 to 7, 12), the samples (10), the source text (11) and the first frames after a load (13).
 
 using System;
 using System.Collections.Generic;
