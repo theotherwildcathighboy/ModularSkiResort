@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
                 }
                 // The tool makes new definitions only when something changed. In between the preview stands as it is, and so does the answer.
                 if (!m_ObjectQuery.IsEmptyIgnoreFilter)
-                    Snap(prefab, def);
+                    SnapStation(prefab, def);
             }
             catch (Exception ex)
             {
@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
             return (ToolBaseSystem.GetActualSnap(m_ObjectTool.selectedSnap, on, off) & Snap.ExistingGeometry) != 0;
         }
 
-        private void Snap(Entity prefab, StationDef def)
+        private void SnapStation(Entity prefab, StationDef def)
         {
             Entity main = Entity.Null;
             ObjectDefinition at = default;

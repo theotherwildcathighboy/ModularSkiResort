@@ -788,11 +788,16 @@ type Game.Simulation.CitySystem class 65640b16fd
 type Game.Simulation.ClimateSystem class 7c43e13d9d
 type Game.Simulation.CollapsedBuildingSystem class 324df92b89
 type Game.Simulation.CompanyMoveAwaySystem class 33626c5571
+type Game.Simulation.ConnectedFlowEdge struct fab24895df m_Edge:Entity
 type Game.Simulation.CountHouseholdDataSystem class 9aafa12cac
 type Game.Simulation.DispatchElectricitySystem class 8f5bd731ad
 type Game.Simulation.DispatchWaterSystem class 5526804063
+type Game.Simulation.ElectricityBuildingConnection struct 954624fb36 m_TransformerNode:Entity m_ProducerEdge:Entity m_ConsumerEdge:Entity m_ChargeEdge:Entity m_DischargeEdge:Entity
 type Game.Simulation.ElectricityBuildingGraphSystem class 17f76155b9
+type Game.Simulation.ElectricityFlowEdge struct 95453311ca m_Index:int m_Start:Entity m_End:Entity m_Capacity:int m_Flow:int m_Flags:ElectricityFlowEdgeFlags
+type Game.Simulation.ElectricityFlowEdgeFlags enum e78281a405 None=0 Forward=1 Backward=2 Bottleneck=4 BeyondBottleneck=8 Disconnected=16 ForwardBackward=3
 type Game.Simulation.ElectricityFlowSystem class f6194a731a
+type Game.Simulation.ElectricityGraphUtils class 629691e7e0
 type Game.Simulation.ElectricityNodeConnection struct 3c2c21af40 m_ElectricityNode:Entity
 type Game.Simulation.ElectricityStatusSystem class 2e276212ee
 type Game.Simulation.ElectricityValveConnection struct 5da68e9176 m_ValveNode:Entity

@@ -2,9 +2,8 @@
 // upkeep's too) and is debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
 // A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished or has had no
 // power past the debounce (LiftClosedRule.NoPowerHeld), and 10 % while the player's Close holds it (LiftClosedRule.PlayerHeld, StepPlayerClose) or the
-// season does (no counted run in its ski area; a tram, and a gondola with a mid station, run off-season only with a summer lodge:
-// SkiLiftSpreadRules.SummerLodge). The night
-// hold changes no bill. Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the
+// season does (no counted run in its ski area; a tram or a mid station's gondola runs off-season only with a summer lodge: SkiLiftSpreadRules.SummerLodge).
+// The night hold changes no bill. Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the
 // upkeep's slot, self-gated cadence. A snapshot is a Transform sync point: once per snapshot, never per frame.
 // Engine notes: EngineNotes/SkiLiftChargeSystem.md
 
