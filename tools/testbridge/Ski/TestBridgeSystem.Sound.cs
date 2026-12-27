@@ -6,6 +6,7 @@
 //         listenerLevel (everything that is heard now).
 //   tune  {kind: a LiftSoundKind name, volume, pitch, maxM}: changes one kind until the game closes, for the table in LiftSoundRules.
 //   mute  {on (true)}: all lift sounds off or on, to compare listenerLevel with and without them.
+//   blast {x, y, z}: the bang of an avalanche blast alone at that point, without a slide (the city must run).
 
 using System;
 using System.Linq;
@@ -35,7 +36,12 @@ namespace SkiTestBridge
                     return Call("DevTune", (string)args["kind"] ?? throw new ArgumentException("sound tune: kind"), (float?)args["volume"] ?? -1f,
                                 (float?)args["pitch"] ?? 0f, (float?)args["maxM"] ?? 0f);
                 case "mute": return Call("DevMute", (bool?)args["on"] ?? true);
-                default: throw new ArgumentException($"sound: unknown action {action} (read, tune, mute)");
+                case "blast":
+                    MethodInfo blast = type.GetMethod("Blast", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new InvalidOperationException("LiftSoundSystem has no Blast: the mod is older than the avalanche blast");
+                    var at = new Unity.Mathematics.float3((float?)args["x"] ?? throw new ArgumentException("sound blast: x"), (float?)args["y"] ?? 0f, (float?)args["z"] ?? throw new ArgumentException("sound blast: z"));
+                    blast.Invoke(system, new object[] { at });
+                    return new JObject { ["blastAt"] = new JArray(at.x, at.y, at.z) };
+                default: throw new ArgumentException($"sound: unknown action {action} (read, tune, mute, blast)");
             }
         }
     }
