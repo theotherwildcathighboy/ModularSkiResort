@@ -118,6 +118,27 @@ namespace TrailBatch
             Check(math.distance(hr[1], h.Pos[1]) <= RunSourceRules.MiterCap * 10f + 1e-3f, "TB-P1g", "hairpin corner capped at MiterCap half widths");
             Check(RunSourceRules.TrailRing(new TrailShape(1)) == null && RunSourceRules.TrailRing(null) == null, "TB-P1h", "under 2 points: no ring");
 
+            // the lift-served test point: a trail 30 m wide on a side slope of 45 degrees starts at the lift top (y 340), and its uphill wall is 15 m higher
+            var side = TrailRules.Line(new float2(0f, 0f), new float2(0f, 200f), 30f);
+            float2[] sr = RunSourceRules.TrailRing(side);
+            var sy = new float[sr.Length];
+            for (int k = 0; k < sr.Length; k++)
+                sy[k] = 345f - 0.5f * sr[k].y + sr[k].x;
+            RunSourceRules.RingFacts(sr, sy, out float _, out float _, out float _, out float _, out ulong _, out ulong _, out float3 bank);
+            float3 startTop = RunSourceRules.EndTop(sr, sy);
+            Check(math.distance(startTop, new float3(0f, 345f, 0f)) < 0.01f && bank.y > 359f, "TB-P1i", $"the trail's top is its start {startTop}, not the uphill wall {bank}");
+            var chords = new List<LiftServedRule.Chord> { new LiftServedRule.Chord { A = new float2(0f, 0f), B = new float2(0f, 300f) } };
+            var lift = new LiftServedRule.Lift { Id = new EntityRef(1, 1), Complete = true, Power = LiftPower.Powered, TopY = 338f, ChordCount = 1, TopXZ = float2.zero };
+            Check(LiftServedRule.Reaches(startTop, in lift, chords, out float _) && !LiftServedRule.Reaches(bank, in lift, chords, out float _), "TB-P1j",
+                "the lift it starts at serves it; the uphill wall alone would not be reached");
+            System.Array.Reverse(side.Pos);
+            float2[] ur = RunSourceRules.TrailRing(side);
+            var uy = new float[ur.Length];
+            for (int k = 0; k < ur.Length; k++)
+                uy[k] = 345f - 0.5f * ur[k].y + ur[k].x;
+            Check(math.distance(RunSourceRules.EndTop(ur, uy), startTop) < 0.01f, "TB-P1k", "drawn uphill: the same top");
+            Check(float.IsNaN(RunSourceRules.EndTop(null, null).y), "TB-P1l", "no ring, no top");
+
             // ring facts == the catalog's RingMetrics arithmetic (LengthRect over the closed ring, height span, top node = first highest)
             var ys = new float[ring.Length];
             for (int k = 0; k < ring.Length; k++)
@@ -353,7 +374,7 @@ namespace TrailBatch
             RunSourceRules.RingFacts(ring, ys, out float _, out float _, out float top, out float bottom, out ulong _, out ulong _, out float3 topNode);
             run.TopM = top;
             run.BottomM = bottom;
-            run.TopNode = topNode;
+            run.TopNode = trail ? RunSourceRules.EndTop(ring, ys) : topNode;
             var sampler = new FnSampler { F = h };
             var res = new SlopeResult();
             RateStatus st = SkiRunRater.Rate(Nodes(ring, ys), ring.Length, ParityOrigin, ref sampler, ParityTexel, 0, new SlopeGrid(), null, res,

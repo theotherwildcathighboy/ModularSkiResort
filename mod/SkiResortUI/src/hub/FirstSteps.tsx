@@ -12,7 +12,7 @@ import { SLOPESIDE_M, familyOfItem } from "./hubRules";
 import type { BuildFamily } from "./hubRules";
 import { buildOpen$, buildShown$ } from "./hubState";
 import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING } from "./hubText";
-import { FIRST_LIFT_KM, FIRST_TRAIL_HA, firstLift, firstLodge, firstSteps, nextStep, skierWait } from "./overviewRules";
+import { FIRST_LIFT_KM, FIRST_TRAIL_HA, firstLift, firstLodge, firstSteps, nextStep, skierWait, trailElsewhere } from "./overviewRules";
 import type { StepKey } from "./overviewRules";
 import { Act, AssetIcon, Glyph, LocText, Num, areaArg, cx, numArg, useUnits } from "./parts";
 import { ProblemText } from "./StatusBlock";
@@ -62,7 +62,8 @@ export function FirstSteps({ row, lifts, build, skier, problem, wait, t }: {
         const act = problem && problem.code === PROBLEM.LiftNoPower ? { label: HUB_LOC.areaShow, go: () => hubTriggers.focusLift(problem.subject, problem.subjectTop) } : family("lifts");
         return { name: t(HUB_LOC.ovStepLift), what, price, act };
       }
-      case "trail": return { name: t(HUB_LOC.ovStepTrail), what: <LocText entry={HUB_FMT.ovStepTrailWhat} args={{ AREA: areaArg(FIRST_TRAIL_HA, imperial) }} />, price, act: family("trails") };
+      case "trail": return { name: t(HUB_LOC.ovStepTrail), what: trailElsewhere(row, lifts) ? t(HUB_LOC.ovStepTrailElsewhere)
+        : <LocText entry={HUB_FMT.ovStepTrailWhat} args={{ AREA: areaArg(FIRST_TRAIL_HA, imperial) }} />, price, act: family("trails") };
       case "lodge": {
         const lodge = firstLodge(build), name = lodge ? LODGE_BUILDING[lodge.id] : undefined;
         return { name: <LocText entry={HUB_FMT.ovStepLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />, what: name ? t(name) : null, price, act: family("lodges") };

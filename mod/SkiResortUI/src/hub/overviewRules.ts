@@ -271,9 +271,14 @@ export function liftDone(lifts: readonly LiftRow[]): boolean {
   return lifts.some((l) => liftComplete(l) && l.powered);
 }
 
-/** An area without a lift with power, a trail or a lodge has never opened: the first steps show. */
+/** Trails stand, but the lifts with power reach none of them: no guest can ski. Before the first such lift nothing is known about it. */
+export function trailElsewhere(row: ResortRow | null, lifts: readonly LiftRow[]): boolean {
+  return !!row && row.runs > 0 && liftDone(lifts) && !lifts.some((l) => liftComplete(l) && l.powered && l.runsServed !== 0);
+}
+
+/** An area without a lift with power, a trail it reaches or a lodge has never opened: the first steps show. */
 export function stepsMissing(row: ResortRow | null, lifts: readonly LiftRow[]): boolean {
-  return !!row && row.kind === 0 && (!liftDone(lifts) || row.runs <= 0 || row.lodges <= 0);
+  return !!row && row.kind === 0 && (!liftDone(lifts) || row.runs <= 0 || trailElsewhere(row, lifts) || row.lodges <= 0);
 }
 
 /** The area had a guest in a stored month: it is no new area, even without a lodge now. */
@@ -350,7 +355,7 @@ export function firstSteps(row: ResortRow | null, lifts: readonly LiftRow[], bui
   const steps: FirstStep[] = [
     { key: "sign", done: !!row, price: row ? 0 : priceOf(build, "sign", (i) => i.cost) },
     { key: "lift", done: liftDone(lifts), price: liftLeft(lifts, build) },
-    { key: "trail", done: !!row && row.runs > 0, price: firstTrail(build)?.price ?? -1 },
+    { key: "trail", done: !!row && row.runs > 0 && !trailElsewhere(row, lifts), price: firstTrail(build)?.price ?? -1 },
     { key: "lodge", done: !!row && row.lodges > 0, price: firstLodge(build)?.price ?? -1 },
   ];
   if (skier) steps.push({ key: "skier", done: false, price: 0 });

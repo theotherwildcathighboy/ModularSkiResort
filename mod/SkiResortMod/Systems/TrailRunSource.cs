@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
         /// <summary>Plan positions of the top, the bottom and the center (m). The catalog keeps no lowest node of an area row: its Bottom
         /// reads the center there (a trail row of the catalog too; TrailRunSource gives a trail's real spine end).</summary>
         public float2 Top, Bottom, Center;
-        /// <summary>The highest outline point (x, y, z): the lift-served test point.</summary>
+        /// <summary>The lift-served test point (x, y, z): a trail's higher spine end (RunSourceRules.EndTop), else the highest outline point.</summary>
         public float3 TopNode;
         /// <summary>The outline ring in plan and its heights (shared arrays, read only; null when unknown).</summary>
         public float2[] Outline;
@@ -284,6 +284,12 @@ namespace SkiResortMod.Systems
                 p.AreaM2 = m_Trails.InfoOf(e.Entity).Facts.AreaM2;
                 p.TopM = math.max(p.TopM, ringTop);
                 p.BottomM = math.min(p.BottomM, ringBottom);
+            }
+            else if (ring != null)
+            {
+                float3 end = RunSourceRules.EndTop(ring, ringY);
+                if (math.all(math.isfinite(end)))
+                    topNode = end;
             }
             return new TrailGeom { Profile = p, Ring = ring, RingY = ringY, RingTop = ringTop, RingBottom = ringBottom, TopNode = topNode };
         }

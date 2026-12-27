@@ -127,7 +127,7 @@ namespace SkiResortMod.Systems
             // YKey = node y + count)
             internal float NodeLengthM, NodeDropM, NodeTopM, NodeBottomM;
             internal ulong Key, YKey;
-            internal float3 NodeTopPos;   // the highest outline node (first one on a tie), x/y/z: the lift-served test point
+            internal float3 NodeTopPos;   // the lift-served test point x/y/z: a trail's top end (RunSourceRules.EndTop), an area's highest outline node (first one on a tie)
             internal float2[] OutlineXZ;  // every outline node (x, z), one array per run, reused across rebuilds while Key is unchanged
             internal float[] OutlineY;    // every outline node's y, same order, reused while Key and YKey are unchanged (the downhill links)
         }
@@ -1228,7 +1228,8 @@ namespace SkiResortMod.Systems
                     OutlineY = v.OutlineY,
                 };
                 RunSourceRules.RingFacts(v.Outline, v.OutlineY, out row.NodeLengthM, out row.NodeDropM, out row.NodeTopM,
-                    out row.NodeBottomM, out row.Key, out row.YKey, out row.NodeTopPos);
+                    out row.NodeBottomM, out row.Key, out row.YKey, out float3 _);
+                row.NodeTopPos = v.TopNode;   // where the trail starts, not the highest wall point
                 row.TopY = row.NodeTopM;
                 SkiRunName pick = EntityManager.HasComponent<SkiRunName>(v.Run)
                     ? EntityManager.GetComponentData<SkiRunName>(v.Run) : new SkiRunName(SkiRunNameRules.None, SkiRunNameRules.FormNone);

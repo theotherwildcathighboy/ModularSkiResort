@@ -3,7 +3,7 @@
 // A run is served by lift L when all of these hold:
 //   * L's row is Complete.
 //   * IsPowered(L.Power) holds.
-//   * The run's top T has T.y <= TopY + TopMarginM.
+//   * The run's top T (a trail's higher spine end, a bowl's or an old area's highest outline point) has T.y <= TopY + TopMarginM.
 //   * The xz distance from T to the nearest chord of L is <= ServeRadiusM.
 // Both bounds are inclusive. The nearest lift serves. A tie goes to the lower EntityRef.
 // A run that a skier enters DOWNHILL from a served run is served too. AssignLinked needs linked outlines, a reachable junction, and a real
@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
             return math.lengthsq(p - (a + t * ab));
         }
 
-        /// <summary>Does <paramref name="lift"/> serve a run whose highest outline node is <paramref name="runTop"/>?
+        /// <summary>Does <paramref name="lift"/> serve a run whose top is <paramref name="runTop"/>?
         /// <paramref name="distanceM"/> is the xz distance to its nearest chord (+inf when false).</summary>
         public static bool Reaches(float3 runTop, in Lift lift, List<Chord> chords, out float distanceM)
         {

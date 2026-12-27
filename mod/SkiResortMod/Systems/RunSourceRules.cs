@@ -79,6 +79,25 @@ namespace SkiResortMod.Systems
             return ring;
         }
 
+        /// <summary>The trail's top for the lift-served rule: the higher end of the spine, read from a TrailRing (2n points, so the walls of
+        /// the start are points 0 and 2n - 1, those of the end n - 1 and n) as the middle of the two walls. Not the ring's highest point: on
+        /// a side slope that is the bank of the uphill wall, which can lie far above the station the trail starts at. NaN without a ring.</summary>
+        public static float3 EndTop(float2[] ring, float[] y)
+        {
+            int m = ring?.Length ?? 0;
+            if (m < 4 || (m & 1) != 0 || y == null || y.Length < m)
+                return new float3(float.NaN);
+            int n = m / 2;
+            float3 start = MidWall(ring, y, 0, m - 1), end = MidWall(ring, y, n - 1, n);
+            return end.y > start.y ? end : start;
+        }
+
+        private static float3 MidWall(float2[] ring, float[] y, int a, int b)
+        {
+            float2 at = 0.5f * (ring[a] + ring[b]);
+            return new float3(at.x, 0.5f * (y[a] + y[b]), at.y);
+        }
+
         /// <summary>The unit left normal at spine point i (the bisector of the two segment directions at an inner point) and the miter
         /// factor 1 / cos(half the turn), capped at MiterCap. A degenerate point (zero-length segments) takes the nearest usable segment.</summary>
         public static float2 NormalAt(float2[] pos, int i, out float miter)
@@ -232,7 +251,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The terrain-sampled part of a trail's run view: the profile on the terrain, the outline ring and its heights, the ring's
-    /// top and bottom and its top node.</summary>
+    /// top and bottom and the lift-served test point (RunSourceRules.EndTop; a bowl's highest outline point).</summary>
     public struct TrailGeom
     {
         public TrailProfile Profile;
