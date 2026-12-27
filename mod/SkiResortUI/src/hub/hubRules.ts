@@ -3776,14 +3776,15 @@ export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: numbe
  *  - "reopens": the area's hold (LIFT_STATUS.Closed, C# LiftClosedRule: one game hour) still runs after a trail opened (`areaOpen`: a
  *    trail counts open, ResortLive.summer off). Without one it is "noTrail".
  *  `clock`: the row shows liftClock. A "no open trail" lift then keeps the night's words; avalanche control never has a clock. */
-export type LiftClosedLine = "" | "ruin" | "control" | "noTrail" | "player" | "power" | "why" | "night" | "reopens";
-export function liftClosedLine(status: number, why: number, clock: boolean, areaOpen: boolean): LiftClosedLine {
+export type LiftClosedLine = "" | "ruin" | "control" | "season" | "noTrail" | "player" | "power" | "why" | "night" | "reopens";
+export function liftClosedLine(status: number, why: number, clock: boolean, areaOpen: boolean, season = false): LiftClosedLine {
   if (status === LIFT_STATUS.NoPower) return "power";
   if (status === LIFT_STATUS.Destroyed) return "ruin";
   if (why === LIFT_CLOSED_WHY.Player) return "player";
   if (why === LIFT_CLOSED_WHY.Opening) return "control";
   if (why === LIFT_CLOSED_WHY.Storm || why === LIFT_CLOSED_WHY.Debris || why === LIFT_CLOSED_WHY.Destroyed) return "why";
   if (clock) return "";
+  if (season && (why === LIFT_CLOSED_WHY.NoTrail || (status === LIFT_STATUS.Closed && !areaOpen))) return "season";   // seasonDone: no trail opens, so none is missing
   if (why === LIFT_CLOSED_WHY.NoTrail) return "noTrail";
   if (nightWhy(why)) return "night";
   return status === LIFT_STATUS.Closed ? (areaOpen ? "reopens" : "noTrail") : "";

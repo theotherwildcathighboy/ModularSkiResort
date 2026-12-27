@@ -132,8 +132,9 @@ export function GunlessLine({ area, offer, t }: { area: OperationsArea; offer: {
   const { trails, none } = offer;
   const more = trails.length - LOSS_NAMES_MAX;
   const count = area.gunless.length;
+  // one element, so the pager never parts the button from its line
   return (
-    <>
+    <div>
       <div className={styles.opsNote}>{none ? t(HUB_LOC.opsNoGuns) : count === 1 ? t(HUB_LOC.opsNoGunsOne)
         : <LocText entry={HUB_FMT.opsNoGunsSome} args={{ N: numArg(count, Unit.Integer) }} />}</div>
       <div className={styles.opsActions}>
@@ -153,7 +154,7 @@ export function GunlessLine({ area, offer, t }: { area: OperationsArea; offer: {
           </Button>
         </Tip>
       </div>
-    </>
+    </div>
   );
 }
 

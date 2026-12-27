@@ -1557,10 +1557,11 @@ export const HUB_LOC = {
   liftWhyStorm: ["SkiResort.Hub.LIFT_WHY[Storm]", "storm"],
   /* line 2 of a closed lift row (hubRules.liftClosedLine), the words of LIFT_WHY */
   liftClosedControl: ["SkiResort.Hub.LIFT_CLOSED[ControlNoTime]", "Avalanche control"],
+  liftClosedSeason: ["SkiResort.Hub.LIFT_CLOSED[Season]", "Off-season"],
   liftClosedNoTrail: ["SkiResort.Hub.LIFT_CLOSED[NoTrail]", "No open trail at the top"],
   liftClosedPlayer: ["SkiResort.Hub.LIFT_CLOSED[Player]", "Closed by you"],
   liftClosedRuin: ["SkiResort.Hub.LIFT_CLOSED[Ruin]", "Rebuild its ruined station"],
-  liftClosedPower: ["SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base station"],
+  liftClosedPower: ["SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base"],
   liftClosedReopens: ["SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour"],
   /* the cut-off state line, the slide's roads, the injuries, the evening sweep */
   skiDaysCutOffNoRoad: ["SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on its road"],
@@ -2001,8 +2002,8 @@ export const HUB_FMT = {
   newsNew: ["SkiResort.Hub.NEWS_FMT[New]", "News: {N} new"],
   newsResult: ["SkiResort.Hub.NEWS_FMT[Result]", "Season result: {N} guests"],
   newsStar: ["SkiResort.Hub.NEWS_FMT[Star]", "Star {N} earned"],
-  newsGoals: ["SkiResort.Hub.NEWS_FMT[Goals]", "Season goals reached: {N} of {GOAL}"],
-  newsFirstRide: ["SkiResort.Hub.NEWS_FMT[FirstRide]", "The first skier rode {NAME}"],
+  newsGoals: ["SkiResort.Hub.NEWS_FMT[Goals]", "Goals reached: {N} of {GOAL}"],
+  newsFirstRide: ["SkiResort.Hub.NEWS_FMT[FirstRide]", "First skier on {NAME}"],
   newsDanger: ["SkiResort.Hub.NEWS_FMT[Danger]", "Avalanche danger closed trails on {N} days"],
   newsDangerOne: ["SkiResort.Hub.NEWS_FMT[DangerOne]", "Avalanche danger closed {N} trails"],
   newsDangerMost: ["SkiResort.Hub.NEWS_FMT[DangerMost]", "Most in one day: {N}"],

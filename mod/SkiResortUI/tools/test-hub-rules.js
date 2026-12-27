@@ -250,6 +250,9 @@ function run(srcDir) {
         [cl(LS.Running, LW.Night, true), cl(LS.Running, LW.Dark, true), cl(LS.Closed, LW.NoTrail, true), cl(LS.Closed, LW.Opening, false), cl(LS.Running, LW.Night), cl(LS.Running, LW.Dark),
           R.liftClock({ status: LS.Closed, lastRideMin: 960 }, LW.Opening, false, true), R.liftClock({ status: LS.Running, lastRideMin: 960 }, LW.Opening, true, true)],
         ["", "", "", "control", "night", "night", null, null]);
+      eq("T-r295.2b liftClosedLine out of the season: no trail opens, so the row says off-season; the player's close, no power and a ruin keep their words",
+        [[LS.Running, LW.NoTrail], [LS.Closed, LW.None], [LS.Running, LW.Player], [LS.NoPower, LW.NoTrail], [LS.Destroyed, LW.NoTrail], [LS.Running, LW.None]].map(([s, w]) => R.liftClosedLine(s, w, false, false, true)),
+        ["season", "season", "player", "power", "ruin", ""]);
       const every = Object.keys(LW).filter((k) => k !== "None").map((k) => cl(LS.Running, LW[k]));
       {
         // 19:11, unlit trails dark since 16:46, lit ones open until 22:00; 2 = open by the snow, 1 = partly, 0 = closed, -1 = not linked

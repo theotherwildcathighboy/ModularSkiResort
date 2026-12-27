@@ -169,7 +169,7 @@ export function NewsView({ look }: { look: { rows: { faults: readonly LookRow[];
           {aside.map((r) => <HintRow key={r.id} r={r} c={look.c} area={own} />)}
         </Fold>
       )}
-      <InfoLine header label={t(HUB_LOC.newsTitle)} />
+      <InfoLine header label={t(HUB_LOC.newsTitle)} value={c.areas.filter((a) => a.kind === 0).length > 1 ? t(HUB_LOC.areaAll) : undefined} />
       {seasons.length === 0 && <div className={styles.lookNone}>{t(HUB_LOC.newsNone)}</div>}
       {seasons.map((s, i) => {
         const sum = seasonTotals(all, s.season);
