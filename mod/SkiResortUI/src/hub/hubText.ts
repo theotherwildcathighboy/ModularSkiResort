@@ -958,7 +958,7 @@ export const HUB_LOC = {
   recordTitle: ["SkiResort.Hub.RECORDS[Title]", "Records"],
   recordMore: ["SkiResort.Hub.RECORDS[More]", "More records"],
   recordOutside: ["SkiResort.Hub.RECORDS[Outside]", "Avalanches outside the ski areas"],
-  recordNow: ["SkiResort.Hub.RECORDS[Now]", "until now"],
+  recordNow: ["SkiResort.Hub.RECORDS[Now]", "to present"],
   recordOneMonth: ["SkiResort.Hub.RECORDS[OneMonth]", "1 month"],
   recordBusiestDay: ["SkiResort.Hub.RECORD_NAME[BusiestDay]", "Most skiers in a day"],
   recordRides: ["SkiResort.Hub.RECORD_NAME[Rides]", "Most lift rides in a day"],
