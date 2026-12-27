@@ -3,7 +3,7 @@
 //   Clearing  the patrol clears its trails from RoutineM on before the lifts open, without a closure, also those that the player closed. A cannon that
 //             protects a trail alone fires a shot for it (CannonDayRules.Step, due).
 //   High      a patrol or cannon trail whose blast would bring a real slide down stays closed. The blast comes before the lifts open when only snow and
-//             trees lie in its way. Else the hub shows what does (CountNext, one trail an update), and the player decides (ChooseLoad).
+//             trees lie in its way. Else the hub shows what does (SkiHazardSystem.Reach.cs), and the player decides (ChooseLoad).
 //   Blast     never with people on the trail or in the way, and never on more than the player was shown. It is the slide of SkiHazardSystem.Slide.cs.
 
 using System;
@@ -77,12 +77,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, HighLoad> m_High = new Dictionary<Entity, HighLoad>();
         private readonly List<SnowLoad> m_Loads = new List<SnowLoad>(), m_LoadsNew = new List<SnowLoad>();
         private readonly Dictionary<Entity, bool> m_PatrolRests = new Dictionary<Entity, bool>();   // this pass, per ski area
-        private readonly List<Entity> m_NetEdges = new List<Entity>();       // the frame's copy of the road and track edges (ReadNet)
-        private readonly List<Game.Net.Curve> m_NetCurves = new List<Game.Net.Curve>();
-        private uint m_NetFrame;
-        private bool m_NetRead;
-        private int m_LoadsCleared, m_LoadBlasts, m_LoadCounts, m_LoadTries;
-        private double m_CountMs, m_CountMaxMs;
+        private int m_LoadsCleared, m_LoadBlasts, m_LoadTries;
         private bool m_OwnBlast;     // the slide in progress is the resort's own blast, ordered or automatic: no record of the ski area
         private bool m_HoldsMoved;   // this pass: the lifts read a held trail in another way than one under control
 
@@ -94,11 +89,8 @@ namespace SkiResortMod.Systems
         {
             m_High.Clear();
             m_PatrolRests.Clear();
-            m_NetEdges.Clear();
-            m_NetCurves.Clear();
-            m_NetRead = false;
-            m_LoadsCleared = m_LoadBlasts = m_LoadCounts = m_LoadTries = 0;
-            m_CountMs = m_CountMaxMs = 0;
+            m_LoadsCleared = m_LoadBlasts = m_LoadTries = 0;
+            ResetCounts();   // SkiHazardSystem.Reach.cs
             ClearLoads();
         }
 
@@ -221,7 +213,7 @@ namespace SkiResortMod.Systems
 
         private bool HoldNow(Entity trail, in TrailMemo m, in SkiTrailHazard hz, uint now, int dayKey)
         {
-            byte most = m.LoadM >= SlopeLoadRules.HighM && LargeOn && !TrailHazardEditRules.Lies(hz, now) ? MaxSizeOn(trail, m) : (byte)0;
+            byte most = m.LoadM >= SlopeLoadRules.HighM && LargeOn && !TrailHazardEditRules.Lies(hz, now) ? LoadSize(trail, m) : (byte)0;
             if (most < SlopeLoadRules.LargeSize)
             {
                 m_High.Remove(trail);
@@ -245,35 +237,6 @@ namespace SkiResortMod.Systems
         private static LoadHold StateOf(int choice, bool clear) =>
             SlopeLoadRules.StateOf(true, false, (choice & SkiTrailLoad.FlagOrdered) != 0, (choice & SkiTrailLoad.FlagKept) != 0, clear);
 
-        /// <summary>Counts what lies in the way for one trail that needs it, those that wait for a blast first.</summary>
-        private void CountNext()
-        {
-            Entity next = Entity.Null;
-            foreach (KeyValuePair<Entity, HighLoad> kv in m_High)
-                if (kv.Value.Due && (next == Entity.Null || SlopeLoadRules.Holds(kv.Value.State)))
-                {
-                    next = kv.Key;
-                    if (SlopeLoadRules.Holds(kv.Value.State))
-                        break;
-                }
-            if (next == Entity.Null || !m_Memo.TryGetValue(next, out TrailMemo m) || !EntityManager.Exists(next))
-                return;
-            HighLoad l = m_High[next], seen = l;
-            l.Size = l.Want;
-            CountReach(next, m, ref l);
-            l.Due = false;
-            l.SeenDay = MorningDay;
-            l.SeenTrails = m_Trails.Version;
-            if (l.State == LoadHold.Ordered && l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)))
-                AskAgain(next, ref l);   // more than the player approved, or not known after a load
-            else if (l.State == LoadHold.Auto || l.State == LoadHold.Asks)
-                l.State = StateOf(0, l.Clear);
-            m_High[next] = l;
-            if (seen.Path == null || l.State != seen.State)
-                Mod.Log.Info($"Hazard [load] \"{NameOf(next)}\": {m.LoadM:F1} m of snow lies in its start zone, an avalanche of size {l.Size} reaches {l.Path.Buildings.Count} building(s), " +
-                             $"{l.Path.Streets.Count} road(s) or track(s), {l.Path.Lifts.Count} lift(s), {l.Path.Crossed.Count} other trail(s): {l.State} (counted in {m_CountMs:F1} ms)");
-        }
-
         /// <summary>The order is void, and the hub shows the new facts with the question.</summary>
         private void AskAgain(Entity trail, ref HighLoad l)
         {
@@ -281,84 +244,14 @@ namespace SkiResortMod.Systems
             l.State = StateOf(0, l.Clear);
         }
 
-        /// <summary>What the slide of <paramref name="l"/>'s size reaches, by the tests that the slide itself uses.</summary>
-        private TrailMemo CountReach(Entity trail, in TrailMemo m, ref HighLoad l)
-        {
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            TrailMemo aimed = Aimed(trail, m, l.Size);
-            var path = new Reach();
-            l.Path = path;
-            if (aimed.Runout == null)
-                return aimed;
-            var hits = new List<PathBuilding>();
-            string why = null;
-            PathTargets(aimed, hits, path.Lifts, ref why, out _, count: true);
-            path.Named = new Entity[math.min(hits.Count, MostNamed)];
-            for (int i = 0; i < hits.Count; i++)
-            {
-                path.Buildings.Add(hits[i].Entity);
-                if (i < path.Named.Length)
-                    path.Named[i] = hits[i].Entity;
-            }
-            StreetsIn(aimed, path.Streets);
-            if (aimed.Crossed != null)
-                foreach (CrossedTrail c in aimed.Crossed)
-                {
-                    path.Crossed.Add(c.Trail);
-                    if (l.Size >= SlopeLoadRules.TrailsFromSize && !PlayerClosedTrail(c.Trail) && !(m_Reason.TryGetValue(c.Trail, out HazardReason r) && r == HazardReason.Debris))
-                        path.Trails.Add(c.Trail);
-                }
-            m_LoadCounts++;
-            m_CountMs = SkiFrameCost.Ms(t0);
-            m_CountMaxMs = Math.Max(m_CountMaxMs, m_CountMs);
-            return aimed;
-        }
-
-        /// <summary>The streets and tracks on which the aimed slide would leave debris.</summary>
-        private void StreetsIn(in TrailMemo m, List<Entity> into)
-        {
-            HazardSlideRules.CorridorBounds(m.Runout, m.HalfWidthM + 5f, out float2 lo, out float2 hi);
-            var samples = new float3[HazardWorldRules.EdgeSamples];
-            var ground = new float[HazardWorldRules.EdgeSamples];
-            var inSnow = new bool[HazardWorldRules.EdgeSamples];
-            var sheds = new List<ShedBand>();
-            var onGround = new List<int>(HazardWorldRules.EdgeSamples);
-            var decks = new DeckReach(m);
-            var found = new HashSet<Entity>();
-            ReadNet();
-            for (int i = 0; i < m_NetEdges.Count; i++)
-                if (FateOf(m_NetEdges[i], m_NetCurves[i].m_Bezier, m, lo, hi, samples, inSnow, ground, sheds, onGround, decks, out _, out _) == RoadEdgeFate.Debris &&
-                    found.Add(StreetOf(m_NetEdges[i])))
-                    into.Add(StreetOf(m_NetEdges[i]));
-        }
-
-        /// <summary>The road and track edges of the city, copied once a frame for all trails.</summary>
-        private void ReadNet()
-        {
-            uint now = m_Simulation.frameIndex;
-            if (m_NetRead && m_NetFrame == now)
-                return;
-            m_NetRead = true;
-            m_NetFrame = now;
-            m_NetEdges.Clear();
-            m_NetCurves.Clear();
-            foreach (EntityQuery query in new[] { m_RoadQuery, m_TrackQuery })
-                using (NativeArray<Entity> edges = EdgesIn(query, out NativeArray<Game.Net.Curve> curves))
-                using (curves)
-                    for (int i = 0; i < edges.Length; i++)
-                    {
-                        m_NetEdges.Add(edges[i]);
-                        m_NetCurves.Add(curves[i]);
-                    }
-        }
-
         // ------------------------------------------------------------------------------------------------ the large blast
 
-        /// <summary>Every update: one count, a blast that is due and has a free way, then the hub's rows.</summary>
+        /// <summary>Every update: a blast that is due and has a free way, then the hub's rows. The counts come between the updates (CountTick).</summary>
         private void LoadTick(uint now)
         {
             EndLoadsWhenOff();
-            CountNext();
+            if (LargeOn)
+                WarmSize();   // SkiHazardSystem.Reach.cs
             double hour = MorningHour;
             foreach (Entity trail in new List<Entity>(m_High.Keys))
             {
@@ -532,18 +425,17 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The counters for the "Hazard [cost]" line.</summary>
-        private string LoadCounters() => $"snow load: start zones cleared {m_LoadsCleared}, large blasts {m_LoadBlasts} of {m_LoadTries} tries, high now {m_High.Count}, paths counted " +
-            $"{m_LoadCounts}, max {m_CountMaxMs:F3} ms over {m_NetEdges.Count} road and track edges and {m_AllBuildings.Count} buildings";
+        private string LoadCounters() => $"snow load: start zones cleared {m_LoadsCleared}, large blasts {m_LoadBlasts} of {m_LoadTries} tries, high now {m_High.Count}, {CountCounters()}";
 
         /// <summary>The dev bridge's read, and with <paramref name="setM"/> from 0 on its write, of a trail's load as JSON. The next pass takes it on.
-        /// <paramref name="count"/>: counts the way of a size 5 slide now, with both copies of the city made again, for its time (countMs).</summary>
+        /// <paramref name="count"/>: counts the way of a size 5 slide at once, with new copies of the city, for its time (countMs). The sliced counts have their own times.</summary>
         internal string DebugLoad(Entity trail, float setM, bool count)
         {
             if (!m_Memo.TryGetValue(trail, out TrailMemo m) || !EntityManager.TryGetComponent(trail, out SkiTrailLoad had))
                 return "{\"any\":false}";
             if (count)
             {
-                m_NetRead = m_PathScanned = false;
+                m_PathScanned = false;
                 var probe = new HighLoad { Size = AvalancheSizeRules.Max };
                 CountReach(trail, m, ref probe);
             }
@@ -557,10 +449,10 @@ namespace SkiResortMod.Systems
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "{{\"any\":true,\"loadM\":{0:F2},\"hour\":{1},\"flags\":{2},\"high\":{3},\"state\":\"{4}\",\"size\":{5},\"buildings\":{6},\"roads\":{7},\"lifts\":{8},\"covered\":{9}," +
                 "\"cannonOnly\":{10},\"chanceFactor\":{11:F2},\"cleared\":{12},\"blasts\":{13},\"trails\":{14},\"tries\":{15},\"counts\":{16},\"countMs\":{17:F3},\"countMaxMs\":{18:F3}," +
-                "\"edges\":{19},\"cityBuildings\":{20}}}",
+                "\"edges\":{19},\"cityBuildings\":{20},\"slicedCounts\":{21},\"slices\":{22},\"slicedMs\":{23:F3},\"sliceMaxMs\":{24:F3},\"parts\":\"{25}\",\"due\":{26}}}",
                 had.LoadM, had.m_Hour, had.m_Flags, m_High.ContainsKey(trail) ? "true" : "false", l.State, l.Size, l.Path?.Buildings.Count ?? 0, l.Path?.Streets.Count ?? 0, l.Path?.Lifts.Count ?? 0, m.Covered ? "true" : "false",
                 m.CannonOnly ? "true" : "false", m.Covered ? 0.0 : SlopeLoadRules.ChanceFactor(had.LoadM), m_LoadsCleared, m_LoadBlasts, l.Path?.Trails.Count ?? 0,
-                m_LoadTries, m_LoadCounts, m_CountMs, m_CountMaxMs, m_NetEdges.Count, m_AllBuildings.Count);
+                m_LoadTries, m_LoadCounts, m_CountMs, m_CountMaxMs, m_CityEdges, m_CityBuildings, m_SlicedCounts, m_LastSlices, m_LastSlicedMs, m_SliceMaxMs, m_LastParts, CountsDue());
         }
     }
 }

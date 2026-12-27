@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
         public const float MinPathM = 30f;           // a shorter path is no slide
         public const float AboveM = 18f, BelowM = 14f;   // the drawing frame goes on this far above the crown and below the toe
         public const float TouchM = 3f;              // the debris closes another trail when it reaches this far past the trail's edge
+        public const float SpanStepM = 2f;           // Span looks at a trail every so many meters
         public const float TrailFan = 1.25f;         // a slide is at most this much wider than the trail at its release (the forest holds it)
         public const float LegacyZoneM = 30f;        // a saved span without a slide record starts this far under its release
 
@@ -250,35 +251,61 @@ namespace SkiResortMod.Systems
 
         /// <summary>The stretch of <paramref name="trail"/>'s spine (m) the slide covers: from the first to the last point where the slide
         /// (<paramref name="path"/>, <paramref name="halfM"/> wide each way) reaches TouchM or more past the trail's edge. False: it does not
-        /// reach this trail.</summary>
+        /// reach this trail. Looked at every SpanStepM, from both ends inward to the first place that the slide reaches, and never where the
+        /// distance to the slide leaves no room for it.</summary>
         public static bool Span(TrailShape trail, float2[] path, float halfM, out float fromM, out float toM)
         {
             fromM = float.PositiveInfinity;
             toM = float.NegativeInfinity;
             if (trail == null || trail.Count < 2 || path == null || path.Length == 0)
                 return false;
-            HazardSlideRules.CorridorBounds(path, halfM, out float2 lo, out float2 hi);
+            HazardSlideRules.CorridorBounds(path, 0f, out float2 lo, out float2 hi);
             float[] arc = TrailRules.Arc(trail.Pos);
-            float len = arc[arc.Length - 1];
-            int j = 0;
-            for (float s = 0f; ; s = math.min(len, s + 2f))
+            float len = arc[arc.Length - 1], widest = 0f;
+            foreach (float w in trail.Width)
+                widest = math.max(widest, w);
+            float most = halfM + math.max(0f, 0.5f * widest - TouchM);
+            // place i lies SpanStepM * i along the spine, the last one at its end. True: the slide reaches it. Else none of the next `free` places
+            // on either side is reached: along the spine the distance to the slide shrinks by no more than the way
+            bool Reached(int i, int j, out int free)
             {
-                while (j + 2 < trail.Count && arc[j + 1] < s)
-                    j++;
-                float t = math.saturate((s - arc[j]) / math.max(1e-4f, arc[j + 1] - arc[j]));
+                float s = math.min(len, SpanStepM * i), t = math.saturate((s - arc[j]) / math.max(1e-4f, arc[j + 1] - arc[j]));
                 float2 p = math.lerp(trail.Pos[j], trail.Pos[j + 1], t);
-                float half = 0.5f * math.lerp(trail.Width[j], trail.Width[j + 1], t);
-                float reach = halfM + math.max(0f, half - TouchM);
-                if (math.all(p >= lo - half) && math.all(p <= hi + half) && HazardSlideRules.PolylineDist2(path, p) <= reach * reach)
+                float gap = math.length(math.max(0f, math.max(lo - p, p - hi)));   // to the path's box: never more than to the path
+                free = 0;
+                if (gap <= most)
                 {
-                    fromM = math.min(fromM, s);
-                    toM = math.max(toM, s);
+                    float d2 = HazardSlideRules.PolylineDist2(path, p), reach = halfM + math.max(0f, 0.5f * math.lerp(trail.Width[j], trail.Width[j + 1], t) - TouchM);
+                    if (d2 <= reach * reach)
+                        return true;
+                    gap = math.sqrt(d2);
                 }
-                if (s >= len)
-                    break;
-            }
-            if (!(toM >= fromM))
+                if (gap - most > SpanStepM + 0.1f)
+                    free = (int)((math.min(gap - most, 1e6f) - 0.1f) / SpanStepM);
                 return false;
+            }
+            int last = (int)math.ceil(len / SpanStepM), first = 0;
+            for (int j = 0; ; )
+            {
+                while (j + 2 < trail.Count && arc[j + 1] < math.min(len, SpanStepM * first))
+                    j++;
+                if (Reached(first, j, out int free))
+                    break;
+                first += 1 + free;
+                if (first > last)
+                    return false;
+            }
+            int end = last;
+            for (int j = trail.Count - 2; end > first; )
+            {
+                while (j > 0 && arc[j] >= math.min(len, SpanStepM * end))
+                    j--;
+                if (Reached(end, j, out int free))
+                    break;
+                end = math.max(first, end - 1 - free);
+            }
+            fromM = math.min(len, SpanStepM * first);
+            toM = math.min(len, SpanStepM * end);
             if (toM - fromM < 2f)
             {
                 fromM = math.max(0f, fromM - 1f);   // one sample: a span is never empty

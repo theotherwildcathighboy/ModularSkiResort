@@ -57,55 +57,90 @@ namespace SkiResortMod.Systems
 
         /// <summary>The memo of <paramref name="trail"/> aimed for one slide of <paramref name="size"/>: Path, Runout, HalfWidthM, the
         /// debris span, Crossed, Slide and Snow. Runout stays null when no slide can run there (no start zone, no height data, too short).</summary>
-        private TrailMemo Aimed(Entity trail, TrailMemo m, byte size)
+        private TrailMemo Aimed(Entity trail, TrailMemo m, byte size) => AimNow(trail, m, size, AvalancheSizeRules.PathM(size), true);
+
+        private TrailMemo AimedTo(Entity trail, TrailMemo m, byte size, float maxM) => AimNow(trail, m, size, maxM, false);
+
+        private TrailMemo AimNow(Entity trail, in TrailMemo m, byte size, float maxM, bool snow)
         {
-            m = AimedTo(trail, m, size, AvalancheSizeRules.PathM(size));
-            if (m.Runout != null)
-                m.Snow = SnowOf(m);
-            return m;
+            var aim = new Aim { Trail = trail, M = m, Size = size, MaxM = maxM, Snow = snow, H = m_Trails.HeightFunc(waitForPending: false) };
+            SlicedCount.All(AimSteps(aim));
+            return aim.M;
         }
 
         /// <summary>The snow of an aimed slide, from its record as the look takes it: what is hit is what is drawn. Needs Path, Runout,
         /// HalfWidthM and Slide.</summary>
         private SlideSnow SnowOf(in TrailMemo m)
         {
-            Func<float2, float> h = m_Trails.HeightFunc(waitForPending: false);
-            return SlideSnow.OnTrail(h, SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM) ?? m.Path, m.Slide.Release, m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout, m.HalfWidthM);
+            SlideSnow.Work work = SnowWork(m, m_Trails.HeightFunc(waitForPending: false));
+            while (work.Step())
+            {
+            }
+            return work.Snow;
         }
 
-        private TrailMemo AimedTo(Entity trail, TrailMemo m, byte size, float maxM)
+        private static SlideSnow.Work SnowWork(in TrailMemo m, Func<float2, float> h) =>
+            new SlideSnow.Work(h, SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM) ?? m.Path, m.Slide.Release, m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout, m.HalfWidthM);
+
+        /// <summary>One slide to aim. M is the memo, before and after.</summary>
+        private sealed class Aim
         {
-            m.Runout = m.Path = null;
-            m.Crossed = null;
-            Func<float2, float> h = m_Trails.HeightFunc(waitForPending: false);
-            TrailShape shape = m_Trails.ShapeOf(trail);
-            if (h == null || !m.HasRelease || shape == null || shape.Count < 2)
-                return m;
-            float2 release = SlidePathRules.UpperEnd(h, m.Release, m.ZoneEnd);
-            float2[] path = SlidePathRules.Path(h, release, maxM);
+            public Entity Trail;
+            public TrailMemo M;
+            public byte Size;
+            public float MaxM;
+            public bool Snow;                // with the snow that it hits with
+            public Func<float2, float> H;    // the terrain; for work over several frames one that reads the heights of the frame
+        }
+
+        /// <summary>The work of Aimed and AimedTo in parts (SlicedCount).</summary>
+        private IEnumerator<CountPart> AimSteps(Aim a)
+        {
+            a.M.Runout = a.M.Path = null;
+            a.M.Crossed = null;
+            Func<float2, float> h = a.H;
+            TrailShape shape = m_Trails.ShapeOf(a.Trail);
+            if (h == null || !a.M.HasRelease || shape == null || shape.Count < 2)
+                yield break;
+            yield return CountPart.Path;
+            float2 release = SlidePathRules.UpperEnd(h, a.M.Release, a.M.ZoneEnd);
+            float2[] path = SlidePathRules.Path(h, release, a.MaxM);
             if (path == null)
-                return m;
+                yield break;
             float len = SlidePathRules.Length(path);
             TrailRules.DistanceToSpine(shape, release, out float at, out float width);
-            float half = SlidePathRules.HalfWidth(AvalancheSizeRules.HalfWidthM(size, len), 0.5f * width);
-            m.Path = path;
-            m.Runout = SlidePathRules.Runout(path);
-            m.HalfWidthM = half + AvalancheSizeRules.MarginM(size);
-            m.Slide = SkiTrailSlide.New(size, release, len, half);   // SPARE-OK: a new slide
+            float half = SlidePathRules.HalfWidth(AvalancheSizeRules.HalfWidthM(a.Size, len), 0.5f * width);
+            a.M.Path = path;
+            a.M.Runout = SlidePathRules.Runout(path);
+            a.M.HalfWidthM = half + AvalancheSizeRules.MarginM(a.Size);
+            a.M.Slide = SkiTrailSlide.New(a.Size, release, len, half);   // SPARE-OK: a new slide
+            yield return CountPart.Trails;
             if (!SlidePathRules.Span(shape, path, half, out float fromM, out float toM))
             {
                 fromM = math.max(0f, at - 5f);
                 toM = at + 5f;
             }
-            m.DebrisFromCm = (int)math.round(fromM * 100f);
-            m.DebrisToCm = (int)math.round(toM * 100f);
-            foreach (TrailSystem.Entry e in m_Trails.Trails())
-                if (e.Entity != trail && SlidePathRules.Span(e.Shape, path, half, out fromM, out toM))
-                    (m.Crossed ?? (m.Crossed = new List<CrossedTrail>())).Add(new CrossedTrail
+            a.M.DebrisFromCm = (int)math.round(fromM * 100f);
+            a.M.DebrisToCm = (int)math.round(toM * 100f);
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();   // the same list until its Version moves, and then a count starts again
+            for (int i = 0; i < trails.Count; i++)
+            {
+                yield return CountPart.Trails;
+                TrailSystem.Entry e = trails[i];
+                if (e.Entity != a.Trail && SlidePathRules.Span(e.Shape, path, half, out float from, out float to))
+                    (a.M.Crossed ?? (a.M.Crossed = new List<CrossedTrail>())).Add(new CrossedTrail
                     {
-                        Trail = e.Entity, FromCm = (int)math.round(fromM * 100f), ToCm = (int)math.round(toM * 100f),
+                        Trail = e.Entity, FromCm = (int)math.round(from * 100f), ToCm = (int)math.round(to * 100f),
                     });
-            return m;
+            }
+            if (!a.Snow)
+                yield break;
+            yield return CountPart.Path;
+            SlideSnow.Work work = SnowWork(a.M, h);
+            do
+                yield return CountPart.Snow;
+            while (work.Step());
+            a.M.Snow = work.Snow;
         }
 
         /// <summary>The slide's record on the trail it left, and debris with the record on every trail it really crosses: they close too. A

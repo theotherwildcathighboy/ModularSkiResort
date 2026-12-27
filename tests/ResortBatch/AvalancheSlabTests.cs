@@ -87,7 +87,7 @@ namespace ResortBatch
             foreach (string f in Directory.GetFiles(SystemsDir, "SkiHazardSystem*.cs"))
                 all += Code(File.ReadAllText(f));
             string path = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs")));
-            Check(Count(all, "SlidePathRules.Path(") == 2 && Count(all, "m.Runout = ") == 2 && path.Contains("m.Runout = SlidePathRules.Runout(path);") &&
+            Check(Count(all, "SlidePathRules.Path(") == 2 && Count(all, "M.Runout = ") == 2 && Count(all, "m.Runout = ") == 0 && path.Contains("a.M.Runout = SlidePathRules.Runout(path);") &&
                   Count(all, "Request(trail, NameOf(trail), CloudPath(") == 1 && Count(all, "float3[] path = CloudPath(slide);") == 2 &&
                   Count(all, "Request(trail, NameOf(trail), path, slide, pace)") == 2 && Count(all, ".Request(trail,") == 3, W,
                 "source: one path (Aimed; MaxSizeOn only measures the slope) feeds the corridor, and every cloud (natural, controlled, the test button) runs on CloudPath");

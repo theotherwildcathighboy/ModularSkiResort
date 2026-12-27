@@ -121,7 +121,7 @@ namespace ResortBatch
 
         private static void Gates(Func<bool, string, string, bool> check)
         {
-            string load = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Load.cs")), rules = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheRules.cs"));
+            string load = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Load.cs")), reach = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Reach.cs")), rules = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheRules.cs"));
             int at = load.IndexOf("private bool BlastLarge(", StringComparison.Ordinal), end = load.IndexOf("// ----", at + 1, StringComparison.Ordinal);
             string blast = at < 0 ? "" : load.Substring(at, end - at);
             int first = blast.IndexOf("if (PeopleAt(trail, l.Path, now)", StringComparison.Ordinal), seen = blast.IndexOf("CountReach(", StringComparison.Ordinal), people = blast.IndexOf("Occupancy(trail, aimed", StringComparison.Ordinal), pay = blast.IndexOf("PayBlast(", StringComparison.Ordinal),
@@ -132,7 +132,7 @@ namespace ResortBatch
             check(load.Contains("l.State == LoadHold.Ordered || (l.State == LoadHold.Auto && AvalancheMorningRules.QuietWindow(hour))"), "AV-W4", "a blast without an order can come while the lifts run, or with a question open");
             foreach (string kind in new[] { "Buildings", "Streets", "Lifts", "Trails" })
                 check(load.Contains($"SlopeLoadRules.AnyNew({kind}, seen.{kind})"), "AV-W4", "the player is not asked again about new " + kind);
-            check(load.Contains("Buildings.Count + Streets.Count + Lifts.Count + Trails.Count == 0") && load.Contains("l.Size >= SlopeLoadRules.TrailsFromSize && !PlayerClosedTrail(c.Trail)"), "AV-W4",
+            check(load.Contains("Buildings.Count + Streets.Count + Lifts.Count + Trails.Count == 0") && reach.Contains("run.Size >= SlopeLoadRules.TrailsFromSize && !PlayerClosedTrail(c.Trail)"), "AV-W4",
                   "an open trail in the way of a large avalanche does not need a question");
             check(SlopeLoadRules.TrailsFromSize == 4, "AV-W4", "the size from which on the trails in the way count moved");
             check(SlopeLoadRules.AnyNew(new[] { 1, 3 }, new[] { 1, 2 }) && !SlopeLoadRules.AnyNew(new[] { 2 }, new[] { 1, 2 }) && !SlopeLoadRules.AnyNew(new int[0], new int[0]), "AV-W4",
@@ -142,9 +142,9 @@ namespace ResortBatch
             Orders(check);
             int choose = load.IndexOf("internal bool ChooseLoad(", StringComparison.Ordinal), given = load.IndexOf(".Order = ", StringComparison.Ordinal);
             check(choose > 0 && given > choose && load.IndexOf("if (more || !CanPayLoad(m))", choose, StringComparison.Ordinal) < given && load.Split(new[] { ".Order = " }, StringSplitOptions.None).Length == 2 &&
-                  load.Contains("if (l.State == LoadHold.Ordered && l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)))"), "AV-W4", "a new count changes what the player approved, or is not compared with it");
+                  !reach.Contains(".Order = ") && reach.Contains("if (l.State == LoadHold.Ordered && l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)))"), "AV-W4", "a new count changes what the player approved, or is not compared with it");
             int off = load.IndexOf("internal void EndLoadsWhenOff()", StringComparison.Ordinal), tick = load.IndexOf("private void LoadTick(", StringComparison.Ordinal);
-            string ends = off < 0 ? "" : load.Substring(off, load.IndexOf("Published();", off, StringComparison.Ordinal) - off), ticks = tick < 0 ? "" : load.Substring(tick, load.IndexOf("CountNext();", tick, StringComparison.Ordinal) - tick);
+            string ends = off < 0 ? "" : load.Substring(off, load.IndexOf("Published();", off, StringComparison.Ordinal) - off), ticks = tick < 0 ? "" : load.Substring(tick, load.IndexOf("double hour", tick, StringComparison.Ordinal) - tick);
             check(ends.Contains("|| LargeOn)") && ends.Contains("SetChoice(trail, 0);") && ends.Contains("m_High.Clear();") && ends.Contains("ClearLoads();") && ticks.Contains("EndLoadsWhenOff();"), "AV-W4",
                   "with the large slides switched off an order or a row waits for the next pass");
             string hub = File.ReadAllText(Path.Combine(SystemsDir, "SkiResortHubUISystem.Load.cs"));
@@ -156,8 +156,10 @@ namespace ResortBatch
                   slides.Contains("if (m_OwnBlast)\n                SkiRecordSystem.Current?.NoteBlast(") && slides.Contains("else\n                SkiRecordSystem.Current?.NoteSlide(") &&
                   slides.Contains("m_OwnBlast ? Entity.Null : m.Gate, trail);") && slides.Split(new[] { "NoteSlide(" }, StringSplitOptions.None).Length == 2, "AV-W4",
                   "a blast of the resort counts for more than its own kind of record, or a natural slide after it counts for none");
-            int net = load.IndexOf("private void ReadNet()", StringComparison.Ordinal);
-            check(net > 0 && load.IndexOf("m_NetRead && m_NetFrame == now", StringComparison.Ordinal) > net && load.IndexOf("EdgesIn(", StringComparison.Ordinal) > net, "AV-W4", "the city's edges are copied more than once a frame");
+            check(load.Contains("? LoadSize(trail, m) : (byte)0;") && load.Split(new[] { "MaxSizeOn(" }, StringSplitOptions.None).Length == 1 && load.Contains("WarmSize();"), "AV-W4", "every pass walks the largest slide of every trail with deep snow");
+            check(load.Contains("if (!due || l.Due ||") && load.Split(new[] { "CountReach(" }, StringSplitOptions.None).Length == 4, "AV-W4", "a blast does not wait for the count, or a whole count at once runs at more places than the order, the blast and the dev bridge");
+            int first1 = reach.IndexOf("private Entity NextCount()", StringComparison.Ordinal);
+            check(first1 > 0 && reach.IndexOf("if (SlopeLoadRules.Holds(f.State))", first1, StringComparison.Ordinal) > first1 && reach.IndexOf("SlopeLoadRules.Holds(kv.Value.State)", first1, StringComparison.Ordinal) > first1, "AV-W4", "a trail that waits for a blast is not counted before the others");
             check(load.Contains("SkiResortSettings.AvalanchesOn && NaturalDisastersOn"), "AV-W4", "a large blast ignores the avalanche or the natural disaster switch");
             foreach (string file in new[] { "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Daytime.cs" })
                 check(File.ReadAllText(Path.Combine(SystemsDir, file)).Contains(file.Contains("Slide.cs") ? "NaturalDisastersOn, m.Covered, hourOfDay" : "m.Covered, hourOfDay, HazardRules.TakesSkiers("), "AV-W4",

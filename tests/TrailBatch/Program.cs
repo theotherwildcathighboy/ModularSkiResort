@@ -129,6 +129,7 @@ namespace TrailBatch
             BowlSlideTests();   // a slide in a bowl draws itself (BowlSlide.cs, AV-BS1..BS4)
             DeckSnowTests();    // the snow on a hit bridge deck (DeckSnow.cs, AV-K1..K6)
             MapSlideTests();       // the slides outside the ski areas (MapSlide.cs, AV-W*)
+            SlicedCountTests();    // what a slide reaches, counted in small parts (SlicedCount.cs, AV-LC*)
             SlideWidthTests();     // the outline of a slide and what it hits (SlideWidth.cs, AV-SW*)
             AvalancheMapTests();   // the avalanche paths of a whole map (AvalancheMap.cs, AV-M*)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)

@@ -34,9 +34,22 @@ The pure rules are `SlopeLoadRules.cs`. The city side is `SkiHazardSystem.Load.c
 - **What the hub says before.** An area with more than one question has one row that opens the Trails list. An area with a high load that nobody clears
   has one row, when a building or a lift lies in the way. The count takes the largest slide that the slope can carry.
 - **No record.** A blast of the resort, ordered or automatic, is not in the ski area's book of records (`m_OwnBlast`). A natural slide is.
-- **The cost of a count.** One trail in an update (`CountNext`). A count reads the city's buildings and its road and track edges once in a frame. A try of a waiting blast
-  first asks for people at the known places. While somebody is there, it reads no list of the city. The bridge's `hazard load {trail, count: true}` counts a
-  size 5 slide with new copies. Its reply has `countMs`, `edges` and `cityBuildings`.
+- **The cost of a count.** A count at once took 7 to 41 ms in one frame of a large city with 55 trails. It is due for each trail with a high load, once a day and
+  after each trail edit. The parts:
+  - The city. All buildings and all road and track edges were copied to the main thread for each count, about the same time for each slide size.
+  - The trails. Every 2 m of each trail near the slide was measured against the whole path. This part grew with the slide and with the trails around it.
+  - The slide's snow. Its path, its sides and its rows ask for thousands of heights.
+  - The buildings and edges in the box around the slide. Most of them are far from the path, but each one had the full test.
+- **What does less now.** `SlidePathRules.Span` looks from both ends of a trail and skips the places that the distance to the slide rules out.
+  `SlideSnow.MayHit` rules out a building or an edge by one circle. Burst jobs list the city around the slide (`SlideReachBurst`). The answers are the same (tests AV-LC).
+- **The slices.** The rest runs in parts (`SlicedCount`), 0.5 ms and one part more every 16 frames (`SkiLoadCountSystem`). One trail after the other, first those that wait for a blast.
+  The row changes when a count is complete. A trail edit or terraforming starts the count again.
+- **At once.** The player's order and the last look before a blast do the same steps in one frame. So what the player approves is up to date. A try of a waiting blast
+  first asks for people at the known places. While somebody is there, it does not count.
+- **The largest slide.** The hourly pass asked for it for every trail with a high load, one path walk each. It is kept now (`LoadSize`). `WarmSize` reads one trail an update again each
+  day and after terraforming, from 6 m of snow on. After a load the first pass of the hazards does it before its own work, in its slices.
+- **To measure.** The `Hazard [load]` line has the longest slice and the time of each part. `Hazard [cost]` has the longest of all. The bridge's `hazard load {trail, count: true}`
+  counts a size 5 slide at once. Its reply has `countMs` for that and `sliceMaxMs`, `slices`, `slicedMs`, `parts` and `due` for the counts in slices.
 - **After a slide.** Size 3 and more take all of the load. Size 2 leaves a quarter, size 1 a half.
 - **Out of the season** a patrol that rests still clears its zones, so an area does not open under 12 m of snow.
 - **What is saved.** The load, the hour up to which it counts and the player's choice, on the trail. A trail without it starts at 0, so an old

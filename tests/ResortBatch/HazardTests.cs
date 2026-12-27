@@ -872,7 +872,7 @@ namespace ResortBatch
             Check(mostUpdates > 1 && mostUpdates <= HazardRules.SliceCap + 1, "HZ-SLICE", $"the first pass took up to {mostUpdates} updates");
             Check(!HazardRules.SliceFirstPass(false, 1000.0, 0), "HZ-SLICE", "a later pass stops halfway");
             string src = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.cs"));
-            Check(Count(src, "if (StopsHere(firstPass, tStart, now))") == 5 && Count(src, "if (facts && StopsHere(firstPass, tStart, now))") == 1 &&
+            Check(Count(src, "if (StopsHere(firstPass, tStart, now))") == 6 && Count(src, "if (facts && StopsHere(firstPass, tStart, now))") == 1 &&
                   Count(src, "m_Owed = HazardRules.Owed.All;") == 1, "HZ-SLICE", "a step of the first pass has no stop after it");
             int last = -1;
             foreach (string step in new[] { "RebuildFacts(catalog);", "StormTick(hourNow, frequency, precip);", "if (facts && StopsHere(", "RefreshAnchors();",
