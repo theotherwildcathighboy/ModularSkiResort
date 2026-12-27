@@ -1719,10 +1719,6 @@ $tabH: calc(24rem * var(--fontScale));
   flex-basis: calc(14rem + 60rem * var(--fontScaleChange));
 }
 
-.dockCellChips {
-  flex-basis: calc(104rem + 200rem * var(--fontScaleChange));
-}
-
 .dockCellNext {
   margin-left: 10rem;
 }

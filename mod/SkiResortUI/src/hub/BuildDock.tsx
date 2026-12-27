@@ -45,8 +45,6 @@ export interface DockCell {
   info?: boolean;
   /** A long name beside a check box: the cell gets more of the row as the text grows. */
   room?: boolean;
-  /** Two chips in one cell beside a short neighbor: more of the row than `room`. */
-  chips?: boolean;
   control: JSX.Element;
 }
 
@@ -318,9 +316,11 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
 function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...headCells(draw, t, buildKey),
-    // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on.
-    // On the first page: the hike-out warning names them
-    { key: "slope", label: "", chips: true,
+    { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
+      control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
+    signsCell(draw, t),
+    // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on
+    { key: "slope", label: "", room: true,
       control: (
         <Seg items={[
           { key: "smoothRolls", label: t(HUB_LOC.catTrackSmoothRolls), on: draw.smoothRolls, tip: t(HUB_LOC.catTrackSmoothRollsTip),
@@ -329,9 +329,6 @@ function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
             onSelect: () => hubTriggers.setDrawRun("evenSlope", draw.evenSlope ? 0 : 1) },
         ]} />
       ) },
-    signsCell(draw, t),   // the shortest label: the two chips and the fold button need the rest of the row
-    { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
-      control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     snapCell(draw, t),
     lightsCell(draw, t, featureTip(t, "lights", true)),
     directCell(draw, t),
@@ -484,7 +481,7 @@ export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: r
             {row.map((ci, k) => {
               const c = cells[ci];
               return (
-                <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, c.room && styles.dockCellRoom, c.chips && styles.dockCellChips, k > 0 && styles.dockCellNext)} data-cell={c.key}>
+                <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, c.room && styles.dockCellRoom, k > 0 && styles.dockCellNext)} data-cell={c.key}>
                   {c.label !== "" && <div className={styles.dockLabel}>{c.label}</div>}
                   <div className={cx(styles.dockControl, c.fact && styles.dockControlFact)}>{c.control}</div>
                 </div>
