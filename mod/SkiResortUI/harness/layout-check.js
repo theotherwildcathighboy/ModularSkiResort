@@ -236,7 +236,7 @@
   const NEWS_VIEW = { textContent: "", news: true, click() { throw new Error("view 9 opens through viewButton()"); } };
   // The News page (view 9): its link stands in the Overview's heading "Notices" while there is news or a hidden hint
   const newsKnown = () => (H().get("news") || []).length > 0 || (H().get("hiddenHints") || []).some((x) => same(x.sign, shownRow().sign));
-  const newsShown = () => qa(cls("infoHeader"), panel()).some((e) => e.textContent.trim() === "News");
+  const newsShown = () => qa(cls("infoHeader"), panel()).some((e) => /^News(All ski areas)?$/.test(e.textContent.trim()));
   const SEASON_VIEW = { textContent: "", season: true, click() { throw new Error("view 7 opens through viewButton()"); } };
   /** The shown area has a season report with a month in it, so Finances must have the row that opens the season page. */
   const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
@@ -339,7 +339,7 @@
   // folds put their rows between the headers, so the i-th fold must not count them.
   function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow|seasonLink/.test(e.className)) : []; }
   function openFolds() { const p = panel(); return p ? qa(cls("foldRowOpen"), p) : []; }
-  async function closeFolds() { for (const f of openFolds()) { f.click(); await settle(); } }
+  async function closeFolds() { for (const f of openFolds().reverse()) { f.click(); await settle(); } }   // the inner ones first: a closed fold drops its rows
   // The views whose folds this page has touched: before that a view shows its default folds (hubState FOLD_DEFAULT)
   const foldsTouched = new Set();
 
@@ -887,9 +887,10 @@
       }
       // T299 (1.1): folds are independent. Open them ALL: each stays open (none closes another), and every page still fits.
       if (n > 1) {
-        for (let i = 0; i < n; i++) { const f = folds()[i]; if (f) { f.click(); await settle(); } }
+        for (let i = n - 1; i >= 0; i--) { const f = folds()[i]; if (f) { f.click(); await settle(); } }   // from the last: an open fold can hold folds of its own
         const openN = openFolds().length;
         if (openN !== n) fail(`folds closed each other: ${openN} of ${n} open after opening all (view ${v}, T299)`);
+        for (const f of folds().filter((x) => !/foldRowOpen/.test(x.className)).reverse()) { f.click(); await settle(); }   // the folds inside them
         const ap = await allPages(v, "all folds open");
         if (ap) out.pagers.push({ scenario: name, fs, view: v, pager: `all folds: ${ap}` });
         await closeFolds();

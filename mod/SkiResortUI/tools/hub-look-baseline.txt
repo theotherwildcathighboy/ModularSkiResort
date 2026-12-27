@@ -634,17 +634,20 @@ a08b-buildings-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; font=14
 a08b-buildings-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Lodges4 / 5" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "Eagle's NestFullOpenFullClos" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.infoHeader "Hotels482 of 1,029 rooms tak" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow "Hotels482 of 1,029 rooms tak" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | cardSwitch "Small panel" | h=22; pad=0 4 0 4; font=12; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a08b-buildings-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -663,7 +666,7 @@ a08b-buildings-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div do
 a08b-buildings-1080 | font | 14 | cardLine cardSlotName infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
 a08b-buildings-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a08b-buildings-1080 | font | 22 | h-panel-close
-a08b-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a08b-buildings-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a08b-buildings-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08b-buildings-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08b-buildings-1080 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
@@ -682,17 +685,20 @@ a08b-buildings-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; font=14
 a08b-buildings-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Lodges4 / 5" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "Eagle's NestFullOpenFullClos" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.infoHeader "Hotels482 of 1,029 rooms tak" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow "Hotels482 of 1,029 rooms tak" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | cardSwitch "Small panel" | h=22; pad=0 4 0 4; font=12; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08b-buildings-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a08b-buildings-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -711,7 +717,7 @@ a08b-buildings-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div do
 a08b-buildings-2160 | font | 14 | cardLine cardSlotName infoLabel infoValue lodgeNameLabel problemMoreButton problemText stableValue statusText.statusHintWarn
 a08b-buildings-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a08b-buildings-2160 | font | 22 | h-panel-close
-a08b-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
+a08b-buildings-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap problemText span stableValue statusHint.statusHintOn tileValue
 a08b-buildings-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08b-buildings-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08b-buildings-2160 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
@@ -730,15 +736,17 @@ a08c-buildings-folds-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; f
 a08c-buildings-folds-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Hotels482 of 1,029 rooms tak" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Hotels482 of 1,029 rooms tak" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Hotel Edelweiss96 of 96 room" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Landhaus Dresden310 of 560 r" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Valley Inn76 of 373 rooms ta" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | pagerButton.pagerButtonText "Back" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-1080 | control | pagerButton.pagerButtonOff | h=20; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-1080 | control | cardSwitch "Small panel" | h=22; pad=0 4 0 4; font=12; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -759,7 +767,7 @@ a08c-buildings-folds-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch 
 a08c-buildings-folds-1080 | font | 14 | cardLine cardSlotName infoLabel infoValue lodgeNameLabel pagerLabel problemMoreButton problemText stableValue statusText.statusHintWarn
 a08c-buildings-folds-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a08c-buildings-folds-1080 | font | 22 | h-panel-close
-a08c-buildings-folds-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08c-buildings-folds-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a08c-buildings-folds-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08c-buildings-folds-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08c-buildings-folds-1080 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
@@ -778,15 +786,17 @@ a08c-buildings-folds-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; f
 a08c-buildings-folds-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Hotels482 of 1,029 rooms tak" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Hotels482 of 1,029 rooms tak" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Hotel Edelweiss96 of 96 room" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Landhaus Dresden310 of 560 r" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Valley Inn76 of 373 rooms ta" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | pagerButton.pagerButtonText "Back" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-2160 | control | pagerButton.pagerButtonOff | h=20; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-2160 | control | cardSwitch "Small panel" | h=22; pad=0 4 0 4; font=12; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -807,7 +817,7 @@ a08c-buildings-folds-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch 
 a08c-buildings-folds-2160 | font | 14 | cardLine cardSlotName infoLabel infoValue lodgeNameLabel pagerLabel problemMoreButton problemText stableValue statusText.statusHintWarn
 a08c-buildings-folds-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a08c-buildings-folds-2160 | font | 22 | h-panel-close
-a08c-buildings-folds-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoValue keyCap pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
+a08c-buildings-folds-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel cardLine dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.fitText h-panel-close infoLabel infoValue keyCap pagerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a08c-buildings-folds-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a08c-buildings-folds-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08c-buildings-folds-2160 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton

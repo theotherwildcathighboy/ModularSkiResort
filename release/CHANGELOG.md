@@ -93,7 +93,7 @@ Notes...
 - While you draw a trail or a lift, the hub shrinks to a small card, so you can see the mountain.
 - The list of ski areas shows how each one is doing, with its guests and its net this month.
 - A closed lift says why, and when it opens after avalanche control.
-- The Trails list is grouped by rating. Each group opens and closes, and its heading shows how many of its trails are open. The Lifts list keeps unfinished lifts apart, and groups the others by type once you have nine or more.
+- The Trails list is grouped by rating. Each group opens and closes, and its heading shows how many of its trails are open. The Lifts list keeps unfinished lifts apart, and groups the others by type once you have nine or more. With nine or more buildings, the Buildings list has the groups Lodges, Services and Safety.
 - Every number of trails leaves out the cat tracks. They are the last group of the Trails list.
 - Ctrl+Shift+J opens and closes the hub. You can set another key in the options.
 - The Fence tile also draws a rope line with orange pennants.

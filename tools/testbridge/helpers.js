@@ -83,7 +83,7 @@ window.__TRIG_TABLE = {
   "skiResort.setTrailSigns": ["Entity","bool"],
   "skiResort.showHint": ["Entity","string"],
   "skiResort.snowLoad": ["Entity","int"],
-  "skiResort.snowOrderMove": ["Entity","bool"],
+  "skiResort.snowOrderMove": ["Entity","int"],
   "skiResort.stopLodge": ["Entity"],
   "skiResort.syncCard": ["Entity","bool"],
   "skiResort.syncInclude": ["Entity","bool"],
