@@ -5130,10 +5130,10 @@ function run(srcDir) {
     eq("T-record.14 the news names the skier while the book has the same one", [story({}), story({ subject: T }), story({ sign: B }), story({ subject: NONE }), story({ key: 2032 * 32 + K.Line })].map((n) => RC.skierOfNews(n, [r(K.Vertical, 7315, { sign: B }), tallest]) === skier),
       [true, false, false, false, false]);
     const riders = mod("Systems/SkiResortHubUISystem.Riders.cs"), act = riders.slice(riders.indexOf("void ApplySelectSkier"), riders.indexOf("bool IsAliveInCity") + 260);
-    eq("T-record.15 a click selects the citizen and moves the camera only while it is alive, in the city and somewhere; the row sends it under the same condition",
+    eq("T-record.15 a click selects the citizen and moves the camera only while it is alive, in the city and somewhere; the row sends it under the same condition; a lift is found by its base and its top",
       [/if \(refused != null\)\s+return;\s+m_SelectedInfo\.SetSelection\(citizen\);\s+m_SelectedInfo\.Focus\(citizen\);/.test(act), /EntityManager\.Live\(citizen\) && EntityManager\.HasComponent<Citizen>\(citizen\) && !CitizenUtils\.IsDead/.test(act),
         /bool skier = r\.Kind == SkiRecordKind\.Vertical && IsAliveInCity\(r\.m_Subject\)/.test(place), /now != m_RecordsSeen \|\| RecordSkierLeft\(\)/.test(place),
-        /to === "skier" \? \(\) => hubTriggers\.selectSkier\(r\.subject\)/.test(tsx)], [true, true, true, true, true]);
+        /to === "skier" \? \(\) => hubTriggers\.selectSkier\(r\.subject\)/.test(tsx), tsx.includes("hubTriggers.focusLift(lift.entity, lift.top)")], [true, true, true, true, true, true]);
     eq("T-record.6 only a record's line has an x", [page.includes("n.kind !== NEWS.Record ? <div className={styles.lookClose} />"), (page.match(/closeRecordNews/g) || []).length], [true, 1]);
   }
 

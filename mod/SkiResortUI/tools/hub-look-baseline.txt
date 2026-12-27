@@ -2494,8 +2494,8 @@ a22-trail-map-panorama-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGoo
 a22-trail-map-panorama-2160 | color | rgb(75, 195, 241) | h-btn.h-selected.headerWords.buttonOn mapTitle problemMoreButton
 a22-trail-map-panorama-2160 | color | rgb(82, 90, 104) | mapStatLabel.fitText
 a22-trail-map-panorama-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel dimLine famLabel infoLabel liftMarkSlot mapMoreItem pickerLabel rowName stableValue tileCaption toggleLegendWord
-a23-skier-card-1080 | control | skierCardPlace "Meadow Quad" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a23-skier-card-1080 | control | skierCardPlace "Long Meadow" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a23-skier-card-1080 | control | nameButton "Meadow Quad" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a23-skier-card-1080 | control | nameButton "Long Meadow" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a23-skier-card-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a23-skier-card-1080 | control | h-btn.segButton "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a23-skier-card-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
@@ -2517,8 +2517,8 @@ a23-skier-card-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNorm
 a23-skier-card-1080 | color | rgb(255, 255, 255) | h-btn.segButton
 a23-skier-card-1080 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a23-skier-card-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel
-a23-skier-card-2160 | control | skierCardPlace "Meadow Quad" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a23-skier-card-2160 | control | skierCardPlace "Long Meadow" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a23-skier-card-2160 | control | nameButton "Meadow Quad" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a23-skier-card-2160 | control | nameButton "Long Meadow" | h=19.6; pad=0 0 0 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a23-skier-card-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a23-skier-card-2160 | control | h-btn.segButton "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a23-skier-card-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
@@ -2540,8 +2540,8 @@ a23-skier-card-2160 | color | rgb(240, 251, 255) | buildStatusLine.buildLineNorm
 a23-skier-card-2160 | color | rgb(255, 255, 255) | h-btn.segButton
 a23-skier-card-2160 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a23-skier-card-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel
-a24-skier-card-fs150-1080 | control | skierCardPlace "Meadow Quad" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a24-skier-card-fs150-1080 | control | skierCardPlace "Long Meadow" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a24-skier-card-fs150-1080 | control | nameButton "Meadow Quad" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a24-skier-card-fs150-1080 | control | nameButton "Long Meadow" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a24-skier-card-fs150-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a24-skier-card-fs150-1080 | control | h-btn.segButton "Place Welcome Sign" | h=39; pad=6 12 6 12; font=28.7; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a24-skier-card-fs150-1080 | control | buildTile "Trail" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
@@ -2563,8 +2563,8 @@ a24-skier-card-fs150-1080 | color | rgb(240, 251, 255) | buildStatusLine.buildLi
 a24-skier-card-fs150-1080 | color | rgb(255, 255, 255) | h-btn.segButton
 a24-skier-card-fs150-1080 | color | rgb(75, 195, 241) | infoValueName plainTitle
 a24-skier-card-fs150-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText famLabel infoLabel
-a24-skier-card-fs150-2160 | control | skierCardPlace "Meadow Quad" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a24-skier-card-fs150-2160 | control | skierCardPlace "Long Meadow" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a24-skier-card-fs150-2160 | control | nameButton "Meadow Quad" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
+a24-skier-card-fs150-2160 | control | nameButton "Long Meadow" | h=40.2; pad=0 0 0 0; font=28.7; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a24-skier-card-fs150-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a24-skier-card-fs150-2160 | control | h-btn.segButton "Place Welcome Sign" | h=39; pad=6 12 6 12; font=28.7; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a24-skier-card-fs150-2160 | control | buildTile "Trail" | h=78; pad=8 0 0 0; font=28.7; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)

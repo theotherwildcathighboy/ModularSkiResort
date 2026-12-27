@@ -264,7 +264,7 @@ namespace SkiResortMod.Systems
         {
             if (r.Kind == RequestKind.OpenTrail)
             {
-                QueueWorldPick(r.Entity, Entity.Null, "skier card" + SourceSuffix(r.Source));   // ApplyWorldPick, this frame
+                QueueWorldPick(r.Entity, Entity.Null, "a trail name" + SourceSuffix(r.Source));   // ApplyWorldPick, this frame
                 return;
             }
             if (!TryLiftOfBase(r.Entity, out LiftStats lift))

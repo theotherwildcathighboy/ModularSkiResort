@@ -2,21 +2,20 @@
  * src/hub/Records.tsx - the block "Records" at the end of the History page: the best days and seasons of the ski area and its avalanches, eight rows
  * at first, the others under "More records". The same words name a record in the news (NewsView.tsx). The skier, the lift or the trail of a record is
  * a button: the skier is selected and the camera follows, a trail opens its card, and the camera flies to a trail or a lift.
- * Panel file (gate R11): subscribes records$.
+ * Panel file (gate R11): subscribes records$, resorts$, lifts$.
  */
 import { Fragment } from "react";
 import { useValue } from "cs2/api";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
-import { NULL_ENTITY, RECORD, hubTriggers, records$, resorts$, sameEntity } from "../bindings";
+import { RECORD, hubTriggers, lifts$, records$, resorts$, sameEntity } from "../bindings";
 import type { RecordRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { AvalancheSize } from "./AvalancheSize";
 import { Fold } from "./fit";
 import { monthOfKey, seasonIsOneYear, seasonOf, yearOfKey } from "./historyRules";
-import { openTrail } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
-import { Divider, InfoLine, LocText, NameButton, Num, PagePart, SignedNum, numArg, useUnits } from "./parts";
+import { Divider, InfoLine, LocText, NameButton, Num, PagePart, SignedNum, cx, numArg, useUnits } from "./parts";
 import { OF_SEASON, bySnow, recordBook, recordLink, snowVolume } from "./recordRules";
 import type { RecordLine } from "./recordRules";
 import { snowArg } from "./SnowReport";
@@ -60,12 +59,16 @@ function when(l: RecordLine, t: Translate): string | JSX.Element {
 
 /** `sign`: null = the whole city, whose rows name the ski area. `nowKey`: the month in progress. */
 export function Records({ sign, nowKey, inches, t }: { sign: Entity | null; nowKey: number; inches: boolean; t: Translate }): JSX.Element | null {
-  const book = recordBook(useValue(records$), sign, nowKey), areas = useValue(resorts$).filter((a) => a.kind === 0), feet = useUnits().lengthImperial;
+  const book = recordBook(useValue(records$), sign, nowKey), areas = useValue(resorts$).filter((a) => a.kind === 0), feet = useUnits().lengthImperial, lifts = useValue(lifts$);
   if (book.top.length === 0 && book.outside.length === 0) return null;
   /** Who or where, and of an avalanche how long and how much snow. */
   const place = (r: RecordRow): JSX.Element | null => {
-    const to = recordLink(r), area = !sign && areas.length > 1 ? areas.find((a) => sameEntity(a.sign, r.sign)) : undefined;
-    const go = to === "skier" ? () => hubTriggers.selectSkier(r.subject) : to === "lift" ? () => hubTriggers.focusLift(r.subject, NULL_ENTITY) : () => openTrail(r.subject);
+    const lift = lifts.find((x) => sameEntity(x.entity, r.subject)), link = recordLink(r), to = link === "lift" && !lift ? "" : link;
+    const area = !sign && areas.length > 1 ? areas.find((a) => sameEntity(a.sign, r.sign)) : undefined;
+    const go = to === "skier" ? () => hubTriggers.selectSkier(r.subject) : lift ? () => hubTriggers.focusLift(lift.entity, lift.top) : () => {
+      hubTriggers.openTrail(r.subject);   // also shows its ski area, which can be another one in the whole-city view
+      hubTriggers.focusRun(r.subject);
+    };
     const N = numArg(snowVolume(r.volume, feet), Unit.Integer), named = to !== "" || r.name !== "";
     const facts = !bySnow(r.kind) ? [] : [
       ...(r.extra > 0 ? [numArg(r.extra, Unit.Height)] : []),
@@ -73,7 +76,7 @@ export function Records({ sign, nowKey, inches, t }: { sign: Entity | null; nowK
     ];
     if (!named && !area && facts.length === 0) return null;
     return (
-      <div className={styles.recordPlace}>
+      <div className={cx(styles.recordPlace, area && styles.recordShared)}>
         {to !== "" ? <NameButton name={to === "skier" ? <LocalizedEntityName value={r.skier} /> : r.name} onSelect={go} /> : named && <div className={styles.infoValueName}>{r.name}</div>}
         {area && <div className={styles.infoValueName}>{(named ? ",\u00a0" : "") + area.name}</div>}
         {facts.length > 0 && <div className={styles.recordFacts}>{facts.map((p, i) => <Fragment key={i}>{i > 0 || named || area ? "\u00a0· " : ""}{p}</Fragment>)}</div>}

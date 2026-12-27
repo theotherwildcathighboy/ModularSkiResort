@@ -5250,7 +5250,8 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: center;
 }
 
-// Under a record: the name, the ski area, the numbers. The two names give way, the numbers never.
+// Under a record: the name, the ski area, the numbers. Beside an area the name keeps its width up to 60 %: a name that
+// shrinks by a part of a pixel loses its last letters. The numbers never give way.
 .recordPlace {
   display: flex;
   flex-direction: row;
@@ -5260,6 +5261,11 @@ $tabH: calc(24rem * var(--fontScale));
 .recordPlace .infoValueName {
   flex-shrink: 1;
   max-width: 100%;
+}
+
+.recordShared .nameButton {
+  flex-shrink: 0;
+  max-width: 60%;
 }
 
 .recordFacts {

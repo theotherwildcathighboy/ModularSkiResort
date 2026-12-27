@@ -60,9 +60,9 @@ namespace SaveBatch
             bool first1 = R.Raise(tall, K.Vertical, s1 + 5, First, 1300, 0, ann), again = R.Raise(tall, K.Vertical, s1 + 5, First, 1300, 0, ann), equal = R.Raise(tall, K.Vertical, s1 + 6, First, 1300, 0, ben);
             SkiRecord kept = tall[R.Find(tall, K.Vertical)];
             check(first1 && !again && !equal && kept.m_Subject.Equals(ann) && kept.m_Month == s1 + 5, "SL-RC10", "an equal height takes the record from its skier: " + Text(tall));
-            bool own = R.Raise(tall, K.Vertical, s1 + 6, First, 1500, 0, ann), other = R.Raise(tall, K.Vertical, s1 + 7, First, 1900, 0, ben);
+            bool own = R.Raise(tall, K.Vertical, s1 + 6, First, 1500, 0, ann), byBen = R.Raise(tall, K.Vertical, s1 + 7, First, 1900, 0, ben);
             kept = tall[R.Find(tall, K.Vertical)];
-            check(own && other && kept.m_Subject.Equals(ben) && kept.m_Value == 1900 && tall.Count == 3 && tall[R.Find(tall, K.Line)].m_Subject.Equals(lift) && tall[R.Find(tall, K.Avalanche)].m_Subject.Equals(trail),
+            check(own && byBen && kept.m_Subject.Equals(ben) && kept.m_Value == 1900 && tall.Count == 3 && tall[R.Find(tall, K.Line)].m_Subject.Equals(lift) && tall[R.Find(tall, K.Avalanche)].m_Subject.Equals(trail),
                 "SL-RC10", "a greater height does not change the skier, or changes the lift or the trail of another record: " + Text(tall));
             // In the save: the citizen comes back. One who is gone is Null (the entity table has no index for it), and the record stays
             foreach (Entity who in new[] { ben, new Entity { Index = -1 } })

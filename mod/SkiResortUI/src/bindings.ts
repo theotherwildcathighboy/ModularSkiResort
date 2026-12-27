@@ -2761,7 +2761,7 @@ export const TRIGGER = {
   ridersOpen: "ridersOpen",  // the lift whose riders liftRiders lists (lift; Null = none)
   selectRider: "selectRider",  // a rider name click (creature)
   selectSkier: "selectSkier",  // a citizen's name in the records (citizen)
-  openTrail: "openTrail",  // a trail name of the skier card: the hub on it (trail)
+  openTrail: "openTrail",  // a trail name of the skier card or the records: the hub on it (trail)
   openLift: "openLift",  // a lift name of the skier card: the hub on it (base station, top station)
   followSkier: "followSkier",  // Follow a skier (lift: the picked row's base station)
   setLiftClosed: "setLiftClosed",  // the Close lift check box (lift, closed)
