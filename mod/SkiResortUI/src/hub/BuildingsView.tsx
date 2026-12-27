@@ -150,9 +150,10 @@ function CannonIdleLine({ r, t }: { r: BuildingRow; t: Translate }): JSX.Element
   );
 }
 
-/** The hotels of this ski area, closed to one line: their taken rooms of all. A click on a hotel flies there. */
+/** The hotels of this ski area, closed to one line: their taken rooms of all (none until the game counted them after a load). A click on a hotel
+ *  flies there. */
 function HotelsFold({ hotels, header, t }: { hotels: readonly HotelRow[]; header: boolean; t: Translate }): JSX.Element {
-  const rooms = (n: number, total: number): JSX.Element => <LocText entry={HUB_FMT.hotelsRooms} args={{ N: numArg(n, Unit.Integer), TOTAL: numArg(total, Unit.Integer) }} />;
+  const rooms = (n: number, total: number): JSX.Element | string => total <= 0 ? "" : <LocText entry={HUB_FMT.hotelsRooms} args={{ N: numArg(n, Unit.Integer), TOTAL: numArg(total, Unit.Integer) }} />;
   const walk = { M: numArg(RULE_DIST_M.walk, Unit.Length) };
   const sum = (f: (h: HotelRow) => number): number => hotels.reduce((n, h) => n + f(h), 0);
   return (

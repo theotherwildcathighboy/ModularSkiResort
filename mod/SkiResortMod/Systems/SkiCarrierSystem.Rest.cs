@@ -114,11 +114,23 @@ namespace SkiResortMod.Systems
         private int m_RestSeq, m_RestGroups, m_RestStops, m_RestSentOn, m_RestFalls;
         private bool m_DevMoments;   // bridge: everybody who can stops
 
+        /// <summary>Why a skier or a place was passed over, for the bridge.</summary>
+        private enum RestNo { Asked, NoPlaces, ClosedOrDark, LateInDay, PartyLate, PlaceTaken, NearStation, ShortWay, TrailEnd, Things, Fork, Count }
+
+        private readonly int[] m_RestNo = new int[(int)RestNo.Count];
+
+        private bool No(RestNo why)
+        {
+            m_RestNo[(int)why]++;
+            return false;
+        }
+
         private void ForgetRest()
         {
             m_PartyRests.Clear();
             m_RestSeq = m_RestGroups = m_RestStops = m_RestSentOn = m_RestFalls = 0;
             m_DevMoments = false;
+            System.Array.Clear(m_RestNo, 0, m_RestNo.Length);
         }
 
         /// <summary>Once per trail, when the skier starts it: does it stop on the way, and where?</summary>
@@ -126,9 +138,14 @@ namespace SkiResortMod.Systems
         {
             c.Rest = default;
             RestSpot[] spots = sp.Clear?.Rests;
-            if (!SkiStopRules.NeedPlaces || spots == null || spots.Length == 0 || c.Phase != PhaseSki || c.Decided != 0 || sp.Owner.Source == SourceBowl ||
-                !sp.Owner.Open || IsDark(sp))
+            if (!SkiStopRules.NeedPlaces || c.Phase != PhaseSki || c.Decided != 0 || sp.Owner.Source == SourceBowl)
                 return;
+            No(RestNo.Asked);
+            if (spots == null || spots.Length == 0 || !sp.Owner.Open || IsDark(sp))
+            {
+                No(spots == null || spots.Length == 0 ? RestNo.NoPlaces : RestNo.ClosedOrDark);
+                return;
+            }
             if (sp.Groups == null || sp.Groups.Length != spots.Length)
                 sp.Groups = new RestGroup[spots.Length];
             uint now = m_Simulation.frameIndex;
@@ -175,7 +192,7 @@ namespace SkiResortMod.Systems
             {
                 ref CarrierState o = ref m_States.ElementAt(i);
                 if (o.SpineId == c.SpineId && o.Body != c.Body && o.S > c.S && o.Phase != PhaseWalk && o.Phase != PhaseTransfer && m_PartyMembers.Contains(o.Body))
-                    return true;
+                    return !No(RestNo.PartyLate);
             }
             return false;
         }
@@ -185,7 +202,7 @@ namespace SkiResortMod.Systems
         {
             SkiPatrolSweepSystem patrol = SkiPatrolSweepSystem.Current;
             return (patrol == null || !patrol.IsOnPatrol(c.Body)) && DeadlineOf(c.Body, out uint deadline) &&
-                   unchecked((int)(deadline - m_Simulation.frameIndex)) > (int)RestLastFrames;
+                   unchecked((int)(deadline - m_Simulation.frameIndex)) > (int)RestLastFrames || No(RestNo.LateInDay);
         }
 
         /// <summary>When the skier's day on the hill ends, if it has an end.</summary>
@@ -217,7 +234,7 @@ namespace SkiResortMod.Systems
             {
                 int i = (first + k) % spots.Length;
                 RestGroup g = sp.Groups[i];
-                if (g != null && g.FreeAt > m_ClockS || !Fits(c, sp, spots[i], kind, out float eta) || NearStation(sp, spots[i]))
+                if (g != null && g.FreeAt > m_ClockS && !No(RestNo.PlaceTaken) || !Fits(c, sp, spots[i], kind, out float eta) || NearStation(sp, spots[i]) && !No(RestNo.NearStation))
                     continue;
                 float stay = kind != RestFall ? RestHoldS + RestHoldMoreS * roll.NextFloat()
                                               : SkiStopRules.FallS(1f) + (party != 0 ? SkiStopRules.CheerS : 0f);   // its party cheers when it is up
@@ -268,10 +285,11 @@ namespace SkiResortMod.Systems
             float from = math.max(c.S, c.Path.SStart) + above + 10f, brake = kind == RestFall ? SkiStopRules.FallBrakeMps2 : SkiStopRules.BrakeMps2;
             eta = (float)m_ClockS + SkiStopRules.EtaS(c.Line, usable, c.S, r.S);
             if (!SkiStopRules.Plan(c.Line, usable, from, r.S, r.Side * (half - SkiStopRules.EdgeM), brake, out SkiStop at))
-                return false;
+                return No(RestNo.ShortWay);
             at.In += above + 5f;
             at.Out += 5f;
-            return r.S + at.Out < c.Path.SEnd - NearEndM && SkiStopRules.WayFree(sp.Clear.Sections, at) && NoForkIn(c, sp, r.S - at.In, r.S + at.Out);
+            return (r.S + at.Out < c.Path.SEnd - NearEndM || No(RestNo.TrailEnd)) && (SkiStopRules.WayFree(sp.Clear.Sections, at) || No(RestNo.Things)) &&
+                   (NoForkIn(c, sp, r.S - at.In, r.S + at.Out) || No(RestNo.Fork));
         }
 
         /// <summary>The skier in row <paramref name="row"/> is close to its place: it gets its slot, and before it everybody of the group who
@@ -474,8 +492,12 @@ namespace SkiResortMod.Systems
             var sb = new StringBuilder();
             sb.Append("{\"ok\":true,\"often\":").Append(m_DevMoments ? "true" : "false");
             int places = 0, stand = 0;
+            int without = 0;
             foreach (Spine sp in m_Spines)
+            {
                 places += sp.Clear?.Rests.Length ?? 0;
+                without += (sp.Clear?.Rests.Length ?? 0) == 0 ? 1 : 0;
+            }
             var at = new StringBuilder();
             for (int i = 0; i < m_States.Length; i++)
             {
@@ -486,8 +508,11 @@ namespace SkiResortMod.Systems
                     at.Append(at.Length > 0 ? "," : "").Append(System.FormattableString.Invariant(
                         $"{{\"kind\":{c.Rest.Kind},\"cheers\":{(c.Rest.Cheers ? 1 : 0)},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{math.abs(c.Rest.LeaveAt) - m_ClockS:F1} }}"));
             }
-            sb.Append(",\"places\":").Append(places).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops)
-              .Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":").Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("]}");
+            sb.Append(",\"places\":").Append(places).Append(",\"trails\":").Append(m_Spines.Count).Append(",\"trailsWithout\":").Append(without).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops)
+              .Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":").Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("],\"passedOver\":{");
+            for (int i = 0; i < m_RestNo.Length; i++)
+                sb.Append(i > 0 ? "," : "").Append('"').Append((RestNo)i).Append("\":").Append(m_RestNo[i]);
+            sb.Append("}}");
             return sb.ToString();
         }
     }
