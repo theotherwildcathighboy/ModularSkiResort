@@ -117,8 +117,9 @@ export const historyRange$ = bindLocalValue<string>("months12");
 export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
 // height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
-// two folds that say why guests stayed away (the trips, the price), the News on its newest season. Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now" };
+// two folds that say why guests stayed away (the trips, the price), the News on its newest season, a short trail list with every rating
+// (hubRules.trailGroups; the long list, view "trailsMany", starts closed). Every other view starts closed.
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
@@ -136,6 +137,11 @@ export function openFold(folds: Readonly<Record<string, string>> | null | undefi
 export function isFoldOpen(folds: Readonly<Record<string, string>> | null | undefined, view: string, id: string): boolean {
   const s = openFold(folds, view);
   return s !== "" && s.split(",").indexOf(id) >= 0;
+}
+
+/** Open a fold that is closed (a trail picked on the ground shows its row). */
+export function showFold(view: string, id: string): void {
+  if (!isFoldOpen(folds$.value, view, id)) toggleFold(view, id);
 }
 
 export function toggleFold(view: string, id: string): void {

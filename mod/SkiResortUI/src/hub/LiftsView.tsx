@@ -209,6 +209,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                     {rowOf(r)}
                   </Fragment>
                 ))}
+                <div className={styles.liftPairBar} />
               </div>
             );
           })}

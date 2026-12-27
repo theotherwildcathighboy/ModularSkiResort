@@ -141,6 +141,7 @@ namespace SkiResortMod.Systems
             public Entity Node;
             public float3 Pos;
             public LiftTypeDef Type;
+            public float PickM;   // LiftRopePick.LooseReachM
         }
 
         private bool m_Armed, m_Disabled;
@@ -1448,7 +1449,7 @@ namespace SkiResortMod.Systems
                 if (m_State == ToolState.PickTop && le.Node == m_Base.Node)
                     continue;
                 float d = math.distance(le.Pos.xz, m_Hit.xz);
-                if (d <= LooseEndPickM && d < bestD)
+                if (d <= le.PickM && d < bestD)
                 {
                     bestD = d;
                     m_HoverLoose = i;
@@ -1609,8 +1610,16 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.TryGetComponent<Game.Net.Edge>(edge, out var ed) || !EdgeAlive(edge) || EntityManager.HasComponent<Owner>(edge) ||
                     !EntityManager.TryGetComponent<PrefabRef>(edge, out var pr) || !m_Catalog.LiftLineTypes.TryGetValue(pr.m_Prefab, out LiftTypeDef def))
                     continue;
+                int first = m_LooseEnds.Count;
                 AddLoose(ed.m_Start, def);
                 AddLoose(ed.m_End, def);
+                if (m_LooseEnds.Count - first == 2)   // a section that stands alone
+                    for (int k = first; k < first + 2; k++)
+                    {
+                        LooseEnd le = m_LooseEnds[k];
+                        le.PickM = LiftRopePick.LooseReachM(LooseEndPickM, math.distance(m_LooseEnds[first].Pos.xz, m_LooseEnds[first + 1].Pos.xz));
+                        m_LooseEnds[k] = le;
+                    }
             }
         }
 
@@ -1625,7 +1634,7 @@ namespace SkiResortMod.Systems
             bool held = StationJoinSystem.TryHolder(EntityManager, m_Catalog.MarkerEntity, node, m_AtEnd, out Entity _);
             if (!StationJoinRules.IsLooseEnd(false, LineEdgesAt(node), held))
                 return;
-            m_LooseEnds.Add(new LooseEnd { Node = node, Pos = NodePos(node), Type = def });
+            m_LooseEnds.Add(new LooseEnd { Node = node, Pos = NodePos(node), Type = def, PickM = LooseEndPickM });
         }
 
         private float3 NodePos(Entity node) => EntityManager.GetComponentData<Game.Net.Node>(node).m_Position;

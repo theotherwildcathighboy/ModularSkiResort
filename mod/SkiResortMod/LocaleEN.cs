@@ -1641,6 +1641,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PENDING", "Being rated" },
                 // Band -2, a rating that ended in no terrain /
                 // too large / failed — final, so it must not read "Being rated" forever.
+                { "SkiResort.Hub.TRAIL_GROUP[Tracks]", "Cat tracks" },
+                { "SkiResort.Hub.TRAIL_GROUP[Unrateable]", "Cannot be rated" },
                 { "SkiResort.Hub.UNRATEABLE", "Cannot be rated: outline too large, too thin or off the terrain" },
                 { "SkiResort.Hub.DETAIL[Share]", "Share of city tourism" },
                 // The target-tourists row's own tooltip.
@@ -3404,7 +3406,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTooltip.BULLDOZE_TOWER", "Removes every section attached to this tower." },
                 // A bulldozer drag over several cables is not "a tower".
                 { "SkiResort.LiftTooltip.BULLDOZE_SECTIONS", "Removes these lift sections. The lift stops until you redraw them." },
-                { "SkiResort.LiftTooltip.BULLDOZE_STUB", "Also removes the station's line stub" },
+                { "SkiResort.LiftTooltip.BULLDOZE_STUB", "The rest of the lift line stays." },
                 { "SkiResort.LiftTooltip.BULLDOZE_COUNT", "Sections removed" },
                 { "SkiResort.LiftTooltip.BULLDOZE_LENGTH", "Length removed" },
                 // RefusalTooltipSystem: a vanilla high-voltage line dragged onto a lift is refused (red preview).
@@ -3463,7 +3465,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TOWER_PITCH", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope runs through it at {DEG}, steeper than {CAP}: too steep for this lift type." },
                 // Notices: shown for a few seconds after a refused click.
                 { "SkiResort.LiftTool.NOTHING_TO_BUILD", "Nothing to build yet: click both ends of the line first." },
-                { "SkiResort.LiftTool.NO_START", "Click next to a station's line stub, or the loose end of a lift line." },
+                { "SkiResort.LiftTool.NO_START", "Click near a lift station, or near the loose end of a lift line." },
                 { "SkiResort.LiftTool.TYPE_UNUSABLE", "This lift type cannot be drawn yet." },
                 { "SkiResort.LiftTool.SAME_END", "That is the first end: click the other one." },
                 { "SkiResort.LiftTool.SAME_STATION", "That is the first station: click the other one." },
@@ -3471,7 +3473,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TOO_LONG", "This lift type can be at most {MAX} long." },
                 { "SkiResort.LiftTool.STATION_UNUSABLE", "This station cannot take a lift line." },
                 { "SkiResort.LiftTool.STATION_HAS_LINE", "This station already has its line. Remove a section to redraw it." },
-                { "SkiResort.LiftTool.NO_STUB", "This station has no line stub to start from." },
+                { "SkiResort.LiftTool.NO_STUB", "No lift line can start at this station." },
                 { "SkiResort.LiftTool.CLICK_ON_LINE", "Click on the line itself to add a tower there." },
                 { "SkiResort.LiftTool.END_GONE", "One end of the line is gone. Click both ends again." },
                 { "SkiResort.LiftTool.SUNK", "The chairs clip the slope between the station and the first tower." },

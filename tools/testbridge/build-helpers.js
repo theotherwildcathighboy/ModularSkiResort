@@ -337,8 +337,10 @@ window.__line = async (type, stops, { vehicles = null, reach = 40, prefab, stop,
 window.__count = async (comp, match) => { const r = JSON.parse(await __cmd({ op: "dump", all: [comp], limit: 500 })); return (r.rows || []).filter(x => !match || new RegExp(match).test(x.prefab)).map(x => x.prefab + "@" + (x.entity || x.id || "")).join(", ") + " (" + r.count + ")"; };
 // Bulldoze the object at (x, z) with the vanilla bulldozer (B), confirming the tooltip's "Yes" when it asks.
 window.__doze = async (x, z) => {
-  await __cmd({ op: "tool" });   // the b key switches: with the bulldozer already in hand it would put it away
-  await __st({ op: "seq", steps: [{ op: "key", keys: "b", after: 10 }, { op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 15 }, { op: "click", after: 30 }] });
+  await __cmd({ op: "tool" });   // the button and the b key switch: with the bulldozer already in hand they would put it away
+  const im = [...document.querySelectorAll("img")].find(i => /Bulldozer\.svg/.test(i.getAttribute("src") || "") && i.getBoundingClientRect().width > 0), b = im && im.getBoundingClientRect();
+  const pick = b ? [{ op: "move", x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) }, { op: "click", after: 20, allowUI: true }] : [{ op: "key", keys: "b", after: 10 }];   // the b key fails in some loads
+  await __st({ op: "seq", steps: [...pick, { op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 15 }, { op: "click", after: 30 }] });
   await new Promise(r => setTimeout(r, 400));
   const y = [...document.querySelectorAll("button")].filter(e => /^Yes$/i.test((e.textContent || "").trim()) && e.getBoundingClientRect().width > 0);
   let res = "no confirm";

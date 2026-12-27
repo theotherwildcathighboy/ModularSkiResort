@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKIING_OFF, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BAND, BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKIING_OFF, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
   SHEET_NEED, TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, isNullEntity, sameEntity,
 } from "../bindings";
 import type {
@@ -3618,6 +3618,27 @@ export function trailListOrder<T extends { number: number; kind: number; trailKi
     return na !== nb ? na - nb : a.i - b.i;
   }).map((x) => x.r);
 }
+
+/** One group of the Trails list: its fold id, the band and grade its marker shows (cat tracks have none), its trails in the list's order. */
+export interface TrailGroup<T> { id: string; cat: boolean; band: number; gradePct: number; rows: T[] }
+
+/** The Trails list by rating, the easiest first, then the trails being rated and those that cannot be, the cat tracks last. A group is
+ *  what the player sees as one rating: `euClass` = units.ts euClassOf with
+ *  European grading (it splits the Green band into green and blue pistes), else null. No empty groups. */
+export function trailGroups<T extends { kind: number; trailKind: number; band: number; gradePct: number }>(rows: readonly T[], euClass: ((band: number, gradePct: number) => number) | null): TrailGroup<T>[] {
+  const byRank = new Map<number, TrailGroup<T>>();
+  for (const r of rows) {
+    const cat = isCatTrackRow(r), rated = r.band >= BAND.Flat && r.band <= BAND.DoubleBlack;
+    const rank = cat ? 9 : rated ? (euClass ? euClass(r.band, r.gradePct) : r.band) : r.band === BAND.Unrateable ? 8 : 7;
+    let g = byRank.get(rank);
+    if (!g) byRank.set(rank, g = { id: "r" + rank, cat, band: r.band, gradePct: r.gradePct, rows: [] });
+    g.rows.push(r);
+  }
+  return [...byRank.keys()].sort((a, b) => a - b).map((k) => byRank.get(k) as TrailGroup<T>);
+}
+
+/** From this many trails on, the list starts with its groups closed: the headings alone are the overview. */
+export const TRAILS_FOLDED_FROM = 13;
 
 // ---------------------------------------------------------------- hub truth: closed states, conditions, units
 

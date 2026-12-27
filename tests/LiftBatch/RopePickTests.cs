@@ -42,6 +42,18 @@ namespace LiftBatch
             Rp8PolylineAccuracy();
             Rp9Cost();
             Rp10ReachAndHold();
+            Rp11ShortSectionAlone();
+        }
+
+        // RP-11: a section that stands alone always has a middle where a click means the rope, and a long one keeps the full reach.
+        private static void Rp11ShortSectionAlone()
+        {
+            foreach (float length in new[] { 5f, 20f, 49f, 54f, 74f })
+            {
+                float reach = LiftRopePick.LooseReachM(25f, length);
+                s_Check(length - 2f * reach >= length / 3f - 0.01f, "rope/RP-11", $"a {length:F0} m section keeps its middle third for the rope (ends reach {reach:F1} m)");
+            }
+            s_Check(LiftRopePick.LooseReachM(25f, 90f) == 25f, "rope/RP-11", "a 90 m section keeps the full 25 m at each end");
         }
 
         /// <summary>A scene of sections, each one or more ropes.</summary>

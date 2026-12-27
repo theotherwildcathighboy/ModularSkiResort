@@ -4442,22 +4442,38 @@ $tabH: calc(24rem * var(--fontScale));
   border-radius: 3rem 3rem 0rem 0rem;
 }
 
-// A gondola with a mid station: its lifts along one line on the left, the middle named between them.
+// A gondola with a mid station: its lifts along one line in the rows' left gutter, the middle named between them. The rows keep the
+// columns of every other row.
 .liftPair {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   flex-shrink: 0;
-  margin-left: 4rem;
-  border-left-width: 2rem;
-  border-left-style: solid;
-  border-left-color: var(--hubTextDim);
+}
+
+.liftPairBar {
+  position: absolute;
+  left: 2rem;
+  top: 4rem;
+  bottom: 4rem;
+  width: 2rem;
+  background-color: var(--hubTextDim);
+  pointer-events: none;
+}
+
+// A trail group's heading: its marker, then the rating's name.
+.runGroup {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
 }
 
 .liftPairMid {
   flex-shrink: 0;
   height: 1.35em;
-  padding-left: 8rem;
+  padding-left: calc(8rem + 1.15em);   // under the lifts' names, as their second line
   font-size: var(--fontSizeXS);
   line-height: 130%;
   color: var(--hubTextDim);

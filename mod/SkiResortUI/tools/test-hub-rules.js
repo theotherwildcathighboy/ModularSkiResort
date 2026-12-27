@@ -1033,7 +1033,7 @@ function run(srcDir) {
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
     eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2), the Finances view's prices and the two Guests folds that say why guests stay away, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
@@ -3962,6 +3962,17 @@ function run(srcDir) {
         [ord([0, 1, 2, 3, 4, 0, 0, 5, 6, 0, 8, 9, 10, 7]), ord([]), ord([0, 0]),
           fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8").includes("trailListOrder(runsOf(runs, selected))")],
         [["1:1", "2:2", "3:3", "4:4", "5:7", "6:8", "7:13", "8:10", "9:11", "10:12", "0:0", "0:5", "0:6", "0:9"], [], ["0:0", "0:1"], true]);
+      {
+        const tr = (n, band, gradePct = 10, kind = 0, trailKind = 1) => ({ n, band, gradePct, kind, trailKind });
+        const all = [tr(1, 2), tr(2, 1, 8), tr(3, 4), tr(4, 1, 22), tr(5, 2), tr(6, -1), tr(7, -2), tr(8, 1, 5, 4, 3), tr(9, 0), tr(10, 3)];
+        const eu = (band, pct) => (band === 1 ? (pct >= 15 ? 2 : 1) : [0, 1, 3, 4, 5][band]);   // units.ts euClassOf
+        const show = (euClass) => R.trailGroups(all, euClass).map((g) => `${g.id}${g.cat ? "c" : ""}:${g.rows.map((r) => r.n).join("+")}`);
+        eq("T-groups.1 the trails by rating, the easiest first, being rated and unrateable after them, cat tracks last whatever they read; no empty group",
+          [show(null), R.trailGroups([], null)], [["r0:9", "r1:2+4", "r2:1+5", "r3:10", "r4:3", "r7:6", "r8:7", "r9c:8"], []]);
+        eq("T-groups.2 European grading: the Green band splits into green and blue pistes", show(eu), ["r0:9", "r1:2", "r2:4", "r3:1+5", "r4:10", "r5:3", "r7:6", "r8:7", "r9c:8"]);
+        const st = fs.readFileSync(path.join(srcDir, "hub", "hubState.ts"), "utf8"), open = /trails: "([^"]+)"/.exec(st)[1].split(",");
+        eq("T-groups.3 a short list starts with every group open", show(null).concat(show(eu)).map((s) => s.replace(/c?:.*/, "")).filter((id) => !open.includes(id)), []);
+      }
       const runListSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8");
       eq("T-r117.3 source facts: an on toggle off-season is on-but-idle with its why (guns: the out-of-season gun word; lights, groomed: their own)",
         [runListSrc.includes("g.idle ? styles.rowToggleIdle : styles.rowToggleOn"), runListSrc.includes("gunWhy === RUN_GUN_WHY.OutOfSeason"),

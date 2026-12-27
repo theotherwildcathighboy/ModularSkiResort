@@ -1,6 +1,6 @@
 /*
  * src/hub/RunsView.tsx - the Runs view: one context area, the season line, the piste-map toggle and the run list of the shown ski area.
- * One list, no pager (this view and Lifts are the two that may scroll).
+ * One list, no pager (this view and Lifts are the two that may scroll), a fold per rating (hubRules.trailGroups).
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
  * The joins (runLive by entityId, lift names by LiftRow.entity) are memoized, so a live push re-renders only the rows that moved.
@@ -8,30 +8,37 @@
  * locals focused$ and reshapeRun$.
  * Engine notes: EngineNotes/RunsView.tsx.md
  */
-import { Fragment, useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
-import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { BAND, NULL_ENTITY, OPEN_STATE, RUN_HAZARD, city$, drawRun$, entityId, gradeScheme$, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { areaTrailsNight, isCatTrackRow, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailListOrder, trailNightMin } from "./hubRules";
-import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
-import { HUB_FMT, HUB_LOC } from "./hubText";
-import { CheckBox, Divider, LocText, Tip, cx, numArg, useNumberSamples, useRowRename } from "./parts";
+import type { LocEntry } from "../l10n";
+import { TRAILS_FOLDED_FROM, areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailGroups, trailHazardShown, trailListOrder, trailNightMin, trailStateShown } from "./hubRules";
+import type { TrailGroup } from "./hubRules";
+import { Fold } from "./fit";
+import { focused$, reshapeRun$, sendHoverRun, showFold } from "./hubState";
+import { HUB_LOC, bandEntry } from "./hubText";
+import { BandMarker, CheckBox, Divider, Tip, cx, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
 import { SeasonDates } from "./SeasonDates";
+import { euClassOf, isEuropean } from "./units";
 import { liftsOf, runsOf } from "./resortData";
 import styles from "./hub.module.scss";
 
 /** A run row's rename id. */
 const runId = (row: RunRow): string => entityId(row.entity);
 const NO_JOINS = { top: null, bottom: null, refused: null };
+
+/** A group's name: its rating as the row's tooltip names it. */
+const groupName = (g: TrailGroup<RunRow>, scheme: number): LocEntry =>
+  g.cat ? HUB_LOC.trailGroupTracks : g.band === BAND.Unrateable ? HUB_LOC.trailGroupUnrateable : bandEntry(g.band, scheme, g.gradePct);
 
 export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
   const t = useT();
@@ -67,7 +74,9 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   }, []);
 
   const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number, the cat tracks last
-  const firstTrack = rows.findIndex(isCatTrackRow);   // their group's heading stands above it: the trail counts leave them out
+  const scheme = useValue(gradeScheme$);
+  const groups = useMemo(() => trailGroups(rows, isEuropean(scheme) ? euClassOf : null), [rows, scheme]);
+  const foldView = rows.length >= TRAILS_FOLDED_FROM ? "trailsMany" : "trails";
   const areaLive = useValue(resortLive$);
   const seasonLive = isNullEntity(selected) ? null : liveOf(areaLive, selected);
   const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
@@ -79,6 +88,20 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const closedSeason = closedTrailsStay(liveOf(areaLive, selected));
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
+
+  // A picked trail always shows its row: its group opens. Closing that group afterwards stays the player's choice.
+  const focusedGroup = focusedId ? groups.find((g) => g.rows.some((r) => entityId(r.entity) === focusedId))?.id ?? "" : "";
+  useEffect(() => { if (focusedGroup !== "") showFold(foldView, focusedGroup); }, [focusedId, focusedGroup, foldView]);
+  // A group's result: its open trails out of all, as the Trails tile counts them ("4" while the counts are not there yet)
+  const openOf = (of: readonly RunRow[]): string => {
+    let open = 0;
+    for (const r of of) {
+      const l = liveMap.get(entityId(r.entity));
+      if (!l) return String(of.length);
+      if (trailStateShown(l.openState, trailHazardShown(l, nightOf(r)) !== RUN_HAZARD.None, nightOf(r)) === OPEN_STATE.Open) open++;
+    }
+    return `${open} / ${of.length}`;
+  };
 
   // One context area above the list: the Quick runs rows and the picked run's rows (the draw rows and the tree
   // rows live in the build dock). The area shows nothing (and no divider) when idle.
@@ -132,33 +155,37 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
         <div className={styles.dimLine}>{t(HUB_LOC.runsEmpty)}</div>
       ) : (
         <div ref={listRef} className={cx(styles.list, styles.listAll)} onMouseLeave={() => sendHoverRun(NULL_ENTITY)}>
-          {rows.map((row, i) => {
-            const id = row.entity ? entityId(row.entity) : `row-${i}`;
-            return (
-              <Fragment key={id}>
-              {i === firstTrack && <div className={styles.dimLine}><LocText entry={HUB_FMT.mountainCatTracks} args={{ N: numArg(rows.length - i, Unit.Integer) }} /></div>}
-              <RunLine
-                row={row}
-                live={liveMap.get(id)}
-                liftName={row.served ? liftNames.get(entityId(row.servedBy)) : undefined}
-                t={t}
-                samples={samples}
-                focused={id === focusedId}
-                renaming={id === renaming}
-                gating={gating}
-                offSeason={offSeason}
-                night={nightOf(row)}
-                closedSeason={closedSeason}
-                joinTop={joinName(row.joinTop)}
-                joinBottom={joinName(row.joinBottom)}
-                onPick={onPick}
-                onPen={onPen}
-                onRename={onRename}
-                onRenameClose={onRenameClose}
-              />
-              </Fragment>
-            );
-          })}
+          {groups.map((g) => (
+            <Fold key={g.id} view={foldView} id={g.id} header
+              label={<div className={styles.runGroup}><BandMarker band={g.band} gradePct={g.gradePct} catTrack={g.cat} /><div className={styles.infoLabelText}>{t(groupName(g, scheme))}</div></div>}
+              value={openOf(g.rows)}>
+              {g.rows.map((row, i) => {
+                const id = row.entity ? entityId(row.entity) : `row-${i}`;
+                return (
+                  <RunLine
+                    key={id}
+                    row={row}
+                    live={liveMap.get(id)}
+                    liftName={row.served ? liftNames.get(entityId(row.servedBy)) : undefined}
+                    t={t}
+                    samples={samples}
+                    focused={id === focusedId}
+                    renaming={id === renaming}
+                    gating={gating}
+                    offSeason={offSeason}
+                    night={nightOf(row)}
+                    closedSeason={closedSeason}
+                    joinTop={joinName(row.joinTop)}
+                    joinBottom={joinName(row.joinBottom)}
+                    onPick={onPick}
+                    onPen={onPen}
+                    onRename={onRename}
+                    onRenameClose={onRenameClose}
+                  />
+                );
+              })}
+            </Fold>
+          ))}
         </div>
       )}
     </>

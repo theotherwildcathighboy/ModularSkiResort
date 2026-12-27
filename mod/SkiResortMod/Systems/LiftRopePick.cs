@@ -28,6 +28,10 @@ namespace SkiResortMod.Systems
         /// <summary>A section turns red when the cursor was on it this long (s). From then on a click removes it.</summary>
         public const float HoldS = 0.25f;
 
+        /// <summary>How far from a loose end a click still means that end, on a section that stands alone. A third of its length at most:
+        /// with the full reach at both ends, no spot of a short section was left to click for its removal.</summary>
+        public static float LooseReachM(float reachM, float sectionM) => math.min(reachM, sectionM / 3f);
+
         /// <summary>What the cursor on a rope means. Ground: nothing yet, the tool acts as if no rope were there. Wait: the cursor came from
         /// another section, nothing is red and a click does nothing. Red: the section is red, its text stands and a click removes it.</summary>
         public enum Hover : byte { Ground, Wait, Red }

@@ -361,6 +361,8 @@ export const HUB_LOC = {
   sectionMountain: ["SkiResort.Hub.SECTION[Mountain]", "Mountain"],
   difficulty: ["SkiResort.Hub.DIFFICULTY", "Difficulty"],
   pending: ["SkiResort.Hub.PENDING", "Being rated"],
+  trailGroupTracks: ["SkiResort.Hub.TRAIL_GROUP[Tracks]", "Cat tracks"],
+  trailGroupUnrateable: ["SkiResort.Hub.TRAIL_GROUP[Unrateable]", "Cannot be rated"],
   unrateable: ["SkiResort.Hub.UNRATEABLE", "Cannot be rated: outline too large, too thin or off the terrain"],
   /* the Mountain header's value (hubfix): the label in the dim color, then the height as its own number (no placeholder) */
   mountainVerticalLabel: ["SkiResort.Hub.MOUNTAIN[VerticalLabel]", "Vertical drop:"],
