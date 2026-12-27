@@ -74,8 +74,10 @@ namespace TrailBatch
             }
             int[] seen = SnowCapacityRules.OrderOf(line);
             bool byDefault = Ids(seen).SequenceEqual(new[] { 1, 3, 4, 2 });
-            bool moved = SnowCapacityRules.Move(seen, 1, true) && Ids(seen).SequenceEqual(new[] { 1, 3, 2, 4 });
-            bool ends = !SnowCapacityRules.Move(seen, 0, true) && !SnowCapacityRules.Move(seen, 3, false) && !SnowCapacityRules.Move(seen, 9, true) && Ids(seen).SequenceEqual(new[] { 1, 3, 2, 4 });
+            bool moved = SnowCapacityRules.Move(seen, 1, -1) && Ids(seen).SequenceEqual(new[] { 1, 3, 2, 4 });
+            bool ends = !SnowCapacityRules.Move(seen, 0, -1) && !SnowCapacityRules.Move(seen, 0, SnowCapacityRules.ToFront) && !SnowCapacityRules.Move(seen, 3, 1) && !SnowCapacityRules.Move(seen, 9, -1) && Ids(seen).SequenceEqual(new[] { 1, 3, 2, 4 });
+            int[] front = { 0, 1, 2, 3 };
+            bool first = SnowCapacityRules.Move(front, 2, SnowCapacityRules.ToFront) && front.SequenceEqual(new[] { 2, 0, 1, 3 });
             Rank(seen);
             bool kept = Ids(SnowCapacityRules.OrderOf(line)).SequenceEqual(new[] { 1, 3, 2, 4 });
             bool barFirst = Ids(SnowCapacityRules.QueueOf(line)).SequenceEqual(new[] { 3, 1, 2, 4 });
@@ -86,8 +88,8 @@ namespace TrailBatch
             SnowCapacityRules.Assign(line, 30000f, got);   // trail 3 whole, half of trail 1
             SnowCapacityRules.Waiting(line, got, place);
             bool waits = place.SequenceEqual(new[] { 0, 1, 0, 2, 3 });
-            Check(byDefault && moved && ends && kept && barFirst && newLast && waits, "TB-PU6",
-                $"default {byDefault}, moved {moved}, ends {ends}, kept {kept}, under the bar first {barFirst}, new last {newLast}, waiting {string.Join(" ", place)}");
+            Check(byDefault && moved && first && ends && kept && barFirst && newLast && waits, "TB-PU6",
+                $"default {byDefault}, moved {moved}, to the front {first}, ends {ends}, kept {kept}, under the bar first {barFirst}, new last {newLast}, waiting {string.Join(" ", place)}");
 
             CoverageLook[] look = SnowCapacityRules.Look(q, 1, 0);
             CoverageLook L(int id) => look[q.FindIndex(t => t.Id == id)];

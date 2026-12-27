@@ -12,7 +12,7 @@ import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import type { Entity } from "cs2/utils";
-import { BUILDING_KIND, BUILDING_STATE, entityId, hubTriggers } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, SNOW_ORDER_STEP, entityId, hubTriggers } from "../bindings";
 import type { BuildingRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -23,8 +23,9 @@ import type { OrderWord } from "./buildingRules";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
+import { isCatTrackRow } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, areaArg, cx, numArg, useResetAfter, useUnits } from "./parts";
+import { BandMarker, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, areaArg, cx, numArg, useResetAfter, useUnits } from "./parts";
 import { gunLineOf, runTitle } from "./RunList";
 import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
@@ -178,17 +179,19 @@ const ORDER_WORD: Readonly<Record<OrderWord, LocEntry>> = {
   making: HUB_LOC.opsWordMaking, waiting: HUB_LOC.opsWordWaiting, done: HUB_LOC.opsWordDone, warm: HUB_LOC.opsWordWarm, off: HUB_LOC.opsWordOff,
 };
 
-function MoveButton({ up, off, trail, t }: { up: boolean; off: boolean; trail: Entity; t: Translate }): JSX.Element {
-  const glyph = <Glyph src={up ? "Media/Glyphs/StrokeArrowUp.svg" : "Media/Glyphs/StrokeArrowDown.svg"} className={styles.rowToggleGlyph} />;
-  if (off) return <div className={cx(styles.rowToggle, styles.rowToggleOff)}>{glyph}</div>;
+function MoveButton({ step, off, trail, t }: { step: number; off: boolean; trail: Entity; t: Translate }): JSX.Element {
+  const first = step === SNOW_ORDER_STEP.First;
+  const glyph = <Glyph src={step === SNOW_ORDER_STEP.Later ? "Media/Glyphs/StrokeArrowDown.svg" : "Media/Glyphs/StrokeArrowUp.svg"} className={styles.rowToggleGlyph} />;
+  const face = first ? <div className={styles.orderFirst}><div className={styles.orderFirstBar} />{glyph}</div> : glyph;   // the arrow under a bar
+  if (off) return <div className={cx(styles.rowToggle, styles.rowToggleOff)}>{face}</div>;
   return (
-    <Tip tip={t(up ? HUB_LOC.opsUp : HUB_LOC.opsDown)}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.rowToggle }} onSelect={() => hubTriggers.snowOrderMove(trail, up)}>{glyph}</Button>
+    <Tip tip={t(first ? HUB_LOC.opsFirst : step === SNOW_ORDER_STEP.Earlier ? HUB_LOC.opsUp : HUB_LOC.opsDown)}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.rowToggle }} onSelect={() => hubTriggers.snowOrderMove(trail, step)}>{face}</Button>
     </Tip>
   );
 }
 
-/** The ski area's snowmaking order: every trail with snow guns, what its guns do now, and the two buttons that move it. */
+/** The ski area's snowmaking order: every trail with snow guns, what its guns do now, and the buttons that move it. */
 export function SnowOrderFold({ area, runs, live, t }: { area: OperationsArea; runs: readonly RunRow[]; live: ReadonlyMap<string, RunLive>; t: Translate }): JSX.Element {
   const folds = useValue(folds$);
   const last = useValue(foldLast$) === VIEW + "|" + ORDER_FOLD;
@@ -218,13 +221,15 @@ export function SnowOrderFold({ area, runs, live, t }: { area: OperationsArea; r
           <div key={id} className={cx(styles.infoLine, styles.infoSub)}>
             <Tip tip={<TipLines lines={[name, l && gunLineOf(l, t)]} />}>
               <div className={styles.orderMain}>
-                <div className={styles.lodgeNameLabel}>{name}</div>
+                <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
+                <div className={cx(styles.lodgeNameLabel, styles.orderName)}>{name}</div>
                 <StableWidth samples={words} align="end" className={cx(styles.bldWord, word !== "making" && styles.flagTextDim)}>{t(ORDER_WORD[word])}</StableWidth>
               </div>
             </Tip>
             <div className={styles.orderMoves}>
-              <MoveButton up off={i === 0} trail={e} t={t} />
-              <MoveButton up={false} off={i === rows.length - 1} trail={e} t={t} />
+              <MoveButton step={SNOW_ORDER_STEP.First} off={i === 0} trail={e} t={t} />
+              <MoveButton step={SNOW_ORDER_STEP.Earlier} off={i === 0} trail={e} t={t} />
+              <MoveButton step={SNOW_ORDER_STEP.Later} off={i === rows.length - 1} trail={e} t={t} />
             </div>
           </div>
         );

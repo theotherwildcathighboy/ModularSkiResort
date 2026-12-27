@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 171
+contract 172
 core build
 core buildStamp
 core contract
@@ -146,7 +146,7 @@ trigger setTrailPark (Entity, boolean)
 trigger setTrailSigns (Entity, boolean)
 trigger showHint (Entity, string)
 trigger snowLoad (Entity, number)
-trigger snowOrderMove (Entity, boolean)
+trigger snowOrderMove (Entity, number)
 trigger stopLodge (Entity)
 trigger syncCard (Entity, boolean)
 trigger syncInclude (Entity, boolean)

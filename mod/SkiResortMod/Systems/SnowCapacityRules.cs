@@ -71,14 +71,18 @@ namespace SkiResortMod.Systems
         /// <summary>The trails (indexes into the list) in the player's order.</summary>
         public static int[] OrderOf(IReadOnlyList<PumpTrail> trails) => Sorted(trails, Order);
 
-        /// <summary>The player moves a trail one place (<paramref name="up"/>: earlier). <paramref name="order"/> = OrderOf, changed in place:
-        /// the caller then ranks the trails 1..n in it. False at the end of the list or for a trail that is not in it.</summary>
-        public static bool Move(int[] order, int trail, bool up)
+        /// <summary>Move: the front of the order. Below it: one place earlier. Above it: one place later.</summary>
+        public const int ToFront = 0;
+
+        /// <summary>The player moves a trail one place or to the front (<paramref name="step"/>, ToFront). <paramref name="order"/> = OrderOf,
+        /// changed in place: the caller then ranks the trails 1..n in it. False at the end of the list or for a trail that is not in it.</summary>
+        public static bool Move(int[] order, int trail, int step)
         {
-            int at = Array.IndexOf(order, trail), to = up ? at - 1 : at + 1;
-            if (at < 0 || to < 0 || to >= order.Length)
+            int at = Array.IndexOf(order, trail), to = step == ToFront ? 0 : step < 0 ? at - 1 : at + 1;
+            if (at < 0 || to < 0 || to >= order.Length || to == at)
                 return false;
-            order[at] = order[to];
+            for (int way = to < at ? -1 : 1; at != to; at += way)
+                order[at] = order[at + way];
             order[to] = trail;
             return true;
         }

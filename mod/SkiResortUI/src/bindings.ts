@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 171;
+export const HUB_CONTRACT = 172;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -217,6 +217,8 @@ export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
 /** BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
  *  deactivated it, NotCounted = a merged building that adds nothing now (BuildingRow.merge says why). */
 export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
+/** The step of snowOrderMove (C# SnowCapacityRules.Move): one place earlier or later, or to the front. */
+export const SNOW_ORDER_STEP = { Earlier: -1, First: 0, Later: 1 } as const;
 /** BuildingRow.idle (C# CannonIdle): no start zone in its reach, it stands below one, no patrol building works there, another cannon covers its trails. */
 export const CANNON_IDLE = { None: 0, NoZone: 1, TooLow: 2, NoPatrol: 3, Taken: 4 } as const;
 
@@ -2803,7 +2805,7 @@ export const TRIGGER = {
   joinLooseEnd: "joinLooseEnd",  // a trail row's Join loose end (trail): its loose ends bend onto the trails they stop short of
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
-  snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
+  snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, SNOW_ORDER_STEP)
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
   hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
   showHint: "showHint",  // show a hidden hint again (sign, id)
@@ -3159,8 +3161,8 @@ export const hubTriggers = {
   setLiftSummer: (lift: Entity, open: boolean): void => fire(TRIGGER.setLiftSummer, wire(lift), open),
   /** Buy (true) or sell (false) a groomer of a grooming shed or a pump of a pump house. C# checks the count and the city's money. */
   operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
-  /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
-  snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
+  /** Move a trail in its ski area's snowmaking order. */
+  snowOrderMove: (trail: Entity, step: number): void => fire(TRIGGER.snowOrderMove, wire(trail), step),
   addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
   /** Put a hint of a ski area aside: until its next ski season opens, avalanche rows for today. `id`: letters and digits (overviewRules.ts hintId),
    *  `count`: the trails or buildings it counts, -1 = none (hintCount). */

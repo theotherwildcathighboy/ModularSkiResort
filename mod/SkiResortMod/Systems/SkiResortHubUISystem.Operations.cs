@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
         private void OnOperationsUnits(Entity building, bool buy) =>
             Trigger("operationsUnits", new Request { Kind = RequestKind.OperationsUnits, Entity = building, Bool = buy });
 
-        private void OnSnowOrderMove(Entity trail, bool up) => Trigger("snowOrderMove", new Request { Kind = RequestKind.SnowOrderMove, Entity = trail, Bool = up });
+        private void OnSnowOrderMove(Entity trail, int step) => Trigger("snowOrderMove", new Request { Kind = RequestKind.SnowOrderMove, Entity = trail, Int = step });
 
         private void OnAddAreaGuns(Entity sign) => Trigger("addAreaGuns", new Request { Kind = RequestKind.AddAreaGuns, Entity = sign });
 
@@ -48,8 +48,8 @@ namespace SkiResortMod.Systems
                     m_BuildingFrames = SkiDayRefreshFrames;   // the row's count at once
                     break;
                 case RequestKind.SnowOrderMove:
-                    LastTriggerText = $"snowOrderMove {SkiLog.Ent(r.Entity)} {(r.Bool ? "up" : "down")}: " +
-                                      (m_Operations.MoveSnow(r.Entity, r.Bool, source) ? "done" : "refused");
+                    LastTriggerText = $"snowOrderMove {SkiLog.Ent(r.Entity)} {r.Int}: " +
+                                      (m_Operations.MoveSnow(r.Entity, r.Int, source) ? "done" : "refused");
                     break;
                 case RequestKind.AddAreaGuns:
                 {

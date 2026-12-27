@@ -593,6 +593,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 172 (snowmaking order): `snowOrderMove` takes a step in place of up / down: -1 one place earlier, 1 one place later, 0 to the front
+  (`SnowCapacityRules.Move`).
 - 171 (skier of a record): `RecordRow` ends with `subject` and `skier`. `subject` is the lift, the trail or the place, and for `Vertical` the citizen. It is Null when that is gone.
   `skier` is always a vanilla `Name`, an empty `CustomName` for the other kinds. The trigger `selectSkier` (citizen) selects a citizen and starts the game's follow camera.
   The camera goes to the citizen's body or to the building it is in. A citizen who is gone, dead or without a position is refused.

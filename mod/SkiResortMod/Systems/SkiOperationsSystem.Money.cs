@@ -91,15 +91,15 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Moves a trail one place in the snowmaking order of its ski area. The first move writes the order the player saw on every
+        /// <summary>Moves a trail in the snowmaking order of its ski area (SnowCapacityRules.Move). The first move writes the order the player saw on every
         /// trail with snow guns of the area; from then on a new one goes to the end.</summary>
-        internal bool MoveSnow(Entity trail, bool up, string source)
+        internal bool MoveSnow(Entity trail, int step, string source)
         {
             if (!Ready() || !m_Facts.TryGetValue(trail, out TrailFacts facts) || !facts.Guns)
                 return false;
             List<PumpTrail> guns = GunTrailsOf(facts.Area, out List<Entity> of);
             int[] order = SnowCapacityRules.OrderOf(guns);
-            if (!SnowCapacityRules.Move(order, of.IndexOf(trail), up))
+            if (!SnowCapacityRules.Move(order, of.IndexOf(trail), step))
                 return false;
             for (int k = 0; k < order.Length; k++)
             {
@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
             }
             ForgetLooks();
             OrderRevision++;
-            Mod.Log.Info($"{Tag} [order] {SkiLog.Ent(trail)} one place {(up ? "up" : "down")} among {order.Length} trail(s) with snow guns ({source})");
+            Mod.Log.Info($"{Tag} [order] {SkiLog.Ent(trail)} {(step == SnowCapacityRules.ToFront ? "to the front" : step < 0 ? "one place up" : "one place down")} among {order.Length} trail(s) with snow guns ({source})");
             return true;
         }
 

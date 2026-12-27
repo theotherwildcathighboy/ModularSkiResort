@@ -802,6 +802,7 @@ export const HUB_LOC = {
   opsPumpLever: ["SkiResort.Hub.OPERATIONS_TIP[Pumps]", "To open sooner, add a pump."],
   opsOrder: ["SkiResort.Hub.OPERATIONS[Order]", "Snowmaking order"],
   opsOrderNote: ["SkiResort.Hub.OPERATIONS[OrderNote]", "Trails that cannot open yet get snow first."],
+  opsFirst: ["SkiResort.Hub.OPERATIONS[First]", "First"],
   opsUp: ["SkiResort.Hub.OPERATIONS[Up]", "Earlier"],
   opsDown: ["SkiResort.Hub.OPERATIONS[Down]", "Later"],
   /* the season line above the trail list (SeasonDates.tsx) */

@@ -158,10 +158,10 @@
     parkClear: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { parkSize: 0, parkFeatures: 0, parkStanding: 0, parkUpkeep: 0 }) : r))),
     // contract 113: a groomer or a pump more or less (the price stays C#'s), a trail moved in the snowmaking order, the notice closed
     operationsUnits: (b, buy) => set("buildings", (get("buildings") || []).map((r) => (r.building.index === b.index ? Object.assign({}, r, { units: Math.min(4, Math.max(1, r.units + (buy ? 1 : -1))) }) : r))),
-    snowOrderMove: (trail, up) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => {
-      const i = a.order.findIndex((e) => e.index === trail.index), j = i + (up ? -1 : 1);
+    snowOrderMove: (trail, step) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => {
+      const i = a.order.findIndex((e) => e.index === trail.index), j = step === 0 ? 0 : i + step;
       if (i < 0 || j < 0 || j >= a.order.length) return a;
-      const order = a.order.slice(); order[i] = a.order[j]; order[j] = a.order[i];
+      const order = a.order.slice(); order.splice(j, 0, order.splice(i, 1)[0]);
       return Object.assign({}, a, { order });
     }) })); },
     // C#: avalanche rows (p33, p34) for today = -1, the others until the next opening, here Dec 2033
