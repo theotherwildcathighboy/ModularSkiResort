@@ -80,6 +80,8 @@ namespace SkiTestBridge
 
         partial void ReleaseExtra() => ReleaseLiveMap();
 
+        partial void TickModificationExtra() => TickDestroyEvents();
+
         partial void WhyPersonExtra(Entity citizen, Entity household, bool tourist, List<string> words, JObject reply)
             => reply["ski"] = WhySki(citizen, household, tourist, words);
 

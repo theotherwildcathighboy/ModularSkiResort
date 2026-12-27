@@ -17,6 +17,11 @@ namespace SkiTestBridge
         /// <summary>Every frame, after the general part.</summary>
         partial void TickExtra();
 
+        /// <summary>Every frame in Modification1: the place for events that vanilla reads in a later Modification phase.</summary>
+        partial void TickModificationExtra();
+
+        internal void TickModification() => TickModificationExtra();
+
         /// <summary>The bridge goes away: free what the extra ops hold.</summary>
         partial void ReleaseExtra();
 

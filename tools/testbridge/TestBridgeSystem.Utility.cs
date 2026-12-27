@@ -34,7 +34,7 @@ namespace SkiTestBridge
         {
             m_Bridge.TickOffGrid();
             m_Bridge.TickMarkUpdated();
-            m_Bridge.TickDestroyEvents();
+            m_Bridge.TickModification();
         }
     }
 

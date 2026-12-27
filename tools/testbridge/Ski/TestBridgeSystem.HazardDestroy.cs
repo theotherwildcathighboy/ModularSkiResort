@@ -37,7 +37,7 @@ namespace SkiTestBridge
 
         /// <summary>Modification1: the Damage + Destroy events of the buildings that the ops named. An op runs in UIUpdate, after the frame's
         /// Modification phases: PrepareCleanUpSystem can remove an event made there before DestroySystem (Modification2) sees it.</summary>
-        internal void TickDestroyEvents()
+        private void TickDestroyEvents()
         {
             if (m_DestroyNext.Count == 0)
                 return;
