@@ -13,6 +13,7 @@ import type { Entity } from "cs2/utils";
 import { SNOW_LOAD, hubTriggers, sameEntity, snowLoads$ } from "../bindings";
 import type { SnowLoad } from "../bindings";
 import type { Translate } from "../l10n";
+import { avalancheWord } from "./AvalancheSize";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { openTrail, view$ } from "./hubState";
 import { Option } from "./MorningRow";
@@ -30,9 +31,9 @@ function named(l: SnowLoad): JSX.Element[] {
   return names.length === 0 ? [] : [...names.map((n, i) => <div key={`n${i}`}>{n}</div>), ...(rest > 0 ? [<LocText key="nm" entry={HUB_FMT.loadMore} args={{ N: count(rest) }} />] : [])];
 }
 
-function Size({ l }: { l: SnowLoad }): JSX.Element {
-  const N = count(l.size);
-  return l.state === SNOW_LOAD.Bare ? <LocText entry={HUB_FMT.loadBareSize} args={{ N }} /> : <LocText entry={HUB_FMT.loadSize} args={{ N }} />;
+function Size({ l, t }: { l: SnowLoad; t: Translate }): JSX.Element {
+  const N = count(l.size), WORD = avalancheWord(l.size, t);
+  return l.state === SNOW_LOAD.Bare ? <LocText entry={HUB_FMT.loadBareSize} args={{ WORD, N }} /> : <LocText entry={HUB_FMT.loadSize} args={{ WORD, N }} />;
 }
 
 /** Each kind of thing in the way with its number, under one heading; none while nothing is in the way. `names`: the buildings' names follow their number. */
@@ -51,7 +52,7 @@ function Facts({ l, t }: { l: SnowLoad; t: Translate }): JSX.Element {
   const who = named(l);
   return (
     <>
-      <div className={styles.lookDetail}><Size l={l} /></div>
+      <div className={styles.lookDetail}><Size l={l} t={t} /></div>
       <div className={styles.loadPath}>
         {facts(l, t).map((f, i) => f.key === "b" && who.length > 0
           ? <Tip key={i} tip={<TipLines lines={who} />}><div className={styles.loadThing}>{f}</div></Tip>
@@ -123,7 +124,7 @@ export function LoadLine({ trail, t }: { trail: Entity; t: Translate }): JSX.Ele
   const S = SNOW_LOAD, choice = l.state === S.Asks || l.state === S.Kept || l.state === S.Ordered, why = l.state === S.Bare ? HUB_LOC.loadBare : l.state === S.Closed ? HUB_LOC.loadClosed : l.state === S.Auto ? HUB_LOC.loadAuto : HUB_LOC.loadHeld;
   return (
     <>
-      <InfoLine label={t(HUB_LOC.loadLabel)} value={t(HUB_LOC.loadHigh)} tip={<TipLines lines={choice ? [t(why)] : [<Size key="s" l={l} />, ...facts(l, t, true), t(why)]} />} />
+      <InfoLine label={t(HUB_LOC.loadLabel)} value={t(HUB_LOC.loadHigh)} tip={<TipLines lines={choice ? [t(why)] : [<Size key="s" l={l} t={t} />, ...facts(l, t, true), t(why)]} />} />
       {choice && (
         <>
           <div className={styles.noteArea}>

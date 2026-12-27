@@ -485,7 +485,7 @@ namespace SkiResortMod.Systems
                 cutOff: size >= AvalancheSizeRules.Large);   // the ledger kind 13 (Count = skiers hurt, 0 in the morning; flag 1 = a very large one)
             if (size > AvalancheSizeRules.Min)
                 Cloud(trail, m);   // the powder cloud (a look only; it never blocks the slide)
-            BreakTrees(NameOf(trail), m.Snow, m.Path, m.Slide.LengthM, m.HalfWidthM, size, now, m_LookPace[trail]);   // SkiHazardSystem.Forest.cs
+            BreakTrees(NameOf(trail), m.Snow, m.Path, m.Slide.LengthM, m.HalfWidthM, size, now, m_LookPace[trail], m_OwnBlast ? Entity.Null : m.Gate, trail);   // SkiHazardSystem.Forest.cs
             bool changed = SetReason(trail, HazardReason.Debris, m.H, m.Covered);
             if (m_NextExpiry == 0 || (int)((uint)until - (uint)m_NextExpiry) < 0)
                 m_NextExpiry = until;
@@ -494,9 +494,13 @@ namespace SkiResortMod.Systems
                 CloseLiftForDebris(b, until, hours, trail);
             // (3) the buildings: vanilla Destruction (nobody of ours is at them: Occupancy proved it in this pass)
             int lost = 0;
+            long price = 0;
             foreach (PathBuilding b in destroy)
                 if (DestroyBuilding(b, trail))
+                {
                     lost++;
+                    price += SkiMergeSystem.OwnConstructionCost(EntityManager, b.Entity);
+                }
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // the ledger kind 15
             bool roads = false;
@@ -504,8 +508,10 @@ namespace SkiResortMod.Systems
                 roads = RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the snow (SkiHazardSystem.Roads.cs)
             if (m_PendingHurt > 0 || lost > 0 || roads || lifts.Count > 0 || m.Crossed?.Count > 0)   // every slide closes its own trail: that alone is no news
                 SkiNewsSystem.Current?.NoteAvalanche(m.Gate, trail, m_PendingHurt);
-            if (!m_OwnBlast)
-                SkiRecordSystem.Current?.NoteSlide(m.Gate, trail, size, m.Slide.LengthM, lost, m_PendingHurt);
+            if (m_OwnBlast)
+                SkiRecordSystem.Current?.NoteBlast(m.Gate, trail, m.Slide);
+            else
+                SkiRecordSystem.Current?.NoteSlide(m.Gate, trail, m.Slide, lost, (int)math.min(price, int.MaxValue), m_PendingHurt);
             return changed;
         }
 

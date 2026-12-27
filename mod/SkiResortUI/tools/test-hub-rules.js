@@ -1573,10 +1573,11 @@ function run(srcDir) {
     // overview 19460 -> 19600: the trail ends that stop short of another trail are one hint again, with their number (one, several, its tooltip).
     // page 6980 -> 7010: the trail end hint of "Worth a look" and what a full ski month is, two rounds together.
     // All down (r398): the texts are shorter and a row and its tooltip no longer say the same thing.
+    // records 400 -> 500: four more records of avalanches, two units of snow, and a size has its word.
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
     // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), one row for several large blasts, and what a trail
     // that stays closed costs: its snow stays.
-    const HUB_TEXT_BUDGET = { page: 6765, news: 595, records: 400, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    const HUB_TEXT_BUDGET = { page: 6765, news: 595, records: 500, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -4023,9 +4024,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168; snow of an avalanche: 169)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 168, true]);
+      [true, 169, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4533,8 +4534,8 @@ function run(srcDir) {
       // the areas leave the ski areas out: the option must say so in the same breath, never "every slope" or "of the map"
       const areas = "slopes outside your ski areas " + tx("avaLegendAreas").replace(/^Slopes |\..*$/g, ""), danger = "buildings of every kind, and people can die";
       eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas) && optionCs.includes(danger) && tx("avaLegendAreas").includes(danger), tx("avaLegendAreas").includes("Ski areas are not shown.") && !/every slope|slope(s)? of the map/i.test(optionCs), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
-        ["yellow is small", "red is large", "purple is very large"].every((w) => optionCs.includes(w)), ["avaLegendSmall", "avaLegendLarge", "avaLegendVeryLarge"].map(tx)],
-        [true, true, true, true, ["Small", "Large", "Very large"]]);
+        optionCs.includes("yellow is small, red is medium, purple is " + tx("avaLegendMost").toLowerCase() + "."), [...words.matchAll(/"SkiResort\.Hub\.AVALANCHE_SIZE\[\d\]", "([^"]*)"/g)].map((m) => m[1])],
+        [true, true, true, true, ["Minor", "Small", "Medium", "Large", "Historic"]]);
     }
     eq("TB.7 buildingFoldId: one id per building (its entity); byEntity joins by entity and skips holes",
       [BR.buildingFoldId(rows[0]), BR.buildingFoldId(b(s1, E(10, 2), K.Lodge, 0)), [...BR.byEntity([{ lodge: E(10) }, null, { lodge: E(11, 3) }], (r) => r.lodge).keys()],
@@ -5081,16 +5082,24 @@ function run(srcDir) {
   {
     const K = BIND.RECORD, A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NONE = { index: 0, version: 0 }, at = (y, m) => y * 12 + m, now = at(2033, 1);
     HR.setSeasonFirstMonth0(6);
-    const r = (kind, value, o) => Object.assign({ sign: A, kind, month: at(2032, 0), value, extra: 0, before: 0, name: "" }, o), kinds = (l) => l.map((x) => x.row.kind);
+    const r = (kind, value, o) => Object.assign({ sign: A, kind, month: at(2032, 0), value, extra: 0, volume: 0, before: 0, name: "" }, o), kinds = (l) => l.map((x) => x.row.kind);
     const all = Object.values(K).map((k) => r(k, 5, { extra: k === K.NoInjury ? now : 0 }));
     const full = RC.recordBook(all, A, now), part = RC.recordBook(all.filter((x) => x.kind !== K.Avalanche && x.kind !== K.Rides), A, now);
-    eq("T-record.1 six rows first, every kind once, a kind without a value gives its place to the next",
+    eq("T-record.1 eight rows first, at most three of avalanches, every kind once, a kind without a value gives its place to the next",
       [kinds(full.top), kinds(full.more).length, new Set(kinds(full.top.concat(full.more))).size, kinds(part.top), full.outside],
-      [[K.BusiestDay, K.SeasonGuests, K.Rides, K.Depth, K.Avalanche, K.NoInjury], 7, 13, [K.BusiestDay, K.SeasonGuests, K.Depth, K.NoInjury, K.SeasonNet, K.Line], []]);
+      [[K.BusiestDay, K.SeasonGuests, K.Rides, K.Depth, K.NoInjury, K.Avalanche, K.AvalanchesDay, K.BuildingsLost], 9, 17,
+        [K.BusiestDay, K.SeasonGuests, K.Depth, K.NoInjury, K.AvalanchesDay, K.BuildingsLost, K.SeasonNet, K.Line], []]);
+    const slides = Object.values(K).filter(RC.ofAvalanches), few = RC.recordBook(slides.map((k) => r(k, 5)), A, now);
+    eq("T-record.9 seven kinds are of avalanches, fewer than of skiers and snow, and without the others still three are in sight", [slides.length, few.top.length, few.more.length], [7, 3, 4]);
+    const snow = (sign, size, volume) => r(K.Avalanche, size, { sign, volume }), top = (...l) => { const x = RC.recordBook(l, null, now).top[0].row; return [x.value, x.volume]; };
+    eq("T-record.10 of two areas' avalanches the one with more snow is the record; one of an older book without a volume loses to one of its size or larger; as in C#",
+      [top(snow(A, 5, 6000), snow(B, 4, 9000)), top(snow(B, 4, 9000), snow(A, 5, 6000)), top(snow(A, 4, 0), snow(B, 4, 9000)), top(snow(B, 4, 9000), snow(A, 4, 0)), top(snow(A, 5, 0), snow(B, 4, 9000)), top(snow(B, 4, 9000), snow(A, 5, 0)),
+        top(snow(A, 4, 6000), snow(B, 5, 6000))], [[4, 9000], [4, 9000], [4, 9000], [4, 9000], [5, 0], [5, 0], [5, 6000]]);
+    eq("T-record.11 the snow of an avalanche has three digits that count, in m³ and yd³", [RC.snowVolume(14236, false), RC.snowVolume(14236, true), RC.snowVolume(471, false), RC.snowVolume(54, true), RC.snowVolume(1, false)], [14200, 18600, 471, 71, 1]);
     const run = (o) => RC.recordBook([r(K.NoInjury, 9, o)], A, now).top.map((l) => [l.value, l.now]);
     eq("T-record.2 months without injuries: the run of now when it is the longest, else the one that is over; none in its first month",
       [run({ extra: now - 14 }), run({ extra: now - 9 }), run({ extra: now - 3 }), run({ extra: now, value: 0 })], [[[14, true]], [[9, true]], [[9, false]], []]);
-    const two = [r(K.BusiestDay, 5), r(K.BusiestDay, 9, { sign: B }), r(K.Avalanche, 3, { extra: 400 }), r(K.Avalanche, 3, { sign: B, extra: 500 }), r(K.Avalanche, 5, { sign: NONE }), r(77, 5)];
+    const two = [r(K.BusiestDay, 5), r(K.BusiestDay, 9, { sign: B }), r(K.Avalanche, 3, { volume: 4000 }), r(K.Avalanche, 3, { sign: B, volume: 5000 }), r(K.Avalanche, 5, { sign: NONE }), r(77, 5)];
     const city = RC.recordBook(two, null, now), own = RC.recordBook(two, A, now);
     eq("T-record.3 the whole city has the best of its areas; an avalanche outside them stands apart in both; a later build's kind nowhere",
       [city.top.map((l) => [l.row.kind, l.value, l.row.sign.index]), own.top.map((l) => [l.row.kind, l.value]), city.outside.length, own.outside.length], [[[K.BusiestDay, 9, 8], [K.Avalanche, 3, 8]], [[K.BusiestDay, 5], [K.Avalanche, 3]], 1, 1]);
@@ -5109,7 +5118,7 @@ function run(srcDir) {
     const place = mod("Systems/SkiResortHubUISystem.Records.cs");
     eq("T-record.7 the hub names trails and lifts by its own rows, never by the game's label", [labels, /if \(sign == Entity\.Null\)\s+return m_NameSystem\.GetRenderedLabelName/.test(place), /TryLiftOfBase\(r\.m_Subject/.test(place), /TryRunName\(r\.m_Subject/.test(place)],
       [["Merge building", "Records r.m_Subject", "SkiDay road", "SkierCard place"], true, true, true]);
-    eq("T-record.8 the trophy is for good news", Object.keys(K).filter((k) => RC.ofAvalanches(K[k])), ["Avalanche", "AvalanchesDay", "BuildingsLost"]);
+    eq("T-record.8 the trophy is for good news", Object.keys(K).filter((k) => RC.ofAvalanches(K[k])), ["Avalanche", "AvalanchesDay", "BuildingsLost", "TreesLost", "AvalancheCost", "BlastedAvalanche", "CloseCall"]);
     eq("T-record.6 only a record's line has an x", [page.includes("n.kind !== NEWS.Record ? <div className={styles.lookClose} />"), (page.match(/closeRecordNews/g) || []).length], [true, 1]);
   }
 

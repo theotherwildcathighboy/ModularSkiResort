@@ -252,6 +252,7 @@ namespace SkiResortMod.Systems
         // 10,000 m3). Over our deposit's plan (about 2,500 m2 for a 150 m slide) that is 0.4 m to 4 m mean; the toe's middle is the deepest.
         public const float PileMinM = 1.5f, PileMaxM = 3.5f, PileControlledM = 1.0f, PileControlledMaxM = 2.0f, PileSize1M = 0.6f, PileSize2M = 1.2f;
         public const float PileHeadShare = 0.30f;      // the mound at the deposit's head, as a share of the toe's
+        public const float PileMeanShare = 0.4f;       // the mean height of the whole deposit, as a share of the pile's (VolumeM3)
         public const float PileSideDrop = 0.45f;       // the mound falls this share toward the sides ...
         public const float LeveeShare = 0.32f, LeveeAt = 0.8f, LeveeWide = 0.13f;   // ... then rises again to a levee along each side (across 0..1)
         public const float PileFloorM = 0.35f, FloorRunM = 1.2f;   // below the head the debris is never thinner (reached this far inside the line)
@@ -317,6 +318,15 @@ namespace SkiResortMod.Systems
         public static float PileTop(in SlideLook k) =>
             k.Kind == SlideControlled ? math.lerp(PileControlledM, PileControlledMaxM, Size(k)) :
             k.SizeClass == 1 ? PileSize1M : k.SizeClass == 2 ? PileSize2M : math.lerp(PileMinM, PileMaxM, Size(k));
+
+        /// <summary>The snow (m³) of a slide that comes down by itself, as its debris lies: the deposit's length x the slide's width x the pile's height x PileMeanShare
+        /// (the mound falls toward its head and its sides, and the slide is narrower in places; TrailBatch AV-SW7 measures the drawn one).</summary>
+        public static int VolumeM3(byte size, float lengthM, float halfWidthM)
+        {
+            float zone = SlidePathRules.ZoneOf(lengthM);
+            float top = PileTop(new SlideLook { CrownM = 0f, ToM = lengthM, Kind = SlideNatural, SizeClass = size });
+            return math.max(1, (int)math.round(SlideWidthRules.DepositM(math.max(0f, lengthM - zone)) * 2f * halfWidthM * PileMeanShare * top));
+        }
 
         /// <summary>The blocks' size factor on a pile <paramref name="pileTopM"/> high: 1 up to BlockScaleRefM, at most BlockScaleMax.</summary>
         public static float BlockScale(float pileTopM) => math.clamp(pileTopM / BlockScaleRefM, 1f, BlockScaleMax);

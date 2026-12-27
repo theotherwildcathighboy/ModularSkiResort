@@ -126,11 +126,15 @@ namespace SkiResortMod.Systems
                 m_AnchorMaxMs = ms;
         }
 
-        /// <summary>A slide came down, on a trail or outside the ski areas: its front breaks trees (SlideTreeSystem.cs).</summary>
-        private void BreakTrees(string name, SlideSnow snow, float2[] path, float lengthM, float halfM, byte size, uint start, float pace)
+        /// <summary>A slide came down, on a trail or outside the ski areas: its front breaks trees (SlideTreeSystem.cs).
+        /// <paramref name="book"/>: whose record of broken trees it can be (SkiRecordSystem), Null = nobody's.</summary>
+        private void BreakTrees(string name, SlideSnow snow, float2[] path, float lengthM, float halfM, byte size, uint start, float pace, Entity book, Entity trail)
         {
             if (SkiResortSettings.AvalanchesOn && NaturalDisastersOn)
-                SlideTreeSystem.Current?.Fell(new TreeSlide { Name = name, Snow = snow, Path = path, LengthM = lengthM, HalfM = halfM, Size = size, StartFrame = start, Pace = pace });
+                SlideTreeSystem.Current?.Fell(new TreeSlide
+                {
+                    Name = name, Snow = snow, Path = path, LengthM = lengthM, HalfM = halfM, Size = size, StartFrame = start, Pace = pace, Book = book, Trail = trail,
+                });
         }
 
         /// <summary>The forest counters for the "Hazard [cost]" line.</summary>

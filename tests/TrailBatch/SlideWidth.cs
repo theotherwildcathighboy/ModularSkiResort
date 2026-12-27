@@ -3,6 +3,7 @@
 //   AV-SW2 nothing beside the drawn snow is hit, for points and buildings and all five sizes, and what stands in the snow is; a corridor with
 //   the size's margin fails it; AV-SW3 the width follows the ground, the deposit the length, the end has its fingers
 //   AV-SW4 the same saved row gives the same outline; AV-SW5 the game's code: drawn, warned, hit and spared by the same rows; AV-SW6 the cost
+//   AV-SW7 the volume in the records (AvalancheLookRules.VolumeM3) is that of the drawn pile, and of one width the larger size has more snow
 
 using System;
 using System.Collections.Generic;
@@ -69,8 +70,10 @@ namespace TrailBatch
                 List<AvalancheZone> large = g.Zones.Where(z => z.Size == 5 && z.LengthM > 600f).ToList();
                 SlideWidthBows(map, g, Enumerable.Range(0, 40).Select(i => large[i * (large.Count - 1) / 39]).ToList());
                 SlideWidthReach(map, g, Enumerable.Range(0, 4).Select(i => large[i * (large.Count - 1) / 3]).ToList());
+                SlideVolume(map, g, Enumerable.Range(0, 12).Select(i => large[i * (large.Count - 1) / 11]).ToList());
             }
             SlideWidthShape();
+            SlideVolumeOrder();
             SlideWidthCode();
             SlideSnowTests();
         }
@@ -239,6 +242,56 @@ namespace TrailBatch
                 if (size >= 3)
                     Check(wideBeside > 0.3f * hits, "AV-SW2", $"FAULT FIXTURE: {map}, size {size}: a corridor with the size's margin hits only {wideBeside} points beside the snow");
             }
+        }
+
+        private static void SlideVolume(string map, HostGrid g, List<AvalancheZone> zones)
+        {
+            for (byte size = 1; size <= 5; size++)
+            {
+                double drawn = 0.0, told = 0.0;
+                var shares = new List<double>();
+                foreach (AvalancheZone z in zones)
+                {
+                    DrawnSlide d = DrawnSlideOf(g, MapSlideRules.SlideOn(z, size));
+                    ReliefPlan pile = AvalancheLookRules.Pile(d.Look.Shape, d.Look, d.Look.Seed, 0);
+                    int[] tri = pile.Tri[AvalancheLookRules.ReliefBlocks];
+                    double v = 0.0;
+                    for (int i = 0; i + 2 < tri.Length; i += 3)
+                    {
+                        int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+                        if (a < pile.BaseVertices && b < pile.BaseVertices && c < pile.BaseVertices)
+                            v += 0.5 * math.abs(Cross2(pile.Xz[b] - pile.Xz[a], pile.Xz[c] - pile.Xz[a])) *
+                                 (math.max(0f, pile.Lift[a]) + math.max(0f, pile.Lift[b]) + math.max(0f, pile.Lift[c])) / 3.0;
+                    }
+                    int m3 = AvalancheLookRules.VolumeM3(size, d.Zone.LengthM, d.Zone.HalfM);
+                    drawn += v / zones.Count;
+                    told += (double)m3 / zones.Count;
+                    shares.Add(v / m3);
+                }
+                Console.WriteLine($"INFO  AV-SW7 {map}, size {size}: {told:F0} m³ in the records, {drawn:F0} m³ drawn, {shares.Min():F2} to {shares.Max():F2} of it");
+                // the thin pile of a size 1 is mostly its floor (PileFloorM)
+                Check(drawn > 0.8 * told && drawn < (size == 1 ? 1.5 : 1.25) * told, "AV-SW7", $"{map}, size {size}: the records tell {told:F0} m³, the drawn piles have {drawn:F0} m³");
+            }
+        }
+
+        private static void SlideVolumeOrder()
+        {
+            var most = new int[6];
+            for (int half = 8; half <= 45; half++)
+                for (byte size = 1; size <= 5; size++)
+                {
+                    int Snow(byte s, float len) => AvalancheLookRules.VolumeM3(s, len, math.min(half, AvalancheSizeRules.HalfWidthM(s, len)));
+                    float from = size == 1 ? SlidePathRules.MinPathM : AvalancheSizeRules.PathM((byte)(size - 1)), to = AvalancheSizeRules.PathM(size);
+                    int least = int.MaxValue;
+                    most[size] = 0;
+                    for (float len = from; len <= to; len += 1f)
+                    {
+                        least = math.min(least, Snow(size, len));
+                        most[size] = math.max(most[size], Snow(size, len));
+                    }
+                    Check(size == 1 || least >= most[size - 1], "AV-SW7", $"on one width of {2 * half} m a size {size} has {least} m³ and a size {size - 1} up to {most[size - 1]} m³");
+                }
+            Console.WriteLine($"INFO  AV-SW7 the most snow on a wide slope: {string.Join(" / ", most.Skip(1))} m³");
         }
 
         private static void SlideWidthShape()

@@ -11,7 +11,7 @@ of them can carry size 4 or 5 somewhere. But most of these buildings stand at th
 - It grows with the slope above. After some meters it is the size that this part of the slope alone could carry (`MaxSize`).
 - It dies out toward the end. With only as many meters to go as a smaller size runs, it is that smaller size.
 
-The largest path is 830 m long, so a size 5 slide arrives nowhere as a size 5. The class "very large" is size 4 then.
+The largest path is 830 m long, so a size 5 slide arrives nowhere as a size 5. The class "Large or historic" is size 4 then.
 A building counts with the size at the point where the path comes closest to it.
 
 Where only size 1 arrives, a building does not count, because such a slide hurts nothing (`AvalancheSizeRules.Harms`). This also leaves out

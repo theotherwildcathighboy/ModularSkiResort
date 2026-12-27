@@ -31,6 +31,7 @@ namespace SkiResortMod.Systems
         public float LengthM, HalfM, Pace;
         public byte Size;
         public uint StartFrame;
+        public Entity Book, Trail;   // SkiRecordSystem.NoteTrees; Book Null = no record
     }
 
     public sealed partial class SlideTreeSystem : GameSystemBase
@@ -55,6 +56,16 @@ namespace SkiResortMod.Systems
             public int Next, Done, Deferred;
             public bool Sorted;
             public readonly List<Hit> Hits = new List<Hit>();
+            public NativeArray<int> Down;   // the trees that the jobs broke: a stump or a tree with a kept age is a hit too
+            public JobHandle Last;
+
+            public void Free()
+            {
+                if (!Down.IsCreated)
+                    return;
+                Last.Complete();   // perf-sync-ok: at a load or when the last job has ended
+                Down.Dispose();
+            }
         }
 
         private struct Felled
@@ -68,6 +79,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<Felled> Trees;
             [ReadOnly] public ComponentLookup<Decoration> Kept;   // on: the player keeps the tree's age, so it would never grow again
             public ComponentLookup<Tree> Data;
+            public NativeArray<int> Down;
             public EntityCommandBuffer Buffer;
 
             public void Execute()
@@ -80,6 +92,7 @@ namespace SkiResortMod.Systems
                     t.m_State = (TreeState)SlideTreeRules.After((byte)t.m_State, Trees[i].Fate);
                     t.m_Growth = 0;
                     Data[e] = t;
+                    Down[0]++;
                     Buffer.AddComponent(e, default(BatchesUpdated));   // the mesh of the new state, as TreeGrowthSystem does it
                 }
             }
@@ -116,6 +129,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnDestroy()
         {
+            Clear();
             if (ReferenceEquals(Current, this))
                 Current = null;
             base.OnDestroy();
@@ -124,9 +138,16 @@ namespace SkiResortMod.Systems
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            m_Work.Clear();
+            Clear();
             m_Disabled = false;
             Broken = 0;
+        }
+
+        private void Clear()
+        {
+            foreach (Work w in m_Work)
+                w.Free();
+            m_Work.Clear();
         }
 
         /// <summary>A slide came down: its front breaks the trees in its snow from now on. A small one breaks none.</summary>
@@ -157,13 +178,19 @@ namespace SkiResortMod.Systems
                 {
                     m_Work.RemoveAt(0);
                     Broken += w.Done;
+                    if (w.Down.IsCreated)
+                    {
+                        w.Last.Complete();   // perf-sync-ok: it has ended (Step)
+                        SkiRecordSystem.Current?.NoteTrees(w.Slide.Book, w.Slide.Trail, w.Down[0]);
+                        w.Free();
+                    }
                     Mod.Log.Info($"Hazard [trees] avalanche of size {w.Slide.Size} on \"{w.Slide.Name}\": {w.Done} tree(s) broken, {w.Near.Count} in the box around it");
                 }
             }
             catch (Exception e)
             {
                 m_Disabled = true;
-                m_Work.Clear();
+                Clear();
                 m_Error.Fail(nameof(SlideTreeSystem), " - avalanches break no trees until the next load. Please report this stack", e);
             }
         }
@@ -210,7 +237,7 @@ namespace SkiResortMod.Systems
                 to++;
             if (to > w.Done)
                 Break(w, to);
-            return w.Done >= w.Hits.Count;
+            return w.Done >= w.Hits.Count && w.Last.IsCompleted;
         }
 
         private void Test(Work w, Entity e)
@@ -245,11 +272,14 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < trees.Length; i++)
                 trees[i] = new Felled { Tree = w.Hits[w.Done + i].Tree, Fate = w.Hits[w.Done + i].Fate };
             w.Done = to;
+            if (!w.Down.IsCreated)
+                w.Down = new NativeArray<int>(1, Allocator.Persistent);
             m_TreeRW.Update(this);
             m_DecorationRO.Update(this);
-            Dependency = new FellJob { Trees = trees, Kept = m_DecorationRO, Data = m_TreeRW, Buffer = m_Barrier.CreateCommandBuffer() }.Schedule(Dependency);
+            Dependency = new FellJob { Trees = trees, Kept = m_DecorationRO, Data = m_TreeRW, Down = w.Down, Buffer = m_Barrier.CreateCommandBuffer() }.Schedule(Dependency);
             m_Barrier.AddJobHandleForProducer(Dependency);
             trees.Dispose(Dependency);
+            w.Last = Dependency;
         }
     }
 }

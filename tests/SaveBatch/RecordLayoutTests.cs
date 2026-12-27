@@ -3,6 +3,7 @@
 //   RC3 a higher value takes the row; Before stays what stood before the season. RC4 stored months: the days and the seasons, twice the same.
 //   RC5 news: a tenth above, none in the first season, once per record and season, one a day in the city; the player can close it.
 //   RC6 months without an injured skier. RC7 the book of a sign that is gone joins another one. RC8 which stored months had skiers.
+//   RC9 of two avalanches the one with more snow; a row of a book without volumes; what is a close call.
 
 using System;
 using System.Collections.Generic;
@@ -42,7 +43,7 @@ namespace SaveBatch
             object[] alias = typeof(SkiRecord).GetCustomAttributes(typeof(FormerlySerializedAsAttribute), false);
             check(alias.Length == 1 && ((FormerlySerializedAsAttribute)alias[0]).oldName == "SkiResortMod.Systems.SkiRecord, SkiResortMod", "SL-RC2", "the self-alias is missing or not the stripped saved AQN");
             string kinds = string.Join(" ", Enum.GetValues(typeof(K)).Cast<K>().Select(k => (int)k + ":" + k));
-            check(kinds == "0:None 1:BusiestDay 2:Rides 3:Line 4:Vertical 5:SeasonGuests 6:SeasonNet 7:SeasonMonths 8:Depth 9:NewSnow 10:Avalanche 11:AvalanchesDay 12:BuildingsLost 13:NoInjury",
+            check(kinds == "0:None 1:BusiestDay 2:Rides 3:Line 4:Vertical 5:SeasonGuests 6:SeasonNet 7:SeasonMonths 8:Depth 9:NewSnow 10:Avalanche 11:AvalanchesDay 12:BuildingsLost 13:NoInjury 14:TreesLost 15:AvalancheCost 16:BlastedAvalanche 17:CloseCall",
                 "SL-RC2", "a saved kind moved: " + kinds);
 
             int s1 = SeasonReportRules.FirstKey(2030, First), s2 = s1 + 12, s3 = s2 + 12;
@@ -54,8 +55,23 @@ namespace SaveBatch
             R.Raise(rows, K.Line, s2 + 6, First, 80);
             check(rows[0].m_Value == 80 && rows[0].m_Before == 60 && rows[0].m_Month == s2 + 6, "SL-RC3", "the record before the season is lost: " + Text(rows));
             rows.Clear();
-            R.Raise(rows, K.Avalanche, s1 + 6, First, 3, 400, trail);
-            check(!R.Raise(rows, K.Avalanche, s1 + 7, First, 2, 900) && !R.Raise(rows, K.Avalanche, s1 + 7, First, 3, 400) && R.Raise(rows, K.Avalanche, s1 + 7, First, 3, 500), "SL-RC3", "of one size the longer avalanche is the record: " + Text(rows));
+            foreach (K kind in new[] { K.Avalanche, K.BlastedAvalanche, K.CloseCall })
+            {
+                rows.Clear();
+                R.Raise(rows, kind, s1 + 6, First, 4, 400, trail, 9000);
+                check(!R.Raise(rows, kind, s1 + 7, First, 4, 450, lift, 9000) && !R.Raise(rows, kind, s1 + 7, First, 5, 700, lift, 8999) && R.Raise(rows, kind, s1 + 7, First, 3, 250, lift, 9001) &&
+                      rows.Count == 1 && rows[0].m_Value == 3 && rows[0].m_Extra == 250 && rows[0].m_Spare == 9001 && rows[0].m_Subject.Equals(lift) && R.Raise(rows, kind, s1 + 8, First, 4, 300, trail, 9001),
+                    "SL-RC9", kind + ": the avalanche with the most snow is not the record: " + Text(rows));
+            }
+            // A row as the build before the volumes wrote it: 35 bytes of v1, zeros at the end
+            var oldBytes = new ByteWriter();
+            SkiRecord.New(K.Avalanche, s1 + 6, 4, 620, trail).Serialize(oldBytes);   // SPARE-OK: test
+            var oldRow = new SkiRecord();
+            oldRow.Deserialize(new ByteReader(oldBytes.Bytes));
+            bool AfterOld(int size, int volume) => R.Raise(new List<SkiRecord> { oldRow }, K.Avalanche, s1 + 7, First, size, 300, lift, volume);
+            check(oldBytes.Bytes.Count == 35 && oldBytes.Bytes.Skip(31).All(b => b == 0) && oldRow.m_Spare == 0 && oldRow.m_Value == 4 && oldRow.m_Extra == 620 && !AfterOld(3, 90000) && AfterOld(4, 1) && AfterOld(5, 1),
+                "SL-RC9", "an avalanche without a volume does not give way to the next one of its size, or gives way to a smaller one");
+            check(R.CloseCall(3, 0, 0) && R.CloseCall(5, 0, 0) && !R.CloseCall(2, 0, 0) && !R.CloseCall(5, 1, 0) && !R.CloseCall(5, 0, 1), "SL-RC9", "what is a close call");
 
             var months = new List<RecordMonth>
             {
@@ -127,8 +143,8 @@ namespace SaveBatch
             check(skiers >= 0 && slides[skiers].Kind == K.Rides, "SL-RC5", "an avalanche goes before a record of the skiers");
             var found = new List<(Entity Sign, SkiRecord Row)>();
             check(R.Best(found) == -1, "SL-RC5", "news without a record");
-            foreach ((K kind, int value, int extra) in new[] { (K.Avalanche, 4, 500), (K.Avalanche, 4, 700), (K.Rides, 900, 0), (K.Rides, 1200, 0), (K.Rides, 1100, 0) })
-                found.Add((E(50 + found.Count), SkiRecord.New(kind, s2, value, extra)));   // SPARE-OK: test
+            foreach ((K kind, int value, int volume) in new[] { (K.Avalanche, 4, 5000), (K.Avalanche, 4, 7000), (K.Rides, 900, 0), (K.Rides, 1200, 0), (K.Rides, 1100, 0) })
+                found.Add((E(50 + found.Count), SkiRecord.New(kind, s2, value, 0, default, volume)));   // SPARE-OK: test
             check(R.Best(found) == 3 && R.Best(found.GetRange(0, 2)) == 1, "SL-RC5", "of the areas not the best record of the day is the city's news");
             var news = new List<SkiNews>();
             int key = R.NewsKey(K.BusiestDay, s3 + 5, First);
@@ -163,13 +179,13 @@ namespace SaveBatch
             check(rows.Count == 4 && Of(rows, K.BusiestDay) == (60, s1 + 5, 0) && rows[0].m_Since == s1 && Of(rows, K.Rides) == (700, s1, 0) && Run(rows) == (23, s2 + 11, s2 + 16) && rows[3].Equals(later),
                 "SL-RC7", "two books do not join: " + Text(rows));
             List<SkiRecord> shorter = new List<SkiRecord>(), longer = new List<SkiRecord>();
-            R.Raise(shorter, K.Avalanche, s1, First, 3, 200);
-            R.Raise(longer, K.Avalanche, s2, First, 3, 350);
+            R.Raise(shorter, K.Avalanche, s1, First, 3, 200, trail, 2000);
+            R.Raise(longer, K.Avalanche, s2, First, 3, 350, lift, 3500);
             check(Joined(s1, false, s1 + 20, false, s1 + 21) == (0, s1), "SL-RC7", "a sign built again without an injury since loses the older start");
             check(Joined(s1, true, s1 + 20, false, s1 + 21) == (0, s1), "SL-RC7", "a sign built again after an old injury loses the older start");
             check(Joined(s1, false, s1 + 20, true, s1 + 21) == (21, s1 + 20) && Joined(s1 + 20, true, s1, false, s1 + 21) == (21, s1 + 20), "SL-RC7", "the longer run is lost when the other book had an injury");
             R.Join(shorter, longer, s2);
-            check(shorter.Count == 1 && shorter[0].m_Month == s2 && shorter[0].m_Extra == 350 && shorter[0].m_Since == s1, "SL-RC7", "the longer avalanche of one size does not stay: " + Text(shorter));
+            check(shorter.Count == 1 && shorter[0].m_Month == s2 && shorter[0].m_Extra == 350 && shorter[0].m_Spare == 3500 && shorter[0].m_Since == s1, "SL-RC7", "the larger avalanche of one size does not stay: " + Text(shorter));
             check(R.MonthOfDay(24396, 12) == 24396 && R.MonthOfDay(-1, 12) == -1 && R.MonthOfDay(2033 * 24 + 5, 24) == 2033 * 12 + 2, "SL-RC7", "the month of a day");
 
             // A summer of a pass holder's visits: every month with a load in it does not know its ski days (-1)
@@ -234,6 +250,6 @@ namespace SaveBatch
             return (r.m_Value, r.m_Month, r.m_Extra);
         }
 
-        private static string Text(List<SkiRecord> rows) => string.Join("; ", rows.Select(r => $"{r.Kind} {r.m_Value} in {r.m_Month}, extra {r.m_Extra}, before {r.m_Before}"));
+        private static string Text(List<SkiRecord> rows) => string.Join("; ", rows.Select(r => $"{r.Kind} {r.m_Value} in {r.m_Month}, extra {r.m_Extra}, volume {r.m_Spare}, before {r.m_Before}"));
     }
 }

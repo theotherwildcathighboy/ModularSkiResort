@@ -2,8 +2,8 @@
 // It measures nothing itself:
 //   Pass   GameSimulation, every PassFrames: the counters of the day ledger (SkiResortDaySystem) and today's ski days; when the stored months moved,
 //          and once after a load, those too. So a city from before the records starts with what its months hold.
-//   Note   a slide on a trail (SkiHazardSystem) and one outside the ski areas (SkiMapSlideSystem) report themselves. Snow the player clears on purpose
-//          (morning control, blasts, cannons) is no record.
+//   Note   a slide on a trail (SkiHazardSystem) and one outside the ski areas (SkiMapSlideSystem) report themselves. A blast that starts a real
+//          one counts only for its own kind; the small snow that morning control clears is no record. SlideTreeSystem reports the broken trees.
 //   Area   a bulldozed Welcome Sign leaves its book at one of its lifts, and the next new sign with that lift takes it (as SkiNewsSystem).
 //   News   at 05:00 the city's best broken record of the day that is over is one line. Today's record event and the season card read the same book.
 
@@ -140,13 +140,37 @@ namespace SkiResortMod.Systems
 
         // ---- Events
 
-        /// <summary>A slide came down on a trail of this ski area.</summary>
-        internal void NoteSlide(Entity sign, Entity trail, int size, float lengthM, int lost, int hurt) => Slide(sign, trail, size, lengthM, lost, hurt);
+        /// <summary>A slide came down on a trail of this ski area. <paramref name="price"/>: the build price of the <paramref name="lost"/> buildings.</summary>
+        internal void NoteSlide(Entity sign, Entity trail, in SkiTrailSlide s, int lost, int price, int hurt) =>
+            Slide(sign, trail, s.m_Size, s.LengthM, s.HalfWidthM, lost, price, hurt);
+
+        /// <summary>The patrol or a cannon started this slide.</summary>
+        internal void NoteBlast(Entity sign, Entity trail, in SkiTrailSlide s) => Raise(sign, SkiRecordKind.BlastedAvalanche, s.m_Size, (int)Math.Round(s.LengthM), trail,
+            AvalancheLookRules.VolumeM3(s.m_Size, s.LengthM, s.HalfWidthM));
+
+        /// <summary>The front of a slide on a trail (<paramref name="owner"/> = the sign) or outside the ski areas (the city) has passed all its trees.</summary>
+        internal void NoteTrees(Entity owner, Entity trail, int trees) => Raise(owner, SkiRecordKind.TreesLost, trees, 0, trail, 0);
+
+        private void Raise(Entity owner, SkiRecordKind kind, int value, int extra, Entity subject, int volumeM3)
+        {
+            if (!m_Armed || m_Disabled || owner == Entity.Null || !EntityManager.Live(owner))
+                return;
+            try
+            {
+                Copy(owner, m_Rows);
+                if (SkiRecordRules.Raise(m_Rows, kind, MonthOf(DayNow), FirstMonth, value, extra, subject, volumeM3))
+                    Store(owner);
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
 
         /// <summary>A slide outside the ski areas is down. <paramref name="place"/>: what it hit, Null = no building.</summary>
-        internal void NoteMapSlide(Entity place, int size, float lengthM, int lost) => Slide(m_City.City, place, size, lengthM, lost, 0);
+        internal void NoteMapSlide(Entity place, int size, float lengthM, float halfM, int lost) => Slide(m_City.City, place, size, lengthM, halfM, lost, 0, 0);
 
-        private void Slide(Entity owner, Entity subject, int size, float lengthM, int lost, int hurt)
+        private void Slide(Entity owner, Entity subject, int size, float lengthM, float halfM, int lost, int price, int hurt)
         {
             if (!m_Armed || m_Disabled || owner == Entity.Null)
                 return;
@@ -154,11 +178,18 @@ namespace SkiResortMod.Systems
             {
                 Copy(owner, m_Rows);
                 int day = DayNow, month = MonthOf(day), first = FirstMonth;
+                int length = (int)Math.Round(lengthM), volume = AvalancheLookRules.VolumeM3((byte)size, lengthM, halfM);
                 int count = (m_Slides.TryGetValue(owner, out (int Day, int Count) today) && today.Day == day ? today.Count : 0) + 1;
                 m_Slides[owner] = (day, count);
-                bool changed = SkiRecordRules.Raise(m_Rows, SkiRecordKind.Avalanche, month, first, size, (int)Math.Round(lengthM), subject);
+                bool changed = SkiRecordRules.Raise(m_Rows, SkiRecordKind.Avalanche, month, first, size, length, subject, volume);
                 changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.AvalanchesDay, month, first, count);
                 changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.BuildingsLost, month, first, lost, 0, subject);
+                if (owner != m_City.City)   // outside the ski areas nobody counts the injured, and a house has no build price
+                {
+                    changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.AvalancheCost, month, first, price, 0, subject);
+                    if (CanInjure && SkiRecordRules.CloseCall(size, lost, hurt))
+                        changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.CloseCall, month, first, size, length, subject, volume);
+                }
                 changed |= hurt > 0 && SkiRecordRules.Injured(m_Rows, month);
                 if (changed)
                     Store(owner);

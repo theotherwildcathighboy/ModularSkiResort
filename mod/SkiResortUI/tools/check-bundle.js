@@ -316,7 +316,7 @@ const ANCHOR = { "cs2/api": "bindValue", "cs2/bindings": "tool", "cs2/l10n": "us
  * contains "Noto Sans" (index.css@1349). Not safe: the em dash was not on the checked list. Triangles, circles, diamonds and
  * check marks exist only in fallback fonts. Extend this list only with evidence.
  */
-const SAFE_GLYPHS = new Set(["←", "→", "↑", "↓", "…", "·", "–", "×", "°", "²", "≈"," "]);
+const SAFE_GLYPHS = new Set(["←", "→", "↑", "↓", "…", "·", "–", "×", "°", "²", "³", "≈"," "]);
 const CSS_SHORTHANDS = ["margin", "padding", "border", "border-top", "border-right", "border-bottom", "border-left",
   "border-width", "border-style", "border-color", "border-radius", "background", "font", "flex", "flex-flow",
   "transition", "animation", "outline", "inset", "gap", "overflow", "text-decoration", "list-style", "place-items",
