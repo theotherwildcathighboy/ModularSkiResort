@@ -13,8 +13,8 @@ buildings and the money).
   fire decides. It can fire while the season is open, a lift is open, and the player did not close the trail. It fires when the trail is closed for danger, or from
   Considerable on. It also fires on a quiet morning. The hold of the Experts-only trails is the patrol's and does not count here.
 - **Never more dangerous than a bare trail** (AV-K6). After a shot (`FlagControlToday` with today's key) no daytime slide rolls and nothing closes
-  the trail until the next day. This is the rule of the patrol's trails. Without a shot the trail is a bare one: it closes at 0.50, opens
-  under 0.35, and rolls each hour with the full chance. It never gets the patrol's 2-hour closures.
+  the trail until the next day. This is the rule of the patrol's trails. Without a shot the trail closes like a bare one: at 0.50,
+  and it opens under 0.35. It never slides on its own (`HazardSlideRules.Gate`, Covered). It never gets the patrol's 2-hour closures.
   - While the control holds, `FlagRiseToday` remembers whether a bare trail would be closed. Both flags are saved. So the closure is right when
     the control ends at midnight.
   - A shot that did not go off (`NoShot`) takes the control back.
