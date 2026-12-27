@@ -103,6 +103,9 @@ namespace SkiResortMod.Systems
         /// <summary>The station at the bottom cuts its ground level this far in front of its stub tip, soft edge included, m. The bank at the end
         /// of the cut is steeper than the hill.</summary>
         public const float BaseCutM = 20f;
+        /// <summary>The bank in front of the bottom station rises at most this much, m: the station stands that high (StationAlign.LevelPlane).
+        /// A higher bank ends in an edge that the rope cannot pass from the hollow at its foot.</summary>
+        public const float BaseBankM = 3.5f;
         /// <summary>The most a rope may bend at a tower, degrees, up or down. The chairs' rule is 4 degrees a wheel, which gives 8 for the two
         /// wheels every T-bar tower has. But the bars fix the rope's height over the ground, so at the station's last tower the rope bends as
         /// much as the hill does (45 % = 24 degrees, and the rope's own rise beside the station). No model has more wheels and no player can

@@ -725,7 +725,7 @@ namespace SkiResortMod.Systems
         {
             const float length = 120f, level = 20f;
             float far = groundAt(station.StubTipLocalZ - TestGroundM, 0f);
-            float climb = math.clamp((far - groundAt(station.StubTipLocalZ - TestGroundM + 20f, 0f)) / 20f, 0f, 0.25f);
+            float climb = math.clamp((far - groundAt(station.StubTipLocalZ - TestGroundM + 20f, 0f)) / 20f, 0f, TestGradeMax);
             float Ground(float s, float right)
             {
                 float raw = s <= TestGroundM ? groundAt(station.StubTipLocalZ - s, -right) : far + climb * (math.min(s, length - level) - TestGroundM);
@@ -741,7 +741,9 @@ namespace SkiResortMod.Systems
             return TBarLine(plan, false, false, at, false, null) != TBarRefusal.BaseEdge;
         }
 
-        private const float TestGroundM = 60f;
+        /// <summary>The test line reads the hill this far. Past it the hill goes on at most this steeply: a little over the steepest hill that a base
+        /// can stand on, so that nothing but the station is judged.</summary>
+        private const float TestGroundM = 60f, TestGradeMax = 0.33f;
 
         /// <summary>The plan bend, in degrees, that the drawn line makes where it joins a built line at a loose end.
         /// <paramref name="builtFar"/> = the built edge's other node, <paramref name="joint"/> = the loose end, <paramref name="otherEnd"/>
@@ -970,8 +972,9 @@ namespace SkiResortMod.Systems
         public const float PlacedPadReachM = 0f;
 
         /// <summary>The ground a GROUND end's coming station leaves under the line. A pad-cutting station cuts
-        /// the ground above its plane <paramref name="stationY"/> and never fills: out to PadReachM from the stub tip the ground is
-        /// min(raw, plane); over the next PadApronM it blends back to raw. A station that keeps the slope leaves raw. A built station's
+        /// the ground above its plane <paramref name="stationY"/> and does not fill: out to PadReachM from the stub tip the ground is
+        /// min(raw, plane); over the next PadApronM it blends back to raw. The T-bar's base also fills (StationDef.FillsPad).
+        /// A station that keeps the slope leaves raw. A built station's
         /// cut is in the terrain the samplers read already; a ground end's is not, so without this the end planned with ground the station
         /// will cut away (a false SUNK_END on a base runway). <paramref name="distM"/> = xz distance from the end node along the line.
         /// <paramref name="reachOverrideM"/> (finite) replaces PadReachM for a pad-cutting station: PlacedPadReachM for the queue line.</summary>
@@ -987,7 +990,7 @@ namespace SkiResortMod.Systems
                 return raw;
             float t = distM <= reach ? 0f : math.saturate((distM - reach) / (end - reach));
             float leveled = math.lerp(stationY, raw, t);
-            return math.min(raw, leveled);
+            return station.FillsPad ? leveled : math.min(raw, leveled);
         }
 
         /// <summary>The plane a GROUND end's coming station stands at: vanilla stands it on the terrain at its lot front

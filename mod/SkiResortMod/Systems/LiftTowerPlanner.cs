@@ -2280,8 +2280,20 @@ namespace SkiResortMod.Systems
             m_RopeB = ropeB;
             ResetAngles();
             // The T-bar's last place for a tower before the top gets its own sample: a grid from the base can miss it by a whole step. So does
-            // the place where the riders step off: there the rope is lowest over the ground.
-            Sample(terrain, c.FollowsGround && StationB ? new[] { m_Length - c.StationClearM, m_Length - TBarRules.RideEndM } : null);
+            // the place where the riders step off: there the rope is lowest over the ground. And the edge of the bank in front of the base.
+            List<float> own = null;
+            if (c.FollowsGround)
+            {
+                own = new List<float>(3);
+                if (StationA && BaseAtB != true)
+                    own.Add(TBarRules.PadApronM + TBarRules.FeetBehindM(TBarRules.RideReachMinM));
+                if (StationB)
+                {
+                    own.Add(m_Length - c.StationClearM);
+                    own.Add(m_Length - TBarRules.RideEndM);
+                }
+            }
+            Sample(terrain, own);
             PrepareCrossings();
             PrepareSearch();
             m_Stopped = false;
@@ -5230,6 +5242,9 @@ namespace SkiResortMod.Systems
                         continue;
                     float tp = d > 0f ? (m_S[q] - m_S[i]) / d : 0f;
                     float above = nodes[s].RopeM + (nodes[s + 1].RopeM - nodes[s].RopeM) * tp - 4f * m_C.SagRatio * d * tp * (1f - tp) - m_Centre[q];
+                    // a T-bar rope that is too high lifts its riders off the snow, so it is judged as it hangs: an end span from the station's anchor
+                    if (m_C.FollowsGround)
+                        above = r - m_Centre[q];
                     tooHigh |= above > m_Cap[q] + Tol;
                     if (above > span.MaxRopeAboveM)
                     {

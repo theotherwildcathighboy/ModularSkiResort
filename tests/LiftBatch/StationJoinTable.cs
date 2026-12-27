@@ -36,7 +36,7 @@ namespace LiftBatch
             ("gondola top",     new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SSJJAAA" }),
             ("tram base",       new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SxJJAAA" }),
             ("tram top",        new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SSJJAAA" }),
-            ("tbar base",       new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SSJJAAA" }),
+            ("tbar base",       new[] { "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA" }),
             ("tbar top",        new[] { "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA" }),
         };
 
@@ -99,9 +99,9 @@ namespace LiftBatch
             ("tram", 64, "PLAN_CLEAR", "PLAN_CLEAR"),
             ("tram", 80, "PLAN_CLEAR", "PLAN_CLEAR"),
             ("tbar", 0, "PLAN_CLEAR/None", "PLAN_CLEAR/None"),
-            ("tbar", 10, "PLAN_CLEAR/None", "PLAN_CLEAR/Downhill"),
-            ("tbar", 20, "PLAN_CLEARANCE/None", "PLAN_BAND/Downhill"),
-            ("tbar", 30, "PLAN_BAND/BaseEdge", "PLAN_BAND/Downhill"),
+            ("tbar", 10, "PLAN_CLEAR/None", "PLAN_BAND/Downhill"),
+            ("tbar", 20, "PLAN_CLEAR/None", "PLAN_BAND/Downhill"),
+            ("tbar", 30, "PLAN_CLEAR/None", "PLAN_BAND/Downhill"),
             ("tbar", 40, "PLAN_BAND/BaseEdge", "PLAN_BAND/Downhill"),
             ("tbar", 50, "PLAN_BAND/Grade", "PLAN_BAND/Downhill"),
             ("tbar", 64, "PLAN_BAND/Grade", "PLAN_BAND/Downhill"),
@@ -208,7 +208,7 @@ namespace LiftBatch
             float2 wantTip = -axis * along - aside * side;
             float2 origin = wantTip - StationAlign.StubTip(float3.zero, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz;
             var at = new float3(origin.x, 0f, origin.y);
-            at.y = def.LevelsApproach ? StationAlign.LevelPlane(def, at, yaw, Ground)
+            at.y = def.SetsOwnHeight ? StationAlign.LevelPlane(def, at, yaw, Ground)
                                       : StationAlign.PlaceStation(StationAlign.StationHeightRule.VanillaFront, def, at, yaw, Ground).StationY;
 
             // the true end of the line and its next node, whichever way the edges run
@@ -260,7 +260,7 @@ namespace LiftBatch
                 quaternion yaw = quaternion.RotateY(facesUp ? math.PI : 0f);   // the axis is local -z
                 float3 at = -StationAlign.StubTip(float3.zero, yaw, def.StubTipLocalZ, def.StubTipLocalX);
                 at.z += tipZ;
-                float y = def.LevelsApproach ? StationAlign.LevelPlane(def, at, yaw, Raw) : StationAlign.PlaceStation(StationAlign.StationHeightRule.VanillaFront, def, at, yaw, Raw).StationY;
+                float y = def.SetsOwnHeight ? StationAlign.LevelPlane(def, at, yaw, Raw) : StationAlign.PlaceStation(StationAlign.StationHeightRule.VanillaFront, def, at, yaw, Raw).StationY;
                 return (new float3(0f, StationJoinRules.StubY(y), tipZ), y, y + def.RopeAnchorLocalY);
             }
             var bottom = Stand(low, 0f, true);

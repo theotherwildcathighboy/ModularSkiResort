@@ -1,5 +1,5 @@
 // StationFacingRefusalSystem, the T-bar part: refuses a T-bar bottom station on a slope that its line could not leave.
-// The game stands the station on the ground at its lot front, so its cut leaves a bank on the line side. The verdict is
+// The station cuts into the hill (its height: StationAlign.LevelPlane), so it leaves a bank on the line side. The verdict is
 // LiftLineInput.TBarBaseFits, the rule of the lift tool itself: a station that may stand here never gets TBAR_BASE from its line.
 // A station that joins a line's end is not judged (that line was accepted), nor is one that stands where it stood. A station that is
 // being moved is judged on the hill without its old pad (TBarBareHill).

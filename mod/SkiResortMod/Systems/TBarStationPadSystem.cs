@@ -1,11 +1,11 @@
 // TBarStationPadSystem: level ground at the T-bar's stations. The pad itself is prefab data (BuildingTerraformOverride. The game
-// draws it to 8 m past the lot. Both stations only cut, with a soft edge). Two things are missing in the vanilla tool, and this system adds them:
-// 1. Height: vanilla stands a building on the ground at its lot front, for a top station the uphill side. While the object tool holds a
-//    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. A station being moved: TBarBareHill.
-// 2. Redraw: the game redraws the terrain over the lot only. The rest of the pad would show at the next load. So a built, moved or deleted
-//    T-bar station has its whole pad redrawn (TerrainSystem.OnAreaChanged), once per change.
+// draws it to 8 m past the lot, with a soft edge). This system adds three things. Nothing is saved, and no other building is touched.
+// 1. Height: vanilla stands a building on the ground at its lot front. While the object tool holds a T-bar station, the prefab's placement
+//    offset brings it to StationAlign.LevelPlane. A station being moved: TBarBareHill.
+// 2. Fill: the pads only cut. The base stands half on built-up ground, so its pad also fills (BuildingTerraformData, in memory).
+// 3. Redraw: the game redraws the terrain over the lot only. So a built, moved or deleted station has its whole pad redrawn, once per change.
 // Phase ModificationEnd is load-bearing: the frame's preview and the frame's new stations exist, and the tool reads the offset next frame.
-// Nothing is saved. No other station and no other building is touched. Engine notes: EngineNotes/TBarStationPadSystem.md
+// Engine notes: EngineNotes/TBarStationPadSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -68,6 +68,32 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{nameof(TBarStationPadSystem)} created");
         }
 
+        /// <summary>Before the load draws the terrain. A throw here would turn the system off for good (GameSystemBase.GamePreload).</summary>
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            try
+            {
+                if (mode == GameMode.Game)
+                    OpenFill();
+            }
+            catch (Exception e)
+            {
+                m_Error.Fail(nameof(TBarStationPadSystem), " before the load: the base's pad is opened after it", e);
+            }
+        }
+
+        /// <summary>The base's pad fills as well as it cuts. True when that is new: a pad drawn before only cuts.</summary>
+        private bool OpenFill()
+        {
+            if (!m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(BuildingPrefab), SkiCatalog.Names.StationTBarBase), out PrefabBase p) ||
+                !m_PrefabSystem.TryGetEntity(p, out Entity prefab) || !EntityManager.TryGetComponent(prefab, out BuildingTerraformData pad) || !pad.m_DontRaise)
+                return false;
+            pad.m_DontRaise = false;
+            EntityManager.SetComponentData(prefab, pad);
+            return true;
+        }
+
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
@@ -78,14 +104,20 @@ namespace SkiResortMod.Systems
                 Release();
                 if (mode != GameMode.Game)
                     return;
+                bool late = OpenFill();
                 // the load drew the terrain with every pad: only remember where the stations stand
                 using (NativeArray<Entity> all = m_StationQuery.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all)
-                        if (IsOurs(e, out _))
+                        if (IsOurs(e, out StationDef def))
+                        {
                             m_Standing[e] = EntityManager.GetComponentData<Transform>(e);
+                            if (late && def.FillsPad)
+                                Redraw(def, m_Standing[e], "stood before its pad could fill");
+                        }
                 m_Armed = true;
                 SkiLog.Armed("TBarPad", $"TBarPad: ARMED, {m_Standing.Count} T-bar station(s) stand in this city; a top station is placed as high as " +
-                                        $"its rope allows, at most {StationAlign.MaxSinkM:F0} m under the highest");
+                                        $"its rope allows, at most {StationAlign.MaxSinkM:F0} m under the highest, a base station half on built-up ground" +
+                                        (late ? " (its pad could fill only after the load)" : ""));
             }
             catch (Exception e)
             {
@@ -152,8 +184,7 @@ namespace SkiResortMod.Systems
             Func<float3, float> bare = moved ? m_BareHill.Under(def, original, in stood) : null;
             float Hill(float3 p) => moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain, bare) : Terrain(p);
             float3 frontAt = at.m_Position + math.mul(at.m_Rotation, new float3(0f, 0f, def.FrontLocalZ));
-            // a new bottom station: both heights are one, so it keeps vanilla's
-            float plane = def.LevelsApproach ? StationAlign.LevelPlane(def, at.m_Position, at.m_Rotation, Hill) : Hill(frontAt);
+            float plane = StationAlign.LevelPlane(def, at.m_Position, at.m_Rotation, Hill);
             float front = Terrain(frontAt);   // the tool reads the terrain as it is drawn, with the old pad
             if (!math.isfinite(plane) || !math.isfinite(front))
                 return;
