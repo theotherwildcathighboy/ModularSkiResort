@@ -590,18 +590,32 @@ namespace SkiResortMod.Systems
             if (IsActive)
             {
                 if (type != m_Preset)
-                {
-                    if (m_State != ToolState.PickBase)
-                        Mod.Log.Info($"LiftLine [tool]: type changed to {(type != null ? type.Id : "any")} ({why}) — the {m_State} line is dropped");
-                    m_Preset = type;
-                    Reset("type changed");
-                }
+                    ChangeType(type, why);
                 return true;
             }
             m_Preset = type;
             m_ToolSystem.activeTool = this;
             Mod.Log.Info($"LiftLine [tool]: activated ({why}; type {(type != null ? type.Id : "any")})");
             return true;
+        }
+
+        /// <summary>The player may still change the type: no end is picked, or every picked end is open ground, where a station of any type
+        /// can come. A standing station or a loose line end gives the line its type.</summary>
+        internal bool TypeFree => m_State == ToolState.PickBase || ((m_Script == null || m_Script.Final) && m_Base.Kind == LiftLineEndKind.Ground &&
+            (m_State == ToolState.PickTop || (m_State == ToolState.Edit && m_Top.Kind == LiftLineEndKind.Ground)));
+
+        /// <summary>Another type for the open tool. The picked ends stay when they are open ground: the same line in the new type, with its own
+        /// towers, price and refusals. Else the line is dropped.</summary>
+        private void ChangeType(LiftTypeDef type, string why)
+        {
+            bool keep = type != null && m_State != ToolState.PickBase && TypeFree, second = keep && m_State == ToolState.Edit;
+            LineEnd a = m_Base, b = m_Top;
+            if (m_State != ToolState.PickBase)
+                Mod.Log.Info($"LiftLine [tool]: type changed to {(type != null ? type.Id : "any")} ({why}) — the {m_State} line is {(keep ? "planned again" : "dropped")}");
+            m_Preset = type;
+            Reset("type changed");
+            if (keep && PickEnd(a, type) && second)
+                PickEnd(b, type);   // too near for this type: its notice shows and the line follows the cursor again
         }
 
         /// <summary>False after an exception (until the next load) or outside a game. The hub then uses the vanilla net tool

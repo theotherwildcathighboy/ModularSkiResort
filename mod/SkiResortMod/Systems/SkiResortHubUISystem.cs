@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 170;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 171;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -301,14 +301,16 @@ namespace SkiResortMod.Systems
             public string State;
             public string Type;
             public string MidStation;   // the angle offered for a held gondola station: left, straight, right; "" = no offer
+            public bool TypeFree;       // the line keeps its ends when the type changes (LiftLineToolSystem.TypeFree)
 
-            public HubLiftLineState(bool available, bool active, string state, string type = "", string midStation = "")
+            public HubLiftLineState(bool available, bool active, string state, string type = "", string midStation = "", bool typeFree = true)
             {
                 Available = available;
                 Active = active;
                 State = state ?? "";
                 Type = type ?? "";
                 MidStation = midStation ?? "";
+                TypeFree = typeFree;
             }
 
             public void Write(IJsonWriter writer)
@@ -324,11 +326,13 @@ namespace SkiResortMod.Systems
                 writer.Write(Type ?? "");
                 writer.PropertyName("midStation");
                 writer.Write(MidStation ?? "");
+                writer.PropertyName("typeFree");
+                writer.Write(TypeFree);
                 writer.TypeEnd();
             }
 
             public bool Equals(HubLiftLineState other) =>
-                Available == other.Available && Active == other.Active && string.Equals(State, other.State, StringComparison.Ordinal) &&
+                Available == other.Available && Active == other.Active && TypeFree == other.TypeFree && string.Equals(State, other.State, StringComparison.Ordinal) &&
                 string.Equals(Type, other.Type, StringComparison.Ordinal) && string.Equals(MidStation, other.MidStation, StringComparison.Ordinal);
 
             public override bool Equals(object obj) => obj is HubLiftLineState other && Equals(other);
@@ -3424,7 +3428,7 @@ namespace SkiResortMod.Systems
             string state = i >= 0 && i < s_LiftLineStateNames.Length ? s_LiftLineStateNames[i] : "";
             bool inGame = GameManager.instance != null && GameManager.instance.gameMode == GameMode.Game;
             return new HubLiftLineState(inGame, t.IsActive, state, t.IsActive ? t.PendingTypeName : "",
-                m_MidSnap.Offers ? s_MidStationWays[(int)m_MidSnap.Bend + 1] : "");
+                m_MidSnap.Offers ? s_MidStationWays[(int)m_MidSnap.Bend + 1] : "", t.TypeFree);
         }
 
         private HubGladeState GladeNow()

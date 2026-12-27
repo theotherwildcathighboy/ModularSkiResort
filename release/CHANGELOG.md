@@ -246,6 +246,7 @@ Notes...
 - You can now build a whole lift in one go: click the bottom, click the top, press Enter. The lift tool places both stations and the line. If a part cannot be built, nothing is, and the city keeps its money.
 - The lift tool now shows a real station at the cursor from the start. After the first click it stays there and turns toward the cursor, and the second station follows the cursor.
 - The lift tool now shows the whole lift while you move the mouse to its second end: stations, towers, rise, skiers per hour, price and what is wrong.
+- You can change the lift type while you draw. The line stays where it is, so you can compare prices, towers and skiers per hour before you build.
 - The lift tool now says so when a lift would stand outside the city limits.
 - Single base and top stations are now behind the Parts tile of the Lifts family.
 - Snow now builds up on the roofs of your lift stations, lodges and other resort buildings. It follows the snow on the ground beside each building and melts with it. Until now the roofs stayed bare unless it was freezing and snowing in the city.

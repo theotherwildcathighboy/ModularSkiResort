@@ -390,7 +390,7 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: 
   ];
   const cells: DockCell[] = [];
   const lit = liftTypeChip(active ? active.id : null, types.map((s) => [s.id, buildMeta(s.id)?.liftType ?? ""] as const), line.active ? line.type : "");
-  const type = typeCell(types, lit, liftTypeLocked(line.active, line.state), t);
+  const type = typeCell(types, lit, liftTypeLocked(line.active, line.typeFree), t);
   if (type) cells.push(type);
   cells.push({ key: "step", label: t(HUB_LOC.dockStep), wide: true, info: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> });
   // The lift costs read "<money> per km of line": one cell each over the whole row.

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 170;
+export const HUB_CONTRACT = 171;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -867,6 +867,8 @@ export interface LiftLineState {
   /** The angle of the next mid station as seen riding up: left, straight or right. "" = no gondola station on the tool, none in the city that
    *  could be its other half, or a loose line end in reach, which the station joins. */
   midStation: string;
+  /** The type can change now: no end is picked, or the picked ends are open ground and stay. false = a standing station gives the type. */
+  typeFree: boolean;
 }
 
 /** One top cluster of the Quick runs preview: `label` is a locale key (QUICK_POD[Beginner], QUICK_POD[MidStation], QUICK_CLUSTER). */
@@ -2875,7 +2877,7 @@ export const FALLBACK = {
   /** Metric, °C, degrees until C# says otherwise. */
   displayUnits: 0,
   history: EMPTY_HISTORY,
-  liftLine: { available: false, active: false, state: "", type: "", midStation: "" } as LiftLineState,
+  liftLine: { available: false, active: false, state: "", type: "", midStation: "", typeFree: true } as LiftLineState,
   quickRuns: EMPTY_QUICK_RUNS,
   /** Off until C# says otherwise (the option's default). */
   slopeOverlay: false,

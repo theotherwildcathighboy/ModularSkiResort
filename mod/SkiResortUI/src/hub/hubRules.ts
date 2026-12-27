@@ -684,10 +684,10 @@ export function liftTiles<T extends string>(ids: readonly T[], open: boolean): (
   return [...line, "liftParts", ...(open ? stations : [])];
 }
 
-/** The lift tool's line is drawn (a base is picked: PickTop, Edit and the build steps). The Type row is then locked: the type follows
- *  the base station, and a type change would drop the line (C# LiftLineToolSystem.TryActivate). PickBase and an unknown state are free. */
-export function liftTypeLocked(liftToolActive: boolean, state: string): boolean {
-  return liftToolActive && state !== "" && state !== "PickBase";
+/** The Type row is locked while the lift tool's line has its type from a standing station, and in the build steps. On open ground another
+ *  type keeps the line's ends (C# LiftLineToolSystem.ChangeType), so the player compares the types on one line. */
+export function liftTypeLocked(liftToolActive: boolean, typeFree: boolean): boolean {
+  return liftToolActive && !typeFree;
 }
 
 /** The lit chip of the Type row. The lit build item when there is one (a tile or a lift's Edit started the tool), else
