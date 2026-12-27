@@ -42,6 +42,7 @@
     "SkiAvalancheCannon_LOD2.fbx": 0.2959
   },
   "generator": "avalanche_cannon.py",
+  "prefab": "SkiAvalancheCannon",
   "args": {
     "out": "assets/import/buildings/A",
     "no_finish": false,

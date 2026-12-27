@@ -1089,7 +1089,7 @@ def make(out_root, finish=True, atlas=ATLAS, args=None):
     e.location = V((c.y, -c.x, c.z))
     e.rotation_euler = V((t.y, -t.x, t.z)).to_track_quat("Z", "Y").to_euler()
     bpy.context.collection.objects.link(e)
-    man = {"generator": "avalanche_cannon.py", "args": args, "tris": [tris] + lt, "atlas_px": atlas, "tint": TINT,
+    man = {"generator": "avalanche_cannon.py", "prefab": NAME, "args": args, "tris": [tris] + lt, "atlas_px": atlas, "tint": TINT,
            "bounds_game_m": {"min": [round(-hi[0], 3), round(lo[2], 3), round(-hi[1], 3)],
                              "max": [round(-lo[0], 3), round(hi[2], 3), round(-lo[1], 3)]},
            "muzzle_game": {"position": [round(v, 3) for v in gc], "direction": [round(v, 4) for v in gt], "bore_radius": R_IN},
