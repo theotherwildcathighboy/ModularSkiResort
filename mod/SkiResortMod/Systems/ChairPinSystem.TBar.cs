@@ -23,6 +23,7 @@ namespace SkiResortMod.Systems
         private const int RebakeFrames = 300;
         /// <summary>Feet farther than this from the snow are logged, m.</summary>
         private const float FeetOffLogM = 0.05f;
+        private const int ReachLogStepCm = 10;
 
         /// <summary>One T-bar loop: its lane and where its bars lie in the mover's chair list and in the bar list.</summary>
         private struct TBarLoop
@@ -338,7 +339,8 @@ namespace SkiResortMod.Systems
             return at.Count > 1;
         }
 
-        /// <summary>A line whose bars cannot keep the feet on the snow says so, once per change.</summary>
+        /// <summary>A line whose bars cannot keep the feet on the snow says so: when it starts, when it ends, and per ReachLogStepCm between (growing
+        /// snow moves it by a centimeter every few seconds).</summary>
         private void LogReach(in TBarLoop t)
         {
             float low = math.min(0f, TBarRules.ReachError(m_TBarRange[0])), high = math.max(0f, TBarRules.ReachError(m_TBarRange[1]));
@@ -347,7 +349,8 @@ namespace SkiResortMod.Systems
             if (t.Loop >= m_LoopCache.m_Loops.Count)
                 return;
             Entity station = m_LoopCache.m_Loops[t.Loop].m_BaseStation;
-            if ((m_TBarLogged.TryGetValue(station, out int last) ? last : 0) == cm)
+            int last = m_TBarLogged.TryGetValue(station, out int said) ? said : 0;
+            if (cm == last || (cm != 0 && last != 0 && math.abs(cm - last) < ReachLogStepCm))
                 return;
             m_TBarLogged[station] = cm;
             // the place in the meters of the lift tool's tower list: from the bottom station's stub tip
