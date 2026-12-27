@@ -3,6 +3,7 @@
 //   AV-LC2 a slide's sides and rows, made in parts, are bit for bit the ones made at once (SidesAtOnce, RowsAtOnce)
 //   AV-LC3 the cheap circle test never leaves out a building or a road that the exact tests take
 //   AV-LC4 a count that stops after any part, at any time, does every part once and in order, and gives the answer of All
+//   AV-LC6 the box of the slide, and the rows near a line, give the lifts of a look at every piece of the runout and at every row
 //   AV-LC5 the game's slices and its count at once walk the same steps, and a slice keeps nothing that another count could change
 
 using System;
@@ -24,6 +25,7 @@ namespace TrailBatch
             CountSpans(slides);
             CountSnow(slides);
             CountCircles(slides);
+            CountLifts(slides);
             CountSlices(slides);
             CountCode();
         }
@@ -281,10 +283,97 @@ namespace TrailBatch
             Check(lost1 == 0 && lost2 == 0 && boxLost == 0, "AV-LC3", $"the circle leaves out {lost1} buildings and {lost2} roads that the slide hits, the box {boxLost}");
         }
 
+        // ------------------------------------------------------------------------------------------------ AV-LC6
+
+        private struct AllRows : ISlideRows
+        {
+            public SlideRow[] A;
+            public SlideRow this[int i] => A[i];
+        }
+
+        /// <summary>The whole look: a line against every piece of the runout, then against every row, and each place on it again against every row.</summary>
+        private static bool UnderAll(TrailSlide d, AllRows rows, in AvalancheZone z, in SlideToe toe, float2 a, float2 b, ref int fingers)
+        {
+            bool near = false;
+            for (int i = 0; i + 1 < d.Runout.Length; i++)
+                near |= HazardSlideRules.SegSegDist2(d.Runout[i], d.Runout[i + 1], a, b) <= d.ReachM * d.ReachM;
+            if (!near)
+                return false;
+            float far = z.HalfM + SlideWidthRules.StepM, lineM = math.distance(a, b);
+            for (int i = 0; i + 1 < rows.A.Length; i++)
+            {
+                SlideRow p = rows.A[i], q = rows.A[i + 1];
+                float2 part = new float2(0f, 1f), mid = 0.25f * (p.Left + p.Right + q.Left + q.Right);
+                if (HazardSlideRules.PointSegDist2(p.Mid.xz, a, b) > far * far)
+                    continue;
+                bool on = true;
+                float2[] c = { p.Left, p.Right, q.Right, q.Left };
+                for (int k = 0; k < 4 && on; k++)
+                {
+                    float2 n = new float2(c[k].y - c[(k + 1) % 4].y, c[(k + 1) % 4].x - c[k].x);
+                    n *= math.dot(mid - c[k], n) < 0f ? -1f : 1f;
+                    float at = math.dot(a - c[k], n), to = math.dot(b - c[k], n);
+                    if (at < 0f && to < 0f)
+                        on = false;
+                    else if (at < 0f)
+                        part.x = math.max(part.x, at / (at - to));
+                    else if (to < 0f)
+                        part.y = math.min(part.y, at / (at - to));
+                    on &= part.x <= part.y;
+                }
+                if (!on)
+                    continue;
+                if (z.LengthM - q.AtM >= toe.DeepestM)
+                    return true;
+                fingers++;
+                int m = math.max(1, (int)math.ceil((part.y - part.x) * lineM));
+                for (int k = 0; k <= m; k++)
+                    if (AvalancheAreaRules.Covers(ref rows, z, toe, math.lerp(a, b, math.lerp(part.x, part.y, k / (float)m))))
+                        return true;
+            }
+            return false;
+        }
+
+        private static void CountLifts(List<TrailSlide> slides)
+        {
+            const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+            int hit = 0, missed = 0, differ = 0, fingers = 0;
+            double now = 0, all = 0, longest = 0;
+            foreach (TrailSlide d in slides)
+            {
+                var rows = new AllRows { A = RowsIn(d.Snow) };
+                var zone = (AvalancheZone)typeof(SlideSnow).GetField("m_Zone", inside).GetValue(d.Snow);
+                var toe = (SlideToe)typeof(SlideSnow).GetField("m_Toe", inside).GetValue(d.Snow);
+                for (int k = 0; k < 900; k++)
+                {
+                    // a third anywhere around the slide, a third at its end, a third at the edge of its box
+                    float2 m = k % 3 == 0 ? d.Place(3f * d.R(k, 51u) - 1f, 1500f * (2f * d.R(k, 52u) - 1f) * d.R(k, 53u)) : k % 3 == 1 ? d.Place(1.04f - 0.1f * d.R(k, 51u), 1.3f * d.ReachM * (2f * d.R(k, 52u) - 1f)) :
+                        d.Runout[(int)(d.R(k, 51u) * (d.Runout.Length - 1))] + d.ReachM * (0.98f + 0.04f * d.R(k, 52u)) * (d.R(k, 53u) < 0.5f ? new float2(d.R(k, 54u) < 0.5f ? -1f : 1f, 0f) : new float2(0f, d.R(k, 54u) < 0.5f ? -1f : 1f));
+                    math.sincos(2f * math.PI * d.R(k, 55u), out float sin, out float cos);
+                    float2 way = new float2(cos, sin), a = m - (k % 2 == 0 ? 400f * d.R(k, 56u) : 0f) * way, b = m + (k % 5 == 0 ? 0f : 5f + 300f * d.R(k, 57u)) * way;
+                    d.Snow.Under(a, b);
+                    long t0 = Stopwatch.GetTimestamp();
+                    bool one = d.Snow.Under(a, b);
+                    long t1 = Stopwatch.GetTimestamp();
+                    bool two = UnderAll(d, rows, zone, toe, a, b, ref fingers);
+                    double ms = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+                    now += ms;
+                    longest = Math.Max(longest, ms);
+                    all += (Stopwatch.GetTimestamp() - t1) * 1000.0 / Stopwatch.Frequency;
+                    differ += one != two ? 1 : 0;
+                    hit += two ? 1 : 0;
+                    missed += two ? 0 : 1;
+                }
+            }
+            Console.WriteLine($"INFO  AV-LC6 {hit + missed} pieces of lift lines around {slides.Count} slides, {hit} over the snow, {fingers} looks between the fingers: {now:F1} ms, the longest {longest:F3} ms; with a look at everything {all:F1} ms");
+            Check(hit > 1000 && missed > 1000 && fingers > 200, "AV-LC6", $"only {hit} lines are over the snow, {missed} beside it, {fingers} looks between the fingers");
+            Check(differ == 0, "AV-LC6", $"{differ} of {hit + missed} lines get another answer than with a look at everything");
+        }
+
         // ------------------------------------------------------------------------------------------------ AV-LC4
 
         /// <summary>A count as the game does it, on a made-up town: the same rules in the same order (SkiHazardSystem.Reach.cs).</summary>
-        private static IEnumerator<CountPart> TownCount(TrailSlide d, SlideSite on, List<TrailShape> trails, List<float2[]> houses, int waits, List<string> into)
+        private static IEnumerator<CountPart> TownCount(TrailSlide d, SlideSite on, List<TrailShape> trails, List<float2[]> houses, List<float4> lines, int waits, List<string> into)
         {
             yield return CountPart.Path;
             float2[] path = SlidePathRules.Path(on.Height, d.Path[0], AvalancheSizeRules.PathM(d.Size));
@@ -308,7 +397,21 @@ namespace TrailBatch
                 if (work.Snow.Hits(houses[i][0], houses[i][1], houses[i][2], houses[i][3]))
                     into.Add($"house {i}");
             }
+            for (int i = 0; i < lines.Count; i++)
+            {
+                yield return CountPart.Lifts;
+                if (work.Snow.Under(lines[i].xy, lines[i].zw))
+                    into.Add($"lift {i}");
+            }
         }
+
+        /// <summary>The pieces of a city's lift lines: some over the slide, most far from it.</summary>
+        private static List<float4> LinesNear(TrailSlide d, int n) => Enumerable.Range(0, n).Select(k =>
+        {
+            float2 a = d.Place(d.R(k, 45u), 3000f * (2f * d.R(k, 46u) - 1f) * d.R(k, 47u) * d.R(k, 47u));
+            math.sincos(2f * math.PI * d.R(k, 48u), out float sin, out float cos);
+            return new float4(a, a + 120f * new float2(cos, sin));
+        }).ToList();
 
         private static void CountSlices(List<TrailSlide> slides)
         {
@@ -322,8 +425,9 @@ namespace TrailBatch
                     float2 c = d.Place(d.R(k, 41u), 2f * d.ReachM * (2f * d.R(k, 42u) - 1f)), s = 4f + 20f * d.R(k, 43u);
                     return new[] { c - s, c + new float2(s.x, -s.y), c + s, c + new float2(-s.x, s.y) };
                 }).ToList();
+                List<float4> lines = LinesNear(d, 40);
                 var whole = new List<string>();
-                SlicedCount.All(TownCount(d, on, trails, houses, 0, whole));
+                SlicedCount.All(TownCount(d, on, trails, houses, lines, 0, whole));
                 found += whole.Count;
                 for (int run = 0; run < 6; run++)
                 {
@@ -338,7 +442,7 @@ namespace TrailBatch
                     }
                     var parts = new List<string>();
                     int waits = run % 3;
-                    var count = new SlicedCount(TownCount(d, on, trails, houses, waits, parts));
+                    var count = new SlicedCount(TownCount(d, on, trails, houses, lines, waits, parts));
                     int frames = 0;
                     double worst = 0;
                     bool early = false;
@@ -368,12 +472,13 @@ namespace TrailBatch
             SlideSite site = SiteOf(big);
             var near = Enumerable.Range(0, 55).Select(k => TrailNear(big, k)).ToList();
             var none = new List<float2[]>();
+            List<float4> lifts = LinesNear(big, 200);
             double slice = double.MaxValue, sum = double.MaxValue;
             string split = "";
             var watch = Stopwatch.StartNew();
             for (int k = 0; k < 30; k++)
             {
-                var count = new SlicedCount(TownCount(big, site, near, none, 0, new List<string>()));
+                var count = new SlicedCount(TownCount(big, site, near, none, lifts, 0, new List<string>()));
                 while (!count.Run(SlicedCount.BudgetMs, () => watch.Elapsed.TotalMilliseconds))
                 {
                 }
@@ -382,7 +487,7 @@ namespace TrailBatch
                 slice = Math.Min(slice, count.SliceMaxMs);
                 sum = Math.Min(sum, count.SumMs);
             }
-            Console.WriteLine($"INFO  AV-LC4 a size 5 slide {big.LengthM:F0} m long among 55 trails: {sum:F2} ms ({split}), the longest slice {slice:F2} ms");
+            Console.WriteLine($"INFO  AV-LC4 a size 5 slide {big.LengthM:F0} m long among 55 trails and 200 pieces of lift lines: {sum:F2} ms ({split}), the longest slice {slice:F2} ms");
             Check(slice < 1.0 * CiTimingSlack, "AV-LC4", $"a slice takes {slice:F2} ms on this computer");
         }
 
@@ -401,12 +506,18 @@ namespace TrailBatch
                 take = Method(reach, "private void TakeCount("), copy = Method(reach, "private void CopyCity(");
             Check(tick.Contains("new SlicedCount(ReachSteps(run))") && once.Contains("SlicedCount.All(ReachSteps(run))") && steps.Contains("AimSteps(aim)") && Method(path, "private TrailMemo AimNow(").Contains("SlicedCount.All(AimSteps(aim))"), "AV-LC5",
                 "the slices, the count at once and the slide itself do not share their steps");
+            string lift = Method(slide, "private static bool LiftHit("), targets = Method(slide, "private bool PathTargets(");
+            Check(lift.Contains("m.Snow.Under(c.xy, c.zw)") && steps.Contains("yield return CountPart.Lifts;\n                    if (LiftHit(m, bases[i], tops[i], lines[i], hits))") && targets.Contains("!LiftHit(m, b, m_ChordTops[i], m_Chords[i], destroy)") &&
+                  steps.Contains("BuildingTargets(m, found, hits, ") && targets.Contains("BuildingTargets(m, found, destroy, ") && !steps.Contains("m_Chord"), "AV-LC5", "the count and the slide do not close the same lifts, or the lifts are one long part");
             foreach (string own in new[] { "run.Trail != next", "run.Size != size", "run.Version != m_Trails.Version", "run.TerrainKey != terrain", "!run.Release.Equals(m.Release)", "!run.ZoneEnd.Equals(m.ZoneEnd)" })
                 Check(tick.Contains(own), "AV-LC5", "a count goes on after a change under it: " + own);
             Check(steps.Length > 0 && aim.Length > 0 && !(steps + aim).Contains("m_PathBuildings") && !(steps + aim).Contains("m_High") && !(steps + aim).Contains("m_Memo") && !(steps + aim).Contains("HeightFunc("), "AV-LC5",
                 "a slice keeps a list, a trail's facts or heights that another part of the game changes before the next one");
             Check(take.Contains("l.Path = run.Path;") && !steps.Contains(".State") && tick.IndexOf("TakeCount(run, m)", StringComparison.Ordinal) > tick.IndexOf("run.Work.Run(", StringComparison.Ordinal), "AV-LC5", "the hub sees a count that is not complete");
             Check(once.Contains("m_Run.Trail == trail") && tick.Contains("m_SliceHeights = m_Terrain.GetHeightData(false);") && tick.Contains("EndLoadsWhenOff();"), "AV-LC5", "an older count overwrites the one of the player's order, or a slice reads the heights of an earlier frame");
+            int facts = tick.IndexOf("if (m_FactsVersion != m_Trails.Version)\n                    return;", StringComparison.Ordinal);
+            Check(facts > 0 && facts < tick.IndexOf("NextCount();", StringComparison.Ordinal), "AV-LC5", "after a trail edit a count runs on the start zone from before it");
+            Check(take.Contains("l.SeenTrails = run.Version;") && take.Contains("l.SeenTerrain = run.TerrainKey;") && take.Contains("l.SeenZone = new float4(run.Release, run.ZoneEnd);"), "AV-LC5", "a row does not keep the trails, the ground and the start zone of its count");
             foreach (string test in new[] { "HazardSlideRules.InBox(", "HazardSlideRules.CurveInBox(b.a.xz, b.b.xz, b.c.xz, b.d.xz, " })
                 Check(burst.Contains(test) && copy.Contains(test) && (slide + tracks).Contains(test), "AV-LC5", "the job, the copy and the slide do not take the same box: " + test);
             Check(system.Contains("m_Hazards.CityBuildings, Dependency)") && system.IndexOf("m_Hazards.CityRoads", StringComparison.Ordinal) < system.IndexOf("m_Hazards.CityTracks", StringComparison.Ordinal) && copy.Contains("new[] { m_RoadQuery, m_TrackQuery }"), "AV-LC5",

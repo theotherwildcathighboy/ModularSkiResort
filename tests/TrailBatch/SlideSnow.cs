@@ -397,10 +397,10 @@ namespace TrailBatch
             const string hits = "HazardWorldRules.HitSamples(samples, t => MathUtils.Position(b, t), m.Snow.Hits, inSnow);";
             Check(roads.Contains(hits) && tracks.Contains(hits) && !roads.Contains("m.HalfWidthM,") && !tracks.Contains("m.HalfWidthM"), "AV-SS3", "a road, a track or a path is hit by another shape than the snow");
             string scan = Read("SkiHazardSystem.Slide.cs"), day = Read("SkiHazardSystem.Daytime.cs"), carriers = Read("SkiCarrierSystem.Slide.cs");
-            Check(scan.Contains("if (!m.Snow.Hits(c0, c1, c2, c3))") && scan.Contains("(stationHit || m.Snow.Under(c.xy, c.zw))") && scan.Contains("HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station") &&
+            Check(scan.Contains("if (!m.Snow.Hits(c0, c1, c2, c3))") && scan.Contains("return stationHit || m.Snow.Under(c.xy, c.zw);") && scan.Contains("HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station") &&
                   day.Contains("SkiersInSnow(trail, m.Snow)") && day.Contains("SkiersInSnow(t, m.Snow)") && day.Contains("Snow = m.Snow,") && carriers.Contains("if (!req.Snow.Hits(c.LastPos.xz))") && carriers.Contains("snow.Hits(c.LastPos.xz)") &&
                   new[] { scan, day, carriers }.All(t => !t.Contains("InCorridor(")), "AV-SS3", "a lodge, a lift or a skier is hit by another shape than the snow");
-            Check(path.Contains("SlideSnow.Work work = SnowWork(a.M, h);") && path.Contains("SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM)") && path.Contains("m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout") && deck.Contains("m.Snow = SnowOf(m);") &&
+            Check(path.Contains("SlideSnow.Work work = SnowWork(a.M, h);") && path.Contains("a.M.Snow = work.Snow;") && path.Contains("SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM)") && path.Contains("m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout") && deck.Contains("m.Snow = SnowOf(m);") &&
                   map.Contains("Snow = new SlideSnow(v.Zone, v.Rows)") && Read("SkiMapSlideSystem.cs").Contains("Zone = live.Slide, Rows = live.Snow"), "AV-SS3",
                 "the snow that hits is not made from the slide's record, or a slide of the map does not hand over its own rows");
         }

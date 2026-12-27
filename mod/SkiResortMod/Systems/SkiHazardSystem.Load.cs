@@ -66,6 +66,8 @@ namespace SkiResortMod.Systems
             public bool Due;          // to be counted (again): no row and no blast before that
             public int SeenDay;       // the day and the trails of the count
             public int SeenTrails;
+            public int SeenTerrain;   // and its ground and start zone: the zone moves some time after the terrain key
+            public float4 SeenZone;
             public uint NextTry;      // of an ordered or automatic blast that waits for people
 
             public bool Clear => Path != null && Path.Clear;
@@ -229,9 +231,24 @@ namespace SkiResortMod.Systems
             }
             l.State = SlopeLoadRules.StateOf(m.Covered, closed, (choice & SkiTrailLoad.FlagOrdered) != 0, (choice & SkiTrailLoad.FlagKept) != 0, l.Clear);
             l.Want = m.Covered ? (byte)math.min((int)SlopeLoadRules.BlastSize(m.LoadM), (int)most) : most;   // nature rolls its own size, up to the largest
-            l.Due = l.State != LoadHold.Closed && (l.Path == null || l.Size != l.Want || l.SeenDay != dayKey || l.SeenTrails != m_Trails.Version);
+            l.Due = l.State != LoadHold.Closed && (l.Path == null || l.Size != l.Want || l.SeenDay != dayKey || l.SeenTrails != m_Trails.Version ||
+                                                       l.SeenTerrain != m_Trails.TerrainKey || !l.SeenZone.Equals(ZoneOf(m)));
             m_High[trail] = l;
             return SlopeLoadRules.Holds(l.State);
+        }
+
+        private static float4 ZoneOf(in TrailMemo m) => new float4(m.Release, m.ZoneEnd);
+
+        /// <summary>The size of the blast on the ground of now: the pass can have one from before the last terraforming. False: the slope carries no large
+        /// slide any more, so the hold ends, as in the next pass.</summary>
+        private bool SizeNow(Entity trail, in TrailMemo m, ref HighLoad l)
+        {
+            byte most = TakeSize(trail, m);
+            l.Size = l.Want = (byte)math.min((int)SlopeLoadRules.BlastSize(m.LoadM), (int)most);
+            if (most >= SlopeLoadRules.LargeSize)
+                return true;
+            m_High.Remove(trail);
+            return false;
         }
 
         private static LoadHold StateOf(int choice, bool clear) =>
@@ -277,7 +294,8 @@ namespace SkiResortMod.Systems
             (int)(now - m_LoadFrame) < (int)AvalancheRules.FramesPerHour || m_Carriers.CarriersOn(trail) != 0 || path.Crossed.Exists(t => m_Carriers.CarriersOn(t) != 0) ||
             path.Buildings.Exists(b => m_Riders.RidersAt(b) > 0) || path.Lifts.Exists(b => m_Riders.RidersOnCarriers(b) > 0);
 
-        /// <summary>The blast of a high load. False: people are in the way, or it does more or costs more than the player saw, or the money is missing.</summary>
+        /// <summary>The blast of a high load. False: people are in the way, or it does more or costs more than the player saw, or the money is missing.
+        /// True: it came, or the slope needs none any more.</summary>
         private bool BlastLarge(Entity trail, in TrailMemo m, ref HighLoad l, uint now)
         {
             l.NextTry = now + LoadTryFrames;
@@ -298,6 +316,8 @@ namespace SkiResortMod.Systems
             }
             bool ordered = l.State == LoadHold.Ordered;
             Reach before = l.Path;
+            if (!SizeNow(trail, m, ref l))
+                return true;
             TrailMemo aimed = CountReach(trail, m, ref l);
             if (aimed.Runout == null)
                 return false;
@@ -368,7 +388,14 @@ namespace SkiResortMod.Systems
             if (next == LoadHold.Ordered)
             {
                 HighLoad seen = l;
-                l.Size = l.Want;
+                if (!SizeNow(trail, m, ref l))
+                {
+                    RefreshLoads();
+                    Published();
+                    why = "the slope carries no large avalanche any more";
+                    return false;
+                }
+                m_PathScanned = false;   // the copy of the city is as old as the simulation frame, and the player can build while the game is paused
                 CountReach(trail, m, ref l);
                 int cost = CostOf(m);
                 bool more = SlopeLoadRules.MoreThanShown(l.Path.HasNew(seen.Path), l.Size, seen.Size, cost, m_Loads.Find(r => r.Trail == trail).Cost);

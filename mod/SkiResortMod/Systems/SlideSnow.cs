@@ -22,6 +22,7 @@ namespace SkiResortMod.Systems
         private readonly SlideToe m_Toe;
         private readonly float2[] m_Runout;   // null: a slide of the map
         private readonly float m_ReachM;
+        private readonly float2 m_Lo, m_Hi;   // the box around everything within reach of the runout
 
         /// <summary>A slide of the map, by the rows it is drawn with.</summary>
         public SlideSnow(AvalancheZone zone, List<SlideRow> rows)
@@ -37,6 +38,7 @@ namespace SkiResortMod.Systems
         {
             m_Runout = runout;
             m_ReachM = reachM;
+            HazardSlideRules.CorridorBounds(runout, reachM + 0.1f, out m_Lo, out m_Hi);   // 0.1: more than the rounding
         }
 
         /// <summary>A slide on a trail: its saved row's <paramref name="path"/>, <paramref name="release"/> and <paramref name="halfM"/>, as the look
@@ -156,8 +158,8 @@ namespace SkiResortMod.Systems
             return MayHit(mid, radius) && HazardSlideRules.QuadInCorridor(m_Runout, m_ReachM, c0, c1, c2, c3) && AvalancheAreaRules.Touches(ref m_Rows, m_Zone, m_Toe, c0, c1, c2, c3);
         }
 
-        /// <summary>A slide on a trail runs under a lift's line.</summary>
+        /// <summary>A slide on a trail runs under a lift's line. Most lines of a city lie outside its box, which costs next to nothing.</summary>
         public bool Under(float2 a, float2 b) =>
-            HazardSlideRules.ChordInCorridor(m_Runout, m_ReachM, a, b) && AvalancheAreaRules.Over(ref m_Rows, m_Zone, m_Toe, a, b);
+            !math.any(math.max(a, b) < m_Lo) && !math.any(math.min(a, b) > m_Hi) && HazardSlideRules.ChordInCorridor(m_Runout, m_ReachM, a, b) && AvalancheAreaRules.Over(ref m_Rows, m_Zone, m_Toe, a, b);
     }
 }

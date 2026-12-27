@@ -876,7 +876,7 @@ namespace ResortBatch
                   Count(src, "m_Owed = HazardRules.Owed.All;") == 1, "HZ-SLICE", "a step of the first pass has no stop after it");
             int last = -1;
             foreach (string step in new[] { "RebuildFacts(catalog);", "StormTick(hourNow, frequency, precip);", "if (facts && StopsHere(", "RefreshAnchors();",
-                         "RefreshStormScales(precip,", "coverage = RebuildCoverage();", "Pass(now, precip,", "!LogReplay(precip,", "DeckTick(now);" })
+                         "RefreshStormScales(precip,", "coverage = RebuildCoverage();", "&& WarmSize())", "Pass(now, precip,", "!LogReplay(precip,", "DeckTick(now);" })
             {
                 int at = src.IndexOf(step, StringComparison.Ordinal);
                 Check(at > last && Count(src, step) == 1, "HZ-SLICE", "SkiHazardSystem runs \"" + step + "\" out of order");

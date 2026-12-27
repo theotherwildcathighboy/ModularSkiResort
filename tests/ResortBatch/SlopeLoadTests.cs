@@ -8,6 +8,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using SkiResortMod.Systems;
 
 namespace ResortBatch
@@ -158,8 +159,13 @@ namespace ResortBatch
                   "a blast of the resort counts for more than its own kind of record, or a natural slide after it counts for none");
             check(load.Contains("? LoadSize(trail, m) : (byte)0;") && load.Split(new[] { "MaxSizeOn(" }, StringSplitOptions.None).Length == 1 && load.Contains("WarmSize();"), "AV-W4", "every pass walks the largest slide of every trail with deep snow");
             check(load.Contains("if (!due || l.Due ||") && load.Split(new[] { "CountReach(" }, StringSplitOptions.None).Length == 4, "AV-W4", "a blast does not wait for the count, or a whole count at once runs at more places than the order, the blast and the dev bridge");
-            int first1 = reach.IndexOf("private Entity NextCount()", StringComparison.Ordinal);
-            check(first1 > 0 && reach.IndexOf("if (SlopeLoadRules.Holds(f.State))", first1, StringComparison.Ordinal) > first1 && reach.IndexOf("SlopeLoadRules.Holds(kv.Value.State)", first1, StringComparison.Ordinal) > first1, "AV-W4", "a trail that waits for a blast is not counted before the others");
+            check(string.Join(" ", ((LoadHold[])Enum.GetValues(typeof(LoadHold))).Where(s => s != LoadHold.Closed && s != LoadHold.Auto).OrderByDescending(SlopeLoadRules.CountRank)) == "Ordered Asks Kept Bare" &&
+                  SlopeLoadRules.CountRank(LoadHold.Auto) == SlopeLoadRules.CountRank(LoadHold.Asks) && reach.Contains("if (kv.Value.Due && SlopeLoadRules.CountRank(kv.Value.State) > rank)"), "AV-W4", "a trail that waits for a blast is not counted before the others");
+            check(load.Contains("l.SeenTrails != m_Trails.Version ||") && load.Contains("l.SeenTerrain != m_Trails.TerrainKey || !l.SeenZone.Equals(ZoneOf(m)));"), "AV-W4", "a finished row stays as it is after terraforming");
+            string order = choose < 0 ? "" : load.Substring(choose, load.IndexOf("private static int CostOf(", choose, StringComparison.Ordinal) - choose);
+            foreach (string at1 in new[] { blast, order })
+                check(at1.IndexOf("if (!SizeNow(trail, m, ref l))", StringComparison.Ordinal) > 0 && at1.IndexOf("if (!SizeNow(trail, m, ref l))", StringComparison.Ordinal) < at1.IndexOf("CountReach(", StringComparison.Ordinal), "AV-W4", "an order or a blast takes the largest slide from before the last terraforming");
+            check(load.Contains("byte most = TakeSize(trail, m);") && order.IndexOf("m_PathScanned = false;", StringComparison.Ordinal) > 0 && order.IndexOf("m_PathScanned = false;", StringComparison.Ordinal) < order.IndexOf("CountReach(", StringComparison.Ordinal), "AV-W4", "an order while the game is paused misses what the player just built");
             check(load.Contains("SkiResortSettings.AvalanchesOn && NaturalDisastersOn"), "AV-W4", "a large blast ignores the avalanche or the natural disaster switch");
             foreach (string file in new[] { "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Daytime.cs" })
                 check(File.ReadAllText(Path.Combine(SystemsDir, file)).Contains(file.Contains("Slide.cs") ? "NaturalDisastersOn, m.Covered, hourOfDay" : "m.Covered, hourOfDay, HazardRules.TakesSkiers("), "AV-W4",

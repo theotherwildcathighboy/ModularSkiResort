@@ -301,9 +301,43 @@ namespace SkiResortMod.Systems
             return PathTargets(m, m_PathBuildings, destroy, lifts, ref why, out capped);
         }
 
-        /// <summary>The buildings that the slide destroys and the lifts it closes. True: a rider is at one of them. <paramref name="count"/>: for the hub, as if
-        /// nobody were there, so the people of the moment change nothing. <paramref name="found"/>: the buildings in the snow (ScanPath).</summary>
-        private bool PathTargets(in TrailMemo m, List<PathBuilding> found, List<PathBuilding> destroy, List<Entity> lifts, ref string why, out int capped, bool count = false)
+        /// <summary>The buildings that the slide destroys and the lifts it closes. True: a rider is at one of them.
+        /// <paramref name="found"/>: the buildings in the snow (ScanPath).</summary>
+        private bool PathTargets(in TrailMemo m, List<PathBuilding> found, List<PathBuilding> destroy, List<Entity> lifts, ref string why, out int capped)
+        {
+            BuildingTargets(m, found, destroy, ref why, out capped);
+            if (!AvalancheSizeRules.Harms(m.Slide.m_Size))
+                return why != null;   // a sluff closes no lift
+            m_Census.CopyLiftChords(m_ChordBases, m_ChordTops, m_Chords);
+            for (int i = 0; i < m_Chords.Count; i++)
+            {
+                Entity b = m_ChordBases[i];
+                if (lifts.Contains(b) || !LiftHit(m, b, m_ChordTops[i], m_Chords[i], destroy))
+                    continue;
+                lifts.Add(b);
+                // the debris close comes only with empty carriers, by the same rule as the buildings (wait, skip at 07:00)
+                int aboard = m_Riders.RidersOnCarriers(b);
+                if (aboard > 0)
+                {
+                    m_SlideLiftWaits++;
+                    why = (why == null ? "" : why + "; ") + $"{aboard} rider(s) on the carriers of \"{LiftName(b)}\"";
+                }
+            }
+            return why != null;
+        }
+
+        /// <summary>The slide closes this lift: it takes one of the two stations, or its snow runs under this piece of the line.</summary>
+        private static bool LiftHit(in TrailMemo m, Entity baseStation, Entity topStation, float4 c, List<PathBuilding> destroy)
+        {
+            bool stationHit = false;
+            foreach (PathBuilding d in destroy)
+                stationHit |= d.Entity == baseStation || d.Entity == topStation;
+            return stationHit || m.Snow.Under(c.xy, c.zw);
+        }
+
+        /// <summary>The buildings that the slide destroys. <paramref name="count"/>: for the hub, as if nobody were there, so the people of the moment
+        /// change nothing.</summary>
+        private void BuildingTargets(in TrailMemo m, List<PathBuilding> found, List<PathBuilding> destroy, ref string why, out int capped, bool count = false)
         {
             HashSet<Entity> people = count || SkiResortSettings.AvalancheInjuriesOn ? null : WithPeople(found);
             // the candidates (not spared), then the slide's targets: the nearest to the center line, at most the size's count
@@ -335,29 +369,6 @@ namespace SkiResortMod.Systems
                 else
                     destroy.Add(b);
             }
-            if (!AvalancheSizeRules.Harms(m.Slide.m_Size))
-                return why != null;   // a sluff closes no lift
-            m_Census.CopyLiftChords(m_ChordBases, m_ChordTops, m_Chords);
-            for (int i = 0; i < m_Chords.Count; i++)
-            {
-                Entity b = m_ChordBases[i];
-                float4 c = m_Chords[i];
-                bool stationHit = false;
-                foreach (PathBuilding d in destroy)
-                    stationHit |= d.Entity == b || d.Entity == m_ChordTops[i];
-                if ((stationHit || m.Snow.Under(c.xy, c.zw)) && !lifts.Contains(b))
-                {
-                    lifts.Add(b);
-                    // the debris close comes only with empty carriers, by the same rule as the buildings (wait, skip at 07:00)
-                    int aboard = count ? 0 : m_Riders.RidersOnCarriers(b);
-                    if (aboard > 0)
-                    {
-                        m_SlideLiftWaits++;
-                        why = (why == null ? "" : why + "; ") + $"{aboard} rider(s) on the carriers of \"{LiftName(b)}\"";
-                    }
-                }
-            }
-            return why != null;
         }
 
         /// <summary>The standing buildings whose oriented plan footprint touches the slide's snow, with their marks for

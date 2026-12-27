@@ -270,8 +270,21 @@ namespace SkiResortMod.Systems
         /// <summary>The line from <paramref name="a"/> to <paramref name="b"/> (a lift) runs over the slide's snow.</summary>
         public static bool Over<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 a, float2 b) where R : struct, ISlideRows
         {
-            float far = z.HalfM + SlideWidthRules.StepM, lineM = math.distance(a, b);
+            float far = z.HalfM + SlideWidthRules.StepM, lineM = math.distance(a, b), wide = far + 0.1f;   // 0.1: more than the rounding
+            // the rows near the line: no other one can lie under a place on it, so Covers asks only these
+            int first = -1, last = -1;
             for (int i = z.RowFrom; i + 1 < z.RowFrom + z.RowCount; i++)
+                if (HazardSlideRules.PointSegDist2(rows[i].Mid.xz, a, b) <= wide * wide)
+                {
+                    first = first < 0 ? i : first;
+                    last = i;
+                }
+            if (first < 0)
+                return false;
+            AvalancheZone near = z;
+            near.RowFrom = first;
+            near.RowCount = last - first + 2;
+            for (int i = first; i <= last; i++)
             {
                 SlideRow p = rows[i], q = rows[i + 1];
                 if (HazardSlideRules.PointSegDist2(p.Mid.xz, a, b) > far * far || !Crosses(a, b, 0.25f * (p.Left + p.Right + q.Left + q.Right), p.Left, p.Right, q.Right, q.Left, out float2 on))
@@ -280,7 +293,7 @@ namespace SkiResortMod.Systems
                     return true;
                 int n = math.max(1, (int)math.ceil((on.y - on.x) * lineM));   // between the fingers: every meter
                 for (int k = 0; k <= n; k++)
-                    if (Covers(ref rows, z, toe, math.lerp(a, b, math.lerp(on.x, on.y, k / (float)n))))
+                    if (Covers(ref rows, near, toe, math.lerp(a, b, math.lerp(on.x, on.y, k / (float)n))))
                         return true;
             }
             return false;

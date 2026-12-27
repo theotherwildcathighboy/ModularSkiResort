@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A part that cannot be split and takes a good share of a frame: it starts early in a frame or in the next one.</summary>
-        private static bool Long(CountPart part) => part == CountPart.Path || part == CountPart.Lifts;
+        private static bool Long(CountPart part) => part == CountPart.Path;
 
         /// <summary>One frame of work. <paramref name="clockMs"/>: a clock in ms. True: all done.</summary>
         public bool Run(double budgetMs, Func<double> clockMs)

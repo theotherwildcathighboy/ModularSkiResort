@@ -99,22 +99,21 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------ in slices
 
-        /// <summary>The trail to count now: the one in progress, but one that waits for a blast goes before all others.</summary>
+        /// <summary>The trail to count now: the one in progress, but not before one with a higher rank (SlopeLoadRules.CountRank).</summary>
         private Entity NextCount()
         {
-            Entity next = Entity.Null, first = m_Run?.Trail ?? Entity.Null;
-            if (m_High.TryGetValue(first, out HighLoad f) && f.Due)
+            Entity next = Entity.Null;
+            int rank = -1;
+            if (m_Run != null && m_High.TryGetValue(m_Run.Trail, out HighLoad f) && f.Due)
             {
-                next = first;
-                if (SlopeLoadRules.Holds(f.State))
-                    return next;
+                next = m_Run.Trail;
+                rank = SlopeLoadRules.CountRank(f.State);
             }
             foreach (KeyValuePair<Entity, HighLoad> kv in m_High)
-                if (kv.Value.Due && (next == Entity.Null || SlopeLoadRules.Holds(kv.Value.State)))
+                if (kv.Value.Due && SlopeLoadRules.CountRank(kv.Value.State) > rank)
                 {
                     next = kv.Key;
-                    if (SlopeLoadRules.Holds(kv.Value.State))
-                        break;
+                    rank = SlopeLoadRules.CountRank(kv.Value.State);
                 }
             return next;
         }
@@ -138,6 +137,8 @@ namespace SkiResortMod.Systems
             try
             {
                 EndLoadsWhenOff();
+                if (m_FactsVersion != m_Trails.Version)
+                    return;   // the start zones are still the ones from before the trail edit; the next hazard update reads them
                 Entity next = NextCount();
                 if (next == Entity.Null || !m_Memo.TryGetValue(next, out TrailMemo m) || !EntityManager.Exists(next))
                 {
@@ -184,6 +185,8 @@ namespace SkiResortMod.Systems
             l.Due = false;
             l.SeenDay = run.Day;
             l.SeenTrails = run.Version;
+            l.SeenTerrain = run.TerrainKey;
+            l.SeenZone = new float4(run.Release, run.ZoneEnd);
             if (l.State == LoadHold.Ordered && l.Order.Exceeded(l.Path.HasNew, l.Size, CostOf(m)))
                 AskAgain(trail, ref l);   // more than the player approved, or not known after a load
             else if (l.State == LoadHold.Auto || l.State == LoadHold.Asks)
@@ -254,7 +257,22 @@ namespace SkiResortMod.Systems
             yield return CountPart.Lifts;
             var hits = new List<PathBuilding>();
             string why = null;
-            PathTargets(m, found, hits, path.Lifts, ref why, out _, count: true);
+            BuildingTargets(m, found, hits, ref why, out _, count: true);
+            if (AvalancheSizeRules.Harms(run.Size))
+            {
+                var bases = new List<Entity>();   // of this count: a slide in between fills the ones of PathTargets
+                var tops = new List<Entity>();
+                var lines = new List<float4>();
+                m_Census.CopyLiftChords(bases, tops, lines);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    if (path.Lifts.Contains(bases[i]))
+                        continue;
+                    yield return CountPart.Lifts;
+                    if (LiftHit(m, bases[i], tops[i], lines[i], hits))
+                        path.Lifts.Add(bases[i]);
+                }
+            }
             path.Named = new Entity[math.min(hits.Count, MostNamed)];
             for (int i = 0; i < hits.Count; i++)
             {
