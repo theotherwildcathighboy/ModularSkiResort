@@ -88,7 +88,7 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut"
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut" | "liftRuin"
   | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
 
 const SKIING_OFF_VARIANT: Readonly<Record<number, ProblemVariant>> = {
@@ -138,6 +138,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftLongLine: return "liftLongLine";
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
     case PROBLEM.LiftOut: return "liftOut";
+    case PROBLEM.LiftRuin: return "liftRuin";
     case PROBLEM.SkiingOff: return SKIING_OFF_VARIANT[p.detail] ?? "skiingOff";
     case PROBLEM.TrailLooseEnd: return "trailLooseEnd";
     default: return null;
@@ -162,6 +163,7 @@ export const GLYPH_WARNING = "Media/Glyphs/Warning.svg";
 export const GLYPH_INFO = "Media/Glyphs/Info.svg";
 export const GLYPH_CHECK = "Media/Glyphs/Checkmark.svg";
 export const ICON_NO_POWER = "Media/Game/Notifications/NotEnoughElectricity.svg";
+export const ICON_DESTROYED = "Media/Game/Notifications/Destroyed.svg";
 export const ICON_TURNED_OFF = "Media/Game/Notifications/TurnedOff.svg";
 /* vanilla's "Road required" notification icon, its Parking info icon and its "cannot reach" icon (pathfinding failed) */
 export const ICON_NO_ROAD = "Media/Game/Notifications/RoadNotConnected.svg";
@@ -172,6 +174,7 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   if (!p) return { kind: "glyph", src: GLYPH_CHECK, tone: "ok" };
   if (p.code === PROBLEM.Efficiency && FACTOR_ICON[p.factor]) return { kind: "img", src: FACTOR_ICON[p.factor] };
   if (p.code === PROBLEM.LiftNoPower) return { kind: "img", src: ICON_NO_POWER };
+  if (p.code === PROBLEM.LiftRuin) return { kind: "img", src: ICON_DESTROYED };
   if (p.code === PROBLEM.LodgesAllOff || p.code === PROBLEM.LodgesSomeOff) return { kind: "img", src: ICON_TURNED_OFF };
   if (p.code === PROBLEM.SignNoRoad || p.code === PROBLEM.LodgeNoRoad || p.code === PROBLEM.DepotNoRoad) return { kind: "img", src: ICON_NO_ROAD };
   if (p.code === PROBLEM.NoParkingNearLodge) return { kind: "img", src: ICON_PARKING };
@@ -207,7 +210,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
     case PROBLEM.LiftTrainLimit: case PROBLEM.LiftLowSpan: case PROBLEM.LiftNoRiders: case PROBLEM.LiftLongLine:
-    case PROBLEM.LiftOut:
+    case PROBLEM.LiftOut: case PROBLEM.LiftRuin:
       return "lift";
     case PROBLEM.NoLift: return "liftsView";
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
@@ -2287,7 +2290,7 @@ export function partnerPlaced(row: LiftRow, lone: { base: boolean; top: boolean 
   return false;
 }
 
-export type LiftCostReason = "noPower" | "sectionMissing" | "unfinished" | "closedByYou" | "noOpenRun" | null;
+export type LiftCostReason = "noPower" | "destroyed" | "sectionMissing" | "unfinished" | "closedByYou" | "noOpenRun" | null;
 
 /** Why a lift is billed at a part of its rate (the lift tooltip's line, which LiftTable.tsx maps to LIFT_COST_REDUCED[*]). null while
  *  billed in full. Unfinished (a missing section is unfinished) and no power are the status's own reasons: a quarter. The player's Close (billedClosed) comes
@@ -2298,6 +2301,7 @@ export function liftCostReason(row: LiftRow): LiftCostReason {
   if (!row || !row.billedReduced) return null;
   if (row.billedClosed) return "closedByYou";
   if (row.status === LIFT_STATUS.NoPower) return "noPower";
+  if (row.status === LIFT_STATUS.Destroyed) return "destroyed";
   if (row.status === LIFT_STATUS.SectionMissing) return "sectionMissing";
   if (row.status === LIFT_STATUS.Unfinished) return "unfinished";
   return "noOpenRun";
@@ -2314,7 +2318,7 @@ export type LiftTone = "normal" | "warn" | "dim";
 export function liftMark(status: number): { ring: boolean; tone: LiftTone } {
   switch (status) {
     case LIFT_STATUS.Running: return { ring: false, tone: "normal" };
-    case LIFT_STATUS.NoPower: return { ring: false, tone: "warn" };
+    case LIFT_STATUS.NoPower: case LIFT_STATUS.Destroyed: return { ring: false, tone: "warn" };
     case LIFT_STATUS.ChairsStopped: return { ring: false, tone: "dim" };
     case LIFT_STATUS.Closed: return { ring: false, tone: "dim" }; // held closed (no open run), like chairs stopped
     case LIFT_STATUS.SectionMissing: return { ring: true, tone: "warn" };
@@ -3147,7 +3151,7 @@ export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<str
     if (l.status === LIFT_STATUS.NoPower && nightIds && nightIds.has(entityId(l.entity))) {
       closed++;
       night++;
-    } else if (l.status === LIFT_STATUS.NoPower || l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
+    } else if (l.status === LIFT_STATUS.NoPower || l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped || l.status === LIFT_STATUS.Destroyed) stopped++;
     else if (l.status === LIFT_STATUS.Closed || closedIds.has(entityId(l.entity))) {
       closed++;
       if (l.status !== LIFT_STATUS.Closed && nightIds && nightIds.has(entityId(l.entity))) night++;
@@ -3197,6 +3201,7 @@ export function liftReasons(lifts: readonly LiftRow[],
     // without power but closed for the night (nightLiftIds): closed, as the band leaves its power row out (bandRowsShown)
     const idleNight = !!c && !c.closed && nightWhy(c.closedWhy);
     if (l.status === LIFT_STATUS.NoPower && !idleNight) n.noPower++;
+    else if (l.status === LIFT_STATUS.Destroyed) n.debris++;
     else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) n.stopped++;
     else if (c && c.closedWhy === LIFT_CLOSED_WHY.Storm) n.storm++;
     else if (c && (c.closedWhy === LIFT_CLOSED_WHY.Debris || c.closedWhy === LIFT_CLOSED_WHY.Destroyed)) n.debris++;
@@ -3236,7 +3241,7 @@ export function todayStoppedNoPower(lifts: readonly LiftRow[], nightIds?: Readon
       if (nightIds && nightIds.has(entityId(l.entity))) continue;
       stopped++;
       noPower++;
-    } else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
+    } else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped || l.status === LIFT_STATUS.Destroyed) stopped++;
   }
   return stopped > 0 && stopped === noPower;
 }
@@ -3766,13 +3771,15 @@ export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: numbe
 /** Line 2 of a row whose liftLine2Shown is "state": why the lift takes nobody. "" = the row says it elsewhere (its clock, or "Chairs
  *  stopped" with no reason from C#).
  *  - "control" / "noTrail" / "player" / "power": their own line. "why": the LIFT_WHY_WORDS reason after "Closed:" (storm, debris, a ruin).
+ *  - "ruin": a destroyed station, with its remedy.
  *  - "night": closed for the night, or for the dark, with no clock to show.
  *  - "reopens": the area's hold (LIFT_STATUS.Closed, C# LiftClosedRule: one game hour) still runs after a trail opened (`areaOpen`: a
  *    trail counts open, ResortLive.summer off). Without one it is "noTrail".
  *  `clock`: the row shows liftClock. A "no open trail" lift then keeps the night's words; avalanche control never has a clock. */
-export type LiftClosedLine = "" | "control" | "noTrail" | "player" | "power" | "why" | "night" | "reopens";
+export type LiftClosedLine = "" | "ruin" | "control" | "noTrail" | "player" | "power" | "why" | "night" | "reopens";
 export function liftClosedLine(status: number, why: number, clock: boolean, areaOpen: boolean): LiftClosedLine {
   if (status === LIFT_STATUS.NoPower) return "power";
+  if (status === LIFT_STATUS.Destroyed) return "ruin";
   if (why === LIFT_CLOSED_WHY.Player) return "player";
   if (why === LIFT_CLOSED_WHY.Opening) return "control";
   if (why === LIFT_CLOSED_WHY.Storm || why === LIFT_CLOSED_WHY.Debris || why === LIFT_CLOSED_WHY.Destroyed) return "why";

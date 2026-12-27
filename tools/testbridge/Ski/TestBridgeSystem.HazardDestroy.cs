@@ -33,6 +33,30 @@ namespace SkiTestBridge
         }
 
         private readonly Dictionary<Entity, DestroyWatch> m_DestroyWatch = new Dictionary<Entity, DestroyWatch>();
+        private readonly List<Entity> m_DestroyNext = new List<Entity>();
+
+        /// <summary>Modification1: the Damage + Destroy events of the buildings that the ops named. An op runs in UIUpdate, after the frame's
+        /// Modification phases: PrepareCleanUpSystem can remove an event made there before DestroySystem (Modification2) sees it.</summary>
+        internal void TickDestroyEvents()
+        {
+            if (m_DestroyNext.Count == 0)
+                return;
+            EntityArchetype dmg = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Damage>());
+            EntityArchetype des = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Destroy>());
+            using (var created = new Unity.Collections.NativeArray<Entity>(1, Unity.Collections.Allocator.Temp))
+            {
+                foreach (Entity b in m_DestroyNext)
+                {
+                    if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Destroyed>(b))
+                        continue;
+                    EntityManager.CreateEntity(dmg, created);
+                    EntityManager.SetComponentData(created[0], new Game.Objects.Damage(b, new Unity.Mathematics.float3(1f, 0f, 0f)));
+                    EntityManager.CreateEntity(des, created);
+                    EntityManager.SetComponentData(created[0], new Game.Objects.Destroy(b, Entity.Null));
+                }
+            }
+            m_DestroyNext.Clear();
+        }
 
         /// <summary>The facts that decide whether vanilla's Destroy sticks on a building (see the file header).</summary>
         private JObject DestroyFacts(Entity b)

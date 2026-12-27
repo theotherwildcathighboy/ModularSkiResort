@@ -1589,7 +1589,7 @@ function run(srcDir) {
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
     // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), one row for several large blasts, and what a trail
     // that stays closed costs: its snow stays.
-    const HUB_TEXT_BUDGET = { page: 6765, news: 595, records: 500, overview: 17190, card: 980, trails: 10150, lifts: 2810, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    const HUB_TEXT_BUDGET = { page: 6830, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2840, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -4698,6 +4698,19 @@ function run(srcDir) {
       eq("T-off.4 skiing is off in every area at once: the Overview says it once, the list of areas in each row",
         [OV.otherAreaFaults([area(7), area(8)], all, [], [], area(7)).length, OV.otherAreaFaults([area(7), area(8)], all, [], [], null).length,
           [7, 8].map((i) => OV.areaFault(area(i), all, [], null, null)?.row.code)], [0, 2, [40, 40]]);
+    }
+    // The numbers under a record are several text nodes: the game stacks them unless the cell is a flex row
+    eq("T-record.row the numbers of a record stand in a flex row",
+      /\.recordFacts \{[^}]*display: flex;\s*flex-direction: row;/.test(read(path.join("hub", "hub.module.scss"))), true);
+    // A lift with a ruined station: its own row, word, line and icon, never "no power"
+    {
+      const D = BIND.LIFT_STATUS.Destroyed, p = P(A, BIND.PROBLEM.LiftRuin, 2), row = { status: D, billedReduced: true, billedClosed: false };
+      eq("T-ruin.1 code 42 LiftRuin and LIFT_STATUS.Destroyed: variant, click, icon, dot, line 2 by day and night, bill, reasons",
+        [/LiftRuin = (\d+),/.exec(hubRulesCs)?.[1], BIND.PROBLEM.LiftRuin, R.problemVariant(p), R.problemClick(p), R.problemIcon(p).src, R.liftMark(D),
+          [BIND.LIFT_CLOSED_WHY.Destroyed, BIND.LIFT_CLOSED_WHY.Night].map((w) => R.liftClosedLine(D, w, true, true)), R.liftCostReason(row),
+          R.liftReasons([{ status: D, entity: { index: 1, version: 1 } }], null).parts, R.todayLifts([{ status: D, entity: { index: 1, version: 1 } }], new Set())],
+        ["42", 42, "liftRuin", "lift", "Media/Game/Notifications/Destroyed.svg", { ring: false, tone: "warn" }, ["ruin", "ruin"], "destroyed",
+          [{ kind: "debris", n: 1 }], { kind: "closed", stopped: 1 }]);
     }
     // r143: the line levels are C#'s (LiftRiderRules): minutes of loading and floors in people, one pure rule on each side
     eq("T-r143.1 the line levels are C#'s: row 8 / 6 min, band 15 / 10 min of loading; floors 6 / 4 (row), 12 / 8 (band)",

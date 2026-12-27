@@ -166,6 +166,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "liftNoRidersWay": return <LocText entry={HUB_FMT.problemLiftNoRidersWay} args={{ NAME }} />;
     case "liftNoRidersUnfed": return <LocText entry={HUB_FMT.problemLiftNoRidersUnfed} args={{ NAME }} />;
     case "liftLongLine": return <LocText entry={HUB_FMT.problemLiftLongLine} args={{ NAME, N: numArg(p.detail, Unit.Integer) }} />;   // detail = the people in line
+    case "liftRuin": return <LocText entry={HUB_FMT.problemLiftRuin} args={{ NAME }} />;
     case "liftOut": return <LocText entry={HUB_FMT.problemLiftOut} args={{ NAME }} />;
     case "skiingOffForNow": return <>{t(HUB_LOC.problemSkiingOffForNow)}</>;
     case "skiingOff": return <>{t(HUB_LOC.problemSkiingOff)}</>;
@@ -370,6 +371,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
+    case "liftRuin": body = t(HUB_LOC.problemTipLiftRuin); break;
     case "liftOut": body = t(HUB_LOC.problemTipLiftOut); break;
     case "skiingOffForNow": case "skiingOff": body = t(HUB_LOC.problemTipSkiingOff); break;
     case "trailsOffForNow": case "trailsOff": body = t(HUB_LOC.problemTipTrailsOff); break;

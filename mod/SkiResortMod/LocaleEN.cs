@@ -1797,6 +1797,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[LiftOut]", "{NAME}: no guests until you reload the city" },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiingOff]", "A mod error sent all skiers home." },
                 { "SkiResort.Hub.PROBLEM_TIP[TrailsOff]", "A mod error sends guests home from the lift tops." },
+                { "SkiResort.Hub.PROBLEM[LiftRuin]", "{NAME}: station destroyed" },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftRuin]", "To reopen the lift, select its ruined station and choose Rebuild." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftOut]", "This lift had a mod error. Other lifts still take guests." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "It needs a complete line with buses that runs by day and stops near a lodge." },
                 // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
@@ -2088,6 +2090,7 @@ namespace SkiResortMod
                 // A lift without power pays a quarter, or a tenth while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf):
                 // the line names no share.
                 { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Reduced: no power" },
+                { "SkiResort.Hub.LIFT_COST_REDUCED[Destroyed]", "Reduced: destroyed" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "A quarter while unfinished" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "A quarter while a section is missing" },
                 // A complete, powered lift whose ski area has no counted run (hubText.ts liftCostReducedNoOpenRun).
@@ -2694,6 +2697,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_CLOSED[ControlNoTime]", "Avalanche control" },
                 { "SkiResort.Hub.LIFT_CLOSED[NoTrail]", "No open trail at the top" },
                 { "SkiResort.Hub.LIFT_CLOSED[Player]", "Closed by you" },
+                { "SkiResort.Hub.LIFT_CLOSED[Ruin]", "Rebuild its ruined station" },
                 { "SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base station" },
                 { "SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour" },
                 { "SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris" },
@@ -3359,6 +3363,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing" },
                 { "SkiResort.Hub.LIFT_STATUS[Unfinished]", "Unfinished" },
                 { "SkiResort.Hub.LIFT_STATUS[Closed]", "Closed" },
+                { "SkiResort.Hub.LIFT_STATUS[Destroyed]", "Destroyed" },
                 { "SkiResort.Hub.LIFT_STATUS[Storm]", "Storm" },     // a lift row held by a storm
                 { "SkiResort.Hub.LIFT_STATUS[Debris]", "Debris" },   // a lift row closed by a slide's debris
                 { "SkiResort.Hub.RUN_TYPE[Groomed]", "Groomed" },

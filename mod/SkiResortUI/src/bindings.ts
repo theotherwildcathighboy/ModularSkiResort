@@ -111,7 +111,7 @@ export const LODGE_SEASON = { Full: 0, Summer: 1, Spring: 2, Autumn: 3, SummerQu
 export const NEXT_STEP = { Done: 0, Lodge: 1, Lift: 2, Run: 3 } as const;
 
 /** LiftRow.status. C# HubRules HubLiftStatus. */
-export const LIFT_STATUS = { Running: 0, NoPower: 1, ChairsStopped: 2, SectionMissing: 3, Unfinished: 4, Closed: 5 } as const;  // Closed: a held lift, no open run
+export const LIFT_STATUS = { Running: 0, NoPower: 1, ChairsStopped: 2, SectionMissing: 3, Unfinished: 4, Closed: 5, Destroyed: 6 } as const;  // Closed: a held lift, no open run. Destroyed: a station is a ruin
 
 /** RunLive.snowGap. C# RunSnowRules RunSnowGap. */
 export const RUN_SNOW_GAP = { None: 0, Bottom: 1, Partway: 2 } as const;
@@ -167,6 +167,7 @@ export const PROBLEM = {
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
   DepotNoLine: 39,  // a bus depot with a road stands and no line serves a lodge of any ski area (sev 1). `subject` = the first such depot
   SkiingOff: 40,  // guests do not ski after an error of the mod. `detail` = SKIING_OFF. sev 3 (all) or 2 (the way down only). `subject` = the sign
+  LiftRuin: 42,  // a lift whose base or top station is destroyed (sev 2). `subject` = its base station. It stands for the LiftNoPower row
   LiftOut: 41,  // a lift takes no guests until the next load after an error of its own (sev 2). `subject` = its base station
 } as const;
 

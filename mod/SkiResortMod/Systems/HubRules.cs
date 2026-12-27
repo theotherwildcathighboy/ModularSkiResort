@@ -45,7 +45,9 @@ namespace SkiResortMod.Systems
     /// <summary>bindings.ts LIFT_STATUS (gate R17).</summary>
     public enum HubLiftStatus : byte { Running = 0, NoPower = 1, ChairsStopped = 2, SectionMissing = 3, Unfinished = 4,
         // A complete, powered lift held still because its ski area has no open run (LiftClosedRule.ClosedForLift). A tram is never held.
-        Closed = 5 }
+        Closed = 5,
+        // A complete lift whose base or top station is a ruin. It has no power either, but only a rebuild brings it back.
+        Destroyed = 6 }
 
     /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy: why a lift takes no new riders. None = it
     /// takes riders. Player = the Close lift check box. NoTrail = every trail at its top is closed (no top transfer). Destroyed = a station is a
@@ -91,6 +93,8 @@ namespace SkiResortMod.Systems
         SkiingOff = 40,
         // A lift that takes no guests until the next load after an error of its own (SkiRiderSystem.IsLiftOut). It stands for the lift's other rider rows.
         LiftOut = 41,
+        // A complete lift whose base or top station is a ruin (HubLiftStatus.Destroyed). It stands for the lift's LiftNoPower row.
+        LiftRuin = 42,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -145,6 +149,7 @@ namespace SkiResortMod.Systems
         public byte PowerCause;   // LiftPowerCause (the LiftNoPower row's Detail)
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
         public bool Out;    // SkiRiderSystem.IsLiftOut (the LiftOut row)
+        public bool Ruin;   // its base or top station is destroyed (the LiftRuin row)
         public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
     }
 
@@ -595,9 +600,12 @@ namespace SkiResortMod.Systems
         /// <summary>The closed overload. <paramref name="closed"/> = the lift's held-closed flag (SkiLiftChargeSystem LiftCharge.Closed:
         /// its area has no open run, one game hour of hysteresis, never a tram). A complete lift (state 0 or 1) that is powered and closed
         /// reads Closed whether or not its chairs are on the loop. State 0 with riding &gt; 0 reads Closed too.
-        /// No power wins over Closed (the fix the player can make). SectionMissing / Unfinished are not complete.</summary>
-        public static HubLiftStatus LiftStatusOf(int statsState, bool powered, bool closed)
+        /// No power wins over Closed (the fix the player can make). SectionMissing / Unfinished are not complete. A destroyed station
+        /// (<paramref name="ruin"/>) wins over both: it reads unpowered (DestroyedRules.LiftPowerOf), and no power line mends it.</summary>
+        public static HubLiftStatus LiftStatusOf(int statsState, bool powered, bool closed, bool ruin = false)
         {
+            if ((statsState == 0 || statsState == 1) && ruin)
+                return HubLiftStatus.Destroyed;
             if ((statsState == 0 || statsState == 1) && powered && closed)
                 return HubLiftStatus.Closed;
             switch (statsState)
@@ -926,7 +934,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A lift row shows LiftNoPower: complete (state 0 Running or 1 chairs stopped) and not powered. The stats system asks
         /// the what-ifs for exactly these rows, and folds two or more into one "all powered" number (hubRules.ts foldBandRows).</summary>
-        public static bool ShowsNoPower(int state, bool powered) => (state == 0 || state == 1) && !powered;
+        public static bool ShowsNoPower(int state, bool powered, bool ruin = false) => (state == 0 || state == 1) && !powered && !ruin;
 
         /// <summary>Power would make this lift run: it reads NoPower and neither station is destroyed. A destroyed base or top station
         /// also reads NoPower (DestroyedRules.LiftPowerOf), but power does not fix a ruin, so its row gets no "power its base
@@ -1263,7 +1271,9 @@ namespace SkiResortMod.Systems
                 {
                     case 0:
                     case 1:
-                        if (HubRules.ShowsNoPower(l.State, l.Powered))
+                        if (l.Ruin)
+                            output.Add(Row(HubProblemCode.LiftRuin, 2, liftIndex: k));
+                        else if (HubRules.ShowsNoPower(l.State, l.Powered))
                             output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, detail: l.PowerCause, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));

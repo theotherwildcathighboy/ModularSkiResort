@@ -414,3 +414,8 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 - Whether the bonus of an attraction counts against the cost cap of its trip.
 - Whether a driver changes the way in a jam, and what a car does when its chosen place was taken meanwhile.
 - How mods change these systems: Tourism Overhaul replaces the tourist spawner, others may replace more.
+
+## Rebuild a ruin
+
+Select the ruin (`selectedInfo.selectEntity`), then `engine.trigger('DestroyedBuildingSection.toggleRebuild')`. The Upgrade Tool opens and one
+click on the ground pays and rebuilds. The entity stays the same. A lift whose station was rebuilt runs again without another step.

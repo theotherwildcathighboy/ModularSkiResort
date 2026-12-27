@@ -1,6 +1,6 @@
 /*
  * src/hub/LiftTable.tsx - one lift of the Lifts view: a two-line row (LiftLine2).
- * Line 1 holds the status word in a StableWidth of the five LIFT_STATUS words, so the name never moves. Line 2 is ONE inert nowrap text node.
+ * Line 1 holds the status word in a StableWidth of the LIFT_STATUS words, so the name never moves. Line 2 is ONE inert nowrap text node.
  * LiftRow.powered (the raw LiftPower) and `counted` (LiftServedRule.IsPowered) arrive from C#; the UI decides nothing.
  * While renaming, the fly part is a plain div (an <input> is never inside a <button>).
  * LiftLine2 memoizes on every prop and every LiftRow field (hubRules.sameFields).
@@ -60,6 +60,7 @@ function ClosedText({ status, why, opensAt, clock, areaOpen, t }: {
     case "noTrail": return <>{t(HUB_LOC.liftClosedNoTrail)}</>;
     case "player": return <>{t(HUB_LOC.liftClosedPlayer)}</>;
     case "power": return <>{t(HUB_LOC.liftClosedPower)}</>;
+    case "ruin": return <>{t(HUB_LOC.liftClosedRuin)}</>;
     case "why": return <LocText entry={HUB_FMT.liftServiceWhy} args={{ WORD: t(HUB_LOC.liftServiceClosed), REASON: t(HUB_LOC[LIFT_WHY_WORDS[i]]) }} />;
     case "night": return <>{t(HUB_LOC.todayLiftsNight)}</>;
     case "reopens": return <>{t(HUB_LOC.liftClosedReopens)}</>;
@@ -97,6 +98,7 @@ function Line2Text({ row, partner, feed, why, summer, opensAt, clock, areaOpen, 
 function liftCostReducedEntry(reason: LiftCostReason): LocEntry | null {
   switch (reason) {
     case "noPower": return HUB_LOC.liftCostReducedNoPower;
+    case "destroyed": return HUB_LOC.liftCostReducedDestroyed;
     case "sectionMissing": return HUB_LOC.liftCostReducedSectionMissing;
     case "unfinished": return HUB_LOC.liftCostReducedUnfinished;
     case "closedByYou": return HUB_LOC.liftCostReducedClosed;
@@ -227,7 +229,7 @@ function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, t
   // A filled caution dot (no power) is the half-filled dot (icon scheme): shape and color, never color alone.
   const halfDot = !mark.ring && mark.tone === "warn";
   const closing = liftRowClosing(shown, service);   // the Close row's word while riders still ride
-  const wordTone = closing || status === LIFT_STATUS.NoPower || status === LIFT_STATUS.SectionMissing ? styles.liftWordWarn
+  const wordTone = closing || status === LIFT_STATUS.NoPower || status === LIFT_STATUS.Destroyed || status === LIFT_STATUS.SectionMissing ? styles.liftWordWarn
     : status === LIFT_STATUS.ChairsStopped || status === LIFT_STATUS.Unfinished || status === LIFT_STATUS.Closed ? styles.liftWordDim : null;
   const inner = (
     <>

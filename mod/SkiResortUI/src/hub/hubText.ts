@@ -190,6 +190,7 @@ export const HUB_LOC = {
   problemTrailsOff: ["SkiResort.Hub.PROBLEM[TrailsOff]", "Nobody skis down until you reload the city"],
   problemTipSkiingOff: ["SkiResort.Hub.PROBLEM_TIP[SkiingOff]", "A mod error sent all skiers home."],
   problemTipTrailsOff: ["SkiResort.Hub.PROBLEM_TIP[TrailsOff]", "A mod error sends guests home from the lift tops."],
+  problemTipLiftRuin: ["SkiResort.Hub.PROBLEM_TIP[LiftRuin]", "To reopen the lift, select its ruined station and choose Rebuild."],
   problemTipLiftOut: ["SkiResort.Hub.PROBLEM_TIP[LiftOut]", "This lift had a mod error. Other lifts still take guests."],
   problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it."],
   problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large, too thin or off the terrain."],
@@ -548,6 +549,7 @@ export const HUB_LOC = {
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
   // hubRules.liftCostReason picks the key. A lift without power pays a quarter, or a tenth with no open trail: its line names no share.
   liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Reduced: no power"],
+  liftCostReducedDestroyed: ["SkiResort.Hub.LIFT_COST_REDUCED[Destroyed]", "Reduced: destroyed"],
   liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "A quarter while unfinished"],
   liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "A quarter while a section is missing"],
   // a complete, powered lift in a ski area with no counted run
@@ -1557,6 +1559,7 @@ export const HUB_LOC = {
   liftClosedControl: ["SkiResort.Hub.LIFT_CLOSED[ControlNoTime]", "Avalanche control"],
   liftClosedNoTrail: ["SkiResort.Hub.LIFT_CLOSED[NoTrail]", "No open trail at the top"],
   liftClosedPlayer: ["SkiResort.Hub.LIFT_CLOSED[Player]", "Closed by you"],
+  liftClosedRuin: ["SkiResort.Hub.LIFT_CLOSED[Ruin]", "Rebuild its ruined station"],
   liftClosedPower: ["SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base station"],
   liftClosedReopens: ["SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour"],
   /* the cut-off state line, the slide's roads, the injuries, the evening sweep */
@@ -1653,6 +1656,7 @@ export const HUB_FMT = {
   problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: the lifts before it are empty"],
   /* C# HubProblemCode LiftLongLine: {N} = detail, the people in line */
   problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line"],
+  problemLiftRuin: ["SkiResort.Hub.PROBLEM[LiftRuin]", "{NAME}: station destroyed"],
   problemLiftOut: ["SkiResort.Hub.PROBLEM[LiftOut]", "{NAME}: no guests until you reload the city"],
   joinWhyTooSteep: ["SkiResort.CatTrack.TOO_STEEP", "Too steep: add about {SHORT} of switchbacks."],
   trailJoinEndTop: ["SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}."],
@@ -2396,6 +2400,7 @@ export const LIFT_STATUS_TEXT: readonly LocEntry[] = [
   ["SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing"],
   ["SkiResort.Hub.LIFT_STATUS[Unfinished]", "Unfinished"],
   ["SkiResort.Hub.LIFT_STATUS[Closed]", "Closed"], // held still while its ski area has no open run; also any lift that takes no riders now
+  ["SkiResort.Hub.LIFT_STATUS[Destroyed]", "Destroyed"],
 ];
 
 /* a closed lift row's word for a hazard (hubRules.liftRowShown): a storm hold, a slide's debris. */

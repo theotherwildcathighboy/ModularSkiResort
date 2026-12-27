@@ -75,6 +75,11 @@ the other files are separate. Since T327 `load-save.ps1` injects `helpers.js` pl
 loads another way (`__dload` by hand, `sheet.mjs`, `loadcheck.ps1`) re-injects itself:
 `node tools/testbridge/bridge-call.mjs --inject tools/testbridge/build-helpers.js --force` (`--force` evaluates even when `window.__st` exists).
 
+## The split-line scan
+
+`split-lines.js` gives `__split()`: every line of the open hub page that the game breaks because its cell holds text beside other nodes and is
+no flex row. A browser draws such a line in one piece, so the layout check does not see it. Run it once on each hub page.
+
 ## The inline-text probe
 
 `__probeTip(ms = 2000)` (helpers.js) is the round 622 tooltip probe as one call. Hover the row with a real `move`, then await it while the

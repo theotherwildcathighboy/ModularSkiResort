@@ -977,7 +977,7 @@ namespace SkiResortMod.Systems
         internal struct LiftSeasonRow
         {
             public Entity Base, Top, Sign; // Sign Null = Not linked
-            public bool Full, PlayerClosed, NoPower;
+            public bool Full, PlayerClosed, NoPower, Ruin; // Ruin: its base or top station is destroyed
             public float FullPerMonth;
         }
 
@@ -995,7 +995,7 @@ namespace SkiResortMod.Systems
                 into.Add(new LiftSeasonRow
                 {
                     Base = b, Top = lc.Top, Sign = lc.Sign, Full = lc.Billing == SkiMoneyRules.LiftBilling.Full, PlayerClosed = PlayerClosed(b) || PlayerClosed(lc.Top),
-                    NoPower = lc.NoPowerHeld,
+                    NoPower = lc.NoPowerHeld, Ruin = EntityManager.HasComponent<Destroyed>(b) || (EntityManager.Exists(lc.Top) && EntityManager.HasComponent<Destroyed>(lc.Top)),
                     FullPerMonth = SkiMoneyRules.LiftFullRate(lc.LengthM, def.FixedPerMonth, def.PerKmPerMonth),
                 });
             }

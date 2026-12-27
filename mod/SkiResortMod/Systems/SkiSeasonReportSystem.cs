@@ -181,6 +181,7 @@ namespace SkiResortMod.Systems
                 if (lift.Sign == Entity.Null || !EntityManager.LiveObject(lift.Base) || !m_Areas.TryGetValue(lift.Sign, out AreaNow a))
                     continue;
                 bool closed = lift.PlayerClosed, storm = !closed && SkiHazardSystem.StormHeld(lift.Base), off = closed || (!storm && lift.NoPower);
+                // A ruin stands too, but its own months count it as closed: "no power" would send the player to a power line.
                 m_Rides.TryGetValue(lift.Base, out int rides);
                 m_RodeOn.TryGetValue(lift.Base, out int rodeOn);
                 int trails = 0, open = 0;
@@ -195,7 +196,7 @@ namespace SkiResortMod.Systems
                 int day = a.InHours ? passed : 0;
                 Add(lift.Base, LiftMonths, lift.Sign, new SkiSeasonMonthRow
                 {
-                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed ? day : 0, Full = lift.Full ? passed : 0, Rides = rides + rodeOn,
+                    Key = key, Day = day, Snow = trails > 0 && open == 0 ? passed : 0, Storm = storm ? day : 0, Off = off ? day : 0, Closed = closed || lift.Ruin ? day : 0, Full = lift.Full ? passed : 0, Rides = rides + rodeOn,
                 });
             }
         }

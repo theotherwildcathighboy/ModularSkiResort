@@ -53,6 +53,7 @@ const COST_TEXT: Readonly<Partial<Record<ProblemVariant, LocEntry>>> = {
   liftNoRidersUnfed: HUB_LOC.lookRiders,
   liftLongLine: HUB_LOC.lookLine,
   liftOut: HUB_LOC.lookRiders,
+  liftRuin: HUB_LOC.problemTipLiftRuin,
   skiingOffForNow: HUB_LOC.lookSkiingOff,
   skiingOff: HUB_LOC.lookSkiingOff,
   trailsOffForNow: HUB_LOC.lookTrailsOff,

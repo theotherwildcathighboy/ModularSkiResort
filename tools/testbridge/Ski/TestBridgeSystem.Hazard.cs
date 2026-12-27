@@ -543,6 +543,8 @@ namespace SkiTestBridge
             FieldInfo lastCloud = cloudSys?.GetField("LastSummary", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             lastCloud?.SetValue(null, "no cloud request (SkiAvalancheCloudSystem missing?)");
             bool changed = (bool)HzCall("Slide", trail, m, hz, m_Simulation.frameIndex, destroy, lifts, 1.0, 0.0, (int)occ[5]);   // the cap count
+            foreach (object b in destroy)
+                m_DestroyNext.Add((Entity)F(b, "Entity"));   // the mod's own events can be gone before the next frame (TickDestroyEvents)
             reply["cloud"] = (string)lastCloud?.GetValue(null) ?? "SkiAvalancheCloudSystem not in this build";
             if (changed)
                 HzCall("Published");
@@ -593,15 +595,7 @@ namespace SkiTestBridge
             if (EntityManager.HasComponent<Game.Common.Destroyed>(b) || EntityManager.HasComponent<Game.Tools.Temp>(b) || EntityManager.HasComponent<Game.Common.Deleted>(b))
                 throw new ArgumentException($"hazard destroy: {EntityId(b)} {PrefabNameOf(b)} is already Destroyed, or Temp, or Deleted: vanilla would skip it");
             JObject facts = DestroyFacts(b);
-            EntityArchetype dmg = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Damage>());
-            EntityArchetype des = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Destroy>());
-            using (var created = new NativeArray<Entity>(1, Allocator.Temp))
-            {
-                EntityManager.CreateEntity(dmg, created);
-                EntityManager.SetComponentData(created[0], new Game.Objects.Damage(b, new float3(1f, 0f, 0f)));
-                EntityManager.CreateEntity(des, created);
-                EntityManager.SetComponentData(created[0], new Game.Objects.Destroy(b, Entity.Null));
-            }
+            m_DestroyNext.Add(b);
             WatchDestroy(b, facts);
             return new JObject { ["id"] = EntityId(b), ["prefab"] = PrefabNameOf(b), ["events"] = "Damage + Destroy queued (vanilla applies them in Modification2)",
                 ["facts"] = facts, ["check"] = $"watched for {DestroyWatchFrames} UI frames: one bridge log line, or {{op:\"hazard\",action:\"destroyCheck\",id:\"{EntityId(b)}\"}}" };

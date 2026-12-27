@@ -222,6 +222,9 @@ namespace ResortBatch
             Eq(HubRules.LiftStatusOf(0, true, true), HubLiftStatus.Closed, w, "T132 LiftStatusOf(0,true,closed) = Closed (held chairs on the loop)");
             Eq(HubRules.LiftStatusOf(1, true, true), HubLiftStatus.Closed, w, "T132 LiftStatusOf(1,true,closed) = Closed");
             Eq(HubRules.LiftStatusOf(0, false, true), HubLiftStatus.NoPower, w, "T132 LiftStatusOf(0,false,closed) = NoPower (power first)");
+            foreach (bool closed in new[] { false, true })
+                Eq(HubRules.LiftStatusOf(0, false, closed, true), HubLiftStatus.Destroyed, w, "a ruined station: Destroyed, never NoPower");
+            Eq(HubRules.LiftStatusOf(3, false, false, true), HubLiftStatus.Unfinished, w, "a ruin of an unfinished lift stays Unfinished");
             Eq(HubRules.LiftStatusOf(2, true, true), HubLiftStatus.SectionMissing, w, "T132 LiftStatusOf(2,true,closed) = SectionMissing");
             Eq(HubRules.LiftStatusOf(3, true, true), HubLiftStatus.Unfinished, w, "T132 LiftStatusOf(3,true,closed) = Unfinished");
             Eq(HubRules.LiftStatusOf(0, true, false), HubLiftStatus.Running, w, "T132 LiftStatusOf(0,true,open) = Running (the tram in October)");
@@ -977,6 +980,10 @@ namespace ResortBatch
             outLift.Feed = HubRules.FeedNoWayIn;
             x.Lifts = Ls(outLift);
             Expect("Row 41 a lift out: severity 2, no other rider row of that lift", x, o, P(HubProblemCode.LiftOut, 2, 0));
+            HubProblemLift ruin = L(0, false, true, true);
+            ruin.Ruin = true;
+            x.Lifts = Ls(ruin);
+            Expect("Row 42 a ruined station: severity 2, no LiftNoPower row beside it", x, o, P(HubProblemCode.LiftRuin, 2, 0));
             x = In(1, 1, 100, 1, 3);
             x.Lifts = Ls(L(0, true, true, true));
             x.NoGuestsNearTenthsKm = 95;
@@ -1404,10 +1411,11 @@ namespace ResortBatch
             Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
             Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "HubProblemCode.SkiDaysOutOfTime");
             Eq((int)SkiDayRules.ReachCause.OutOfTime, 4, w, "the cause that HubProblems knows by number");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 42, w, "HubProblemCode has 42 values, 0 to 41 (append only)");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 43, w, "HubProblemCode has 43 values, 0 to 42 (append only)");
             Eq((int)HubProblemCode.DepotNoLine, 39, w, "HubProblemCode.DepotNoLine");
             Eq((int)HubProblemCode.SkiingOff, 40, w, "HubProblemCode.SkiingOff");
-            Eq((int)HubProblemCode.LiftOut, 41, w, "LiftOut is the last one");
+            Eq((int)HubProblemCode.LiftOut, 41, w, "HubProblemCode.LiftOut");
+            Eq((int)HubProblemCode.LiftRuin, 42, w, "LiftRuin is the last one");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");

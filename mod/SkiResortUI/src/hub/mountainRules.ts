@@ -186,7 +186,7 @@ type LiftWhy = { closed: boolean; closedWhy: number } | null | undefined;
  *  that hang still, a slide's debris, a ruined station. */
 export function liftFaulty(l: LiftRow | null, why: LiftWhy): boolean {
   if (!l) return false;
-  if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) return true;
+  if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped || l.status === LIFT_STATUS.Destroyed) return true;
   if (l.status === LIFT_STATUS.NoPower) return !(why && !why.closed && nightWhy(why.closedWhy));
   return !!why && (why.closedWhy === LIFT_CLOSED_WHY.Debris || why.closedWhy === LIFT_CLOSED_WHY.Destroyed);
 }

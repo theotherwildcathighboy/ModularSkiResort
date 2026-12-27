@@ -66,6 +66,8 @@ rule R17 of mod/SkiResortUI/tools/check-bundle.js compares each name and value w
   - `ShowsNoPower(state, powered)`: the LiftNoPower row's condition, for Build and for the stats system's what-if requests.
   - `PowerFixes(power, baseDestroyed, topDestroyed)`: NoPower and no destroyed station. A destroyed station also reads NoPower
     (`DestroyedRules.LiftPowerOf`, T354a), but power does not fix a ruin. Such a lift gets no number, and "all powered" leaves it off.
+    Its status is `Destroyed` and its row is `LiftRuin`, never LiftNoPower. The game's Rebuild button on the ruin brings the lift back:
+    the station keeps its entity, so the line and the lift's name stay.
   - Cost: one what-if is about 0.05 ms in ResortBatch HG-6 (.NET 8, 64 runs, 16 lifts, 48 links). It is cached per attraction
     recompute (per area and base station, or per area) and reset on load. Only the shown rows ask. The game's number is in the stats DUMP and the "Stats [problems]" line.
 - **LiftNoPair.** False in these cases:

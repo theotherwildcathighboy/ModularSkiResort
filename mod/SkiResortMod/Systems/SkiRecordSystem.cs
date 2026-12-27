@@ -158,7 +158,7 @@ namespace SkiResortMod.Systems
             try
             {
                 Copy(owner, m_Rows);
-                if (SkiRecordRules.Raise(m_Rows, kind, MonthOf(DayNow), FirstMonth, value, extra, subject, volumeM3))
+                if (SkiRecordRules.Raise(m_Rows, kind, MonthNow, FirstMonth, value, extra, subject, volumeM3))
                     Store(owner);
             }
             catch (Exception e)
@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
             try
             {
                 Copy(owner, m_Rows);
-                int day = DayNow, month = MonthOf(day), first = FirstMonth;
+                int day = DayNow, month = MonthNow, first = FirstMonth;   // the ski day counts the slides, the calendar dates them
                 int length = (int)Math.Round(lengthM), volume = AvalancheLookRules.VolumeM3((byte)size, lengthM, halfM);
                 int count = (m_Slides.TryGetValue(owner, out (int Day, int Count) today) && today.Day == day ? today.Count : 0) + 1;
                 m_Slides[owner] = (day, count);
@@ -190,7 +190,7 @@ namespace SkiResortMod.Systems
                     if (CanInjure && SkiRecordRules.CloseCall(size, lost, hurt))
                         changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.CloseCall, month, first, size, length, subject, volume);
                 }
-                changed |= hurt > 0 && SkiRecordRules.Injured(m_Rows, month);
+                changed |= hurt > 0 && SkiRecordRules.Injured(m_Rows, MonthOf(day));
                 if (changed)
                     Store(owner);
             }
@@ -346,8 +346,13 @@ namespace SkiResortMod.Systems
             Revision++;
         }
 
+        private int CalendarDay => SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
+
         /// <summary>The ski day, from 05:00 to 05:00, as the day ledger counts it.</summary>
-        private int DayNow => SkiDayRules.LearnDayKey(SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear), m_Time.normalizedTime * 24.0);
+        private int DayNow => SkiDayRules.LearnDayKey(CalendarDay, m_Time.normalizedTime * 24.0);
+
+        /// <summary>The month that the game shows. A slide of the hours after midnight has this date in the news too.</summary>
+        private int MonthNow => MonthOf(CalendarDay);
 
         /// <summary>A month is one day. A mod can give the year more days: then a month's counts are no record of a day.</summary>
         private bool DayIsMonth => m_Time.daysPerYear == SeasonReportRules.Months;

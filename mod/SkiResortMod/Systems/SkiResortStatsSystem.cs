@@ -2860,7 +2860,7 @@ namespace SkiResortMod.Systems
                     Powered = powered,
                     Counted = counted,
                     // closed (the held-closed flag read above) makes a held lift read Closed, not Running.
-                    Status = (int)HubRules.LiftStatusOf(state, powered, closed),
+                    Status = (int)HubRules.LiftStatusOf(state, powered, closed, IsRuin(baseStation) || IsRuin(topStation)),
                     // Half the loop at the row type's speed. For a tram, the trip (the local rideTimeS above).
                     RideTimeS = rideTimeS,
                     // off-season (summer) a lift serves no open trail (no "skiers/h · 3 trails" on the July tram). A winter area that is only
@@ -4057,7 +4057,7 @@ namespace SkiResortMod.Systems
                 int noPowerRows = 0;
                 for (int k = 0; k < m_LiftsNext.Count; k++)
                 {
-                    if (m_LiftsNext[k].Sign == sign && HubRules.ShowsNoPower(m_LiftsNext[k].State, m_LiftsNext[k].Powered))
+                    if (m_LiftsNext[k].Sign == sign && ShowsNoPower(m_LiftsNext[k]))
                         noPowerRows++;
                 }
                 int ifAllPowered = -1;
@@ -4080,11 +4080,12 @@ namespace SkiResortMod.Systems
                         LowSpan = l.LowSpan, LowFrom = l.LowFrom, LowTo = l.LowTo, LowTenths = l.LowTenths,   // the LiftLowSpan row
                         Carriers = l.Type == "gondola" || l.Type == "tram" ? (byte)1 : l.Type == "tbar" ? (byte)2 : (byte)0,
                         // The row's raw "if fixed" (HubProblems.Build keeps it only above the attraction)
-                        IfPowered = !hasResult || !HubRules.ShowsNoPower(l.State, l.Powered) ? -1
+                        IfPowered = !hasResult || !ShowsNoPower(l) ? -1
                             : noPowerRows >= 2 ? ifAllPowered
                             : m_Attractiveness.TryAttractionIfPowered(sign, l.Entity, l.Top, out int ifPowered) ? ifPowered : -1,
                         // The LiftNoPower row names what the base station lacks: a supply, or power on the one it has
-                        PowerCause = HubRules.ShowsNoPower(l.State, l.Powered) ? (byte)PowerCauseOf(l) : (byte)0,
+                        PowerCause = ShowsNoPower(l) ? (byte)PowerCauseOf(l) : (byte)0,
+                        Ruin = l.Status == (int)HubLiftStatus.Destroyed,   // the LiftRuin row
                         // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers and
                         // for a lift the player closed)
                         Feed = l.HasBase && !(Riders != null && (Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf(l.Entity) : (byte)0,
@@ -4262,6 +4263,8 @@ namespace SkiResortMod.Systems
                                  $"{factorRows} factor row(s) in {m_LastProblemsMs:F2} ms (B5b no-power gains: {m_Attractiveness.WhatIfCostText()})";   // written after the rebuild's timer
             }
         }
+
+        private static bool ShowsNoPower(in LiftStats l) => HubRules.ShowsNoPower(l.State, l.Powered, l.Status == (int)HubLiftStatus.Destroyed);
 
         /// <summary>Why this lift has no power (StationLvRule.Cause).</summary>
         private LiftPowerCause PowerCauseOf(in LiftStats lift)

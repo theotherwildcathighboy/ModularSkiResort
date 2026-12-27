@@ -79,7 +79,7 @@ export function Records({ sign, nowKey, inches, t }: { sign: Entity | null; nowK
       <div className={cx(styles.recordPlace, area && styles.recordShared)}>
         {to !== "" ? <NameButton name={to === "skier" ? <LocalizedEntityName value={r.skier} /> : r.name} onSelect={go} /> : named && <div className={styles.infoValueName}>{r.name}</div>}
         {area && <div className={styles.infoValueName}>{(named ? ",\u00a0" : "") + area.name}</div>}
-        {facts.length > 0 && <div className={styles.recordFacts}>{facts.map((p, i) => <Fragment key={i}>{i > 0 || named || area ? "\u00a0· " : ""}{p}</Fragment>)}</div>}
+        {facts.length > 0 && <div className={styles.recordFacts}>{facts.map((p, i) => <Fragment key={i}>{i > 0 || named || area ? "\u00a0·\u00a0" : ""}{p}</Fragment>)}</div>}
       </div>
     );
   };

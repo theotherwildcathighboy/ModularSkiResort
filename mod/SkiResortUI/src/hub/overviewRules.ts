@@ -53,7 +53,7 @@ export function problemWorth(band: BandRow, attraction: number, lifts: readonly 
   const p = band.row;
   if (attraction >= 0 && gainShown(p.ifFixed, attraction)) return { kind: "attraction", value: p.ifFixed - attraction };
   switch (p.code) {
-    case PROBLEM.LiftOut: case PROBLEM.LiftNoRiders: case PROBLEM.LiftNoPower: case PROBLEM.LiftUnfinished: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftChairsStopped: {
+    case PROBLEM.LiftOut: case PROBLEM.LiftRuin: case PROBLEM.LiftNoRiders: case PROBLEM.LiftNoPower: case PROBLEM.LiftUnfinished: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftChairsStopped: {
       const cost = liftsCost(band, lifts);
       return cost > 0 ? { kind: "month", value: -cost } : null;
     }

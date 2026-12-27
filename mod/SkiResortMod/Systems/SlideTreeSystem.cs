@@ -177,14 +177,16 @@ namespace SkiResortMod.Systems
                 if (Step(w))
                 {
                     m_Work.RemoveAt(0);
-                    Broken += w.Done;
+                    int fell = 0;
                     if (w.Down.IsCreated)
                     {
                         w.Last.Complete();   // perf-sync-ok: it has ended (Step)
-                        SkiRecordSystem.Current?.NoteTrees(w.Slide.Book, w.Slide.Trail, w.Down[0]);
+                        fell = w.Down[0];
+                        SkiRecordSystem.Current?.NoteTrees(w.Slide.Book, w.Slide.Trail, fell);
                         w.Free();
                     }
-                    Mod.Log.Info($"Hazard [trees] avalanche of size {w.Slide.Size} on \"{w.Slide.Name}\": {w.Done} tree(s) broken, {w.Near.Count} in the box around it");
+                    Broken += fell;
+                    Mod.Log.Info($"Hazard [trees] avalanche of size {w.Slide.Size} on \"{w.Slide.Name}\": {fell} tree(s) fell, {w.Done - fell} hit that were down before or keep their age, {w.Near.Count} in the box around it");
                 }
             }
             catch (Exception e)

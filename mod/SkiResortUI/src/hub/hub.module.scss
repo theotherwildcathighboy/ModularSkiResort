@@ -5305,7 +5305,9 @@ $tabH: calc(24rem * var(--fontScale));
   max-width: 60%;
 }
 
-.recordFacts {
+.recordFacts {   // a row: the game draws each number of the line as a block
+  display: flex;
+  flex-direction: row;
   flex-shrink: 0;
   white-space: nowrap;
 }

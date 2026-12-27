@@ -176,7 +176,7 @@ function Outline({ r, color, closed }: { r: TrailMapTrail; color: string; closed
 
 /** A lift: a thin dark line in a white casing, a square at the base station and a dot at the top, so the line has a direction. */
 function Lift({ l }: { l: TrailMapLift }): JSX.Element {
-  const dim = l.status === LIFT_STATUS.Closed || l.status === LIFT_STATUS.Unfinished;
+  const dim = l.status === LIFT_STATUS.Closed || l.status === LIFT_STATUS.Destroyed || l.status === LIFT_STATUS.Unfinished;
   return (
     <g opacity={dim ? 0.5 : 1}>
       <line x1={l.x0} y1={l.y0} x2={l.x1} y2={l.y1} stroke={MAP_COLOR.edge} strokeWidth={7} strokeLinecap="round" />
