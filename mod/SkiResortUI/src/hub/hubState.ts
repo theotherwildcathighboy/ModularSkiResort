@@ -119,7 +119,7 @@ export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
 // two folds that say why guests stayed away (the trips, the price), the News on its newest season, a short trail list with every rating
 // (hubRules.trailGroups; the long list, view "trailsMany", starts closed). Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9" };
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */

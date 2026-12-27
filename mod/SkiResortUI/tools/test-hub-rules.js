@@ -406,6 +406,19 @@ function run(srcDir) {
     eq("T-mid.2 liftGroups: a lower lift of another area, a row without a base, a ring and two uppers on one top lose no row",
       [ids([at(1, 9), at(2, 0)]), ids([at(1, 2, { hasBase: false }), at(2, 0)]), ids([at(1, 2), at(2, 1)]), ids([at(1, 0), at(2, 1), at(3, 1)])],
       [[[1], [2]], [[1], [2]], [[1, 2]], [[1, 2], [3]]]);
+    {
+      const n = (i, type, status = 0, below = 0) => at(i, below, { type, status });
+      const show = (rows) => R.liftSections(rows).map((s) => `${s.id}(${s.lifts}):${s.groups.map((g) => g.map((r) => r.entity.index).join("+")).join(" ")}`);
+      eq("T-sect.1 the Lifts list: unfinished lifts last under their own heading; no heading while nothing is finished; a pair with a finished lift stays whole",
+        [show([n(1, "gondola", 4), n(2, "fixedGrip"), n(3, "tram", 4)]), show([n(1, "gondola", 4)]), show([n(1, "tbar"), n(2, "tbar", 3)]), show([n(1, "gondola"), n(2, "gondola", 4, 1)]), show([])],
+        [["(1):2", "unfinished(2):1 3"], ["(1):1"], ["(2):1 2"], ["(2):1+2"], []]);
+      const many = [n(1, "tbar"), n(2, "gondola"), n(3, "fixedGrip"), n(4, "gondola", 0, 2), n(5, "fixedGrip"), n(6, "detachable"), n(7, "fixedGrip"), n(8, "detachable"), n(9, "")];
+      eq("T-sect.2 nine finished lifts of several types: one part per type, a lift without a type is not lost; eight, or one type, stay one list",
+        [show(many).length, show(many).join(" ").replace(/[^0-9+ ]/g, " ").split(/[ +]+/).filter(Boolean).length, show(many)[show(many).length - 1], show(many.slice(0, 8)).length, show(many.map((r, i) => n(i + 1, "tram"))).length],
+        [5 + 0, 9 + 5, "(1):9", 1, 1]);
+      const st = fs.readFileSync(path.join(srcDir, "hub", "hubState.ts"), "utf8"), open = /lifts: "([^"]+)"/.exec(st)[1].split(",");
+      eq("T-sect.3 a list of up to twelve lifts starts with every part open", R.liftSections(many.concat(n(10, "tram", 4), n(11, "tram"))).map((s) => s.id).filter((id) => id !== "" && !open.includes(id)), []);
+    }
     const summer = { type: "gondola", sights: true, capacityPerHour: 2400 }, plain = { type: "gondola", sights: false, capacityPerHour: 2400 };
     eq("T-mid.3 a gondola with a mid station runs for sightseers in summer, like a tram; another gondola does not",
       [R.runsInSummer(summer), R.runsInSummer(plain), R.runsInSummer(null), R.liftRidersSightseeing(true, summer), R.liftRidersSightseeing(false, summer),
@@ -1033,7 +1046,7 @@ function run(srcDir) {
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
     eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2), the Finances view's prices and the two Guests folds that say why guests stay away, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],

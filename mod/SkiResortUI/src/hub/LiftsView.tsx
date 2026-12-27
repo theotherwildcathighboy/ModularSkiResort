@@ -16,10 +16,11 @@ import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, 
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
-  liftFactsOf, liftGroups, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
+  LIFTS_FOLDED_FROM, liftFactsOf, liftKey, liftSections, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
   LIFTS_OPEN_MIN, seasonDone, skiDayOf, summerPairCost, todaySummer,
 } from "./hubRules";
-import { NO_FOCUS, editLift$, focused$ } from "./hubState";
+import { Fold } from "./fit";
+import { NO_FOCUS, editLift$, focused$, showFold } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { CapacityLine, LiftLine2, liftId } from "./LiftTable";
 import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
@@ -149,7 +150,19 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} pairCost={summerPairCost(focusedRow, lifts)} />
     : <LiftEditRow edit={edit} />;
 
-  const rowOf = ({ l, id, seen }: { l: LiftRow; id: string; seen: number }): JSX.Element => {
+  const sections = liftSections(lifts);
+  const foldView = lifts.filter((l) => l && l.status !== LIFT_STATUS.Unfinished).length >= LIFTS_FOLDED_FROM ? "liftsMany" : "lifts";
+  const isOpen = (l: LiftRow): boolean => liftRowShown(l.status, l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0).status === LIFT_STATUS.Running;
+  // A picked lift always shows its row: its part of the list opens
+  const focusedPart = focusedId ? sections.find((s) => s.groups.some((g) => g.some((l) => liftId(l) === focusedId)))?.id ?? "" : "";
+  useEffect(() => { if (focusedPart !== "") showFold(foldView, focusedPart); }, [focusedId, focusedPart, foldView]);
+  const keyed = (l: LiftRow): { l: LiftRow; id: string; seen: number } => {
+    const id = liftId(l), seen = keyCount.get(id) ?? 0;
+    keyCount.set(id, seen + 1);
+    return { l, id, seen };
+  };
+
+  const rowOf = ({ l, id, seen }: { l: LiftRow; id: string; seen: number }, rowTypes: string[] | null): JSX.Element => {
     const line = (
       <LiftLine2
         key={seen === 0 ? id : `${id}#${seen}`}
@@ -161,7 +174,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
         opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}
         feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
         service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}
-        typeWords={typeWords}
+        typeWords={rowTypes}
         summer={summer}
         rodeToday={rode}
         areaNight={areaNight}
@@ -194,23 +207,28 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
         <div className={styles.dimLine}>{t(HUB_LOC.liftsEmpty)}</div>
       ) : (
         <div ref={listRef} className={cx(styles.list, styles.listAll)}>
-          {liftGroups(lifts).map((group) => group.map((l) => {
-            const id = liftId(l);
-            const seen = keyCount.get(id) ?? 0;
-            keyCount.set(id, seen + 1);
-            return { l, id, seen };
-          })).map((group) => {
-            if (group.length < 2) return rowOf(group[0]);
-            return (
-              <div key={`mid ${group[0].id}`} className={styles.liftPair}>
-                {group.map((r, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <div className={styles.liftPairMid}>{t(HUB_LOC.liftMidStation)}</div>}
-                    {rowOf(r)}
-                  </Fragment>
-                ))}
-                <div className={styles.liftPairBar} />
-              </div>
+          {sections.map((s) => {
+            const byType = s.id !== "" && s.id !== "unfinished", types = byType ? null : typeWords;   // the heading names the type
+            const body = s.groups.map((group) => {
+              if (group.length < 2) return rowOf(keyed(group[0]), types);
+              return (
+                <div key={`mid ${liftId(group[0])}`} className={styles.liftPair}>
+                  {group.map((l, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && <div className={styles.liftPairMid}>{t(HUB_LOC.liftMidStation)}</div>}
+                      {rowOf(keyed(l), types)}
+                    </Fragment>
+                  ))}
+                  <div className={styles.liftPairBar} />
+                </div>
+              );
+            });
+            if (s.id === "") return <Fragment key="all">{body}</Fragment>;
+                        return (
+              <Fold key={s.id} view={foldView} id={s.id} header label={!byType ? t(LIFT_STATUS_TEXT[LIFT_STATUS.Unfinished]) : LIFT_TYPE[s.id] ? t(LIFT_TYPE[s.id]) : s.id}
+                value={!byType ? String(s.lifts) : `${s.groups.reduce((n, g) => n + g.filter(isOpen).length, 0)} / ${s.lifts}`}>
+                {body}
+              </Fold>
             );
           })}
         </div>

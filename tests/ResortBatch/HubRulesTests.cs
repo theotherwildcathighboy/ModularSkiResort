@@ -1320,6 +1320,11 @@ namespace ResortBatch
                   o[o.Count - 1].Code == HubProblemCode.LiftLowSpan && o[o.Count - 1].LiftIndex == 7 &&
                   o.Exists(r => r.Code == HubProblemCode.LiftBend) && o.Exists(r => r.Code == HubProblemCode.LiftTrainLimit),
                   "hub C", $"P50 a folded group takes one slot: {o.Count} row(s): {Text(o)}");
+            x.LooseEnds = 2;
+            HubProblems.Build(in x, o);
+            Check(o.Count == 12 && o.Exists(r => r.Code == HubProblemCode.TrailLooseEnd) && o.Exists(r => r.Code == HubProblemCode.LiftLowSpan && r.LiftIndex == 7),
+                  "hub C", $"P50 a loose trail end pushes no problem off the band: {o.Count} row(s): {Text(o)}");
+            x.LooseEnds = 0;
             HubProblemLift lowBand2 = L(0, true, true, true); lowBand2.LowSpan = true; lowBand2.LowFrom = 0; lowBand2.LowTo = 1;
             band.Add(lowBand2);
             x.Lifts = band;

@@ -2218,6 +2218,30 @@ export function summerPairCost(row: LiftRow, lifts: readonly LiftRow[]): { now: 
   return { now: cost(row) + cost(upper), running: row.costRunning + upper.costRunning, closed: row.costClosed + upper.costClosed };
 }
 
+/** One part of the Lifts list: its fold id ("" = no heading), its groups (liftGroups), its lifts in them. */
+export interface LiftSection { id: string; groups: LiftRow[][]; lifts: number }
+
+/** From this many finished lifts of two or more types on, the list has a heading per type. From LIFTS_FOLDED_FROM on they start closed. */
+export const LIFTS_BY_TYPE_FROM = 9;
+export const LIFTS_FOLDED_FROM = 13;
+
+/** The Lifts list in parts: the finished lifts (by type in a large area), then the unfinished ones under their own heading. An area with
+ *  nothing finished has no heading. A gondola with a mid station stays whole, in the finished part when one of its lifts is finished. */
+export function liftSections(rows: readonly LiftRow[]): LiftSection[] {
+  const left = (g: readonly LiftRow[]): boolean => g.every((r) => r.status === LIFT_STATUS.Unfinished);
+  const groups = liftGroups(rows), done = groups.filter((g) => !left(g)), open = groups.filter(left);
+  const part = (id: string, gs: LiftRow[][]): LiftSection => ({ id, groups: gs, lifts: gs.reduce((n, g) => n + g.length, 0) });
+  if (done.length === 0) return open.length > 0 ? [part("", open)] : [];
+  const all = part("", done), rank = (id: string): number => (LIFT_TYPE_IDS as readonly string[]).indexOf(id) >>> 0;   // an unknown type last
+  const types = liftTypesOf(done.map((g) => g[0])).sort((a, b) => rank(a) - rank(b));
+  const parts = all.lifts >= LIFTS_BY_TYPE_FROM && types.length >= 2
+    ? types.map((id) => part(id, done.filter((g) => g[0].type === id)))
+    : [all];
+  // a row without a type is never lost
+  const rest = parts.length > 1 ? done.filter((g) => !types.includes(g[0].type)) : [];
+  return parts.concat(rest.length > 0 ? [part("", rest)] : [], open.length > 0 ? [part("unfinished", open)] : []);
+}
+
 /** The rows of an area as groups: the lifts of a gondola with a mid station together (LiftRow.below), the lowest first, every other lift alone.
  *  A group stands where its lowest lift stood in the list. A lower lift that is not in the list leaves its upper lift alone. No row is lost. */
 export function liftGroups(rows: readonly LiftRow[]): LiftRow[][] {

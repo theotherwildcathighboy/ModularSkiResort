@@ -1508,7 +1508,8 @@ namespace SkiResortMod.Systems
         /// cut to MaxBandRows SLOTS. The hub draws every row of a HubRules.FoldedCodes code as one line (hubRules.ts foldBandRows), so such
         /// a code takes one slot however many rows it has. It keeps up to MaxBandRows of its rows (the line and its tip name them, and the
         /// cap bounds the tip, as the old row cut did). Rows of one code are adjacent after the sort. A cut that counted rows would let four "No
-        /// power" rows took four slots and pushed a low-span row off the band.</summary>
+        /// power" rows took four slots and pushed a low-span row off the band. A loose trail end takes no slot: the hub names it in the
+        /// trail's own row, never in the band (hubRules.ts).</summary>
         private static void SortAndCut(List<HubProblem> rows)
         {
             for (int i = 1; i < rows.Count; i++)
@@ -1527,7 +1528,8 @@ namespace SkiResortMod.Systems
             {
                 bool sameFold = i > 0 && rows[i].Code == rows[i - 1].Code && HubRules.IsFolded(rows[i].Code);
                 inGroup = sameFold ? inGroup + 1 : 1;
-                if (!sameFold && ++slots > HubRules.MaxBandRows)
+                bool ownSlot = !sameFold && rows[i].Code != HubProblemCode.TrailLooseEnd;
+                if (ownSlot && ++slots > HubRules.MaxBandRows)
                     break;
                 if (inGroup <= HubRules.MaxBandRows)
                     rows[kept++] = rows[i];
