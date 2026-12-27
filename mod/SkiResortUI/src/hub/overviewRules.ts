@@ -293,9 +293,12 @@ const LIFT_IDS: ReadonlyArray<readonly [type: string, base: BuildItemId, top: Bu
 ];
 const LODGE_IDS: readonly BuildItemId[] = ["lodge", "lodgeHut", "lodgeMid"];
 
-/** A price C# sent and the player can pay for now, 0 = not known or locked. */
+/** C# ReasonKeyNoSign: what the guide's own first step unlocks. */
+const REASON_NO_SIGN = "SkiResort.Hub.REASON[NoSign]";
+
+/** A price C# sent and the player can pay on the way to a first ski day, 0 = not known or locked by anything but the missing sign. */
 function priceOf(build: readonly BuildItem[], id: BuildItemId, of: (i: BuildItem) => number | undefined): number {
-  const item = findBuildItem(build, id), v = item && !item.locked ? of(item) : undefined;
+  const item = findBuildItem(build, id), v = item && (!item.locked || item.reason === REASON_NO_SIGN) ? of(item) : undefined;
   return v !== undefined && v > 0 ? v : 0;
 }
 

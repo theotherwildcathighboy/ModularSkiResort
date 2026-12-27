@@ -5009,6 +5009,9 @@ function run(srcDir) {
       const signShop = [item("sign", { cost: 40 }), ...shop], bare = { runs: 0, lodges: 0 };
       eq("T-ov.7d the guide's next step, its price and the total: no sign, sign, lift, trail, all built, and without the guide", [G(null, [], true), G(area(A, bare), [], true), G(area(A, bare), runs1, true), G(area(A, { lodges: 0 }), runs1, true), G(area(A), runs1, true), G(area(A), runs1, false)],
         [["sign", 40, 610, 5], ["lift", 250, 570, 5], ["trail", 20, 320, 5], ["lodge", 300, 300, 5], ["skier", 0, 0, 5], [null, null, 0, 4]]);
+      const lodgesFor = (reason) => signShop.map((i) => /^lodge/.test(i.id) ? Object.assign({}, i, { locked: true, reason }) : i);
+      eq("T-ov.7i before the sign C# locks every lodge for it: the guide still knows the lodge's price and the total; a lodge that a milestone locks has no price",
+        ["SkiResort.Hub.REASON[NoSign]", "SkiResort.Hub.REASON[Locked]"].map((r) => { const s = OV.firstSteps(null, [], lodgesFor(r), true); return [s[3].price, OV.firstCost(null, [], lodgesFor(r))]; }), [[300, 610], [-1, 0]]);
       const bs = liftOf({ state: BIND.LIFT_STATE.StationsOnly, type: "fixedGrip", hasBase: true, hasTop: false, lengthM: 0 }), ts = Object.assign({}, bs, { hasBase: false, hasTop: true }), part = liftOf({ state: BIND.LIFT_STATE.Unfinished, type: "fixedGrip", hasBase: true, hasTop: false, lengthM: 400 });
       eq("T-ov.7e a lift that was begun costs what misses of it: the other station and the line, the line alone, the rest of the line; nothing when it stands without power; a type without a price is not known",
         [[bs], [bs, ts], [part], dark, [Object.assign({}, bs, { type: "gondola" })]].map((x) => OV.firstSteps(area(A), x, shop, true)[1].price), [150, 100, 70, 0, -1]);
