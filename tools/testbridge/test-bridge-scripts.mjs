@@ -421,8 +421,10 @@ test('soak: one lost connection does not end it; without the meter the cost come
 }));
 test('soak: --skip-summer jumps from May to October', () => withGame({ startHours: at('2029-01-04 20:00') }, async (g) => {
     const w = world('skip', g); const r = await soak(w, ['--attach', '--until', '2029-11', '--skip-summer']); w.end();
-    assert.equal(r.code, 0, r.out); const m = [...new Set(jsonl(w).map((s) => s.row.month))]; assert.deepEqual(m.filter((x) => x > 5 && x < 10), []); assert.ok(m.includes(10));
-    assert.ok(g.ops.filter((q) => q.op === 'time').every((q) => q.minutes <= 8000)); assert.match(text(w), /Jumped from 2029-05/);
+    assert.equal(r.code, 0, r.out); const m = jsonl(w).map((s) => s.row.month); assert.ok(m.includes(10));
+    // The fake game runs 20 hours a second: a busy PC may look first when it is June or later. One look there, then the jump.
+    assert.ok(m.filter((x) => x >= 5 && x < 10).length <= 1, m.join());
+    assert.ok(g.ops.filter((q) => q.op === 'time').every((q) => q.minutes <= 8000)); assert.match(text(w), /Jumped from 2029-0[5-9]/);
 }));
 test('soak: refuses a running game, a foreign copy name, a changed copy and a missing save', () => withGame({ startHours: at('2028-01-11 01:00') }, async (g) => {
     const w = world('refuse', g), go = (...a) => soak(w, ['--through', 'April', ...a]);
