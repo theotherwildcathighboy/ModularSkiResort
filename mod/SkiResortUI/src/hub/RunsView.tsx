@@ -18,10 +18,10 @@ import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
-import { TRAILS_FOLDED_FROM, areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailGroups, trailHazardShown, trailListOrder, trailNightMin, trailStateShown } from "./hubRules";
+import { TRAILS_FOLDED_FROM, areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, pickFolds, runLiveMap, todaySummer, trailGroups, trailHazardShown, trailListOrder, trailNightMin, trailStateShown } from "./hubRules";
 import type { TrailGroup } from "./hubRules";
 import { Fold } from "./fit";
-import { focused$, reshapeRun$, sendHoverRun, showFold } from "./hubState";
+import { NO_FOCUS, focused$, reshapeRun$, sendHoverRun, showFold } from "./hubState";
 import { HUB_LOC, bandEntry } from "./hubText";
 import { BandMarker, CheckBox, Divider, Tip, cx, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
@@ -69,6 +69,11 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
 
   const onPick = useCallback((row: RunRow) => {
     reshapeRun$.update(NULL_ENTITY);
+    const f = focused$.value;
+    if (pickFolds(f.kind === "run" ? entityId(f.entity) : "", runId(row))) {
+      focused$.update(NO_FOCUS);   // a second click on the picked row folds its detail, as in the Lifts list
+      return;
+    }
     focused$.update({ kind: "run", entity: row.entity, top: NULL_ENTITY });
     hubTriggers.focusRun(row.entity);
   }, []);

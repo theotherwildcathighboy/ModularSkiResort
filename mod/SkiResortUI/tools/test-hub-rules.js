@@ -1836,6 +1836,9 @@ function run(srcDir) {
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
       /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} \/>/.test(runsView)],
     [true, true, true, true, true]);
+  eq("T35.3 a picked trail folds like a picked lift: a second click on its row, or a click on the detail's title",
+    [/if \(pickFolds\(f\.kind === "run" \? entityId\(f\.entity\) : "", runId\(row\)\)\) \{\s*focused\$\.update\(NO_FOCUS\);/.test(runsView),
+      /styles\.detailFold \}\}[^>]*\s*onSelect=\{\(\) => \{ reshapeRun\$\.update\(NULL_ENTITY\); focused\$\.update\(NO_FOCUS\); \}\}/.test(propRows)], [true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
   eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
@@ -1972,7 +1975,7 @@ function run(srcDir) {
     const TEXT = "calc(26rem * var(--fontScale))";
     const CONTROL_HEIGHT = {
       // text buttons: one height
-      actionButton: TEXT, segButton: TEXT, mornOption: TEXT, treeToolButton: TEXT, areaName: TEXT,
+      actionButton: TEXT, segButton: TEXT, mornOption: TEXT, treeToolButton: TEXT, areaName: TEXT, detailFold: TEXT,
       // icon buttons, tabs, chips, check rows
       headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",

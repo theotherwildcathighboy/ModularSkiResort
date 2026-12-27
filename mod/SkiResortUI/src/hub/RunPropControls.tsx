@@ -8,17 +8,21 @@
  */
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
+import { Button } from "cs2/ui";
 import { NULL_ENTITY, PARK_PICKS, PARK_WAIT, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_GROUND, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { DrawRun, JoinRefused, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
 import { HUB_FMT, HUB_LOC, JOIN_WHY, TRAIL_JOIN_WHY } from "./hubText";
-import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
+import { Act, BandMarker, Caption, Glyph, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
 import type { TipLine } from "./parts";
 import { Slider } from "./Slider";
-import { reshapeRun$ } from "./hubState";
+import { CLICK_SOUND } from "./sounds";
+import { GLYPH_FOLD_OPEN } from "./fit";
+import { NO_FOCUS, focused$, reshapeRun$ } from "./hubState";
 import { TrailStats, runTitle } from "./RunList";
 import styles from "./hub.module.scss";
 
@@ -135,14 +139,21 @@ interface StatsProps { live: RunLive | undefined; liftName: string | undefined; 
 /** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
 export interface JoinNames { top: string | null; bottom: string | null; refused: JoinRefused | null }
 
-/* The picked run's title: band marker and name (area-name size, bold), the row's buttons at the right. The full name is the tooltip. */
+/* The picked run's title: band marker and name (area-name size, bold), the row's buttons at the right. The full name is the tooltip.
+   A click on the name folds the detail, as a second click on the trail's row does: the list is back without scrolling to that row. */
 function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): JSX.Element {
   const t = useT();
   const name = runTitle(row, t);
   return (
     <div className={cx(styles.quickLine, styles.quickLineRow)}>
-      <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
-      <Tip tip={name}><div className={styles.quickLineText}>{name}</div></Tip>
+      <Tip tip={name}>
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.detailFold }} selectSound={CLICK_SOUND.fold}
+          onSelect={() => { reshapeRun$.update(NULL_ENTITY); focused$.update(NO_FOCUS); }}>
+          <Glyph src={GLYPH_FOLD_OPEN} className={styles.foldMark} />
+          <BandMarker band={row.band} gradePct={row.gradePct} catTrack={isCatTrackRow(row)} />
+          <div className={styles.quickLineText}>{name}</div>
+        </Button>
+      </Tip>
       {children}
     </div>
   );

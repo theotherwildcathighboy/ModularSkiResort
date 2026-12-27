@@ -3900,6 +3900,27 @@ $tabH: calc(24rem * var(--fontScale));
   font-size: var(--fontSizeM);
 }
 
+.detailFold {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  height: calc(26rem * var(--fontScale));
+  margin-left: -8rem;
+  font-size: var(--fontSizeM);
+  text-align: left;
+  color: var(--normalTextColor);
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+}
+
+.detailFold:hover {
+  background-color: var(--hoverColorNormal);
+}
+
 .quickLineText {
   flex-grow: 1;
   flex-shrink: 1;
