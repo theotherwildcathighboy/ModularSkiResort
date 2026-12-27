@@ -68,8 +68,6 @@ rule R17 of mod/SkiResortUI/tools/check-bundle.js compares each name and value w
     (`DestroyedRules.LiftPowerOf`, T354a), but power does not fix a ruin. Such a lift gets no number, and "all powered" leaves it off.
   - Cost: one what-if is about 0.05 ms in ResortBatch HG-6 (.NET 8, 64 runs, 16 lifts, 48 links). It is cached per attraction
     recompute (per area and base station, or per area) and reset on load. Only the shown rows ask. The game's number is in the stats DUMP and the "Stats [problems]" line.
-- **PlanCountBand (T147).** The planner's band counts (`QuickRunsShown`) count a switched-on cat track as Green, the built list's meaning
-  (`SkiRunRatingRules.CatTrackBand`). An unrated band (< 0) passes through. Variety stays on pistes only.
 - **LiftNoPair.** False in these cases:
   - One row of the shown area has both stations live and a line to draw or finish (state 2, 3 or 4).
   - A lone base and a lone top sit on two rows of state 3 or 4 (the census never puts both on one such row).

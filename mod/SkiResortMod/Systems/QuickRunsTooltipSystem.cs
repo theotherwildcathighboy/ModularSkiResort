@@ -230,8 +230,8 @@ namespace SkiResortMod.Systems
                 m_Tracks.value = sh.TracksOn;
                 AddMouseTooltip(m_Tracks);
             }
-            // The runs-first planner gives no target mix (all zeros): the line then shows the counts alone. The counts are QuickRunsShown's,
-            // so a switched-on cat track counts green here as in the hub (one rule, HubRules.PlanCountBand)
+            // The runs-first planner gives no target mix (all zeros): the line then shows the counts alone. The counts are QuickRunsShown's:
+            // no cat tracks, as in the hub
             bool targets = t.Target[1] + t.Target[2] + t.Target[3] + t.Target[4] > 0;
             string mix = Template(P + (targets ? "MIX" : "MIX_COUNTS"))
                 .Replace("{G}", sh.Count[1].ToString()).Replace("{B}", sh.Count[2].ToString())

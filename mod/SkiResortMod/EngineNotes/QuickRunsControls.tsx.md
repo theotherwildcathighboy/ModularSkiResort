@@ -127,12 +127,9 @@ The runs-first planner ignores four knobs. The hub hides them. It shows the new 
 - Counts. `QuickTotals` (QuickRunsRules.Sum) counts a cat track as a green run, because a cat track rates Green by rule. The binding
   writer counts again (`QuickRunsShown.Of` in SkiResortHubUISystem.QuickRuns.cs). `runs`, `enabled`, `variety` and the pod's piste
   counts are pistes. `tracks` (and the pod's `tracks`, and the plan's `trackKm`) are the cat tracks.
-- T147 (r103): the band counts (`count`, `euGreen`, the pod's `count` and `euGreen`) count a switched-on cat track as Green
-  (`HubRules.PlanCountBand`). It is the group's green way home, and the built list rates it Green. So a lift row with a way home
-  and only blue trails no longer reads "green 0". Variety stays on pistes (the score never counts a cat track as variety). The pod's
-  `tracks` is switched-on tracks too (`QuickRunsShown.PodTracksOn`), the meaning of its band counts. The tooltip's group line keeps
-  all of the group's trails and tracks (`PodPistes`, `PodTracks`). The tooltip's mix line reads the same `QuickRunsShown.Count`, so
-  it counts tracks green by the same rule.
+- The band counts (`count`, `euGreen`, the pod's `count` and `euGreen`) are switched-on pistes, as on the plan cards. A plan that says "No green
+  trails" shows green 0 in every row. The pod's `tracks` is its switched-on cat tracks (`QuickRunsShown.PodTracksOn`). The tooltip's group line
+  keeps all of the group's trails and tracks (`PodPistes`, `PodTracks`). The tooltip's mix line reads `QuickRunsShown.Count`.
 - Totals line: "N of M runs, cat tracks T, FEE, SKIERS skiers a day". The mix line prints the counts alone ("Green 19, Blue 31, ...")
   when `target` is all zeros. The runs-first planner gives no target. The old line would read "Green 5 of 0".
 - Lift rows in the preview have a third line in the warning style when the plan says how the line builds.

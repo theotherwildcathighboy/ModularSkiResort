@@ -166,8 +166,9 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;
         private static bool s_FirstDrawDone;   // per PROCESS (the JIT of Schedule<PisteDrawJob> is paid once)
 
-        /// <summary>The glade tool or the Quick runs tool is open: the map hides. Their overlays use the same space and colors.</summary>
-        private bool ToolHidesMap => m_GladeTool.IsActive || (m_QuickRuns != null && m_QuickRuns.IsActive);
+        /// <summary>The glade tool is open, or the planner shows a plan: the map hides. Their overlays use the same space and colors. Before a scan and
+        /// after a build the planner has nothing on the ground, and the player sees the trails that stand.</summary>
+        private bool ToolHidesMap => m_GladeTool.IsActive || (m_QuickRuns != null && m_QuickRuns.IsActive && m_QuickRuns.PlanOnGround);
 
         private static UnityEngine.Color Rgb(int r, int g, int b, float a) => new UnityEngine.Color(r / 255f, g / 255f, b / 255f, a);
 

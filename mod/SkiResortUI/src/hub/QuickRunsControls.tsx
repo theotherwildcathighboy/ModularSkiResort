@@ -238,8 +238,7 @@ function NoticeLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element
   );
 }
 
-/* The enabled trails by color: green, blue, black as the map's markers with a number. A switched-on cat track counts green (C#
-   HubRules.PlanCountBand). It is the group's green way home and the built list rates it green, so the counts and the built rows agree. A
+/* The enabled trails by color: green, blue, black as the map's markers with a number. Cat tracks are not in them (TrackCount). A
    pod's row counts double black with black. The plan's totals line (doubleBlack) gives double black its own marker when it has any.
    European grading: green and blue (the Green band split by euGreen), red, black, and the ski route the same way as double
    black. */
@@ -269,7 +268,7 @@ function BandCounts({ count, euGreen, doubleBlack }: { count: readonly number[];
   );
 }
 
-/* The cat tracks of a group, beside its band counts (they are in the green count too). */
+/* The cat tracks of a group, beside its band counts. */
 function TrackCount({ n }: { n: number }): JSX.Element {
   return <span className={styles.planMixItem}><LocText entry={HUB_FMT.quickTracksN} args={{ N: numArg(n, Unit.Integer) }} /></span>;
 }

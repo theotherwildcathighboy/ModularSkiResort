@@ -132,6 +132,7 @@ Notes...
 
 **Avalanches:**
 - Avalanches now run down the slope, not along the trail. They can reach other trails, and every trail they reach closes.
+- An avalanche now rumbles like snow. Before, you could hear breaking glass in it, even when no building was hit.
 - Avalanches come in five sizes. Most are small, and their snow is cleared within hours. A large one is rare. It runs farther, takes longer to clear and can destroy up to 5 buildings of your resort.
 - You can now see on the snow where an avalanche came down in a bowl.
 - Snow sheds now cost 1,000 per 8 m of length at 8 m wide, 1,500 at 16 m and 2,000 at 24 m. Until now they were free. They have no upkeep, and the sheds in your city cost nothing.
@@ -261,6 +262,7 @@ Notes...
 **Resort Planner:**
 - After a scan, the Resort Planner shows up to three plans to pick from: First winter, Growing resort and Whole mountain. Each has a small map, its lifts, its trails by difficulty and its price.
 - The planner starts with Growing resort. A click on another plan changes the trails and lifts on the map.
+- After a build, the planner shows the new trails on the slope. Its list no longer counts cat tracks as green trails.
 - First winter is one lift with a few trails. The trails and lifts that a plan leaves out stay on the map in gray, and a click adds them.
 - A click on a lift in the plan also switches the lifts and trails that go with it. Your changes stay when the planner scans the region again.
 - The setting "How many" is gone. The plans take its place.

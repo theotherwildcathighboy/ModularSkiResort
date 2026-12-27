@@ -920,12 +920,6 @@ namespace SkiResortMod.Systems
             return AttractionWithLodgeApplied(in r, off ? winter * SkiResortScore.OffSeasonLodgeShare : applied);
         }
 
-        /// <summary>The band a planned trail counts under in the planner's band counts (QuickRunsShown: the totals line, each lift row
-        /// and "Other trails"), the meaning of the built list. A cat track counts as a green trail: it is the green way home, and the built
-        /// list rates every cat track Green (SkiRunRatingRules.CatTrackBand, 1 = SlopeBand.Green). A piste keeps its own band. A band below 0
-        /// (not rated) passes through, as CatTrackBand does.</summary>
-        public static int PlanCountBand(bool catTrack, int band) => catTrack && band >= 0 ? 1 : band;
-
         /// <summary>A saved History month is the hub's last month after a load (the memory-only guest ledger has none then): the month
         /// before the month in progress (<paramref name="nowKey"/>, SkiMoneyRules.MonthKey), not a gap.</summary>
         public static bool IsSavedLastMonth(int monthKey, bool gap, int nowKey) => !gap && monthKey == nowKey - 1;

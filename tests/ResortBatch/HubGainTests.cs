@@ -9,7 +9,6 @@
 // HG-5 HubProblems.Build carries the gains on the two rows, and 0 / the struct default reads none.
 // HG-6 cost: the what-if as the attraction system runs it (AssignLinked on the newly powered lifts alone, the union with the runs served
 //      now, Compute) on a 64-run, 16-lift linked city (report-only INFO line, budget 0.1 ms, guard 0.3 ms). HG-4b there: that union = a full re-run.
-// HG-7 T147 PlanCountBand: a cat track counts as a green trail, a piste keeps its band.
 // HG-8 fuzz (fixed seed): on random linked cities (node heights and caps, climbing cat tracks, several chords, shared tops, trams, a
 //      second area, unfinished lifts, several bases) the union (served now, or by the newly powered lifts alone) = a full re-run, for
 //      one base powered and for every no-power base at once (the folded rows' "all powered").
@@ -39,7 +38,6 @@ namespace ResortBatch
             Chain();
             Rows();
             Cost();
-            PlanBands();
             UnionFuzz();
             RowRules();
             s_Check = null;
@@ -557,19 +555,6 @@ namespace ResortBatch
             Check(HubRules.IsSavedLastMonth(24349, false, 24350) && !HubRules.IsSavedLastMonth(24349, true, 24350) &&
                   !HubRules.IsSavedLastMonth(24348, false, 24350) && !HubRules.IsSavedLastMonth(24350, false, 24350),
                   "HG-9 r191: the saved last month is the key before now and not a gap");
-        }
-
-        private static void PlanBands()
-        {
-            Eq(HubRules.PlanCountBand(true, 3), 1, "HG-7 a cat track rated black counts green");
-            Eq(HubRules.PlanCountBand(true, 0), 1, "HG-7 a flat cat track counts green");
-            Eq(HubRules.PlanCountBand(true, 1), 1, "HG-7 a green cat track counts green");
-            Eq(HubRules.PlanCountBand(true, -1), -1, "HG-7 an unrated cat track passes through");
-            Eq(HubRules.PlanCountBand(false, 3), 3, "HG-7 a black piste stays black");
-            Eq(HubRules.PlanCountBand(false, 0), 0, "HG-7 a flat piste stays flat");
-            // The built list's band of a cat track (SkiRunRatingRules.CatTrackBand) is the plan's count band.
-            for (sbyte b = -1; b <= 4; b++)
-                Eq(HubRules.PlanCountBand(true, b), SkiRunRatingRules.CatTrackBand(b), "HG-7 PlanCountBand(track, " + b + ") = CatTrackBand");
         }
     }
 }

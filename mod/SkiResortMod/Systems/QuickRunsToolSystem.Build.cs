@@ -43,6 +43,9 @@ namespace SkiResortMod.Systems
         internal int BuildTotal => m_BuildTotal;
         internal bool Building => m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry;
 
+        /// <summary>A scan, a plan or a build is on. False: only the outline of the region.</summary>
+        internal bool PlanOnGround => m_Phase != ToolPhase.Region;
+
         /// <summary>Enter / the hub's Build: refuse, or emit every enabled candidate.</summary>
         private void BuildFromTool(string why)
         {
