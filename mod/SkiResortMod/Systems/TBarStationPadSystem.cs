@@ -2,7 +2,7 @@
 // draws it to 8 m past the lot, with a soft edge). This system adds three things. Nothing is saved, and no other building is touched.
 // 1. Height: vanilla stands a building on the ground at its lot front. While the object tool holds a T-bar station, the prefab's placement
 //    offset brings it to StationAlign.LevelPlane. A station being moved: TBarBareHill.
-// 2. Fill: the pads only cut. The base stands half on built-up ground, so its pad also fills (BuildingTerraformData, in memory).
+// 2. Pad: the base stands half on built-up ground, so its pad also fills, and its level part ends at the lot (BuildingTerraformData, in memory).
 // 3. Redraw: the game redraws the terrain over the lot only. So a built, moved or deleted station has its whole pad redrawn, once per change.
 // Phase ModificationEnd is load-bearing: the frame's preview and the frame's new stations exist, and the tool reads the offset next frame.
 // Engine notes: EngineNotes/TBarStationPadSystem.md
@@ -27,9 +27,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TBarStationPadSystem : GameSystemBase
     {
-        /// <summary>The offset is right within this, m. It moves half of the way per frame, because it also moves the point the mouse
-        /// ray hits.</summary>
-        private const float SettledM = 0.02f;
         private const float LotHalfWidthM = 8f;
 
         private ToolSystem m_ToolSystem;
@@ -37,6 +34,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private TerrainSystem m_Terrain;
         private LiftCensusSystem m_Census;
+        private SkiPrefabCatalogSystem m_Catalog;
         private TBarBareHill m_BareHill;
         private EntityQuery m_TempQuery, m_ChangedQuery, m_StationQuery;
         private readonly Dictionary<Entity, Transform> m_Standing = new Dictionary<Entity, Transform>();
@@ -54,6 +52,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
+            m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();   // before ours: it forgets the last load's prefabs first
             m_BareHill = new TBarBareHill(World);
             m_TempQuery = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<PrefabRef>(),
                                          ComponentType.ReadOnly<Transform>(), ComponentType.Exclude<Deleted>());
@@ -75,7 +74,7 @@ namespace SkiResortMod.Systems
             try
             {
                 if (mode == GameMode.Game)
-                    OpenFill();
+                    OpenPad(m_Catalog.EntityOf(SkiCatalog.Names.StationTBarBase));
             }
             catch (Exception e)
             {
@@ -83,13 +82,18 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The base's pad fills as well as it cuts. True when that is new: a pad drawn before only cuts.</summary>
-        private bool OpenFill()
+        /// <summary>The base's pad fills as well as it cuts, and its cut is level to the lot edge only: the prefab goes 2.475 m farther, and no rope can
+        /// follow the bank behind that. True when this is new: a pad drawn before is still the prefab's. The tool and every new base ask for their own
+        /// prefab again, so no base stands raised on a pad that only cuts. A prefab without this data fills (CalculateLotInfo).</summary>
+        private bool OpenPad(Entity prefab)
         {
-            if (!m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(BuildingPrefab), SkiCatalog.Names.StationTBarBase), out PrefabBase p) ||
-                !m_PrefabSystem.TryGetEntity(p, out Entity prefab) || !EntityManager.TryGetComponent(prefab, out BuildingTerraformData pad) || !pad.m_DontRaise)
+            if (!EntityManager.TryGetComponent(prefab, out BuildingTerraformData pad))
+                return false;
+            float3 level = StationAlign.LevelInLot(pad.m_FlatZ0, pad.m_Smooth.y);
+            if (!pad.m_DontRaise && level.Equals(pad.m_FlatZ0))
                 return false;
             pad.m_DontRaise = false;
+            pad.m_FlatZ0 = level;
             EntityManager.SetComponentData(prefab, pad);
             return true;
         }
@@ -104,7 +108,10 @@ namespace SkiResortMod.Systems
                 Release();
                 if (mode != GameMode.Game)
                     return;
-                bool late = OpenFill();
+                Entity basePrefab = m_Catalog.EntityOf(SkiCatalog.Names.StationTBarBase);
+                if (basePrefab == Entity.Null)
+                    Mod.Log.Warn($"TBarPad: no prefab {SkiCatalog.Names.StationTBarBase} is loaded, so no T-bar base can be built in this city");
+                bool late = OpenPad(basePrefab);
                 // the load drew the terrain with every pad: only remember where the stations stand
                 using (NativeArray<Entity> all = m_StationQuery.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all)
@@ -172,6 +179,8 @@ namespace SkiResortMod.Systems
                 {
                     m_Held = prefab;
                     m_VanillaOffset = own.m_PlacementOffset.y;
+                    if (def.FillsPad)
+                        OpenPad(prefab);
                 }
             }
             if (m_Held == Entity.Null || m_TempQuery.IsEmptyIgnoreFilter || !FindPreview(out Transform at, out Entity original))
@@ -186,13 +195,11 @@ namespace SkiResortMod.Systems
             float3 frontAt = at.m_Position + math.mul(at.m_Rotation, new float3(0f, 0f, def.FrontLocalZ));
             float plane = StationAlign.LevelPlane(def, at.m_Position, at.m_Rotation, Hill);
             float front = Terrain(frontAt);   // the tool reads the terrain as it is drawn, with the old pad
-            if (!math.isfinite(plane) || !math.isfinite(front))
-                return;
             PlaceableObjectData data = EntityManager.GetComponentData<PlaceableObjectData>(m_Held);
-            float want = m_VanillaOffset + (plane - front), now = data.m_PlacementOffset.y;
-            if (want == now)
+            float now = data.m_PlacementOffset.y, next = StationAlign.HeldOffset(m_VanillaOffset, plane, front, now);
+            if (next == now)
                 return;
-            data.m_PlacementOffset.y = math.abs(want - now) <= SettledM ? want : math.lerp(now, want, 0.5f);
+            data.m_PlacementOffset.y = next;
             EntityManager.SetComponentData(m_Held, data);
         }
 
@@ -247,6 +254,8 @@ namespace SkiResortMod.Systems
                     if (stood && was.Equals(now))
                         continue;   // updated in place: its pad is drawn
                     m_Standing[e] = now;
+                    if (def.FillsPad)
+                        OpenPad(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab);
                     if (stood)
                         Redraw(def, was, "moved away");
                     Redraw(def, now, stood ? "moved here" : "built");

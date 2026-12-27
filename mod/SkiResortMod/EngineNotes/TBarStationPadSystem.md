@@ -12,11 +12,15 @@ do not move this limit. A level part that reaches past it ends there with a hard
 heights in the game, because the terrain shader is not in the decompile. The heights read beside a base and a top
 station fit it within 0.1 m (LiftBatch TB-34).
 
+The soft edge of a base was read on a 1 m grid, on a hill of 30 %, with the station turned five ways. Cut ground goes from the level part to the
+hill over 6.5 m, filled ground over 7 m (`TBarRules.BaseCutEdgeM`, `BaseFillEdgeM`). Both are straight. This fits the grid within 0.05 m on average.
+
 - The top's cut window goes from local z -20 to 5.5 and 6.5 m to each side. On the line side the game draws it to -16, 8 m past the stub
   tip (`StationAlign.DrawnBackZ`). On an even slope the ground there lies under the station, so nothing is cut.
 - The other three edges of this window lie 1 m around the mesh. The soft edge starts at the window, so a small window gives a low bank.
-- The base's level part ends at its lot, local z -8. The next 8 m are the soft edge, a bank that the rope can follow. With a level part to
-  -20, a slope of 11 % gave a bank 2.4 m high in one cell. No tower could hold the rope over it.
+- The prefab of the base levels cut ground to local z -10.475 (`m_LevelMinOffset`), 2.475 m past its lot. No rope can follow the bank behind
+  that from a slope of about 20 % on. So the system pulls the level part back to the lot, local z -8 (`StationAlign.LevelInLot`). The soft edge
+  starts there.
 - The chair and gondola bases also have a level part of 12 m past the lot. The lift tool still plans with all of it.
 
 ## The pad of the base
@@ -25,23 +29,37 @@ On the ground at its lot front, the downhill side, a base lies deep in the hill.
 The rope starts 3.4 m over the station and cannot follow it. This was the limit of the first version, about 20 %.
 
 So the base stands higher (`StationAlign.LevelPlane`, `BuiltPlane`), on the ground at its wheel. The uphill half of the pad is cut, the
-downhill half is built up. On a hill over about 22 % it stands higher still, so that the ground 8 m past the stub tip is at most
+downhill half is built up. On a hill over about 22 % it stands higher still. There the ground 8 m past the stub tip is at most
 `TBarRules.BaseBankM` (3.5 m) over it. It never stands over the ground at its stub tip.
+
+Where the hill falls away behind the base, the built bank would be too steep for guests on foot. So the base stands lower there. The bank then
+rises at most `TBarRules.MaxFillGrade` (0.8) on average over its 7 m, but the base never goes under the ground at its lot front. A lower base has a
+higher bank on the line side. Where the rope cannot follow that bank, the spot is refused (`TBAR_BASE`).
 
 | Even slope | Over the ground at the wheel | Built up at the lot front | Bank in front |
 |---|---|---|---|
 | 10 % | 0 m | 0.8 m | 1.6 m |
 | 20 % | 0 m | 1.6 m | 3.2 m |
 | 24 % | 0.3 m | 2.3 m | 3.5 m |
-| 30 % | 1.3 m | 3.7 m | 3.5 m |
+| 30 % | 1.1 m | 3.5 m | 3.7 m |
 
 - `BuildingInitializeSystem` makes `BuildingTerraformData` again at every start of the game, so the shipped prefab and the save stay as they are.
   The system takes `m_DontRaise` off in `OnGamePreload`, before the load draws the pads. If the prefab is not there yet, it does so after the load
-  and draws the standing bases again. The log line of the load says so.
-- The fill window is `m_Smooth`, the lot. The soft edge is the same 8 m as for a cut. This is a reading, because the shader is not in the decompile.
+  and draws the standing bases again. The log line of the load says so. The prefab comes from `SkiPrefabCatalogSystem`. The held prefab and
+  the prefab of each new base are opened too, so no base is raised over a pad that only cuts.
+- The fill window is `m_Smooth`, the lot.
 - `BuildingUtils.CalculateLotInfo` fills nothing under a building with an `Elevation` over 0. A road-side building placed on land has none.
 - Guests on foot come from below or from the side. The boot walk takes no grade over 0.8 (`BootWalkRules.MaxGrade`). LiftBatch TB-40 finds
-  a way up the built bank on every slope to 30 %, from each door around it.
+  a way up the built bank on every slope to 31 %, from each door around it. It also covers hills up to 70 % behind the base.
+
+## One ground for every plan
+
+A line is planned before its stations stand, and again from the standing stations. Both plans must read the same ground, or the second one
+refuses what the first one accepted. The terrain has one height per cell of 3.5 m and runs straight between the centers of the cells. So
+`LiftLineInput.PadSampler` puts the pad to come on those cells. The lift tool, the build queue and the placement check of the base use it.
+
+The game draws a new pad some frames after the station is built. `LiftLineInput.PadPending` compares the ground under a standing station with its
+height. While the pad is not in the terrain, the line still plans with the pad to come. LiftBatch TB-42 plans each lift in all these states.
 
 ## The placement of the base
 

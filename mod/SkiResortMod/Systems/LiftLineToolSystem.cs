@@ -1821,6 +1821,18 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The station whose pad this end's ground does not show yet, and its height: the coming one, or a T-bar's that was just built.</summary>
+        private StationDef PadOf(in ComingStation coming, in LineEnd end, Func<float3, float> ground, out float y)
+        {
+            y = coming.Position.y;
+            if (coming.On || end.Kind != LiftLineEndKind.Station || !m_C.FollowsGround || !EntityManager.TryGetComponent(end.Station, out Game.Objects.Transform t) ||
+                !EntityManager.TryGetComponent(end.Station, out PrefabRef pr) || !m_Census.TryGetStationDef(pr.m_Prefab, out StationDef def) ||
+                !LiftLineInput.PadPending(def, t.m_Position, t.m_Rotation, ground))
+                return coming.Def;
+            y = t.m_Position.y;
+            return def;
+        }
+
         private void Replan(string why)
         {
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
@@ -1830,15 +1842,15 @@ namespace SkiResortMod.Systems
                 return;
             }
             LiftLineEdit edit = m_Edit;
-            LiftTerrainSampler sampler = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointAt(s, l));
             // An open end plans with the pad its coming station will cut, as LiftLineInput.PlanQueueLine reads it. A built station's cut is
-            // in the terrain.
+            // in the terrain (a T-bar's some frames after it is built, PadOf).
             float reach = m_C.FollowsGround ? float.NaN : LiftLineInput.PlacedPadReachM;
-            sampler = LiftLineInput.PadSampler(sampler, edit.LengthM, false, m_ComingA.Def, m_ComingA.Position.y, m_ComingB.Def, m_ComingB.Position.y, reach);
+            Func<float3, float> ground = p => TerrainUtils.SampleHeight(ref hd, p);
+            StationDef padA = PadOf(m_ComingA, m_Base, ground, out float yA), padB = PadOf(m_ComingB, m_Top, ground, out float yB);
+            LiftTerrainSampler sampler = LiftLineInput.PadSampler(ground, edit, false, padA, yA, padB, yB, reach);
             // The planner works from the end with the lower rope (LiftLineEdit.FromB). From B it reads this sampler, the exact ground
             // points a line drawn from that end first reads. So the plan does not depend on which end was clicked first.
-            LiftTerrainSampler fromB = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointFromB(s, l));
-            fromB = LiftLineInput.PadSampler(fromB, edit.LengthM, true, m_ComingA.Def, m_ComingA.Position.y, m_ComingB.Def, m_ComingB.Position.y, reach);
+            LiftTerrainSampler fromB = LiftLineInput.PadSampler(ground, edit, true, padA, yA, padB, yB, reach);
             CollectNear(edit);        // the built nets close to the line, for the three checks below
             CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type
             CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line

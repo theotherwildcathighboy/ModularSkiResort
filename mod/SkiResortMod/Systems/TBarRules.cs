@@ -106,6 +106,8 @@ namespace SkiResortMod.Systems
         /// <summary>The bank in front of the bottom station rises at most this much, m: the station stands that high (StationAlign.LevelPlane).
         /// A higher bank ends in an edge that the rope cannot pass from the hollow at its foot.</summary>
         public const float BaseBankM = 3.5f;
+        /// <summary>The built bank behind the bottom station is at most this steep on average: guests on foot come up there (BootWalkRules.MaxGrade).</summary>
+        public const float MaxFillGrade = 0.8f;
         /// <summary>The most a rope may bend at a tower, degrees, up or down. The chairs' rule is 4 degrees a wheel, which gives 8 for the two
         /// wheels every T-bar tower has. But the bars fix the rope's height over the ground, so at the station's last tower the rope bends as
         /// much as the hill does (45 % = 24 degrees, and the rope's own rise beside the station). No model has more wheels and no player can
@@ -235,6 +237,11 @@ namespace SkiResortMod.Systems
         /// <summary>The soft edge of a station's level ground, m (LiftLineInput.PadApronM), also the farthest the game draws a pad past its lot.
         /// MaxRampGrade = how steep the last meters up to the top station's pad may be.</summary>
         public const float PadApronM = 8f, MaxRampGrade = 0.55f;
+        /// <summary>The soft edges of the bottom station's pad, m, as the game draws them: cut ground rises to the hill over the first, filled ground
+        /// goes down to it over the second. Heights read in the game fit this within 0.05 m on average.</summary>
+        public const float BaseCutEdgeM = 6.5f, BaseFillEdgeM = 7f;
+        /// <summary>The terrain has one height per cell of this size, m, and runs straight between the centers of the cells.</summary>
+        public const float TerrainCellM = 3.5f;
 
         // ================================================================ a bar on its loop
 

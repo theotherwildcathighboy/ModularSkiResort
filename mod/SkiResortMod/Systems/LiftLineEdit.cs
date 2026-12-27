@@ -586,16 +586,13 @@ namespace SkiResortMod.Systems
             // lift tool plans a ground end (ComingStationAnchorRunM, the one source for a station not built yet).
             e.AnchorRunA = ComingStationAnchorRunM(baseStation);
             e.AnchorRunB = ComingStationAnchorRunM(topStation);
-            LiftTerrainSampler fromA = (s, l) => ground(e.PointAt(s, l));
-            LiftTerrainSampler fromB = (s, l) => ground(e.PointFromB(s, l));
             // A placed station's cut ends at its stub tip (the ground 10 m past a base stub tip reads as the bare terrain,
             // not the plane a 12 m runway would leave): PlacedPadReachM, then the apron.
             // The T-bar's stations cut their whole pad (TBarStationPadSystem redraws the ground over it).
             float reach = c.FollowsGround ? float.NaN : PlacedPadReachM;
             e.BaseIsB = false;
-            fromA = PadSampler(fromA, e.LengthM, false, baseStation, bottom.StationY, topStation, top.StationY, reach);
-            fromB = PadSampler(fromB, e.LengthM, true, baseStation, bottom.StationY, topStation, top.StationY, reach);
-            return e.Replan(fromA, fromB);
+            return e.Replan(PadSampler(ground, e, false, baseStation, bottom.StationY, topStation, top.StationY, reach),
+                            PadSampler(ground, e, true, baseStation, bottom.StationY, topStation, top.StationY, reach));
         }
 
         /// <summary>How far past a line end the rope lane will hang when the end's station is not built yet: the coming station's
@@ -720,25 +717,33 @@ namespace SkiResortMod.Systems
 
         /// <summary>A T-bar can leave a bottom station that stands here: TBarLine for a test line up the station's axis does not name the
         /// station. So the placement refuses the same spots as the line. <paramref name="groundAt"/> reads the bare terrain by the station's
-        /// local z and x, <paramref name="stationY"/> = the station's height. Past TestGroundM the hill goes on evenly.</summary>
-        internal static bool TBarBaseFits(StationDef station, float stationY, Func<float, float, float> groundAt, LiftTowerPlanner planner = null)
+        /// local z and x, <paramref name="stationY"/> = the station's height. <paramref name="at"/> and <paramref name="rotation"/> = where it stands
+        /// in the world: the cells of the terrain lie there. Past TestGroundM the hill goes on evenly.</summary>
+        internal static bool TBarBaseFits(StationDef station, float stationY, Func<float, float, float> groundAt, LiftTowerPlanner planner = null,
+                                          float3 at = default, quaternion? rotation = null)
         {
             const float length = 120f, level = 20f;
             float far = groundAt(station.StubTipLocalZ - TestGroundM, 0f);
             float climb = math.clamp((far - groundAt(station.StubTipLocalZ - TestGroundM + 20f, 0f)) / 20f, 0f, TestGradeMax);
-            float Ground(float s, float right)
+            quaternion turned = rotation ?? quaternion.identity, back = math.conjugate(turned);
+            float3 origin = new float3(at.x, 0f, at.z);
+            float Hill(float s) => far + climb * (math.min(s, length - level) - TestGroundM);
+            float Ground(float3 p)
             {
-                float raw = s <= TestGroundM ? groundAt(station.StubTipLocalZ - s, -right) : far + climb * (math.min(s, length - level) - TestGroundM);
-                return PadGround(raw, s, station, stationY);
+                float3 l = math.mul(back, new float3(p.x, 0f, p.z) - origin);
+                float s = station.StubTipLocalZ - l.z;
+                return s <= TestGroundM ? groundAt(l.z, l.x) : Hill(s);
             }
+            float3 End(float s) => origin + math.mul(turned, new float3(0f, 0f, station.StubTipLocalZ - s));
             LiftTowerPlanConstants c = LiftTowerPlanConstants.For(station.LiftTypeId);
-            float top = Ground(length, 0f);
-            var edit = new LiftLineEdit(c, new float3(0f, stationY, 0f), new float3(0f, top, length), stationY + station.RopeAnchorLocalY,
+            float top = Hill(length);
+            float3 a = End(0f), b = End(length);
+            var edit = new LiftLineEdit(c, new float3(a.x, stationY, a.z), new float3(b.x, top, b.z), stationY + station.RopeAnchorLocalY,
                                         top + TBarRules.StationRopeM, planner: planner)
                 { AnchorRunA = station.RopeAnchorRunM, AnchorRunB = station.RopeAnchorRunM, BaseIsB = false };
-            LiftTerrainSampler at = (s, l) => { float3 p = edit.PointAt(s, l); return Ground(p.z, p.x); };
-            LiftTowerPlan plan = edit.Replan(at, (s, l) => { float3 p = edit.PointFromB(s, l); return Ground(p.z, p.x); });
-            return TBarLine(plan, false, false, at, false, null) != TBarRefusal.BaseEdge;
+            LiftTerrainSampler ground = PadSampler(Ground, edit, false, station, stationY, null, float.NaN);
+            LiftTowerPlan plan = edit.Replan(ground, PadSampler(Ground, edit, true, station, stationY, null, float.NaN));
+            return TBarLine(plan, false, false, ground, false, null) != TBarRefusal.BaseEdge;
         }
 
         /// <summary>The test line reads the hill this far. Past it the hill goes on at most this steeply: a little over the steepest hill that a base
@@ -985,12 +990,14 @@ namespace SkiResortMod.Systems
                 reach = reachOverrideM;
             if (!math.isfinite(reach) || !math.isfinite(stationY))
                 return raw;
+            if (station.FillsPad)
+                return math.lerp(stationY, raw, math.saturate(distM / (raw > stationY ? TBarRules.BaseCutEdgeM : TBarRules.BaseFillEdgeM)));
             float end = PadEndM(station, reach);
             if (distM > reach && distM >= end)
                 return raw;
             float t = distM <= reach ? 0f : math.saturate((distM - reach) / (end - reach));
             float leveled = math.lerp(stationY, raw, t);
-            return station.FillsPad ? leveled : math.min(raw, leveled);
+            return math.min(raw, leveled);
         }
 
         /// <summary>The plane a GROUND end's coming station stands at: vanilla stands it on the terrain at its lot front
@@ -1013,6 +1020,52 @@ namespace SkiResortMod.Systems
                 return PadGround(g, fromBEnd, stationB, stationYB, reachOverrideM);
             };
         }
+
+        /// <summary>The ground of a line whose open ends get a station: <paramref name="ground"/> with the pads to come. At a T-bar's stations it is
+        /// the terrain as the game will draw it, cell by cell (TBarRules.TerrainCellM), so a line plans the same before and after its stations stand.</summary>
+        public static LiftTerrainSampler PadSampler(Func<float3, float> ground, LiftLineEdit edit, bool fromB, StationDef stationA, float stationYA,
+                                                    StationDef stationB, float stationYB, float reachOverrideM = float.NaN)
+        {
+            Func<float, float, float3> point = fromB ? edit.PointFromB : (Func<float, float, float3>)edit.PointAt;
+            float length = edit.LengthM;
+            LiftTerrainSampler smooth = PadSampler((s, l) => ground(point(s, l)), length, fromB, stationA, stationYA, stationB, stationYB, reachOverrideM);
+            if (stationA?.LiftTypeId != "tbar" && stationB?.LiftTypeId != "tbar")
+                return smooth;
+            float2 a = point(0f, 0f).xz, dir = math.normalizesafe(point(length, 0f).xz - a);
+            float Cell(float2 cell)
+            {
+                float2 p = (cell + 0.5f) * TBarRules.TerrainCellM;
+                float along = math.dot(p - a, dir), fromA = fromB ? length - along : along;
+                float g = PadGround(ground(new float3(p.x, 0f, p.y)), fromA, stationA, stationYA, reachOverrideM);
+                return PadGround(g, length - fromA, stationB, stationYB, reachOverrideM);
+            }
+            return (s, l) =>
+            {
+                if (math.min(s, length - s) > TBarRules.PadApronM + 2f * TBarRules.TerrainCellM)
+                    return smooth(s, l);
+                float2 at = point(s, l).xz / TBarRules.TerrainCellM - 0.5f, cell = math.floor(at), t = at - cell;
+                return math.lerp(math.lerp(Cell(cell), Cell(cell + new float2(1f, 0f)), t.x),
+                                 math.lerp(Cell(cell + new float2(0f, 1f)), Cell(cell + 1f), t.x), t.y);
+            };
+        }
+
+        /// <summary>A T-bar station stands at <paramref name="at"/> but the terrain does not show its pad yet: the game draws it some frames after the
+        /// station is built. Such an end plans with the pad to come. False for every other lift type.</summary>
+        public static bool PadPending(StationDef station, float3 at, quaternion rotation, Func<float3, float> ground)
+        {
+            if (station?.LiftTypeId != "tbar")
+                return false;
+            foreach (float z in new[] { 0f, 0.75f * station.StubTipLocalZ })
+            {
+                float over = ground(at + math.mul(rotation, new float3(0f, 0f, z))) - at.y;
+                if (over > PadSeenM || station.FillsPad && over < -PadSeenM)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The drawn pad lies within this of its station's height, m: the terrain's own rounding is 0.06 m.</summary>
+        private const float PadSeenM = 0.15f;
 
         private static float Lowest(IList<float3> anchors, float3 node, out float3 at)
         {

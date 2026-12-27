@@ -272,7 +272,8 @@ tower reads TOWER_TRAIN (bend and cap). The plan line is green only for a sound 
 - A ground end also samples the ground that station will leave (`LiftLineInput.PadSampler`, banks-pass 2026-11-09). A pad-cutting station
   holds the ground at its plane out to `PadReachM` past the stub tip. Chair and gondola bases: 12 m. The T-bar top: 8 m. Other tops, the T-bar base and the tram base: 0. The value comes from
   `StationDef.PadBackLocalZ`. An 8 m linear apron then blends back to the raw ground (the shader blend is [I]). The pad does not fill, but the T-bar
-  base's does (`StationDef.FillsPad`).
+  base's does (`StationDef.FillsPad`). Its soft edges are 6.5 m (cut) and 7 m (filled). At a T-bar station the sampler works on the cells of the
+  terrain. See TBarStationPadSystem.md, One ground for every plan.
   The FG top and the tram top keep the slope and read raw ground. Before, every pad-cutting base ground end on a slope read a false
   SUNK_END (EI-55 pad).
 
