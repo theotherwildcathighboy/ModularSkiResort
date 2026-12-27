@@ -403,6 +403,9 @@ namespace SkiResortMod
             // system's year climate table (TryHazardClimate) of the same frame. Main thread, interval 256, one full pass per game hour; its
             // closures reach skiers through TrailRunSource / the catalog (UIUpdate) and the carrier graph (Modification4B) on later frames.
             updateSystem.UpdateAfter<SkiHazardSystem, SkiDaySystem>(SystemUpdatePhase.GameSimulation);
+            // What the avalanches of deep snow would reach, for the hub, in small slices between the updates of SkiHazardSystem. Interval 16. Its job
+            // reads the city's buildings and road edges on this system's Dependency.
+            updateSystem.UpdateAfter<SkiLoadCountSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
             // The avalanche powder cloud. After SkiHazardSystem: a slide queues its cloud set (Request) and this system creates the
             // never-saved effect owners from the next frame on; EffectControlSystem (PreCulling) turns them on in the same MainLoop.
             // Interval 4 (UpdateFrames). It registers its prefabs in OnGamePreload, before VFXSystem indexes the effects.

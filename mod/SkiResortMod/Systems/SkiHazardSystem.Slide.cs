@@ -296,22 +296,20 @@ namespace SkiResortMod.Systems
                 why = (why == null ? "" : why + "; ") + "the first game hour after the load (the rider tables settle first)";
             if (why != null)
                 return true;   // already occupied, no path scan
-            return PathTargets(m, destroy, lifts, ref why, out capped);
+            m_PathBuildings.Clear();
+            ScanPath(m, m_PathBuildings);
+            return PathTargets(m, m_PathBuildings, destroy, lifts, ref why, out capped);
         }
 
         /// <summary>The buildings that the slide destroys and the lifts it closes. True: a rider is at one of them. <paramref name="count"/>: for the hub, as if
-        /// nobody were there, so the people of the moment change nothing.</summary>
-        private bool PathTargets(in TrailMemo m, List<PathBuilding> destroy, List<Entity> lifts, ref string why, out int capped, bool count = false)
+        /// nobody were there, so the people of the moment change nothing. <paramref name="found"/>: the buildings in the snow (ScanPath).</summary>
+        private bool PathTargets(in TrailMemo m, List<PathBuilding> found, List<PathBuilding> destroy, List<Entity> lifts, ref string why, out int capped, bool count = false)
         {
-            m_PathBuildings.Clear();
-            int most = AvalancheSizeRules.Buildings(m.Slide.m_Size);
-            if (most > 0)
-                ScanPath(m, m_PathBuildings);
-            HashSet<Entity> people = count || SkiResortSettings.AvalancheInjuriesOn ? null : WithPeople(m_PathBuildings);
+            HashSet<Entity> people = count || SkiResortSettings.AvalancheInjuriesOn ? null : WithPeople(found);
             // the candidates (not spared), then the slide's targets: the nearest to the center line, at most the size's count
             var cand = new List<PathBuilding>();
             var riders = new List<int>();
-            foreach (PathBuilding b in m_PathBuildings)
+            foreach (PathBuilding b in found)
             {
                 int r = count ? 0 : m_Riders.RidersAt(b.Entity);
                 if (HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station, r, b.Indestructible, people != null && people.Contains(b.Entity)) ==
@@ -327,7 +325,7 @@ namespace SkiResortMod.Systems
                 ours[i] = cand[i].Ours;
                 dist2[i] = cand[i].Dist2;
             }
-            int[] pick = HazardSlideRules.Targets(ours, dist2, cand.Count, most);
+            int[] pick = HazardSlideRules.Targets(ours, dist2, cand.Count, AvalancheSizeRules.Buildings(m.Slide.m_Size));
             capped = cand.Count - pick.Length;
             foreach (int i in pick)
             {
@@ -367,61 +365,74 @@ namespace SkiResortMod.Systems
         /// occupancy step), then only the centers inside the slide's bounds + ReachCapM are read further. Timed for "Hazard [cost]".</summary>
         private void ScanPath(in TrailMemo m, List<PathBuilding> into)
         {
+            if (AvalancheSizeRules.Buildings(m.Slide.m_Size) == 0)
+                return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            uint now = m_Simulation.frameIndex;
-            if (!m_PathScanned || m_PathScanFrame != now)
-            {
-                m_PathScanned = true;
-                m_PathScanFrame = now;
-                m_AllBuildings.Clear();
-                m_AllTransforms.Clear();
-                using (NativeArray<Entity> es = m_BuildingQuery.ToEntityArray(Allocator.Temp))
-                using (NativeArray<Game.Objects.Transform> ts = m_BuildingQuery.ToComponentDataArray<Game.Objects.Transform>(Allocator.Temp))
-                {
-                    for (int i = 0; i < es.Length; i++)
-                    {
-                        m_AllBuildings.Add(es[i]);
-                        m_AllTransforms.Add(ts[i]);
-                    }
-                }
-            }
-            HazardSlideRules.CorridorBounds(m.Runout, m.HalfWidthM + HazardSlideRules.ReachCapM, out float2 lo, out float2 hi);
+            CopyBuildings();
+            BuildingBox(m, out float2 lo, out float2 hi);
             int read = 0;
             for (int i = 0; i < m_AllBuildings.Count; i++)
             {
-                float3 pos = m_AllTransforms[i].m_Position;
-                if (!(pos.x >= lo.x && pos.x <= hi.x && pos.z >= lo.y && pos.z <= hi.y))
-                    continue;
-                Entity e = m_AllBuildings[i];
-                if (!EntityManager.TryGetComponent(e, out PrefabRef pr))
-                    continue;
-                read++;
-                Entity prefab = pr.m_Prefab;
-                float2 blo = new float2(-5f), bhi = new float2(5f);
-                if (EntityManager.TryGetComponent(prefab, out ObjectGeometryData geo) && math.all(math.isfinite(geo.m_Bounds.min)) &&
-                    math.all(math.isfinite(geo.m_Bounds.max)))
-                {
-                    blo = geo.m_Bounds.min.xz;
-                    bhi = geo.m_Bounds.max.xz;
-                }
-                HazardSlideRules.Footprint(pos, m_AllTransforms[i].m_Rotation, blo, bhi, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
-                if (!m.Snow.Hits(c0, c1, c2, c3))
-                    continue;
-                if (m_PrefabCatalog.CannonPrefabSet.Contains(prefab))
-                    continue;   // it stands above the snow, and the slide passes it
-                bool station = m_PrefabCatalog.IsStation(prefab);
-                into.Add(new PathBuilding
-                {
-                    Entity = e, Prefab = prefab, Xz = pos.xz, Dist2 = HazardSlideRules.PolylineDist2(m.Runout, pos.xz),
-                    Sign = m_PrefabCatalog.IsSign(prefab), Owned = EntityManager.HasComponent<Owner>(e), Station = station,
-                    Ours = station || m_PrefabCatalog.IsUpgradeBuilding(prefab) || m_PrefabCatalog.OperationsPrefabSet.Contains(prefab),
-                    Indestructible = HazardSlideRules.Indestructible(IntegrityOf(prefab)),
-                });
+                Game.Objects.Transform t = m_AllTransforms[i];
+                if (HazardSlideRules.InBox(t.m_Position.xz, lo, hi) && ReadBuilding(m, m_AllBuildings[i], t.m_Position, t.m_Rotation, into))
+                    read++;
             }
             m_Scans++;
             m_ScanRead += read;
             m_ScanAll = m_AllBuildings.Count;
             m_ScanMaxMs = Math.Max(m_ScanMaxMs, SkiFrameCost.Ms(t0));
+        }
+
+        /// <summary>The city's buildings, copied once a frame.</summary>
+        private void CopyBuildings()
+        {
+            uint now = m_Simulation.frameIndex;
+            if (m_PathScanned && m_PathScanFrame == now)
+                return;
+            m_PathScanned = true;
+            m_PathScanFrame = now;
+            m_AllBuildings.Clear();
+            m_AllTransforms.Clear();
+            using (NativeArray<Entity> es = m_BuildingQuery.ToEntityArray(Allocator.Temp))
+            using (NativeArray<Game.Objects.Transform> ts = m_BuildingQuery.ToComponentDataArray<Game.Objects.Transform>(Allocator.Temp))
+                for (int i = 0; i < es.Length; i++)
+                {
+                    m_AllBuildings.Add(es[i]);
+                    m_AllTransforms.Add(ts[i]);
+                }
+        }
+
+        /// <summary>No building whose center lies outside this box is read for a slide.</summary>
+        private static void BuildingBox(in TrailMemo m, out float2 lo, out float2 hi) =>
+            HazardSlideRules.CorridorBounds(m.Runout, m.HalfWidthM + HazardSlideRules.ReachCapM, out lo, out hi);
+
+        /// <summary>Lists one building of the box when its footprint touches the snow. False: it is gone.</summary>
+        private bool ReadBuilding(in TrailMemo m, Entity e, float3 pos, quaternion turn, List<PathBuilding> into)
+        {
+            if (!EntityManager.TryGetComponent(e, out PrefabRef pr))
+                return false;
+            Entity prefab = pr.m_Prefab;
+            float2 blo = new float2(-5f), bhi = new float2(5f);
+            if (EntityManager.TryGetComponent(prefab, out ObjectGeometryData geo) && math.all(math.isfinite(geo.m_Bounds.min)) &&
+                math.all(math.isfinite(geo.m_Bounds.max)))
+            {
+                blo = geo.m_Bounds.min.xz;
+                bhi = geo.m_Bounds.max.xz;
+            }
+            HazardSlideRules.Footprint(pos, turn, blo, bhi, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
+            if (!m.Snow.Hits(c0, c1, c2, c3))
+                return true;
+            if (m_PrefabCatalog.CannonPrefabSet.Contains(prefab))
+                return true;   // it stands above the snow, and the slide passes it
+            bool station = m_PrefabCatalog.IsStation(prefab);
+            into.Add(new PathBuilding
+            {
+                Entity = e, Prefab = prefab, Xz = pos.xz, Dist2 = HazardSlideRules.PolylineDist2(m.Runout, pos.xz),
+                Sign = m_PrefabCatalog.IsSign(prefab), Owned = EntityManager.HasComponent<Owner>(e), Station = station,
+                Ours = station || m_PrefabCatalog.IsUpgradeBuilding(prefab) || m_PrefabCatalog.OperationsPrefabSet.Contains(prefab),
+                Indestructible = HazardSlideRules.Indestructible(IntegrityOf(prefab)),
+            });
+            return true;
         }
 
         /// <summary>The resort's buildings among <paramref name="hits"/> with a person inside, by the test vanilla uses for the people a

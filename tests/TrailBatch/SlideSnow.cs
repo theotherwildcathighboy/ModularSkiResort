@@ -400,7 +400,7 @@ namespace TrailBatch
             Check(scan.Contains("if (!m.Snow.Hits(c0, c1, c2, c3))") && scan.Contains("(stationHit || m.Snow.Under(c.xy, c.zw))") && scan.Contains("HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station") &&
                   day.Contains("SkiersInSnow(trail, m.Snow)") && day.Contains("SkiersInSnow(t, m.Snow)") && day.Contains("Snow = m.Snow,") && carriers.Contains("if (!req.Snow.Hits(c.LastPos.xz))") && carriers.Contains("snow.Hits(c.LastPos.xz)") &&
                   new[] { scan, day, carriers }.All(t => !t.Contains("InCorridor(")), "AV-SS3", "a lodge, a lift or a skier is hit by another shape than the snow");
-            Check(path.Contains("m.Snow = SnowOf(m);") && path.Contains("SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM)") && path.Contains("m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout") && deck.Contains("m.Snow = SnowOf(m);") &&
+            Check(path.Contains("SlideSnow.Work work = SnowWork(a.M, h);") && path.Contains("SlidePathRules.Saved(h, m.Slide.Release, m.Slide.LengthM)") && path.Contains("m.Slide.HalfWidthM, m.Slide.m_Size, m.Runout") && deck.Contains("m.Snow = SnowOf(m);") &&
                   map.Contains("Snow = new SlideSnow(v.Zone, v.Rows)") && Read("SkiMapSlideSystem.cs").Contains("Zone = live.Slide, Rows = live.Snow"), "AV-SS3",
                 "the snow that hits is not made from the slide's record, or a slide of the map does not hand over its own rows");
         }

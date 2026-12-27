@@ -128,6 +128,9 @@
     <Compile Include="SlideWidth.cs" />
     <Compile Include="SlideSnow.cs" />
     <Compile Include="SlideWidthPreview.cs" />
+    <!-- SlicedCount.cs (AV-LC1..LC5): the count of what a slide reaches, in small parts -->
+    <Compile Include="SlicedCount.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlicedCount.cs" Link="SlicedCountRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MapSlideRules.cs" Link="MapSlideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SlideWidthRules.cs" Link="SlideWidthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SlideSnow.cs" Link="SlideSnow.cs" />

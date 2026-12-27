@@ -190,9 +190,10 @@ namespace SkiResortMod.Systems
         {
             deckHit = false;
             deck = float.NaN;
-            float2 bmin = math.min(math.min(b.a.xz, b.b.xz), math.min(b.c.xz, b.d.xz));
-            float2 bmax = math.max(math.max(b.a.xz, b.b.xz), math.max(b.c.xz, b.d.xz));
-            if (math.any(bmax < lo) || math.any(bmin > hi))
+            if (!HazardSlideRules.CurveInBox(b.a.xz, b.b.xz, b.c.xz, b.d.xz, lo, hi))
+                return RoadEdgeFate.Miss;
+            HazardSlideRules.Circle(b.a.xz, b.b.xz, b.c.xz, b.d.xz, out float2 mid, out float radius);
+            if (!m.Snow.MayHit(mid, radius))
                 return RoadEdgeFate.Miss;
             for (int k = 0; k < samples.Length; k++)
                 samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));

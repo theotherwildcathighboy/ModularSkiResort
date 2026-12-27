@@ -275,6 +275,20 @@ namespace SkiResortMod.Systems
             hi += marginM;
         }
 
+        /// <summary>A place (a building's center) lies in the box.</summary>
+        public static bool InBox(float2 p, float2 lo, float2 hi) => p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y;
+
+        /// <summary>The box around a curve's control points touches the box. It holds the curve, so false is a true miss.</summary>
+        public static bool CurveInBox(float2 a, float2 b, float2 c, float2 d, float2 lo, float2 hi) =>
+            !math.any(math.max(math.max(a, b), math.max(c, d)) < lo) && !math.any(math.min(math.min(a, b), math.min(c, d)) > hi);
+
+        /// <summary>A circle around four points: it holds their quad, and a curve with them as control points.</summary>
+        public static void Circle(float2 a, float2 b, float2 c, float2 d, out float2 mid, out float radiusM)
+        {
+            mid = 0.25f * (a + b + c + d);
+            radiusM = math.sqrt(math.max(math.max(math.distancesq(mid, a), math.distancesq(mid, b)), math.max(math.distancesq(mid, c), math.distancesq(mid, d))));
+        }
+
         internal static bool InQuad(float2 p, float2 c0, float2 c1, float2 c2, float2 c3)
         {
             float d0 = Cross(c0, c1, p), d1 = Cross(c1, c2, p), d2 = Cross(c2, c3, p), d3 = Cross(c3, c0, p);

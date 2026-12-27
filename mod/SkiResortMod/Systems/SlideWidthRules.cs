@@ -145,60 +145,126 @@ namespace SkiResortMod.Systems
         /// None is over <paramref name="halfM"/>.</summary>
         public static float2[] Sides(Func<float2, float> h, float2[] path, float halfM, uint seed)
         {
-            var f = new SpineFrame(SlidePathRules.Frame(path, halfM));
-            int n = (int)math.ceil(f.LengthM / StepM) + 1;
-            float len = SlidePathRules.Length(path), zone = SlidePathRules.ZoneOf(len), deposit = DepositM(len - zone), head = len - deposit;
-            float fan = math.clamp(0.35f * (head - zone), 6f, 60f), reach = math.max(12f, halfM), scale = Scale(halfM);
-            var ground = new float2[n];
-            var most = new float2[n];
-            for (int i = 0; i < n; i++)
+            var work = new SideWork(h, path, halfM, seed);
+            while (work.Step())
+            {
+            }
+            return work.Sides;
+        }
+
+        /// <summary>The work of Sides in small parts, for a caller that spreads it over frames.</summary>
+        internal sealed class SideWork
+        {
+            private const int RowsAStep = 32;
+
+            private readonly Func<float2, float> m_H;
+            private readonly SpineFrame m_Frame;
+            private readonly float m_HalfM, m_Len, m_Zone, m_Deposit, m_Head, m_Fan, m_Reach, m_Scale;
+            private readonly uint m_Seed;
+            private readonly float2[] m_Ground, m_Most, m_Sides;
+            private readonly float[] m_Weight;   // of the ground's smoothing, by the distance in rows
+            private int m_At, m_Part;
+
+            /// <summary>The answer, after the last Step.</summary>
+            public float2[] Sides { get; private set; }
+
+            public SideWork(Func<float2, float> h, float2[] path, float halfM, uint seed)
+            {
+                m_H = h;
+                m_Frame = new SpineFrame(SlidePathRules.Frame(path, halfM));
+                m_HalfM = halfM;
+                m_Seed = seed;
+                m_Len = SlidePathRules.Length(path);
+                m_Zone = SlidePathRules.ZoneOf(m_Len);
+                m_Deposit = DepositM(m_Len - m_Zone);
+                m_Head = m_Len - m_Deposit;
+                m_Fan = math.clamp(0.35f * (m_Head - m_Zone), 6f, 60f);
+                m_Reach = math.max(12f, halfM);
+                m_Scale = Scale(halfM);
+                int n = (int)math.ceil(m_Frame.LengthM / StepM) + 1, k = (int)math.round(GroundSmoothM / StepM);
+                m_Ground = new float2[n];
+                m_Most = new float2[n];
+                m_Sides = new float2[n];
+                m_Weight = new float[2 * k + 1];
+                for (int j = -k; j <= k; j++)
+                    m_Weight[k + j] = 1f + math.cos(math.PI * j / (k + 1));
+            }
+
+            /// <summary>One part of the work. False: Sides is there.</summary>
+            public bool Step()
+            {
+                int n = m_Ground.Length, to = math.min(n, m_At + RowsAStep);
+                if (m_Part == 2)
+                {
+                    Sides = Soft();
+                    return false;
+                }
+                for (; m_At < to; m_At++)
+                    if (m_Part == 0)
+                        ReadGround(m_At);
+                    else
+                        m_Sides[m_At] = Side(m_At);
+                if (m_At == n)
+                {
+                    m_At = 0;
+                    m_Part++;
+                }
+                return true;
+            }
+
+            private void ReadGround(int i)
             {
                 float at = i * StepM;
-                float2 t = f.Tangent(at), p = f.Point(at, 0f), right = new float2(t.y, -t.x);
-                float y = h(p);
-                ground[i] = new float2(OfGround(h, p, y, -right, reach), OfGround(h, p, y, right, reach));
+                float2 t = m_Frame.Tangent(at), p = m_Frame.Point(at, 0f), right = new float2(t.y, -t.x);
+                float y = m_H(p);
+                m_Ground[i] = new float2(OfGround(m_H, p, y, -right, m_Reach), OfGround(m_H, p, y, right, m_Reach));
                 // the bend: over +-12 m, so a short kink does not count
-                float2 a = f.Tangent(at - 12f), b = f.Tangent(at + 12f);
+                float2 a = m_Frame.Tangent(at - 12f), b = m_Frame.Tangent(at + 12f);
                 float turn = math.asin(math.clamp(a.x * b.y - a.y * b.x, -1f, 1f)) / 24f;   // over 0: to the left
-                float outer = math.min(BendShare, 0.7f * math.abs(turn) * halfM), inner = 0.85f / math.max(1e-4f, math.abs(turn));
-                ground[i] *= turn > 0f ? new float2(1f, 1f + outer) : new float2(1f + outer, 1f);
-                most[i] = turn > 0f ? new float2(inner, halfM) : new float2(halfM, inner);   // the rows never cross inside a tight bend
+                float outer = math.min(BendShare, 0.7f * math.abs(turn) * m_HalfM), inner = 0.85f / math.max(1e-4f, math.abs(turn));
+                m_Ground[i] *= turn > 0f ? new float2(1f, 1f + outer) : new float2(1f + outer, 1f);
+                m_Most[i] = turn > 0f ? new float2(inner, m_HalfM) : new float2(m_HalfM, inner);   // the rows never cross inside a tight bend
             }
-            var sides = new float2[n];
-            int k = (int)math.round(GroundSmoothM / StepM);
-            for (int i = 0; i < n; i++)
+
+            private float2 Side(int i)
             {
-                float2 g = 0f;
+                float2 g = 0f, side = 0f;
                 float w = 0f;
-                for (int j = math.max(0, i - k); j <= math.min(n - 1, i + k); j++)
+                int k = m_Weight.Length / 2;
+                for (int j = math.max(0, i - k); j <= math.min(m_Ground.Length - 1, i + k); j++)
                 {
-                    float c = 1f + math.cos(math.PI * (j - i) / (k + 1));
-                    g += c * ground[j];
+                    float c = m_Weight[k + j - i];
+                    g += c * m_Ground[j];
                     w += c;
                 }
                 g /= w;
-                float at = math.clamp(i * StepM - SlidePathRules.AboveM, 0f, len);
-                float toTrack = Smooth((at - 0.75f * zone) / math.max(8f, 0.6f * zone)), toDeposit = Smooth((at - (head - fan)) / (1.6f * fan)), own = toTrack * (1f - toDeposit);
-                float share = math.lerp(math.lerp(math.lerp(CrownShare, StartShare, math.saturate(at / zone)), TrackShare, toTrack),
-                    math.lerp(DepositShare, EndShare, Smooth((at - head) / deposit * 1.4f - 0.4f)), toDeposit);   // a tongue: widest above its middle
-                float even = Smooth(at / (0.5f * zone));   // the slab breaks clean: no bites right below the crown
-                float swing = SwingShare * (0.3f + 0.7f * own) * Uneven(at, SwingWaveM * scale, seed ^ 0x5319u);
+                float at = math.clamp(i * StepM - SlidePathRules.AboveM, 0f, m_Len);
+                float toTrack = Smooth((at - 0.75f * m_Zone) / math.max(8f, 0.6f * m_Zone)), toDeposit = Smooth((at - (m_Head - m_Fan)) / (1.6f * m_Fan)), own = toTrack * (1f - toDeposit);
+                float share = math.lerp(math.lerp(math.lerp(CrownShare, StartShare, math.saturate(at / m_Zone)), TrackShare, toTrack),
+                    math.lerp(DepositShare, EndShare, Smooth((at - m_Head) / m_Deposit * 1.4f - 0.4f)), toDeposit);   // a tongue: widest above its middle
+                float even = Smooth(at / (0.5f * m_Zone));   // the slab breaks clean: no bites right below the crown
+                float swing = SwingShare * (0.3f + 0.7f * own) * Uneven(at, SwingWaveM * m_Scale, m_Seed ^ 0x5319u);
                 for (int s = 0; s < 2; s++)
                 {
-                    float x = share * math.lerp(1f, g[s], 0.45f + 0.55f * own) * (1f + even * (0.8f + 0.2f * own) * Ragged(at, scale, SideSeed(seed, s))) + (s == 0 ? swing : -swing);
+                    float x = share * math.lerp(1f, g[s], 0.45f + 0.55f * own) * (1f + even * (0.8f + 0.2f * own) * Ragged(at, m_Scale, SideSeed(m_Seed, s))) + (s == 0 ? swing : -swing);
                     x = x < 0.75f ? x : 0.75f + 0.25f * (1f - math.exp(-(x - 0.75f) / 0.25f));   // toward the most, never a straight line along it
-                    sides[i][s] = math.min(halfM * math.max(LeastShare, x), most[i][s]);
+                    side[s] = math.min(m_HalfM * math.max(LeastShare, x), m_Most[i][s]);
                 }
-                sides[i] = math.clamp(sides[i], math.min(LeastM, halfM), halfM);
+                return math.clamp(side, math.min(LeastM, m_HalfM), m_HalfM);
             }
-            for (int i = 1; i < n; i++)
-                sides[i] = math.min(sides[i], sides[i - 1] + SlopeMax * StepM);
-            for (int i = n - 2; i >= 0; i--)
-                sides[i] = math.min(sides[i], sides[i + 1] + SlopeMax * StepM);
-            var soft = new float2[n];
-            for (int i = 0; i < n; i++)
-                soft[i] = 0.25f * sides[math.max(0, i - 1)] + 0.5f * sides[i] + 0.25f * sides[math.min(n - 1, i + 1)];
-            return soft;
+
+            private float2[] Soft()
+            {
+                int n = m_Sides.Length;
+                for (int i = 1; i < n; i++)
+                    m_Sides[i] = math.min(m_Sides[i], m_Sides[i - 1] + SlopeMax * StepM);
+                for (int i = n - 2; i >= 0; i--)
+                    m_Sides[i] = math.min(m_Sides[i], m_Sides[i + 1] + SlopeMax * StepM);
+                var soft = new float2[n];
+                for (int i = 0; i < n; i++)
+                    soft[i] = 0.25f * m_Sides[math.max(0, i - 1)] + 0.5f * m_Sides[i] + 0.25f * m_Sides[math.min(n - 1, i + 1)];
+                return soft;
+            }
         }
 
         /// <summary>The ground's factor on one side: GullyFactor where it rises away from the path, OpenFactor where it falls away.</summary>
@@ -229,14 +295,21 @@ namespace SkiResortMod.Systems
         {
             var f = new SpineFrame(SlidePathRules.Frame(path, halfM));
             float len = SlidePathRules.Length(path);
-            int n = (int)math.ceil(len / StepM) + 1;
+            int n = RowCount(len);
             for (int i = 0; i < n; i++)
-            {
-                float at = math.min(len, i * StepM), arc = SlidePathRules.AboveM + at;
-                float2 p = f.Point(arc, 0f);
-                into.Add(new SlideRow { Mid = new float3(p.x, h(p), p.y), Left = f.Point(arc, -At(sides, arc, 0)), Right = f.Point(arc, At(sides, arc, 1)), AtM = at });
-            }
+                into.Add(RowOf(h, f, sides, len, i));
             return n;
+        }
+
+        /// <summary>The number of rows of a slide <paramref name="lengthM"/> long.</summary>
+        public static int RowCount(float lengthM) => (int)math.ceil(lengthM / StepM) + 1;
+
+        /// <summary>Row <paramref name="i"/> of Rows.</summary>
+        public static SlideRow RowOf(Func<float2, float> h, SpineFrame f, float2[] sides, float lengthM, int i)
+        {
+            float at = math.min(lengthM, i * StepM), arc = SlidePathRules.AboveM + at;
+            float2 p = f.Point(arc, 0f);
+            return new SlideRow { Mid = new float3(p.x, h(p), p.y), Left = f.Point(arc, -At(sides, arc, 0)), Right = f.Point(arc, At(sides, arc, 1)), AtM = at };
         }
     }
 }

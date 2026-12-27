@@ -54,7 +54,8 @@ SkiOperationsSystem.Money.cs MoveSnow 2 | a player moves a trail in the snowmaki
 SkiOperationsSystem.Money.cs CloseGraceNotice 1 | the player closes the notice, once per city
 SkiHazardSystem.Slide.cs Slide 1 | an avalanche: rare (a few per winter at most)
 SkiHazardSystem.Slide.cs SlideStep 3 | the slide decision of a trail at risk: our own hazard state plus a rare slide
-SkiHazardSystem.Slide.cs ScanPath 3 | an avalanche: the buildings in its corridor (the entity list, a Transform copy that waits for the move jobs, PrefabRef)
+SkiHazardSystem.Slide.cs CopyBuildings 2 | an avalanche, or the player's order for a blast: the city's buildings (the entity list, a Transform copy that waits for the move jobs)
+SkiHazardSystem.Slide.cs ReadBuilding 1 | an avalanche or a count of what one reaches: one PrefabRef read per building in the box around it
 SkiHazardSystem.Slide.cs DestroyBuilding 2 | an avalanche that destroys a building: event entities
 SkiHazardSystem.Slide.cs CreateOne 1 | an avalanche: one event entity
 SkiHazardSystem.Slide.cs CloseLiftForDebris 2 | an avalanche over a lift: a read-modify-write, or our SkiLiftService added once

@@ -155,7 +155,7 @@ namespace SkiResortMod.Systems
         private HazardRules.Owed m_Owed;   // the steps that the last facts rebuild made due and that have not run since
         private int m_Slices;              // the updates of this load's first pass that stopped early (HazardRules.SliceFirstPass)
         // the [clock] line's times, summed over those updates
-        private double m_PreMs, m_FactsMs, m_HeightsWaitMs, m_ForestMs, m_ScalesMs, m_ReplayMs, m_CoverMs, m_FirstPassMs, m_StormMs, m_WorstSliceMs;
+        private double m_PreMs, m_FactsMs, m_HeightsWaitMs, m_ForestMs, m_ScalesMs, m_ReplayMs, m_CoverMs, m_FirstPassMs, m_StormMs, m_SizesMs, m_WorstSliceMs;
         private int m_ClockDefers;
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => Interval;
@@ -249,7 +249,7 @@ namespace SkiResortMod.Systems
             m_PassMs.Clear();
             m_Owed = HazardRules.Owed.None;
             m_Slices = m_ClockDefers = 0;
-            m_PreMs = m_FactsMs = m_ForestMs = m_ScalesMs = m_ReplayMs = m_CoverMs = m_FirstPassMs = m_StormMs = m_WorstSliceMs = 0.0;
+            m_PreMs = m_FactsMs = m_ForestMs = m_ScalesMs = m_ReplayMs = m_CoverMs = m_FirstPassMs = m_StormMs = m_SizesMs = m_WorstSliceMs = 0.0;
             m_HeightsWaitMs = -1.0;
             m_Version++;
         }
@@ -433,6 +433,17 @@ namespace SkiResortMod.Systems
                     if (StopsHere(firstPass, tStart, now))
                         return;
                 }
+                if (firstPass)
+                {
+                    // the largest slides of all trails with deep snow, which the pass would read at once
+                    long tz = Stopwatch.GetTimestamp();
+                    while (LargeOn && SkiFrameCost.Ms(tStart) < HazardRules.SliceMs && WarmSize())
+                    {
+                    }
+                    m_SizesMs += SkiFrameCost.Ms(tz);
+                    if (StopsHere(firstPass, tStart, now))
+                        return;
+                }
                 long tp = Stopwatch.GetTimestamp();
                 bool hourStep = hourNow != m_LastHour || frequency != m_SeenFrequency;
                 if (hourStep || coverage || scales)
@@ -469,28 +480,35 @@ namespace SkiResortMod.Systems
                 {
                     m_ClockPending = false;
                     m_WorstSliceMs = Math.Max(m_WorstSliceMs, SkiFrameCost.Ms(tStart));
-                    double all = m_PreMs + m_FactsMs + m_ForestMs + m_ScalesMs + m_ReplayMs + m_CoverMs + m_FirstPassMs + m_StormMs;
+                    double all = m_PreMs + m_FactsMs + m_ForestMs + m_ScalesMs + m_ReplayMs + m_CoverMs + m_FirstPassMs + m_StormMs + m_SizesMs;
                     Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow} (game load {s_GameLoads} of this " +
                                  $"process: a step much faster on a later load paid first-call compilation, not a wait); {all:F2} ms in " +
                                  $"all over {m_Slices + 1} update(s), at most {m_WorstSliceMs:F2} ms in one: before the facts {m_PreMs:F2}, facts {m_FactsMs:F2} " +
                                  $"(heights read without a wait), forest {m_ForestMs:F2} (static tree " +
                                  (m_LastTreeReady ? (m_ClockDefers == 0 ? "ready at the first look" : $"ready after {m_ClockDefers} skipped update(s) of {Interval} frames")
                                                   : $"not ready after {m_ClockDefers} skipped update(s): waited {m_LastTreeWaitMs:F2} ms") + "), " +
-                                 $"storm scales {m_ScalesMs:F2}, replay {m_ReplayMs:F2}, coverage {m_CoverMs:F2}, pass {m_FirstPassMs:F2}, " +
+                                 $"storm scales {m_ScalesMs:F2}, largest slides {m_SizesMs:F2}, replay {m_ReplayMs:F2}, coverage {m_CoverMs:F2}, pass {m_FirstPassMs:F2}, " +
                                  $"storm {m_StormMs:F2} ms" +
                                  (measure ? $"; Measurement diagnostics, the old waits timed: heights {m_HeightsWaitMs:F2} ms, static tree {m_LastTreeWaitMs:F2} ms" : ""));
                 }
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                m_Reason.Clear();
-                ClearMornings();
-                ClearLoads();
-                m_Version++;
-                Mod.Log.Error($"!!! Hazard: {e.GetType().Name}: {e.Message} — mountain hazards are off until the next load (every trail " +
-                              $"reads the player's Close only)\n{e.StackTrace}");
+                TurnOff(e);
             }
+        }
+
+        /// <summary>After a fault in the pass or in a count (CountTick): no hazards until the next load.</summary>
+        private void TurnOff(Exception e)
+        {
+            m_Disabled = true;
+            m_Run = null;
+            m_Reason.Clear();
+            ClearMornings();
+            ClearLoads();
+            m_Version++;
+            Mod.Log.Error($"!!! Hazard: {e.GetType().Name}: {e.Message} — mountain hazards are off until the next load (every trail " +
+                          $"reads the player's Close only)\n{e.StackTrace}");
         }
 
         /// <summary>Per trail: kind, gate, plan area, top, the start zone's height and the terrain term (the profile on today's terrain).

@@ -17,7 +17,8 @@ namespace SkiTestBridge
     public partial class TestBridgeSystem
     {
         /// <summary>load {trail, m (optional), count (optional)}: the snow load of the trail's start zone (SkiHazardSystem.DebugLoad). With m it is set to that many
-        /// meters first, and the next update runs a pass. With count true it counts what a size 5 slide reaches, from new copies of the city: countMs.</summary>
+        /// meters first, and the next update runs a pass. With count true it counts what a size 5 slide reaches at once: countMs. The counts
+        /// in slices: sliceMaxMs, slices, slicedMs, parts, due.</summary>
         private JObject HazardLoad(JObject args)
         {
             HazardSystem();
