@@ -276,7 +276,7 @@ namespace ResortBatch
             string slide = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"))), path = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs"))),
                    look = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"))), wind = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudWindSystem.cs"))),
                    sys = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")));
-            Check(Count(slide, "m_LookPace") == 3 && slide.Contains("BreakTrees(NameOf(trail), m.Snow, m.Path, m.Slide.LengthM, m.HalfWidthM, size, now, m_LookPace[trail]);") && slide.Contains("m_LookPace[trail] = PaceOf();") && (Body(slide, "private void Cloud(") ?? "").Contains("m_LookPace[trail]"),
+            Check(Count(slide, "m_LookPace") == 3 && slide.Contains("BreakTrees(NameOf(trail), m.Snow, m.Path, m.Slide.LengthM, m.HalfWidthM, size, now, m_LookPace[trail], m_OwnBlast ? Entity.Null : m.Gate, trail);") && slide.Contains("m_LookPace[trail] = PaceOf();") && (Body(slide, "private void Cloud(") ?? "").Contains("m_LookPace[trail]"),
                   "AV-C15", "the slide file uses the pace for more than its note, the cloud and the moment the trees break");
             string map = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiMapSlideSystem.cs"))), run = Body(map, "private void Run(") ?? "Pace";
             Check(Count(map, "host.Pace") == 2 && Count(map, "live.Pace = host.Pace;") == 2 && Count(map, "Pace") == 7 && !run.Contains("Pace"), "AV-C15", "a map slide uses the pace for more than its look");

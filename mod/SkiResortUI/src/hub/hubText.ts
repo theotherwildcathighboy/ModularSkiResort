@@ -973,6 +973,10 @@ export const HUB_LOC = {
   recordAvalanchesDay: ["SkiResort.Hub.RECORD_NAME[AvalanchesDay]", "Most avalanches in a day"],
   recordBuildings: ["SkiResort.Hub.RECORD_NAME[BuildingsLost]", "Most buildings lost at once"],
   recordNoInjury: ["SkiResort.Hub.RECORD_NAME[NoInjury]", "Longest time without injuries"],
+  recordTrees: ["SkiResort.Hub.RECORD_NAME[TreesLost]", "Most trees lost at once"],
+  recordCost: ["SkiResort.Hub.RECORD_NAME[AvalancheCost]", "Costliest avalanche"],
+  recordBlasted: ["SkiResort.Hub.RECORD_NAME[BlastedAvalanche]", "Largest avalanche by a blast"],
+  recordCloseCall: ["SkiResort.Hub.RECORD_NAME[CloseCall]", "Biggest close call"],
   newsClose: ["SkiResort.Hub.NEWS[Close]", "Remove"],
   ovToOpen: ["SkiResort.Hub.OVERVIEW[ToOpen]", "To open"],
   ovPassSale: ["SkiResort.Hub.OVERVIEW[PassSale]", "Season pass sale"],
@@ -1519,9 +1523,7 @@ export const HUB_LOC = {
   avaLegendTitle: ["SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger"],
   avaLegendAreas: ["SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track. It can destroy buildings of every kind, and people can die. Ski areas are not shown."],
   avaLegendLargest: ["SkiResort.Hub.AVALANCHE_LEGEND[Largest]", "The largest avalanche that can arrive there"],
-  avaLegendSmall: ["SkiResort.Hub.AVALANCHE_LEGEND[Small]", "Small"],
-  avaLegendLarge: ["SkiResort.Hub.AVALANCHE_LEGEND[Large]", "Large"],
-  avaLegendVeryLarge: ["SkiResort.Hub.AVALANCHE_LEGEND[VeryLarge]", "Very large"],
+  avaLegendMost: ["SkiResort.Hub.AVALANCHE_LEGEND[LargeOrHistoric]", "Large or historic"],
   avaLegendComputing: ["SkiResort.Hub.AVALANCHE_LEGEND[Computing]", "Still calculating."],
   signTipCost: ["SkiResort.Hub.SIGN_TIP[Cost]", "The Welcome Sign alone. Finances shows the whole ski area."],
   /* mountain hazards in the hub */
@@ -2002,7 +2004,9 @@ export const HUB_FMT = {
   newsPowerMonths: ["SkiResort.Hub.NEWS_FMT[PowerMonths]", "Months with power cuts: {N}"],
   newsBuildings: ["SkiResort.Hub.NEWS_FMT[Buildings]", "Grooming sheds and pump houses needed from {MONTH} {YEAR}"],
   newsLost: ["SkiResort.Hub.NEWS_FMT[Lost]", "Trails lost on loading: {N}"],
-  recordAvalanche: ["SkiResort.Hub.RECORDS_FMT[Avalanche]", "Size {N}, {LENGTH}"],
+  avalancheSize: ["SkiResort.Hub.AVALANCHE_SIZE_FMT[Size]", "{WORD} (size {N})"],
+  cubicMeters: ["SkiResort.Unit.CUBIC_METERS", "{N} m³"],
+  cubicYards: ["SkiResort.Unit.CUBIC_YARDS", "{N} yd³"],
   newsRecord: ["SkiResort.Hub.NEWS_FMT[Record]", "New record: {NAME}"],
   // {MONTH} is the game's short month name
   ovUntil: ["SkiResort.Hub.OVERVIEW_FMT[Until]", "Hidden until {MONTH} {YEAR}"],
@@ -2046,13 +2050,13 @@ export const HUB_FMT = {
   mornOpens: ["SkiResort.Hub.MORNING_FMT[Opens]", "opens {TIME}"],
   mornOpensCost: ["SkiResort.Hub.MORNING_FMT[OpensCost]", "opens {TIME}, {COST}"],
   loadTitle: ["SkiResort.Hub.LOAD_FMT[Title]", "Heavy snow above {TRAIL}"],
-  loadSize: ["SkiResort.Hub.LOAD_FMT[Size]", "A blast starts an avalanche of size {N}."],
+  loadSize: ["SkiResort.Hub.LOAD_FMT[Size]", "A blast starts a {WORD} avalanche (size {N})."],
   loadBuildings: ["SkiResort.Hub.LOAD_FMT[Buildings]", "Buildings: {N}"],
   loadRoads: ["SkiResort.Hub.LOAD_FMT[Roads]", "Roads and tracks: {N}"],
   loadLifts: ["SkiResort.Hub.LOAD_FMT[Lifts]", "Lifts: {N}"],
   loadTrails: ["SkiResort.Hub.LOAD_FMT[Trails]", "Trails: {N}"],
   loadMore: ["SkiResort.Hub.LOAD_FMT[More]", "and {N} more"],
-  loadBareSize: ["SkiResort.Hub.LOAD_FMT[BareSize]", "An avalanche of up to size {N} can come down."],
+  loadBareSize: ["SkiResort.Hub.LOAD_FMT[BareSize]", "A {WORD} avalanche (size {N}) can come down."],
   loadMany: ["SkiResort.Hub.LOAD_FMT[Many]", "Heavy snow above {N} trails"],
   loadBareOne: ["SkiResort.Hub.LOAD_FMT[BareOne]", "No patrol or cannon clears {TRAIL}."],
   loadBareMany: ["SkiResort.Hub.LOAD_FMT[BareMany]", "No patrol or cannon clears {N} trails."],
@@ -2316,6 +2320,15 @@ export const HUB_FMT = {
   /* the sweep line's tooltip, the patrol staff called in from home for it (SkiDayEvent.extra; 0 shows nothing) */
   todaySweepCalledIn: ["SkiResort.Hub.TODAY_FMT[SweepCalledIn]", "Patrollers called in from home tonight: {N}"],
 } as const;
+
+/** The five avalanche sizes in words (AvalancheSize.tsx, the legend beside Disaster Control). */
+export const AVALANCHE_SIZE: readonly LocEntry[] = [
+  ["SkiResort.Hub.AVALANCHE_SIZE[1]", "Minor"],
+  ["SkiResort.Hub.AVALANCHE_SIZE[2]", "Small"],
+  ["SkiResort.Hub.AVALANCHE_SIZE[3]", "Medium"],
+  ["SkiResort.Hub.AVALANCHE_SIZE[4]", "Large"],
+  ["SkiResort.Hub.AVALANCHE_SIZE[5]", "Historic"],
+];
 
 /* STATUS_WORD by hubRules.statusWord. */
 export const STATUS_WORD: Readonly<Record<StatusWord, LocEntry>> = {

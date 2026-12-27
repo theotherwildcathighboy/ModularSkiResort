@@ -13,7 +13,7 @@ import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
 import styles from "./hub.module.scss";
 import { infoviewMenuRem, infoviewPanelSpot } from "./hubRules";
-import { HUB_LOC } from "./hubText";
+import { AVALANCHE_SIZE, HUB_LOC } from "./hubText";
 import { cx } from "./parts";
 
 /** One row, as the game's Map Legend rows: the color and its name. */
@@ -51,9 +51,9 @@ function LegendCard({ legend }: { legend: AvalancheLegendState }): JSX.Element |
         <div className={styles.avaBody}>
           <div className={styles.avaText}>{t(HUB_LOC.avaLegendAreas)}</div>
           <div className={styles.avaCaption}>{t(HUB_LOC.avaLegendLargest)}</div>
-          <LegendRow color={legend.small} name={HUB_LOC.avaLegendSmall} />
-          <LegendRow color={legend.large} name={HUB_LOC.avaLegendLarge} />
-          <LegendRow color={legend.veryLarge} name={HUB_LOC.avaLegendVeryLarge} />
+          <LegendRow color={legend.small} name={AVALANCHE_SIZE[1]} />
+          <LegendRow color={legend.large} name={AVALANCHE_SIZE[2]} />
+          <LegendRow color={legend.veryLarge} name={HUB_LOC.avaLegendMost} />
           {legend.computing && <div className={styles.avaNote}>{t(HUB_LOC.avaLegendComputing)}</div>}
         </div>
       </div>

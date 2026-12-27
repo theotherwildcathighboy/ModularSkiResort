@@ -2,8 +2,8 @@
 // CITY entity for the avalanches outside the ski areas. After the sign is bulldozed the buffer waits at one of its lifts. SkiRecordSystem is the one
 // writer, SkiRecordRules says what beats a record. No buffer = a save from before the records. An older build skips this type.
 // Layout v1 (35 bytes): frozen once released; a new field goes in a new type. A kind's meaning is frozen too: a new meaning is a new kind.
-// SPARE RULE: a later build gives another bit of m_Flags or m_Spare a meaning without a version bump, so a writer changes only its own fields of the
-// row there is. A row of an unknown kind stays as read and the hub does not draw it.
+// SPARE RULE: a later build gives another bit of m_Flags, or m_Spare of another kind, a meaning without a version bump, so a writer changes only its
+// own fields of the row there is. A row of an unknown kind stays as read and the hub does not draw it.
 // Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-RC.
 
 using Colossal.Serialization.Entities;
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         Depth = 8,
         /// <summary>New snow at the top in 24 hours, cm.</summary>
         NewSnow = 9,
-        /// <summary>Avalanche size 1 to 5, m_Extra = its length in m, on the trail m_Subject (city: the place it hit, or nothing).</summary>
+        /// <summary>Avalanche size 1 to 5, m_Extra = its length in m, VolumeM3 = its snow, on the trail m_Subject (city: the place it hit, or nothing).</summary>
         Avalanche = 10,
         /// <summary>Avalanches in one day.</summary>
         AvalanchesDay = 11,
@@ -42,6 +42,14 @@ namespace SkiResortMod.Systems
         /// <summary>Months without an injured skier: the longest run that is over (it ended in m_Month). m_Extra = the month in which the run of now began,
         /// moved on by every month in which no avalanche could injure anybody.</summary>
         NoInjury = 13,
+        /// <summary>Wild trees one avalanche broke, on the trail m_Subject.</summary>
+        TreesLost = 14,
+        /// <summary>Build price of the buildings one avalanche destroyed, on the trail m_Subject.</summary>
+        AvalancheCost = 15,
+        /// <summary>As Avalanche: one that the patrol or a cannon started. No other avalanche kind counts those.</summary>
+        BlastedAvalanche = 16,
+        /// <summary>As Avalanche, from size 3 on: it injured nobody and destroyed no building.</summary>
+        CloseCall = 17,
     }
 
     // Stripped saved AQN as a literal. Rules in SkiRunBinding.cs "SELF-ALIAS"
@@ -70,15 +78,16 @@ namespace SkiResortMod.Systems
         public int m_Told;
         /// <summary>The lift's base station, the trail or the place. Null after a load = it was gone at save time.</summary>
         public Entity m_Subject;
+        /// <summary>The kinds of SkiRecordRules.ByVolume: the snow in m³, 0 = not known. Else 0.</summary>
         public int m_Spare;
 
         /// <summary>Layout version this row was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
         public byte m_Version;
 
         /// <summary>A NEW row.</summary>
-        internal static SkiRecord New(SkiRecordKind kind, int month, int value, int extra = 0, Entity subject = default) => new SkiRecord
+        internal static SkiRecord New(SkiRecordKind kind, int month, int value, int extra = 0, Entity subject = default, int volumeM3 = 0) => new SkiRecord
         {
-            m_Kind = (byte)kind, m_Month = month, m_Value = value, m_Extra = extra, m_Since = month, m_Subject = subject, m_Version = CurrentVersion,
+            m_Kind = (byte)kind, m_Month = month, m_Value = value, m_Extra = extra, m_Since = month, m_Subject = subject, m_Spare = volumeM3, m_Version = CurrentVersion,
         };
 
         internal SkiRecordKind Kind => (SkiRecordKind)m_Kind;

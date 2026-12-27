@@ -400,7 +400,7 @@ namespace SkiResortMod.Settings
                     "small ones that reach nothing. They can destroy or damage buildings of every kind, and people can die. Their " +
                     "debris slows roads and tracks until it is cleared. An Early Disaster Warning System warns people before a " +
                     "slide. The game's Disaster Control view shows the slopes outside your ski areas where an avalanche can reach a building, a road or a track. " +
-                    "The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. " +
+                    "The color is the largest avalanche that can arrive there: yellow is small, red is medium, purple is large or historic. " +
                     "Needs the city's Natural disasters setting on. Default off."
                 },
                 {

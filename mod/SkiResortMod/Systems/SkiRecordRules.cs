@@ -36,6 +36,12 @@ namespace SkiResortMod.Systems
             kind == SkiRecordKind.BusiestDay ? 50 : kind == SkiRecordKind.Rides ? 200 : kind == SkiRecordKind.Vertical ? 1000 : kind == SkiRecordKind.Depth ? 50 :
             kind == SkiRecordKind.NewSnow ? 15 : kind == SkiRecordKind.Avalanche || kind == SkiRecordKind.AvalanchesDay ? 3 : 1;
 
+        /// <summary>The kinds whose record is the avalanche with the most snow (AvalancheLookRules.VolumeM3), not the largest size.</summary>
+        public static bool ByVolume(SkiRecordKind kind) => kind == SkiRecordKind.Avalanche || kind == SkiRecordKind.BlastedAvalanche || kind == SkiRecordKind.CloseCall;
+
+        /// <summary>An avalanche large enough to destroy a building that hurt nobody and destroyed none.</summary>
+        public static bool CloseCall(int size, int lost, int hurt) => size >= 3 && lost == 0 && hurt == 0;
+
         public static int Find(List<SkiRecord> rows, SkiRecordKind kind)
         {
             for (int i = 0; i < rows.Count; i++)
@@ -45,18 +51,18 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A value of the month <paramref name="month"/>. False = it beats nothing.</summary>
-        public static bool Raise(List<SkiRecord> rows, SkiRecordKind kind, int month, int firstMonth, int value, int extra = 0, Entity subject = default)
+        public static bool Raise(List<SkiRecord> rows, SkiRecordKind kind, int month, int firstMonth, int value, int extra = 0, Entity subject = default, int volumeM3 = 0)
         {
             if (value <= 0)
                 return false;
             int at = Find(rows, kind);
             if (at < 0)
             {
-                rows.Add(SkiRecord.New(kind, month, value, extra, subject));   // SPARE-OK: a new row
+                rows.Add(SkiRecord.New(kind, month, value, extra, subject, volumeM3));   // SPARE-OK: a new row
                 return true;
             }
             SkiRecord r = rows[at];
-            if (value < r.m_Value || (value == r.m_Value && (kind != SkiRecordKind.Avalanche || extra <= r.m_Extra)))
+            if (!Beats(kind, value, volumeM3, r))
                 return false;
             if (Season(month, firstMonth) != Season(r.m_Month, firstMonth))
                 r.m_Before = r.m_Value;
@@ -65,6 +71,8 @@ namespace SkiResortMod.Systems
             r.m_Value = value;
             r.m_Extra = extra;
             r.m_Subject = subject;
+            if (ByVolume(kind))
+                r.m_Spare = volumeM3;
             rows[at] = r;
             return true;
         }
@@ -193,8 +201,13 @@ namespace SkiResortMod.Systems
 
         private static int Place(in SkiRecord r) => Array.IndexOf(Order, r.Kind);
 
-        /// <summary>Of one kind. An avalanche of the same size beats a shorter one.</summary>
-        private static bool Beats(in SkiRecord a, in SkiRecord b) => a.m_Value > b.m_Value || (a.Kind == SkiRecordKind.Avalanche && a.m_Value == b.m_Value && a.m_Extra > b.m_Extra);
+        private static bool Beats(in SkiRecord a, in SkiRecord b) => Beats(a.Kind, a.m_Value, a.m_Spare, b);
+
+        /// <summary>Of one kind. Avalanches compare by their snow. A row without a volume loses to one of its size or larger that has one.</summary>
+        private static bool Beats(SkiRecordKind kind, int value, int volumeM3, in SkiRecord b) =>
+            !ByVolume(kind) || volumeM3 <= 0 ? value > b.m_Value :
+            b.m_Spare <= 0 ? value >= b.m_Value :
+            volumeM3 > b.m_Spare || (volumeM3 == b.m_Spare && value > b.m_Value);
 
         /// <summary>SkiNews.m_Key of a record: the season and the kind.</summary>
         public static int NewsKey(SkiRecordKind kind, int month, int firstMonth) => Season(month, firstMonth) * 32 + (int)kind;

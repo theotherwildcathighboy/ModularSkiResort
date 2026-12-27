@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 168;
+export const HUB_CONTRACT = 169;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2526,7 +2526,7 @@ export interface NewsRow {
 
 /** The kinds of records (C# SkiRecordKind, saved: append only). */
 export const RECORD = { BusiestDay: 1, Rides: 2, Line: 3, Vertical: 4, SeasonGuests: 5, SeasonNet: 6, SeasonMonths: 7, Depth: 8, NewSnow: 9, Avalanche: 10, AvalanchesDay: 11,
-  BuildingsLost: 12, NoInjury: 13 } as const;
+  BuildingsLost: 12, NoInjury: 13, TreesLost: 14, AvalancheCost: 15, BlastedAvalanche: 16, CloseCall: 17 } as const;
 
 /** `records`: the best of each kind, per ski area and for the avalanches outside them. */
 export interface RecordRow {
@@ -2536,10 +2536,12 @@ export interface RecordRow {
   kind: number;
   /** Month key of the record. A season's: its last month with guests. */
   month: number;
-  /** Skiers, rides, people, m, cm, money, months, avalanches or buildings. Avalanche: the size, 1 to 5. */
+  /** Skiers, rides, people, m, cm, money, months, avalanches, buildings or trees. Avalanche, BlastedAvalanche, CloseCall: the size, 1 to 5. */
   value: number;
-  /** Avalanche: its length in m. NoInjury: the month key from which nobody was injured until now. Else 0. */
+  /** The same three: the length in m. NoInjury: the month key from which nobody was injured until now. Else 0. */
   extra: number;
+  /** The same three: the snow in m³, 0 = not known. Else 0. Of two avalanches the one with more snow is the record. */
+  volume: number;
   /** The record as it stood before the season of `month`, 0 = none. */
   before: number;
   /** The lift, the trail or the place, "" = none or gone. */

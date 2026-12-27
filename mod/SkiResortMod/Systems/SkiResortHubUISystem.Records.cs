@@ -64,6 +64,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.m_Value);
                 writer.PropertyName("extra");
                 writer.Write(r.m_Extra);
+                writer.PropertyName("volume");
+                writer.Write(SkiRecordRules.ByVolume(r.Kind) ? r.m_Spare : 0);
                 writer.PropertyName("before");
                 writer.Write(r.m_Before);
                 writer.PropertyName("name");

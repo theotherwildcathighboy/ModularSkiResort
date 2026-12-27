@@ -593,6 +593,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 169 (snow of an avalanche): `RecordRow` has `volume`, the snow in m³ (`AvalancheLookRules.VolumeM3`). It is 0 for the other kinds and for a row from before
+  the volumes. The kinds 14 to 17 are new: trees lost, costliest avalanche, largest one by a blast and biggest close call.
 - 168 (snow load): the binding `snowLoads`: one row per trail with a high snow load (`SkiHazardSystem.Loads`), with what its slide reaches. `names` has the first 3 buildings. The
   trigger `snowLoad` (trail, `LoadHold`) orders the blast or keeps the trail closed. A held trail sends `hazardUntilMin` -2.
 - 167 (records): new binding `records`, rows of `{ sign, kind, month, value, extra, before, name }`, one per kind of record and ski area. `sign` is Null for the avalanches

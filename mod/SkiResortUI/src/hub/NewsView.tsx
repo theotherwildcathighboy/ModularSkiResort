@@ -99,7 +99,7 @@ function newsParts(n: NewsRow, c: City): Parts {
       const r = recordOfNews(n), at = lift ? lift.name : trail ? trail.name : "";
       return {
         icon: ofAvalanches(r.kind) ? warn(false) : <AssetIcon src="Media/Game/Icons/Trophy.svg" className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsRecord} args={{ NAME: recordName(r.kind, t) }} />,
-        detail: at !== "" ? <>{at}</> : undefined, worth: recordValue(r.kind, r.value, r.extra, c.inches, t),
+        detail: at !== "" ? <>{at}</> : undefined, worth: recordValue(r.kind, r.value, c.inches, t),
         open: here ? () => { if (!isFoldOpen(folds$.value, "history", "records")) toggleFold("history", "records"); historyToday$.update(false); openFor(c, n.sign, "history"); } : undefined,
       };
     }
