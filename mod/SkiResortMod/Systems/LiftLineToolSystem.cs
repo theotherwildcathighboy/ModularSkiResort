@@ -494,7 +494,7 @@ namespace SkiResortMod.Systems
                 Reset("stopped");
                 ResetSections(false);
                 m_Stash = null;
-                m_DropAct = false;
+                m_DropAct = m_TypeAsked = false;
                 m_Ghost = m_StationsShown = false;
                 m_GhostEdit = null;
                 m_GhostRevision = -1;
@@ -589,8 +589,11 @@ namespace SkiResortMod.Systems
             }
             if (IsActive)
             {
-                if (type != m_Preset)
-                    ChangeType(type, why);
+                m_TypeAsked = type != m_Preset;
+                m_AskedType = type;
+                m_AskedWhy = why;
+                if (m_TypeAsked && !KeepsLine(type))
+                    ChangeType();
                 return true;
             }
             m_Preset = type;
@@ -607,18 +610,33 @@ namespace SkiResortMod.Systems
         internal bool TypeFree => m_State == ToolState.PickBase || ((m_Script == null || m_Script.Final) && m_Base.Kind == LiftLineEndKind.Ground &&
             (m_State == ToolState.PickTop || (m_State == ToolState.Edit && m_Top.Kind == LiftLineEndKind.Ground)));
 
-        /// <summary>Another type for the open tool. The picked ends stay when they are open ground: the same line in the new type, with its own
-        /// towers, price and refusals. Else the line is dropped.</summary>
-        private void ChangeType(LiftTypeDef type, string why)
+        // Another type, asked for by the hub or the key: a line that stays is planned again in the tool's next update, because a pick writes to
+        // ToolOutputBarrier, which is closed in UIUpdate
+        private bool m_TypeAsked;
+        private LiftTypeDef m_AskedType;
+        private string m_AskedWhy;
+
+        private bool KeepsLine(LiftTypeDef type) => type != null && m_State != ToolState.PickBase && TypeFree;
+
+        /// <summary>The asked type for the open tool. The line in progress is dropped.</summary>
+        private void ChangeType()
         {
-            bool keep = type != null && m_State != ToolState.PickBase && TypeFree, second = keep && m_State == ToolState.Edit;
-            LineEnd a = m_Base, b = m_Top;
+            m_TypeAsked = false;
             if (m_State != ToolState.PickBase)
-                Mod.Log.Info($"LiftLine [tool]: type changed to {(type != null ? type.Id : "any")} ({why}) — the {m_State} line is {(keep ? "planned again" : "dropped")}");
-            m_Preset = type;
+                Mod.Log.Info($"LiftLine [tool]: type changed to {(m_AskedType != null ? m_AskedType.Id : "any")} ({m_AskedWhy}) — the {m_State} line is " +
+                             (KeepsLine(m_AskedType) ? "planned again" : "dropped"));
+            m_Preset = m_AskedType;
             Reset("type changed");
-            if (keep && PickEnd(a, type) && second)
-                PickEnd(b, type);   // too near for this type: its notice shows and the line follows the cursor again
+        }
+
+        /// <summary>The same line in the asked type, with its own towers, price and refusals. Only in the tool's own update.</summary>
+        private void ReplanAsType()
+        {
+            bool keep = KeepsLine(m_AskedType), second = keep && m_State == ToolState.Edit;
+            LineEnd a = m_Base, b = m_Top;
+            ChangeType();
+            if (keep && PickEnd(a, m_Preset) && second)
+                PickEnd(b, m_Preset);   // too near for this type: its notice shows and the line follows the cursor again
         }
 
         /// <summary>False after an exception (until the next load) or outside a game. The hub then uses the vanilla net tool
@@ -991,6 +1009,8 @@ namespace SkiResortMod.Systems
             m_HasHit = live && GetRaycastResult(out ControlPoint cp, out bool _) && TakeHit(cp);
             if (DropNotedAct())
                 return;
+            if (m_TypeAsked)
+                ReplanAsType();
 
             switch (m_State)
             {
