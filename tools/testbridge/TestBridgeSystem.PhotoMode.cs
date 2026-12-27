@@ -19,6 +19,13 @@ namespace SkiTestBridge
             var render = World.GetOrCreateSystemManaged<PhotoModeRenderSystem>();
             if (args["on"] != null)
                 ui.Activate((bool)args["on"]);
+            // A camera that follows something (orbit) stays in orbit mode when Photo Mode opens: free it, or no camera can be set.
+            if (((bool?)args["on"] ?? false) && m_Camera.activeCameraController != (IGameCameraController)m_Camera.cinematicCameraController)
+            {
+                m_Camera.cinematicCameraController.TryMatchPosition(m_Camera.activeCameraController);
+                m_Camera.activeCameraController = m_Camera.cinematicCameraController;
+                ui.orbitMode = false;
+            }
             if (args["cam"] is JObject cam)
                 SetCinematicCamera(cam);
             if (args["set"] is JObject set)
