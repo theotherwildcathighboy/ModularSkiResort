@@ -1,21 +1,23 @@
 /*
  * src/hub/Records.tsx - the block "Records" at the end of the History page: the best days and seasons of the ski area and its avalanches, eight rows
- * at first, the others under "More records". The same words name a record in the news (NewsView.tsx).
+ * at first, the others under "More records". The same words name a record in the news (NewsView.tsx). The skier, the lift or the trail of a record is
+ * a button: the skier is selected and the camera follows, a trail opens its card, and the camera flies to a trail or a lift.
  * Panel file (gate R11): subscribes records$.
  */
 import { Fragment } from "react";
 import { useValue } from "cs2/api";
-import { Unit } from "cs2/l10n";
+import { LocalizedEntityName, Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
-import { RECORD, records$, resorts$, sameEntity } from "../bindings";
+import { NULL_ENTITY, RECORD, hubTriggers, records$, resorts$, sameEntity } from "../bindings";
 import type { RecordRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { AvalancheSize } from "./AvalancheSize";
 import { Fold } from "./fit";
 import { monthOfKey, seasonIsOneYear, seasonOf, yearOfKey } from "./historyRules";
+import { openTrail } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
-import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, numArg, useUnits } from "./parts";
-import { OF_SEASON, bySnow, recordBook, snowVolume } from "./recordRules";
+import { Divider, InfoLine, LocText, NameButton, Num, PagePart, SignedNum, numArg, useUnits } from "./parts";
+import { OF_SEASON, bySnow, recordBook, recordLink, snowVolume } from "./recordRules";
 import type { RecordLine } from "./recordRules";
 import { snowArg } from "./SnowReport";
 import styles from "./hub.module.scss";
@@ -60,17 +62,23 @@ function when(l: RecordLine, t: Translate): string | JSX.Element {
 export function Records({ sign, nowKey, inches, t }: { sign: Entity | null; nowKey: number; inches: boolean; t: Translate }): JSX.Element | null {
   const book = recordBook(useValue(records$), sign, nowKey), areas = useValue(resorts$).filter((a) => a.kind === 0), feet = useUnits().lengthImperial;
   if (book.top.length === 0 && book.outside.length === 0) return null;
-  /** Where, and of an avalanche how long and how much snow. */
-  const place = (r: RecordRow): JSX.Element | string => {
-    const area = !sign && areas.length > 1 ? areas.find((a) => sameEntity(a.sign, r.sign)) : undefined;
-    const at = [r.name, area ? area.name : ""].filter((x) => x !== "").join(", ");
-    if (!bySnow(r.kind)) return at;
-    const N = numArg(snowVolume(r.volume, feet), Unit.Integer);
-    const parts = [
-      ...(at !== "" ? [at] : []), ...(r.extra > 0 ? [numArg(r.extra, Unit.Height)] : []),
+  /** Who or where, and of an avalanche how long and how much snow. */
+  const place = (r: RecordRow): JSX.Element | null => {
+    const to = recordLink(r), area = !sign && areas.length > 1 ? areas.find((a) => sameEntity(a.sign, r.sign)) : undefined;
+    const go = to === "skier" ? () => hubTriggers.selectSkier(r.subject) : to === "lift" ? () => hubTriggers.focusLift(r.subject, NULL_ENTITY) : () => openTrail(r.subject);
+    const N = numArg(snowVolume(r.volume, feet), Unit.Integer), named = to !== "" || r.name !== "";
+    const facts = !bySnow(r.kind) ? [] : [
+      ...(r.extra > 0 ? [numArg(r.extra, Unit.Height)] : []),
       ...(r.volume > 0 ? [feet ? <LocText entry={HUB_FMT.cubicYards} args={{ N }} /> : <LocText entry={HUB_FMT.cubicMeters} args={{ N }} />] : []),
     ];
-    return parts.length === 0 ? "" : <>{parts.map((p, i) => <Fragment key={i}>{i > 0 ? " · " : ""}{p}</Fragment>)}</>;
+    if (!named && !area && facts.length === 0) return null;
+    return (
+      <div className={styles.recordPlace}>
+        {to !== "" ? <NameButton name={to === "skier" ? <LocalizedEntityName value={r.skier} /> : r.name} onSelect={go} /> : named && <div className={styles.infoValueName}>{r.name}</div>}
+        {area && <div className={styles.infoValueName}>{(named ? ",\u00a0" : "") + area.name}</div>}
+        {facts.length > 0 && <div className={styles.recordFacts}>{facts.map((p, i) => <Fragment key={i}>{i > 0 || named || area ? "\u00a0· " : ""}{p}</Fragment>)}</div>}
+      </div>
+    );
   };
   const line = (l: RecordLine): JSX.Element[] => {
     const at = place(l.row), key = `${l.row.kind}`;
@@ -81,7 +89,7 @@ export function Records({ sign, nowKey, inches, t }: { sign: Entity | null; nowK
           <div className={styles.recordWhen}>{when(l, t)}</div>
         </div>
       )} />,
-      ...(at !== "" ? [<InfoLine key={key + "p"} sub label={at} />] : []),
+      ...(at ? [<InfoLine key={key + "p"} sub label={at} />] : []),
     ];
   };
   const count = book.top.length + book.more.length + book.outside.length;

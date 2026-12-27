@@ -1984,7 +1984,7 @@ function run(srcDir) {
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
       // rows that hold text: em of the text
-      infoLine: "calc(1.3em + 10rem)", overlayItem: "calc(1.3em + 10rem)", liftFly: "1.4em", skierCardPlace: "1.4em", pisteToggle: "1.6em", popoverRow: "1.45em",
+      infoLine: "calc(1.3em + 10rem)", overlayItem: "calc(1.3em + 10rem)", liftFly: "1.4em", nameButton: "1.4em", pisteToggle: "1.6em", popoverRow: "1.45em",
       problemSlot: "1.45em", runFly: "1.9em",
       // 1.1 hub life (H-C): the status line as the Today card's button keeps the status row's height
       statusButton: "1.6em",
@@ -4024,9 +4024,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168; snow of an avalanche: 169)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168; snow of an avalanche: 169; skier of a record: 170)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 169, true]);
+      [true, 170, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -5080,9 +5080,9 @@ function run(srcDir) {
 
   // The records: which rows in what order, the season card's stamp and the news line from the same book
   {
-    const K = BIND.RECORD, A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NONE = { index: 0, version: 0 }, at = (y, m) => y * 12 + m, now = at(2033, 1);
+    const K = BIND.RECORD, A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NONE = { index: 0, version: 0 }, at = (y, m) => y * 12 + m, now = at(2033, 1), noName = { __Type: "names.CustomName", name: "" };
     HR.setSeasonFirstMonth0(6);
-    const r = (kind, value, o) => Object.assign({ sign: A, kind, month: at(2032, 0), value, extra: 0, volume: 0, before: 0, name: "" }, o), kinds = (l) => l.map((x) => x.row.kind);
+    const r = (kind, value, o) => Object.assign({ sign: A, kind, month: at(2032, 0), value, extra: 0, volume: 0, before: 0, name: "", subject: NONE, skier: noName }, o), kinds = (l) => l.map((x) => x.row.kind);
     const all = Object.values(K).map((k) => r(k, 5, { extra: k === K.NoInjury ? now : 0 }));
     const full = RC.recordBook(all, A, now), part = RC.recordBook(all.filter((x) => x.kind !== K.Avalanche && x.kind !== K.Rides), A, now);
     eq("T-record.1 eight rows first, at most three of avalanches, every kind once, a kind without a value gives its place to the next",
@@ -5119,6 +5119,19 @@ function run(srcDir) {
     eq("T-record.7 the hub names trails and lifts by its own rows, never by the game's label", [labels, /if \(sign == Entity\.Null\)\s+return m_NameSystem\.GetRenderedLabelName/.test(place), /TryLiftOfBase\(r\.m_Subject/.test(place), /TryRunName\(r\.m_Subject/.test(place)],
       [["Merge building", "Records r.m_Subject", "SkiDay road", "SkierCard place"], true, true, true]);
     eq("T-record.8 the trophy is for good news", Object.keys(K).filter((k) => RC.ofAvalanches(K[k])), ["Avalanche", "AvalanchesDay", "BuildingsLost", "TreesLost", "AvalancheCost", "BlastedAvalanche", "CloseCall"]);
+    // The name under a record: a click on the skier, the lift or the trail; a row without its subject has none
+    const S = { index: 90, version: 3 }, T = { index: 91, version: 1 }, skier = { __Type: "names.FormattedName", nameId: "Assets.CITIZEN_NAME_FORMAT", nameArgs: {} };
+    const tallest = r(K.Vertical, 7315, { subject: S, skier }), story = (o) => Object.assign({ kind: BIND.NEWS.Record, sign: A, month: 5, key: 2032 * 32 + K.Vertical, count: 7315, total: 0, subject: S }, o);
+    eq("T-record.13 a name is a click for the skier, the lift and a trail of an avalanche; not for a gone one, a place in the city or a kind without a name",
+      [tallest, r(K.Vertical, 7315), r(K.Line, 80, { name: "Quad", subject: T }), r(K.Avalanche, 4, { name: "Bowl", subject: T }), r(K.TreesLost, 9, { name: "Bowl", subject: T }), r(K.Line, 80), r(K.Avalanche, 5, { sign: NONE, name: "Riverside", subject: T }), r(K.Rides, 9)].map(RC.recordLink),
+      ["skier", "", "lift", "trail", "trail", "", "", ""]);
+    eq("T-record.14 the news names the skier while the book has the same one", [story({}), story({ subject: T }), story({ sign: B }), story({ subject: NONE }), story({ key: 2032 * 32 + K.Line })].map((n) => RC.skierOfNews(n, [r(K.Vertical, 7315, { sign: B }), tallest]) === skier),
+      [true, false, false, false, false]);
+    const riders = mod("Systems/SkiResortHubUISystem.Riders.cs"), act = riders.slice(riders.indexOf("void ApplySelectSkier"), riders.indexOf("bool IsAliveInCity") + 260);
+    eq("T-record.15 a click selects the citizen and moves the camera only while it is alive, in the city and somewhere; the row sends it under the same condition",
+      [/if \(refused != null\)\s+return;\s+m_SelectedInfo\.SetSelection\(citizen\);\s+m_SelectedInfo\.Focus\(citizen\);/.test(act), /EntityManager\.Live\(citizen\) && EntityManager\.HasComponent<Citizen>\(citizen\) && !CitizenUtils\.IsDead/.test(act),
+        /bool skier = r\.Kind == SkiRecordKind\.Vertical && IsAliveInCity\(r\.m_Subject\)/.test(place), /now != m_RecordsSeen \|\| RecordSkierLeft\(\)/.test(place),
+        /to === "skier" \? \(\) => hubTriggers\.selectSkier\(r\.subject\)/.test(tsx)], [true, true, true, true, true]);
     eq("T-record.6 only a record's line has an x", [page.includes("n.kind !== NEWS.Record ? <div className={styles.lookClose} />"), (page.match(/closeRecordNews/g) || []).length], [true, 1]);
   }
 

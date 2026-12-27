@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 169;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 170;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -534,7 +534,7 @@ namespace SkiResortMod.Systems
             SetPassPrice,                    // the Money view's season pass slider (Int = the price in money)
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4)
-            RidersOpen, SelectRider, FollowSkier, SetLiftClosed, SetLiftSummer,   // the lift riders (SkiResortHubUISystem.Riders.cs)
+            RidersOpen, SelectRider, SelectSkier, FollowSkier, SetLiftClosed, SetLiftSummer,   // the lift riders (SkiResortHubUISystem.Riders.cs)
             OpenTrail, OpenLift,             // the skier card's name buttons (SkiResortHubUISystem.SkierCard.cs; Entity2 = the lift's top)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
@@ -984,6 +984,7 @@ namespace SkiResortMod.Systems
             // The lift riders (SkiResortHubUISystem.Riders.cs).
             AddBinding(new TriggerBinding<Entity>(Group, "ridersOpen", OnRidersOpen));
             AddBinding(new TriggerBinding<Entity>(Group, "selectRider", OnSelectRider));
+            AddBinding(new TriggerBinding<Entity>(Group, "selectSkier", OnSelectSkier));
             AddBinding(new TriggerBinding<Entity>(Group, "followSkier", OnFollowSkier));
             AddBinding(new TriggerBinding<Entity>(Group, "openTrail", OnOpenTrail));
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "openLift", OnOpenLift));
@@ -1465,6 +1466,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.OpenTrail:
                 case RequestKind.OpenLift:        // its second argument may be Null
                 case RequestKind.SelectRider:     // a rider gone since the push is refused here
+                case RequestKind.SelectSkier:
                 case RequestKind.SetLiftClosed:
                 case RequestKind.SetLiftSummer:
                 case RequestKind.FollowSkier:     // the picked lift's base station
@@ -1688,6 +1690,7 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
+                case RequestKind.SelectSkier:
                 case RequestKind.FollowSkier:
                 case RequestKind.SetLiftClosed:
                 case RequestKind.SetLiftSummer:

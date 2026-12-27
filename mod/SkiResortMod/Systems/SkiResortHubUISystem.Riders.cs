@@ -8,7 +8,7 @@
 // service, shared, topEnd}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
 // a trigger, an area switch or a Close lift / Open lift applied (SkiRiderSystem.ServiceRevision); pushed only when the snapshot changed.
-// Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed), setLiftSummer (lift, open).
+// Triggers: ridersOpen (lift: Null = none), selectRider (creature), selectSkier (citizen), followSkier (lift), setLiftClosed (lift, closed), setLiftSummer (lift, open).
 // Reads SkiRiderSystem's public API only (L1-REPORT.md section 2, L2-REPORT.md section 2): DayCounts, RidersOf(Holding), ServiceOf,
 // IsPlayerClosed, ServiceRevision, RequestClose / RequestOpen, and L3's HubRiders (SkiRiderSystem.Hub.cs: the visible riders to name).
 // Main thread, UIUpdate.
@@ -18,7 +18,9 @@ using System;
 using System.Collections.Generic;
 using Colossal.Entities;            // EntityManager.TryGetComponent
 using Colossal.UI.Binding;
+using Game.Citizens;
 using Game.Common;
+using Game.UI.InGame;
 using Unity.Entities;
 
 namespace SkiResortMod.Systems
@@ -115,6 +117,9 @@ namespace SkiResortMod.Systems
         private void OnSelectRider(Entity creature) =>
             Trigger("selectRider", new Request { Kind = RequestKind.SelectRider, Entity = creature });
 
+        private void OnSelectSkier(Entity citizen) =>
+            Trigger("selectSkier", new Request { Kind = RequestKind.SelectSkier, Entity = citizen });
+
         private void OnFollowSkier(Entity lift) =>
             Trigger("followSkier", new Request { Kind = RequestKind.FollowSkier, Entity = lift });
 
@@ -148,6 +153,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.SelectRider:
                     ApplySelectRider(r.Entity, r.Source);
+                    break;
+                case RequestKind.SelectSkier:
+                    ApplySelectSkier(r.Entity, r.Source);
                     break;
                 case RequestKind.FollowSkier:
                     ApplyFollowSkier(r.Entity, r.Source);
@@ -209,6 +217,26 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"selectRider {SkiLog.Ent(body)}: selected";
             Mod.Log.Info($"Hub [riders] selected rider {SkiLog.Ent(body)}{SourceSuffix(source)}");
         }
+
+        /// <summary>A citizen by name, wherever it is: selected, and the game's camera follows it. The camera goes to the citizen's body or to the
+        /// building it is in (SelectedInfoUISystem.FilterPositionTarget, 1.7.0f1:852). Without a position the game would deselect it at once and
+        /// the camera would follow nothing, so that is refused.</summary>
+        private void ApplySelectSkier(Entity citizen, string source)
+        {
+            int part = -1;
+            string refused = !IsAliveInCity(citizen) ? "gone"
+                : !SelectedInfoUISystem.TryGetPosition(citizen, EntityManager, ref part, out _, out _, out _, out _) ? "no position" : null;
+            LastTriggerText = $"selectSkier {SkiLog.Ent(citizen)}: {(refused == null ? "selected" : "refused, " + refused)}";
+            Mod.Log.Info($"Hub [riders] citizen {SkiLog.Ent(citizen)} {(refused == null ? "selected, the camera follows" : "not selected: " + refused)}{SourceSuffix(source)}");
+            if (refused != null)
+                return;
+            m_SelectedInfo.SetSelection(citizen);
+            m_SelectedInfo.Focus(citizen);
+        }
+
+        /// <summary>A citizen who left the city is Deleted. A dead one stays for a while.</summary>
+        private bool IsAliveInCity(Entity citizen) =>
+            EntityManager.Live(citizen) && EntityManager.HasComponent<Citizen>(citizen) && !CitizenUtils.IsDead(EntityManager, citizen);
 
         /// <summary>"Follow a skier" of the picked lift: a random visible rider of that lift (on a chair when any, else held or standing in
         /// line; never one on the way, which is hidden), selected and

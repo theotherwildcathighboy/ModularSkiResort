@@ -3089,7 +3089,7 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: center;
 }
 
-.skierCardPlace {
+.nameButton {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -3108,7 +3108,7 @@ $tabH: calc(24rem * var(--fontScale));
   pointer-events: auto;
 }
 
-.skierCardPlace:hover {
+.nameButton:hover {
   background-color: var(--hoverColorNormal);
 }
 
@@ -5248,6 +5248,23 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: row;
   align-items: center;
+}
+
+// Under a record: the name, the ski area, the numbers. The two names give way, the numbers never.
+.recordPlace {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.recordPlace .infoValueName {
+  flex-shrink: 1;
+  max-width: 100%;
+}
+
+.recordFacts {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .recordWhen {

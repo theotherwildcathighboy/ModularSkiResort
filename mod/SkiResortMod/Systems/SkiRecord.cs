@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
         Rides = 2,
         /// <summary>People in one line, at the lift m_Subject.</summary>
         Line = 3,
-        /// <summary>Meters of lift rise one skier skied down in one day.</summary>
+        /// <summary>Meters of lift rise the citizen m_Subject skied down in one day.</summary>
         Vertical = 4,
         /// <summary>Guests in one season; m_Month = its last month with guests.</summary>
         SeasonGuests = 5,
@@ -76,7 +76,7 @@ namespace SkiResortMod.Systems
         public int m_Since;
         /// <summary>The last season (SeasonReportRules.SeasonOfKey) in which the news told of this record. 0 = never.</summary>
         public int m_Told;
-        /// <summary>The lift's base station, the trail or the place. Null after a load = it was gone at save time.</summary>
+        /// <summary>The lift's base station, the trail, the citizen or the place. Null after a load = it was gone at save time.</summary>
         public Entity m_Subject;
         /// <summary>The kinds of SkiRecordRules.ByVolume: the snow in m³, 0 = not known. Else 0.</summary>
         public int m_Spare;

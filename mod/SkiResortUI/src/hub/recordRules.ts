@@ -4,6 +4,7 @@
  * same when a kind has no value yet: the next one takes its place.
  * Pure (test-hub-rules T-record).
  */
+import type { Name } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
 import { RECORD, sameEntity } from "../bindings";
 import type { NewsRow, RecordRow } from "../bindings";
@@ -49,6 +50,20 @@ export interface RecordBook { top: RecordLine[]; more: RecordLine[]; outside: Re
 
 const isCity = (r: RecordRow): boolean => r.sign.index === 0;
 
+const NO_NAME = { __Type: "names.CustomName", name: "" } as Name;
+
+/** What a click on the name under a record goes to, "" = nothing: no name, or a place outside the ski areas. */
+export function recordLink(r: RecordRow): "skier" | "lift" | "trail" | "" {
+  if (r.subject.index === 0 || isCity(r)) return "";
+  return r.kind === RECORD.Vertical ? "skier" : r.name === "" ? "" : r.kind === RECORD.Line ? "lift" : ofAvalanches(r.kind) ? "trail" : "";
+}
+
+/** The skier of a record's news line, null when it is another record, or the book has a better skier by now, or the citizen is gone. */
+export function skierOfNews(n: NewsRow, rows: readonly RecordRow[]): Name | null {
+  const row = rows.find((r) => sameEntity(r.sign, n.sign) && sameEntity(r.subject, n.subject) && r.kind === n.key % 32);
+  return row && recordLink(row) === "skier" ? row.skier : null;
+}
+
 function lineOf(r: RecordRow, nowKey: number): RecordLine {
   const run = r.kind === RECORD.NoInjury ? nowKey - r.extra : 0, now = run > 0 && run >= r.value;
   return { row: r, value: now ? run : r.value, now };
@@ -91,5 +106,5 @@ export function seasonAhead(rows: readonly RecordRow[], sign: Entity, season: nu
 
 /** The record a news entry is about, as a row of the book. Its key is the season times 32 plus the kind (C# SkiRecordRules.NewsKey). */
 export function recordOfNews(n: NewsRow): RecordRow {
-  return { sign: n.sign, kind: n.key % 32, month: n.month, value: n.count, extra: n.total, volume: 0, before: 0, name: "" };
+  return { sign: n.sign, kind: n.key % 32, month: n.month, value: n.count, extra: n.total, volume: 0, before: 0, name: "", subject: n.subject, skier: NO_NAME };
 }

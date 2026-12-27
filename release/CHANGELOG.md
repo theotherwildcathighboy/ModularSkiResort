@@ -280,6 +280,7 @@ Notes...
 - The list "Notices" names each problem and what it costs you. You can hide a hint, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are hidden for one day only.
 - "News" on the Overview opens a new page: the result of each ski season, stars, season goals, avalanches, and lifts that had no power. Each line leads to its place. The news is saved with your city, and a number shows how many are new.
 - The History view ends with "Records": the busiest day, the best season, the deepest snow, the largest avalanche and more, for each ski area and for the whole city. A broken record is in the news. A city from an older version starts with what its history holds.
+- A click on a name under a record goes to the trail or the lift. A click on the skier with the most vertical in a day selects that person, and the camera follows.
 - In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
 - A new ski area in a city that already had skiers shows what is missing too.
 - Ctrl+Shift+J opens and closes the hub. You can set another key in the options.

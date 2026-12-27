@@ -141,8 +141,9 @@ namespace SkiResortMod.Systems
         public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
         /// <summary>The snow depth at the summit at the same read as NewSnowCm, whole cm, -1 unknown. For the records.</summary>
         public int SummitDepthCm = -1;
-        /// <summary>The most lift rise one skier has skied down today, m. For the records.</summary>
+        /// <summary>The most lift rise one skier has skied down today, m, and that citizen's key (0 = none). For the records.</summary>
         public float MostVerticalM;
+        public long MostVerticalBy;
         /// <summary>Groomed counts tonight's shift (SkiResortDayRules.GroomTonight), not last night's. Memory only.</summary>
         public bool GroomTonight;
         /// <summary>The area's avalanche danger level of the last event or the first read (0..4, -1 = not read yet), and a new level that
@@ -328,6 +329,15 @@ namespace SkiResortMod.Systems
             Clear(sinceLoad);
         }
 
+        /// <summary>One skier has <paramref name="dayM"/> of lift rise today. The first one at a height keeps it.</summary>
+        public void NoteMostVertical(long citizen, float dayM)
+        {
+            if (!(dayM > MostVerticalM))
+                return;
+            MostVerticalM = dayM;
+            MostVerticalBy = citizen;
+        }
+
         /// <summary>Every counter of the day at 0. Yesterday is kept.</summary>
         public void Clear(bool sinceLoad)
         {
@@ -337,6 +347,7 @@ namespace SkiResortMod.Systems
             LodgeLunches.Clear();
             VerticalM = 0.0;
             MostVerticalM = 0f;
+            MostVerticalBy = 0;
             LastBoardMinute = -1;
             Capped = false;
             SinceLoad = sinceLoad;

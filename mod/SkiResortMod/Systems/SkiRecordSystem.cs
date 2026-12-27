@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
                 changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.Rides, month, first, area.Rides);
                 if (area.LongestLine(out long lift, out int line, out _))
                     changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.Line, month, first, line, 0, SkiResortDaySystem.EntityOf(lift));
-                changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.Vertical, month, first, (int)area.MostVerticalM);
+                changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.Vertical, month, first, (int)area.MostVerticalM, 0, SkiResortDaySystem.EntityOf(area.MostVerticalBy));
                 changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.Depth, month, first, area.SummitDepthCm);
                 changed |= SkiRecordRules.Raise(m_Rows, SkiRecordKind.NewSnow, month, first, area.NewSnowCm);
             }

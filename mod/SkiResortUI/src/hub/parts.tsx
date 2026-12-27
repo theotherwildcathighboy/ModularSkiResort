@@ -549,6 +549,15 @@ export function InfoLine({ label, value, tip, mark, header, sub, total, info, fl
   );
 }
 
+/** A name that goes somewhere (a trail, a lift, a person): the accent color. A long one is cut. */
+export function NameButton({ name, onSelect }: { name: string | JSX.Element; onSelect: () => void }): JSX.Element {
+  return (
+    <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.nameButton }} onSelect={onSelect}>
+      <div className={styles.infoValueName}>{name}</div>
+    </Button>
+  );
+}
+
 /** A dim XS sub-line under a receipt row (one text node: a string or one <LocText>) */
 export function SubLine({ children, tip }: { children: string | JSX.Element; tip?: ReactNode }): JSX.Element {
   return (

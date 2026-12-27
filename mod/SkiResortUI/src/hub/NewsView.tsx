@@ -2,16 +2,16 @@
  * src/hub/NewsView.tsx - the page behind "News" on the Overview: the hints that are put aside, with the way back, and what happened in the city's
  * ski areas, one fold per ski season. The newest season and every one with a new entry are open, the hints only while there is no news. A row opens
  * the page or the place it is about, and a record's row has an x (every other kind would be told again or is a fact to keep). An entry is over: what is wrong now stands on the Overview. The entries are saved (C# SkiNewsSystem); names, guests and money come from the hub's own rows, so they equal the pages.
- * Panel file (gate R11): subscribes news$, resorts$, selectedResort$, lifts$, runs$, history$, hiddenHints$.
+ * Panel file (gate R11): subscribes news$, resorts$, selectedResort$, lifts$, runs$, history$, hiddenHints$, records$.
  */
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit } from "cs2/l10n";
+import { LocalizedEntityName, Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
-import { NEWS, hiddenHints$, history$, hubTriggers, lifts$, news$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
-import type { HistoryArea, LiftRow, NewsRow, ResortRow, RunRow } from "../bindings";
+import { NEWS, hiddenHints$, history$, hubTriggers, lifts$, news$, records$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import type { HistoryArea, LiftRow, NewsRow, RecordRow, ResortRow, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { BackRow } from "./AttractionView";
@@ -26,14 +26,14 @@ import { lookLayout } from "./overviewRules";
 import type { LookRow } from "./overviewRules";
 import { AssetIcon, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg, useUnits } from "./parts";
 import { recordName, recordValue } from "./Records";
-import { ofAvalanches, recordOfNews } from "./recordRules";
+import { ofAvalanches, recordOfNews, skierOfNews } from "./recordRules";
 import { STAR_GLYPH } from "./ResortStars";
 import { SeasonName } from "./SeasonLink";
 import { HintRow } from "./WorthALook";
 import type { LookContext } from "./WorthALook";
 import styles from "./hub.module.scss";
 
-interface City { areas: readonly ResortRow[]; lifts: readonly LiftRow[]; runs: readonly RunRow[]; history: readonly HistoryArea[]; selected: Entity; inches: boolean; t: Translate }
+interface City { areas: readonly ResortRow[]; lifts: readonly LiftRow[]; runs: readonly RunRow[]; history: readonly HistoryArea[]; records: readonly RecordRow[]; selected: Entity; inches: boolean; t: Translate }
 
 /** Opens a page for a ski area of the news. */
 function openFor(c: City, sign: Entity, view: HubView): void {
@@ -96,10 +96,10 @@ function newsParts(n: NewsRow, c: City): Parts {
         detail: <LocText entry={HUB_FMT.newsPowerMonths} args={{ N: numArg(n.total, Unit.Integer) }} />,
       };
     case NEWS.Record: {
-      const r = recordOfNews(n), at = lift ? lift.name : trail ? trail.name : "";
+      const r = recordOfNews(n), at = lift ? lift.name : trail ? trail.name : "", skier = skierOfNews(n, c.records);
       return {
         icon: ofAvalanches(r.kind) ? warn(false) : <AssetIcon src="Media/Game/Icons/Trophy.svg" className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsRecord} args={{ NAME: recordName(r.kind, t) }} />,
-        detail: at !== "" ? <>{at}</> : undefined, worth: recordValue(r.kind, r.value, c.inches, t),
+        detail: skier ? <LocalizedEntityName value={skier} /> : at !== "" ? <>{at}</> : undefined, worth: recordValue(r.kind, r.value, c.inches, t),
         open: here ? () => { if (!isFoldOpen(folds$.value, "history", "records")) toggleFold("history", "records"); historyToday$.update(false); openFor(c, n.sign, "history"); } : undefined,
       };
     }
@@ -148,7 +148,7 @@ function NewsLine({ n, c }: { n: NewsRow; c: City }): JSX.Element {
 export function NewsView({ look }: { look: { rows: { faults: readonly LookRow[]; hints: readonly LookRow[] }; c: LookContext } | null }): JSX.Element {
   const t = useT();
   const news = useValue(news$), history = useValue(history$), hints = useValue(hiddenHints$);
-  const c: City = { areas: useValue(resorts$), lifts: useValue(lifts$), runs: useValue(runs$), history, selected: useValue(selectedResort$), inches: useUnits().depthImperial, t };
+  const c: City = { areas: useValue(resorts$), lifts: useValue(lifts$), runs: useValue(runs$), history, records: useValue(records$), selected: useValue(selectedResort$), inches: useUnits().depthImperial, t };
   const all = useMemo(() => sumAreas(history), [history]);
   const own = look ? hints.find((x) => x && sameEntity(x.sign, look.c.sign)) ?? null : null;
   const aside = look ? lookLayout(look.rows, own, () => false).hidden : [];

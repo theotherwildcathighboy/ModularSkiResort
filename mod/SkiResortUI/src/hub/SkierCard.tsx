@@ -6,23 +6,13 @@
  * Engine notes: EngineNotes/SkiResortHubUISystem.md, Near HubContract, 138.
  */
 import { useValue } from "cs2/api";
-import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { Button } from "cs2/ui";
 import { NULL_ENTITY, RIDER_FLAG, SKIER_PLACE, hubTriggers, sameEntity, skierCard$ } from "../bindings";
 import { useT } from "../l10n";
 import styles from "./hub.module.scss";
 import { HUB_FMT, HUB_LOC, SKIER_DOING_TEXT, SKIER_LEVEL, SKIER_TICKET_TEXT } from "./hubText";
-import { BandMarker, InfoLine, LocText, cx, numArg } from "./parts";
+import { BandMarker, InfoLine, LocText, NameButton, cx, numArg } from "./parts";
 import { SideCard } from "./SideCard";
-
-function PlaceButton({ name, onSelect }: { name: string; onSelect: () => void }): JSX.Element {
-  return (
-    <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.skierCardPlace }} onSelect={onSelect}>
-      <div className={styles.infoValueName}>{name}</div>
-    </Button>
-  );
-}
 
 export function SkierCard(): JSX.Element | null {
   const t = useT();
@@ -32,8 +22,8 @@ export function SkierCard(): JSX.Element | null {
   const doing = SKIER_DOING_TEXT[card.doing];
   const ticket = SKIER_TICKET_TEXT[card.ticket];
   const place = card.placeName === "" ? undefined
-    : card.placeKind === SKIER_PLACE.Trail ? <PlaceButton name={card.placeName} onSelect={() => hubTriggers.openTrail(card.place)} />
-    : card.placeKind === SKIER_PLACE.Lift ? <PlaceButton name={card.placeName} onSelect={() => hubTriggers.openLift(card.place, card.placeTop)} />
+    : card.placeKind === SKIER_PLACE.Trail ? <NameButton name={card.placeName} onSelect={() => hubTriggers.openTrail(card.place)} />
+    : card.placeKind === SKIER_PLACE.Lift ? <NameButton name={card.placeName} onSelect={() => hubTriggers.openLift(card.place, card.placeTop)} />
     : <div className={styles.infoValueName}>{card.placeName}</div>;
   return (
     <SideCard className={styles.skierCard} minRem={[320, 380]}>
@@ -69,7 +59,7 @@ export function SkierCard(): JSX.Element | null {
         />
       )}
       {card.favoriteName !== "" && !sameEntity(card.favorite, NULL_ENTITY) && (
-        <InfoLine label={t(HUB_LOC.skierCardFavorite)} value={<PlaceButton name={card.favoriteName} onSelect={() => hubTriggers.openTrail(card.favorite)} />} />
+        <InfoLine label={t(HUB_LOC.skierCardFavorite)} value={<NameButton name={card.favoriteName} onSelect={() => hubTriggers.openTrail(card.favorite)} />} />
       )}
     </SideCard>
   );

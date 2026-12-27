@@ -399,12 +399,12 @@ namespace SkiResortMod.Systems
         /// <summary>The rise of the lift at this base station, as the day's vertical counts it. 0 = not known.</summary>
         internal float RiseOf(Entity baseStation) => m_BaseRise.TryGetValue(baseStation, out float m) ? m : 0f;
 
-        /// <summary>SkiRiderSystem.CountRideUp: a guest off the lift of this base station has <paramref name="dayM"/> of vertical today (the skier card's
-        /// number). The most of one skier is a record of the area (SkiRecordSystem).</summary>
-        internal void NoteSkierVertical(Entity baseStation, float dayM)
+        /// <summary>SkiRiderSystem.CountRideUp: <paramref name="citizen"/>, off the lift of this base station, has <paramref name="dayM"/> of vertical
+        /// today (the skier card's number). The most of one skier is a record of the area (SkiRecordSystem).</summary>
+        internal void NoteSkierVertical(Entity baseStation, Entity citizen, float dayM)
         {
-            if (m_StationSign.TryGetValue(baseStation, out Entity sign) && m_Areas.TryGetValue(sign, out SkiDayArea area) && dayM > area.MostVerticalM)
-                area.MostVerticalM = dayM;
+            if (m_StationSign.TryGetValue(baseStation, out Entity sign) && m_Areas.TryGetValue(sign, out SkiDayArea area))
+                area.NoteMostVertical(KeyOf(citizen), dayM);
         }
 
         /// <summary>SkiRiderSystem.SeatLunch: one lunch skier started its lunch at <paramref name="lodge"/>, from <paramref name="station"/> (a lift

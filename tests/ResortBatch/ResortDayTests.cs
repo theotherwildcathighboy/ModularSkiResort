@@ -10,7 +10,7 @@
 //   RD-9  the debounce: the first look sets the state, a flicker shorter than the hold is nothing, a held flip counts once and dates back
 //   RD-10 the event tests: NoPower in lift hours after an hour's run (a loaded lift ran), the lift hours, LocalUp, powder, DangerStep
 //   RD-11 the missing line: the level with the largest share of skiers without a trail of their level (min skiers, min share, ties low)
-//   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk
+//   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk; who has the most vertical
 //   RD-13 time helpers: HourOf, MinuteOf, MinuteAt across midnight, HoursIntoDay of NaN; the entity key round trip; HasLevelTrail
 //   RD-14 lunches (T351b): the area's tally, the lodge's most at once and its first minute, the busiest lodge (ties: lower key), a roll keeps the total in Yesterday
 //   RD-15 a skier counted at boarding gets its no-level mark at the top once; a calendar jump inside one frame day is a new day
@@ -358,6 +358,18 @@ namespace ResortBatch
             C(a.LongestLine(out wl, out wf, out wm) && wl == l2 && wf == 120, W, "a shorter line later never lowers the day's longest");
             a.NoteRides(l1, 1, -5, 615);
             C(a.LongestLine(out wl, out wf, out wm) && wf == 120, W, "a negative line is ignored");
+            long s1 = R.Key(40, 1), s2 = R.Key(41, 3);
+            a.NoteMostVertical(s1, 0f);
+            a.NoteMostVertical(s1, float.NaN);
+            C(a.MostVerticalBy == 0 && a.MostVerticalM == 0f, W, "no height: no skier with the most vertical");
+            a.NoteMostVertical(s1, 900f);
+            a.NoteMostVertical(s2, 900f);
+            C(a.MostVerticalBy == s1 && a.MostVerticalM == 900f, W, "the same height: the first skier keeps it");
+            a.NoteMostVertical(s2, 1300f);
+            a.NoteMostVertical(s1, 1200f);
+            C(a.MostVerticalBy == s2 && a.MostVerticalM == 1300f, W, "the higher one takes it, a lower one does not");
+            a.NoteMostVertical(s2, 1700f);
+            C(a.MostVerticalBy == s2 && a.MostVerticalM == 1700f && R.IndexOfKey(a.MostVerticalBy) == 41 && R.VersionOfKey(a.MostVerticalBy) == 3, W, "the same skier rides on");
             a.NoteVertical(350.0);
             a.NoteVertical(-20.0);
             a.NoteVertical(double.NaN);

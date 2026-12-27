@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 169;
+export const HUB_CONTRACT = 170;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2546,6 +2546,10 @@ export interface RecordRow {
   before: number;
   /** The lift, the trail or the place, "" = none or gone. */
   name: string;
+  /** That lift's base station, that trail or place; Vertical: the citizen. Entity.Null = none or gone. */
+  subject: Entity;
+  /** Vertical: the citizen's name (LocalizedEntityName renders it). Else, and when the citizen is gone, a CustomName "". */
+  skier: Name;
 }
 
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
@@ -2756,6 +2760,7 @@ export const TRIGGER = {
   setAreaUseDefault: "setAreaUseDefault",  // back to the Options default (sign, 1 ticket / 2 pass plan)
   ridersOpen: "ridersOpen",  // the lift whose riders liftRiders lists (lift; Null = none)
   selectRider: "selectRider",  // a rider name click (creature)
+  selectSkier: "selectSkier",  // a citizen's name in the records (citizen)
   openTrail: "openTrail",  // a trail name of the skier card: the hub on it (trail)
   openLift: "openLift",  // a lift name of the skier card: the hub on it (base station, top station)
   followSkier: "followSkier",  // Follow a skier (lift: the picked row's base station)
@@ -3138,6 +3143,8 @@ export const hubTriggers = {
   ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
   /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */
   selectRider: (creature: Entity): void => fire(TRIGGER.selectRider, wire(creature)),
+  /** Select a citizen, and the game's camera follows it: to its body, or to the building it is in. */
+  selectSkier: (citizen: Entity): void => fire(TRIGGER.selectSkier, wire(citizen)),
   openTrail: (trail: Entity): void => fire(TRIGGER.openTrail, wire(trail)),
   openLift: (lift: Entity, top: Entity): void => fire(TRIGGER.openLift, wire(lift), wire(top)),
   /** Select a random rider on a lift of the area and follow it with the game's camera (any camera move ends the follow). */

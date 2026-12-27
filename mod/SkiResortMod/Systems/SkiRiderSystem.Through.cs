@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
             {
                 SkiResortDaySystem ledger = SkiResortDaySystem.Current;
                 float day = m_CardBook.Ride(r.Citizen, ledger?.RiseOf(loop.Base) ?? 0f, sameRide: r.Leg == LegSecond);
-                ledger?.NoteSkierVertical(loop.Base, day);
+                ledger?.NoteSkierVertical(loop.Base, r.Citizen, day);
             }
             r.Leg = LegCounted;
         }

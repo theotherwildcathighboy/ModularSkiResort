@@ -4,6 +4,7 @@
 //   RC5 news: a tenth above, none in the first season, once per record and season, one a day in the city; the player can close it.
 //   RC6 months without an injured skier. RC7 the book of a sign that is gone joins another one. RC8 which stored months had skiers.
 //   RC9 of two avalanches the one with more snow; a row of a book without volumes; what is a close call.
+//   RC10 the skier with the most vertical: an equal height changes nobody, a greater one does; saved, and Null when gone.
 
 using System;
 using System.Collections.Generic;
@@ -51,6 +52,28 @@ namespace SaveBatch
             check(!R.Raise(rows, K.Line, s1 + 5, First, 0) && !R.Raise(rows, K.Depth, s1 + 5, First, -1) && rows.Count == 0, "SL-RC3", "no value made a record: " + Text(rows));
             bool made = R.Raise(rows, K.Line, s1 + 5, First, 40, 0, lift), less = R.Raise(rows, K.Line, s1 + 6, First, 40, 0, trail), more = R.Raise(rows, K.Line, s1 + 6, First, 60, 0, trail);
             check(made && !less && more && rows.Count == 1 && rows[0].m_Value == 60 && rows[0].m_Subject.Equals(trail) && rows[0].m_Before == 0 && rows[0].m_Since == s1 + 5, "SL-RC3", "in one season: " + Text(rows));
+            // Who holds the most vertical: the value of the day comes in again and again with the day's best skier
+            Entity ann = E(91), ben = E(92);
+            var tall = new List<SkiRecord>();
+            R.Raise(tall, K.Line, s1 + 5, First, 60, 0, lift);
+            R.Raise(tall, K.Avalanche, s1 + 5, First, 3, 400, trail, 9000);
+            bool first1 = R.Raise(tall, K.Vertical, s1 + 5, First, 1300, 0, ann), again = R.Raise(tall, K.Vertical, s1 + 5, First, 1300, 0, ann), equal = R.Raise(tall, K.Vertical, s1 + 6, First, 1300, 0, ben);
+            SkiRecord kept = tall[R.Find(tall, K.Vertical)];
+            check(first1 && !again && !equal && kept.m_Subject.Equals(ann) && kept.m_Month == s1 + 5, "SL-RC10", "an equal height takes the record from its skier: " + Text(tall));
+            bool own = R.Raise(tall, K.Vertical, s1 + 6, First, 1500, 0, ann), other = R.Raise(tall, K.Vertical, s1 + 7, First, 1900, 0, ben);
+            kept = tall[R.Find(tall, K.Vertical)];
+            check(own && other && kept.m_Subject.Equals(ben) && kept.m_Value == 1900 && tall.Count == 3 && tall[R.Find(tall, K.Line)].m_Subject.Equals(lift) && tall[R.Find(tall, K.Avalanche)].m_Subject.Equals(trail),
+                "SL-RC10", "a greater height does not change the skier, or changes the lift or the trail of another record: " + Text(tall));
+            // In the save: the citizen comes back. One who is gone is Null (the entity table has no index for it), and the record stays
+            foreach (Entity who in new[] { ben, new Entity { Index = -1 } })
+            {
+                kept.m_Subject = who;
+                var bytes = new ByteWriter();
+                kept.Serialize(bytes);
+                var loaded = new SkiRecord();
+                loaded.Deserialize(new ByteReader(bytes.Bytes));
+                check(bytes.Bytes.Count == 35 && loaded.m_Subject.Equals(who.Index < 0 ? Entity.Null : ben) && loaded.m_Value == 1900 && loaded.m_Month == s1 + 7 && loaded.Kind == K.Vertical, "SL-RC10", "the skier of a record after a load");
+            }
             R.Raise(rows, K.Line, s2 + 5, First, 70);
             R.Raise(rows, K.Line, s2 + 6, First, 80);
             check(rows[0].m_Value == 80 && rows[0].m_Before == 60 && rows[0].m_Month == s2 + 6, "SL-RC3", "the record before the season is lost: " + Text(rows));
