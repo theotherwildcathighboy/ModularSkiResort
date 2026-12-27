@@ -609,13 +609,31 @@ namespace SkiResortMod.Systems
 
         /// <summary>The height of a station that fills its pad (StationDef.FillsPad), a continuous function of the ground: the ground at its wheel, so
         /// the pad is half cut and half built. On a steep hill it stands higher, as far as the bank in front of it asks (TBarRules.BaseBankM), at most
-        /// on the ground under its stub tip. NaN when the ground at the wheel is not known.</summary>
+        /// on the ground under its stub tip. Where the hill falls away behind it, it stands lower, so that guests can walk up the built bank
+        /// (TBarRules.MaxFillGrade), at the lowest on the ground at its lot front. NaN when the ground at the wheel is not known.</summary>
         private static float BuiltPlane(StationDef station, Func<float, float, float> groundAt)
         {
             float Lanes(float z) => 0.5f * (groundAt(z, -TBarRules.HalfGaugeM) + groundAt(z, TBarRules.HalfGaugeM));
             float wheel = Lanes(0f), tip = Lanes(station.StubTipLocalZ), bankTop = Lanes(station.StubTipLocalZ - TBarRules.PadApronM);
-            return SkiMath.IsFinite(tip) && SkiMath.IsFinite(bankTop) ? math.max(wheel, math.min(tip, bankTop - TBarRules.BaseBankM)) : wheel;
+            float plane = SkiMath.IsFinite(tip) && SkiMath.IsFinite(bankTop) ? math.max(wheel, math.min(tip, bankTop - TBarRules.BaseBankM)) : wheel;
+            float front = Lanes(station.FrontLocalZ), foot = Lanes(station.FrontLocalZ + TBarRules.BaseFillEdgeM);
+            return SkiMath.IsFinite(front) && SkiMath.IsFinite(foot) ? math.min(plane, math.max(front, foot + TBarRules.MaxFillGrade * TBarRules.BaseFillEdgeM)) : plane;
         }
+
+        /// <summary>The line-side ends of a pad's level part (BuildingTerraformData.m_FlatZ0), pulled back to the edge of its lot.</summary>
+        internal static float3 LevelInLot(float3 flatZ0, float lotBackZ) => math.max(flatZ0, lotBackZ);
+
+        /// <summary>The next placement offset of the held station's prefab, from the one it has <paramref name="now"/>. The tool stands the station
+        /// at the drawn ground at its lot front (<paramref name="front"/>) plus this offset, and it must stand at <paramref name="plane"/>.
+        /// The offset goes half of the way per frame, because it also moves the point the mouse ray hits. Unknown ground changes nothing.</summary>
+        internal static float HeldOffset(float vanilla, float plane, float front, float now)
+        {
+            float want = vanilla + (plane - front);
+            return !SkiMath.IsFinite(want) ? now : math.abs(want - now) <= SettledM ? want : math.lerp(now, want, 0.5f);
+        }
+
+        /// <summary>The held station's offset is right within this, m.</summary>
+        private const float SettledM = 0.02f;
 
         /// <summary>LevelPlane reads the pad every PadStepM and looks for a deeper place every SinkStepM. It reads the hill under the two lanes
         /// every meter from the stub tip on, RopeReads meters far: past the nearest first tower and the feet behind it.</summary>

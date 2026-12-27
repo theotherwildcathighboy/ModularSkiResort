@@ -61,7 +61,8 @@ namespace SkiResortMod.Systems
                 TBarTrackRules.LiftAlong(ref Lifts, LiftFirst, LiftCount, AtM + math.dot(xz - Rope, Dir));
         }
 
-        /// <summary>The raw reach of a pulling bar every ReachStepM along one up lane, and the least and the most of the ride.</summary>
+        /// <summary>The raw reach of a pulling bar every ReachStepM along one up lane, then the least and the most until the riders step off, and
+        /// where on the lane they are.</summary>
         [BurstCompile]
         private struct BakeReachJob : IJob
         {
@@ -80,7 +81,7 @@ namespace SkiResortMod.Systems
             {
                 var segments = new NativeSegments { Array = Segments };
                 var ground = new SnowGround { Heights = Heights, Lifts = new ReachList { Array = Lifts }, LiftFirst = LiftFirst, LiftCount = LiftCount };
-                float min = float.MaxValue, max = float.MinValue;
+                float min = float.MaxValue, max = float.MinValue, minAt = 0f, maxAt = 0f;
                 for (int i = 0; i < Lane.Count; i++)
                 {
                     float u = i * TBarRules.ReachStepM;
@@ -90,13 +91,23 @@ namespace SkiResortMod.Systems
                     ground.AtM = u - TBarTrackRules.PathFromM;
                     float reach = TBarRules.RawReach(ref ground, rope, ground.Dir);
                     Out[OutFirst + i] = reach;
-                    if (u < TBarRules.LoadEaseFromM || u > Lane.TopM - TBarRules.LetGoM)
+                    if (u < TBarRules.LoadEaseFromM || u > Lane.TopM - TBarRules.UnloadFromM)
                         continue;
-                    min = math.min(min, reach);
-                    max = math.max(max, reach);
+                    if (reach < min)
+                    {
+                        min = reach;
+                        minAt = u;
+                    }
+                    if (reach > max)
+                    {
+                        max = reach;
+                        maxAt = u;
+                    }
                 }
                 Range[0] = min;
                 Range[1] = max;
+                Range[2] = minAt;
+                Range[3] = maxAt;
             }
         }
 
@@ -118,7 +129,7 @@ namespace SkiResortMod.Systems
             m_TBarBars = new NativeList<TBarBar>(64, Allocator.Persistent);
             m_TBarReach = new NativeList<float>(512, Allocator.Persistent);
             m_TBarLift = new NativeList<float>(512, Allocator.Persistent);
-            m_TBarRange = new NativeArray<float>(2, Allocator.Persistent);
+            m_TBarRange = new NativeArray<float>(4, Allocator.Persistent);
             m_TBarTerrain = World.GetOrCreateSystemManaged<TerrainSystem>();
         }
 
@@ -339,9 +350,11 @@ namespace SkiResortMod.Systems
             if ((m_TBarLogged.TryGetValue(station, out int last) ? last : 0) == cm)
                 return;
             m_TBarLogged[station] = cm;
+            // the place in the meters of the lift tool's tower list: from the bottom station's stub tip
+            float at = m_TBarRange[worst > 0f ? 3 : 2] - TBarRules.LoadEaseFromM - TBarRules.LoadPointM + SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base).StubTipLocalZ;
             Mod.Log.Info($"{nameof(ChairPinSystem)} [tbar]: line at station {station.Index}:{station.Version}: the bars want a reach of {m_TBarRange[0]:F2} to " +
                          $"{m_TBarRange[1]:F2} m and have {TBarRules.RestReachM:F2} to {TBarRules.MaxReachM:F2}" +
-                         (cm == 0 ? ": the riders stand on the snow" : $": the feet are up to {math.abs(cm)} cm {(cm > 0 ? "over" : "in")} the snow"));
+                         (cm == 0 ? ": the riders stand on the snow" : $": the feet are up to {math.abs(cm)} cm {(cm > 0 ? "over" : "in")} the snow at {at:F0} m"));
         }
 
         /// <summary>Before each pass: which bars are loaded now, which were left a moment ago, and the next bake.</summary>

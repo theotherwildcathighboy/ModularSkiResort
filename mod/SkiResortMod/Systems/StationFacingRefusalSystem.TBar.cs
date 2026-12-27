@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
             {
                 float3 p = o + math.mul(r, new float3(x, 0f, z));
                 return moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain, bare) : Terrain(p);
-            }, m_BasePlanner);
+            }, m_BasePlanner, o, r);
             m_JudgedAt = at;
             m_Judged = true;
             return !m_BaseFits;

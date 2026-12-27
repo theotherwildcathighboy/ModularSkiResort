@@ -752,10 +752,10 @@ namespace LiftBatch
             Check(LiftLineInput.PadGround(95f, 0f, level, 100f) == 95f && LiftLineInput.PadGround(110f, 0f, level, 100f) == 100f &&
                   LiftLineInput.PadGround(110f, 8f, level, 100f) == 100f && LiftLineInput.PadGround(110f, 8.01f, level, 100f) == 110f, w + " level", "the T-bar top's pad never fills and ends hard, 8 m past the lot");
             StationDef soft = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base);
-            Check(LiftLineInput.PadGround(110f, 0f, soft, 100f) == 100f && math.abs(LiftLineInput.PadGround(110f, 4f, soft, 100f) - 105f) < 1e-3f &&
-                  LiftLineInput.PadGround(110f, 8f, soft, 100f) == 110f, w + " soft", "the T-bar base's bank is 8 m long");
-            Check(LiftLineInput.PadGround(95f, 0f, soft, 100f) == 100f && math.abs(LiftLineInput.PadGround(95f, 4f, soft, 100f) - 97.5f) < 1e-3f &&
-                  LiftLineInput.PadGround(95f, 8f, soft, 100f) == 95f, w + " soft", "the T-bar base's pad fills as it cuts");
+            Check(LiftLineInput.PadGround(110f, 0f, soft, 100f) == 100f && math.abs(LiftLineInput.PadGround(110f, 3.25f, soft, 100f) - 105f) < 1e-3f &&
+                  LiftLineInput.PadGround(110f, 6.5f, soft, 100f) == 110f, w + " soft", "the T-bar base's bank is 6.5 m long");
+            Check(LiftLineInput.PadGround(95f, 0f, soft, 100f) == 100f && math.abs(LiftLineInput.PadGround(95f, 3.5f, soft, 100f) - 97.5f) < 1e-3f &&
+                  LiftLineInput.PadGround(95f, 7f, soft, 100f) == 95f, w + " soft", "the T-bar base's pad fills as it cuts");
             Check(LiftLineInput.PadGround(110f, 0f, SkiCatalog.StationOf(SkiCatalog.LiftById("fixedGrip").Index, StationRole.Top), 100f) == 110f,
                   w + " keeps slope", "the FG top keeps the slope: its ground end reads the raw ground");
             s_Report.Add("EI-55 pad: plane A node " + F(planeA - yA) + ", B node " + F(planeB - yB) + " | " + e.Describe() + " | key " + key +

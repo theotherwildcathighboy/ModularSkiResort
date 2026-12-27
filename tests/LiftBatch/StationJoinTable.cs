@@ -36,7 +36,7 @@ namespace LiftBatch
             ("gondola top",     new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SSJJAAA" }),
             ("tram base",       new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SxJJAAA" }),
             ("tram top",        new[] { "SJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA", "SSJJAAA" }),
-            ("tbar base",       new[] { "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA" }),
+            ("tbar base",       new[] { "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "SJJJAAA" }),
             ("tbar top",        new[] { "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA", "JJJJAAA" }),
         };
 
