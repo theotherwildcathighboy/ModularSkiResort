@@ -2056,7 +2056,7 @@ export const HUB_FMT = {
   loadLifts: ["SkiResort.Hub.LOAD_FMT[Lifts]", "Lifts: {N}"],
   loadTrails: ["SkiResort.Hub.LOAD_FMT[Trails]", "Trails: {N}"],
   loadMore: ["SkiResort.Hub.LOAD_FMT[More]", "and {N} more"],
-  loadBareSize: ["SkiResort.Hub.LOAD_FMT[BareSize]", "A {WORD} avalanche (size {N}) can come down."],
+  loadBareSize: ["SkiResort.Hub.LOAD_FMT[BareSize]", "An avalanche of up to size {N} ({WORD}) can come down."],
   loadMany: ["SkiResort.Hub.LOAD_FMT[Many]", "Heavy snow above {N} trails"],
   loadBareOne: ["SkiResort.Hub.LOAD_FMT[BareOne]", "No patrol or cannon clears {TRAIL}."],
   loadBareMany: ["SkiResort.Hub.LOAD_FMT[BareMany]", "No patrol or cannon clears {N} trails."],

@@ -3326,7 +3326,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LOAD_FMT[Lifts]", "Lifts: {N}" },
                 { "SkiResort.Hub.LOAD_FMT[Trails]", "Trails: {N}" },
                 { "SkiResort.Hub.LOAD_FMT[More]", "and {N} more" },
-                { "SkiResort.Hub.LOAD_FMT[BareSize]", "A {WORD} avalanche (size {N}) can come down." },
+                { "SkiResort.Hub.LOAD_FMT[BareSize]", "An avalanche of up to size {N} ({WORD}) can come down." },
                 { "SkiResort.Hub.LOAD_FMT[Many]", "Heavy snow above {N} trails" },
                 { "SkiResort.Hub.LOAD_FMT[BareOne]", "No patrol or cannon clears {TRAIL}." },
                 { "SkiResort.Hub.LOAD_FMT[BareMany]", "No patrol or cannon clears {N} trails." },

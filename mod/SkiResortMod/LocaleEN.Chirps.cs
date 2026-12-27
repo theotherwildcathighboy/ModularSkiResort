@@ -76,8 +76,8 @@ namespace SkiResortMod
                 { "SkiResort.Chirp[AvalancheCutOff]:0", "Avalanche debris lies on the road to {LINK_1}. New skiers cannot come until the road is clear." },
                 { "SkiResort.Chirp[AvalancheCutOff]:1", "The road to {LINK_1} is under avalanche debris. Skiers on the mountain can stay, but no new skiers can arrive." },
                 // A large or historic avalanche, size 4 or 5 (Ski Patrol). The debris lies for 1 to 3 days.
-                { "SkiResort.Chirp[AvalancheLarge]:0", "A large avalanche came down at {LINK_1}. Some trails stay closed for a day or more." },
-                { "SkiResort.Chirp[AvalancheLarge]:1", "Huge avalanche at {LINK_1}. The cleanup takes a day or more." },
+                { "SkiResort.Chirp[AvalancheLarge]:0", "An avalanche buried part of {LINK_1}. Some trails stay closed for a day or more." },
+                { "SkiResort.Chirp[AvalancheLarge]:1", "The ski patrol at {LINK_1} clears the snow of an avalanche. It takes a day or more." },
                 // Debris on another road (Mountain Report): cars slowed until cleared.
                 { "SkiResort.Chirp[AvalancheRoad]:0", "An avalanche near {LINK_1} left debris on a road. Cars drive slowly there until the plows clear it." },
                 { "SkiResort.Chirp[AvalancheRoad]:1", "Drive with care near {LINK_1}: avalanche debris on the road slows the cars until it is plowed." },
