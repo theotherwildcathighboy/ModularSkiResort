@@ -408,6 +408,7 @@ shape LiftRow.lastRideMin : number
 shape LiftRow.lengthM : number
 shape LiftRow.name : string
 shape LiftRow.powered : boolean
+shape LiftRow.reaches : boolean
 shape LiftRow.rideTimeS : number
 shape LiftRow.riseM : number
 shape LiftRow.runsServed : number

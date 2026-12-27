@@ -1774,6 +1774,8 @@ export interface LiftRow {
   sights: boolean;
   /** The lower lift of a mid station: 1 = the player has both lifts open in summer, 0 = closed. -1 = any other lift. */
   summer: number;
+  /** The top of a trail is in the lift's reach, whatever the season and the power (runsServed reads 0 in summer). */
+  reaches: boolean;
 }
 
 /** The riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */

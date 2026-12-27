@@ -4740,6 +4740,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.Sights);
                 writer.PropertyName("summer");   // the lower lift of a mid station: 1 = open in summer, 0 = closed, -1 = any other lift
                 writer.Write(r.Summer);
+                writer.PropertyName("reaches");
+                writer.Write(r.Reaches);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

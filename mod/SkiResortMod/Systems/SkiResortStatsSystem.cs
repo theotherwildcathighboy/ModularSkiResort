@@ -292,6 +292,7 @@ namespace SkiResortMod.Systems
         public float RideTimeS; public int RunsServed, CostMonth; public bool BilledReduced;
         // A complete lift's month while it runs and while the player has it closed (-1 = not complete); BilledClosed: it bills the latter now
         public int CostRunning, CostClosed; public bool BilledClosed;
+        public bool Reaches;        // a trail's top is in the lift's reach, whatever the season and the power (RunsServed reads 0 in summer)
         public bool SeasonClosed;   // never saved, not on the wire: the area is closed for the season (no "Last ride")
         public bool NightElsewhere;   // the same: SkiLiftChargeSystem.LiftCharge.NightElsewhere
         // the last minute of the day a day rider may board (SkiLiftDayRules.LastRideMinute), -1 = none shown (no
@@ -2865,6 +2866,7 @@ namespace SkiResortMod.Systems
                     // off-season (summer) a lift serves no open trail (no "skiers/h · 3 trails" on the July tram). A winter area that is only
                     // closed now (the night, a hold) still serves the trails in its reach: "Trails it serves" read 0 on every closed lift.
                     RunsServed = HubRules.LiftRunsServedShown(seasonClosed && resort >= 0 && SummerOf(m_SignEntities[resort]), serveRow && k < m_InReachCount.Count ? m_InReachCount[k] : 0),
+                    Reaches = serveRow && k < m_InReachCount.Count && m_InReachCount[k] > 0,
                     SeasonClosed = seasonClosed,
                     NightElsewhere = nightElsewhere,
                     CostMonth = costMonth,
@@ -4787,7 +4789,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.Status);
                 h = MixF(h, r.RideTimeS);
                 h = Mix(h, (uint)r.LastRideMin);
-                h = Mix(h, (uint)r.RunsServed);
+                h = Mix(h, (uint)r.RunsServed | (r.Reaches ? 1u << 31 : 0u));
                 h = Mix(h, (uint)r.CostMonth);
                 h = Mix(h, (uint)r.CostRunning);
                 h = Mix(h, (uint)r.CostClosed);

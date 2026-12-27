@@ -5008,7 +5008,7 @@ function run(srcDir) {
       const signShop = [item("sign", { cost: 40 }), ...shop], bare = { runs: 0, lodges: 0 };
       eq("T-ov.7d the guide's next step, its price and the total: no sign, sign, lift, trail, all built, and without the guide", [G(null, [], true), G(area(A, bare), [], true), G(area(A, bare), runs1, true), G(area(A, { lodges: 0 }), runs1, true), G(area(A), runs1, true), G(area(A), runs1, false)],
         [["sign", 40, 610, 5], ["lift", 250, 570, 5], ["trail", 20, 320, 5], ["lodge", 300, 300, 5], ["skier", 0, 0, 5], [null, null, 0, 4]]);
-      const far = [liftOf({ runsServed: 0 })], near = [liftOf({ runsServed: 1 })], farDark = [liftOf({ runsServed: 0, powered: false })];
+      const far = [liftOf({ reaches: false })], near = [liftOf({ reaches: true, runsServed: 0 })], farDark = [liftOf({ reaches: false, powered: false })];
       eq("T-ov.7j a trail that no lift with power reaches is not the trail from the lift top; before the lift has power the trail step stays done",
         [far, near, [...far, ...near], farDark].map((x) => [OV.nextStep(OV.firstSteps(area(A), x, signShop, true)), OV.stepsMissing(area(A), x)]),
         [["trail", true], ["skier", false], ["skier", false], ["lift", true]]);

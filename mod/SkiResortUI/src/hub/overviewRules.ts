@@ -273,7 +273,7 @@ export function liftDone(lifts: readonly LiftRow[]): boolean {
 
 /** Trails stand, but the lifts with power reach none of them: no guest can ski. Before the first such lift nothing is known about it. */
 export function trailElsewhere(row: ResortRow | null, lifts: readonly LiftRow[]): boolean {
-  return !!row && row.runs > 0 && liftDone(lifts) && !lifts.some((l) => liftComplete(l) && l.powered && l.runsServed !== 0);
+  return !!row && row.runs > 0 && liftDone(lifts) && !lifts.some((l) => liftComplete(l) && l.powered && l.reaches !== false);
 }
 
 /** An area without a lift with power, a trail it reaches or a lodge has never opened: the first steps show. */
