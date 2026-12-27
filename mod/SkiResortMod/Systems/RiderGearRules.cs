@@ -314,6 +314,23 @@ namespace SkiResortMod.Systems
             rot = math.mul(ground, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, boardFlip)));
         }
 
+        /// <summary>How far a boarder on a T-bar leans with the slope under the board: 1 = at right angles to it. The feet stand
+        /// BoardStanceHalfM apart along the hill, and an upright body would lift the lower one off its binding. The lean also brings the hips
+        /// back to the bar.</summary>
+        public const float BarBoardLean = 0.8f;
+
+        /// <summary>The drawn rotation of a boarder on a T-bar: <paramref name="upright"/> (sideways to the travel) leaned back about the
+        /// axis across the travel by BarBoardLean of the slope of <paramref name="board"/> (the board's rotation on the snow, either end
+        /// first). <paramref name="travel"/>: the way the bar pulls.</summary>
+        public static quaternion BarBoardRotation(quaternion upright, quaternion board, float3 travel)
+        {
+            float3 fwd = math.normalizesafe(new float3(travel.x, 0f, travel.z), new float3(0f, 0f, 1f));
+            float3 along = math.mul(board, new float3(0f, 0f, 1f));
+            float up = math.dot(along.xz, fwd.xz) < 0f ? -along.y : along.y;
+            float slope = math.asin(math.clamp(up, -1f, 1f));
+            return math.mul(quaternion.AxisAngle(new float3(fwd.z, 0f, -fwd.x), -slope * BarBoardLean), upright);
+        }
+
         /// <summary>The poles in a line: upright beside the boots, the tips on the snow (<paramref name="boot"/> on the terrain), the pair
         /// rolled with the cross slope so both tips touch. <paramref name="facing"/>: the rider's yaw (plumb); <paramref name="crossRad"/>:
         /// SkiCarrierRules.CrossSlope (+ = the terrain falls to the right).</summary>

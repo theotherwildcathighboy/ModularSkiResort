@@ -131,6 +131,12 @@ namespace SkiResortMod.Systems
             return stars;
         }
 
+        /// <summary>Each star that counts brings so many more skiers, %. It stands beside the tourism bonus (TourismBonusRules.PerStarPct).</summary>
+        public const double SkiersPerStarPct = 2.0;
+
+        /// <summary>The factor on every ski-day chance of the area for its stars (<paramref name="holding"/>: Holding). 1 = no star.</summary>
+        public static double SkierDraw(int holding) => 1.0 + SkiersPerStarPct * Clamp(holding) / 100.0;
+
         // Stars without a Welcome Sign: when a sign is bulldozed its lifts keep its stars (SkiSetting.StarsKept) under one mark. The first sign without
         // stars of its own that gets one of these lifts takes them, and every row with the mark goes: two new signs never both get them.
 

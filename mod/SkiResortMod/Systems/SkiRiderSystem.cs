@@ -127,6 +127,7 @@ namespace SkiResortMod.Systems
             // SkiOutingRules), not a claimed ski day: its deadline is its stay (never past the closing), its release never ends a Leisure
             // (the meeting finishes when it walks into the lodge), no lunch. Memory only: AdoptDay reads it back from the meeting.
             public bool Outing;
+            public bool Sideways;     // a snowboarder on a T-bar (SkiRiderSystem.BarBoard.cs). Memory only: a load reads it from the lift again
             public bool Patrol;       // a sweep patroller in custody: it boards ahead of the line (BoardFrom). Memory only
             // Down: on its way down (SkiRiderSystem.Down.cs): in the line at the top station (Line) or in a cabin (Chair), Host = the base.
             // DownHome: it was leaving for the day at the top. Memory only: a load reads Down back from the line anchor's host.
@@ -558,7 +559,9 @@ namespace SkiResortMod.Systems
                 return false;
             EnsureTagged(carrier, KindOf(m_Loops[l]));
             var r = new Rider { Body = creature, State = CustodyState.Chair, Vehicle = carrier, Host = m_Loops[l].Base, RideOn = rideOn };
-            Board(r, carrier, SeatAt(m_Loops[l], seat), ActivityOf(m_Loops[l]), SeatTurn(m_Loops[l]));
+            bool sideways = StandOn(m_Loops[l], r, EntityManager.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen, out ActivityType act, out quaternion turn);
+            Board(r, carrier, SeatAt(m_Loops[l], seat), act, turn);
+            r.Sideways = sideways;
             return true;
         }
 
@@ -701,16 +704,6 @@ namespace SkiResortMod.Systems
                 DevDayJson() +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
                 FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostRing.Count},") + m_Sections.Json() + "}";
-        }
-
-        /// <summary>Every rider of ours with its vehicle (chair, cabin, anchor), for SkiRiderComposeSystem's drawn-pose pass.</summary>
-        internal void CopySeated(NativeList<Entity> bodies, NativeList<Entity> vehicles)
-        {
-            foreach (Rider r in m_Riders.Values)
-            {
-                bodies.Add(r.Body);
-                vehicles.Add(r.Vehicle);
-            }
         }
 
         private Entity m_DevHoldBase;
@@ -928,6 +921,8 @@ namespace SkiResortMod.Systems
                             continue;
                         }
                         CustodyState state = SkiCustodyRules.StateOfKind(mark.m_Kind);
+                        Entity citizen = em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen;
+                        bool sideways = false;
                         Entity host = mark.m_Host;
                         if (state == CustodyState.Chair)
                         {
@@ -938,7 +933,9 @@ namespace SkiResortMod.Systems
                             {
                                 Relative rel = em.GetComponentData<Relative>(c);
                                 float3 seat = SeatAt(m_Loops[l], slots.TryGetValue(v, out int taken) ? taken : 0);
-                                quaternion turn = SeatTurn(m_Loops[l]);
+                                sideways = StandOn(m_Loops[l], s_NoRider, citizen, out ActivityType act, out quaternion turn);
+                                if (LookOf(m_Loops[l]) == SkiCustodyRules.SeatLook.Bar && em.HasComponent<RidePassengerAnimation>(c))
+                                    em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)act });
                                 if (math.distancesq(rel.m_Position, seat) > 1e-6f || math.abs(math.dot(rel.m_Rotation, turn)) < 0.99999f)
                                 {
                                     rel.m_Position = seat;
@@ -952,8 +949,8 @@ namespace SkiResortMod.Systems
                             AdoptAnchor(v, mark);
                         var r = new Rider
                         {
-                            Body = c, State = state, Vehicle = v, Host = host,
-                            Citizen = em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen,
+                            Body = c, State = state, Vehicle = v, Host = host, Sideways = sideways,
+                            Citizen = citizen,
                             Lodge = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null,
                             HeldSince = m_Simulation.frameIndex,
                             ReadyAt = m_Simulation.frameIndex,
@@ -1282,7 +1279,9 @@ namespace SkiResortMod.Systems
                     if (!fromHold)
                         fromLine++;
                     NoteGateBoarding(r, loop.Shuttle, now);
-                    Hand(r, v, SeatAt(loop, seat), ActivityOf(loop), SeatTurn(loop));
+                    bool sideways = StandOn(loop, r, r.Citizen, out ActivityType act, out quaternion turn);
+                    Hand(r, v, SeatAt(loop, seat), act, turn);
+                    r.Sideways = sideways;
                     used++;
                     Show(r);   // a rider past the drawn slots rides visible
                     r.State = CustodyState.Chair;
@@ -1776,6 +1775,7 @@ namespace SkiResortMod.Systems
             Entity c = r.Body;
             ClearGate(r);   // a new place: the line layout and the gate start over (SkiRiderSystem.Gate.cs)
             r.Through = false;
+            r.Sideways = false;
             r.Leg = LegOnly;
             em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand between our vehicles (seated by Board)
             em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = turn, m_BoneIndex = new int3(0, -1, -1) });

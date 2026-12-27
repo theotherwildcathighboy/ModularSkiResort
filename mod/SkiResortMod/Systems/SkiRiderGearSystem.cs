@@ -232,6 +232,9 @@ namespace SkiResortMod.Systems
             });
         }
 
+        /// <summary>The skis or the board of a rider, Null for none.</summary>
+        internal Entity GearOf(Entity body) => m_Table.TryIndex(body, out int i) ? m_Table[i].Gear : Entity.Null;
+
         /// <summary>Deletes item <paramref name="i"/>'s gear and drops it (the last item moves into its place).</summary>
         private void Remove(int i)
         {
@@ -373,7 +376,11 @@ namespace SkiResortMod.Systems
                     return;
                 if (it.Mode == RiderGearRules.ModeLine || it.Mode == RiderGearRules.ModeBar)
                 {
-                    Line(it, ObjectUtils.LocalToWorld(v, rel.ToTransform()));
+                    Transform body = ObjectUtils.LocalToWorld(v, rel.ToTransform());
+                    if (it.Mode == RiderGearRules.ModeBar && it.Board != SkiCarrierRules.BoardNone && Sideways(v.m_Rotation, body.m_Rotation))
+                        BarBoard(it, body.m_Position, math.mul(v.m_Rotation, new float3(0f, 0f, 1f)));
+                    else
+                        Line(it, body);
                     return;
                 }
                 if (it.Mode == RiderGearRules.ModeCabin)
@@ -397,6 +404,26 @@ namespace SkiResortMod.Systems
                     RiderGearRules.SeatPoles(it.Mode, rel.m_Position, it.Scale, out float3 pp, out quaternion pr);
                     Write(it.Poles, v.m_Position + math.mul(v.m_Rotation, pp), math.mul(v.m_Rotation, pr));
                 }
+            }
+
+            /// <summary>A boarder stands across the pull (SkiRiderSystem.StandOn). Without the stance's clip it faces uphill as a skier.</summary>
+            private static bool Sideways(quaternion bar, quaternion body) =>
+                math.abs(math.dot(math.mul(bar, new float3(1f, 0f, 0f)), math.mul(body, new float3(0f, 0f, 1f)))) > 0.7f;
+
+            /// <summary>The board of a boarder on a T-bar: its middle under the body (<paramref name="at"/>), along the snow.</summary>
+            private void BarBoard(in GearItem it, float3 at, float3 travel)
+            {
+                float3 fwd = math.normalizesafe(new float3(travel.x, 0f, travel.z), new float3(0f, 0f, 1f));
+                float3 right = new float3(fwd.z, 0f, -fwd.x);
+                float3 behind = at - fwd * RiderGearRules.BoardHalfLenM, ahead = at + fwd * RiderGearRules.BoardHalfLenM;
+                float3 left = at - right * 0.5f, rightP = at + right * 0.5f;
+                behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
+                ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
+                left.y = TerrainUtils.SampleHeight(ref Heights, left);
+                rightP.y = TerrainUtils.SampleHeight(ref Heights, rightP);
+                quaternion ground = RiderGearRules.GroundRotation(behind, ahead, left, rightP);
+                Write(it.Gear, at + math.mul(ground, new float3(0f, RiderGearRules.GearClearM, 0f)),
+                      math.mul(ground, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(it.Board, BoardFlip))));
             }
 
             private void Line(in GearItem it, Transform body)

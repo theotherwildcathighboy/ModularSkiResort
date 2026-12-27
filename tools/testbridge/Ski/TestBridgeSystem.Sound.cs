@@ -1,5 +1,4 @@
-// The machine check of the lift sounds (LiftSoundSystem.Debug.cs, reflection: the bridge does not reference the mod). Dev bridge code,
-// never player code.
+// The machine check of the lift sounds (LiftSoundSystem.Debug.cs, by reflection). Dev bridge code, never player code.
 // Op {op:"sound", action:...}:
 //   read  what should sound and what does: kinds (clip, state, volume), voices, near (the 12 nearest stations and cabins, on or not),
 //         nearTowers (when the last carrier passed), playing (the Unity sources that hold our clip at our place: volume, virtual, level),

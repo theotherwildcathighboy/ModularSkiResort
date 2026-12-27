@@ -38,6 +38,8 @@ namespace SkiResortMod.Systems
         private SkiCarrierSystem m_CarrierSystem;   // the skiers on ski carriers, same pass
         private NativeList<Entity> m_Bodies;
         private NativeList<Entity> m_Vehicles;
+        private NativeList<Entity> m_BarBoards;  // the boards of the boarders on T-bars, the last of the riders in m_Bodies
+        private SkiRiderGearSystem m_Gear;
         private NativeList<SkierLook> m_Looks;  // the skiers' bodies, parallel to m_Bodies from the first skier on
         private NativeArray<float> m_Diag;      // [0] largest correction (m) of the last job, [1] riders corrected, [2] riders drawn
         private JobHandle m_Last;
@@ -63,8 +65,8 @@ namespace SkiResortMod.Systems
         private struct PoseJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
-            [ReadOnly] public NativeArray<SkierLook> Looks;   // parallel to Bodies from Start on; the riders past its end hold the still frame
-            public int Start;
+            [ReadOnly] public NativeArray<SkierLook> Looks;   // parallel to Bodies from LookStart on; the riders past its end hold the still frame
+            public int Start, LookStart;   // from Start to LookStart: the boarders on T-bars, in the held frame
             public bool Working;       // the bodies work (SkiStance.Working): the time comes from Looks
             public byte Activity, BoardActivity;
             public float PinT, MixW, BoardPinT, BoardMixW;
@@ -94,7 +96,7 @@ namespace SkiResortMod.Systems
                         !Characters.TryGetBuffer(pr.m_Prefab, out DynamicBuffer<CharacterElement> chars))
                         continue;
                     seen++;
-                    SkierLook look = Working && i - Start < Looks.Length ? Looks[i - Start] : default;
+                    SkierLook look = Working && i >= LookStart && i - LookStart < Looks.Length ? Looks[i - LookStart] : default;
                     MeshGroups.TryGetBuffer(b, out DynamicBuffer<MeshGroup> groups);
                     for (int k = 0; k < anims.Length; k++)
                     {
@@ -220,6 +222,8 @@ namespace SkiResortMod.Systems
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
             [ReadOnly] public NativeArray<Entity> Vehicles;
+            [ReadOnly] public NativeArray<Entity> BarBoards;   // the boards of the boarders on T-bars, their bodies from BarStart on
+            public int BarStart;
             [ReadOnly] public ComponentLookup<Relative> Relatives;
             [ReadOnly] public ComponentLookup<CullingInfo> Culling;
             public ComponentLookup<InterpolatedTransform> Interpolated;
@@ -240,7 +244,10 @@ namespace SkiResortMod.Systems
                     drawn++;
                     Transform composed = ObjectUtils.LocalToWorld(parent.ToTransform(), rel.ToTransform());
                     float d = math.distance(current.m_Position, composed.m_Position);
-                    if (d <= 0.001f)
+                    bool leans = i >= BarStart && i - BarStart < BarBoards.Length;
+                    if (leans && Interpolated.TryGetComponent(BarBoards[i - BarStart], out InterpolatedTransform board))
+                        composed.m_Rotation = RiderGearRules.BarBoardRotation(composed.m_Rotation, board.m_Rotation, math.mul(parent.m_Rotation, new float3(0f, 0f, 1f)));
+                    else if (d <= 0.001f)
                         continue;
                     max = math.max(max, d);
                     fixedCount++;
@@ -268,7 +275,9 @@ namespace SkiResortMod.Systems
             GetBufferLookup<Animated>(isReadOnly: false);
             m_RiderSystem = World.GetOrCreateSystemManaged<SkiRiderSystem>();
             m_CarrierSystem = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
+            m_Gear = World.GetOrCreateSystemManaged<SkiRiderGearSystem>();
             m_Bodies = new NativeList<Entity>(512, Allocator.Persistent);
+            m_BarBoards = new NativeList<Entity>(16, Allocator.Persistent);
             m_Vehicles = new NativeList<Entity>(512, Allocator.Persistent);
             m_Looks = new NativeList<SkierLook>(512, Allocator.Persistent);
             m_Diag = new NativeArray<float>(3, Allocator.Persistent);
@@ -287,6 +296,7 @@ namespace SkiResortMod.Systems
             m_Last.Complete();
             m_Bodies.Dispose();
             m_Vehicles.Dispose();
+            m_BarBoards.Dispose();
             m_Looks.Dispose();
             m_Diag.Dispose();
             m_StyleMap.Dispose();
@@ -320,8 +330,10 @@ namespace SkiResortMod.Systems
             m_Bodies.Clear();
             m_Vehicles.Clear();
             m_Looks.Clear();
-            m_RiderSystem.CopySeated(m_Bodies, m_Vehicles);
-            int skierStart = m_Bodies.Length;
+            int sideways = m_RiderSystem.CopySeated(m_Bodies, m_Vehicles), skierStart = m_Bodies.Length, barStart = skierStart - sideways;
+            m_BarBoards.Clear();
+            for (int i = barStart; i < skierStart; i++)
+                m_BarBoards.Add(m_Gear.GearOf(m_Bodies[i]));
             m_CarrierSystem.CopySeated(m_Bodies, m_Vehicles, m_Looks);
 #if SKI_DEV
             TBarLookSystem.Current?.CopySeated(m_Bodies, m_Vehicles);   // the T-bar look test's riders (dev builds only)
@@ -332,13 +344,15 @@ namespace SkiResortMod.Systems
             {
                 Bodies = m_Bodies.AsArray(),
                 Vehicles = m_Vehicles.AsArray(),
+                BarBoards = m_BarBoards.AsArray(),
+                BarStart = barStart,
                 Relatives = GetComponentLookup<Relative>(true),
                 Culling = GetComponentLookup<CullingInfo>(true),
                 Interpolated = GetComponentLookup<InterpolatedTransform>(false),
                 Diag = m_Diag,
             };
             m_Last = job.Schedule(Dependency);
-            if (SkiStance.Pinning && skierStart < m_Bodies.Length)
+            if (SkiStance.Pinning && barStart < m_Bodies.Length)
             {
                 if (m_StyleVersion != SkiStance.Version)
                 {
@@ -350,7 +364,8 @@ namespace SkiResortMod.Systems
                 {
                     Bodies = m_Bodies.AsArray(),
                     Looks = m_Looks.AsArray(),
-                    Start = skierStart,
+                    Start = barStart,
+                    LookStart = skierStart,
                     Working = SkiStance.Working,
                     Activity = SkiStance.Activity,
                     BoardActivity = SkiStance.BoardActivity,

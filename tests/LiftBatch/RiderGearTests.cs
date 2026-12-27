@@ -44,6 +44,7 @@ namespace LiftBatch
             Seats();
             Hangs();
             Line();
+            BarBoard();
             Poles();
             Ledger();
             Sources();
@@ -755,6 +756,37 @@ namespace LiftBatch
         }
 
         // ================================================================ GR115-POLE
+
+        /// <summary>GR125-BAR a snowboarder on a T-bar: across the pull, regular to the right of it and goofy to the left, both feet on the board on
+        /// every slope a T-bar climbs, the body leaning downhill onto the bar and never sideways, whichever end of the board mesh leads.</summary>
+        private static void BarBoard()
+        {
+            const string W = "gear/GR125-BAR";
+            foreach (float yaw in new[] { 0f, 0.7f, 2.9f, -1.8f })
+                foreach (float grade in new[] { 0f, 0.12f, 0.24f, 0.4f, -0.1f })
+                    foreach (byte role in new[] { SkiCarrierRules.BoardRegular, SkiCarrierRules.BoardGoofy })
+                        foreach (bool flip in new[] { false, true })
+                        {
+                            quaternion travelTurn = quaternion.RotateY(yaw);
+                            float3 travel = math.mul(travelTurn, new float3(0f, 0f, 1f)), right = math.mul(travelTurn, new float3(1f, 0f, 0f));
+                            float3 along = math.normalize(travel + new float3(0f, grade, 0f));
+                            quaternion ground = quaternion.LookRotationSafe(along, math.cross(along, right));
+                            quaternion board = math.mul(ground, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(role, flip)));
+                            quaternion upright = math.mul(travelTurn, quaternion.RotateY(SkiCarrierRules.BoardYawRad(role, SkiCarrierRules.BoardBodyYawDeg)));
+                            quaternion body = RiderGearRules.BarBoardRotation(upright, board, travel);
+                            string at = $"grade {grade}, yaw {yaw}, role {role}, flip {flip}: ";
+                            float side = math.dot(math.mul(body, new float3(0f, 0f, 1f)), right);
+                            s_Check(role == SkiCarrierRules.BoardRegular ? side > 0.99f : side < -0.99f, W, at + "faces " + side.ToString("F2"));
+                            for (int foot = -1; foot <= 1; foot += 2)
+                            {
+                                float3 p = math.mul(body, new float3(foot * RiderGearRules.BoardStanceHalfM, 0f, 0f));
+                                float gap = math.dot(p, math.mul(ground, new float3(0f, 1f, 0f)));
+                                s_Check(math.abs(gap) < 0.025f, W, at + $"a foot {gap:F3} m off the board");
+                            }
+                            float3 up = math.mul(body, new float3(0f, 1f, 0f));
+                            s_Check(math.abs(math.dot(up, right)) < 1e-3f && math.dot(up, travel) * grade <= 1e-6f, W, at + "leans the wrong way");
+                        }
+        }
 
         private static void Poles()
         {

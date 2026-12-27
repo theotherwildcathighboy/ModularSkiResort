@@ -265,6 +265,7 @@ namespace SkiResortMod.Systems
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
             public double GroomFactor;    // SkiOperationsSystem.GroomDemandOf: what missed grooming costs in guests. 1 = nothing
             public double WordOfMouth;    // SeasonGoalSystem.WordOfMouth: the goals reached last season. 1 = none
+            public double StarDraw;       // ResortStarRules.SkierDraw: the stars that count now. 1 = none
             public int Specialties;       // ResortStarSystem.SpecialtiesOf: what the area is known for, as bits. 0 = nothing
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
             // destination fee's base, and what a pool pass is measured by once PriceLocked), and OnDefault = its plan in force is the Options default
@@ -2348,7 +2349,7 @@ namespace SkiResortMod.Systems
                     if (budget == 0.0)
                         budget = BudgetOf(hh, tourist);
                     double guestWorth = SkiBudgetRules.GuestWorth(aj.Worth, budget);
-                    double word = aj.WordOfMouth;
+                    double word = aj.WordOfMouth * aj.StarDraw;
                     if (aj.Specialties != 0)
                         word *= SpecialtyRules.Factor(aj.Specialties, tourist, age == CitizenAge.Child || age == CitizenAge.Teen,
                                                       SkiCarrierRules.TierOf(SkiCarrierRules.SkierHash(citizen.m_PseudoRandom, citizen.m_BirthDay)) >= SkiCarrierRules.TierBlack, TimeOfDay * 24.0);

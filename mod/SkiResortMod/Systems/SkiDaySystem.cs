@@ -1809,6 +1809,7 @@ namespace SkiResortMod.Systems
                 mem.SchoolFactor = aj.SchoolFactor;
                 mem.GroomFactor = aj.GroomFactor;
                 mem.WordOfMouth = aj.WordOfMouth;
+                mem.StarDraw = aj.StarDraw;
                 mem.Attraction = aj.Attraction;
                 mem.OpenShare = aj.OpenShare;
                 mem.Powder = aj.Powder;
@@ -4020,6 +4021,7 @@ namespace SkiResortMod.Systems
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
                     WordOfMouth = m_Goals.WordOfMouth(sign),
+                    StarDraw = known ? ResortStarRules.SkierDraw(ResortStarRules.Holding(m_Stars.StarsOf(sign), v.BuiltResult.Attraction)) : 1.0,
                     Specialties = m_Stars.SpecialtiesOf(sign),
                     Ticket = areaPrice.R.Ticket,
                     Worth = areaPrice.Worth,
@@ -5172,7 +5174,7 @@ namespace SkiResortMod.Systems
                   .Append(mem.LodgeCapacity).Append(" skiers a day by tier (A-frame ").Append(SkiDayRules.LodgeSkiersPerDay.ToString("F0", ic))
                   .Append(")), price tolerance ").Append(mem.PriceTolerance).Append(", school x").Append(mem.SchoolFactor.ToString("0.##", ic))
                   .Append(", grooming x").Append(mem.GroomFactor.ToString("0.###", ic))
-                  .Append(", goals x").Append(mem.WordOfMouth.ToString("0.##", ic))
+                  .Append(", goals x").Append(mem.WordOfMouth.ToString("0.##", ic)).Append(", stars x").Append(mem.StarDraw.ToString("0.##", ic))
                   .Append(", on the way ").Append(mem.OnTheWay)
                   .Append(" (not left home ").Append(mem.NotLeft).Append(", at the door ").Append(mem.AtDoor).Append(", riding ").Append(mem.Riding)
                   .Append("), on site ").Append(mem.OnSite)
@@ -5669,7 +5671,7 @@ namespace SkiResortMod.Systems
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)
             public double SchoolFactor = 1.0; // the area's school factor at the last pass (DUMP)
             public double GroomFactor = 1.0;  // ... and its grooming factor
-            public double WordOfMouth = 1.0;
+            public double WordOfMouth = 1.0, StarDraw = 1.0;
             public int NotLeft, Riding, Leaving, Watching; // per-pass snapshots
             public int AtDoor, Following; // per-pass snapshots
             public double OpenShare, Powder = double.NaN, RunsCapacity, TopM;

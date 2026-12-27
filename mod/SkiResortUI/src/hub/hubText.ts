@@ -875,7 +875,7 @@ export const HUB_LOC = {
   starTitle: ["SkiResort.Hub.STARS[Title]", "Resort stars"],
   starTipNext: ["SkiResort.Hub.STARS[TipNext]", "The list shows what the next star needs."],
   starTip: ["SkiResort.Hub.STARS[Tip]", "A ski area never loses a star."],
-  starTipBonus: ["SkiResort.Hub.STARS[TipBonus]", "Each star brings tourists while the attraction stays high enough."],
+  starTipBonus: ["SkiResort.Hub.STARS[TipBonus]", "Each star brings skiers and tourists while the attraction holds."],
   starWaits: ["SkiResort.Hub.CONVERT_STARS", "Stars and goals start after the old runs are converted."],
   starLift: ["SkiResort.Hub.STARS[Lift]", "Lifts"],
   starLodge: ["SkiResort.Hub.STARS[Lodge]", "Lodges"],

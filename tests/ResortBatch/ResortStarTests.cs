@@ -211,6 +211,8 @@ namespace ResortBatch
             const string W6 = "stars RS-6 the stars that count";
             C(R.Holding(5, 200) == 5 && R.Holding(5, 199) == 4 && R.Holding(5, 149) == 3 && R.Holding(4, 60) == 2 && R.Holding(4, 49) == 1 && R.Holding(1, 0) == 1 && R.Holding(2, 300) == 2 && R.Holding(0, 300) == 0,
               W6, "of the saved stars the highest whose attraction stands today");
+            C(R.SkierDraw(0) == 1.0 && Math.Abs(R.SkierDraw(1) - 1.02) < 1e-12 && Math.Abs(R.SkierDraw(5) - 1.10) < 1e-12 && R.SkierDraw(9) == R.SkierDraw(5) && R.SkierDraw(-1) == 1.0,
+              W6, "each star that counts brings 2 % more skiers, five 10 %");
             bool good = true;
             for (int stars = 1; stars <= R.MaxStars; stars++)
                 foreach (uint frame in new[] { 0u, 1u, 512u, 4000000000u })
