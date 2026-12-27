@@ -249,7 +249,7 @@ namespace SkiResortMod.Systems
             int members = 0, crowns = 0, rockCount = 0;
             try
             {
-                var it = new SkiGladeToolSystem.TreeBoundsIterator { m_Bounds = new Bounds2(min, max), m_UseTriangle = false, m_Results = found };
+                var it = new SkiGladeToolSystem.TreeBoundsIterator { m_Bounds = new Bounds2(min, max), m_UseTriangle = false, m_AnyObject = rocks, m_Results = found };
                 tree.Iterate(ref it);
                 for (int k = 0; k < found.Length; k++)
                 {

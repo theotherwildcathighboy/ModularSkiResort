@@ -269,7 +269,7 @@ namespace TrailBatch
             Check(TrailRules.ClearsRocks(TrailRules.TrailGroomed) && TrailRules.ClearsRocks(TrailRules.TrailCatTrack) && !TrailRules.ClearsRocks(TrailRules.TrailNatural) &&
                   !TrailRules.ClearsRocks(TrailRules.TrailBowl), "TB-TF7a", "rocks go where the snowcat works; a natural trail and a bowl keep them");
             Check(trees.Contains("EntityManager.HasComponent<Native>(e)") && trees.Contains("Game.Objects.GeometryFlags.Overridable") &&
-                  trees.Contains("bool rock = rocks && IsMapRock(e);") && trees.Contains("AddComponent<Native>(e)"), "TB-TF7b",
+                  trees.Contains("bool rock = rocks && IsMapRock(e);") && trees.Contains("m_AnyObject = rocks") && trees.Contains("AddComponent<Native>(e)"), "TB-TF7b",
                 "only the map's own rocks that the game too would clear for a road, and an undo makes them the map's again");
         }
     }

@@ -2212,12 +2212,12 @@ namespace SkiResortMod.Systems
         {
             public Bounds2 m_Bounds;
             public Triangle2 m_Triangle;
-            public bool m_UseTriangle;
+            public bool m_UseTriangle, m_AnyObject;   // m_AnyObject: not the trees alone
             public NativeList<Entity> m_Results;
 
             public bool Intersect(QuadTreeBoundsXZ bounds)
             {
-                if ((bounds.m_Mask & BoundsMask.IsTree) == 0)
+                if (!m_AnyObject && (bounds.m_Mask & BoundsMask.IsTree) == 0)
                     return false;
                 if (!MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds))
                     return false;
