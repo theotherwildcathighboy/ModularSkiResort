@@ -34,6 +34,22 @@ export function buildingsOf(rows: readonly BuildingRow[] | null | undefined, sig
   return out;
 }
 
+/** One part of the Buildings list: its build family ("" = no heading) and its rows. */
+export interface BuildingSection { id: "" | "lodges" | "services" | "safety"; rows: BuildingRow[] }
+
+/** From this many buildings of two or more families on, the list has a heading per family of the build menu. From BUILDINGS_FOLDED_FROM on they
+ *  start closed (the numbers of the Lifts list). */
+export const BUILDINGS_BY_FAMILY_FROM = 9;
+export const BUILDINGS_FOLDED_FROM = 13;
+
+/** The Buildings list in parts, by the family that builds the row. A merged building stands with the lodges, an unknown kind with the services. */
+export function buildingSections(rows: readonly BuildingRow[]): BuildingSection[] {
+  const familyOf = (r: BuildingRow): BuildingSection["id"] => r.kind === BUILDING_KIND.Lodge || r.kind === BUILDING_KIND.Merged ? "lodges"
+    : r.kind === BUILDING_KIND.Patrol || r.kind === BUILDING_KIND.Cannon ? "safety" : "services";
+  const parts = (["lodges", "services", "safety"] as const).map((id) => ({ id, rows: rows.filter((r) => familyOf(r) === id) })).filter((s) => s.rows.length > 0);
+  return rows.length >= BUILDINGS_BY_FAMILY_FROM && parts.length >= 2 ? parts : rows.length > 0 ? [{ id: "", rows: [...rows] }] : [];
+}
+
 /** The row's word. An unknown state number reads "notCounted" (it counts as not open). */
 export function buildingWord(r: BuildingRow, seat: LodgeSeatRow | null | undefined): BuildingWord {
   switch (r.state) {

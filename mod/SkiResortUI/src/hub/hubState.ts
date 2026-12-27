@@ -118,8 +118,8 @@ export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
 // height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
 // two folds that say why guests stayed away (the trips, the price), the News on its newest season, a short trail list with every rating
-// (hubRules.trailGroups; the long list, view "trailsMany", starts closed). Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar" };
+// (hubRules.trailGroups; the long list, view "trailsMany", starts closed); so do the lifts and the buildings. Every other view starts closed.
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar", bldFamilies: "lodges,services,safety" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
@@ -142,6 +142,12 @@ export function isFoldOpen(folds: Readonly<Record<string, string>> | null | unde
 /** Open a fold that is closed (a trail picked on the ground shows its row). */
 export function showFold(view: string, id: string): void {
   if (!isFoldOpen(folds$.value, view, id)) toggleFold(view, id);
+}
+
+/** The Buildings page with the sheds and pump houses in view, also where a long list starts with its families closed. */
+export function openServices(): void {
+  for (const v of ["bldFamilies", "bldFamiliesMany"]) showFold(v, "services");
+  view$.update("buildings");
 }
 
 export function toggleFold(view: string, id: string): void {

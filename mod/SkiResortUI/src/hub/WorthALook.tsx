@@ -18,7 +18,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
-import { folds$, historyBack$, historyToday$, isFoldOpen, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
+import { folds$, historyBack$, historyToday$, isFoldOpen, openServices, seasonCard$, seasonPick$, toggleFold, view$ } from "./hubState";
 import { monthOfKey, yearOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
 import { freshNews, knownNews } from "./newsRules";
@@ -127,7 +127,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
       return {
         icon: <AssetIcon src={BUILD_ITEM_ICON.groomingShed} className={styles.lookIcon} />,
         title: t(HUB_LOC.opsGuestLoss),
-        detail: r.missed > 0 ? <LocText entry={HUB_FMT.lookGrooming} args={{ N: numArg(r.missed, Unit.Integer) }} /> : null, tip: <>{t(HUB_LOC.opsGuestLossTip)}</>, open: () => view$.update("buildings"),
+        detail: r.missed > 0 ? <LocText entry={HUB_FMT.lookGrooming} args={{ N: numArg(r.missed, Unit.Integer) }} /> : null, tip: <>{t(HUB_LOC.opsGuestLossTip)}</>, open: openServices,
       };
     case "danger": {
       const n = dangerShown(live);

@@ -18,7 +18,7 @@ import { BackRow } from "./AttractionView";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { Fold } from "./fit";
 import { lastKeyOf, lengthOf, monthOfKey, seasonOf, seasonTotals, sumAreas, yearOfKey } from "./historyRules";
-import { folds$, historyToday$, isFoldOpen, openFold, seasonPick$, toggleFold, view$ } from "./hubState";
+import { folds$, historyToday$, isFoldOpen, openFold, openServices, seasonPick$, toggleFold, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
 import { newsFold, newsSeasons, withFreshFolds } from "./newsRules";
@@ -105,7 +105,7 @@ function newsParts(n: NewsRow, c: City): Parts {
     }
     case NEWS.BuildingsNeeded:
       return {
-        icon: <AssetIcon src={BUILD_ITEM_ICON.groomingShed} className={styles.lookIcon} />, open: () => view$.update("buildings"),
+        icon: <AssetIcon src={BUILD_ITEM_ICON.groomingShed} className={styles.lookIcon} />, open: openServices,
         title: <LocText entry={HUB_FMT.newsBuildings} args={{ MONTH: monthShortName(monthOfKey(n.key), t), YEAR: String(yearOfKey(n.key)) }} />,
       };
     default:

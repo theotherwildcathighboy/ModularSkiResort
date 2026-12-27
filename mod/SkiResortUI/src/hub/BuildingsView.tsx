@@ -1,6 +1,6 @@
 /*
- * src/hub/BuildingsView.tsx - the Buildings view: one list of every building of the shown ski area (or of none, in the Not linked
- * view), in C#'s order (BuildingRow, buildings$).
+ * src/hub/BuildingsView.tsx - the Buildings view: every building of the shown ski area (or of none, in the Not linked view), in C#'s order
+ * (BuildingRow, buildings$); a long list in the families of the build menu (buildingRules.buildingSections).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
  * A grooming shed or pump house folds into its panel; under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
@@ -17,13 +17,13 @@ import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, buildings$, en
 import type { BuildItemId, BuildingRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, cannonIdle, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
+import { BUILDINGS_FOLDED_FROM, BUILDING_WORDS, buildingFold, buildingFoldId, buildingSections, buildingStateTip, buildingWord, buildingsOf, buildingsTile, byEntity, cannonIdle, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { Fold, GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
-import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
+import { BUILDING_WORD, BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
@@ -151,12 +151,12 @@ function CannonIdleLine({ r, t }: { r: BuildingRow; t: Translate }): JSX.Element
 }
 
 /** The hotels of this ski area, closed to one line: their taken rooms of all. A click on a hotel flies there. */
-function HotelsFold({ hotels, t }: { hotels: readonly HotelRow[]; t: Translate }): JSX.Element {
+function HotelsFold({ hotels, header, t }: { hotels: readonly HotelRow[]; header: boolean; t: Translate }): JSX.Element {
   const rooms = (n: number, total: number): JSX.Element => <LocText entry={HUB_FMT.hotelsRooms} args={{ N: numArg(n, Unit.Integer), TOTAL: numArg(total, Unit.Integer) }} />;
   const walk = { M: numArg(RULE_DIST_M.walk, Unit.Length) };
   const sum = (f: (h: HotelRow) => number): number => hotels.reduce((n, h) => n + f(h), 0);
   return (
-    <Fold view={VIEW} id="hotels" label={t(HUB_LOC.hotelsFold)} value={rooms(sum((h) => h.rented), sum((h) => h.rooms))}
+    <Fold view={VIEW} id="hotels" header={header} label={t(HUB_LOC.hotelsFold)} value={rooms(sum((h) => h.rented), sum((h) => h.rooms))}
       tip={<LocText entry={HUB_FMT.hotelsTip} args={walk} />}>
       {hotels.map((h) => (
           <Button key={entityId(h.building)} focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.lodgeRow) }} onSelect={() => hubTriggers.focusBuilding(h.building)}>
@@ -192,23 +192,42 @@ export function BuildingsView(): JSX.Element {
   const parking = byEntity(parkingRows, (r) => r.lodge);
   // Every word, so the word cell keeps one width whatever the states
   const words = BUILDING_WORDS.map((w) => t(BUILDING_WORD[w]));
-  return (
+  const sections = buildingSections(rows);
+  const parted = sections.some((s) => s.id !== "");
+  const foldView = rows.length >= BUILDINGS_FOLDED_FROM ? "bldFamiliesMany" : "bldFamilies";
+  const line = (r: BuildingRow): JSX.Element => {
+    const key = `${r.building.index}:${r.building.version}`;
+    return (
+      <Fragment key={key}>
+        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
+        <CannonIdleLine r={r} t={t} />
+        {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
+      </Fragment>
+    );
+  };
+  const hotelsFold = !unlinked && areaHotels.length > 0 && <HotelsFold hotels={areaHotels} header={parted} t={t} />;
+  // What the sheds and pump houses do stands with them
+  const work = (
     <>
-      {rows.length === 0 ? (
-        <div className={styles.dimLine}>{t(HUB_LOC.buildingsEmpty)}</div>
-      ) : rows.map((r) => {
-        const key = `${r.building.index}:${r.building.version}`;
-        return (
-          <Fragment key={key}>
-            <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
-            <CannonIdleLine r={r} t={t} />
-            {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
-          </Fragment>
-        );
-      })}
-      {!unlinked && areaHotels.length > 0 && <HotelsFold hotels={areaHotels} t={t} />}
       {guestLossShown(area) && <GuestLossLine area={area} runs={runs} t={t} />}
       {snowOrderShown(area) && <SnowOrderFold area={area} runs={runs} live={live} t={t} />}
+    </>
+  );
+  const has = (id: string): boolean => sections.some((s) => s.id === id);
+  return (
+    <>
+      {rows.length === 0 && <div className={styles.dimLine}>{t(HUB_LOC.buildingsEmpty)}</div>}
+      {sections.map((s) => s.id === "" ? <Fragment key="all">{s.rows.map(line)}</Fragment> : (
+        <Fragment key={s.id}>
+          <Fold view={foldView} id={s.id} header label={t(BUILD_FAMILY_NAME[s.id])} value={`${buildingsTile(s.rows).open} / ${s.rows.length}`}>
+            {s.rows.map(line)}
+            {s.id === "services" && work}
+          </Fold>
+          {s.id === "lodges" && hotelsFold}
+        </Fragment>
+      ))}
+      {!has("lodges") && hotelsFold}
+      {!has("services") && work}
       {unlinked && (
         <>
           <Divider />

@@ -192,7 +192,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   // The expanded "+N more problems" list is in the flow (StatusBlock .problemList): opening or closing it changes the view's room
   const problemsListOpen = useValue(problemsOpen$);
   // A fold toggle within the view (not a view switch) bumps foldSeq: the pager then shows the page holding that fold's header
-  const fold = openFold(folds, view);
+  const fold = view === "buildings" ? [view, "bldFamilies", "bldFamiliesMany"].map((v) => openFold(folds, v)).join("|") : openFold(folds, view);   // the families have folds of their own
   const foldSeen = useRef({ view, fold, seq: 0 });
   if (foldSeen.current.view !== view) foldSeen.current = { view, fold, seq: foldSeen.current.seq };
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };

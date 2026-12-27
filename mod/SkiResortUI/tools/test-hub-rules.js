@@ -1049,7 +1049,7 @@ function run(srcDir) {
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
     eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2), the Finances view's prices and the two Guests folds that say why guests stay away, the News page's newest season + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets", news: "asideOnly,now", trails: "r0,r1,r2,r3,r4,r5,r7,r8,r9", lifts: "unfinished,fixedGrip,detachable,gondola,tram,tbar", bldFamilies: "lodges,services,safety" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
@@ -4455,6 +4455,13 @@ function run(srcDir) {
       [BR.buildingsOf(rows, s1).map((r) => r.building.index), BR.buildingsOf(rows, s2).map((r) => r.building.index), BR.buildingsOf(rows, NUL).map((r) => r.building.index),
         BR.buildingsOf(rows, null).map((r) => r.building.index), BR.buildingsOf(null, s1).length, BR.buildingsOf(rows, E(3)).length],
       [[10, 11, 12], [20], [30], [30], 0, 0]);
+    {
+      const list = (kinds) => kinds.map((k, i) => b(s1, E(50 + i), k, ST.Open)), show = (kinds) => BR.buildingSections(list(kinds)).map((s) => `${s.id}:${s.rows.map((r) => r.building.index - 50).join(",")}`);
+      const mix = [K.Lodge, K.Lodge, K.School, K.Patrol, K.Depot, K.Merged, K.GroomingShed, K.PumpHouse, K.Cannon];
+      eq("TB.2b buildingSections: a long list stands in the build menu's families, each in C#'s order; a short list, one family or an unknown kind loses no row",
+        [show(mix), show(mix.slice(1)), show(Array(12).fill(K.Lodge)), show([]), show([...mix, 99])],
+        [["lodges:0,1,5", "services:2,4,6,7", "safety:3,8"], [":0,1,2,3,4,5,6,7"], [":0,1,2,3,4,5,6,7,8,9,10,11"], [], ["lodges:0,1,5", "services:2,4,6,7,9", "safety:3,8"]]);
+    }
     const seat = (seats, inside) => ({ seats, inside });
     eq("TB.3 buildingWord: the state word; an open own lodge at or over its seats reads Full; never Full with no seats, unknown counts, a merged or a closed row; an unknown state reads Not counted",
       [BR.buildingWord(rows[0], null), BR.buildingWord(rows[0], seat(100, 99)), BR.buildingWord(rows[0], seat(100, 100)), BR.buildingWord(rows[0], seat(100, 112)),
