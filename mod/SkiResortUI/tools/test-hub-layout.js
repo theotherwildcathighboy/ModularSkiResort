@@ -1316,7 +1316,7 @@ const R401 = [];
 for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080], [1, 2160], [1.5, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`, end = fs === 1.5 ? 4 : 3, at = (name, scenario, steps) => [`r401-${name}-${tag}`, h, { scenario, view: 6, page: end, fs, steps }];
   R401.push(at("1-closed", "Overview, records", []), at("2-open", "Overview, records", ["Records"]), at("3-more", "Overview, records", ["Records", "More records"]),
-    [`r401-3-more-last-${tag}`, h, { scenario: "Overview, records", view: 6, page: fs === 1.5 ? 7 : 4, fs, steps: ["Records", "More records"] }], at("3-more-imperial", "Overview, records, imperial", ["Records", "More records"]), at("4-outside", "Overview, records", ["Records", "Avalanches outside"]), at("5-city", "Overview, records of three areas", ["Whole city", "Records"]), at("6-first", "Overview, first records", ["Records"]),
+    [`r401-3-more-last-${tag}`, h, { scenario: "Overview, records", view: 6, page: end, fs, steps: ["Records", "More records", "Next page"] }], at("3-more-imperial", "Overview, records, imperial", ["Records", "More records"]), at("4-outside", "Overview, records", ["Records", "Avalanches outside"]), at("5-city", "Overview, records of three areas", ["Whole city", "Records"]), at("6-first", "Overview, first records", ["Records"]),
     [`r401-7-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs }], [`r401-8-from-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs, steps: ["New record: Most skiers"] }]);
 }
 
