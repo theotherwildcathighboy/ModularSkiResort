@@ -3503,7 +3503,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TBAR_DOWN", "Cannot build: the track goes downhill on the way up, and riders would ski into their bar. Try a chairlift." },
                 { "SkiResort.LiftTool.TBAR_TILT", "Cannot build: the ground tilts too much to the side for a T-bar. Try a chairlift." },
                 { "SkiResort.LiftTool.TBAR_BAND", "Cannot build: the rope is too low or too high over the red part. Move the line or its fixed towers." },
-                { "SkiResort.LiftTool.TBAR_TOP", "Cannot build: a T-bar needs {MIN} of level ground in front of its top station, where riders let go of the bar." },
+                { "SkiResort.LiftTool.TBAR_TOP", "Cannot build: the last {MIN} before the top station are too steep. Riders let go of the bar there. Move the top station to flatter ground." },
                 { "SkiResort.LiftTool.TBAR_BASE", "Cannot build: the base station of a T-bar needs flatter ground. Its cut leaves a steep bank." },
                 { "SkiResort.LiftTool.TBAR_ROAD", "Cannot build: a T-bar cannot cross a road, track or path. Try a chairlift." },
                 { "SkiResort.LiftTool.TBAR_WATER", "Cannot build: a T-bar cannot cross water. Try a chairlift." },
