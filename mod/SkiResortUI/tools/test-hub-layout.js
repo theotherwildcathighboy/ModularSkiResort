@@ -533,7 +533,7 @@ for (const h of [1080, 2160]) {
     [`a16-areas-${h}`, h, { scenario: ASH, view: 8, areas: 1 }],
     [`a17-merge-card-${h}`, h, { scenario: "Ash Flat, building card, cannot pay", view: 8, tab: "buildings", whole: 1 }],
     [`a18-planner-${h}`, h, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
-    [`a19-runs-big-${h}`, h, { scenario: BIG, view: 1 }],
+    [`a19-runs-big-${h}`, h, { scenario: BIG, view: 1, allFolds: 1 }],
     [`a20-tip-status-${h}`, h, { scenario: ASH, view: 8, hover: "Open" }],
     // 1.1 panorama P1 (contract 78): the trail map in both views (the Plan / Panorama toggle, the panorama lettering)
     [`a21-trail-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
