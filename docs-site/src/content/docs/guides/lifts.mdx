@@ -139,7 +139,7 @@ Two gondolas can join at a mid station. The cabins run through it, and guests wh
 A line is made of sections. Each section can be removed and redrawn by itself.
 
 - **Steep or uneven ground:** draw one section at a time.
-- **Wrong section:** remove it and redraw it. In the lift tool, hold the cursor on its rope until the section is red, then click. The bulldozer works too. The other sections keep towers, rope and carriers.
+- **Wrong section:** remove it and redraw it. In the lift tool, hold the cursor within **12 m** of its rope until the section is red, then click. The bulldozer works too. The other sections keep towers, rope and carriers.
 - **From the hub:** **Edit** on the lift's row in the Lifts view opens the lift tool on that lift and flies the camera there.
 - **Missing section:** the lift counts **0** and pays **a quarter** of its upkeep until the line is complete.
 
@@ -153,6 +153,7 @@ Option **Lift building aids** (default on): the bulldozer warns what a click on 
 - **Steep lines:** towers lean downhill where the rope runs steeply through them ([Limits per Lift Type](#limits-per-lift-type)).
 - **Canyons and cliffs:** the planner puts towers where the ground rises toward the rope, and uses tall towers where they let a span reach farther. If no mix of heights clears a span, the preview shows red or violet.
 - **Stations:** the T-bar's base station levels its pad (cut and fill), its top station cuts a level pad. The detachable quad and gondola stations and the fixed-grip base station cut a level pad into the slope and fill nothing, so the slope stays below them on the downhill side. A base station cuts its pad 12 m past its lot on the line side. The aerial tram's base terminal levels its pad (cut and fill). The fixed-grip top station and the tram's top terminal keep the slope as placed. Where the ground past the pad rises faster than the chairs climb, the chairs leave below the ground: the tool shows a notice and still builds. Pick flatter ground, terraform, or move the station with Move It. Every building's ground behavior: [Ground and Slopes](/reference/buildings/#ground-and-slopes).
+- **Ground that rises later:** when the ground under a lift line rises, for example from a new trail, its towers adjust. The chairs then do not hang too low.
 - **Crossing another lift:** passed over, or under where the other lift runs high, with the towers beside the crossing raised for the game's clearance. Not built, with a notice, when no tower arrangement reaches the clearance, the crossing is too close to a station or to the other lift's towers, or the angle is under **15°**. Two lifts of the same type cannot cross. A T-bar can only pass under.
 - **Along another lift:** a line within **8 m** and **10°** of another lift over more than **15 m** is not built. The game would merge the two lines.
 - **Roads:** towers are kept off roads, rail, tram tracks and paths under the line, but not off roads and paths inside a building's lot. A T-bar takes no road on its line at all, see [T-Bar](#t-bar). Where no plan avoids a road, the tower stands on it and the game reports an overlap: move the road or the tower.
@@ -226,6 +227,10 @@ Values per type: [Attraction Formula](/reference/attraction/). Speeds, seats and
 | *Lift X: chairs stopped* | Lift complete, still counts. Carriers stopped. Cause in the mod log: [Troubleshooting](/guides/troubleshooting/). |
 
 Warning only: the lift runs and counts.
+
+## Sounds
+
+Zoom in to hear the motor at the base station, and the wheels as a chair or cabin passes a tower. A lift that stands still is silent. The game's **World** volume slider sets how loud the lifts are.
 
 ## Recoloring
 
