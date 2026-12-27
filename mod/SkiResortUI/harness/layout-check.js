@@ -418,7 +418,7 @@
       const rowNow = () => qa(cls("runRow"), panel()).find((e) => /Kaiserschmarrn/.test(e.textContent));
       const fly = rowNow() && q('button[class*="runFly"]', rowNow());
       if (!fly) { say("no trail row"); continue; }
-      fly.click(); await settle();
+      if (!q(cls("detailFold"), panel())) { fly.click(); await settle(); }   // a click on the picked row folds it
       const edit = act("Edit", what === "park" ? 1 : 0);
       if (!edit) { say("no Edit button"); continue; }
       edit.click(); await settle();
