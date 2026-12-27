@@ -72,5 +72,46 @@
       "SkiLodgeSwankyBottomResidentialLowQ": "LOD2 keeps its window sub-mesh on purpose: the engine takes the LOD2 switch from LOD2's own tri count, so a LOD2 without windows switches later and LOD1 draws longer (Grand lodge: 964 m -> 1,778 m with LOD1 at 11.5k tris); the lit windows stay at night (lod1 round, field/2026-12-19/lod1/PREVIEWS.md)",
       "SkiTramBaseStationH": "LOD2 keeps its window sub-mesh on purpose: the engine takes the LOD2 switch from LOD2's own tri count, so a LOD2 without windows switches later and LOD1 draws longer (Grand lodge: 964 m -> 1,778 m with LOD1 at 11.5k tris); the lit windows stay at night (lod1 round, field/2026-12-19/lod1/PREVIEWS.md)"
     }
+  },
+  "loose": {
+    "about": "Known loose pieces of a far level, by asset folder: [level, center [x, y, z] in m, size in m]. cs2_validate waives exactly these (0.10 m); any other piece is an ERROR, and so is a row that matches nothing.",
+    "meshes": {
+      "SkiLiftBaseStationM": {
+        "why": "an older generation that only its test builds; the game shows SkiLiftBaseStationU, which has no loose piece",
+        "pieces": [
+          [1, [-1.8, 4.27, 6.36], 1.26],
+          [1, [1.8, 4.27, 6.36], 1.26],
+          [2, [0, -0.2, 3.55], 3.5]
+        ]
+      },
+      "SkiLiftTopStationM": {
+        "why": "an older generation that only its test builds; the game shows SkiLiftTopStationV, which has no loose piece",
+        "pieces": [
+          [2, [0, 0, 3.75], 3.49]
+        ]
+      },
+      "SkiTramBaseStationA": {
+        "why": "the name test_tram_station_determinism builds; the game shows SkiTramBaseStationH, which has the same pieces. The repair needs a new export and import and comes after 1.2",
+        "pieces": [
+          [1, [-4, -2, 15.6], 4],
+          [1, [-4, 8.89, 17.75], 5.15],
+          [1, [-18.65, -2.44, 5.87], 4.58],
+          [1, [-18.15, -2.3, 2.8], 4.86],
+          [1, [-4, 8.9, 17.16], 5.2],
+          [2, [-4, 2, 7.75], 5.14],
+          [2, [-20.33, -2.43, 4.8], 4.63]
+        ]
+      },
+      "SkiTramTopStationA": {
+        "why": "the name test_tram_station_determinism builds; the game shows SkiTramTopStationE, which has the same pieces. The repair needs a new export and import and comes after 1.2",
+        "pieces": [
+          [1, [7.86, -5.45, 6.8], 12.28],
+          [1, [7.86, -5.45, 6.25], 12.28],
+          [2, [0, -1.6, 12.39], 3.67],
+          [2, [-5.5, -0.85, 14.29], 5.28],
+          [2, [5.5, -0.85, 14.28], 5.28]
+        ]
+      }
+    }
   }
 }

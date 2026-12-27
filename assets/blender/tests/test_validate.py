@@ -334,6 +334,12 @@ def run():
         full = np.array(ground + ring(2, 7, 0, 4) + roof + eave, float)
         check(not lod_loose.loose(full, np.array(ground + ring(2, 7, 0, 4) + roof, float), 1), "a roof whose rim lies on its walls reported")
         check(len(lod_loose.loose(full, np.array(ground + ring(2, 7, 0, 3.5) + roof, float), 1)) == 1, "a roof half a meter over its walls not caught")
+        known = [[1, [1.0, 2.0, 3.0], 4.0], [2, [1.0, 2.0, 3.0], 4.0]]
+        found = [(1, [1.05, 2.0, 3.0], 4.05), (2, [1.0, 2.0, 3.0], 4.0)]
+        check(lod_loose.waive(found, known) == (found, [], []), "a known loose piece not waived")
+        for new in ((1, [1.0, 2.0, 3.0], 4.0), (2, [1.0, 2.0, 3.5], 4.0), (2, [1.0, 2.0, 3.0], 4.5)):
+            check(lod_loose.waive(found + [new], known)[1] == [new], f"the waiver also took the new piece {new}")
+        check(lod_loose.waive(found[:1], known)[2] == [(2, [1.0, 2.0, 3.0], 4.0)], "a waiver that matches nothing not reported")
         print("[test] loose pieces ok")
 
         # -- 4. uv rasterizer sanity ---------------------------------------------------

@@ -1284,11 +1284,19 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
         if kind == "building" and 0 in tris:
             import lod_loose
             full = lod_loose.triangles([v["obj"] for k, v in imported.items() if k[1] == 0], _import_matrix())
+            found = []
             for lvl in sorted(tris):
                 if lvl:
                     T = lod_loose.triangles([v["obj"] for k, v in imported.items() if k[1] == lvl], _import_matrix())
-                    for at, size in lod_loose.loose(full, T, lvl):
-                        rep.error("lod-loose", f"LOD{lvl}: a piece of {size} m at {at} touches nothing, LOD0 holds it")
+                    found += [(lvl, at, size) for at, size in lod_loose.loose(full, T, lvl)]
+            known = cs2_asset.load_lod_policy().get("loose", {}).get("meshes", {}).get(name) or {"pieces": [], "why": ""}
+            waived, left, stale = lod_loose.waive(found, known["pieces"])
+            for lvl, at, size in left:
+                rep.error("lod-loose", f"LOD{lvl}: a piece of {size} m at {at} touches nothing, LOD0 holds it")
+            for lvl, at, size in stale:
+                rep.error("lod-loose", f"LOD{lvl}: the waiver for a piece of {size} m at {at} matches nothing: correct tools/lod-policy.json")
+            if waived:
+                rep.info("lod-loose", f"{len(waived)} known loose piece(s) waived: {known['why']}")
 
         # engine base on buildings (re-imported LOD0, mapped back to meters / Z up)
         main0 = imported.get(("lod", 0))

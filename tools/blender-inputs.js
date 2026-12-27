@@ -132,7 +132,9 @@ function fix(list, extraSources) {
     }
     if (!src) { left++; console.log(`  not found  ${r.rel}`); continue; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(src, dst);
+    // the list also holds folders that a test only looks up by name; a copy adds what is missing in them
+    if (fs.statSync(src).isDirectory()) fs.cpSync(src, dst, { recursive: true, force: false });
+    else fs.copyFileSync(src, dst);
     if (r.want && sha1(dst) !== r.want) { left++; console.log(`  copy differs  ${r.rel}`); continue; }
     copied++;
     console.log(`  copied  ${r.rel}  <- ${src}`);
@@ -181,8 +183,9 @@ function fromTrace(entries, rootAbs, isIgnored, externalRoots) {
 
 function gitIgnored(rels) {
   if (!rels.length) return new Set();
-  const r = git(["check-ignore", "--no-index", "--stdin"], rels.join("\n") + "\n");
-  return new Set(r.out.split(/\r?\n/).filter(Boolean).map(slash));
+  // -z: without it git quotes a path with a non-ASCII letter, and the path is lost.
+  const r = git(["check-ignore", "--no-index", "-z", "--stdin"], rels.join("\0") + "\0");
+  return new Set(r.out.split("\0").filter(Boolean).map(slash));
 }
 
 function writeList(traceFile) {
@@ -225,6 +228,7 @@ function selfTest() {
     ["dirs", JSON.stringify(got.dirs), JSON.stringify({ "assets/import/props/B": ["test_a"] })],
     ["external", JSON.stringify(got.external), JSON.stringify({ "C:/ext/dump.zip": ["test_b"] })],
     ["summary", summary([{ kind: "file", st: "missing", want: "x", tests: ["t"] }, { kind: "dir", st: "ok", tests: [] }]).verdict, "WARN"],
+    ["non-ASCII path", [...gitIgnored(["assets/external/x/textures/Si\u00e8ge.png"])].join(), "assets/external/x/textures/Si\u00e8ge.png"],
   ];
   let bad = 0;
   for (const [n, g, w] of cases) if (g !== w) { bad++; console.log(`self-test FAIL ${n}: got ${g}, want ${w}`); }

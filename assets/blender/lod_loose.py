@@ -84,3 +84,18 @@ def loose(T0, T, level):
         if (near & ~inside).any():
             out.append(([round(float(v), 2) for v in (lo + hi) / 2], round(float((hi - lo).max()), 2)))
     return out
+
+
+def waive(found, pieces, tol=0.10):
+    """(waived, left, stale). `found`: [(level, center, size)]. `pieces`: the same for the known faults of one model
+    (tools/lod-policy.json "loose"). One waiver takes one piece at its own level, place and size (`tol` m); a stale one takes none."""
+    left, waived, stale = list(found), [], []
+    for lvl, at, size in pieces:
+        hit = next((f for f in left if f[0] == lvl and abs(f[2] - size) <= tol and
+                    all(abs(a - b) <= tol for a, b in zip(f[1], at))), None)
+        if hit is None:
+            stale.append((lvl, at, size))
+        else:
+            left.remove(hit)
+            waived.append(hit)
+    return waived, left, stale
