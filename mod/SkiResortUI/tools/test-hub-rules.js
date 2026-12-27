@@ -5022,6 +5022,9 @@ function run(srcDir) {
       eq("T-ov.7f what the first skier waits for: the months to the season, over the new year too; the pump house in an open season without snow; nothing while trails are open or the opening is not known",
         [at({}, 7, "pump"), at({ seasonOpen: 0 }, 11, null), at({ openSeason: true }, 11, "pump"), at({ openSeason: true }, 11, null), at({ summer: false }, 11, "pump"), at({ seasonOpen: -1 }, 7, null), OV.skierWait(null, 7, null)],
         [{ kind: "season", n: 4 }, { kind: "season", n: 1 }, { kind: "pump", n: 0 }, null, null, null, null]);
+      const stepsSrc = read(path.join("hub", "FirstSteps.tsx")), reasonSrc = read(path.join("hub", "OverviewReason.tsx"));
+      eq("T-ov.7m trails without snow guns: the last step has their price and a way to the button; the reason line does not repeat a status that waits for snow",
+        [/wait\?\.kind === "guns" \? guns :/.test(stepsSrc), /wait\?\.kind === "guns" \? \{ label: HUB_LOC\.tileBuildings/.test(stepsSrc), /closedSeasonLine\(l, false\) === "snow"\) return null/.test(reasonSrc)], [true, true, true]);
       const past = [{ sign: A, tourists: [0, 3], residents: [0, 0] }], steps = (g, r, l, h) => OV.stepsShown({ steps: g, lift: NUL }, r, l, h);
       eq("T-ov.7g the guide stays when all is built; without it an area that misses something and never ran shows the steps, one that ran does not; the unlinked row never",
         [steps(true, area(A), runs1, []), steps(false, area(A), runs1, []), steps(false, area(A, { lodges: 0 }), runs1, []), steps(false, area(A, { lodges: 0 }), runs1, past), steps(true, area(A, { kind: 1 }), [], []), steps(true, null, [], [])],

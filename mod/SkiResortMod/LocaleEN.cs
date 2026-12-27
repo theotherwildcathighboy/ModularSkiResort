@@ -3176,7 +3176,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OVERVIEW_STEP[Sign]", "Welcome Sign" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Lift]", "Powered lift" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Trail]", "Trail from the lift top" },
-                { "SkiResort.Hub.OVERVIEW_STEP[TrailElsewhere]", "No trail starts at a lift top yet" },
+                { "SkiResort.Hub.OVERVIEW_STEP[TrailElsewhere]", "No trail at a lift top" },
                 { "SkiResort.Hub.OVERVIEW_STEP[Skier]", "First skier" },
                 { "SkiResort.Hub.OVERVIEW_STEP[NextMonth]", "Opens next month" },
                 { "SkiResort.Hub.LOOK[Points]", "It carries nobody and adds no points." },

@@ -10,7 +10,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, BUILD_ITEM_ICON, findBuildItem } from "./buildItems";
 import { SLOPESIDE_M, familyOfItem } from "./hubRules";
 import type { BuildFamily } from "./hubRules";
-import { buildOpen$, buildShown$ } from "./hubState";
+import { buildOpen$, buildShown$, view$ } from "./hubState";
 import { BUILD_FAMILY_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING } from "./hubText";
 import { FIRST_LIFT_KM, FIRST_TRAIL_HA, firstLift, firstLodge, firstSteps, nextStep, skierWait, trailElsewhere } from "./overviewRules";
 import type { StepKey } from "./overviewRules";
@@ -40,13 +40,15 @@ function LiftWhy({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
 
 interface StepLook { name: JSX.Element | string; what: JSX.Element | string | null; price: number; act: { label: LocEntry; go: () => void } | null }
 
-export function FirstSteps({ row, lifts, build, skier, problem, wait, t }: {
+export function FirstSteps({ row, lifts, build, skier, problem, wait, guns, t }: {
   /** null = the city has no Welcome Sign */
   row: ResortRow | null; lifts: readonly LiftRow[]; build: readonly BuildItem[];
   /** The city waits for its first skier: the last step */
   skier: boolean;
   /** overviewRules.stepProblem, overviewRules.skierWait */
-  problem: ProblemRow | null; wait: ReturnType<typeof skierWait>; t: Translate;
+  problem: ProblemRow | null; wait: ReturnType<typeof skierWait>;
+  /** What snow guns on the area's trails cost (OperationsArea.gunsCost, -1 = no offer) */
+  guns: number; t: Translate;
 }): JSX.Element {
   const imperial = useUnits().lengthImperial;
   const steps = firstSteps(row, lifts, build, skier), next = nextStep(steps);
@@ -71,7 +73,9 @@ export function FirstSteps({ row, lifts, build, skier, problem, wait, t }: {
       default: {
         const pump = wait?.kind === "pump" ? findBuildItem(build, "pumpHouse") : null, home = familyOfItem("pumpHouse", BUILD_ITEMS);
         return {
-          name: t(HUB_LOC.ovStepSkier), price: pump && !pump.locked && (pump.cost ?? 0) > 0 ? pump.cost ?? 0 : 0, act: pump && home ? family(home) : null,
+          name: t(HUB_LOC.ovStepSkier), price: wait?.kind === "guns" ? guns : pump && !pump.locked && (pump.cost ?? 0) > 0 ? pump.cost ?? 0 : 0,
+          // The pump house stands: its row on the Buildings page has the button that adds the snow guns
+          act: pump && home ? family(home) : wait?.kind === "guns" ? { label: HUB_LOC.tileBuildings, go: () => view$.update("buildings") } : null,
           what: next !== "skier" || !wait ? null
             : wait.kind === "pump" ? t(HUB_LOC.todayWinterPump) : wait.kind === "guns" ? t(HUB_LOC.opsNoGuns)
               : wait.n === 1 ? t(HUB_LOC.ovStepNextMonth) : <LocText entry={HUB_FMT.ovStepMonths} args={{ N: numArg(wait.n, Unit.Integer) }} />,

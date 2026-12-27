@@ -999,7 +999,7 @@ export const HUB_LOC = {
   ovStepLift: ["SkiResort.Hub.OVERVIEW_STEP[Lift]", "Powered lift"],
   ovStepTrail: ["SkiResort.Hub.OVERVIEW_STEP[Trail]", "Trail from the lift top"],
   ovStepSkier: ["SkiResort.Hub.OVERVIEW_STEP[Skier]", "First skier"],
-  ovStepTrailElsewhere: ["SkiResort.Hub.OVERVIEW_STEP[TrailElsewhere]", "No trail starts at a lift top yet"],
+  ovStepTrailElsewhere: ["SkiResort.Hub.OVERVIEW_STEP[TrailElsewhere]", "No trail at a lift top"],
   ovStepNextMonth: ["SkiResort.Hub.OVERVIEW_STEP[NextMonth]", "Opens next month"],
   lookPoints: ["SkiResort.Hub.LOOK[Points]", "It carries nobody and adds no points."],
   lookStops: ["SkiResort.Hub.LOOK[Stops]", "It is stopped but still costs upkeep."],

@@ -320,7 +320,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
           <InfoLine header label={t(HUB_LOC.ovToOpen)} value={<div className={styles.histVs}>
             <LocText entry={HUB_FMT.ovStepsDone} args={{ N: numArg(done.filter((s) => s.done).length, Unit.Integer), TOTAL: numArg(done.length, Unit.Integer) }} /></div>} />
           <FirstSteps row={row} lifts={areaLifts} build={build} skier={guide.steps} problem={stepProblem(problems, sign, areaLifts)}
-            wait={skierWait(l, city.month, snowmakingMisses(operations, sign))} t={t} />
+            wait={skierWait(l, city.month, snowmakingMisses(operations, sign))} guns={ops ? ops.gunsCost : -1} t={t} />
         </>
       )}
       {!steps && <ResortStars sign={sign} t={t} />}

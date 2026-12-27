@@ -26,7 +26,7 @@ export function StartCard(): JSX.Element {
     <div className={styles.startCard}>
       <InfoLine header label={t(HUB_LOC.startTitle)} />
       {cost > 0 && <div className={styles.startCost}><LocText entry={HUB_FMT.ovFirstCost} args={{ MONEY: numArg(Math.round(cost), Unit.Money) }} /></div>}
-      {guide.steps ? <FirstSteps row={null} lifts={lifts} build={build} skier problem={null} wait={null} t={t} />
+      {guide.steps ? <FirstSteps row={null} lifts={lifts} build={build} skier problem={null} wait={null} guns={-1} t={t} />
         : <div className={styles.startAct}><Act on={sign?.active} label={t(HUB_LOC.placeSign)} onSelect={() => hubTriggers.launch("sign")} /></div>}
       {sign?.locked && <div className={styles.reasonLine}>{t(sentKeyEntry(sign.reason, HUB_LOC.locked))}</div>}
     </div>
