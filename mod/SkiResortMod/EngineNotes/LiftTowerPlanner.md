@@ -57,6 +57,9 @@ degrees (`TBarRules`). Each sample gets its own floor and its own cap:
 Differences to the other types:
 - A sample is every 2.5 m, plus one at the last place for a tower before the top. The place of that tower decides whether a steep line can
   be built.
+- The edge of the bank in front of the base gets its own sample too. Between two samples the riders' feet were up to 0.25 m in the snow there.
+- A finished plan judges the rope over the cap as it hangs, in an end span from the anchor inside the station (`Build`). The straight line from
+  the stub tip lies up to 0.4 m lower beside a base, and the riders floated there.
 - The first tower stands 12 m or more from the stub tip (the game joins a nearer span to the station). A tower is worth its price when it
   brings the first span down to about 20 m (`EndCost`, at most two extra towers).
 - The 44 wins where several towers serve alike, then the 48, then the 41 (`MemberAt`). Phase (c) keeps a clear line as the search made it.

@@ -529,9 +529,11 @@ namespace SkiResortMod.Systems
         /// (RopeSpare), on the steepest hills LevelTopEndM. Where the rope passes too low even there (the edge of a hilltop), the station goes
         /// down until it clears, at most to the lowest ground back to DrawnBackZ and to MaxSinkM under the highest. Between the two heights the
         /// rope never clears, so the way down is short (RopeLowM, SinkOverM). <paramref name="groundAt"/> reads the terrain by local z and x.
-        /// NaN when it knows none.</summary>
+        /// NaN when it knows none. A station that fills its pad: BuiltPlane.</summary>
         internal static float LevelPlane(StationDef station, Func<float, float, float> groundAt)
         {
+            if (station.FillsPad)
+                return BuiltPlane(station, groundAt);
             float level = float.PositiveInfinity, shorter = float.PositiveInfinity, shortest = float.PositiveInfinity;
             float lo = float.PositiveInfinity, hi = float.NegativeInfinity, back = DrawnBackZ(station);
             int n = (int)math.ceil((TBarRules.TopPadFrontM - back) / PadStepM);
@@ -605,6 +607,16 @@ namespace SkiResortMod.Systems
             return math.lerp(high, deep, math.saturate((-RopeLowM - spare) / SinkOverM));
         }
 
+        /// <summary>The height of a station that fills its pad (StationDef.FillsPad), a continuous function of the ground: the ground at its wheel, so
+        /// the pad is half cut and half built. On a steep hill it stands higher, as far as the bank in front of it asks (TBarRules.BaseBankM), at most
+        /// on the ground under its stub tip. NaN when the ground at the wheel is not known.</summary>
+        private static float BuiltPlane(StationDef station, Func<float, float, float> groundAt)
+        {
+            float Lanes(float z) => 0.5f * (groundAt(z, -TBarRules.HalfGaugeM) + groundAt(z, TBarRules.HalfGaugeM));
+            float wheel = Lanes(0f), tip = Lanes(station.StubTipLocalZ), bankTop = Lanes(station.StubTipLocalZ - TBarRules.PadApronM);
+            return SkiMath.IsFinite(tip) && SkiMath.IsFinite(bankTop) ? math.max(wheel, math.min(tip, bankTop - TBarRules.BaseBankM)) : wheel;
+        }
+
         /// <summary>LevelPlane reads the pad every PadStepM and looks for a deeper place every SinkStepM. It reads the hill under the two lanes
         /// every meter from the stub tip on, RopeReads meters far: past the nearest first tower and the feet behind it.</summary>
         private const float PadStepM = 0.5f, SinkStepM = 0.1f;
@@ -654,7 +666,7 @@ namespace SkiResortMod.Systems
         /// terrain keeps that pad while the station is being moved. Over the pad and its edge (PadRimM) it is <paramref name="bare"/>, the map's
         /// own ground without any building, so a place has one height wherever the station came from. Elsewhere it is
         /// <paramref name="ground"/>. Without that map (null) the hill runs straight between the ground just outside the two ends of the pad,
-        /// and ground under the station counts as it is: a T-bar's pad only cuts.</summary>
+        /// and ground under a station that only cuts counts as it is.</summary>
         internal static float BareGround(StationDef station, float3 stood, quaternion stoodRotation, float3 p, Func<float3, float> ground,
                                          Func<float3, float> bare = null)
         {
@@ -665,7 +677,7 @@ namespace SkiResortMod.Systems
             if (bare != null)
                 return bare(p);
             float drawn = ground(p);
-            if (drawn < stood.y - 0.1f)
+            if (!station.FillsPad && drawn < stood.y - 0.1f)
                 return drawn;
             float3 End(float z) => new float3(stood.x, 0f, stood.z) + math.mul(stoodRotation, new float3(l.x, 0f, z));
             return math.lerp(ground(End(-half)), ground(End(half)), (l.z + half) / (2f * half));
@@ -682,13 +694,13 @@ namespace SkiResortMod.Systems
         /// <paramref name="origin"/> (xz) with <paramref name="rotation"/>. <paramref name="ground"/> gives the terrain at a world point
         /// (NaN = unknown). It samples the lot front (local z +lotDepthM, BuildingUtils.CalculateFrontPosition), the origin and the line
         /// side (local z -lotDepthM), and takes StationY. The y falls back to the vanilla y, then to the origin. The stub tip is
-        /// StubTip(origin, rotation, stubTipLocalZ, stubTipLocalX); a pad station cuts the ground there down to its plane and never fills,
-        /// a slope station leaves it. The line tool reads the station's own rope lane anchor: StationY +
+        /// StubTip(origin, rotation, stubTipLocalZ, stubTipLocalX); a pad station cuts the ground there down to its plane and does not fill
+        /// (but <paramref name="fills"/>, StationDef.FillsPad), a slope station leaves it. The line tool reads the station's own rope lane anchor: StationY +
         /// ropeAnchorLocalY (every queue line's end rope = station y + anchor, to 0.01 m). A finite <paramref name="planeY"/> (LevelPlane)
         /// takes the place of the rule.</summary>
         public static QueueStation PlaceStation(StationHeightRule rule, StationTerrainKind kind, float3 origin, quaternion rotation, float lotDepthM,
                                                 float stubTipLocalZ, float stubTipLocalX, float ropeAnchorLocalY, float placementOffsetY,
-                                                Func<float3, float> ground, float planeY = float.NaN)
+                                                Func<float3, float> ground, float planeY = float.NaN, bool fills = false)
         {
             var s = new QueueStation { Kind = kind };
             float3 o = new float3(origin.x, 0f, origin.z);
@@ -710,7 +722,7 @@ namespace SkiResortMod.Systems
             s.StationY = y;
             float3 tip = StubTip(o, rotation, stubTipLocalZ, stubTipLocalX);
             float g = ground(new float3(tip.x, 0f, tip.z));
-            s.NodeY = !SkiMath.IsFinite(g) ? y : kind == StationTerrainKind.Pad && SkiMath.IsFinite(y) ? math.min(g, y) : g;
+            s.NodeY = !SkiMath.IsFinite(g) ? y : kind == StationTerrainKind.Pad && SkiMath.IsFinite(y) ? (fills ? y : math.min(g, y)) : g;
             s.Tip = new float3(tip.x, s.NodeY, tip.z);
             s.RopeY = SkiMath.IsFinite(ropeAnchorLocalY) && SkiMath.IsFinite(y) ? y + ropeAnchorLocalY : float.NaN;
             return s;
@@ -721,7 +733,7 @@ namespace SkiResortMod.Systems
         public static QueueStation PlaceStation(StationHeightRule rule, StationDef station, float3 origin, quaternion rotation,
                                                 Func<float3, float> ground) =>
             PlaceStation(rule, CatalogKindOf(station), origin, rotation, station.FrontLocalZ, station.StubTipLocalZ, station.StubTipLocalX,
-                station.RopeAnchorLocalY, 0f, ground, station.LevelsApproach ? LevelPlane(station, origin, rotation, ground) : float.NaN);
+                station.RopeAnchorLocalY, 0f, ground, station.SetsOwnHeight ? LevelPlane(station, origin, rotation, ground) : float.NaN, station.FillsPad);
 
         /// <summary>A planned lift as the queue builds it: PoseLift for the two stations, then PlaceStation at each. False (and default
         /// stations) when the pose is invalid or a row is missing.</summary>

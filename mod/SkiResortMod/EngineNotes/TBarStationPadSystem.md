@@ -1,7 +1,8 @@
 # TBarStationPadSystem: level ground at the T-bar's stations
 
 A T-bar rider stands on the ground, so the last meters before the top wheel must be level. The station prefabs hold a pad for it
-(`BuildingTerraformOverride`). Both stations cut and never fill (`m_DontRaise`).
+(`BuildingTerraformOverride`). The prefabs of both stations only cut (`m_DontRaise`). The mod lets the base's pad fill too, see The pad of the
+base.
 Engine citations are `File.cs:line` against the Game.dll decompile 1.7.0f1.
 
 ## How far the game draws a pad
@@ -18,21 +19,45 @@ station fit it within 0.1 m (LiftBatch TB-34).
   -20, a slope of 11 % gave a bank 2.4 m high in one cell. No tower could hold the rope over it.
 - The chair and gondola bases also have a level part of 12 m past the lot. The lift tool still plans with all of it.
 
+## The pad of the base
+
+On the ground at its lot front, the downhill side, a base lies deep in the hill. On a hill of 24 % the bank in front of it is then 5.8 m high in 8 m.
+The rope starts 3.4 m over the station and cannot follow it. This was the limit of the first version, about 20 %.
+
+So the base stands higher (`StationAlign.LevelPlane`, `BuiltPlane`), on the ground at its wheel. The uphill half of the pad is cut, the
+downhill half is built up. On a hill over about 22 % it stands higher still, so that the ground 8 m past the stub tip is at most
+`TBarRules.BaseBankM` (3.5 m) over it. It never stands over the ground at its stub tip.
+
+| Even slope | Over the ground at the wheel | Built up at the lot front | Bank in front |
+|---|---|---|---|
+| 10 % | 0 m | 0.8 m | 1.6 m |
+| 20 % | 0 m | 1.6 m | 3.2 m |
+| 24 % | 0.3 m | 2.3 m | 3.5 m |
+| 30 % | 1.3 m | 3.7 m | 3.5 m |
+
+- `BuildingInitializeSystem` makes `BuildingTerraformData` again at every start of the game, so the shipped prefab and the save stay as they are.
+  The system takes `m_DontRaise` off in `OnGamePreload`, before the load draws the pads. If the prefab is not there yet, it does so after the load
+  and draws the standing bases again. The log line of the load says so.
+- The fill window is `m_Smooth`, the lot. The soft edge is the same 8 m as for a cut. This is a reading, because the shader is not in the decompile.
+- `BuildingUtils.CalculateLotInfo` fills nothing under a building with an `Elevation` over 0. A road-side building placed on land has none.
+- Guests on foot come from below or from the side. The boot walk takes no grade over 0.8 (`BootWalkRules.MaxGrade`). LiftBatch TB-40 finds
+  a way up the built bank on every slope to 30 %, from each door around it.
+
 ## The placement of the base
 
 A base on too steep ground leaves a bank that no T-bar line can cross (`TBAR_BASE`). `StationFacingRefusalSystem` refuses such a
 station while the player holds it, with the same sentence. It asks `LiftLineInput.TBarBaseFits`, which plans a test line of 120 m over the
-ground there and reads the answer of `TBarLine`. So a base that may stand never gets this refusal from its line. The limit is about 21 % on
-an even slope. A base that joins the end of a built line is not judged. An end counts when it lies under one of the station's stub
+ground there and reads the answer of `TBarLine`. So a base that may stand never gets this refusal from its line. The limit is
+about 31 % on an even slope, also with 8 % across the line (LiftBatch TB-39). A base that joins the end of a built line is not judged. An end counts when it lies under one of the station's stub
 nodes or in the reach of the join (`StationAlign.JoinsEnd`). A move also gives the end that the station leaves a preview copy, at any distance.
 
 ## The height in the object tool
 
-Vanilla stands a road-side building on the ground at its lot front (`ObjectToolSystem.CalculateHeight`, :1660-1705). The front of a base
-station is its downhill side, so the whole pad is cut. The front of a top station is its uphill side. The approach then lies lower
+Vanilla stands a road-side building on the ground at its lot front (`ObjectToolSystem.CalculateHeight`, :1660-1705). For the base this is too
+low (The pad of the base). The front of a top station is its uphill side. The approach then lies lower
 than the station, and a cut does nothing there.
 
-So `StationAlign.LevelPlane` sets the height. Each meter of level ground in front of the wheel makes the bank behind it higher, so the level
+So `StationAlign.LevelPlane` sets the height of both. For the top: each meter of level ground in front of the wheel makes the bank behind it higher, so the level
 part is short. It goes 7 m before the wheel on a gentle hill and 4.5 m on a steep one. On the steepest hills, and on a hill that tilts across
 the line, it is 3 m. The riders step off about 9 m before the wheel and let go of the bar at 4.5 m at the latest.
 
@@ -63,7 +88,7 @@ a few centimeters decided, so the station jumped 2 m between places 1 m apart. L
 - The rule wants 0.15 m of spare rope where the hill allows it. A line keeps its towers when its station moves away, so its rope hangs lower.
 - The rule has no memory. Nothing depends on the way that the station came.
 
-- `CalculateHeight` adds `PlaceableObjectData.m_PlacementOffset.y`. While the tool holds the top station, the system sets this offset
+- `CalculateHeight` adds `PlaceableObjectData.m_PlacementOffset.y`. While the tool holds a T-bar station, the system sets this offset
   so that the station stands at `StationAlign.LevelPlane`.
 - `ObjectToolSystem.InitializeRaycast` (:3328) also takes the offset out of the mouse ray. A new offset moves the point that the ray
   hits, so the offset goes half of the way per frame. It is exact when the rest is under 0.02 m.
@@ -88,7 +113,7 @@ So a moved station gets the height of a new one at the same place. The pad syste
 uses it for the bank.
 
 If the map cannot be read, `BareGround` takes a straight line along the old axis, between the ground just outside both ends of the old pad.
-Ground that lies under the old station was never cut, so it counts as it is. A sharp crest under the old pad is then cut off, so a station
+Ground that lies under an old top station was never cut, so it counts as it is. A sharp crest under the old pad is then cut off, so a station
 near it can stand up to 2 m lower. The next move does not add to it.
 
 The offset is the difference between this height and the drawn terrain at the lot front, because the tool itself reads the drawn terrain.

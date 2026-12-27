@@ -628,7 +628,7 @@ namespace SkiResortMod.Systems
             // (StationAlign.PlaceStation, LiftLineInput.PlanQueueLine), so a line they call sound is the line the queue plans.
             TerrainHeightData h = hd;
             StationDef row = m_PrefabSystem.TryGetPrefab(prefab, out PrefabBase named) ? SkiCatalog.StationByPrefab(named.name) : null;
-            float plane = row != null && row.LevelsApproach ? StationAlign.LevelPlane(row, p, rotation, q => TerrainUtils.SampleHeight(ref h, q)) : float.NaN;
+            float plane = row != null && row.SetsOwnHeight ? StationAlign.LevelPlane(row, p, rotation, q => TerrainUtils.SampleHeight(ref h, q)) : float.NaN;
             StationAlign.QueueStation qs = StationAlign.PlaceStation(rule, kind, p, rotation, lotDepthM, float.NaN, 0f, float.NaN, offset,
                 q => TerrainUtils.SampleHeight(ref h, q), plane);
             float originGround = qs.OriginGround, frontGround = qs.FrontGround, lineGround = qs.LineSideGround;

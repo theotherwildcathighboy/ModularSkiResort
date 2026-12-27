@@ -352,6 +352,11 @@ namespace SkiResortMod.Systems
         /// <summary>A top station whose own rope and bank set its height (StationAlign.LevelPlane), not the ground at its lot front: the T-bar's.
         /// Its riders step off on the ground in front of it.</summary>
         public bool LevelsApproach => Role == StationRole.Top && LiftTypeId == "tbar";
+        /// <summary>A station that stands half on built-up ground (TBarStationPadSystem opens the fill of its pad): the T-bar's base. On the ground
+        /// at its lot front it would lie so deep in the hill that no rope could follow the bank on its line side.</summary>
+        public bool FillsPad => Role == StationRole.Base && LiftTypeId == "tbar";
+        /// <summary>StationAlign.LevelPlane sets the height of this station, not the ground at its lot front: both T-bar stations.</summary>
+        public bool SetsOwnHeight => LevelsApproach || FillsPad;
 
         /// <summary>The LV stub (the station's own SkiLiftMarkerLV edge, the only way it takes power, PIPELINE §6), prefab-local, curve
         /// a and d. Base stations only: FG (5.7, 0, 4.5) -> (5.7, 0, 1.5) (1.1; 1.0.x shipped (6, 0, -7.5) -> (6, 0, -10.5), and
