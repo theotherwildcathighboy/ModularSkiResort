@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
             public float3 Position;
             public quaternion Rotation;
             public uint Due, End;
-            public bool Done;
+            public bool Done, Rumble;
         }
 
         private sealed class CloudSet
@@ -69,6 +69,7 @@ namespace SkiResortMod.Systems
             public int Points;
             public float3[] Path;   // the cloud's own wind blows down it (SkiAvalancheCloudWindSystem)
             public float ReachM;    // AvalancheCloudRules.BigReachM for a large slide, else 0
+            public float Pitch;     // of its rumble
             public readonly List<Burn> Burns = new List<Burn>(8);
         }
 
@@ -225,6 +226,8 @@ namespace SkiResortMod.Systems
                     if (b.Owner == Entity.Null && (int)(now - b.Due) >= 0)
                     {
                         Reach(set.ReachM);
+                        if (b.Rumble)
+                            AvalancheCloudAsset.TuneRumble(set.Pitch);
                         b.Owner = Spawn(b.Carrier, b.Position, b.Rotation);
                         m_PointsSpawned++;
                     }
@@ -346,6 +349,7 @@ namespace SkiResortMod.Systems
                 var set = new CloudSet
                 {
                     Trail = trail, Name = name, Points = pts.Length, Path = (float3[])path.Clone(), ReachM = bigM > 0f ? AvalancheCloudRules.BigReachM : 0f,
+                    Pitch = AvalancheCloudRules.RumblePitch(slide.m_Size),
                 };
                 uint start = now + 1;
                 if (Mouth.HasValue)
@@ -368,6 +372,7 @@ namespace SkiResortMod.Systems
                     if (p.Rumble && rumble != Entity.Null)
                     {
                         b.Carrier = rumble;
+                        b.Rumble = true;
                         set.Burns.Add(b);
                     }
                 }

@@ -1,6 +1,7 @@
 // The lift sounds (LiftSoundRules, LS387-1 to LS387-13): the table and the catalog (1, 2), passes at the towers (3, 4, 8, 9),
 // who gets a voice and when it stops (5 to 7, 12), the samples (10), the source text (11) and the first frames after a load (13).
 // The bang of an avalanche blast (LS394-1 to LS394-3): the times of a series, its clips and where it is played.
+// The rumble of a slide (LS403-1, LS403-2): its clip has no seam, no glass and no click, and never comes from the game's collapse sound.
 
 using System;
 using System.Collections.Generic;
@@ -40,6 +41,8 @@ namespace LiftBatch
             BlastTimes();
             BlastClips();
             BlastSource();
+            RumbleClip();
+            RumbleSource();
         }
 
         private static void Table()
@@ -147,6 +150,87 @@ namespace LiftBatch
             int silent = look.IndexOf("            if (silent)\n                return;", StringComparison.Ordinal);
             Check(silent > 0 && silent < look.IndexOf(" Bang(path);", StringComparison.Ordinal), W, "a release that comes back with a load must stay silent");
             Check(sys.IndexOf("DropLostClips();   //", StringComparison.Ordinal) < sys.IndexOf("PlayBlast();", StringComparison.Ordinal), W, "a destroyed clip must be found before the bang");
+        }
+
+        /// <summary>The common audio filter of the second order (Q 0.707), run twice: what is over or under <paramref name="hz"/>.</summary>
+        private static double[] Band(double[] x, int rate, double hz, bool over)
+        {
+            double w = 2.0 * Math.PI * hz / rate, c = Math.Cos(w), alpha = Math.Sin(w) / Math.Sqrt(2.0), a0 = 1.0 + alpha;
+            double side = (over ? 1.0 + c : 1.0 - c) / 2.0 / a0, mid = (over ? -(1.0 + c) : 1.0 - c) / a0, a1 = -2.0 * c / a0, a2 = (1.0 - alpha) / a0;
+            for (int run = 0; run < 2; run++)
+            {
+                var y = new double[x.Length];
+                double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+                for (int i = 0; i < x.Length; i++)
+                {
+                    y[i] = side * x[i] + mid * x1 + side * x2 - a1 * y1 - a2 * y2;
+                    x2 = x1; x1 = x[i]; y2 = y1; y1 = y[i];
+                }
+                x = y;
+            }
+            return x;
+        }
+
+        private static double Energy(double[] x, int from, int count)
+        {
+            double sum = 0.0;
+            for (int i = from; i < from + count; i++)
+                sum += x[i] * x[i];
+            return sum;
+        }
+
+        /// <summary>The pieces of 5 ms over 3 kHz that stand 6 dB out of the 0.3 s around them: glass, metal and clicks do, powder does not.</summary>
+        private static int Bursts(double[] x, int rate)
+        {
+            double[] high = Band(x, rate, 3000.0, true);
+            int step = rate / 200, n = 0;
+            double[] parts = Enumerable.Range(0, x.Length / step).Select(i => Energy(high, i * step, step)).ToArray();
+            for (int i = 0; i < parts.Length; i++)
+            {
+                double[] near = parts.Skip(i - 30).Take(math.min(i, 30) + 31).OrderBy(v => v).ToArray();
+                n += parts[i] > 4.0 * near[near.Length / 2] ? 1 : 0;
+            }
+            return n;
+        }
+
+        /// <summary>LS403-1: the rumble is low, even, without a burst over 3 kHz, and its end runs into its start.</summary>
+        private static void RumbleClip()
+        {
+            const string W = "LS403-1", F = "mod/SkiResortMod/Sounds/rumble.wav";
+            float[] raw = R.ReadWav(File.ReadAllBytes(F), out int channels, out int rate, out string problem);
+            if (!Check(raw != null && channels == 1 && rate == 44100, W, $"{problem}, {channels} channel(s), {rate} Hz"))
+                return;
+            int n = raw.Length, half = n / 2;
+            double[] x = Enumerable.Range(0, n).Select(i => (double)raw[(i + half) % n]).ToArray();   // the seam is in the middle now
+            double all = Energy(x, 0, n), low = Energy(Band(x, rate, 200.0, false), 0, n) / all, high = Energy(Band(x, rate, 3000.0, true), 0, n) / all;
+            Check(n > 12 * rate && n < 20 * rate, W, $"{n / (double)rate:F1} s: a slide would hear the same piece twice, or the file is too large");
+            // over half is deep, and enough is over 200 Hz for a laptop speaker, which plays nothing deeper
+            Check(low > 0.6 && low < 0.85 && high > 1e-5 && high < 0.01, W, $"{100 * low:F0} % of the energy under 200 Hz, {100 * high:F3} % over 3 kHz");
+            Check(raw.Max(v => math.abs(v)) <= 0.92f && math.sqrt(all / n) > 0.15, W, "too quiet, or it clips");
+            Check(Bursts(x, rate) == 0, W, $"{Bursts(x, rate)} bursts over 3 kHz");
+            int piece = rate / 2;
+            double[] levels = Enumerable.Range(0, n / piece).Select(i => 10.0 * Math.Log10(Energy(x, i * piece, piece) / piece)).ToArray();
+            Check(levels.Max() - levels.Min() < 8.0, W, $"{levels.Max() - levels.Min():F1} dB between the loudest and the softest half second");
+            double jump = 0.0;
+            for (int i = 1; i < n; i++)
+                jump = math.max(jump, i == half ? 0.0 : math.abs(x[i] - x[i - 1]));
+            Check(math.abs(x[n - half] - x[n - half - 1]) <= jump, W, "a click at the seam");
+            // the measure itself: a soft ring of glass and one click are found
+            for (int i = 0; i < rate / 50; i++)
+                x[rate + i] += 0.04 * Math.Sin(2.0 * Math.PI * 5200.0 * i / rate) * Math.Exp(-i / (0.005 * rate));
+            Check(Bursts(x, rate) > 0, W, "the measure does not find a ring of glass");
+            Report.Add($"rumble {n / (double)rate:F0} s, {100 * low:F0} % under 200 Hz, no burst over 3 kHz");
+        }
+
+        /// <summary>LS403-2: the rumble has our clip or none. The game's collapse sound has breaking glass in it and gives only its settings.</summary>
+        private static void RumbleSource()
+        {
+            const string W = "LS403-2";
+            string asset = File.ReadAllText("mod/SkiResortMod/Systems/AvalancheCloudAsset.cs");
+            Check(asset.Contains("RumbleFile = \"rumble.wav\"") && asset.Split(new[] { "m_AudioClip = " }, StringSplitOptions.None).Length == 2 &&
+                  asset.Contains("sfx.m_AudioClip = LiftSoundAsset.MakeClip("), W, "the rumble takes another clip than ours");
+            int read = asset.IndexOf("LiftSoundAsset.ReadFile(RumbleFile", StringComparison.Ordinal), none = asset.IndexOf("no rumble: {RumbleFile}", StringComparison.Ordinal);
+            Check(read > 0 && read < none && none < asset.IndexOf("rumble.name = RumbleEffectName", StringComparison.Ordinal), W, "without the file there must be no prefab, and one line that says so");
         }
 
         private static void Types()
@@ -627,7 +711,7 @@ namespace LiftBatch
                     string name = Path.GetFileName(f), id = Path.GetFileNameWithoutExtension(f);
                     if (id.Length > 2 && id[id.Length - 2] == '-' && char.IsDigit(id[id.Length - 1]))
                         id = id.Substring(0, id.Length - 2);
-                    Check(R.Table.Any(d => d.Id == id), W, name + " is no kind of the table: it would never play");
+                    Check(R.Table.Any(d => d.Id == id) || name == "rumble.wav", W, name + " is no kind of the table: it would never play");   // the rumble: LS403-2
                     Check(credits.Contains(name), W, name + " has no line in Sounds/ATTRIBUTION.txt");
                 }
             }

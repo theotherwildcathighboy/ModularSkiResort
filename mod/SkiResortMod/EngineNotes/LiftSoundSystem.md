@@ -59,6 +59,7 @@ Engine citations are the 1.7.0f1 decompile.
 - The clock of the bangs counts real seconds, because a clip plays in real seconds. It stands while the city is paused.
 - The blast is heard up to 800 m. `MaxReachM` leaves it out, so the search for near lifts stays as small as before.
 - `tools/make-blast-sound.js` computes the clips. It also prints the level and the spectrum of every clip in the folder.
+- The rumble of the slide is not one of these sounds. It belongs to the cloud (`SkiAvalancheCloudSystem.md`, The rumble).
 
 ## Clips
 - The game has no lift sound. The first version uses vanilla motors and wheels as stand-ins.

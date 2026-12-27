@@ -78,6 +78,13 @@ namespace SkiResortMod.Systems
         public const string Graph = "WaterVaporHugeVFX";
         public const float BaseScale = 0.6f;
 
+        // ---- the rumble (AvalancheCloudAsset): our clip has no rise of its own, the game fades it in
+        public const float RumbleRiseS = 1f;
+
+        /// <summary>The pitch of a slide's rumble, deeper for a larger one: 1.12 for size 1, 1 for size 3, 0.88 for size 5.</summary>
+        public static float RumblePitch(byte size) =>
+            1f + 0.06f * (AvalancheSizeRules.Legacy - math.clamp((int)size, AvalancheSizeRules.Min, AvalancheSizeRules.Max));
+
         /// <summary>Plan length (m) of a polyline (x, z; y ignored). NaN-safe: a non-finite segment counts 0.</summary>
         public static float PathLength(float3[] path)
         {
