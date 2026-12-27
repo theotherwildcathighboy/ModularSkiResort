@@ -9,12 +9,12 @@ import Icon from '../../../components/Icon.astro'
 
 ## Drawing
 
-Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail is built and paid. The tooltip shows the price while you draw. **Esc** or a right click during the stroke cancels it.
+Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail is built and paid. The tooltip shows the price while you draw. **Esc** or a right click during the stroke cancels it. The key of the tool, **Ctrl+Shift+T**, opens and closes it.
 
 - **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back the last thing you built or changed with the tool since you opened it. **Ctrl+Z** undoes the last create, delete or edit, also an older one or one made in the hub.
 - **Refused:** a trail that cannot be built is dropped, and the tooltip says why. Nothing is charged.
-- **Change a trail:** click it. Its points show, and the dock shows **Split**, **Cut**, **Add point**, **Trees** and **Delete**. Drag a point to move it, or a side to change the width. Click the ground to let go.
-- **Undo** gives back the money, the snow, the felled trees and the ground of a cat track.
+- **Change a trail:** click it. Its points show, and the dock shows **Split**, **Cut**, **Add point**, **Trees** and **Delete**. Drag a point to move it, or a side to change the width. Hold **Alt** and drag to move an end. Click the ground to let go.
+- **Undo** gives back the money, the snow, the felled trees and the ground of a cat track. A deleted glade comes back with its trees.
 - **Snow stays:** a deleted trail comes back with its snow and grooming when you undo within 6 hours of game time. Later it starts with today's natural snow. Splitting, cutting and joining trails also keeps the snow where it lies.
 - **Several strokes:** turn off **Build on release** in the dock. The strokes then wait as a preview, **Enter** builds them and **Esc** drops them. A stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
@@ -123,6 +123,16 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
 - **Day/night cycle off:** sunrise counts as **7:00** and sunset as **16:30**.
 - **Unchanged after dark:** score and upkeep.
 
+## Skiers on the Trails
+
+- **Way in:** guests walk to the lodge door before they put on their skis.
+- **Around things:** they ski around park features, halfpipe walls, signs and trees.
+- **Style:** they bend their knees in every turn, and they stand lower when they ski fast.
+- **Breaks:** some stop at the side of a trail, alone or in a small group. Families usually stop together. The skier card says *Taking a break*. Some groups cheer before they ski on.
+- **Falls:** now and then a skier falls and gets up again. Nobody is hurt. It happens more often on a trail that is too hard for the skier.
+- **Not everywhere:** nobody stops or falls on a closed or dark trail, near a lift, near a road or at a park feature.
+- **Last run:** guests without a family ski one last run at the end of their day, also from the last chair.
+
 ## Grooming
 
 Trails are groomed by the snow groomers of a **grooming shed** (hub > **Services** family). It needs no road.
@@ -171,6 +181,7 @@ Snow guns need water from a **pump house** (hub > **Services** family). It needs
 - **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
 - **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail and cat track of the ski area that has none, for the price it shows. Cat tracks get them free. Click it twice.
 - **Enough pumps:** the tooltips of that button and of the **Snowmaking** check show the area with snow guns and the area that the pumps feed.
+- **Off on every trail:** the snow note in the hub says so.
 - **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house*.
 
 Temperature, season and depth: [Snow Conditions](#snow-conditions).
@@ -230,7 +241,7 @@ On steep ground expect mostly black trails and few greens. Roads and buildings i
 - **Build:** **Build** or **Enter**. Refused when the city cannot pay the trails and the switched-on lifts together. If the map changed since the scan, it scans again first. Cat tracks are built first, then trails, a few at a time. They link and pay like trails you draw. A piece under about 100 m becomes part of the trail it continues, or a cat track. A trail the game refuses turns red and is left out. **Stop** or right click stops after the trails in progress. Closing the tool stops too, and what is built stays without Undo.
 - **Lifts:** **Build lifts** adds every switched-on lift not yet built, from the lowest base up: base station, top station, then the line. A lift the city cannot pay for is skipped. A line with one tower up to **5°** over its sheave-train limit is built anyway. A line the planner cannot fit gets its two stations only. After the other lifts, the lift tool opens on it: move or add towers and press **Enter**. When the lift tool closes, the Resort Planner opens again with its region and lift list. Lifts the planner builds need power like any lift: they show the vanilla power icons until their base station is connected. The planner places no power line. Until a lift serves them, its trails count as backcountry.
 - **The lift list:** the Trails view keeps the planned lifts with their cost and state until the next scan or load, also while the planner is closed. After the build, built lifts leave the list, and one line names the base stations that still need a road or a wire with power. Its buttons fly to them. A long list scrolls. A row's **Build** makes that one lift, **Stop** stops after the lift in progress, **Clear list** removes the rows (built parts stay). A row also turns *Built* when you draw that lift by hand between its stations.
-- **Undo:** removes the cat tracks and trails of the last build, refunds them and scans again. Check the trails before **Build lifts**, which ends Undo. After that, the bulldozer removes trails one at a time and refunds no trail fee.
+- **Undo:** removes the cat tracks and trails of the last build, refunds them, gives back the felled trees and scans again. Check the trails before **Build lifts**, which ends Undo. After that, the bulldozer removes trails one at a time and refunds no trail fee.
 - **Warnings:** among others: lift tops with no way down on skis, a trail that ends where nothing continues, a build the city cannot pay, trails in more than one ski area and the game's checks being off (Anarchy). Another warning is no Welcome Sign in range. Those trails count only once a sign is placed nearby.
 - **Trees:** **Tree filler** fills the region with trees around the trails, up to a tree line that starts where the wild trees nearby stop (move it 10 or 50 m at a time). Pick **Conifer** (default), **Deciduous**, **Palm**, **All trees** or one species, and a density. **Plant** (or **Enter**) plants 2,000 at a time until the region is full, and removes filler trees a lower density or tree line no longer wants. **Undo trees** works until the planner closes. A scan or a build turns the filler off. The filler keeps out of every built lift's tree corridor. Filler trees count as wild trees: a trail drawn over them later can clear them.
 - **A scan that stops with an error:** see [Troubleshooting](/guides/troubleshooting/#common-cases).
