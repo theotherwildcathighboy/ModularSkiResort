@@ -316,10 +316,8 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
 function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...headCells(draw, t, buildKey),
-    { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
-      control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
-    signsCell(draw, t),
-    // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on
+    // One cell for the two: a graded road has as many cells as the dock's two pages hold. A lit chip turns off again, and C# never has both on.
+    // On the first page: the hike-out warning names them
     { key: "slope", label: "", room: true,
       control: (
         <Seg items={[
@@ -329,6 +327,9 @@ function roadCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
             onSelect: () => hubTriggers.setDrawRun("evenSlope", draw.evenSlope ? 0 : 1) },
         ]} />
       ) },
+    { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
+      control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
+    signsCell(draw, t),
     snapCell(draw, t),
     lightsCell(draw, t, featureTip(t, "lights", true)),
     directCell(draw, t),
