@@ -40,11 +40,15 @@ The pure rules are `SlopeLoadRules.cs`. The city side is `SkiHazardSystem.Load.c
   - The trails. Every 2 m of each trail near the slide was measured against the whole path. This part grew with the slide and with the trails around it.
   - The slide's snow. Its path, its sides and its rows ask for thousands of heights.
   - The buildings and edges in the box around the slide. Most of them are far from the path, but each one had the full test.
+  - The lifts. Each piece of each lift line was measured against every 4 m of the whole runout, also where no lift is near.
 - **What does less now.** `SlidePathRules.Span` looks from both ends of a trail and skips the places that the distance to the slide rules out.
-  `SlideSnow.MayHit` rules out a building or an edge by one circle. Burst jobs list the city around the slide (`SlideReachBurst`). The answers are the same (tests AV-LC).
+  `SlideSnow.MayHit` rules out a building or an edge by one circle. `SlideSnow.Under` rules out a piece of a lift line by the box of the slide.
+  Between the fingers of the slide's end, `AvalancheAreaRules.Over` asks only the rows near the line. Burst jobs list the city around the slide (`SlideReachBurst`). The answers are the same (tests AV-LC).
 - **The slices.** The rest runs in parts (`SlicedCount`), 0.5 ms and one part more every 16 frames (`SkiLoadCountSystem`). One trail after the other, first those that wait for a blast.
-  The row changes when a count is complete. A trail edit or terraforming starts the count again.
-- **At once.** The player's order and the last look before a blast do the same steps in one frame. So what the player approves is up to date. A try of a waiting blast
+  The row changes when a count is complete. A trail edit or terraforming starts the count again. After an edit no count runs until the start zones are read again.
+  A finished row keeps the trails, the ground and the start zone of its count. When one of them is not the same any more, the next hourly pass has it counted again.
+- **At once.** The player's order and the last look before a blast do the same steps in one frame, with a new largest slide. So what the player approves is up to date.
+  The order also copies the buildings again, because the player can build while the game is paused. When the slope carries no large slide any more, the hold ends. A try of a waiting blast
   first asks for people at the known places. While somebody is there, it does not count.
 - **The largest slide.** The hourly pass asked for it for every trail with a high load, one path walk each. It is kept now (`LoadSize`). `WarmSize` reads one trail an update again each
   day and after terraforming, from 6 m of snow on. After a load the first pass of the hazards does it before its own work, in its slices.

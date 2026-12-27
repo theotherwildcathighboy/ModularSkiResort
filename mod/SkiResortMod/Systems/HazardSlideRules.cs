@@ -167,9 +167,15 @@ namespace SkiResortMod.Systems
             float r2 = halfWidthM * halfWidthM;
             if (runout.Length == 1)
                 return PointSegDist2(runout[0], a, b) <= r2;
+            float2 lo = math.min(a, b) - halfWidthM - 0.1f, hi = math.max(a, b) + halfWidthM + 0.1f;   // 0.1: more than the rounding
             for (int i = 0; i + 1 < runout.Length; i++)
-                if (SegSegDist2(runout[i], runout[i + 1], a, b) <= r2)
+            {
+                float2 p = runout[i], q = runout[i + 1];
+                if ((p.x < lo.x && q.x < lo.x) || (p.x > hi.x && q.x > hi.x) || (p.y < lo.y && q.y < lo.y) || (p.y > hi.y && q.y > hi.y))
+                    continue;   // most of the runout, without the distance
+                if (SegSegDist2(p, q, a, b) <= r2)
                     return true;
+            }
             return false;
         }
 

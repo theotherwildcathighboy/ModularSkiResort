@@ -105,6 +105,10 @@ namespace SkiResortMod.Systems
         /// <summary>The state itself closes the trail.</summary>
         public static bool Holds(LoadHold state) => state != LoadHold.Bare && state != LoadHold.Closed;
 
+        /// <summary>The order of the counts, the highest first: a blast that the player ordered, one that waits for the count or the player, a trail that
+        /// stays closed anyway, the others.</summary>
+        public static int CountRank(LoadHold state) => state == LoadHold.Ordered ? 3 : state == LoadHold.Kept ? 1 : Holds(state) ? 2 : 0;
+
         /// <summary>Something is in <paramref name="now"/> that the player did not see.</summary>
         public static bool AnyNew<T>(IReadOnlyList<T> now, ICollection<T> seen)
         {
