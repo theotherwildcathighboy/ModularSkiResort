@@ -63,7 +63,7 @@ Notes...
 **Resort stars and season goals:**
 - Every ski area has one to five stars, and the hub shows what the next star still needs. A ski area never loses a star.
 - Each star adds 1 % to the resort tourism bonus, up to 5 %, on top of the limit in the options.
-- Each star also brings 2 % more skiers.
+- Each star also brings up to 2 % more skiers.
 - Each ski season sets three goals for your ski area. Each goal you reach brings 3 % more skiers in the next season. A missed goal costs nothing.
 - What you build can make a ski area known for families, steep trails, night skiing or a big mountain. The guests who like that come 15 % more often.
 - After each ski season, a season card compares guests, net and lift rides with the season before.
