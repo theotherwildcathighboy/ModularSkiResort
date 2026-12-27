@@ -93,7 +93,7 @@ function newsParts(n: NewsRow, c: City): Parts {
       return {
         icon: <AssetIcon src={BUILD_ITEM_ICON.lift} className={styles.lookIcon} />, open: toLift,
         title: n.count > 1 ? <LocText entry={HUB_FMT.newsPower} args={{ NAME: liftName, N: count }} /> : <LocText entry={HUB_FMT.newsPowerOne} args={{ NAME: liftName }} />,
-        detail: <LocText entry={HUB_FMT.newsPowerMonths} args={{ N: numArg(n.total, Unit.Integer) }} />,
+        detail: n.total > 1 ? <LocText entry={HUB_FMT.newsPowerMonths} args={{ N: numArg(n.total, Unit.Integer) }} /> : undefined,
       };
     case NEWS.Record: {
       const r = recordOfNews(n), at = lift ? lift.name : trail ? trail.name : "", skier = skierOfNews(n, c.records);

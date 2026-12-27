@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Areas;
@@ -76,6 +77,7 @@ namespace SkiResortMod.Systems
         // UIUpdate the same frame. Event-time only. The system never shrinks it.
         private readonly List<Entity> m_PendingNameSigns = new List<Entity>(2);
         private readonly List<string> m_PendingNames = new List<string>(2);
+        private readonly List<SkiResortAggregate.KeptName> m_KeptNames = new List<SkiResortAggregate.KeptName>(2);   // of bulldozed signs (SignGone)
         private readonly List<string> m_PendingOld = new List<string>(2);   // the default name it replaces, null = the sign has none
         private bool m_RepeatsChecked;                                       // RenameRepeatedDefaults ran this load
 
@@ -147,6 +149,7 @@ namespace SkiResortMod.Systems
             m_PendingNameSigns.Clear();
             m_PendingNames.Clear();
             m_PendingOld.Clear();
+            m_KeptNames.Clear();
             m_RepeatsChecked = false;
             LastReason = "none";
             Triggers = 0;
@@ -286,6 +289,15 @@ namespace SkiResortMod.Systems
 
         private SkiResortAttractivenessSystem m_Attractiveness;
 
+        /// <summary>This Welcome Sign is being bulldozed: a name the player gave it waits for the next sign near it, until the next load.</summary>
+        internal void SignGone(Entity sign)
+        {
+            m_Template = ResortTemplate();
+            if (m_NameSystem.TryGetCustomName(sign, out string name) && !string.IsNullOrEmpty(name) && !SkiResortAggregate.IsDefaultName(name, m_FormatOrdinal, AutoNameMaxN) &&
+                EntityManager.TryGetComponent(sign, out Game.Objects.Transform t))
+                m_KeptNames.Add(new SkiResortAggregate.KeptName { Name = name, Xz = t.m_Position.xz });
+        }
+
         /// <summary>Names every Created Welcome Sign of this frame that has no custom name. It has its own
         /// try/catch and one-shot "!!!". A naming failure never stops bind-on-draw.</summary>
         private void AutoNameNewSigns()
@@ -325,8 +337,12 @@ namespace SkiResortMod.Systems
                             CollectSignNames(Entity.Null);
                         }
                         // The pick (SkiResortAggregate.SmallestFreeOrdinal, shared with the hub's empty rename).
-                        int free = SkiResortAggregate.SmallestFreeOrdinal(m_TakenNames, m_FormatOrdinal, AutoNameMaxN);
-                        string name = free > 0 ? FormatOrdinal(template, free) : null;
+                        // The name of a sign bulldozed here comes first.
+                        string name = m_KeptNames.Count > 0 && EntityManager.TryGetComponent(sign, out Game.Objects.Transform at)
+                            ? SkiResortAggregate.TakeKeptName(m_KeptNames, at.m_Position.xz, m_TakenNames) : null;
+                        int free = name != null ? 0 : SkiResortAggregate.SmallestFreeOrdinal(m_TakenNames, m_FormatOrdinal, AutoNameMaxN);
+                        if (free > 0)
+                            name = FormatOrdinal(template, free);
                         if (name == null)
                         {
                             Mod.Log.Warn($"Resort [name] new Welcome Sign {sign.Index}:{sign.Version}: every '{template}' up to " +

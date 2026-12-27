@@ -656,6 +656,17 @@ namespace ResortBatch
             Check(unique, W, "two resorts show the same name");
             // a save with one default name on two signs: the later one changes; an own name given twice stays
             var twice = new List<string> { "Ski area 1", null, "Copper", "Ski area 1", "Copper", "Ski area 2", "Ski area 1", null };
+            {
+                SkiResortAggregate.KeptName K(string n, float x) => new SkiResortAggregate.KeptName { Name = n, Xz = new float2(x, 0f) };
+                var kept = new List<SkiResortAggregate.KeptName> { K("Village Hill", 0f), K("North Bowl", 900f), K("Far", 9000f) };
+                var takenNow = new HashSet<string>();
+                Check(SkiResortAggregate.TakeKeptName(kept, new float2(700f, 0f), takenNow) == "North Bowl" && kept.Count == 2 &&
+                      SkiResortAggregate.TakeKeptName(kept, new float2(700f, 0f), takenNow) == "Village Hill" && kept.Count == 1 &&
+                      SkiResortAggregate.TakeKeptName(kept, new float2(700f, 0f), takenNow) == null && kept.Count == 1,
+                      "sign names", "a new sign takes the name of the nearest sign bulldozed within 1,500 m, each name once");
+                takenNow.Add("Far");
+                Check(SkiResortAggregate.TakeKeptName(kept, new float2(9000f, 0f), takenNow) == null, "sign names", "a kept name that another sign has now is not given again");
+            }
             SkiResortAggregate.RepeatedDefaults(twice, fmt, 100, ordinals);
             Check(ordinals.Count == 2 && ordinals[0] == 3 && ordinals[1] == 6, W, "the repeated default names are found, own names and unnamed signs are left");
             Check(SkiResortAggregate.IsDefaultName("Ski area 100", fmt, 100) && !SkiResortAggregate.IsDefaultName("Ski area 101", fmt, 100) &&

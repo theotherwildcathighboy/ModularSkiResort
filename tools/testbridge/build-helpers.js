@@ -335,18 +335,26 @@ window.__line = async (type, stops, { vehicles = null, reach = 40, prefab, stop,
   return { ok: true, type, line: row ? row.line : made, entity: made, stops: at.map(s => ({ entity: s.entity, x: s.x, z: s.z, wanted: s.wanted, new: placed.includes(s.entity) })), placed, target: row && row.target, max: row && row.max, warnings, text: row ? read.text[0] : "" };
 };
 window.__count = async (comp, match) => { const r = JSON.parse(await __cmd({ op: "dump", all: [comp], limit: 500 })); return (r.rows || []).filter(x => !match || new RegExp(match).test(x.prefab)).map(x => x.prefab + "@" + (x.entity || x.id || "")).join(", ") + " (" + r.count + ")"; };
-// Bulldoze the object at (x, z) with the vanilla bulldozer (B), confirming the tooltip's "Yes" when it asks.
+// Bulldoze the object at (x, z) with the vanilla bulldozer (B), confirming the tooltip's "Yes" when it asks. A point off the screen is framed
+// first. Result: "confirmed" or "no confirm", then what stood at the point before and after the click
+// (the doze op's dry read): the same text twice = missed.
 window.__doze = async (x, z) => {
   await __cmd({ op: "tool" });   // the button and the b key switch: with the bulldozer already in hand they would put it away
   const im = [...document.querySelectorAll("img")].find(i => /Bulldozer\.svg/.test(i.getAttribute("src") || "") && i.getBoundingClientRect().width > 0), b = im && im.getBoundingClientRect();
   const pick = b ? [{ op: "move", x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) }, { op: "click", after: 20, allowUI: true }] : [{ op: "key", keys: "b", after: 10 }];   // the b key fails in some loads
-  await __st({ op: "seq", steps: [...pick, { op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 15 }, { op: "click", after: 30 }] });
+  const there = async () => { const r = JSON.parse(await __cmd({ op: "doze", at: x + "," + z, all: true, dry: true })); return r.error || (r.there || []).map(q => q.text).join("; ") || "nothing (no lines or cables here)"; };
+  const act = async first => JSON.parse(await __st({ op: "seq", steps: [...first, { op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 15 }, { op: "click", after: 30 }] }));
+  const before = await there();
+  let hit = await act(pick);
+  if (/off screen/.test(hit.error || "")) { await __frame([[x, z]]); hit = await act([]); }
+  if (hit.error) { await __cmd({ op: "tool" }); return "not clicked: " + hit.error; }
   await new Promise(r => setTimeout(r, 400));
   const y = [...document.querySelectorAll("button")].filter(e => /^Yes$/i.test((e.textContent || "").trim()) && e.getBoundingClientRect().width > 0);
   let res = "no confirm";
   if (y.length) { const r = y[0].getBoundingClientRect(); await __clk(Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)); res = "confirmed"; }
-  await new Promise(r => setTimeout(r, 400)); await __esc(); await __cmd({ op: "tool" });
-  return res;
+  await new Promise(r => setTimeout(r, 400));
+  await __esc(); await __cmd({ op: "tool" });
+  return res + ": " + before + " -> " + await there();
 };
 // Hub lift station tile opener for __placeYaw: Lifts tab, the lift type chip, then the tile (Base station / Top station).
 window.__stTile = (type, tile) => async () => { const lt = __tile("Lifts", 1000); if (lt) { await __clk(lt[0], lt[1]); await new Promise(r => setTimeout(r, 300)); } const ty = __tile(type); if (ty) { await __clk(ty[0], ty[1]); await new Promise(r => setTimeout(r, 300)); } const t = __tile(tile); if (t) { await __clk(t[0], t[1]); await new Promise(r => setTimeout(r, 500)); } };

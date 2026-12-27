@@ -229,6 +229,36 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The name of a bulldozed Welcome Sign and where it stood.</summary>
+        public struct KeptName
+        {
+            public string Name;
+            public float2 Xz;
+        }
+
+        /// <summary>A sign this near (m) to a bulldozed one takes its name back.</summary>
+        public const float KeptNameReachM = 1500f;
+
+        /// <summary>The name a new sign at <paramref name="at"/> takes back: the nearest kept one in reach that no sign has now. It leaves the list. Null = none.</summary>
+        public static string TakeKeptName(List<KeptName> kept, float2 at, HashSet<string> taken)
+        {
+            int best = -1;
+            float reach = KeptNameReachM;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                float d = math.distance(kept[i].Xz, at);
+                if (d > reach || string.IsNullOrEmpty(kept[i].Name) || (taken != null && taken.Contains(kept[i].Name)))
+                    continue;
+                best = i;   // the same distance: the one bulldozed last
+                reach = d;
+            }
+            if (best < 0)
+                return null;
+            string name = kept[best].Name;
+            kept.RemoveAt(best);
+            return name;
+        }
+
         /// <summary>The smallest N in 1..maxN whose formatted name is not in
         /// <paramref name="taken"/>, or −1 when every one is taken (or format is null).</summary>
         public static int SmallestFreeOrdinal(HashSet<string> taken, Func<int, string> format, int maxN)

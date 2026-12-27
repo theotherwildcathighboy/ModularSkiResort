@@ -100,6 +100,11 @@ They come from SkiRunOwnershipSystem's sign cache (`CopyGates`). The placed sign
 So this read walks the city once, and the bind sweep of the same frame uses the same walk.
 A hub rename to "" reads the valid cache: O(signs).
 
+### The name of a bulldozed sign
+
+SkiRunGateCascadeSystem calls `SignGone` in Modification2, before anything drops the name. A name the player gave is kept with its place. The next
+new sign within 1,500 m takes it instead of "Ski area N", if no live sign has it. The list is not saved: it is empty after a load.
+
 ### Written at UIUpdate, not here
 
 `SetCustomName` calls `EndFrameBarrier.CreateCommandBuffer` (NameSystem.cs:237), and that throws at ModificationEnd.

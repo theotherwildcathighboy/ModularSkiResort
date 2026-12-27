@@ -33,6 +33,7 @@ namespace SkiResortMod.Systems
         private TrailSystem m_Trails;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private ResortStarSystem m_Stars;
+        private SkiRunBindTriggerSystem m_BindTrigger;   // the names of the signs
         private PrefabSystem m_PrefabSystem;
 
         private EntityQuery m_DeletedGates;
@@ -55,6 +56,7 @@ namespace SkiResortMod.Systems
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Stars = World.GetOrCreateSystemManaged<ResortStarSystem>();
+            m_BindTrigger = World.GetOrCreateSystemManaged<SkiRunBindTriggerSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
 
             m_DeletedGates = GetEntityQuery(new EntityQueryDesc
@@ -145,6 +147,8 @@ namespace SkiResortMod.Systems
                 if (m_DeletedSigns.Count == 0)
                     return;                      // some other building was deleted
 
+                foreach (Entity sign in m_DeletedSigns)
+                    m_BindTrigger.SignGone(sign);
                 m_Stars.SignsGone(m_DeletedSigns);
                 MoveWithLifts();
                 Cascade();
