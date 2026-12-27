@@ -2344,7 +2344,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TOOL_WHY[Low]", "A part hangs too low" },
                 { "SkiResort.Hub.TOOL_WHY[Steep]", "A part is too steep for this lift" },
                 { "SkiResort.Hub.TOOL_WHY[High]", "A part runs too high" },
-                { "SkiResort.Hub.TOOL_WHY[Band]", "A part is too low or high for the bars" },
+                { "SkiResort.Hub.TOOL_WHY[TBar]", "This ground does not suit a T-bar" },
                 { "SkiResort.Hub.TOOL_WHY[Tower]", "A tower is past its limit. The lift still runs" },
                 { "SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet." },
                 { "SkiResort.Hub.BUILD_LEAD", "Build" },

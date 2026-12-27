@@ -1235,7 +1235,7 @@ export const HUB_LOC = {
   whyLow: ["SkiResort.Hub.TOOL_WHY[Low]", "A part hangs too low"],
   whySteep: ["SkiResort.Hub.TOOL_WHY[Steep]", "A part is too steep for this lift"],
   whyHigh: ["SkiResort.Hub.TOOL_WHY[High]", "A part runs too high"],
-  whyBand: ["SkiResort.Hub.TOOL_WHY[Band]", "A part is too low or high for the bars"],
+  whyTBar: ["SkiResort.Hub.TOOL_WHY[TBar]", "This ground does not suit a T-bar"],
   whyTower: ["SkiResort.Hub.TOOL_WHY[Tower]", "A tower is past its limit. The lift still runs"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */

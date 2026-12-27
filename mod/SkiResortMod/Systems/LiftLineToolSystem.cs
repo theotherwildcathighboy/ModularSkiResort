@@ -599,6 +599,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The locale key of what makes this line no T-bar line, null = nothing: the hub's small card names the same reason as the cursor.</summary>
+        internal string TBarRefusalKey => TBarRules.KeyOf(m_TBarRefusal);
+
         /// <summary>The player may still change the type: no end is picked, or every picked end is open ground, where a station of any type
         /// can come. A standing station or a loose line end gives the line its type.</summary>
         internal bool TypeFree => m_State == ToolState.PickBase || ((m_Script == null || m_Script.Final) && m_Base.Kind == LiftLineEndKind.Ground &&

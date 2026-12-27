@@ -27,7 +27,9 @@ import styles from "./hub.module.scss";
 const WHY: Readonly<Record<string, LocEntry>> = {
   REFUSE_SHORT: HUB_LOC.dockCreateShort, REFUSE_LONG: HUB_LOC.whyLong, REFUSE_SHAPE: HUB_LOC.whyShape, REFUSE_MONEY: HUB_LOC.mergeCardNoMoney,
   REFUSE_HIGHWAY: HUB_LOC.dockCreateHighway, REFUSE_LAND: HUB_LOC.dockCreateLand, NO_SIGN: HUB_LOC.whyNoSign,
-  PLAN_LOW: HUB_LOC.whyLow, PLAN_STEEP: HUB_LOC.whySteep, PLAN_HIGH: HUB_LOC.whyHigh, PLAN_BAND: HUB_LOC.whyBand,
+  PLAN_LOW: HUB_LOC.whyLow, PLAN_STEEP: HUB_LOC.whySteep, PLAN_HIGH: HUB_LOC.whyHigh, PLAN_BAND: HUB_LOC.whyTBar,
+  TBAR_GRADE: HUB_LOC.whySteep, TBAR_BAND: HUB_LOC.whyTBar, TBAR_DOWN: HUB_LOC.whyTBar, TBAR_TILT: HUB_LOC.whyTBar, TBAR_ROAD: HUB_LOC.whyTBar,
+  TBAR_WATER: HUB_LOC.whyTBar, TBAR_TOP: HUB_LOC.whyTBar, TBAR_BASE: HUB_LOC.whyTBar,
   PLAN_TRAIN: HUB_LOC.whyTower, PLAN_SADDLE: HUB_LOC.whyTower, PLAN_PITCH: HUB_LOC.whyTower, PLAN_CLEARANCE: HUB_LOC.whyTower,
 };
 
