@@ -107,7 +107,7 @@ namespace SaveBatch
             months.Add(M(s3 + 6, 900, 700, 1));
             check(R.FromMonths(rows, months, First, s3 + 7) && Of(rows, K.SeasonGuests) == (2900, s3 + 6, 2500), "SL-RC4", "the season that runs does not pass the best one: " + Text(rows));
 
-            check(R.Bar(K.BusiestDay, 100) == 111 && R.Bar(K.BusiestDay, 20) == 50 && R.Bar(K.Avalanche, 3) == 4 && R.Bar(K.Avalanche, 1) == 3 && R.Bar(K.AvalanchesDay, 1) == 3 && R.Bar(K.Rides, int.MaxValue) == int.MaxValue, "SL-RC5", "the bars of the news");
+            check(R.Bar(K.BusiestDay, 100) == 111 && R.Bar(K.BusiestDay, 20) == 50 && R.Bar(K.Avalanche, 3) == 3 && R.Bar(K.AvalanchesDay, 3) == 4 && R.Bar(K.Avalanche, 1) == 3 && R.Bar(K.AvalanchesDay, 1) == 3 && R.Bar(K.Rides, int.MaxValue) == int.MaxValue, "SL-RC5", "the bars of the news");
             rows.Clear();
             R.Raise(rows, K.BusiestDay, s1 + 5, First, 200);
             R.Raise(rows, K.BusiestDay, s1 + 6, First, 400);
@@ -137,6 +137,10 @@ namespace SaveBatch
             R.Raise(slides, K.Avalanche, s2 + 5, First, 4, 500);
             int slide = R.News(slides, s2 + 5, First);
             check(slide >= 0 && slides[slide].Kind == K.Avalanche, "SL-RC5", "an avalanche of size 4 is no news");
+            var snow = new List<SkiRecord>();
+            R.Raise(snow, K.Avalanche, s1 + 5, First, 5, 700, default, 9000);
+            R.Raise(snow, K.Avalanche, s2 + 5, First, 4, 500, default, 12000);
+            check(R.News(snow, s2 + 5, First) == 0 && snow[0].m_Value == 4, "SL-RC5", "the avalanche with the most snow is no news when its size is not larger: " + Text(snow));
             R.Raise(slides, K.Rides, s1 + 5, First, 300);
             R.Raise(slides, K.Rides, s2 + 5, First, 900);
             int skiers = R.News(slides, s2 + 5, First);

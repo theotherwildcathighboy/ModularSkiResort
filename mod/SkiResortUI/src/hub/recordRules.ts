@@ -47,6 +47,9 @@ export interface RecordLine { row: RecordRow; value: number; now: boolean }
 
 export interface RecordBook { top: RecordLine[]; more: RecordLine[]; outside: RecordLine[] }
 
+const sameSlide = (a: RecordRow, b: RecordRow): boolean =>
+  sameEntity(a.sign, b.sign) && a.month === b.month && a.value === b.value && a.extra === b.extra && a.volume === b.volume;
+
 const isCity = (r: RecordRow): boolean => r.sign.index === 0;
 
 function lineOf(r: RecordRow, nowKey: number): RecordLine {
@@ -70,7 +73,9 @@ function linesOf(rows: readonly RecordRow[], nowKey: number): RecordLine[] {
 
 /** `sign`: one ski area, null = the best of all. `nowKey`: the month in progress. */
 export function recordBook(rows: readonly RecordRow[], sign: Entity | null, nowKey: number): RecordBook {
-  const own = linesOf(rows.filter((r) => r && !isCity(r) && (!sign || sameEntity(r.sign, sign))), nowKey);
+  const all = linesOf(rows.filter((r) => r && !isCity(r) && (!sign || sameEntity(r.sign, sign))), nowKey);
+  const largest = all.find((l) => l.row.kind === RECORD.Avalanche);
+  const own = all.filter((l) => !(l.row.kind === RECORD.CloseCall && largest && sameSlide(l.row, largest.row)));   // the largest avalanche again
   const top: RecordLine[] = [], more: RecordLine[] = [];
   let slides = 0;
   for (const l of own) {

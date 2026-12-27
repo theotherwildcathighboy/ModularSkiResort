@@ -26,10 +26,10 @@ namespace SkiResortMod.Systems
         };
 
         /// <summary>The least value that breaks a record of <paramref name="best"/> for the news: more than a tenth above it, and no small number. The
-        /// avalanche kinds count every step from 3 on.</summary>
+        /// day's avalanches count every step from 3 on. The largest avalanche is news from size 3 on: its record is its snow, so the size need not rise.</summary>
         public static int Bar(SkiRecordKind kind, int best) =>
-            kind == SkiRecordKind.Avalanche || kind == SkiRecordKind.AvalanchesDay
-                ? Math.Max(Least(kind), best + 1)
+            kind == SkiRecordKind.Avalanche ? Least(kind)
+                : kind == SkiRecordKind.AvalanchesDay ? Math.Max(Least(kind), best + 1)
                 : (int)Math.Min(int.MaxValue, Math.Max(Least(kind), (long)best * 11 / 10 + 1));
 
         private static int Least(SkiRecordKind kind) =>

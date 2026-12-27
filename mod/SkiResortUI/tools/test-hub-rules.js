@@ -5083,14 +5083,16 @@ function run(srcDir) {
     const K = BIND.RECORD, A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NONE = { index: 0, version: 0 }, at = (y, m) => y * 12 + m, now = at(2033, 1);
     HR.setSeasonFirstMonth0(6);
     const r = (kind, value, o) => Object.assign({ sign: A, kind, month: at(2032, 0), value, extra: 0, volume: 0, before: 0, name: "" }, o), kinds = (l) => l.map((x) => x.row.kind);
-    const all = Object.values(K).map((k) => r(k, 5, { extra: k === K.NoInjury ? now : 0 }));
+    const all = Object.values(K).map((k) => r(k, 5, { extra: k === K.NoInjury ? now : 0, volume: k === K.CloseCall ? 1 : 0 }));
     const full = RC.recordBook(all, A, now), part = RC.recordBook(all.filter((x) => x.kind !== K.Avalanche && x.kind !== K.Rides), A, now);
     eq("T-record.1 eight rows first, at most three of avalanches, every kind once, a kind without a value gives its place to the next",
       [kinds(full.top), kinds(full.more).length, new Set(kinds(full.top.concat(full.more))).size, kinds(part.top), full.outside],
       [[K.BusiestDay, K.SeasonGuests, K.Rides, K.Depth, K.NoInjury, K.Avalanche, K.AvalanchesDay, K.BuildingsLost], 9, 17,
         [K.BusiestDay, K.SeasonGuests, K.Depth, K.NoInjury, K.AvalanchesDay, K.BuildingsLost, K.SeasonNet, K.Line], []]);
-    const slides = Object.values(K).filter(RC.ofAvalanches), few = RC.recordBook(slides.map((k) => r(k, 5)), A, now);
+    const slides = Object.values(K).filter(RC.ofAvalanches), few = RC.recordBook(slides.map((k) => r(k, 5, { volume: k === K.CloseCall ? 1 : 0 })), A, now);
     eq("T-record.9 seven kinds are of avalanches, fewer than of skiers and snow, and without the others still three are in sight", [slides.length, few.top.length, few.more.length], [7, 3, 4]);
+    const near = (o) => RC.recordBook([r(K.Avalanche, 4, { extra: 500, volume: 9000 }), r(K.CloseCall, 4, Object.assign({ extra: 500, volume: 9000 }, o))], A, now).top.length;
+    eq("T-record.12 the close call is left out while it is the largest avalanche itself, already in sight above", [near({}), near({ volume: 8000 }), near({ month: at(2031, 1) })], [1, 2, 2]);
     const snow = (sign, size, volume) => r(K.Avalanche, size, { sign, volume }), top = (...l) => { const x = RC.recordBook(l, null, now).top[0].row; return [x.value, x.volume]; };
     eq("T-record.10 of two areas' avalanches the one with more snow is the record; one of an older book without a volume loses to one of its size or larger; as in C#",
       [top(snow(A, 5, 6000), snow(B, 4, 9000)), top(snow(B, 4, 9000), snow(A, 5, 6000)), top(snow(A, 4, 0), snow(B, 4, 9000)), top(snow(B, 4, 9000), snow(A, 4, 0)), top(snow(A, 5, 0), snow(B, 4, 9000)), top(snow(B, 4, 9000), snow(A, 5, 0)),
