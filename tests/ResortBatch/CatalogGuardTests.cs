@@ -57,11 +57,14 @@ namespace ResortBatch
         /// The reduced lift texts no longer say "at a quarter" flat (the tram bills half).</summary>
         private static void BuildingNumbers()
         {
-            // the uninstall texts name every place where a guest is in our hands at the save
-            foreach (string file in new[] { "mod/SkiResortMod/Settings/LocaleEN.cs", "docs-site/src/content/docs/guides/lifts.mdx", "docs-site/src/content/docs/index.mdx" })
+            // guests on the mountain survive a load without the mod since 1.2 (SafeSaveSystem): only the guide speaks of a loss, for older saves
+            const string places = "on a lift, on a trail, in a lift line, at lunch or on the walk to a lift";
+            foreach (string file in new[] { "mod/SkiResortMod/Settings/LocaleEN.cs", "docs-site/src/content/docs/guides/lifts.mdx", "docs-site/src/content/docs/index.mdx", "release/BESTPRACTICES.md" })
             {
                 string all = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\" \\+\\s+\"", "");
-                Check(all.Contains("on a lift, on a trail, in a lift line, at lunch or on the walk to a lift"), "uninstall", file + ": the uninstall text does not name every guest");
+                bool guide12 = file.EndsWith("lifts.mdx");
+                Check(all.Contains(places) == guide12, "uninstall", file + (guide12 ? ": the guide does not name every guest of an older save" : ": says that guests are lost"));
+                Check(!guide12 || all.Contains("in a save made with version 1.2 or later, they get off"), "uninstall", file + ": does not say that guests of a 1.2 save get off");
             }
             const string W = "catalog-guard-building-numbers";
             string locale = RepoFile("mod/SkiResortMod/LocaleEN.cs");
