@@ -162,6 +162,9 @@ namespace SkiResortMod.Systems
         public static int NewFlags(byte kind, int flags, bool guns) =>
             kind != TrailGroomed && kind != TrailCatTrack ? flags & ~FeatureMask : guns ? flags | FlagSnowmaking : flags & ~FlagSnowmaking;
 
+        /// <summary>The snowcat works here, so the map's own rocks go like the trees. A natural trail and a bowl keep them.</summary>
+        public static bool ClearsRocks(byte kind) => kind == TrailGroomed || kind == TrailCatTrack;
+
         /// <summary>The hub's Add snow guns takes this trail: a groomed trail or a cat track that has none.</summary>
         public static bool TakesGuns(byte kind, int flags) => (kind == TrailGroomed || kind == TrailCatTrack) && (flags & FlagSnowmaking) == 0;
 

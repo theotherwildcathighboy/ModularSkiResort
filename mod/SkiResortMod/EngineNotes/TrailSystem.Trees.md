@@ -22,6 +22,13 @@ A tree that stands outside the city beside the trail stays, its crown over the t
 
 The filter is the planner's: a Tree, with no Owner (sub-objects stay), not Deleted, not Temp, and with a Transform.
 
+## Rocks
+
+A groomed trail and a cat track also clear the map's own rocks (`TrailRules.ClearsRocks`), by the same ring, reach and edit rule. A natural trail
+and a bowl keep them: the skiers go around (`SkierClearSystem`). A natural trail that becomes groomed clears its rocks then (`SetFeatures`, trees untouched).
+A map rock is Static, no Tree, no Owner, has the map maker's `Native` tag, and its prefab's geometry is `Overridable`: the game hides such an object
+under a road. A rock that the player placed in the game has no `Native` tag and stays. The undo puts the rock back, with the tag, unless a groomed trail lies there now.
+
 ## The end state
 
 The end state is the bulldozer's (`RunAreaEmit.DeleteLikeBulldozer`): plain Deleted, with the structural changes after the read. Nothing is

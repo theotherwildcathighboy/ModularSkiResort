@@ -260,11 +260,17 @@ namespace TrailBatch
                 "the planner's build fells through the same TrailSystem.FellTreesIn (no felling of its own)");
             Check(cat.Contains("FellTreesIn(made, t.Shape, null, \"cat track \" + source, step);") && !cat.Contains("ClearTrees"), "TB-TF4f",
                 "a graded cat track fells through the trail's FellTreesIn (r247: one tree rule, no ClearTrees of its own)");
-            Check(trees.Contains("!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Owner>(e)") &&
-                  trees.Contains("EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e)") &&
+            Check(trees.Contains("if (!rock && (!trees || !EntityManager.HasComponent<Game.Objects.Tree>(e)))") &&
+                  trees.Contains("EntityManager.HasComponent<Owner>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e)") &&
                   trees.Contains("TrailTreeRules.Fells(tr.m_Position.xz, crown, tag, ring, before, glades)") && trees.Contains("float crown = CrownOf(e);") &&
                   trees.Contains("RunAreaEmit.DeleteLikeBulldozer(EntityManager, e);") && trees.Contains("m_Layer == SkiRunTreeMember.LayerFiller"),
                 "TB-TF4g", "the ECS half keeps the planner's filter (Tree, no Owner, not Deleted / Temp), the rule and the bulldozer's end state");
+            // TB-TF7: rocks of the map
+            Check(TrailRules.ClearsRocks(TrailRules.TrailGroomed) && TrailRules.ClearsRocks(TrailRules.TrailCatTrack) && !TrailRules.ClearsRocks(TrailRules.TrailNatural) &&
+                  !TrailRules.ClearsRocks(TrailRules.TrailBowl), "TB-TF7a", "rocks go where the snowcat works; a natural trail and a bowl keep them");
+            Check(trees.Contains("EntityManager.HasComponent<Native>(e)") && trees.Contains("Game.Objects.GeometryFlags.Overridable") &&
+                  trees.Contains("bool rock = rocks && IsMapRock(e);") && trees.Contains("AddComponent<Native>(e)"), "TB-TF7b",
+                "only the map's own rocks that the game too would clear for a road, and an undo makes them the map's again");
         }
     }
 }

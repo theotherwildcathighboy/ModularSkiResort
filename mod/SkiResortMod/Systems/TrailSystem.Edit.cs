@@ -442,6 +442,8 @@ namespace SkiResortMod.Systems
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;
+            if (!TrailRules.ClearsRocks(t.m_Kind) && TrailRules.ClearsRocks(k2))
+                FellTreesIn(e, ShapeOf(e), null, "groomed " + source, step.Felled, trees: false);
             Notice(charge > 0 ? "FEATURES" : "FEATURES_FREE", charge);
             Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee {oldFee} -> {fee}" +
                          $"{(free ? " (not raised or paid before: free)" : "")}, charged {charge} " +

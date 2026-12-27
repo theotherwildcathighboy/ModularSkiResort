@@ -4,6 +4,7 @@
 // The end state is the bulldozer's (RunAreaEmit.DeleteLikeBulldozer: plain Deleted, structural changes after the read).
 // The undo of the step that felled them stands the trees up again: FellTreesIn and KeepOwnTrees note each one in a list, StandTreesUp takes the
 // list. Any undo may use the three. Nothing is billed, no terrain write.
+// The map's own rocks go the same way on a groomed trail and a cat track (TrailRules.ClearsRocks).
 // Engine notes: EngineNotes/TrailSystem.Trees.md
 
 using System.Collections.Generic;
@@ -32,17 +33,24 @@ namespace SkiResortMod.Systems
         /// <summary>The trees the last FellTreesIn call felled (the bridge's per-step check).</summary>
         public int LastFelled { get; private set; }
 
-        /// <summary>A tree that fell for something the player can undo, as it stood: what the save holds of it.</summary>
+        /// <summary>A tree or a rock that went for something the player can undo, as it stood: what the save holds of it.</summary>
         internal struct FelledTree
         {
             public Entity Prefab;
             public Game.Objects.Transform At;
             public Game.Objects.Tree Tree;
-            public bool HasSeed, HasMember, HasElevation;
+            public bool Rock, HasSeed, HasMember, HasElevation;
             public PseudoRandomSeed Seed;
             public SkiRunTreeMember Member;
             public Game.Objects.Elevation Elevation;
         }
+
+        /// <summary>A rock of the map: the map maker's (Native), not part of something else, and the game too would clear it for a road
+        /// (Overridable). One that the player placed is no Native.</summary>
+        private bool IsMapRock(Entity e) =>
+            EntityManager.HasComponent<Native>(e) && EntityManager.HasComponent<Game.Objects.Static>(e) && !EntityManager.HasComponent<Game.Objects.Tree>(e) &&
+            EntityManager.TryGetComponent(e, out Game.Prefabs.PrefabRef pr) && EntityManager.TryGetComponent(pr.m_Prefab, out Game.Prefabs.ObjectGeometryData geo) &&
+            (geo.m_Flags & Game.Objects.GeometryFlags.Overridable) != 0;
 
         private FelledTree FelledOf(Entity e)
         {
@@ -50,8 +58,8 @@ namespace SkiResortMod.Systems
             {
                 Prefab = EntityManager.GetComponentData<Game.Prefabs.PrefabRef>(e).m_Prefab,
                 At = EntityManager.GetComponentData<Game.Objects.Transform>(e),
-                Tree = EntityManager.GetComponentData<Game.Objects.Tree>(e),
             };
+            f.Rock = !EntityManager.TryGetComponent(e, out f.Tree);
             f.HasSeed = EntityManager.TryGetComponent(e, out f.Seed);
             f.HasMember = EntityManager.TryGetComponent(e, out f.Member);
             f.HasElevation = EntityManager.TryGetComponent(e, out f.Elevation);
@@ -94,9 +102,14 @@ namespace SkiResortMod.Systems
         {
             if (felled.Count == 0)
                 return 0;
-            var rings = new List<float2[]>();
+            List<float2[]> rings = new List<float2[]>(), cleared = new List<float2[]>();   // no tree, no rock stands up inside
             foreach (Entry t in Trails())
-                rings.Add(t.Trail.m_Kind == TrailRules.TrailBowl ? null : RunSourceRules.TrailRing(t.Shape));
+            {
+                float2[] ring = t.Trail.m_Kind == TrailRules.TrailBowl ? null : RunSourceRules.TrailRing(t.Shape);
+                rings.Add(ring);
+                if (TrailRules.ClearsRocks(t.Trail.m_Kind))
+                    cleared.Add(ring);
+            }
             if (m_ObjectSearch == null)
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
@@ -105,14 +118,14 @@ namespace SkiResortMod.Systems
             deps.Complete();
             var free = new List<FelledTree>(felled.Count);
             var found = new NativeList<Entity>(16, Allocator.Temp);
-            var boxes = TrailTreeRules.Boxes(rings);
+            float4[] boxes = TrailTreeRules.Boxes(rings), clearedBoxes = TrailTreeRules.Boxes(cleared);
             try
             {
                 foreach (FelledTree f in felled)
                 {
                     float2 p = f.At.m_Position.xz;
                     bool own = f.HasMember && IsLiveTrail(f.Member.m_Run);   // a glade tree stands inside its own trail
-                    if (!EntityManager.Exists(f.Prefab) || (!own && TrailTreeRules.Taken(p, rings, boxes)))
+                    if (!EntityManager.Exists(f.Prefab) || (f.Rock ? TrailTreeRules.Taken(p, cleared, clearedBoxes) : !own && TrailTreeRules.Taken(p, rings, boxes)))
                         continue;
                     found.Clear();
                     var it = new PointIterator { Point = p, Results = found };
@@ -194,6 +207,8 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(e, f.Elevation);
             if (f.HasMember)
                 EntityManager.AddComponentData(e, f.Member);
+            if (f.Rock)
+                EntityManager.AddComponent<Native>(e);   // the map's again
             return true;
         }
 
@@ -209,10 +224,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Fells the trees TrailTreeRules.Fells picks for the trail <paramref name="self"/> with the shape <paramref name="shape"/>:
         /// <paramref name="before"/> = its ring before an edit (null on a create). Returns the count. One log line when any fell.
-        /// <paramref name="felled"/>: takes a note of each for StandTreesUp (null: they stay felled).</summary>
-        internal int FellTreesIn(Entity self, TrailShape shape, float2[] before, string source, List<FelledTree> felled = null)
+        /// <paramref name="felled"/>: takes a note of each for StandTreesUp (null: they stay felled). Where the snowcat works the map's rocks go by
+        /// the same rule; <paramref name="trees"/> false = only they do (the trail stood, and its grooming is new).</summary>
+        internal int FellTreesIn(Entity self, TrailShape shape, float2[] before, string source, List<FelledTree> felled = null, bool trees = true)
         {
             LastFelled = 0;
+            bool rocks = EntityManager.TryGetComponent(self, out SkiTrail kind) && TrailRules.ClearsRocks(kind.m_Kind);
+            if (!trees && !rocks)
+                return 0;
             float2[] ring = RunSourceRules.TrailRing(shape);
             if (!TrailTreeRules.Bounds(ring, out float2 min, out float2 max))
                 return 0;
@@ -227,7 +246,7 @@ namespace SkiResortMod.Systems
             deps.Complete();
             var found = new NativeList<Entity>(256, Allocator.Temp);
             var doomed = new List<Entity>();
-            int members = 0, crowns = 0;
+            int members = 0, crowns = 0, rockCount = 0;
             try
             {
                 var it = new SkiGladeToolSystem.TreeBoundsIterator { m_Bounds = new Bounds2(min, max), m_UseTriangle = false, m_Results = found };
@@ -235,9 +254,11 @@ namespace SkiResortMod.Systems
                 for (int k = 0; k < found.Length; k++)
                 {
                     Entity e = found[k];
-                    if (!EntityManager.Exists(e) || !EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Owner>(e) ||
-                        EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
+                    if (!EntityManager.Exists(e) || EntityManager.HasComponent<Owner>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
                         !EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
+                        continue;
+                    bool rock = rocks && IsMapRock(e);
+                    if (!rock && (!trees || !EntityManager.HasComponent<Game.Objects.Tree>(e)))
                         continue;
                     bool tagged = EntityManager.TryGetComponent(e, out SkiRunTreeMember m);
                     TrailTreeRules.Tag tag = TrailTreeRules.TagOf(tagged, tagged && m.m_Layer == SkiRunTreeMember.LayerFiller, tagged && m.m_Run == Entity.Null);
@@ -254,7 +275,9 @@ namespace SkiResortMod.Systems
                         if (!inside && land != null && land.Outside(tr.m_Position.xz))
                             continue;
                         doomed.Add(e);
-                        if (!inside)
+                        if (rock)
+                            rockCount++;
+                        else if (!inside)
                             crowns++;
                     }
                 }
@@ -268,12 +291,12 @@ namespace SkiResortMod.Systems
                 felled?.Add(FelledOf(e));
                 RunAreaEmit.DeleteLikeBulldozer(EntityManager, e);
             }
-            LastFelled = doomed.Count;
-            TreesFelled += doomed.Count;
+            LastFelled = doomed.Count - rockCount;
+            TreesFelled += LastFelled;
             if (doomed.Count > 0 || members > 0)
-                Mod.Log.Info($"{Tag} [trees] {SkiLog.Ent(self)}: {doomed.Count} tree(s) felled inside the trail{(before != null ? " (new ground only)" : "")} ({crowns} of them by a crown over it), " +
+                Mod.Log.Info($"{Tag} [trees] {SkiLog.Ent(self)}: {LastFelled} tree(s) felled inside the trail{(before != null ? " (new ground only)" : "")} ({crowns} of them by a crown over it), {rockCount} rock(s) cleared, " +
                              $"{members} glade member(s) kept, {TrailTreeRules.Crossed(ring, glades)} crossed glade trail(s) kept whole ({source})");
-            return doomed.Count;
+            return LastFelled;
         }
 
         /// <summary>The grown crown radius of tree <paramref name="tree"/> (m): its prefab's GrowthScaleData sizes
