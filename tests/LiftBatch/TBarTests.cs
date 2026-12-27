@@ -891,7 +891,7 @@ namespace LiftBatch
                         if (!baseIsB && shift == 0f)
                             Report.Add($"{line}: margin {F(plan.MinFloorMarginM)}, towers {Towers(plan)}");
                     }
-                Check(LiftLineInput.TBarBaseFits(bas, yBase, (z, x) => Site(baseZ - z)), "TB-34", $"base at z {baseZ:F0}: the station cannot be placed");
+                Check(BaseFits(bas, yBase, (z, x) => Site(baseZ - z)), "TB-34", $"base at z {baseZ:F0}: the station cannot be placed");
             }
         }
 
@@ -904,9 +904,9 @@ namespace LiftBatch
             var planner = new LiftTowerPlanner();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 100; i++)
-                LiftLineInput.TBarBaseFits(bas, 98.4f, (z, x) => 100f + 0.1f * (bas.StubTipLocalZ - z), planner);
+                BaseFits(bas, 98.4f, (z, x) => 100f + 0.1f * (bas.StubTipLocalZ - z), planner);
             Report.Add($"the placement check takes {F((float)clock.Elapsed.TotalMilliseconds / 100f)} ms");
-            for (int i = 0; i <= 40; i++)
+            for (int i = 0; i <= 60; i++)
             {
                 float grade = i * 0.01f;
                 Hill raw = (s, r) => 100f + grade * math.min(s, length - 14f);
@@ -920,14 +920,28 @@ namespace LiftBatch
                     return LiftLineInput.TBarLine(edit.Replan(at, LiftLineInput.PadSampler(hill, edit, true, bas, y, null, float.NaN)), false, false, at, false, null);
                 }
                 TBarRefusal line = With(b.y + 3.4f), bothBad = With(b.y + 7f);
-                bool fits = LiftLineInput.TBarBaseFits(bas, y, (z, x) => raw(bas.StubTipLocalZ - z, -x), planner, new float3(0f, 0f, bas.StubTipLocalZ), quaternion.RotateY(math.PI));
-                Check(fits == (line != TBarRefusal.BaseEdge), "TB-35", $"{i} %: the placement says {fits}, the line {line}");
+                bool fits = BaseFits(bas, y, (z, x) => raw(bas.StubTipLocalZ - z, -x), planner, new float3(0f, 0f, bas.StubTipLocalZ), quaternion.RotateY(math.PI));
+                Check(fits == (line != TBarRefusal.BaseEdge && line != TBarRefusal.Grade), "TB-35", $"{i} %: the placement says {fits}, the line {line}");
                 Check((line == TBarRefusal.BaseEdge) == (bothBad == TBarRefusal.BaseEdge), "TB-35", $"{i} %: {line}, and {bothBad} with a bad top");
                 Check(i > 30 || line == TBarRefusal.None, "TB-35", $"{i} %: {line}");
-                Check(i < 36 || line == TBarRefusal.BaseEdge, "TB-35", $"{i} %: {line}");
+                Check(i < 36 || line == (i > 45 ? TBarRefusal.Grade : TBarRefusal.BaseEdge) || i == 45 && line == TBarRefusal.Grade, "TB-35", $"{i} %: {line}");
                 if (i % 5 == 0 || i > 28 && i < 38)
                     Report.Add($"base on {i} %: {line}, may be placed {fits}");
             }
+            // the ground beside the station counts, not the hill farther up
+            TBarRefusal Place(Hill raw) => LiftLineInput.TBarBaseRefusal(bas, BasePlane(raw), (z, x) => raw(bas.StubTipLocalZ - z, -x), planner);
+            foreach (float from in new[] { 20f, 30f, 45f })
+                foreach (float grade in new[] { 0f, 0.1f, 0.25f })
+                {
+                    string where = $"{F(grade * 100f)} %, from {F(from)} m on";
+                    foreach (float steep in new[] { 0.46f, 0.6f, 1f })
+                        Check(Place((s, r) => 100f + grade * s + (steep - grade) * math.max(0f, s - from)) != TBarRefusal.Grade, "TB-35", $"{where} {F(steep * 100f)} %: the base is refused for the hill above it");
+                    foreach (float cross in new[] { 0.2f, -0.2f, 0.4f })
+                        Check(Place((s, r) => 100f + grade * s + cross * r * math.saturate((s - from) / 5f)) == TBarRefusal.None, "TB-35", $"{where} {F(cross * 100f)} % across: the base is refused for the hill above it");
+                }
+            Check(Place((s, r) => 100f) == TBarRefusal.None, "TB-35", "a base on flat ground is refused");
+            Check(Place((s, r) => 100f + 0.6f * math.max(0f, s)) == TBarRefusal.Grade, "TB-35", $"60 % right behind a level base: {Place((s, r) => 100f + 0.6f * math.max(0f, s))}");
+            Check(Place((s, r) => 100f + 0.1f * s + 0.2f * r) == TBarRefusal.Tilt, "TB-35", $"20 % across: {Place((s, r) => 100f + 0.1f * s + 0.2f * r)}");
         }
 
         /// <summary>A station that is being moved touches the end of the line it leaves, at any distance. Only an end under its stub is a
@@ -1025,9 +1039,9 @@ namespace LiftBatch
                     float Bare(float z) => StationAlign.BareGround(bas, float3.zero, ident, new float3(0f, 0f, z), q => terrain(q.z));
                     float y = Plane(Bare, d), bareY = Plane(hill, d);
                     Check(math.abs(y - bareY) < 0.02f, "TB-37", $"{g} %, base moved {F(d)} m: it stands at {F(y)}, on the bare hill at {F(bareY)}");
-                    bool want = LiftLineInput.TBarBaseFits(bas, bareY, (z, x) => hill(z - d)), got = LiftLineInput.TBarBaseFits(bas, y, (z, x) => Bare(z - d));
+                    bool want = BaseFits(bas, bareY, (z, x) => hill(z - d)), got = BaseFits(bas, y, (z, x) => Bare(z - d));
                     Check(got == want, "TB-37", $"{g} %, base moved {F(d)} m: may stand {got}, on the bare hill {want}");
-                    if (LiftLineInput.TBarBaseFits(bas, Plane(terrain, d), (z, x) => terrain(z - d)) != want)
+                    if (BaseFits(bas, Plane(terrain, d), (z, x) => terrain(z - d)) != want)
                         wrongOld++;
                 }
             Check(wrongOld > 0, "TB-37", "the old pad changes no verdict in this test");
@@ -1140,7 +1154,8 @@ namespace LiftBatch
         };
 
         /// <summary>A base stands on every even slope up to 31 % (30 % with 12 % across the line), drawn from either end and placed by hand first. The
-        /// bars reach the riders from the station on: the ropes are judged as they hang, from the station's anchor. A steep hill is refused.</summary>
+        /// bars reach the riders from the station on: the ropes are judged as they hang, from the station's anchor. On a hill that refuses every
+        /// line, too steep or tilted 20 % and more to the side, the base cannot be placed either, and for the same reason.</summary>
         private static void Tb39BaseOnEvenSlopes()
         {
             StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top), bas = SkiCatalog.StationOf(top.LiftTypeIndex, StationRole.Base);
@@ -1165,38 +1180,47 @@ namespace LiftBatch
                 return LiftLineInput.TBarLine(plan, baseIsB, false, at, false, null);
             }
 
-            foreach (float cross in new[] { 0f, 0.05f, -0.05f, 0.08f, -0.08f, 0.12f, -0.12f })
+            foreach (float cross in new[] { 0f, 0.05f, -0.05f, 0.08f, -0.08f, 0.12f, -0.12f, 0.2f, -0.2f, 0.4f })
             {
-                int last = math.abs(cross) > 0.1f ? 30 : 31;
+                bool tilted = math.abs(cross) > TBarRules.MaxTilt;
+                int last = tilted ? -1 : math.abs(cross) > 0.1f ? 30 : 31;
                 float lowest = float.MaxValue, highest = float.MinValue;
                 string placed = "";
-                for (int g = 0; g <= 45; g++)
+                for (int g = 0; g <= 60; g++)
                 {
                     float grade = g * 0.01f;
                     Hill raw = (s, r) => 100f + grade * s + cross * r;
                     float y = BasePlane(raw);
-                    bool fits = LiftLineInput.TBarBaseFits(bas, y, (z, x) => raw(bas.StubTipLocalZ - z, -x), planner);
+                    TBarRefusal place = LiftLineInput.TBarBaseRefusal(bas, y, (z, x) => raw(bas.StubTipLocalZ - z, -x), planner);
+                    bool fits = place == TBarRefusal.None;
                     placed += fits ? "." : "x";
                     Check(fits || g > last, "TB-39", $"{g} % and {F(cross * 100f)} % across: the base cannot be placed");
-                    Check(!fits || g < 40, "TB-39", $"{g} % and {F(cross * 100f)} % across: the base may stand");
+                    Check(!fits || g < 40 && !tilted, "TB-39", $"{g} % and {F(cross * 100f)} % across: the base may stand");
                     Check(g > last || y >= raw(-8f, 0f) - 0.05f && y <= raw(0f, 0f) + 1e-3f && raw(8f, 0f) - y <= math.max(TBarRules.BaseBankM, 8f * grade) + (g < 29 ? 0.05f : 0.55f), "TB-39",
                         $"{g} %: the base stands {F(y - raw(-8f, 0f))} m over the ground at its wheel");
-                    if (g > last && g < 40)
+                    if (g > last && g < 40 && !tilted)
                         continue;
                     foreach (float length in g % 5 == 0 ? new[] { 120f, 241f, 300f, 452f } : new[] { 300f })
                         foreach ((bool baseIsB, bool stands) in new[] { (false, false), (true, false), (false, true), (true, true) })
                         {
                             TBarRefusal got = Line(raw, length, baseIsB, stands, out float min, out float max, out LiftTowerPlan plan);
                             string line = $"{g} % and {F(cross * 100f)} % across, {F(length)} m{(baseIsB ? ", drawn from the top" : "")}{(stands ? ", the base stands" : "")}";
-                            if (g >= 40)
+                            if (g >= 40 || tilted)
                             {
                                 // past MaxGrade the slope is named, not the station
-                                Check(got == (g < 45 ? TBarRefusal.BaseEdge : got) && got != TBarRefusal.None, "TB-39", $"{line}: {got}");
+                                Check(got == (g < 40 || g == 45 ? got : g < 45 ? TBarRefusal.BaseEdge : TBarRefusal.Grade) && got != TBarRefusal.None, "TB-39", $"{line}: {got}");
+                                // at 45 %, and where a tilted hill is also too steep, the cells of the terrain decide which of two true reasons comes first
+                                Check(tilted ? g > 30 || place == TBarRefusal.Tilt : got == place || g == 45, "TB-39", $"{line}: {got}, but the placement says {place}");
                                 continue;
                             }
-                            // with 12 % across, the lane of a nearly level line goes downhill from the pad to the hill beside it
-                            if (g < 2 && cross > 0.1f && got == TBarRefusal.Downhill)
+                            // Right for a player, and not about the base: a top station only cuts, down to the lowest ground across its track. With 12 %
+                            // across a line without any climb, the lane on the uphill side drops 0.5 m into that cut (5 %) while the bars still pull.
+                            if (g == 0 && cross > 0.1f && got == TBarRefusal.Downhill)
+                            {
+                                float drop = raw(length, TBarRules.HalfGaugeM) - StationAlign.LevelPlane(top, (z, x) => raw(length + z - top.StubTipLocalZ, x));
+                                Check(drop > 0.49f && drop < 0.51f, "TB-39", $"{line}: {got}, the lane drops {F(drop)} m at the top");
                                 continue;
+                            }
                             Check(got == TBarRefusal.None && plan.Sound, "TB-39", $"{line}: {got}, {plan.Verdict}, towers {Towers(plan)}");
                             // the planner lets the rope pass 0.10 m lower before the top (FloorTol)
                             Check(min >= TBarRules.RideReachMinM - 0.1f - ReachTolM && max <= TBarRules.MaxReachM, "TB-39", $"{line}: reach {F(min)} to {F(max)}, towers {Towers(plan)}");
@@ -1207,7 +1231,7 @@ namespace LiftBatch
                             highest = math.max(highest, max);
                         }
                 }
-                Report.Add($"even slopes 0 to 45 %, {F(cross * 100f)} % across, base by hand (x = refused): {placed}, reach to {last} %: {F(lowest)} to {F(highest)}");
+                Report.Add($"even slopes 0 to 60 %, {F(cross * 100f)} % across, base by hand (x = refused): {placed}{(tilted ? "" : $", reach to {last} %: {F(lowest)} to {F(highest)}")}");
             }
 
             float Site(float z)
@@ -1254,7 +1278,7 @@ namespace LiftBatch
                     // s = 0 at the stub tip, 8 m uphill from the wheel
                     Hill raw = (s, r) => 100f + (s + 8f > edge ? g : down) * 0.01f * (s + 8f - edge) + cross * r;
                     float y = BasePlane(raw);
-                    bool fits = LiftLineInput.TBarBaseFits(bas, y, (z, x) => raw(bas.StubTipLocalZ - z, -x));
+                    bool fits = BaseFits(bas, y, (z, x) => raw(bas.StubTipLocalZ - z, -x));
                     string hillName = $"{g} % uphill, {down} % downhill from {F(edge)} m, {F(cross * 100f)} % across";
                     Check(fits || g != down, "TB-40", $"{hillName}: the base cannot be placed");
                     float bank = (y - raw(-16f - TBarRules.BaseFillEdgeM, 0f)) / TBarRules.BaseFillEdgeM;
@@ -1315,7 +1339,7 @@ namespace LiftBatch
             Check(refused > 0, "TB-40", "no hill of this test is refused");
             // 20 % uphill and 50 % downhill: at the wheel's height the bank would have 107 %. The base stands lower, and there no rope leaves it
             Hill falls = (s, r) => 100f + (s > -8f ? 0.2f : 0.5f) * (s + 8f);
-            Check(math.abs(BasePlane(falls) - 98.1f) < 1e-3f && !LiftLineInput.TBarBaseFits(bas, 98.1f, (z, x) => falls(bas.StubTipLocalZ - z, -x)), "TB-40",
+            Check(math.abs(BasePlane(falls) - 98.1f) < 1e-3f && !BaseFits(bas, 98.1f, (z, x) => falls(bas.StubTipLocalZ - z, -x)), "TB-40",
                   $"20 % uphill and 50 % downhill: the base stands at {F(BasePlane(falls))} or may be placed");
             Report.Add($"{refused} of {3 * hills.Count} hills at the base are refused");
         }
@@ -1428,7 +1452,7 @@ namespace LiftBatch
                             Func<float3, float> hill = Map(Hill);
                             float yBase = StationAlign.LevelPlane(bas, at, r, hill), yTop = StationAlign.LevelPlane(top, atTop, rTop, hill);
                             string where = $"{g} %, {F(cross * 100f)} % across, {F(length)} m, yaw {yaw:F0}";
-                            Check(LiftLineInput.TBarBaseFits(bas, yBase, (z, x) => hill(at + math.mul(r, new float3(x, 0f, z))), planner, at, r), "TB-42", $"{where}: the base cannot be placed");
+                            Check(BaseFits(bas, yBase, (z, x) => hill(at + math.mul(r, new float3(x, 0f, z))), planner, at, r), "TB-42", $"{where}: the base cannot be placed");
                             foreach (float off in new[] { 0f, 0.25f, -0.25f, ShippedLevelM })
                                 foreach ((bool baseStands, bool topStands) in new[] { (false, false), (true, false), (false, true), (true, true) })
                                     foreach (bool drawn in new[] { true, false })
@@ -1500,6 +1524,10 @@ namespace LiftBatch
             foreach (KeyValuePair<string, int> b in bad)
                 Report.Add($"plan, stand, plan again REFUSED {b.Key}: {b.Value}");
         }
+
+        /// <summary>A T-bar can leave a base that stands here.</summary>
+        private static bool BaseFits(StationDef bas, float y, Func<float, float, float> groundAt, LiftTowerPlanner planner = null, float3 at = default, quaternion? rotation = null) =>
+            LiftLineInput.TBarBaseRefusal(bas, y, groundAt, planner, at, rotation) == TBarRefusal.None;
 
         /// <summary>The height of a base whose stub tip is at s 0 of <paramref name="raw"/> (StationAlign.LevelPlane).</summary>
         private static float BasePlane(Hill raw)

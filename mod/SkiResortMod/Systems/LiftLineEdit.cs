@@ -715,12 +715,13 @@ namespace SkiResortMod.Systems
             return atTop && !atBase && other == 0 && !looseEnd && mid[n] - mid[n - back] > TBarRules.LevelGrade * back * step ? TBarRefusal.TopEdge : TBarRefusal.Band;
         }
 
-        /// <summary>A T-bar can leave a bottom station that stands here: TBarLine for a test line up the station's axis does not name the
-        /// station. So the placement refuses the same spots as the line. <paramref name="groundAt"/> reads the bare terrain by the station's
+        /// <summary>Why no T-bar can leave a bottom station that stands here, None when one can: TBarLine for a test line up the station's axis names
+        /// the station, or the hill beside it (BaseCutM) is too steep or tilts too much for every line. A hill that is too steep farther up is the
+        /// line's matter. <paramref name="groundAt"/> reads the bare terrain by the station's
         /// local z and x, <paramref name="stationY"/> = the station's height. <paramref name="at"/> and <paramref name="rotation"/> = where it stands
         /// in the world: the cells of the terrain lie there. Past TestGroundM the hill goes on evenly.</summary>
-        internal static bool TBarBaseFits(StationDef station, float stationY, Func<float, float, float> groundAt, LiftTowerPlanner planner = null,
-                                          float3 at = default, quaternion? rotation = null)
+        internal static TBarRefusal TBarBaseRefusal(StationDef station, float stationY, Func<float, float, float> groundAt, LiftTowerPlanner planner = null,
+                                                    float3 at = default, quaternion? rotation = null)
         {
             const float length = 120f, level = 20f;
             float far = groundAt(station.StubTipLocalZ - TestGroundM, 0f);
@@ -743,7 +744,22 @@ namespace SkiResortMod.Systems
                 { AnchorRunA = station.RopeAnchorRunM, AnchorRunB = station.RopeAnchorRunM, BaseIsB = false };
             LiftTerrainSampler ground = PadSampler(Ground, edit, false, station, stationY, null, float.NaN);
             LiftTowerPlan plan = edit.Replan(ground, PadSampler(Ground, edit, true, station, stationY, null, float.NaN));
-            return TBarLine(plan, false, false, ground, false, null) != TBarRefusal.BaseEdge;
+            if (TBarLine(plan, false, false, ground, false, null) == TBarRefusal.BaseEdge)
+                return TBarRefusal.BaseEdge;
+            // TBarLine names a hill that is too steep or tilted before it looks at the station: the ground beside the station has the same limits
+            int n = (int)math.round(TBarRules.BaseCutM / TBarStepM);
+            float[] mid = new float[n + 1], left = new float[n + 1], right = new float[n + 1], bare = new float[n + 1];
+            for (int i = 0; i <= n; i++)
+            {
+                float s = i * TBarStepM;
+                mid[i] = ground(s, TBarRules.HalfGaugeM);
+                left[i] = ground(s, TBarRules.TrackInnerM);
+                right[i] = ground(s, TBarRules.TrackOuterM);
+                bare[i] = Ground(edit.PointAt(s, TBarRules.HalfGaugeM));
+            }
+            if (TBarRules.MaxGradeUp(mid, TBarStepM, TBarRules.GradeWindowM) > TBarRules.MaxGrade)
+                return TBarRules.MaxGradeUp(bare, TBarStepM, TBarRules.GradeWindowM) > TBarRules.MaxGrade ? TBarRefusal.Grade : TBarRefusal.BaseEdge;
+            return TBarRules.MaxTiltOf(left, right, TBarRules.TrackOuterM - TBarRules.TrackInnerM, TBarStepM) > TBarRules.MaxTilt + 1e-4f ? TBarRefusal.Tilt : TBarRefusal.None;
         }
 
         /// <summary>The test line reads the hill this far. Past it the hill goes on at most this steeply: a little over the steepest hill that a base

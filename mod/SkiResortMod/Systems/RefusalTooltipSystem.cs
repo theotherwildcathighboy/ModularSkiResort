@@ -18,6 +18,8 @@ namespace SkiResortMod.Systems
         public const string KeyPowerJoinRefused = "SkiResort.PowerJoin.REFUSED";
         public const string KeyStationFacingRefused = "SkiResort.StationFacing.REFUSED";
         public const string KeyStationBankRefused = "SkiResort.LiftTool.TBAR_BASE";
+        public const string KeyStationSteepRefused = "SkiResort.LiftTool.TBAR_GRADE";
+        public const string KeyStationTiltRefused = "SkiResort.LiftTool.TBAR_TILT";
 
         public const string KeyMidStationRefused = "SkiResort.MidStation.REFUSED";
         public const string KeyMidStationSnapped = "SkiResort.MidStation.SNAPPED";
@@ -36,7 +38,7 @@ namespace SkiResortMod.Systems
         private StationFacingRefusalSystem m_StationFacing;
         private StringTooltip m_PowerJoinLine;
         private StringTooltip m_StationFacingLine;
-        private StringTooltip m_StationBankLine;
+        private StringTooltip m_StationBankLine, m_StationSteepLine, m_StationTiltLine;
         // One latch per row (tripped = that row is off until the next load): a throw in one row never silences the other
         private ErrorLatch m_PowerJoinError, m_StationFacingError;
 
@@ -48,6 +50,8 @@ namespace SkiResortMod.Systems
             m_PowerJoinLine = Line("skiPowerJoinRefused", KeyPowerJoinRefused);
             m_StationFacingLine = Line("skiStationFacingRefused", KeyStationFacingRefused);
             m_StationBankLine = Line("skiStationBankRefused", KeyStationBankRefused);
+            m_StationSteepLine = Line("skiStationBankRefused", KeyStationSteepRefused);
+            m_StationTiltLine = Line("skiStationBankRefused", KeyStationTiltRefused);
             m_MidSnap = World.GetOrCreateSystemManaged<MidStationSnapSystem>();
             m_MidRefusedLine = Line("skiMidStationRefused", KeyMidStationRefused);
             m_MidSnappedLine = new StringTooltip { path = "skiMidStationSnapped", value = LocalizedString.Id(KeyMidStationSnapped), color = TooltipColor.Success };
@@ -92,8 +96,9 @@ namespace SkiResortMod.Systems
                 {
                     if (m_StationFacing.RefusingNow)
                         AddMouseTooltip(m_StationFacingLine);
-                    if (m_StationFacing.RefusingBankNow)
-                        AddMouseTooltip(m_StationBankLine);
+                    TBarRefusal ground = m_StationFacing.RefusingBankNow;
+                    if (ground != TBarRefusal.None)
+                        AddMouseTooltip(ground == TBarRefusal.Grade ? m_StationSteepLine : ground == TBarRefusal.Tilt ? m_StationTiltLine : m_StationBankLine);
                     if (m_StationFacing.RefusingMidNow)
                         AddMouseTooltip(m_MidRefusedLine);
                     else if (m_MidSnap.Snapped && !m_StationFacing.RefusingNow)

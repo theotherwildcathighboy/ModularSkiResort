@@ -43,7 +43,8 @@ higher bank on the line side. Where the rope cannot follow that bank, the spot i
 | 24 % | 0.3 m | 2.3 m | 3.5 m |
 | 30 % | 1.1 m | 3.5 m | 3.7 m |
 
-- `BuildingInitializeSystem` makes `BuildingTerraformData` again at every start of the game, so the shipped prefab and the save stay as they are.
+- `BuildingInitializeSystem` makes `BuildingTerraformData` at every start of the game (its query wants `Created`, :753-766), so the shipped prefab stays
+  as it is. What a save holds: The pad in a save.
   The system takes `m_DontRaise` off in `OnGamePreload`, before the load draws the pads. If the prefab is not there yet, it does so after the load
   and draws the standing bases again. The log line of the load says so. The prefab comes from `SkiPrefabCatalogSystem`. The held prefab and
   the prefab of each new base are opened too, so no base is raised over a pad that only cuts.
@@ -51,6 +52,14 @@ higher bank on the line side. Where the rope cannot follow that bank, the spot i
 - `BuildingUtils.CalculateLotInfo` fills nothing under a building with an `Elevation` over 0. A road-side building placed on land has none.
 - Guests on foot come from below or from the side. The boot walk takes no grade over 0.8 (`BootWalkRules.MaxGrade`). LiftBatch TB-40 finds
   a way up the built bank on every slope to 31 %, from each door around it. It also covers hills up to 70 % behind the base.
+
+## The pad in a save
+
+- Vanilla writes the data of every prefab that the save uses, this pad too (`SerializerSystem`:103 with `BuildingTerraformData.Serialize`:25).
+- The load makes separate entities from it. `ResolvePrefabsSystem` takes only the lock, the signature, the budget and the zone type from them and
+  destroys them (:546). The prefab in memory keeps its own pad. So a save with an old pad gets the pad of the installed version.
+- Without the mod the prefab is unknown. The entity from the save then stays as its stand-in (:532-545), with the pad of the save. The
+  ground at a standing base stays the same. When the mod comes back, `PrefabSystem.Deserialize` (:899-909) finds the real prefab again.
 
 ## One ground for every plan
 
@@ -64,9 +73,15 @@ height. While the pad is not in the terrain, the line still plans with the pad t
 ## The placement of the base
 
 A base on too steep ground leaves a bank that no T-bar line can cross (`TBAR_BASE`). `StationFacingRefusalSystem` refuses such a
-station while the player holds it, with the same sentence. It asks `LiftLineInput.TBarBaseFits`, which plans a test line of 120 m over the
+station while the player holds it, with the same sentence. It asks `LiftLineInput.TBarBaseRefusal`, which plans a test line of 120 m over the
 ground there and reads the answer of `TBarLine`. So a base that may stand never gets this refusal from its line. The limit is
-about 31 % on an even slope, also with 8 % across the line (LiftBatch TB-39). A base that joins the end of a built line is not judged. An end counts when it lies under one of the station's stub
+about 31 % on an even slope, also with 8 % across the line (LiftBatch TB-39).
+
+`TBarLine` names a slope that is too steep or tilted before it looks at the station. So the check also measures the first 20 m of the track
+(`TBarRules.BaseCutM`) against the same limits. The player reads `TBAR_GRADE` where the hill itself has more than 45 %, and `TBAR_TILT` where it tilts
+more than 15 % to the side. A hill that is too steep only farther up does not refuse the base (TB-35).
+
+A base that joins the end of a built line is not judged. An end counts when it lies under one of the station's stub
 nodes or in the reach of the join (`StationAlign.JoinsEnd`). A move also gives the end that the station leaves a preview copy, at any distance.
 
 ## The height in the object tool

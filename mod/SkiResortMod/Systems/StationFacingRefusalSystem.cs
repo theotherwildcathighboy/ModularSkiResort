@@ -106,7 +106,8 @@ namespace SkiResortMod.Systems
             m_BankEpisode.Reset();
             m_MidEpisode.Reset();
             RefusingMidNow = false;
-            RefusingBankNow = m_Judged = false;
+            RefusingBankNow = TBarRefusal.None;
+            m_Judged = false;
             if (m_Armed)
                 Mod.Log.Info(SkiLog.ArmedLine("StationFacing", "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
                       "its stub gets the game's Error (red preview, cannot be placed)"));
@@ -145,7 +146,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                RefusingNow = RefusingBankNow = RefusingMidNow = false;
+                RefusingNow = RefusingMidNow = false;
+                RefusingBankNow = TBarRefusal.None;
                 m_Error.Fail(nameof(StationFacingRefusalSystem), " — the reversed-station refusal is off until the next game load (a " +
                                                                  "station can snap onto a line end facing away again). Please report this " +
                                                                  "stack", e);
