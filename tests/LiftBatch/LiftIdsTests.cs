@@ -127,13 +127,13 @@ namespace LiftBatch
                 s_Check(StormRules.ClassOf(d.Id) > 0 != StormRules.RunsInStorms(d.Id), "LI-3", "\"" + d.Id + "\" has no storm class and is no named exception, or both");
         }
 
-        /// <summary>A save with a T-bar, loaded in a build without the developer types. The switch only says what the menu offers: the names
+        /// <summary>LiftTypeDef.DevOnly only says what the menu offers, so a saved lift never depends on it. Checked on a T-bar: the names
         /// resolve, the built line is a complete lift with its numbers, and no other code asks for the switch.</summary>
         private static void Li5SwitchOff()
         {
             const string W = "LI-5";
             LiftTypeDef def = SkiCatalog.LiftById("tbar");
-            s_Check(def != null && def.DevOnly, W, "the T-bar is no developer type any more: this test needs another one");
+            s_Check(def != null, W, "the catalog has the T-bar");
             if (def == null)
                 return;
             StationDef bas = SkiCatalog.StationByPrefab("SkiTBarBaseStationBuilding"), top = SkiCatalog.StationByPrefab("SkiTBarTopStationBuilding");

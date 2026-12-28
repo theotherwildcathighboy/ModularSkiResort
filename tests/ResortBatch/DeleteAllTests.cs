@@ -93,7 +93,7 @@ namespace ResortBatch
                 shipped[m.Groups[1].Value] = m.Groups[2].Value;
             s_Check(shipped.Count > 100, "DA-2b", $"shipped list parsed ({shipped.Count} prefabs)");
             // In the catalog, not frozen in the shipped list yet. A name leaves this set when tools/freeze-shipped.ps1 adds it (DA-2d fails then).
-            var unshipped = new HashSet<string>(StringComparer.Ordinal) { "SkiAvalancheCannon", "SkiGroomingShed", "SkiPumpHouse", "SkiRopeLine" };
+            var unshipped = new HashSet<string>(StringComparer.Ordinal);
             // The prefabs of a type that only developer builds offer: tools/unreleased-prefabs.json (gate tools/check-unreleased.js).
             Match list = Regex.Match(File.ReadAllText(Path.Combine("tools", "unreleased-prefabs.json")), "\"prefixes\"\\s*:\\s*\\[([^\\]]*)\\]");
             s_Check(list.Success, "DA-2e", "the prefixes of unreleased-prefabs.json are read");

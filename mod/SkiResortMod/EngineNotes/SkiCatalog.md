@@ -33,8 +33,8 @@ Every NAME carries its own Expected flag. false = "pending": the prefab is desig
 
 ## Developer types
 `LiftTypeDef.DevOnly` = the hub offers the type's items in developer builds only (SKI_DEV, `SkiResortHubUISystem.ResolveItems`). A player
-build sends none of its ids, so the Type row, the tooltips and the receipt show nothing of it. The T-bar has it, and its names are
-pending: a player build without its prefabs writes no WARN. To offer the T-bar to players, set DevOnly to false and flip the names.
+build sends none of its ids, so the Type row, the tooltips and the receipt show nothing of it. No type has it now. A new type starts with
+DevOnly true and pending names: a player build without its prefabs writes no WARN. To release it, set DevOnly to false and flip the names.
 
 ## The T-bar row
 - The carrier is the stick (cord, handle, crossbar) and the grip is the hanger. Both hang from the rope point, so the pin is the rope

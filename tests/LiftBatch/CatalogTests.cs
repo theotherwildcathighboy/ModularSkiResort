@@ -98,9 +98,9 @@ namespace LiftBatch
             new NameOracle("SkiTramHV", L, CatalogKind.Line, "liftTram", true),
             new NameOracle("SkiTramCabin", O, CatalogKind.Carrier, null, true),
             new NameOracle("SkiTramCarriage", O, CatalogKind.Grip, null, true),
-            new NameOracle("SkiTBarHV", L, CatalogKind.Line, "liftTbar", false),            // the T-bar: pending until its release
-            new NameOracle("SkiTBarStickA", O, CatalogKind.Carrier, null, false),
-            new NameOracle("SkiTBarHangerA", O, CatalogKind.Grip, null, false),
+            new NameOracle("SkiTBarHV", L, CatalogKind.Line, "liftTbar", true),
+            new NameOracle("SkiTBarStickA", O, CatalogKind.Carrier, null, true),
+            new NameOracle("SkiTBarHangerA", O, CatalogKind.Grip, null, true),
             new NameOracle("SkiLiftMarker", L, CatalogKind.Marker, null, true),
             new NameOracle("SkiBaseStationBuilding", B, CatalogKind.Station, "baseStation", true),
             new NameOracle("SkiTopStationBuilding", B, CatalogKind.Station, "topStation", true),
@@ -110,8 +110,8 @@ namespace LiftBatch
             new NameOracle("SkiGondolaTopStationBuilding", B, CatalogKind.Station, "topStationGondola", true),
             new NameOracle("SkiTramBaseStationBuilding", B, CatalogKind.Station, "baseStationTram", true),
             new NameOracle("SkiTramTopStationBuilding", B, CatalogKind.Station, "topStationTram", true),
-            new NameOracle("SkiTBarBaseStationBuilding", B, CatalogKind.Station, "baseStationTbar", false),
-            new NameOracle("SkiTBarTopStationBuilding", B, CatalogKind.Station, "topStationTbar", false),
+            new NameOracle("SkiTBarBaseStationBuilding", B, CatalogKind.Station, "baseStationTbar", true),
+            new NameOracle("SkiTBarTopStationBuilding", B, CatalogKind.Station, "topStationTbar", true),
             new NameOracle("SkiAFrameDayLodge", B, CatalogKind.Lodge, "lodge", true),
             new NameOracle("SkiLodgeHut", B, CatalogKind.Lodge, "lodgeHut", true),
             new NameOracle("SkiLodgeMid", B, CatalogKind.Lodge, "lodgeMid", true),
@@ -216,10 +216,10 @@ namespace LiftBatch
                     expected++;
             }
             Eq(38, withItem, W, "names with a build item id (the 38 strip items: 25 + runCatTrack + safetyFence + ropeLine + busDepot + 3 sheds + 2 operations + 3 T-bar + the cannon)");
-            Eq(44, expected, W, "expected names");
-            Eq(5, all.Count - expected, W, "pending names (the T-bar)");
-            Eq(44, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
-            Eq(5, SkiCatalog.PendingNameCount, W, "PendingNameCount");
+            Eq(49, expected, W, "expected names");
+            Eq(0, all.Count - expected, W, "pending names");
+            Eq(49, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
+            Eq(0, SkiCatalog.PendingNameCount, W, "PendingNameCount");
             // The four type constants are the Game type names (the system asserts nameof() at OnCreate. They are literal here).
             Eq("PowerLinePrefab", SkiCatalog.TypeLine, W, "TypeLine");
             Eq("StaticObjectPrefab", SkiCatalog.TypeCarrier, W, "TypeCarrier");
@@ -453,7 +453,7 @@ namespace LiftBatch
             public bool ParkLift, DevOnly;
         }
 
-        /// <summary>Literal (the table's numbers, not the catalog's). Expected: every row but the T-bar's (all their lines and carriers are shipped).</summary>
+        /// <summary>Literal (the table's numbers, not the catalog's). Expected: every row.</summary>
         private static readonly LiftOracle[] LiftOracles =
         {
             new LiftOracle { Id = "fixedGrip", Line = "SkiChairliftHV", Piece = "SkiChairliftPiece", Item = "lift", Carrier = "SkiLiftChair4",
@@ -479,13 +479,13 @@ namespace LiftBatch
                 Build8 = 270, Elev10 = 25, StBase = 300000, StTop = 190000, LinePerKm = 33750, Ceiling = 12.0, Value = 30, Summer = 1.0,
                 MaxPylon = 1000f, Slope = 2.5f, NetH = 0.04f, LaneH = 0.04f, HMin = 11.75f, ElevMax = 30f, Expected = true,
                 Accel = 0.8f, Dwell = 60f },
-            // Half a fixed-grip in price and score, no summer riders. It serves parks, and only developer builds offer it.
+            // Half a fixed-grip in price and score, no summer riders. It serves parks.
             new LiftOracle { Id = "tbar", Line = "SkiTBarHV", Piece = "SkiTBarPiece", Item = "liftTbar", Carrier = "SkiTBarStickA",
                 Mover = MoverKind.Loop, Seats = 2, Speed = 2.5f, Gauge = 1.5f, Hang = 2.6f, Grip = 0f, Axle = 3.8674f, Aim = 3.4f,
                 Spacing = 10.9f, Design = 15f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 650f, PerKm = 250f,
                 Build8 = 30, Elev10 = 3, StBase = 30000, StTop = 15000, LinePerKm = 3750, Ceiling = 4.1, Value = 3, Summer = 0.0,
-                MaxPylon = 50f, Slope = 0.6f, NetH = 0.01f, LaneH = 0.01f, HMin = 1f, ElevMax = 1f, Expected = false,
-                ParkLift = true, DevOnly = true },
+                MaxPylon = 50f, Slope = 0.6f, NetH = 0.01f, LaneH = 0.01f, HMin = 1f, ElevMax = 1f, Expected = true,
+                ParkLift = true },
         };
 
         private static void LiftRows()
@@ -746,8 +746,8 @@ namespace LiftBatch
                 new object[] { "SkiGondolaTopStationBuilding", StationRole.Top, "gondola", 0f, 4.85f, 5.40f, -16f, 110000, "topStationGondola", true },
                 new object[] { "SkiTramBaseStationBuilding", StationRole.Base, "tram", float.NaN, float.NaN, float.NaN, -12f, 300000, "baseStationTram", true },
                 new object[] { "SkiTramTopStationBuilding", StationRole.Top, "tram", float.NaN, float.NaN, float.NaN, -12f, 190000, "topStationTram", true },
-                new object[] { "SkiTBarBaseStationBuilding", StationRole.Base, "tbar", 0f, 3.40f, 0f, -8f, 30000, "baseStationTbar", false },
-                new object[] { "SkiTBarTopStationBuilding", StationRole.Top, "tbar", 0f, 3.40f, 0f, -8f, 15000, "topStationTbar", false },
+                new object[] { "SkiTBarBaseStationBuilding", StationRole.Base, "tbar", 0f, 3.40f, 0f, -8f, 30000, "baseStationTbar", true },
+                new object[] { "SkiTBarTopStationBuilding", StationRole.Top, "tbar", 0f, 3.40f, 0f, -8f, 15000, "topStationTbar", true },
             };
             Eq(rows.Length, SkiCatalog.Stations.Count, W, "Stations.Count");
             for (int i = 0; i < rows.Length && i < SkiCatalog.Stations.Count; i++)
@@ -1640,7 +1640,7 @@ namespace LiftBatch
                     Check(n.Pending == !entry.Expected, W, "'" + n.Name + "': NAMES token " + (n.Pending ? "pending" : "(none)") +
                           " but its row flag says Expected = " + entry.Expected + " (flip both in one edit)");
             }
-            Eq(5, pending, W, "pending tokens in the NAMES block (the T-bar's 5; 0 since the rope line import, 2026-12-23; 0 since the grip surgery, 2026-11-03; the four grips before it; 0 since the S1 lift flip, 2026-10-13; 5 after the first S1 flip, 19 before)");
+            Eq(0, pending, W, "pending tokens in the NAMES block (a type that is not imported yet has them)");
             // Each row's Expected is derived from its names.
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
             {
@@ -2098,15 +2098,15 @@ namespace LiftBatch
             {
                 LiftTypeDef d = SkiCatalog.Lifts[i];
                 string at = "type '" + d.Id + "'";
-                bool tbar = d.Id == "tbar";   // pending, and both its parts have their frame at the lowest point of a long bar
+                bool tbar = d.Id == "tbar";   // both its parts have their frame at the lowest point of a long bar
                 Eq(grips[i], d.GripPrefab, W, at + " GripPrefab");
                 Check(ReferenceEquals(d, SkiCatalog.ByGripPrefab(grips[i])), W, at + ": ByGripPrefab does not answer the row");
                 Check(SkiCatalog.ByCarrierPrefab(grips[i]) == null, W, at + ": the grip resolves as a carrier (grips are no carriers)");
-                Check(d.GripExpected == !tbar && SkiCatalog.IsExpected(grips[i]) == !tbar, W, at + ": the grip's expected flag");
+                Check(d.GripExpected && SkiCatalog.IsExpected(grips[i]), W, at + ": the grip's expected flag");
                 Check(SkiCatalog.TryGetName(grips[i], out CatalogName n) && n.Kind == CatalogKind.Grip && n.TypeName == SkiCatalog.TypeCarrier,
                       W, at + ": the grip's catalog name is not a StaticObjectPrefab of kind Grip");
-                // The derived row flag ignores the grip (a pending grip never hides a shipped lift type).
-                Check(d.Expected == !tbar, W, at + ": a pending grip made the row un-Expected");
+                // The derived row flag (the grip is not part of it).
+                Check(d.Expected, W, at + ": the row is not Expected");
 
                 CarrierPivots p = d.Pivots;
                 float3 rigid = p.RigidOffset;

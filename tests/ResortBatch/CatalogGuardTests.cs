@@ -307,12 +307,8 @@ namespace ResortBatch
                     LiftTypeDef d = SkiCatalog.Lifts[i];
                     if (d.Mover != MoverKind.Loop)
                         continue;
-                    if (d.DevOnly)   // its value stands in a line of its own, which only a developer build shows
-                    {
-                        Contains(loc, "SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", W + "-t4", "adds " + d.ScoreValue.ToString("0", CultureInfo.InvariantCulture) + ".");
-                        Check(receipt.IndexOf("T-bar", StringComparison.OrdinalIgnoreCase) < 0, W + "-t4", receiptKey + " names a type that players cannot build");
+                    if (d.DevOnly)   // players cannot build it, so no text names it
                         continue;
-                    }
                     string want = TypeWord(d.Id) + " " + d.ScoreValue.ToString("0", CultureInfo.InvariantCulture);
                     int at = receipt.IndexOf(want, StringComparison.Ordinal);
                     Check(at >= 0, W + "-t4", receiptKey + " = \"" + receipt + "\" lacks \"" + want + "\"");
@@ -490,7 +486,7 @@ namespace ResortBatch
 
         private static string TypeWord(string id)
         {
-            return id == "fixedGrip" ? "fixed-grip" : id;
+            return id == "fixedGrip" ? "fixed-grip" : id == "tbar" ? "T-bar" : id;
         }
 
         private static bool HasDigit(string s)

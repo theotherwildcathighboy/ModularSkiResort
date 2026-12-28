@@ -709,9 +709,9 @@ namespace SkiResortMod.Systems
             public const string LineTram = "SkiTramHV"; // PowerLinePrefab, item liftTram
             public const string CarrierTram = "SkiTramCabin"; // StaticObjectPrefab
             public const string GripTram = "SkiTramCarriage"; // StaticObjectPrefab
-            public const string LineTBar = "SkiTBarHV"; // PowerLinePrefab, item liftTbar, pending
-            public const string CarrierTBar = "SkiTBarStickA"; // StaticObjectPrefab, pending
-            public const string GripTBar = "SkiTBarHangerA"; // StaticObjectPrefab, pending
+            public const string LineTBar = "SkiTBarHV"; // PowerLinePrefab, item liftTbar
+            public const string CarrierTBar = "SkiTBarStickA"; // StaticObjectPrefab
+            public const string GripTBar = "SkiTBarHangerA"; // StaticObjectPrefab
             public const string Marker = "SkiLiftMarker"; // PowerLinePrefab
             public const string StationFixedGripBase = "SkiBaseStationBuilding"; // BuildingPrefab, item baseStation
             public const string StationFixedGripTop = "SkiTopStationBuilding"; // BuildingPrefab, item topStation
@@ -721,8 +721,8 @@ namespace SkiResortMod.Systems
             public const string StationGondolaTop = "SkiGondolaTopStationBuilding"; // BuildingPrefab, item topStationGondola
             public const string StationTramBase = "SkiTramBaseStationBuilding"; // BuildingPrefab, item baseStationTram
             public const string StationTramTop = "SkiTramTopStationBuilding"; // BuildingPrefab, item topStationTram
-            public const string StationTBarBase = "SkiTBarBaseStationBuilding"; // BuildingPrefab, item baseStationTbar, pending
-            public const string StationTBarTop = "SkiTBarTopStationBuilding"; // BuildingPrefab, item topStationTbar, pending
+            public const string StationTBarBase = "SkiTBarBaseStationBuilding"; // BuildingPrefab, item baseStationTbar
+            public const string StationTBarTop = "SkiTBarTopStationBuilding"; // BuildingPrefab, item topStationTbar
             public const string LodgeAFrame = "SkiAFrameDayLodge"; // BuildingPrefab, item lodge
             public const string LodgeHut = "SkiLodgeHut"; // BuildingPrefab, item lodgeHut
             public const string LodgeMid = "SkiLodgeMid"; // BuildingPrefab, item lodgeMid
@@ -1115,9 +1115,9 @@ namespace SkiResortMod.Systems
                         StationCostBase = 30000, StationCostTop = 15000, ScoreValue = 3.0, SummerShare = 0.0,
                         // Height range min 1.0: up to there the game leaves the ground under the low rope alone.
                         Envelope = new LiftEnvelope(50f, 0.6f, 0.01f, 0.01f, 1.0f, 1f),
-                        CloseElectricityView = true, LineExpected = false, ParkLift = true, DevOnly = true,
+                        CloseElectricityView = true, LineExpected = true, ParkLift = true,
                         // Both parts hang from the rope point. The stick's crossbar is 0.028 over its lowest vertex: rope to lowest 2.628.
-                        GripPrefab = Names.GripTBar, GripExpected = false,
+                        GripPrefab = Names.GripTBar, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 2.58f, 0f), new float3(0f, 2.58f, 0f), new float3(0f, 2.628f, 0f)),
                         // The skis stand 0.80 under the crossbar and 0.18 ahead of it (TBarRules.CrossbarM, FeetAheadM), in the stick's frame.
                         SeatTopM = -0.772f, SeatZM = 0.18f,
@@ -1153,8 +1153,8 @@ namespace SkiResortMod.Systems
                     Station(lifts, Names.StationTramTop, StationRole.Top, "tram", new float3(nan, nan, nan), -12f, 190000, "topStationTram", true,
                             new float3(-5.50f, 16.00f, -5.50f), new float3(5.50f, 16.00f, -5.50f), false, 0f, 16.00f, 12f, nan).WithRopeAnchorZ(-12f),
                     // The T-bar's lots are 16 x 16 m: the rope anchors lie close to the wheel, and the first tower must stand near them.
-                    Station(lifts, Names.StationTBarBase, StationRole.Base, "tbar", new float3(0f, 3.40f, 0f), -8f, 30000, "baseStationTbar", false, 3.40f, 8f, -8f).WithLvStub(new float3(-5.7f, 0f, -4.5f), new float3(-5.7f, 0f, -7.5f)).WithRopeAnchorZ(-3.26f),
-                    Station(lifts, Names.StationTBarTop, StationRole.Top, "tbar", new float3(0f, 3.40f, 0f), -8f, 15000, "topStationTbar", false, 3.40f, 8f, -20f).WithRopeAnchorZ(-2.28f),
+                    Station(lifts, Names.StationTBarBase, StationRole.Base, "tbar", new float3(0f, 3.40f, 0f), -8f, 30000, "baseStationTbar", true, 3.40f, 8f, -8f).WithLvStub(new float3(-5.7f, 0f, -4.5f), new float3(-5.7f, 0f, -7.5f)).WithRopeAnchorZ(-3.26f),
+                    Station(lifts, Names.StationTBarTop, StationRole.Top, "tbar", new float3(0f, 3.40f, 0f), -8f, 15000, "topStationTbar", true, 3.40f, 8f, -20f).WithRopeAnchorZ(-2.28f),
                 };
 
                 // Lodge ladder. Jobs and Upkeep are the running numbers: ResortParkRulesSystem writes them over the prefab's at every load,

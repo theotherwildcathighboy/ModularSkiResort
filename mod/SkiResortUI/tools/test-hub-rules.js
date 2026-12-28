@@ -657,7 +657,7 @@ function run(srcDir) {
     R.parkUncounted(pk({}), 0), R.parkUncounted(pk({ parkStanding: 0, served: false }), 2), R.parkUncounted(pk({ park: false, served: false }), 0),
     R.parkUncounted(pk({ parkFeatures: 0 }), 0), R.parkUncounted(null, 2)],
     [null, "trailParkUncountedNoLift", "trailParkUncountedClosed", "trailParkUncountedClosed", null, null, null, null]);
-  // A T-bar at a counted park: its 4 points join the parks' row, not the parks' cap. A player build never reads a T-bar text (no liftTbar).
+  // A T-bar at a counted park: its 4 points join the parks' row, not the parks' cap.
   eq("T14.7e parkScore: the parks and the T-bar's bonus in one row; -1 without a result; the cap reads the parks alone",
     [R.parkScore({ parkValue: 12, parkLiftValue: 4 }), R.parkScore({ parkValue: 12, parkLiftValue: 0 }), R.parkScore({ parkValue: 12 }), R.parkScore(null),
       R.receiptMaxed({ parkValue: 24, parkLiftValue: 4 }, "parks"), R.receiptMaxed({ parkValue: 20, parkLiftValue: 4 }, "parks")],
@@ -665,10 +665,10 @@ function run(srcDir) {
   {
     const over = fs.readFileSync(path.join(srcDir, "hub", "AttractionView.tsx"), "utf8"), table = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
     const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8"), tiles = fs.readFileSync(path.join(srcDir, "hub", "buildTiles.tsx"), "utf8");
-    eq("T14.7f every T-bar text stands behind a T-bar: the sent item, a lift of the type, the bonus",
-      [over.includes('!!findBuildItem(build, "liftTbar") && t(HUB_LOC.receiptTipLiftsTBar)'), over.includes("l.parkLiftValue > 0 && t(HUB_LOC.receiptTipParkLift)"),
+    eq("T14.7f every T-bar text stands behind a T-bar: a lift of the type, the bonus",
+      [over.includes("l.parkLiftValue > 0 && t(HUB_LOC.receiptTipParkLift)"),
         table.includes('row.type === "tbar" && t(HUB_LOC.liftTBarStorm)'), dock.includes('tip: type === "tbar" ? t(HUB_LOC.buildShortTBar) : undefined'),
-        tiles.includes('liftType === "tbar" ? HUB_LOC.buildShortTBar : null')], [true, true, true, true, true]);
+        tiles.includes('liftType === "tbar" ? HUB_LOC.buildShortTBar : null')], [true, true, true, true]);
   }
   eq("T14.7d receiptMaxed parks at the cap 24", [R.receiptMaxed({ parkValue: 24 }, "parks"), R.receiptMaxed({ parkValue: 20 }, "parks"), R.PARK_SCORE_CAP],
     [true, false, 24]);

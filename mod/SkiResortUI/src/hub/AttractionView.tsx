@@ -23,7 +23,6 @@ import {
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
 import { BAND_NAME, EDUCATION_LEVEL, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_TIER, euClassEntry, factorEntry } from "./hubText";
-import { findBuildItem } from "./buildItems";
 import { euCounts } from "./units";
 import type { BuildItemId } from "../bindings";
 import {
@@ -369,7 +368,6 @@ function Receipt({ row, l, city, problems, build, areaRuns, areaLifts, waiting, 
       <InfoLine sub op="+" label={t(HUB_LOC.receiptRowLifts)} value={parts.LIFTS}
         tip={<TipLines lines={[
           t(HUB_LOC.receiptTipLifts),
-          !!findBuildItem(build, "liftTbar") && t(HUB_LOC.receiptTipLiftsTBar),
           liftsSightseeing(l) && t(HUB_LOC.receiptTipLiftsSightseeing),
           liftsShut > 0 && <LocText key="c" entry={HUB_FMT.liftsClosedForDay} args={{ N: numArg(liftsShut, Unit.Integer) }} />,
           liftsMiss && <MissingLine key="m" head={HUB_LOC.receiptMissingLifts} parts={[

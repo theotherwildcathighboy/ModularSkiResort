@@ -1854,8 +1854,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift." },
                 // CG-T4: every Loop type's "<name> <ScoreValue>" in index order. No summer-share words: with every trail closed a Loop lift is held
                 // (LiftServedRule.HoldsWhenClosed) and adds nothing, so only the tram line (RECEIPT_TIP[LiftsSightseeing]) speaks of summer.
-                { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30." },
-                { "SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", "A T-bar adds 3." },
+                { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30, T-bar 3." },
                 // The Lifts row's second line in the summer mode (hubRules.liftsSightseeing): the area is closed for skiing (a summer, a closed
                 // winter, old runs waiting) and only a sightseeing tram adds lift points, so the row keeps a number while the Lifts tile reads 0 open.
                 { "SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Sightseeing trams always count in full." },

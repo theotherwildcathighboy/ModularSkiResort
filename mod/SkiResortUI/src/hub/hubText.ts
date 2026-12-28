@@ -274,9 +274,8 @@ export const HUB_LOC = {
   receiptTerrain: ["SkiResort.Hub.RECEIPT[Terrain]", "Trails, lifts and school"],
   receiptTerrainParks: ["SkiResort.Hub.RECEIPT[TerrainParks]", "Trails, lifts, school and parks"],
   receiptTipRuns: ["SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift."],
-  receiptTipLifts: ["SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30."],
+  receiptTipLifts: ["SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30, T-bar 3."],
   /* the Lifts row's line while only a sightseeing tram scores (hubRules.liftsSightseeing): the row's number next to a Lifts tile at 0 open */
-  receiptTipLiftsTBar: ["SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", "A T-bar adds 3."],   // drawn while C# offers the T-bar
   receiptTipLiftsSightseeing: ["SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Sightseeing trams always count in full."],
   /* the school's line of the RECEIPT_PARTS tooltip (shown while ResortLive.schoolValue > 0) */
   receiptTipSchool: ["SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>."],
