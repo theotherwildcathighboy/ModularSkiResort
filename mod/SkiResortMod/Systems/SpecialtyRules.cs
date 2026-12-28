@@ -18,15 +18,16 @@ namespace SkiResortMod.Systems
         Parks = 5,         // snowboarders
         Lunches = 6,       // guests who decide around midday
         SmallHill = 7,     // skiers who start at green
+        Apres = 8,         // adults from early afternoon on
     }
 
     internal static class SpecialtyRules
     {
         public const int MorePct = 15, AtMost = 2;
-        public const Specialty Last = Specialty.SmallHill;
+        public const Specialty Last = Specialty.Apres;
         public const int FamilyGreens = 2, FamilyLodges = 2, ExpertBlacks = 2, ExpertPart = 3, NightLit = 3, NightPart = 2, BigLifts = 8;
-        public const int ParkParks = 2, LunchLodges = 5, LunchNoRoad = 2, SmallTrails = 10, SmallLifts = 3;
-        public const double ExpertVerticalM = 400.0, BigVerticalM = 600.0, SmallVerticalM = 200.0, LunchFromHour = 11.0, NightFromHour = 15.0;
+        public const int ParkParks = 2, LunchLodges = 5, LunchNoRoad = 2, ApresByRoad = 4, SmallTrails = 10, SmallLifts = 3;
+        public const double ExpertVerticalM = 400.0, BigVerticalM = 600.0, SmallVerticalM = 200.0, LunchFromHour = 11.0, ApresFromHour = 13.0, NightFromHour = 15.0;
 
         /// <summary>How far an area is past what the specialty needs: 1 = just there, below 1 = not known for it.</summary>
         public static double Strength(Specialty s, in GoalFacts f)
@@ -42,6 +43,7 @@ namespace SkiResortMod.Systems
                 case Specialty.Parks: return f.Parks / (double)ParkParks;
                 case Specialty.Lunches: return Math.Min(f.Lodges / (double)LunchLodges, f.MountainLodges / (double)LunchNoRoad);
                 case Specialty.SmallHill: return f.VerticalM > 0.0 && f.VerticalM <= SmallVerticalM ? Math.Min(trails / (double)SmallTrails, f.Lifts / (double)SmallLifts) : 0.0;
+                case Specialty.Apres: return (f.Lodges - f.MountainLodges) / (double)ApresByRoad;
                 default: return 0.0;
             }
         }
@@ -115,7 +117,8 @@ namespace SkiResortMod.Systems
         public static double Factor(int mask, bool tourist, bool young, bool expert, bool beginner, bool boarder, double hour) =>
             (Has(mask, Specialty.Families) && young) || (Has(mask, Specialty.Experts) && expert) || (Has(mask, Specialty.Night) && !tourist && hour >= NightFromHour) ||
             (Has(mask, Specialty.BigMountain) && tourist) || (Has(mask, Specialty.Parks) && boarder) ||
-            (Has(mask, Specialty.Lunches) && hour >= LunchFromHour && hour < NightFromHour) || (Has(mask, Specialty.SmallHill) && beginner)
+            (Has(mask, Specialty.Lunches) && hour >= LunchFromHour && hour < NightFromHour) || (Has(mask, Specialty.SmallHill) && beginner) ||
+            (Has(mask, Specialty.Apres) && !young && hour >= ApresFromHour)
                 ? 1.0 + MorePct / 100.0
                 : 1.0;
     }

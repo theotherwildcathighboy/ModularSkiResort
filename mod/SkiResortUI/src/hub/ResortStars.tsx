@@ -137,6 +137,7 @@ const KNOWN_TEXT: Readonly<Record<number, LocEntry>> = {
   [SPECIALTY.Parks]: HUB_LOC.knownParks,
   [SPECIALTY.Lunches]: HUB_LOC.knownLunches,
   [SPECIALTY.SmallHill]: HUB_LOC.knownSmall,
+  [SPECIALTY.Apres]: HUB_LOC.knownApres,
 };
 
 /** "Kids faster than you, Skiing past bedtime", "" without one. The tip names the guests and the need in plain words. */
@@ -152,7 +153,7 @@ function KnownFor({ area, t }: { area: ResortStarsArea; t: Translate }): JSX.Ele
         <LocText key="p" entry={HUB_FMT.knownTip} args={{ PCT: numArg(SPECIALTY_PCT, Unit.Percentage) }} />, t(HUB_LOC.knownTipFamilies),
         <LocText key="e" entry={HUB_FMT.knownTipExperts} args={{ HEIGHT: meterArg(EXPERT_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipNight),
         <LocText key="b" entry={HUB_FMT.knownTipBig} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial), HEIGHT: meterArg(BIG_VERTICAL_M, Unit.Height, imperial) }} />,
-        t(HUB_LOC.knownTipParks), t(HUB_LOC.knownTipLunches),
+        t(HUB_LOC.knownTipParks), t(HUB_LOC.knownTipLunches), t(HUB_LOC.knownTipApres),
         <LocText key="s" entry={HUB_FMT.knownTipSmall} args={{ HEIGHT: meterArg(SMALL_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipMost)]} />} />
   );
 }

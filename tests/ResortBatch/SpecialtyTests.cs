@@ -41,12 +41,15 @@ namespace ResortBatch
             C(R.Of(steep) == Bits(S.Experts) && R.Of(low) == 0 && R.Of(wide) == 0, "SP-1", "experts: two black trails, a third of all, 400 m");
             C(R.Of(new GoalFacts { Blue = 9, Lit = 3 }) == Bits(S.Night) && R.Of(new GoalFacts { Blue = 9, Lit = 2 }) == 0 && R.Of(new GoalFacts { Blue = 4, Lit = 2 }) == Bits(S.Night), "SP-1", "night: three lit trails, or half of them");
             C(R.Of(new GoalFacts { Lifts = 8, VerticalM = 600.0 }) == Bits(S.BigMountain) && R.Of(new GoalFacts { Lifts = 7, VerticalM = 900.0 }) == 0, "SP-1", "a big mountain: eight lifts and 600 m");
-            var all = new GoalFacts { School = true, Green = 8, Lodges = 8, Blue = 1, Black = 6, VerticalM = 700.0, Lit = 3, Lifts = 9 };
-            C(R.Of(all) == Bits(S.Families, S.Experts), "SP-1", "all four: families 4.0, experts 1.2, big mountain 1.125, night 1.0: the first two");
+            var all = new GoalFacts { School = true, Green = 8, Lodges = 4, MountainLodges = 1, Blue = 1, Black = 6, VerticalM = 700.0, Lit = 3, Lifts = 9 };
+            C(R.Of(all) == Bits(S.Families, S.Experts), "SP-1", "four of them: families 2.0, experts 1.2, big mountain 1.125, night 1.0: the first two");
 
             C(R.Of(new GoalFacts { Blue = 9, Parks = 2 }) == Bits(S.Parks) && R.Of(new GoalFacts { Blue = 9, Parks = 1 }) == 0, "SP-1", "parks: two");
-            C(R.Of(new GoalFacts { Lodges = 5, MountainLodges = 2 }) == Bits(S.Lunches) && R.Of(new GoalFacts { Lodges = 5, MountainLodges = 1 }) == 0 && R.Of(new GoalFacts { Lodges = 4, MountainLodges = 4 }) == 0, "SP-1",
+            C(R.Of(new GoalFacts { Lodges = 5, MountainLodges = 2 }) == Bits(S.Lunches) && R.Of(new GoalFacts { Lodges = 4, MountainLodges = 2 }) == 0 && R.Of(new GoalFacts { Lodges = 4, MountainLodges = 4 }) == 0, "SP-1",
               "long lunches: five lodges, two without a road");
+            C(R.Of(new GoalFacts { Lodges = 5, MountainLodges = 1 }) == Bits(S.Apres) && R.Of(new GoalFacts { Lodges = 4, MountainLodges = 1 }) == 0, "SP-1", "apres: four lodges by a road");
+            C(R.Factor(Bits(S.Apres), true, false, false, false, false, 13.0) == 1.15 && R.Factor(Bits(S.Apres), true, false, false, false, false, 12.9) == 1.0 && R.Factor(Bits(S.Apres), true, true, false, false, false, 16.0) == 1.0, "SP-2",
+              "apres: adults from 13:00 on");
             var small = new GoalFacts { Green = 4, Blue = 6, Lifts = 3, VerticalM = 200.0 };
             var tall = small;
             tall.VerticalM = 201.0;
@@ -66,7 +69,7 @@ namespace ResortBatch
             C(R.Factor(Bits(S.Experts, S.BigMountain), true, false, true, false, false, 9.0) == 1.15 && R.Factor(Bits(S.Experts, S.BigMountain), false, false, false, false, false, 9.0) == 1.0, "SP-2", "experts and tourists");
 
             // a crowd of 1,000: a third tourists, a quarter young, a fifth experts, two fifths beginners, a fifth in the evening and a fifth at midday, each spread evenly over the others
-            foreach (int mask in new[] { two, Bits(S.SmallHill, S.Families), Bits(S.SmallHill, S.Lunches), Bits(S.SmallHill, S.Night), Bits(S.BigMountain, S.Lunches), Bits(S.Parks, S.Families), Bits(S.Families, S.Experts), Bits(S.Families, S.BigMountain), Bits(S.Experts, S.BigMountain), Bits(S.Night, S.BigMountain), Bits(S.Experts, S.Night) })
+            foreach (int mask in new[] { two, Bits(S.SmallHill, S.Families), Bits(S.SmallHill, S.Lunches), Bits(S.SmallHill, S.Night), Bits(S.BigMountain, S.Lunches), Bits(S.Parks, S.Families), Bits(S.Apres, S.Families), Bits(S.Apres, S.SmallHill), Bits(S.Apres, S.BigMountain), Bits(S.Families, S.Experts), Bits(S.Families, S.BigMountain), Bits(S.Experts, S.BigMountain), Bits(S.Night, S.BigMountain), Bits(S.Experts, S.Night) })
             {
                 double sum = 0.0;
                 for (int i = 0; i < 900; i++)
