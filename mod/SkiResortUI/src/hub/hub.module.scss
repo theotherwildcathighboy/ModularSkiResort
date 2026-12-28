@@ -1725,6 +1725,17 @@ $tabH: calc(24rem * var(--fontScale));
   flex-basis: auto;
 }
 
+// The game sizes a cell from the basis of its control: from 0 rem it squeezes the buttons, where a browser takes their own width
+.dockCellFit .dockControl {
+  flex-grow: 0;
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
+.dockCellFit button {
+  flex-shrink: 0;
+}
+
 .dockCellNext {
   margin-left: 10rem;
 }

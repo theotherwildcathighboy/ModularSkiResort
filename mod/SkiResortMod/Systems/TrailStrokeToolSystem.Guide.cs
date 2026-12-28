@@ -29,7 +29,7 @@ namespace SkiResortMod.Systems
     {
         private const float GuideMoveM = 10f, GuideAheadM = 12f, GuideUphillM = 10f, GuideFarM = 60f;
         private const float GuideWetDepthM = 0.1f;   // the cat track tool's threshold
-        private const float GuideDashM = 8f, GuideGapM = 6f, GuideWidthM = 2.5f;
+        private const float GuideDashM = 8f, GuideGapM = 6f, GuideWidthM = 3f, GuideCasingM = 1.2f, GuideLiftM = 2f;
         private const float GuideOnwardM = 150f;     // a line that is followed grows when this much of it is left
         private const int GuideFrames = 6, GuideWaterFrames = 20;
         private const float GuideLotsM = 100f;       // the lots are read again after this much way, or after some seconds
@@ -503,8 +503,15 @@ namespace SkiResortMod.Systems
             float grade = TargetBand == SlopeBand.Green ? 0.2f : TargetBand == SlopeBand.Blue ? 0.35f : 0.55f;
             UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)TargetBand, grade, SlopeBandColors.EuNow);
             c.a = 0.95f;
+            var casing = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
+            var absolute = (OverlayRenderSystem.StyleFlags)0;   // a line painted on the ground is lost under a forest
             for (int i = first; i < m_GuideDashes.Count; i++)
-                buffer.DrawLine(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected, m_GuideDashes[i], GuideWidthM, new float2(1f, 1f));
+            {
+                Line3.Segment dash = m_GuideDashes[i];
+                dash.a.y += GuideLiftM;
+                dash.b.y += GuideLiftM;
+                buffer.DrawLine(casing, c, GuideCasingM / 2f, absolute, dash, GuideWidthM + GuideCasingM, new float2(1f, 1f));
+            }
         }
 
         /// <summary>The tool closes: the line goes, its cost is logged. A running search ends on its own and is dropped.</summary>

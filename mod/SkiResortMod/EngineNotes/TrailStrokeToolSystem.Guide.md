@@ -65,5 +65,6 @@ search tries again for 20 frames and then completes that one copy. The heights, 
 lattice on the worker. The Slope colors keep their own tiles, and only while they show, so the search does not use them.
 
 The dashes are cut once per answer. The overlay draws them from the one nearest to the present start on, through the tool's own queue.
+They are drawn in the absolute style 2 m over the ground with a white casing: a line projected on the ground is lost under a forest.
 The log gets one "[cost] suggested line" line per open of the tool. An exception in the search, the snap or the drawing turns the line
 off until the next load, never the tool. A search from before a load or a close carries an old key, and its answer is dropped.

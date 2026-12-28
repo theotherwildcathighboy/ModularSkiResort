@@ -193,7 +193,7 @@ function regradeCells(draw: DrawRun, t: Translate): DockCell[] {
         <>
           <Fact>{draw.pickedName}</Fact>
           <NameAct onSelect={regradeAct(0)}>{t(HUB_LOC.pageBack)}</NameAct>
-          <NameAct tip={poor ? t(HUB_LOC.mergeCardNoMoney) : undefined} off={poor} onSelect={regradeAct(2)}>{t(HUB_LOC.buildLead)}</NameAct>
+          <NameAct tip={poor ? t(HUB_LOC.mergeCardNoMoney) : undefined} off={poor} onSelect={regradeAct(2)}>{t(HUB_LOC.buildLead)}<BandMarker band={draw.regradeTo} /></NameAct>
         </>
       ) },
     { key: "regrade", label: "", wide: true, fact: true,
