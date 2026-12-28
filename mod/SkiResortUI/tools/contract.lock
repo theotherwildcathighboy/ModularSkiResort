@@ -305,6 +305,7 @@ shape DrawRun.pendingBlock : string
 shape DrawRun.picked : Entity
 shape DrawRun.pickedKind : number
 shape DrawRun.pickedName : string
+shape DrawRun.pickedRefund : number
 shape DrawRun.regrade : number
 shape DrawRun.regradeCost : number
 shape DrawRun.regradeDepth : number
@@ -968,6 +969,7 @@ shape RunRow.parkUpkeep : number
 shape RunRow.parkWait : number
 shape RunRow.parkWaitNeedCm : number
 shape RunRow.parkWaitNowCm : number
+shape RunRow.refund : number
 shape RunRow.roadCost : number
 shape RunRow.served : boolean
 shape RunRow.servedBy : Entity

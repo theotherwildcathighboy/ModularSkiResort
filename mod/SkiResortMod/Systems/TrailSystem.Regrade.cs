@@ -1,7 +1,7 @@
 // A built trail regraded to an easier rating: the ground along its own line, nothing else. The solve is TrailRegradeRules.cs (pure), the
 // terrain write TrailSystem.TrackEarth.cs, the offer and its preview TrailStrokeToolSystem.Regrade.cs.
 // The trail keeps its line, its width, its kind and its snow. The rating follows the ground (the terrain epoch). The price is the earth's
-// (PipeEarthworks.Cost). It is not refunded with the trail, because the ground stays. One undo step takes ground and money back.
+// (PipeEarthworks.Cost). It is not refunded with the trail, because the ground stays. One undo step takes ground, money and an old run's band back.
 // Log: one "[regrade]" line per apply or refusal. Engine notes: EngineNotes/TrailRegrade.md
 
 using System.Collections.Generic;
@@ -11,19 +11,15 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TrailSystem
     {
-        /// <summary>The TerrainKey of the last regrade. Until it moves on, the heights are still the old ones, so no trail gets an offer.</summary>
-        private int m_RegradedTerrain = int.MinValue;
-
-        /// <summary>The trail can be regraded: a groomed or natural trail that rates by its ground (no band kept from an old run), without park
-        /// features. Its rating in <paramref name="band"/>.</summary>
+        /// <summary>The trail can be regraded: a groomed or natural trail without park features. <paramref name="band"/> = the rating of its
+        /// ground, also when it still shows the band of an old run. None while the ground is new: the heights are still the old ones.</summary>
         internal bool CanRegrade(Entity e, out SlopeBand band)
         {
             band = SlopeBand.Flat;
-            if (!IsLiveTrail(e) || TerrainKey == m_RegradedTerrain)
+            if (!IsLiveTrail(e) || TerrainKeyPending)
                 return false;
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
-            if ((t.m_Kind != TrailRules.TrailGroomed && t.m_Kind != TrailRules.TrailNatural) || (t.m_Flags & TrailRules.FlagPark) != 0 || FeaturesOf(e).Length > 0 ||
-                TrailEditRules.PinnedBand(t.m_Flags, t.m_Rating, out SlopeBand _))
+            if ((t.m_Kind != TrailRules.TrailGroomed && t.m_Kind != TrailRules.TrailNatural) || (t.m_Flags & TrailRules.FlagPark) != 0 || FeaturesOf(e).Length > 0)
                 return false;
             return RateRing(ShapeOf(e), out band, out float _);
         }
@@ -46,7 +42,7 @@ namespace SkiResortMod.Systems
             }
             var step = new UndoStep { What = "regrade", Charged = TrailRules.ChargedForCost(cost) };
             Snapshot snap = Take(e);
-            GradeMsg why = WriteRegrade(solved.Raster, step, out string line);
+            GradeMsg why = WriteRegrade(e, solved.Raster, step, out string line);
             if (!why.IsEmpty)
             {
                 SayGrade(why);
@@ -55,12 +51,12 @@ namespace SkiResortMod.Systems
             }
             TryPay(cost, out _);   // CanPay passed above
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
+            EntityManager.SetComponentData(e, snap.Trail.Unpinned());   // an old run's band goes: the trail rates by its new ground
             PushUndo(step);
-            m_RegradedTerrain = TerrainKey;
             Version++;
             Notice(cost > 0 ? "EDITED" : "EDITED_FREE", cost, solved.Band, solved.P);
             Mod.Log.Info($"{Tag} [regrade] {SkiLog.Ent(e)}: now {solved.Band} (S {solved.S * 100f:F1} %, P {solved.P * 100f:F1} %), {solved.LengthM:F0} m of trail " +
-                         $"changed, charged {cost}; {line} ({source})");
+                         $"changed, charged {cost}{((snap.Trail.m_Flags & TrailRules.FlagBandPinned) != 0 ? ", band pin cleared" : "")}; {line} ({source})");
         }
     }
 }

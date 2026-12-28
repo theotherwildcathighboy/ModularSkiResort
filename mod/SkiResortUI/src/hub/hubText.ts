@@ -750,7 +750,7 @@ export const HUB_LOC = {
   buildShortSchool: ["SkiResort.Hub.BUILD_SHORT[School]", "Teaches on green trails and cat tracks."],
   buildShortDepot: ["SkiResort.Hub.BUILD_SHORT[Depot]", "Buses for your bus lines."],
   buildHintFence: ["SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only."],
-  buildShortShed: ["SkiResort.Hub.BUILD_SHORT[Shed]", "Keeps avalanche debris off the way under it. Debris halves car and train speed. On a ski area's road it stops new ski days."],
+  buildShortShed: ["SkiResort.Hub.BUILD_SHORT[Shed]", "Keeps avalanche debris off the road, track or path under it. Debris halves car and train speed. On a ski area's road it stops new ski days."],
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
@@ -1225,12 +1225,13 @@ export const HUB_LOC = {
   dockRegradeTip: ["SkiResort.Hub.DOCK[RegradeTip]", "Cuts and fills the steep parts."],
   /* why a picked trail cannot be regraded (REGRADE_WHY) */
   regradeEnds: ["SkiResort.Hub.REGRADE_WHY[Ends]", "Too steep from top to bottom. It needs a longer line."],
+  regradeClose: ["SkiResort.Hub.REGRADE_WHY[Close]", "Too close to the limit from top to bottom. It needs a longer line."],
   regradeBuilding: ["SkiResort.Hub.REGRADE_WHY[Building]", "A building is in the way."],
   regradeWay: ["SkiResort.Hub.REGRADE_WHY[Way]", "A road or another trail is in the way."],
   regradeWater: ["SkiResort.Hub.REGRADE_WHY[Water]", "Water is in the way."],
   regradeLand: ["SkiResort.Hub.REGRADE_WHY[Land]", "The earthworks would leave the city limits."],
   regradeLift: ["SkiResort.Hub.REGRADE_WHY[Lift]", "A lift is in the way."],
-  regradeGround: ["SkiResort.Hub.REGRADE_WHY[Ground]", "The ground here cannot be shaped."],
+  regradeGround: ["SkiResort.Hub.REGRADE_WHY[Ground]", "No regrade possible here now."],
   dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "New trails get signs at junctions."],
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
@@ -1262,7 +1263,6 @@ export const HUB_LOC = {
   drawShapeBowl: ["SkiResort.Hub.DRAW_SHAPE[Bowl]", "Bowl"],
   drawShapeTrailTip: ["SkiResort.Hub.DRAW_SHAPE[TrailTip]", "A trail follows a center line at a set width."],
   trailBowlNote: ["SkiResort.Hub.TRAIL_PROPS[BowlNote]", "A bowl has no grooming, snow guns or lights."],
-  trailPropsGroomedTip: ["SkiResort.Hub.TRAIL_PROPS[GroomedTip]", "A natural trail carries no snow guns or lights."],
   trailPropsNeedsGroomed: ["SkiResort.Hub.TRAIL_PROPS[NeedsGroomed]", "Snow guns and lights need a groomed trail."],
   trailRowGroomedCatTrack: ["SkiResort.Hub.TRAIL_ROW[GroomedCatTrack]", "A cat track is groomed while its snow guns run."],   // the row's Groomed toggle on a cat track
   trailSigns: ["SkiResort.Hub.TRAIL_SIGNS", "Signs"],
@@ -1309,7 +1309,6 @@ export const HUB_LOC = {
   joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The ground could not be graded. Try again."],
   trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
-  trailDeleteTip: ["SkiResort.Hub.TRAIL_DELETE_TIP", "Refunded in full."],
   trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete."],
   /* a groomed trail's terrain park rows and the park mode's palette (RunPropControls ParkRows / ParkPalette) */
   trailPark: ["SkiResort.Hub.TRAIL_PARK", "Terrain park"],
@@ -1959,8 +1958,9 @@ export const HUB_FMT = {
   follow: ["SkiResort.Hub.FOLLOW", "Now showing {NAME}."],
   dockMore: ["SkiResort.Hub.DOCK_FMT[More]", "More options ({N})"],
   /* {DEPTH} what the rating would need, {MAX} TrailRegrade.MaxDepthM */
+  trailRefund: ["SkiResort.Hub.TRAIL_DELETE_TIP", "{MONEY} comes back."],   // of a deleted trail: earthworks stay spent
   regradeDeep: ["SkiResort.Hub.REGRADE_WHY[Deep]", "Needs {DEPTH} of cut or fill, {MAX} at most."],
-  dockRegradePlan: ["SkiResort.Hub.DOCK_FMT[Regrade]", "{MONEY}: {VOL} of earth, up to {DEPTH} deep"],
+  dockRegradePlan: ["SkiResort.Hub.DOCK_FMT[Regrade]", "{MONEY}: {VOL} of earth, up to {DEPTH} of cut or fill"],
   dockKey: ["SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}"],
   // {MONTH} = monthName, {YEAR} = the game year as plain digits, {FROM}/{TO} = a season's years
   historyMonthYear: ["SkiResort.Hub.HISTORY_MONTH", "{MONTH} {YEAR}"],
@@ -3024,7 +3024,7 @@ export const JOIN_WHY: Readonly<Record<string, LocEntry>> = {
 
 /** DrawRun.regradeWhy -> its line (C# TrailStrokeToolSystem.WhyKey). DEEP carries lengths: HUB_FMT.regradeDeep. */
 export const REGRADE_WHY: Readonly<Record<string, LocEntry>> = {
-  ENDS: HUB_LOC.regradeEnds, BUILDING: HUB_LOC.regradeBuilding, WAY: HUB_LOC.regradeWay,
+  ENDS: HUB_LOC.regradeEnds, CLOSE: HUB_LOC.regradeClose, BUILDING: HUB_LOC.regradeBuilding, WAY: HUB_LOC.regradeWay,
   WATER: HUB_LOC.regradeWater, LAND: HUB_LOC.regradeLand, LIFT: HUB_LOC.regradeLift, GROUND: HUB_LOC.regradeGround,
 };
 

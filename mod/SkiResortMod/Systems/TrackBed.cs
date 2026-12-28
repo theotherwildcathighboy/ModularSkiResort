@@ -41,6 +41,7 @@ namespace SkiResortMod.Systems
         private readonly TerrainSystem m_Terrain;
         private readonly WaterSystem m_Water;
         private readonly Game.Objects.SearchSystem m_Search;
+        private readonly Game.Net.SearchSystem m_NetSearch;
         private readonly SkiPrefabCatalogSystem m_Catalog;
         private readonly SkiRunOwnershipSystem m_Ownership;
         private readonly LiftCensusSystem m_Census;
@@ -55,6 +56,7 @@ namespace SkiResortMod.Systems
             m_Terrain = terrain;
             m_Water = world.GetOrCreateSystemManaged<WaterSystem>();
             m_Search = world.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_NetSearch = world.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_Catalog = world.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Ownership = world.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Census = world.GetOrCreateSystemManaged<LiftCensusSystem>();
@@ -356,8 +358,8 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ regrade
 
-        /// <summary>What the regrade of a built trail reads (TrailRegrade.Solve, for a worker): the snapshot of TryInput, the other runs, and as
-        /// held ground the cat tracks, roads, railways and snow sheds. False: off the map, too large, or no terrain heights.</summary>
+        /// <summary>What the regrade of a built trail reads (TrailRegrade.Solve, for a worker): the snapshot of TryInput, the other runs, and the
+        /// held ground (HeldGround). False: off the map, too large, or no terrain heights.</summary>
         public bool TryRegrade(GradeMap map, TrailShape shape, SlopeBand target, TrailSystem trails, Entity self, out RegradeInput input, out GradeSnapshotProbe probe)
         {
             input = null;
@@ -374,9 +376,8 @@ namespace SkiResortMod.Systems
             input = new RegradeInput
             {
                 Map = map, Shape = shape, Ring = RunSourceRules.TrailRing(shape), Target = target, Height = g.Height, Obstacles = obs, IsWet = g.IsWet,
-                RateOrigin = g.RateOrigin, RateTexel = g.RateTexel, Held = CatTracks(map, rect, trails, self), Covers = ring => InSnapshot(snap, ring),
+                RateOrigin = g.RateOrigin, RateTexel = g.RateTexel, Held = HeldGround(map, rect, trails, self), Covers = ring => InSnapshot(snap, ring),
             };
-            RoadOutlines(HeightmapWriter.WorldBounds(map, rect), input.Held);
             return true;
         }
 
@@ -390,47 +391,95 @@ namespace SkiResortMod.Systems
 
         private const float RateMarginTexels = 8f, RoadSampleM = 12f, RoadEdgeM = 2f;
 
-        /// <summary>The ground under every road, railway and snow shed at grade whose box meets <paramref name="area"/>, as outlines.</summary>
-        private void RoadOutlines(Bounds2 area, List<float2[]> into)
+        /// <summary>The ground no regrade moves, as outlines: cat tracks, trails with park features (a halfpipe is shaped ground), and the ways of WayOutlines.</summary>
+        private List<float2[]> HeldGround(GradeMap map, int4 rect, TrailSystem trails, Entity self)
         {
-            using (var edges = m_NetEdgeQuery.ToEntityArray(Allocator.Temp))
-            using (var curves = m_NetEdgeQuery.ToComponentDataArray<Game.Net.Curve>(Allocator.Temp))
-            using (var prefabs = m_NetEdgeQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            List<float2[]> into = CatTracks(map, rect, trails, self);
+            Bounds2 area = HeightmapWriter.WorldBounds(map, rect);
+            TrailRunSource source = trails.RunSource;
+            for (int i = 0; i < source.Count; i++)
             {
-                for (int k = 0; k < edges.Length; k++)
-                {
-                    Bezier4x3 c = curves[k].m_Bezier;
-                    if (!MathUtils.Intersect(MathUtils.Bounds(c).xz, area))
-                        continue;
-                    Entity prefab = prefabs[k].m_Prefab;
-                    if (!m_Em.HasComponent<RoadData>(prefab) && !m_Em.HasComponent<TrackData>(prefab) && !SnowShedSystem.IsShedPrefab(m_Em, prefab))
-                        continue;
-                    bool raised = m_Em.TryGetComponent(edges[k], out Game.Net.Elevation el);
-                    bool tunnel = m_Em.TryGetComponent(edges[k], out Game.Net.Composition comp) && comp.m_Edge != Entity.Null &&
-                                  m_Em.TryGetComponent(comp.m_Edge, out NetCompositionData data) && (data.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0;
-                    if (!PlanGeometry.RailAtGrade(raised, raised ? el.m_Elevation : float2.zero, tunnel))
-                        continue;
-                    float half = (m_Em.TryGetComponent(prefab, out NetGeometryData geo) ? 0.5f * geo.m_DefaultWidth : 4f) + RoadEdgeM;
-                    int n = math.clamp((int)math.ceil(curves[k].m_Length / RoadSampleM), 1, 64);
-                    var ring = new float2[2 * n + 2];
-                    for (int i = 0; i <= n; i++)
-                    {
-                        float t = i / (float)n;
-                        float2 at = MathUtils.Position(c, t).xz, dir = math.normalizesafe(MathUtils.Tangent(c, t).xz, new float2(1f, 0f));
-                        float2 side = new float2(-dir.y, dir.x) * half;
-                        ring[i] = at + side;
-                        ring[2 * n + 1 - i] = at - side;
-                    }
-                    into.Add(ring);
-                }
+                RunSourceView v = source.Get(i);
+                if (v.IsTrail && v.Run != self && v.Outline != null && v.Outline.Length >= 3 && MathUtils.Intersect(BoxOf(v.Outline), area) &&
+                    trails.FeaturesOf(v.Run).Length > 0)
+                    into.Add((float2[])v.Outline.Clone());
+            }
+            WayOutlines(area, into);
+            return into;
+        }
+
+        /// <summary>The ground under every road, railway, path and snow shed at grade and under a T-bar's track whose box meets
+        /// <paramref name="area"/>, as outlines. The other lifts are GradeGuards' (the rope, the towers).</summary>
+        private void WayOutlines(Bounds2 area, List<float2[]> into)
+        {
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new NativeList<Entity>(64, Allocator.Temp);
+            try
+            {
+                var it = new BoundsIterator { m_Bounds = area, m_Results = found };
+                tree.Iterate(ref it);
+                for (int k = 0; k < found.Length; k++)
+                    WayOutline(found[k], area, into);
+            }
+            finally
+            {
+                found.Dispose();
             }
         }
 
+        private void WayOutline(Entity edge, Bounds2 area, List<float2[]> into)
+        {
+            if (!m_Em.HasComponent<Game.Net.Edge>(edge) || m_Em.HasComponent<Deleted>(edge) || m_Em.HasComponent<Temp>(edge) ||
+                !m_Em.TryGetComponent(edge, out Game.Net.Curve curve) || !m_Em.TryGetComponent(edge, out PrefabRef pr))
+                return;
+            Bezier4x3 c = curve.m_Bezier;
+            Entity prefab = pr.m_Prefab;
+            float half;
+            if (m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef lift))
+            {
+                if (lift.Id != "tbar")
+                    return;
+                half = TBarRules.TrackOuterM;   // its riders stand on the ground
+            }
+            else
+            {
+                if (!m_Em.HasComponent<RoadData>(prefab) && !m_Em.HasComponent<TrackData>(prefab) && !m_Em.HasComponent<PathwayData>(prefab) &&
+                    !SnowShedSystem.IsShedPrefab(m_Em, prefab))
+                    return;
+                bool raised = m_Em.TryGetComponent(edge, out Game.Net.Elevation el);
+                bool tunnel = m_Em.TryGetComponent(edge, out Game.Net.Composition comp) && comp.m_Edge != Entity.Null &&
+                              m_Em.TryGetComponent(comp.m_Edge, out NetCompositionData data) && (data.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0;
+                if (!PlanGeometry.RailAtGrade(raised, raised ? el.m_Elevation : float2.zero, tunnel))
+                    return;
+                half = (m_Em.TryGetComponent(prefab, out NetGeometryData geo) ? 0.5f * geo.m_DefaultWidth : 4f) + RoadEdgeM;
+            }
+            if (!MathUtils.Intersect(MathUtils.Expand(MathUtils.Bounds(c).xz, half), area))
+                return;
+            int n = math.clamp((int)math.ceil(curve.m_Length / RoadSampleM), 1, 64);
+            var ring = new float2[2 * n + 2];
+            for (int i = 0; i <= n; i++)
+            {
+                float t = i / (float)n;
+                float2 at = MathUtils.Position(c, t).xz, dir = math.normalizesafe(MathUtils.Tangent(c, t).xz, new float2(1f, 0f));
+                float2 side = new float2(-dir.y, dir.x) * half;
+                ring[i] = at + side;
+                ring[2 * n + 1 - i] = at - side;
+            }
+            into.Add(ring);
+        }
+
         /// <summary>A solved regrade on the base map, ready to write: each cell of the raster moves by what the solve moved it. Refused when the
-        /// map is not the ground that was solved. Some cells differ in any case: the solve saw the ground that roads and lots lay over the map.</summary>
-        public Plan PlanOf(GradeMap map, GradeRaster r, string label)
+        /// map is not the ground that was solved, or when something was built there since. Some cells differ in any case: the solve saw the
+        /// ground that roads and lots lay over the map.</summary>
+        public Plan PlanOf(GradeMap map, GradeRaster r, TrailSystem trails, Entity self, string label)
         {
             var plan = new Plan { Rect = new int4(r.X0, r.Z0, r.W, r.H), CutM3 = r.CutM3, FillM3 = r.FillM3 };
+            GradeObstacles now = Obstacles(map, plan.Rect, trails, self);
+            bool free = TrailRegrade.StillFree(map, r, now.Lots, HeldGround(map, plan.Rect, trails, self), out plan.At, out bool way);
+            plan.Guard = free ? CheckGuards(map, r, now, out plan.At) : GradeGuardKind.Lot;
+            if (plan.Guard != GradeGuardKind.None)
+                return Refused(plan, GradeMsg.Of("WRITE_FAILED"), $"{label}: {(way ? "a way or a trail" : plan.Guard.ToString())} at ({plan.At.x:F0}, {plan.At.y:F0}) since the solve");
             plan.Pre = m_Writer.Read(plan.Rect, label + " pre-image");
             if (plan.Pre == null)
                 return Refused(plan, GradeMsg.Of("TERRAIN_UNREAD"), $"{label}: the base heightmap could not be read");
@@ -440,10 +489,10 @@ namespace SkiResortMod.Systems
             {
                 if (r.Zone[t] == 0)
                     continue;
-                float now = map.ToHeight(plan.Pre[t]);
-                if (math.abs(now - r.Before[t]) > SameGroundM)
+                float height = map.ToHeight(plan.Pre[t]);
+                if (math.abs(height - r.Before[t]) > SameGroundM)
                     off++;
-                plan.After[t] = map.ToU16(now + (r.After[t] - r.Before[t]));
+                plan.After[t] = map.ToU16(height + (r.After[t] - r.Before[t]));
                 if (plan.After[t] != plan.Pre[t])
                     plan.Changed++;
             }

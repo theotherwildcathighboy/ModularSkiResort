@@ -689,7 +689,7 @@ export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => str
  *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
  *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
 export function TrashButton({ lines, armed, setArmed, onDelete }: {
-  lines: readonly [string, string, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
+  lines: readonly [string, string | JSX.Element, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
 }): JSX.Element {
   useResetAfter(armed, () => setArmed(false), 4000);
   return (

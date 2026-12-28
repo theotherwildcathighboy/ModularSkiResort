@@ -361,7 +361,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The ops only the trail tool asks for. The others come from the hub, or from both (a delete, a park feature).</summary>
         private static bool IsToolOp(Op op) =>
-            op == Op.Create || op == Op.Edit || op == Op.Split || op == Op.Join || op == Op.Cut || op == Op.Bowl || op == Op.BowlMask || op == Op.CatTracks;
+            op == Op.Create || op == Op.Edit || op == Op.Split || op == Op.Join || op == Op.Cut || op == Op.Bowl || op == Op.BowlMask || op == Op.CatTracks ||
+            op == Op.Regrade;
 
         private void Apply(Request r)
         {
@@ -1149,6 +1150,9 @@ namespace SkiResortMod.Systems
                 y[i] = TerrainUtils.SampleHeight(ref hd, new float3(pts[i].x, 0f, pts[i].y));
             return y;
         }
+
+        /// <summary>The ground was changed and the CPU heights may still be the old ones: TerrainKey moves on soon.</summary>
+        internal bool TerrainKeyPending => World.GetExistingSystemManaged<SkiRunCatalogSystem>()?.TerrainEpochPending ?? false;
 
         /// <summary>The terrain key of the trail views (TrailRunSource's TrailGeomCache): it moves with each load, with the catalog's
         /// terrain epoch (after the player leaves a terrain tool or grades a cat track) and when the height data comes up. A value of

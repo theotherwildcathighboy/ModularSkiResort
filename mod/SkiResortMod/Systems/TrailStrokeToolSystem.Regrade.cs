@@ -1,9 +1,10 @@
 // The picked trail's regrade: the offer in the dock's bar ("Regrade to" and a rating), its preview and the build.
 //   * The offer: the rating of "Keep to" when the trail is harder, without one the next easier rating. A worker solves the new ground once
 //     per pick (TrailRegrade.Solve), again when the trail, the ground or "Keep to" changes. So the chip knows if it can be done, or why not.
-//   * The plan: the map shows the stretches it digs and fills, the dock earth, price and depth. Nothing changes before Build.
+//   * The plan: the map shows the ground it digs and fills, the dock earth, price and depth. Nothing changes before Build.
 // The dock's clicks come at UIUpdate and wait for this tool's update. Log: "Trail tool [regrade]". Engine notes: EngineNotes/TrailRegrade.md
 
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Game.Rendering;
 using Game.Simulation;
@@ -33,6 +34,7 @@ namespace SkiResortMod.Systems
         private Entity m_RegradeOf = Entity.Null;         // what RegradeTo was read for
         private int m_RegradeVersion = -1, m_RegradeTerrain;
         private SlopeBand m_RegradeKeep;
+        private bool m_RegradeFailed;                     // the error of a failed solve is in the log
         private double m_RegradeReadMs;                   // the inputs read on the main thread, for the log
 
         /// <summary>A click in the dock's bar: 1 = show the plan, 2 = build it, 0 = back.</summary>
@@ -59,6 +61,7 @@ namespace SkiResortMod.Systems
             else if (act == 1 && Regrading == RegradeStage.Ready)
             {
                 Regrading = RegradeStage.Open;
+                m_RegradePatches = TrailRegrade.Patches(Regrade.Raster, 0.1f);
                 Op = TrailOp.None;
             }
             else if (act == 2 && Regrading == RegradeStage.Open)
@@ -78,6 +81,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             m_RegradeReadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_RegradeMap = input.Map;
             m_RegradeCancel = input.Cancel = new GradeCancel();
             Regrading = RegradeStage.Working;
             m_RegradeTask = Task.Run(() => TrailRegrade.Solve(input));
@@ -87,10 +91,20 @@ namespace SkiResortMod.Systems
         {
             if (m_RegradeTask == null || !m_RegradeTask.IsCompleted)
                 return;
-            RegradeResult res = m_RegradeTask.GetAwaiter().GetResult();   // a faulted job rethrows here: the tool's catch disables it
+            Task<RegradeResult> task = m_RegradeTask;
             int misses = m_RegradeProbe.Misses;
             m_RegradeTask = null;
             m_RegradeProbe = null;
+            if (task.IsFaulted)
+            {
+                // the offer is off, the tool goes on
+                if (!m_RegradeFailed)
+                    Mod.Log.Error(task.Exception.GetBaseException(), $"{Tag} [regrade] the solve of {SkiLog.Ent(Picked)} failed");
+                m_RegradeFailed = true;
+                RefuseRegrade("GROUND", "the solve failed");
+                return;
+            }
+            RegradeResult res = task.Result;
             Regrade = res;
             string line = $"{SkiLog.Ent(Picked)} to {RegradeTo}: {res.LengthM:F0} m of trail, earth {res.EarthM3:F0} m3, deepest {res.DepthM:F1} m, " +
                           $"now {res.Band} (S {res.S * 100f:F1} %, P {res.P * 100f:F1} %), {res.TotalMs:F1} ms, inputs {m_RegradeReadMs:F1} ms";
@@ -119,6 +133,7 @@ namespace SkiResortMod.Systems
             switch (r.Refusal)
             {
                 case RegradeRefusal.EndToEnd: return "ENDS";
+                case RegradeRefusal.TooClose: return "CLOSE";
                 case RegradeRefusal.TooDeep: return "DEEP";   // with Regrade.DepthM
                 case RegradeRefusal.Lot: return "BUILDING";
                 case RegradeRefusal.Run: return "WAY";
@@ -144,29 +159,29 @@ namespace SkiResortMod.Systems
             m_RegradeVersion = -1;                        // the next update offers again
             Regrading = RegradeStage.None;
             Regrade = null;
+            m_RegradePatches = null;
             RegradeCost = 0;
             RegradeWhy = "";
         }
 
         private static readonly UnityEngine.Color s_CutColor = new UnityEngine.Color(0.95f, 0.55f, 0.15f, 0.55f), s_FillColor = new UnityEngine.Color(0.25f, 0.65f, 0.95f, 0.55f);
 
-        /// <summary>The stretches the open plan changes, as wide as it moves the ground: orange where it digs, blue where it fills.</summary>
+        private List<TrailRegrade.Patch> m_RegradePatches;
+        private GradeMap m_RegradeMap;
+
+        /// <summary>The ground the open plan moves, with the banks beside the trail: orange where it digs, blue where it fills.</summary>
         private void DrawRegrade(TrailOverlayQueue buffer, ref TerrainHeightData hd)
         {
-            if (Regrading != RegradeStage.Open)
+            if (Regrading != RegradeStage.Open || m_RegradePatches == null)
                 return;
-            RegradeResult r = Regrade;
-            const int Every = 3;                          // the points are 2 m apart
-            const float FromM = 0.25f;
-            for (int k = 0; k + 1 < r.Y.Length; k += Every)
+            GradeMap map = m_RegradeMap;
+            foreach (TrailRegrade.Patch p in m_RegradePatches)
             {
-                int to = math.min(k + Every, r.Y.Length - 1), mid = (k + to) / 2;
-                float move = r.Y[mid] - r.Ground[mid];
-                if (math.abs(move) < FromM)
-                    continue;
-                UnityEngine.Color c = move < 0f ? s_CutColor : s_FillColor;
-                buffer.DrawLine(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected,
-                    new Colossal.Mathematics.Line3.Segment(RunAreaEmit.Ground(ref hd, r.Spine.At[k]), RunAreaEmit.Ground(ref hd, r.Spine.At[to])), 2f * r.Half[mid], new float2(0f, 0f));
+                float2 lo = map.TexelCenter(p.From.x, p.From.y) - 0.5f * map.Cell, hi = map.TexelCenter(p.To.x, p.To.y) + 0.5f * map.Cell;
+                float mid = 0.5f * (lo.y + hi.y);
+                UnityEngine.Color c = p.Cut ? s_CutColor : s_FillColor;
+                buffer.DrawLine(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected, new Colossal.Mathematics.Line3.Segment(
+                    RunAreaEmit.Ground(ref hd, new float2(lo.x, mid)), RunAreaEmit.Ground(ref hd, new float2(hi.x, mid))), hi.y - lo.y, new float2(0f, 0f));
             }
         }
     }

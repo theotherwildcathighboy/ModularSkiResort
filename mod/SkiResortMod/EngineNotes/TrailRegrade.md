@@ -2,8 +2,11 @@
 
 The bar of a picked trail has the chip "Regrade" with the symbol of an easier rating. It is there when the trail rates harder than "Keep to".
 Without a "Keep to" it offers the next easier rating of any trail over green. The solve runs on a worker once per pick, so the chip is off when it
-cannot be done, and its tooltip says why. A click shows the plan: the changed stretches on the map, and in the bar the earth, the deepest cut or fill and the price.
-Build writes it, Back drops it. Nothing changes the ground before Build.
+cannot be done, and its tooltip says why. A click shows the plan. The map shows every cell that moves (`Patches`), the bar the price, the earth and the deepest cut or fill.
+Build writes it, Back drops it. Nothing changes the ground before Build. Back stands where Regrade was, so a double click pays nothing.
+
+A solve that fails is logged once and refuses. The trail tool stays on. While a terrain change waits for its epoch there is no offer, because the
+CPU heights are still the old ones (`TerrainEpochPending`).
 
 | File | What it does |
 |---|---|
@@ -24,7 +27,11 @@ The live estimate (`TrailRules.Profile`) reads P over 30 m. The solve takes the 
    within the steps has a smaller deepest cut or fill.
 3. Its corners are rounded and the windows are read again, until none is over.
 
-Both ends keep their height, so a joined trail, a cat track or a lift station at an end needs nothing.
+Both ends keep their height, so a joined trail, a cat track or a lift station at an end needs nothing. The game reads the height at a point from the
+cells round it. So the line stays for a cell's diagonal and one point at each end, and no cell within a diagonal of an end moves.
+
+A mean slope close under the limit leaves no room for 92 %. Then the solve aims at 96.5 %. A mean at the limit or over it is EndToEnd. One from 90 % of it
+on without an answer is TooClose.
 
 The rating of a trail is the smaller of two measures: its easiest line and its center line. So the center line in the band is enough, also where the
 easiest line reads harder. The finished ground is rated the way the game does it, in the heightmap's own steps. If it misses the
@@ -45,8 +52,10 @@ No bank gets more than 0.7 m per m steeper by the work, also inside a bend (`Run
 What stays:
 
 - Lots. A change may grow by 1 m per 2 m of distance from them. So no wall stands at a building.
-- Cat tracks, roads and railways at grade, and snow sheds, with the same run-out.
-- Another trail whose rating would change. The solve rates the trails it touched, before and after. It holds these and runs again.
+- Cat tracks, roads, railways and paths at grade, snow sheds and a T-bar's track, with the same run-out.
+- Trails with park features. A halfpipe is shaped ground.
+- Another trail or a bowl whose rating would change, or whose rating did not finish. The solve rates the ones it touched, before and after. It holds these and runs again.
+  A bowl is rated by its outline alone, as everywhere.
   A trail that keeps its rating may move with the ground. Without this rule a trail that crosses another one could not be regraded.
 - Lift towers, ropes, water and land outside the city: `GradeGuards.Check`, the cat track's own guards.
 
@@ -55,25 +64,31 @@ What stays:
 | Reason in the log | In the chip's tooltip (hubText.ts `REGRADE_WHY`) |
 |---|---|
 | EndToEnd: one even slope from end to end is over the limit | ENDS |
+| TooClose: that slope is so close under the limit that no line keeps the rating | CLOSE |
 | TooDeep: more than 12 m of cut or fill | DEEP, with the depth it would need |
 | Lot, Run | BUILDING, WAY |
 | Guard: water, land, lift line or tower | WATER, LAND, LIFT |
-| TooLarge, StillHard, no heightmap | GROUND |
+| TooLarge, StillHard, a height that is no number, no heightmap, a failed solve | GROUND |
 
-Bowls, cat tracks, old run areas and trails that keep their rating from an old run get no offer. A trail with a terrain park or park features
+Bowls, cat tracks and old run areas get no offer. A trail that still shows the rating of an old run is offered by the rating of its ground. The
+regrade takes the old rating away, and the undo brings it back. A trail with a terrain park or park features
 gets none either: its features stand on the ground they were built for.
 
 ## Build
 
-The write is the ground the player saw. `PlanOf` reads the base map and moves each cell by what the solve moved it. The solve read the
+The write is the ground the player saw. Something may have been built there while the plan was open. So `PlanOf` reads the lots, the ways, the lifts and the
+water again and refuses when a changed cell is too near (`StillFree`, `GradeGuards.Check`). Then the offer is solved again. `PlanOf` reads the base map and moves each cell by what the solve moved it. The solve read the
 heights with the ground that roads and lots lay over the map, so the change is carried over, not the height. If more than a quarter of the changed
 cells are not at the height that was solved, nothing is written.
 
 The price is the earth's, 1 per m3 (`PipeEarthworks.Cost`, the halfpipe's price). A cat track pays by its area and has no earth price. The
-price is not part of the trail's paid sum: the ground stays when the trail is deleted, so it is not refunded.
+price is not part of the trail's paid sum: the ground stays when the trail is deleted, so it is not refunded. Delete says the sum that comes back.
 
 One undo step takes the ground and the money back. The rating follows the ground (the terrain epoch), so no rating is saved. The trail keeps its line,
-width, kind, features and snow. No tree outside the trail is felled.
+width, kind and snow. No tree is felled, so the undo has none to stand up.
+
+What stands there follows the ground by itself. The game moves trees, trail masts and snow guns (`GroundHeightSystem`). The ribbon follows by its terrain
+signature, the signs by their height check (`Drifted`).
 
 ## Measured
 

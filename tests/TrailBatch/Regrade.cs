@@ -1,7 +1,8 @@
 // TB-RG: regrading a trail to an easier rating (TrailRegradeRules.cs).
 //   RG1 which rating is offered; RG2 the line on made ground: planes, a step, a cliff, a hump, random ground; RG3 the ground across the
 //   width: side slope, edges, earth; RG4 lots, other runs, lift ropes, water; RG5 zigzags; RG6 the eleven real trails (real-trails.txt),
-//   each to every easier rating, rated again by the game's own rater on the rounded ground; RG7 the time.
+//   each to every easier rating, rated again by the game's own rater on the rounded ground; RG7 the time; RG8 random winding
+//   trails.
 // TB_ONLY=RG runs these alone and prints the table of RG6.
 
 using System;
@@ -91,7 +92,7 @@ namespace TrailBatch
             Check(p.Band <= target, where, $"the estimate reads {p.Band}, want {target} (S {p.DropGrade:P1}, P {p.MaxGrade:P1})");
             Check(rated.Band <= target && rated.Band > SlopeBand.Flat, where, $"the rating reads {rated.Band}, want {target}");
             float2 a = shape.Pos[0], b = shape.Pos[shape.Count - 1];
-            Check(math.abs(after(a) - ground(a)) < 0.5f && math.abs(after(b) - ground(b)) < 0.5f, where, $"an end moved: {after(a) - ground(a):F2}, {after(b) - ground(b):F2} m");
+            Check(math.abs(after(a) - ground(a)) < 1e-3f && math.abs(after(b) - ground(b)) < 1e-3f, where, $"an end moved: {after(a) - ground(a):F2}, {after(b) - ground(b):F2} m");
             Check(r.DepthM <= TrailRegrade.MaxDepthM + 0.1f, where, $"{r.DepthM:F1} m deep");
             Check(Wall(r.Raster) <= 1.25f, where, $"a bank gets {Wall(r.Raster):F2} m per m steeper");
         }
@@ -150,6 +151,12 @@ namespace TrailBatch
             }
             Down("TB-RG2 plane 30 % to green", x => 1000f - 0.30f * x, 400f, Green, RegradeRefusal.EndToEnd);
             Down("TB-RG2 plane 20 % is green", x => 1000f - 0.20f * x, 400f, Green, RegradeRefusal.NotHarder);
+            // the mean close under 25 %, with one steeper roll: solved up to 24 %, then "too close", over the limit "end to end"
+            Func<float, float> Close(float mean) => x => 1000f - mean * x + (x > 150f && x < 210f ? 1.8f * math.sin((x - 150f) * 6.2832f / 60f) : 0f);
+            foreach (float mean in new[] { 0.232f, 0.236f, 0.240f })
+                Check(Down($"TB-RG2 mean {mean:P1}", Close(mean), 400f, Green, RegradeRefusal.None).DepthM < 2.5f, "TB-RG2 a mean close to the limit", "too deep");
+            Down("TB-RG2 mean 24.8 %", Close(0.248f), 400f, Green, RegradeRefusal.TooClose);
+            Down("TB-RG2 mean 25.2 %", Close(0.252f), 400f, Green, RegradeRefusal.EndToEnd);
             Down("TB-RG2 a short plane, 18 m of drop", x => 1000f - 0.30f * x, 60f, Green, RegradeRefusal.EndToEnd);
             Func<float, float> pitch = Corners((0f, 1000f), (150f, 985f), (250f, 953f), (400f, 938f));                      // 100 m at 32 %
             RegradeResult even = Down("TB-RG2 a 32 % pitch to green", pitch, 400f, Green, RegradeRefusal.None);
@@ -170,7 +177,7 @@ namespace TrailBatch
 
             var rnd = new System.Random(410);
             float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
-            int solved = 0, deep = 0, steep = 0, hard = 0;
+            int solved = 0, deep = 0, steep = 0, close = 0, hard = 0;
             for (int c = 0; c < 600; c++)
             {
                 int n = 20 + rnd.Next(900);
@@ -191,9 +198,11 @@ namespace TrailBatch
                     deep += line.Refusal == RegradeRefusal.TooDeep ? 1 : 0;
                     steep += line.Refusal == RegradeRefusal.EndToEnd ? 1 : 0;
                     hard += line.Refusal == RegradeRefusal.StillHard ? 1 : 0;
-                    // from end to end: only a line whose mean is near the limit or over it
-                    if (line.Refusal == RegradeRefusal.EndToEnd)
-                        Check(math.abs(g[0] - g[n - 1]) / d[n - 1] > 0.8f * lim.S, "TB-RG2 random", $"case {c}: end to end {math.abs(g[0] - g[n - 1]) / d[n - 1]:P1}, limit {lim.S:P0}");
+                    close += line.Refusal == RegradeRefusal.TooClose ? 1 : 0;
+                    // each reason is true: over the limit from end to end, or less than 8 % under it
+                    float mean = math.abs(g[0] - g[n - 1]) / d[n - 1];
+                    if (line.Refusal == RegradeRefusal.EndToEnd || line.Refusal == RegradeRefusal.TooClose)
+                        Check(line.Refusal == RegradeRefusal.EndToEnd ? mean >= lim.S : mean < lim.S && mean > 0.92f * lim.S, "TB-RG2 random", $"case {c}: {line.Refusal} with a mean of {mean:P1}, limit {lim.S:P0}");
                     continue;
                 }
                 solved++;
@@ -202,9 +211,9 @@ namespace TrailBatch
                 Check(s < lim.S && p < lim.P && p30 < lim.P, "TB-RG2 random", $"case {c} to {target}: S {s:P1}, P {p:P1}, {p30:P1}");
                 Check(line.Y[0] == g[0] && line.Y[n - 1] == g[n - 1], "TB-RG2 random", $"case {c}: an end moved");
             }
-            Check(solved > 150 && hard == 0, "TB-RG2 random", $"{solved} solved, {deep} too deep, {steep} end to end, {hard} without an answer");
+            Check(solved > 150 && hard == 0, "TB-RG2 random", $"{solved} solved, {deep} too deep, {steep} end to end, {close} too close, {hard} without an answer");
             if (alone)
-                Console.WriteLine($"  random: {solved} solved, {deep} too deep, {steep} end to end, {hard} without an answer");
+                Console.WriteLine($"  random: {solved} solved, {deep} too deep, {steep} end to end, {close} too close, {hard} without an answer");
 
             // RG3: 40 m wide across a 40 % side slope
             RegradeResult wide = Down("TB-RG3 side slope 40 %, 40 m wide", pitch, 400f, Green, RegradeRefusal.None, 0.40f, 40f), flat = Down("TB-RG3 no side slope, 40 m wide", pitch, 400f, Green, RegradeRefusal.None, 0f, 40f);
@@ -258,6 +267,44 @@ namespace TrailBatch
             CheckRegrade("TB-RG4 joined at the top", t4, g4, Green, joined);
             Func<float2, float> ja = After(joined, g4);
             Check(Enumerable.Range(0, 20).All(k => math.abs(ja(new float2(2f * k, 5f)) - g4(new float2(2f * k, 5f))) < 0.01f), "TB-RG4 joined at the top", "the other run's ground moved");
+            // a bowl beside it: an outline without a center line. Its ground may move only while the bowl keeps its rating.
+            foreach (float z0 in new[] { -20f, 5f, 14f })
+            {
+                float2[] bowl = Box(90f, z0, 330f, z0 + 120f);
+                RegradeResult by = Regrade(t4, g4, Green, With(o => o.Runs.Add(bowl)));
+                Check(by.Ok ? RateOutline(bowl, After(by, g4)) == RateOutline(bowl, g4) : by.Refusal == RegradeRefusal.Run, $"TB-RG4 a bowl at {z0:F0} m", $"{by.Refusal}");
+                if (alone)
+                    Console.WriteLine($"  a bowl at {z0:F0} m ({RateOutline(bowl, g4)}): {by.Refusal}, earth {by.EarthM3:F0} m3");
+            }
+            // built since the solve: at Build the strip is tested again, with what stood there at the solve and with something new on it
+            RegradeResult plain = Regrade(t4, g4, Green);
+            var lots = new List<GradeObstacles.Lot>();
+            var ways = new List<float2[]> { Box(-60f, -40f, 40f, 40f), Box(150f, 80f, 180f, 200f) };
+            Check(TrailRegrade.StillFree(map, plain.Raster, lots, ways, out _, out _), "TB-RG4 still free", "a way far from the change refuses");
+            Check(TrailRegrade.StillFree(map, lot.Raster, beside.Lots, ways, out _, out _), "TB-RG4 still free", "the lot of the solve refuses its own result");
+            Check(!TrailRegrade.StillFree(map, plain.Raster, beside.Lots, ways, out float2 hit, out bool byWay) && !byWay && math.abs(hit.x - 170f) < 50f, "TB-RG4 a new building", $"at ({hit.x:F0}, {hit.y:F0})");
+            ways.Add(across);
+            Check(!TrailRegrade.StillFree(map, plain.Raster, lots, ways, out hit, out byWay) && byWay && math.abs(hit.x - 165f) < 50f, "TB-RG4 a new road", $"at ({hit.x:F0}, {hit.y:F0})");
+            // the preview paints each cell that moves once, in its color, and no other
+            foreach (RegradeResult p in new[] { plain, lot, joined0(), wide })
+            {
+                List<TrailRegrade.Patch> patches = TrailRegrade.Patches(p.Raster, 0.1f);
+                var painted = new int[p.Raster.Zone.Length];
+                foreach (TrailRegrade.Patch q in patches)
+                    for (int j = q.From.y; j <= q.To.y; j++)
+                        for (int i = q.From.x; i <= q.To.x; i++)
+                            painted[p.Raster.Index(i, j)] += q.Cut ? -1 : 10;
+                Check(Enumerable.Range(0, painted.Length).All(t => painted[t] == (p.Raster.After[t] - p.Raster.Before[t] < -0.1f ? -1 : p.Raster.After[t] - p.Raster.Before[t] > 0.1f ? 10 : 0)),
+                      "TB-RG4 the preview", "a cell is not painted as it moves");
+                Check(patches.Count < 2 * p.Raster.H, "TB-RG4 the preview", $"{patches.Count} patches on {p.Raster.H} rows");
+            }
+            RegradeResult joined0() => Regrade(t4, g4, Green, null, null, Box(-60f, -40f, 40f, 40f));
+            // heights that are no number: under the middle, beside it on the trail, beyond its edge
+            foreach (float z in new[] { 0f, 10f, 17f })
+            {
+                RegradeResult nan = Regrade(t4, p => p.x > 180f && p.x < 190f && p.y >= z ? float.NaN : g4(p), Green);
+                Check(nan.Refusal == RegradeRefusal.Guard && nan.Guard == GradeGuardKind.OffMap && !float.IsNaN(nan.EarthM3), $"TB-RG4 no height from {z:F0} m on", $"{nan.Refusal} {nan.Guard}, earth {nan.EarthM3}");
+            }
             float3[] rope = { new float3(170f, 0f, -60f), new float3(170f, 0f, 60f) };
             GradeObstacles Rope(float over) => With(o => o.Lines.Add(new GradeObstacles.Line
             {
@@ -302,7 +349,7 @@ namespace TrailBatch
                         CheckRegrade($"TB-RG6 {t.Name} to {target}", t.Shape, real, target, r);
                     }
                     else
-                        Check(r.Refusal == RegradeRefusal.TooDeep || r.Refusal == RegradeRefusal.EndToEnd, $"TB-RG6 {t.Name} to {target}", $"{r.Refusal} {r.Guard}, S {r.S:P1}, P {r.P:P1}");
+                        Check(r.Refusal == RegradeRefusal.TooDeep || r.Refusal == RegradeRefusal.EndToEnd || r.Refusal == RegradeRefusal.TooClose, $"TB-RG6 {t.Name} to {target}", $"{r.Refusal} {r.Guard}, S {r.S:P1}, P {r.P:P1}");
                 }
             }
             Check(offers >= 4, "TB-RG6", offers + " offers on the real trails");
@@ -312,8 +359,68 @@ namespace TrailBatch
             Func<float2, float> bg = Along(x => 2000f - 0.18f * x - 8f * (float)Math.Floor(x / 300f) - 8f * math.smoothstep(0f, 40f, x % 300f));
             RegradeResult w1 = Regrade(big, bg, Green), w2 = Regrade(big, bg, Green);
             CheckRegrade("TB-RG7 a long trail", big, bg, Green, w2);
+            double best = Math.Min(w1.TotalMs, w2.TotalMs);
+            Check(best < 150.0, "TB-RG7 the time", $"{best:F0} ms for 1.7 km, at most 150");   // about 20 on a free machine
             if (alone)
-                Console.WriteLine($"  long: {Math.Min(w1.TotalMs, w2.TotalMs):F1} ms ({w2.LineMs:F1} {w2.GroundMs:F1} {w2.RateMs:F1}), {w2.Raster?.Zone.Length} cells; slowest real trail {slowest:F1} ms");
+                Console.WriteLine($"  long: {best:F1} ms ({w2.LineMs:F1} {w2.GroundMs:F1} {w2.RateMs:F1}), {w2.Raster?.Zone.Length} cells; slowest real trail {slowest:F1} ms");
+
+            // the engine half, by its source: an old run's band is no reason against an offer and goes after the write, so the undo's snapshot has it
+            string sys = CtSrc("TrailSystem.Regrade.cs"), bed = CtSrc("TrackBed.cs"), tool = CtSrc("TrailStrokeToolSystem.Regrade.cs"), core = CtSrc("TrailSystem.cs");
+            int At(string src, string what, int from = 0) => src.IndexOf(what, Math.Max(0, from), StringComparison.Ordinal);
+            int take = At(sys, "Take(e)"), write = At(sys, "WriteRegrade(", take), pin = At(sys, ".Unpinned()", write);
+            Check(!sys.Contains("PinnedBand(") && take > 0 && write > take && pin > write && At(sys, "PushUndo(step)", pin) > pin, "TB-RG engine", "the pin: offered by the ground's rating, cleared after the snapshot and the write");
+            Check(At(core, "op == Op.Regrade;", At(core, "static bool IsToolOp(")) > 0, "TB-RG engine", "a right click steps back over a regrade");
+            int held = At(bed, "private List<float2[]> HeldGround("), way = At(bed, "private void WayOutline(");
+            Check(At(bed, "trails.FeaturesOf(v.Run).Length > 0", held) > 0 && At(bed, "HasComponent<PathwayData>(prefab)", way) > 0, "TB-RG engine", "trails with park features and paths keep their ground");
+            int plan = At(bed, "public Plan PlanOf("), again = At(bed, "TrailRegrade.StillFree(", plan);
+            Check(again > plan && At(bed, "CheckGuards(map, r, now", plan) > again && At(bed, "plan.Pre = m_Writer.Read(", plan) > again, "TB-RG engine", "Build reads the obstacles again before it writes");
+            Check(tool.Contains("if (task.IsFaulted)") && !tool.Contains(".GetResult()"), "TB-RG engine", "a failed solve refuses, the tool stays on");
+
+            // RG8
+            int wound = 0, tried = 0;
+            for (int c = 0; c < 120; c++)
+            {
+                int n = 20 + rnd.Next(60);
+                var s = new TrailShape(n);
+                float dir = R(-0.8f, 0.8f), turn = 0f, w = R(12f, 45f), trend = R(0.12f, 0.55f), side = R(-0.3f, 0.3f);
+                float2 at = new float2(-700f, 0f);
+                for (int k = 0; k < n; k++)
+                {
+                    s.Pos[k] = at;
+                    s.Width[k] = w;
+                    turn = math.clamp(turn + R(-0.06f, 0.06f), -0.15f, 0.15f);
+                    dir = math.clamp(dir + turn, -1.3f, 1.3f);
+                    at += 8f * new float2(math.cos(dir), math.sin(dir));
+                }
+                var waves = Enumerable.Range(0, 5).Select(_ => (A: R(0f, 4f), L: R(40f, 400f), F: R(0f, 6.3f), T: R(0f, 6.3f))).ToArray();
+                Func<float2, float> ground = OnMap(map, p => 1500f - trend * p.x + side * p.y +
+                    waves.Sum(v => v.A * math.sin((p.x * math.cos(v.T) + p.y * math.sin(v.T)) * 6.2832f / v.L + v.F)));
+                SlopeBand now = RateTrail(s, ground).Band;
+                if (now <= Green)
+                    continue;
+                tried++;
+                var target = (SlopeBand)((int)now - 1);
+                RegradeResult r = Regrade(s, ground, target);
+                if (r.Ok)
+                {
+                    wound++;
+                    CheckRegrade($"TB-RG8 winding {c}", s, ground, target, r);
+                }
+            }
+            Check(wound > 25, "TB-RG8", $"{wound} of {tried} winding trails got an easier rating");
+            if (alone)
+                Console.WriteLine($"  winding: {wound} of {tried} solved");
+        }
+
+        /// <summary>The rating of an outline without a center line, as a bowl is rated.</summary>
+        private static SlopeBand RateOutline(float2[] ring, Func<float2, float> ground)
+        {
+            float H(float3 w) => ground(w.xz);
+            var nodes = ring.Select(p => new float3(p.x, ground(p), p.y)).ToArray();
+            var probe = new GradeRaster.Sampler { Map = RegradeMap(), R = null, Outside = H };
+            var rated = new SlopeResult();
+            RateStatus st = SkiRunRater.Rate(nodes, nodes.Length, new double2(-3.5 * 512.0), ref probe, 3.5f, 0, new SlopeGrid(), null, rated, out int _, out float _, out float _);
+            return st == RateStatus.Rated ? rated.Band : SlopeBand.Flat;
         }
 
         /// <summary>The heights of a real trail, and beyond its cells the height of the nearest one.</summary>

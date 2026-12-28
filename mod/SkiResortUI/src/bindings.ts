@@ -480,6 +480,8 @@ export interface DrawRun {
   picked: Entity;
   pickedName: string;
   pickedKind: number;
+  /** What its delete gives back. */
+  pickedRefund: number;
   /** The bar's act that waits for a press on it (TRAIL_OP). */
   op: number;
   /** Keep to: the hardest rating a new trail may get, a BAND (Green, Blue, Black), 0 = any. Kept for the session. */
@@ -1688,6 +1690,8 @@ export interface RunRow {
   /** What making it a graded road costs now, plain and dig only (setTrailGround). -1 = it is one, or a bowl or a run area. */
   roadCost: number;
   digCost: number;
+  /** What the trail's delete gives back (earthworks stay spent). */
+  refund: number;
   /** The trail tool's last undo step changed this trail (undoTrail takes it back). */
   undo: boolean;
   /** m, the height skiers climb on foot on a trail or cat track (C# TrackClimbRules). 0 = none. */
@@ -2910,7 +2914,7 @@ export const FALLBACK = {
   joinRefused: { trail: NULL_ENTITY, partly: false, ground: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY, top: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0, target: 0, regradeTo: 0, regrade: 0, regradeEarth: 0, regradeDepth: 0, regradeCost: 0, regradeWhy: "" } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, pickedRefund: 0, op: 0, target: 0, regradeTo: 0, regrade: 0, regradeEarth: 0, regradeDepth: 0, regradeCost: 0, regradeWhy: "" } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } as KeyHints,
   buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,

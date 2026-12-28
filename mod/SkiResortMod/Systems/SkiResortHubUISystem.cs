@@ -4590,6 +4590,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.RoadCost);
                 writer.PropertyName("digCost");
                 writer.Write(r.DigCost);
+                writer.PropertyName("refund");         // what its delete gives back
+                writer.Write(r.Refund);
                 writer.PropertyName("undo");
                 writer.Write(r.Undo);
                 writer.PropertyName("climbM");        // what skiers climb on foot, m

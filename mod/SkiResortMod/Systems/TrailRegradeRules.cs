@@ -19,6 +19,7 @@ namespace SkiResortMod.Systems
         None,
         NotHarder,   // it rates no harder than the target already
         EndToEnd,    // even from end to end it is steeper than the target allows
+        TooClose,    // from end to end it is so close under the limit that no line keeps the rating
         TooDeep,     // more than MaxDepthM of cut or fill
         Lot,         // a building holds ground that has to move
         Run,         // another run, a road or a snow shed holds ground that has to move
@@ -115,6 +116,10 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The stretches it touches come out at this share of the limit, so the heightmap's steps and the next snow keep the rating.</summary>
         public const float Aim = 0.92f;
+        /// <summary>The aim when the trail's mean leaves no room for Aim. Just under Trip.</summary>
+        private const float NearAim = 0.965f;
+        /// <summary>From this share of the limit on, a mean without an answer is TooClose.</summary>
+        private const float CloseMean = 0.9f;
         /// <summary>A stretch counts as too steep from this share of the limit on. P is read over the finished rating's 20 m, not the estimate's 30 m.</summary>
         private const float Trip = 0.97f;
         private const int MaxPasses = 40;
@@ -130,8 +135,27 @@ namespace SkiResortMod.Systems
 
         /// <summary>Solves the line over the ground <paramref name="g"/> at the distances <paramref name="d"/> (the points of
         /// TrailRules.SpineOf). <paramref name="room"/>: how far each point may move (null = anywhere). <paramref name="heldByRun"/>: what sets
-        /// that limit. <paramref name="ease"/> (1 or less) makes the aim gentler: the later tries of TrailRegrade.Solve.</summary>
-        public static RegradeLine Solve(float[] g, float[] d, RegradeLimit limit, float maxDepthM, float[] room = null, bool[] heldByRun = null, float ease = 1f)
+        /// that limit. <paramref name="ease"/> (1 or less) makes the aim gentler: the later tries of TrailRegrade.Solve.
+        /// <paramref name="endM"/>: so much of the line stays at both ends.</summary>
+        public static RegradeLine Solve(float[] g, float[] d, RegradeLimit limit, float maxDepthM, float[] room = null, bool[] heldByRun = null, float ease = 1f, float endM = 0f)
+        {
+            RegradeLine line = Pass(g, d, limit, maxDepthM, room, heldByRun, ease, endM);
+            if (line.Refusal == RegradeRefusal.EndToEnd)
+                line = Pass(g, d, limit, maxDepthM, room, heldByRun, NearAim / Aim, endM);
+            if (line.Refusal == RegradeRefusal.EndToEnd || line.Refusal == RegradeRefusal.StillHard)
+                line.Refusal = NoAnswer(g, d, limit);
+            return line;
+        }
+
+        /// <summary>Why no line gets the rating, from the trail's mean: over the limit, close under it, or neither.</summary>
+        public static RegradeRefusal NoAnswer(float[] g, float[] d, RegradeLimit limit)
+        {
+            int n = g.Length;
+            float mean = math.abs(g[0] - g[n - 1]) / math.max(0.5f, d[n - 1] - d[0]);
+            return mean >= limit.S ? RegradeRefusal.EndToEnd : mean >= CloseMean * limit.S ? RegradeRefusal.TooClose : RegradeRefusal.StillHard;
+        }
+
+        private static RegradeLine Pass(float[] g, float[] d, RegradeLimit limit, float maxDepthM, float[] room, bool[] heldByRun, float ease, float endM)
         {
             int n = g.Length;
             var line = new RegradeLine { Y = (float[])g.Clone() };
@@ -139,6 +163,11 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < n - 1; k++)
                 cap[k] = float.PositiveInfinity;
             var step = new float[n - 1];         // the height each step may gain or lose
+            int first = 0, last = n - 1;          // the points between them may move
+            while (first < n - 1 && d[first + 1] - d[0] <= endM)
+                first++;
+            while (last > 0 && d[n - 1] - d[last - 1] <= endM)
+                last--;
             float[] lo = new float[n], hi = new float[n], up = new float[n], down = new float[n], work = new float[n];
             var open = new int[n];
             for (int pass = 0; ; pass++)
@@ -161,18 +190,18 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < n - 1; k++)
                         cap[k] *= 0.98f;
                 }
-                if (!Bounds(g, Steps(g, d, cap, aimS, step), null, lo, hi, out int _))
+                if (!Bounds(g, Steps(g, d, cap, aimS, step, first, last), null, first, last, lo, hi, out int _))
                 {
                     // Nothing in between gives way: every step takes the limit.
                     for (int k = 0; k < n - 1; k++)
                         cap[k] = math.min(cap[k], aimS);
-                    if (!Bounds(g, Steps(g, d, cap, aimS, step), null, lo, hi, out int _))
+                    if (!Bounds(g, Steps(g, d, cap, aimS, step, first, last), null, first, last, lo, hi, out int _))
                     {
                         line.Refusal = RegradeRefusal.EndToEnd;
                         return line;
                     }
                 }
-                if (room != null && !Bounds(g, step, room, lo, hi, out int held))
+                if (room != null && !Bounds(g, step, room, first, last, lo, hi, out int held))
                 {
                     line.At = held;
                     line.Refusal = heldByRun != null && heldByRun[held] ? RegradeRefusal.Run : RegradeRefusal.Lot;
@@ -201,13 +230,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The height each step may gain or lose: its limit, or where nothing is too steep as much as the target allows, and as much as
-        /// the ground does already.</summary>
-        private static float[] Steps(float[] g, float[] d, float[] cap, float aimS, float[] step)
+        /// the ground does already. The steps up to <paramref name="first"/> and from <paramref name="last"/> on stay as they are.</summary>
+        private static float[] Steps(float[] g, float[] d, float[] cap, float aimS, float[] step, int first, int last)
         {
             for (int k = 0; k < step.Length; k++)
             {
                 float run = d[k + 1] - d[k];
-                step[k] = float.IsInfinity(cap[k]) ? math.max(aimS * run, math.abs(g[k + 1] - g[k])) : cap[k] * run;
+                step[k] = float.IsInfinity(cap[k]) || k < first || k >= last ? math.max(aimS * run, math.abs(g[k + 1] - g[k])) : cap[k] * run;
             }
             return step;
         }
@@ -275,14 +304,15 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The lowest and the highest line the held points leave (both ends hold; a point with <paramref name="room"/> may leave its
+        /// <summary>The lowest and the highest line the held points leave (those up to
+        /// <paramref name="first"/> and from <paramref name="last"/> on; a point with <paramref name="room"/> may leave its
         /// ground that far). False when no line fits; <paramref name="at"/> = the point with the least room there.</summary>
-        private static bool Bounds(float[] g, float[] step, float[] room, float[] lo, float[] hi, out int at)
+        private static bool Bounds(float[] g, float[] step, float[] room, int first, int last, float[] lo, float[] hi, out int at)
         {
             int n = g.Length;
             for (int k = 0; k < n; k++)
             {
-                float r = k == 0 || k == n - 1 ? 0f : room == null || room[k] >= TrailRegrade.MaxDepthM ? float.PositiveInfinity : room[k];
+                float r = k <= first || k >= last ? 0f : room == null || room[k] >= TrailRegrade.MaxDepthM ? float.PositiveInfinity : room[k];
                 lo[k] = g[k] - r;
                 hi[k] = g[k] + r;
             }
@@ -498,8 +528,9 @@ namespace SkiResortMod.Systems
         }
 
         private const int MaxRounds = 2;
+        private const sbyte Unrated = -3;         // GradeSolver.RateCrossed: the rating did not finish
 
-        /// <summary>The other runs the new ground gives another rating go into <paramref name="held"/>: the next round leaves their ground alone.
+        /// <summary>The other runs (trails and bowls) the new ground gives another rating, or whose rating did not finish, go into <paramref name="held"/>: the next round leaves their ground alone.
         /// <paramref name="all"/>: every run it touches. False when there is none.</summary>
         private static bool HoldRerated(RegradeInput inp, RegradeResult res, List<float2[]> held, bool all)
         {
@@ -524,13 +555,80 @@ namespace SkiResortMod.Systems
             sbyte[] before = GradeSolver.RateCrossed(rate, res.Raster, touched, false), after = GradeSolver.RateCrossed(rate, res.Raster, touched, true);
             for (int k = 0; k < touched.Length; k++)
             {
-                if (touched[k] && before[k] != after[k])
+                if (touched[k] && (before[k] != after[k] || before[k] == Unrated))
                 {
                     held.Add(runs[k]);
                     more = true;
                 }
             }
             return more;
+        }
+
+        /// <summary>The solved ground still leaves the lots and the held outlines of today alone: something may have been built since the solve.
+        /// False: <paramref name="at"/> = the first changed cell that is too near, <paramref name="run"/> = to an outline, not to a lot.</summary>
+        public static bool StillFree(GradeMap map, GradeRaster r, List<GradeObstacles.Lot> lots, IList<float2[]> held, out float2 at, out bool run)
+        {
+            var limits = new RegradeLimits(map, lots, held);
+            for (int t = 0; t < r.Zone.Length; t++)
+            {
+                if (r.Zone[t] == 0)
+                    continue;
+                at = map.TexelCenter(r.X0 + t % r.W, r.Z0 + t / r.W);
+                float change = math.abs(r.After[t] - r.Before[t]);
+                if (change > limits.At(at, change, out run) + map.StepM)   // the solve rounded to the map's steps
+                    return false;
+            }
+            at = default;
+            run = false;
+            return true;
+        }
+
+        /// <summary>A rectangle of cells the regrade digs or fills by more than a little, for the preview.</summary>
+        public struct Patch
+        {
+            public int2 From, To;                 // the first and the last cell
+            public bool Cut;
+        }
+
+        /// <summary>Every cell that moves by more than <paramref name="fromM"/>, as rectangles: the runs along x, and rows with the same run as one.</summary>
+        public static List<Patch> Patches(GradeRaster r, float fromM)
+        {
+            var into = new List<Patch>();
+            var open = new Dictionary<int3, int>();   // the runs of the row before: from, to, cut -> its patch
+            var next = new Dictionary<int3, int>();
+            int Sign(int i, int j)
+            {
+                int t = j * r.W + i;
+                float change = r.Zone[t] == 0 ? 0f : r.After[t] - r.Before[t];
+                return change < -fromM ? -1 : change > fromM ? 1 : 0;
+            }
+            for (int j = 0; j < r.H; j++)
+            {
+                next.Clear();
+                for (int i = 0; i < r.W; i++)
+                {
+                    int sign = Sign(i, j), from = i;
+                    if (sign == 0)
+                        continue;
+                    while (i + 1 < r.W && Sign(i + 1, j) == sign)
+                        i++;
+                    var key = new int3(from, i, sign);
+                    if (open.TryGetValue(key, out int k))
+                    {
+                        Patch p = into[k];
+                        p.To.y = r.Z0 + j;
+                        into[k] = p;
+                    }
+                    else
+                    {
+                        k = into.Count;
+                        into.Add(new Patch { From = new int2(r.X0 + from, r.Z0 + j), To = new int2(r.X0 + i, r.Z0 + j), Cut = sign < 0 });
+                    }
+                    next[key] = k;
+                }
+                (open, next) = (next, open);
+            }
+            return into;
         }
 
         private static bool Touches(GradeMap map, GradeRaster r, float2[] ring)
@@ -577,14 +675,16 @@ namespace SkiResortMod.Systems
             res.Spine = spine;
             res.Ground = g;
             res.Half = HalfWidths(inp.Shape, spine);
-            RegradeLine line = RegradeLine.Solve(g, spine.D, limit, MaxDepthM, room, byRun, ease);
+            // the ground at an end is read from the cells round it: none of them may move
+            float endM = math.length(inp.Map.Cell) + spine.D[n - 1] / (n - 1);
+            RegradeLine line = RegradeLine.Solve(g, spine.D, limit, MaxDepthM, room, byRun, ease, endM);
             res.Y = line.Y;
             res.DepthM = line.DepthM;
             res.LineMs = sw.Elapsed.TotalMilliseconds;
             if (line.Refusal != RegradeRefusal.None)
             {
                 if (line.Refusal == RegradeRefusal.TooDeep)
-                    res.DepthM = math.max(line.DepthM, RegradeLine.Solve(g, spine.D, limit, float.PositiveInfinity, null, null, ease).DepthM);   // all it would need
+                    res.DepthM = math.max(line.DepthM, RegradeLine.Solve(g, spine.D, limit, float.PositiveInfinity, null, null, ease, endM).DepthM);   // all it would need
                 if (line.At >= 0)
                     res.At = spine.At[line.At];
                 return Refused(res, line.Refusal);
@@ -597,8 +697,14 @@ namespace SkiResortMod.Systems
             if (inp.Cancel != null && inp.Cancel.Requested)
                 return Canceled(res);
 
-            res.Raster = Ground(inp, spine, g, line.Y, res.Half, limits);
+            res.Raster = Ground(inp, spine, g, line.Y, res.Half, limits, out bool unknown, out float2 where);
             res.GroundMs = sw.Elapsed.TotalMilliseconds - res.LineMs;
+            if (unknown)
+            {
+                res.Guard = GradeGuardKind.OffMap;
+                res.At = where;
+                return Refused(res, RegradeRefusal.Guard);
+            }
             if (res.Raster == null)
                 return Refused(res, RegradeRefusal.TooLarge);
             GradeRaster r = res.Raster;
@@ -615,7 +721,7 @@ namespace SkiResortMod.Systems
 
             Rate(inp, res);
             res.RateMs = sw.Elapsed.TotalMilliseconds - res.LineMs - res.GroundMs;
-            return res.Band > inp.Target ? Refused(res, RegradeRefusal.StillHard) : res;
+            return res.Band > inp.Target ? Refused(res, RegradeLine.NoAnswer(g, spine.D, limit)) : res;
         }
 
         private static RegradeResult Refused(RegradeResult res, RegradeRefusal why)
@@ -665,12 +771,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>The new ground, one height per cell of the heightmap in its own steps. The middle follows <paramref name="y"/>. Across the
         /// width every place moves by as much as the middle, so the side slope stays, and the rolls beside the middle are evened out. Beyond the
-        /// edges the change runs out over SideRunM. Between two legs of a zigzag the ground takes a share of both.</summary>
-        private static GradeRaster Ground(RegradeInput inp, SpineLine spine, float[] g, float[] y, float[] half, RegradeLimits limits)
+        /// edges the change runs out over SideRunM. Between two legs of a zigzag the ground takes a share of both. The cells round both ends stay.
+        /// Null: too large, or with <paramref name="unknown"/> a height at <paramref name="where"/> is no number.</summary>
+        private static GradeRaster Ground(RegradeInput inp, SpineLine spine, float[] g, float[] y, float[] half, RegradeLimits limits, out bool unknown, out float2 where)
         {
             GradeMap map = inp.Map;
             int n = y.Length;
-            float[] move = Moves(inp, spine, g, y, half);
+            float[] move = Moves(inp, spine, g, y, half, out unknown, out where);
+            if (unknown)
+                return null;
             float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
             for (int k = 0; k < n; k++)
             {
@@ -719,7 +828,14 @@ namespace SkiResortMod.Systems
                 r.Before[t] = r.After[t] = before;
                 if (math.abs(m) <= FromM)
                     continue;
-                float room = limits.At(c, math.abs(m), out bool _);
+                if (!SkiMath.IsFinite(before))
+                {
+                    unknown = true;
+                    where = c;
+                    return null;
+                }
+                float end = math.sqrt(math.min(math.distancesq(c, spine.At[0]), math.distancesq(c, spine.At[n - 1])));
+                float room = math.min(limits.At(c, math.abs(m), out bool _), math.max(0f, end - math.length(map.Cell)));
                 float after = map.ToHeight(map.ToU16(before + math.clamp(m, -room, room))), change = after - before;
                 if (math.abs(change) < 0.75f * map.StepM)
                     continue;
@@ -782,9 +898,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>How far the ground moves at each point of the line and each lane across it: the middle's own move, plus what evens out the
-        /// rolls of that lane (its height over the middle, averaged along the trail).</summary>
-        private static float[] Moves(RegradeInput inp, SpineLine spine, float[] g, float[] y, float[] half)
+        /// rolls of that lane (its height over the middle, averaged along the trail). <paramref name="unknown"/>: a height within the width is no number.</summary>
+        private static float[] Moves(RegradeInput inp, SpineLine spine, float[] g, float[] y, float[] half, out bool unknown, out float2 where)
         {
+            unknown = false;
+            where = default;
             int n = g.Length;
             float stepM = spine.D[n - 1] / (n - 1);
             int fade = math.max(1, (int)math.round(FadeM / stepM)), even = math.max(1, (int)math.round(0.5f * EvenM / stepM));
@@ -802,7 +920,11 @@ namespace SkiResortMod.Systems
                     float2 p = spine.At[k] + u * half[k] * new float2(-t.y, t.x);
                     over[k] = inp.Height(new float3(p.x, 0f, p.y)) - g[k];
                     if (!SkiMath.IsFinite(over[k]))
-                        over[k] = 0f;
+                    {
+                        unknown = true;
+                        where = p;
+                        return null;
+                    }
                     sum[k + 1] = sum[k] + over[k];
                 }
                 for (int k = 0; k < n; k++)

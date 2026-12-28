@@ -182,12 +182,18 @@ function RegradePlan({ draw }: { draw: DrawRun }): JSX.Element {
     args={{ MONEY: numArg(draw.regradeCost, Unit.Money), VOL: volumeArg(draw.regradeEarth, feet), DEPTH: numArg(draw.regradeDepth, Unit.Length) }} />;
 }
 
-/** The regrade that waits: the trail's name with Build and Back, then the plan. */
+/** The regrade that waits: the trail's name with Back and Build, then the plan. Back stands where Regrade was clicked: a double click pays nothing. */
 function regradeCells(draw: DrawRun, t: Translate): DockCell[] {
   const poor = draw.regradeWhy === "MONEY";
   return [
-    nameCell(draw.pickedName, { label: t(HUB_LOC.pageBack), onSelect: regradeAct(0) },
-      <NameAct tip={poor ? t(HUB_LOC.mergeCardNoMoney) : undefined} off={poor} onSelect={regradeAct(2)}>{t(HUB_LOC.buildLead)}</NameAct>),
+    { key: "name", label: "", wide: true,
+      control: (
+        <>
+          <Fact>{draw.pickedName}</Fact>
+          <NameAct onSelect={regradeAct(0)}>{t(HUB_LOC.pageBack)}</NameAct>
+          <NameAct tip={poor ? t(HUB_LOC.mergeCardNoMoney) : undefined} off={poor} onSelect={regradeAct(2)}>{t(HUB_LOC.buildLead)}</NameAct>
+        </>
+      ) },
     { key: "regrade", label: "", wide: true, fact: true,
       control: <Fact><RegradePlan draw={draw} /></Fact> },
   ];
@@ -201,7 +207,8 @@ function pickedCells(draw: DrawRun, t: Translate): DockCell[] {
   const op = (key: string, text: LocEntry, id: number) =>
     ({ key, label: t(text), on: draw.op === id, disabled: bowl, onSelect: () => hubTriggers.setDrawRun("op", id) });
   const name = nameCell(draw.pickedName,
-    { label: t(HUB_LOC.dockDelete), tip: t(HUB_LOC.trailDeleteTip), onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) },
+    { label: t(HUB_LOC.dockDelete), tip: <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(draw.pickedRefund, Unit.Money) }} />,
+      onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) },
     draw.regradeTo > 0 && regradeChip(draw, t));
   return [name, {
     key: "picked",
@@ -321,7 +328,7 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: Order
     keepCell(draw, t, eu),
     { key: "care", label: "", room: true, control: (
       <Seg items={[
-        toggle("groomed", HUB_LOC.runPropsGroomed, draw.groomed, t(HUB_LOC.trailPropsGroomedTip)),
+        toggle("groomed", HUB_LOC.runPropsGroomed, draw.groomed, needs),
         toggle("guns", HUB_LOC.runPropsGuns, draw.groomed && draw.guns, draw.groomed ? tip("guns") : needs, !draw.groomed),
       ]} />
     ) },
