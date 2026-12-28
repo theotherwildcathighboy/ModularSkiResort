@@ -354,6 +354,108 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        // ------------------------------------------------------------------------------------------------------------ regrade
+
+        /// <summary>What the regrade of a built trail reads (TrailRegrade.Solve, for a worker): the snapshot of TryInput, the other runs, and as
+        /// held ground the cat tracks, roads, railways and snow sheds. False: off the map, too large, or no terrain heights.</summary>
+        public bool TryRegrade(GradeMap map, TrailShape shape, SlopeBand target, TrailSystem trails, Entity self, out RegradeInput input, out GradeSnapshotProbe probe)
+        {
+            input = null;
+            probe = null;
+            SpineLine spine = TrailRules.SpineOf(shape.Pos);
+            if (spine == null || !TrailRegrade.Bounds(map, shape, out int4 rect))
+                return false;
+            float length = spine.D[spine.D.Length - 1];
+            var path = new GradePath { Xz = spine.At, S = spine.D, LengthM = length, StepM = length / (spine.D.Length - 1) };
+            GradeObstacles obs = Obstacles(map, rect, trails, self);
+            if (!TryInput(map, path, null, null, rect, 0f, obs, true, out GradeSolveInput g, out probe))
+                return false;
+            HeightSnapshot snap = probe.Snap;
+            input = new RegradeInput
+            {
+                Map = map, Shape = shape, Ring = RunSourceRules.TrailRing(shape), Target = target, Height = g.Height, Obstacles = obs, IsWet = g.IsWet,
+                RateOrigin = g.RateOrigin, RateTexel = g.RateTexel, Held = CatTracks(map, rect, trails, self), Covers = ring => InSnapshot(snap, ring),
+            };
+            RoadOutlines(HeightmapWriter.WorldBounds(map, rect), input.Held);
+            return true;
+        }
+
+        /// <summary>The snapshot holds the heights the rater reads for this outline (its box and a margin).</summary>
+        private static bool InSnapshot(HeightSnapshot snap, float2[] ring)
+        {
+            Bounds2 b = BoxOf(ring);
+            float m = RateMarginTexels * snap.TexelM;
+            return !float.IsNaN(snap.Sample(new float3(b.min.x - m, 0f, b.min.y - m))) && !float.IsNaN(snap.Sample(new float3(b.max.x + m, 0f, b.max.y + m)));
+        }
+
+        private const float RateMarginTexels = 8f, RoadSampleM = 12f, RoadEdgeM = 2f;
+
+        /// <summary>The ground under every road, railway and snow shed at grade whose box meets <paramref name="area"/>, as outlines.</summary>
+        private void RoadOutlines(Bounds2 area, List<float2[]> into)
+        {
+            using (var edges = m_NetEdgeQuery.ToEntityArray(Allocator.Temp))
+            using (var curves = m_NetEdgeQuery.ToComponentDataArray<Game.Net.Curve>(Allocator.Temp))
+            using (var prefabs = m_NetEdgeQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            {
+                for (int k = 0; k < edges.Length; k++)
+                {
+                    Bezier4x3 c = curves[k].m_Bezier;
+                    if (!MathUtils.Intersect(MathUtils.Bounds(c).xz, area))
+                        continue;
+                    Entity prefab = prefabs[k].m_Prefab;
+                    if (!m_Em.HasComponent<RoadData>(prefab) && !m_Em.HasComponent<TrackData>(prefab) && !SnowShedSystem.IsShedPrefab(m_Em, prefab))
+                        continue;
+                    bool raised = m_Em.TryGetComponent(edges[k], out Game.Net.Elevation el);
+                    bool tunnel = m_Em.TryGetComponent(edges[k], out Game.Net.Composition comp) && comp.m_Edge != Entity.Null &&
+                                  m_Em.TryGetComponent(comp.m_Edge, out NetCompositionData data) && (data.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0;
+                    if (!PlanGeometry.RailAtGrade(raised, raised ? el.m_Elevation : float2.zero, tunnel))
+                        continue;
+                    float half = (m_Em.TryGetComponent(prefab, out NetGeometryData geo) ? 0.5f * geo.m_DefaultWidth : 4f) + RoadEdgeM;
+                    int n = math.clamp((int)math.ceil(curves[k].m_Length / RoadSampleM), 1, 64);
+                    var ring = new float2[2 * n + 2];
+                    for (int i = 0; i <= n; i++)
+                    {
+                        float t = i / (float)n;
+                        float2 at = MathUtils.Position(c, t).xz, dir = math.normalizesafe(MathUtils.Tangent(c, t).xz, new float2(1f, 0f));
+                        float2 side = new float2(-dir.y, dir.x) * half;
+                        ring[i] = at + side;
+                        ring[2 * n + 1 - i] = at - side;
+                    }
+                    into.Add(ring);
+                }
+            }
+        }
+
+        /// <summary>A solved regrade on the base map, ready to write: each cell of the raster moves by what the solve moved it. Refused when the
+        /// map is not the ground that was solved. Some cells differ in any case: the solve saw the ground that roads and lots lay over the map.</summary>
+        public Plan PlanOf(GradeMap map, GradeRaster r, string label)
+        {
+            var plan = new Plan { Rect = new int4(r.X0, r.Z0, r.W, r.H), CutM3 = r.CutM3, FillM3 = r.FillM3 };
+            plan.Pre = m_Writer.Read(plan.Rect, label + " pre-image");
+            if (plan.Pre == null)
+                return Refused(plan, GradeMsg.Of("TERRAIN_UNREAD"), $"{label}: the base heightmap could not be read");
+            plan.After = (ushort[])plan.Pre.Clone();
+            int off = 0;
+            for (int t = 0; t < plan.After.Length; t++)
+            {
+                if (r.Zone[t] == 0)
+                    continue;
+                float now = map.ToHeight(plan.Pre[t]);
+                if (math.abs(now - r.Before[t]) > SameGroundM)
+                    off++;
+                plan.After[t] = map.ToU16(now + (r.After[t] - r.Before[t]));
+                if (plan.After[t] != plan.Pre[t])
+                    plan.Changed++;
+            }
+            if (off * 4 > plan.Changed)
+                return Refused(plan, GradeMsg.Of("TERRAIN_UNREAD"), $"{label}: {off} of {plan.Changed} cells are not at the height that was solved");
+            plan.Line = string.Format(CultureInfo.InvariantCulture, "{0}: {1} cells to write, cut {2:F0} m3 (deepest {3:F1} m), fill {4:F0} m3 (highest {5:F1} m), {6} cell(s) off the solved height",
+                label, plan.Changed, r.CutM3, r.MaxCutM, r.FillM3, r.MaxFillM, off);
+            return plan;
+        }
+
+        private const float SameGroundM = 0.5f;
+
         // ------------------------------------------------------------------------------------------------------------ plan and write
 
         /// <summary>One piece's grade on the base map, ready to write (Pre = the map before this write, After = with the grade).</summary>

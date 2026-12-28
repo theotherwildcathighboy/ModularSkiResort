@@ -4,7 +4,7 @@
 // The undo of a created track takes its ground back. A failed write stops; the tool keeps the pieces not built (LastCatTracks).
 // JoinTrackEnds (PostTool, the hub's Connect): each loose end of a cat track bends onto its host and only the bent stretch is graded. An end
 // that cannot be graded stays and says why (JoinRefusal, the trail's row in the hub). One undo step takes the shape and the ground back.
-// WriteRoad (PostTool): a built trail graded along its own line, for TrailSystem.Ground.cs.
+// WriteRoad (PostTool): a built trail graded along its own line, for TrailSystem.Ground.cs. RegradeInputOf, WriteRegrade: TrailSystem.Regrade.cs.
 // Logs: one "[track]" line per apply and per refusal. Engine notes: EngineNotes/TrailSystem.TrackEarth.md
 
 using System.Collections.Generic;
@@ -437,6 +437,38 @@ namespace SkiResortMod.Systems
                 bed.NoteChanged("graded road");
             }
             TracksGraded++;
+            return GradeMsg.Empty;
+        }
+
+        // ---- a built trail regraded to an easier rating
+
+        /// <summary>What the regrade of <paramref name="e"/> reads, for a worker. False: <paramref name="why"/> says it for the log.</summary>
+        internal bool RegradeInputOf(Entity e, SlopeBand target, out RegradeInput input, out GradeSnapshotProbe probe, out string why)
+        {
+            input = null;
+            probe = null;
+            if (!Bed.TryMap(out GradeMap map, out why))
+                return false;
+            why = "off the map, too large or no terrain heights";
+            return Bed.TryRegrade(map, ShapeOf(e), target, this, e, out input, out probe);
+        }
+
+        /// <summary>Writes a solved regrade: its ground goes on <paramref name="step"/>. Empty when written, else why not (nothing is written then).</summary>
+        private GradeMsg WriteRegrade(GradeRaster solved, UndoStep step, out string line)
+        {
+            if (!Bed.TryMap(out GradeMap map, out string gate))
+            {
+                line = "heightmap gate: " + gate;
+                return GradeMsg.Of("NO_GRADING");
+            }
+            TrackBed.Plan plan = Bed.PlanOf(map, solved, "regrade");
+            line = plan.Line;
+            if (!plan.Refusal.IsEmpty)
+                return plan.Refusal;
+            if (!Bed.Write(map, plan, "regrade"))
+                return GradeMsg.Of("WRITE_FAILED");
+            step.Ground.Add(new GroundPatch { Rect = plan.Rect, Pre = plan.Pre, After = plan.After });
+            Bed.NoteChanged("regrade");
             return GradeMsg.Empty;
         }
 

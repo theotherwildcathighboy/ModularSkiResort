@@ -415,7 +415,7 @@ namespace SkiResortMod.Systems
         public GradeRaster Raster;
         /// <summary>The meters of trail that change.</summary>
         public float LengthM;
-        /// <summary>The deepest cut or fill the target needs, of a refused TooDeep too.</summary>
+        /// <summary>The deepest cut or fill. Of a refused TooDeep: what the target would need.</summary>
         public float DepthM;
         /// <summary>The rating of the new ground (DoubleBlack until it is rated).</summary>
         public SlopeBand Band;
@@ -583,6 +583,8 @@ namespace SkiResortMod.Systems
             res.LineMs = sw.Elapsed.TotalMilliseconds;
             if (line.Refusal != RegradeRefusal.None)
             {
+                if (line.Refusal == RegradeRefusal.TooDeep)
+                    res.DepthM = math.max(line.DepthM, RegradeLine.Solve(g, spine.D, limit, float.PositiveInfinity, null, null, ease).DepthM);   // all it would need
                 if (line.At >= 0)
                     res.At = spine.At[line.At];
                 return Refused(res, line.Refusal);
