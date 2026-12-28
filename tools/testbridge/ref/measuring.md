@@ -139,6 +139,9 @@ Probe LQ2: `loadcheck` `{action:"citizens"}` returns 100 citizens as `[index, ve
 `rows` after a save and load it counts the entity ids that still name the same citizen. `loadcheck.ps1 -Resave` reports it as info in (d).
 
 ## Trips and traffic of two builds (`trip-compare.mjs`)
+What does another mod do to a ski day? Run `sheets/mod-days.json` on the same save once per playset, with another `--var tag=`.
+It lets the city settle first: Realistic Workplaces and Tourism Overhaul change homes, jobs and tourists in the first days. It never saves.
+Use a copied playset (`SRM Test ...`) with single mods off to find which mod moved a number.
 
 Do more guests arrive, and do they slow the city down? Run `sheets/price-days.json` with each build on the same save, then:
 
