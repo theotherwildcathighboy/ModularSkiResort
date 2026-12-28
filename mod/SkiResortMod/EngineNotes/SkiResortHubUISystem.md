@@ -593,6 +593,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 174 (Keep to): `DrawRun` ends with `target`, the hardest band a new trail may get (`TrailStrokeToolSystem.TargetBand`: 0 any, 1 Green,
+  2 Blue, 3 Black). `setDrawRun "target"` writes it. It is kept for the session and never saved.
 - 173 (trail rating): `RunRow` has `easier` after `steepestPct`. The band is easier than the ground of the steepest pitch
   (`RatingBandRules.Easier`). A band that is kept from an old run and a cat track never set it.
 - 172 (snowmaking order): `snowOrderMove` takes a step in place of up / down: -1 one place earlier, 1 one place later, 0 to the front

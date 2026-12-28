@@ -1210,6 +1210,8 @@ export const HUB_LOC = {
   dockPower: ["SkiResort.Hub.DOCK[Power]", "Electricity"],
   dockWater: ["SkiResort.Hub.DOCK[Water]", "Water"],
   dockGarbage: ["SkiResort.Hub.DOCK[Garbage]", "Garbage"],
+  dockKeepTo: ["SkiResort.Hub.DOCK[KeepTo]", "Keep to"],
+  dockKeepAny: ["SkiResort.Hub.DOCK[KeepAny]", "Any"],
   dockSnapping: ["SkiResort.Hub.DOCK[Snapping]", "Snapping"],
   dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails."],
   dockDirect: ["SkiResort.Hub.DOCK[Direct]", "Build on release"],
@@ -1219,7 +1221,7 @@ export const HUB_LOC = {
   dockCut: ["SkiResort.Hub.DOCK[Cut]", "Cut"],
   dockPoint: ["SkiResort.Hub.DOCK[Point]", "Add point"],
   dockDelete: ["SkiResort.Hub.DOCK[DeletePicked]", "Delete"],
-  dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets signs at its junctions."],
+  dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "New trails get signs at junctions."],
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
   dockParkTip: ["SkiResort.Hub.DOCK[ParkTip]", "Jumps, rails and pipes, on a groomed trail."],
@@ -2676,6 +2678,11 @@ const SIGN_KIND_NAME: Readonly<Record<string, LocEntry>> = {
   merge: ["SkiResort.Hub.SIGN_KIND[Merge]", "Merge"],
   rope: ["SkiResort.Hub.SIGN_KIND[Rope]", "Rope line"],
 };
+/** The rating of a whole band in words, a line each: a European Green band is a green or a blue piste. */
+export function bandEntries(band: number, eu: boolean): readonly LocEntry[] {
+  return !eu ? [BAND_NAME[band]] : band === BAND.Green ? [EU_CLASS_NAME[1], EU_CLASS_NAME[2]] : [EU_CLASS_NAME[euClassOf(band)]];
+}
+
 /** A sign kind's name; an unknown id (a newer C#) reads as its id. */
 export function signKindEntry(id: string): LocEntry {
   return SIGN_KIND_NAME[id] ?? ["", id];

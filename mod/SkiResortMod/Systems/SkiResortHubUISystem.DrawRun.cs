@@ -3,7 +3,7 @@
 // path opens the vanilla area tool with a run prefab, so none paints a 1.0-style run area. Retired tiles stay in the catalog, not sent.
 // The option row (binding `drawRun`, bindings.ts DrawRun) sets the kind and flags the tool builds with (TrailStrokeToolSystem.Kind / Flags).
 // setDrawRun "ground" and "bowl" are the Shape row (a trail, a graded road = the tool's Cat track mode, dig only, a bowl), "evenSlope" and
-// "trackGuns" options of a graded road, "direct" build on release; "create" / "cancel" the dock's cells, "op", "park", "deletePicked" the picked trail's bar.
+// "trackGuns" options of a graded road, "target" the Keep to row, "direct" build on release; "create" / "cancel" the dock's cells, "op", "park", "deletePicked" the picked trail's bar.
 // Engine notes: EngineNotes/SkiResortHubUISystem.DrawRun.md
 using System;
 using Colossal.UI.Binding;
@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
             public string PickedName;
             public int PickedKind;        // its TrailRules kind (0: none is picked)
             public int Op;                // TrailOp: the bar's act that waits for a press on it
+            public int Target;            // Keep to: the hardest band a new trail may get (a SlopeBand 1..3), 0 any
 
             public void Write(IJsonWriter writer)
             {
@@ -101,6 +102,8 @@ namespace SkiResortMod.Systems
                 writer.Write(PickedKind);
                 writer.PropertyName("op");
                 writer.Write(Op);
+                writer.PropertyName("target");
+                writer.Write(Target);
                 writer.TypeEnd();
             }
 
@@ -110,7 +113,7 @@ namespace SkiResortMod.Systems
                 ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock && CatTrack == o.CatTrack &&
                 SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && SmoothRolls == o.SmoothRolls && TrackGuns == o.TrackGuns && Snap == o.Snap &&
                 GunTrails == o.GunTrails && Drawn == o.Drawn && GunsHa == o.GunsHa && FeedHa == o.FeedHa && FeedC == o.FeedC && FeedOff == o.FeedOff &&
-                Direct == o.Direct && Picked == o.Picked && PickedName == o.PickedName && PickedKind == o.PickedKind && Op == o.Op;
+                Direct == o.Direct && Picked == o.Picked && PickedName == o.PickedName && PickedKind == o.PickedKind && Op == o.Op && Target == o.Target;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -240,13 +243,14 @@ namespace SkiResortMod.Systems
                 PickedName = m_PickedName,
                 PickedKind = m_PickedKind,
                 Op = active ? (int)m_TrailTool.Op : 0,
+                Target = (int)(TrailTool?.TargetBand ?? SlopeBand.Flat),
             });
         }
 
         /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
         /// and "ground" (a TrailGround of new trails; both switch the open tool's mode), "evenSlope" and "smoothRolls" (a graded road's checks, saved; one turns the other off), "trackGuns"
         /// (snowmaking on new graded roads), "snap" (the tool's snapping), "park" (1 = the picked trail's park features; 0 = back to it),
-        /// "direct" (build on release), "create" / "cancel" (the pending trail; the value is ignored), "op" (a TrailOp on the picked trail,
+        /// "direct" (build on release), "target" (Keep to: 0 any, else a SlopeBand 1..3), "create" / "cancel" (the pending trail; the value is ignored), "op" (a TrailOp on the picked trail,
         /// the same again = off) and "deletePicked".</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
@@ -352,6 +356,11 @@ namespace SkiResortMod.Systems
                     break;
                 case "direct":
                     TrailTool?.SetBuildOnRelease(on, "hub row" + SourceSuffix(source));
+                    LastTriggerText = $"setDrawRun {key} {value}";
+                    PushDrawRun();
+                    return;
+                case "target":   // the Keep to row
+                    TrailTool?.SetTarget(value, "hub row" + SourceSuffix(source));
                     LastTriggerText = $"setDrawRun {key} {value}";
                     PushDrawRun();
                     return;

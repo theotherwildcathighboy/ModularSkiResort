@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 173;
+export const HUB_CONTRACT = 174;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -482,6 +482,8 @@ export interface DrawRun {
   pickedKind: number;
   /** The bar's act that waits for a press on it (TRAIL_OP). */
   op: number;
+  /** Keep to: the hardest rating a new trail may get, a BAND (Green, Blue, Black), 0 = any. Kept for the session. */
+  target: number;
 }
 
 /** DrawRun.op and setDrawRun("op", ...) (C# TrailOp). */
@@ -3091,7 +3093,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "target" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */
