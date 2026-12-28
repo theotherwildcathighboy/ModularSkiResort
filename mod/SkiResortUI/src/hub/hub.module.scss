@@ -1816,6 +1816,13 @@ $tabH: calc(24rem * var(--fontScale));
   margin-left: 6rem;
 }
 
+// A chip that is off (its tooltip says why): dim, and no pointer over it.
+.dockChipOff,
+.dockChipOff:hover {
+  opacity: 0.45;
+  background-color: var(--sectionBackgroundColor);
+}
+
 // An on / off option: the check box alone (the cell's label names it; DECISIONS 668, a state is never color alone). T46: 22 rem.
 .dockCheck {
   display: flex;

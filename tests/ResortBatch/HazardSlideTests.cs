@@ -221,11 +221,11 @@ namespace ResortBatch
 
         private static void Mirror()
         {
-            string path = Path.Combine(SystemsDir, "TrailRules.cs");
-            if (!Check(File.Exists(path), "AV-S12", "missing " + path))
+            string path = Path.Combine(SystemsDir, "TrailRules.cs"), band = Path.Combine(SystemsDir, "RatingBandRules.cs");
+            if (!Check(File.Exists(path) && File.Exists(band), "AV-S12", "missing " + path + " or " + band))
                 return;
-            Match m = Regex.Match(File.ReadAllText(path), @"const float GradeWindowM\s*=\s*([0-9.]+)f");
-            Check(m.Success && float.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) == TrailRulesMirror.GradeWindowM &&
+            Match m = Regex.Match(File.ReadAllText(band), @"const float PitchM\s*=\s*([0-9.]+)f");
+            Check(m.Success && File.ReadAllText(path).Contains("const float GradeWindowM = RatingBandRules.PitchM;") && float.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) == TrailRulesMirror.GradeWindowM &&
                   HazardSlideRules.RunoutWindowM == TrailRulesMirror.GradeWindowM, "AV-S12",
                   "TrailRulesMirror.GradeWindowM != TrailRules.GradeWindowM (" + (m.Success ? m.Groups[1].Value : "not found") + ")");
         }

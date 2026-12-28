@@ -101,8 +101,8 @@ A trail also has a center line, and that line is a way down too. `AddSpine` read
 (a graded trail: the graded ground). S and P each become the smaller of the two lines, and `SetBand` gives the band again.
 
 * The line is `TrailRules.SpineOf`, a point about every 2 m, the one `TrailRules.Profile` reads. Each branch is a trail with its own line.
-* Its P is the steepest `WindowLength` (20 m) along the line, as long as the windows of the crux. The 30 m window of the live estimate reads a
-  short pitch too mild.
+* Its P is the steepest `RatingBandRules.PitchM` (30 m) along the line, the window of the live estimate. So a trail is never built harder
+  than it read while it was drawn. The windows of the crux stay 20 m: they rate the ground, and 30 m windows made one real trail harder.
 * Why S: `PullLine` cuts a wide bend straight down the slope. A 40 m wide zigzag (120 m legs) on a 50 % face read S 49 % (black). Its legs fall 30 % (blue).
 * Why P too: the crux is the grade of the ground, not of the way. Legs that fall 15 % across a 40 % face still read P 40 % (blue), at any width.
 * P is held to at least 6 %, so a trail along a slope is Green and never Flat.
@@ -124,7 +124,7 @@ Limits:
 * A trail whose last leg turns across the mean fall line ends for the rating where the bottom zone starts, up to 30 m further at most.
 * A run without a center line: in a wide hairpin the easiest line may drop straight down the slope for some meters, which reads steeper than the legs.
 * S and P can come from different lines, so a trail can rate a band easier than either line alone. None of 85 real trails does.
-* The live estimate follows the center line only. On 85 real trails it gives the band of the rating on 82, and is one band off on 3.
+* The live estimate follows the center line only. The rating is the same or easier, never harder.
 
 ## Known and deliberate
 

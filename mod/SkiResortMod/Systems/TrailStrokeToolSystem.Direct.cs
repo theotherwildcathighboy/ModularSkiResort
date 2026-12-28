@@ -24,6 +24,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>A released stroke is built at once. Off: it waits for Create, so several strokes make one build. Kept for the session.</summary>
         internal bool BuildOnRelease { get; private set; } = true;
+        /// <summary>The dock's Keep to row: the hardest band a new trail may get (Green, Blue or Black), Flat = any. Kept for the session. It blocks
+        /// nothing: the readout counts to its end.</summary>
+        internal SlopeBand TargetBand { get; private set; }
         /// <summary>The picked trail: it alone shows handles and takes edits.</summary>
         internal Entity Picked { get; private set; } = Entity.Null;
         internal bool PickedIsBowl { get; private set; }
@@ -43,6 +46,15 @@ namespace SkiResortMod.Systems
                 BuildOnRelease = on;
             Mod.Log.Info($"{Tag} [direct] build on release {r} ({source})");
             return r;
+        }
+
+        internal void SetTarget(int band, string source)
+        {
+            SlopeBand target = band >= (int)SlopeBand.Green && band <= (int)SlopeBand.Black ? (SlopeBand)band : SlopeBand.Flat;
+            if (target == TargetBand)
+                return;
+            TargetBand = target;
+            Mod.Log.Info($"{Tag} [direct] keep to {(target == SlopeBand.Flat ? "any" : target.ToString())} ({source})");
         }
 
         // ------------------------------------------------------------------------------------------------------------ pick

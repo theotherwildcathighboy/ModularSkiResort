@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, TRAIL_GROUND, TRAIL_KIND, TRAIL_OP, clampGladeLevel, hubTriggers, sameEntity, NULL_ENTITY } from "../bindings";
+import { BAND, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, REGRADE, TRAIL_GROUND, TRAIL_KIND, TRAIL_OP, clampGladeLevel, hubTriggers, sameEntity, NULL_ENTITY } from "../bindings";
 import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, SignToolState } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { buildMeta } from "./buildItems";
@@ -20,8 +20,8 @@ import type { OrderedBuildItem } from "./buildItems";
 import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, line1Variant, liftTypeChip, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
-import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry, signKindEntry } from "./hubText";
-import { CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, REGRADE_WHY, bandEntries, gladeLevelEntry, signKindEntry } from "./hubText";
+import { BandMarker, CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg, useUnits, volumeArg } from "./parts";
 import type { TipLine } from "./parts";
 import { IconText } from "./iconText";
 import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH } from "./hubIcons";
@@ -134,13 +134,14 @@ function shapeCell(draw: DrawRun, t: Translate): DockCell {
   };
 }
 
-/** A trail's name with one act beside it. */
-function nameCell(name: string, act: { label: string; tip?: ReactNode; onSelect: () => void }): DockCell {
+/** A trail's name with one act beside it, and what stands between the two. */
+function nameCell(name: string, act: { label: string; tip?: ReactNode; onSelect: () => void }, extra?: ReactNode): DockCell {
   return {
     key: "name", label: "", wide: true,
     control: (
       <>
         <Fact>{name}</Fact>
+        {extra}
         <Tip tip={act.tip}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockChip, styles.dockChipKeep) }} onSelect={act.onSelect}>{act.label}</Button>
         </Tip>
@@ -149,13 +150,67 @@ function nameCell(name: string, act: { label: string; tip?: ReactNode; onSelect:
   };
 }
 
+/** One act of the picked trail's name row. Off, it is no button: a disabled button takes no hover, so its tooltip (why it is off) would not show. */
+function NameAct({ tip, off, onSelect, children }: { tip?: ReactNode; off?: boolean; onSelect: () => void; children: ReactNode }): JSX.Element {
+  const look = cx(styles.dockChip, styles.dockChipKeep, off && styles.dockChipOff);
+  return (
+    <Tip tip={tip}>
+      {off ? <div className={look}>{children}</div>
+        : <Button focusKey={FOCUS_DISABLED} theme={{ button: look }} onSelect={onSelect}>{children}</Button>}
+    </Tip>
+  );
+}
+
+const regradeAct = (value: number) => () => hubTriggers.setDrawRun("regrade", value);
+
+/** The picked trail's offer of an easier rating. Off when it cannot be done: the tooltip says why. */
+function regradeChip(draw: DrawRun, t: Translate): JSX.Element {
+  const tip = draw.regradeWhy !== "DEEP" ? t(REGRADE_WHY[draw.regradeWhy] ?? HUB_LOC.dockRegradeTip)
+    : <LocText entry={HUB_FMT.regradeDeep} args={{ DEPTH: numArg(draw.regradeDepth, Unit.Length), MAX: numArg(RULE_DIST_M.regradeDepth, Unit.Length) }} />;
+  return (
+    <NameAct tip={tip} off={draw.regrade !== REGRADE.Ready} onSelect={regradeAct(1)}>
+      {t(HUB_LOC.dockRegrade)}
+      <BandMarker band={draw.regradeTo} />
+    </NameAct>
+  );
+}
+
+/** What the regrade that waits costs, the earth it moves and how deep it goes. */
+function RegradePlan({ draw }: { draw: DrawRun }): JSX.Element {
+  const feet = useUnits().lengthImperial;
+  return <LocText entry={HUB_FMT.dockRegradePlan}
+    args={{ MONEY: numArg(draw.regradeCost, Unit.Money), VOL: volumeArg(draw.regradeEarth, feet), DEPTH: numArg(draw.regradeDepth, Unit.Length) }} />;
+}
+
+/** The regrade that waits: the trail's name with Back and Build, then the plan. Back stands where Regrade was clicked: a double click pays nothing. */
+function regradeCells(draw: DrawRun, t: Translate): DockCell[] {
+  const poor = draw.regradeWhy === "MONEY";
+  return [
+    { key: "name", label: "", wide: true,
+      control: (
+        <>
+          <Fact>{draw.pickedName}</Fact>
+          <NameAct onSelect={regradeAct(0)}>{t(HUB_LOC.pageBack)}</NameAct>
+          <NameAct tip={poor ? t(HUB_LOC.mergeCardNoMoney) : undefined} off={poor} onSelect={regradeAct(2)}>{t(HUB_LOC.buildLead)}</NameAct>
+        </>
+      ) },
+    { key: "regrade", label: "", wide: true, fact: true,
+      control: <Fact><RegradePlan draw={draw} /></Fact> },
+  ];
+}
+
 /** The picked trail: its name and what can be done to it. It takes the whole dock until a click on the ground. */
 function pickedCells(draw: DrawRun, t: Translate): DockCell[] {
+  if (draw.regrade === REGRADE.Open) return regradeCells(draw, t);
   const bowl = draw.pickedKind === TRAIL_KIND.Bowl;
   // no tooltip: the lit act says beside the cursor what to click
   const op = (key: string, text: LocEntry, id: number) =>
     ({ key, label: t(text), on: draw.op === id, disabled: bowl, onSelect: () => hubTriggers.setDrawRun("op", id) });
-  return [nameCell(draw.pickedName, { label: t(HUB_LOC.dockDelete), tip: t(HUB_LOC.trailDeleteTip), onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) }), {
+  const name = nameCell(draw.pickedName,
+    { label: t(HUB_LOC.dockDelete), tip: <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(draw.pickedRefund, Unit.Money) }} />,
+      onSelect: () => hubTriggers.setDrawRun("deletePicked", 1) },
+    draw.regradeTo > 0 && regradeChip(draw, t));
+  return [name, {
     key: "picked",
     label: "",
     wide: true,
@@ -212,15 +267,38 @@ function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[]
   ];
 }
 
+/** Keep to: the hardest rating a new trail may get, in the symbols of the run grading. An offer: it blocks no stroke. */
+function keepCell(draw: DrawRun, t: Translate, eu: boolean): DockCell {
+  return {
+    key: "keep", label: t(HUB_LOC.dockKeepTo), wide: true,
+    control: (
+      <>
+        <Seg items={[{ key: "any", label: t(HUB_LOC.dockKeepAny), on: draw.target === 0, onSelect: () => hubTriggers.setDrawRun("target", 0) }]} />
+        {[BAND.Green, BAND.Blue, BAND.Black].map((band) => {
+          const on = draw.target === band;
+          return (
+            <Tip key={band} tip={<TipLines lines={bandEntries(band, eu).map((e) => t(e))} />}>
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, styles.dockChipNext, on && styles.dockGlyphButtonOn) }}
+                selected={on} onSelect={() => hubTriggers.setDrawRun("target", band)}>
+                <BandMarker band={band} />
+              </Button>
+            </Tip>
+          );
+        })}
+      </>
+    ),
+  };
+}
+
 /** The options every line has, one state for a trail and a graded road (kept for the session). */
 function snapCell(draw: DrawRun, t: Translate): DockCell {
   return { key: "snap", label: t(HUB_LOC.dockSnapping),
     control: <Check on={draw.snap} tip={t(HUB_LOC.dockSnappingTip)} onSet={(on) => hubTriggers.setDrawRun("snap", on ? 1 : 0)} /> };
 }
 
-function lightsCell(draw: DrawRun, t: Translate, tip: ReactNode, off?: boolean): DockCell {
+function lightsCell(draw: DrawRun, t: Translate, tip: ReactNode): DockCell {
   return { key: "lights", label: t(HUB_LOC.runPropsLights),
-    control: <Check on={off ? null : draw.lights} tip={tip} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> };
+    control: <Check on={draw.lights} tip={tip} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> };
 }
 
 function signsCell(draw: DrawRun, t: Translate): DockCell {
@@ -238,16 +316,29 @@ function gunsLines(draw: DrawRun, t: Translate): TipLine[] {
   ];
 }
 
-function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null): DockCell[] {
+/** A trail: its shape and its hardest rating; behind the fold what it gets. Two options share a cell there, or the dock's two pages would
+ *  not hold them all. */
+function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null, eu: boolean): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
   const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
+  const toggle = (key: "groomed" | "guns" | "lights" | "signs", text: LocEntry, on: boolean, tipOf: ReactNode, disabled?: boolean) =>
+    ({ key, label: t(text), on, tip: tipOf, disabled, onSelect: () => hubTriggers.setDrawRun(key, on ? 0 : 1) });
   return [
     ...headCells(draw, t, buildKey),
-    { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
-    { key: "guns", label: t(HUB_LOC.runPropsGuns), room: true, control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? tip("guns") : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
+    keepCell(draw, t, eu),
+    { key: "care", label: "", room: true, control: (
+      <Seg items={[
+        toggle("groomed", HUB_LOC.runPropsGroomed, draw.groomed, needs),
+        toggle("guns", HUB_LOC.runPropsGuns, draw.groomed && draw.guns, draw.groomed ? tip("guns") : needs, !draw.groomed),
+      ]} />
+    ) },
+    { key: "extras", label: "", control: (
+      <Seg items={[
+        toggle("lights", HUB_LOC.runPropsLights, draw.groomed && draw.lights, draw.groomed ? tip("lights") : needs, !draw.groomed),
+        toggle("signs", HUB_LOC.trailSigns, draw.signs, t(HUB_LOC.dockSigns)),
+      ]} />
+    ) },
     snapCell(draw, t),
-    lightsCell(draw, t, draw.groomed ? tip("lights") : needs, !draw.groomed),
-    signsCell(draw, t),
     directCell(draw, t),
   ];
 }
@@ -449,7 +540,7 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
   const draw = d && (tool === "trail" || tool === "catTrack") ? d.draw : null;
   if (draw && !(draw.pending && !draw.direct) && !sameEntity(draw.picked, NULL_ENTITY)) return pickedCells(draw, t);
   switch (tool) {
-    case "trail": return d ? trailCells(d.draw, t, d.keys.build, active) : [];
+    case "trail": return d ? trailCells(d.draw, t, d.keys.build, active, d.eu) : [];
     case "bowl": return d ? bowlCells(d.draw, t) : [];
     case "park": return d ? parkCells(d.draw, t) : [];
     case "catTrack": return d ? roadCells(d.draw, t, d.keys.build) : [];

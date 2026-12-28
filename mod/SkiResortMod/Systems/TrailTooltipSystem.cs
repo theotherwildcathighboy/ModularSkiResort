@@ -26,7 +26,7 @@ namespace SkiResortMod.Systems
 
         private TrailStrokeToolSystem m_Tool;
         private TrailSystem m_Trails;
-        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_SnapStart, m_SnapEnd;
+        private StringTooltip m_Prompt, m_Width, m_Rating, m_Keep, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_SnapStart, m_SnapEnd;
         private IntTooltip m_Fee, m_EditFee;
         /// <summary>The fee's label says which of the trails pay for snow guns.</summary>
         private LocalizedString FeeLabel(TrailStrokeToolSystem.Live live)
@@ -78,6 +78,7 @@ namespace SkiResortMod.Systems
             m_Prompt = new StringTooltip { path = "skiTrailPrompt", color = TooltipColor.Info };
             m_Width = new StringTooltip { path = "skiTrailWidth", color = TooltipColor.Info };
             m_Rating = new StringTooltip { path = "skiTrailRating", color = TooltipColor.Info };
+            m_Keep = new StringTooltip { path = "skiTrailKeep" };
             m_Size = new StringTooltip { path = "skiTrailSize", color = TooltipColor.Info };
             m_Skiers = new StringTooltip { path = "skiTrailSkiers", color = TooltipColor.Info };
             m_Snow = new StringTooltip { path = "skiTrailSnow", color = TooltipColor.Info };
@@ -240,6 +241,7 @@ namespace SkiResortMod.Systems
                     m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : !m_Tool.CatTrackMode && RatingBandRules.Easier(live.Band, live.Grade) ? "RATING_EASIER" : "RATING"),
                         ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                     AddMouseTooltip(m_Rating);
+                    KeepLine(live);
                 }
                 gradeAt = m_Lines.Count;
                 if (drawing || dragging)
@@ -434,6 +436,31 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_SnapEnd);
             }
         }
+
+        /// <summary>How much steep ground still fits before the stroke turns harder, or that it is past the dock's Keep to rating (the bar on the
+        /// trail marks why). Nothing on a stroke whose end is not steep.</summary>
+        private void KeepLine(TrailStrokeToolSystem.Live live)
+        {
+            if (m_Tool.CatTrackMode)
+                return;
+            if (live.Target != SlopeBand.Flat && live.Band > live.Target)
+            {
+                m_Keep.value = LocalizedString.Id(Prefix + "KEEP_PAST", ("BAND", ColorWord(live.Band)));
+                m_Keep.color = TooltipColor.Warning;
+            }
+            else if (live.Profile.LeftM > 0f && live.Band <= live.Profile.LeftBand)
+            {
+                m_Keep.value = LocalizedString.Id(Prefix + "KEEP_LEFT", ("DROP", DisplayText.HeightLeft(live.Profile.LeftM)), ("BAND", ColorWord(live.Profile.LeftBand + 1)));
+                m_Keep.color = TooltipColor.Info;
+            }
+            else
+                return;
+            AddMouseTooltip(m_Keep);
+        }
+
+        /// <summary>A rating as a color word in the grading scheme shown ("black"; European: "red" for the Blue band).</summary>
+        private static LocalizedString ColorWord(SlopeBand band) => LocalizedString.Id(DisplayText.Key("SkiResort.Hub.ICON[" +
+            (band <= SlopeBand.Green ? "green" : band == SlopeBand.Blue ? "blue" : band == SlopeBand.Black ? "black" : "dblack") + "]"));
 
         /// <summary>A rating name in the grading scheme shown (DisplayUnits.RatingNameKey): European grading names the piste class at
         /// the crux grade (a fraction; NaN = unknown, the hardest class the band can be). The North American scheme names the band.</summary>

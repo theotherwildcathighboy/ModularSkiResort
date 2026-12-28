@@ -199,9 +199,10 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
   const kind = row.trailKind;
   const bowl = kind === TRAIL_KIND.Bowl;
   const catTrack = kind === TRAIL_KIND.CatTrack;
-  const del: readonly [string, string, string] = catTrack
-    ? [t(HUB_LOC.runDelete), t(HUB_LOC.trailDeleteTip), t(HUB_LOC.runDeleteConfirm)]
-    : [t(HUB_LOC.trailDelete), t(HUB_LOC.trailDeleteTip), t(HUB_LOC.trailDeleteConfirm)];
+  const back = <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(row.refund, Unit.Money) }} />;
+  const del: readonly [string, JSX.Element, string] = catTrack
+    ? [t(HUB_LOC.runDelete), back, t(HUB_LOC.runDeleteConfirm)]
+    : [t(HUB_LOC.trailDelete), back, t(HUB_LOC.trailDeleteConfirm)];
   return (
     <>
       <DetailTitle row={row}>

@@ -64,7 +64,7 @@ namespace TrailBatch
                      at = src.IndexOf("SlopeBandColors.SchemeColor(", at + 1, System.StringComparison.Ordinal))
                     uses++;
             Check(!tool.Contains("SlopeBandColors.BandColors") && !area.Contains("SlopeBandColors.BandColors") && uses == 4 &&
-                  tool.Contains("SchemeColor((byte)p.SteepBand, p.MaxGrade, SlopeBandColors.EuNow)") &&
+                  tool.Contains("SchemeColor((byte)(drop ? p.Band : p.SteepBand), drop ? p.DropGrade : p.MaxGrade, SlopeBandColors.EuNow)") &&
                   // the overlay rebuilds on a scheme change (BuildDrawn's rule is TrailOverlayRules.RedrawDue, TB-OV4)
                   tool.Contains("RedrawEveryFrames, m_DrawnEu,") && tool.Contains("SlopeBandColors.EuNow))"), "TB-SC3",
                   $"the trail tool still paints a stretch without the scheme ({uses} SchemeColor site(s), want 4: built trails, the stroke's and pending lines (Lines), steepest bar, fall line)");

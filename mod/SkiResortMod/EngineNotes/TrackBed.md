@@ -44,3 +44,8 @@ before the guards. `CatTracks` lists the outlines of the other cat tracks for it
 
 `NoteChanged` tells the run catalog to re-rate (the terrain epoch). The grade is free, like the vanilla terrain tool. The trail pays the
 cat track fee.
+
+## A trail's regrade (`TryRegrade`, `PlanOf`)
+
+`TryRegrade` reads the obstacles, the snapshot and the ground that must stay. That is the cat tracks, the trails with park features and the ways at
+grade: roads, railways, paths, snow sheds and T-bar tracks. All are outlines. They come from the game's net search tree, not from a pass over every net of the city. A bridge and a tunnel leave the ground alone. `PlanOf` puts the solved change on the base map (EngineNotes/TrailRegrade.md).

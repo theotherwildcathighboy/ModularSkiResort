@@ -24,6 +24,8 @@ The option row is the binding `drawRun` (bindings.ts `DrawRun`). It offers these
   (EngineNotes/TrailStrokeToolSystem.md, New trails and snow guns). A trail's props follow the density option (`TrailPropRules`).
 - Signs, which sets a new trail's `FlagSignsOff`. Signs are on by default.
 - Build on release (`direct`), for a trail and a graded road. On at start, kept for the session.
+- Keep to (`target`), for a trail: Any, or the rating a new trail stays in, in the player's run grading. It blocks nothing. It is
+  `TrailStrokeToolSystem.TargetBand`, kept for the session, and it has no part in the save.
 - Snapping (`snap`), for a trail and a graded road. On by default (`TrailStrokeToolSystem.Snapping`).
 - Even slope of a graded road (`evenSlope`). It writes the option `CatTrackGradeConstant` and saves it, so it stays for the next game. The
   pending pieces re-solve at the next update (`UpdateGrade` compares the params).
@@ -36,6 +38,8 @@ These options set the kind and flags that the tool builds with (`TrailStrokeTool
 carry no features (`TrailRules.FeaturesOf`).
 
 ## The picked trail
+
+Its regrade (`regradeTo` to `regradeWhy`, key `regrade`) is in EngineNotes/TrailRegrade.md. The tool takes the click in its next update.
 
 `picked`, `pickedName` and `pickedKind` are the trail the player clicked in the tool. The dock then shows that trail and its acts only. `op` is the
 act that waits for a press on it (`TrailOp`). `setDrawRun "op"` with the act's number arms it, and the same number again takes it off.

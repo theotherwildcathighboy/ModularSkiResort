@@ -96,6 +96,7 @@ namespace TrailBatch
                       $"trail {t.Name}: {res.Band}, want {t.Band} (S {res.DropGrade:P1}, P {res.RatingGrade:P1}, connected {res.Connected})");
                 TrailProfile p = TrailRules.Profile(t.Shape, t.HeightAt);
                 int off = Math.Abs((int)p.Band - (int)res.Band);
+                OneWindow("trail " + t.Name, t.Shape, t.HeightAt, res, p);
                 Check(off <= 1, "TB-RT3", $"trail {t.Name}: the estimate reads {p.Band}, the rating {res.Band}");
                 if (off != 0)
                     missed++;
@@ -131,6 +132,14 @@ namespace TrailBatch
             return TrailRules.Smooth(raw);
         }
 
+        /// <summary>One window for P (RatingBandRules.PitchM): the finished trail never reads steeper or rates harder than the live estimate.</summary>
+        private static void OneWindow(string what, TrailShape shape, Func<float2, float> heightAt, SlopeResult built, TrailProfile live)
+        {
+            float ring = RateTrail(shape, heightAt, spine: false).RatingGrade, want = math.min(ring, math.max(live.MaxGrade, SkiSlopeClassifier.GradeGreen));
+            Check(math.abs(built.RatingGrade - want) < 1e-5f && built.Band <= live.Band, "TB-RT9",
+                  $"{what}: built P {built.RatingGrade:P2} {built.Band}, drawn P {live.MaxGrade:P2} {live.Band}, the ring's P {ring:P2}");
+        }
+
         /// <summary>The center line is a way down (SkiSlopeClassifier.AddSpine).</summary>
         private static void CenterLineTests()
         {
@@ -152,11 +161,12 @@ namespace TrailBatch
                     Check(res.DropGrade <= p.DropGrade + 1e-5f && res.DropGrade <= res.RatingGrade, "TB-RT5", $"{w}: S {res.DropGrade:P1}, the center line {p.DropGrade:P1}, P {res.RatingGrade:P1}");
                 }
 
-            // Straight down the slope both lines are the same way, so nothing changes: a 24 m pitch of 66 % keeps its P (20 m windows on both)
+            // Straight down the slope the ring reads the pitch over 20 m, the center line over 30 m: 24 m of 66 % are P 58 %, blue; 28 m are black
             TrailShape line = TrailRules.Line(new float2(0f, 0f), new float2(500f, 0f), 24f);
             Func<float2, float> pitch = p => 1000f - 0.25f * p.x - 0.41f * math.clamp(p.x - 240f, 0f, 24f);
             SlopeResult bare = RateTrail(line, pitch, spine: false), both = RateTrail(line, pitch);
-            Check(bare.Band == SlopeBand.Black && both.Band == SlopeBand.Black, "TB-RT6", $"a 24 m pitch of 66 %: ring {bare.Band} P {bare.RatingGrade:P1}, with the center line {both.Band} P {both.RatingGrade:P1}");
+            OneWindow("a 24 m pitch of 66 %", line, pitch, both, TrailRules.Profile(line, pitch));
+            Check(bare.Band == SlopeBand.Black && both.Band == SlopeBand.Blue, "TB-RT6", $"a 24 m pitch of 66 %: ring {bare.Band} P {bare.RatingGrade:P1}, with the center line {both.Band} P {both.RatingGrade:P1}");
 
             // A trail along the slope: its center line hardly falls. Easier than the face it crosses, never Flat
             Func<float2, float> side = p => 1000f - 0.02f * p.x - 0.30f * p.y;
@@ -164,7 +174,9 @@ namespace TrailBatch
             Check(across.Band == SlopeBand.Green, "TB-RT7", $"a traverse at 2 % on a 30 % slope: {across.Band}, want Green");
 
             // No height on the center line, no center line: the ring's rating stays
+            pitch = p => 1000f - 0.25f * p.x - 0.41f * math.clamp(p.x - 240f, 0f, 28f);
             SlopeResult kept = RateTrail(line, pitch);
+            OneWindow("a 28 m pitch of 66 %", line, pitch, kept, TrailRules.Profile(line, pitch));
             float s0 = kept.DropGrade, p0 = kept.RatingGrade;
             SkiSlopeClassifier.AddSpine(kept, TrailRules.SpineOf(line.Pos), p => float.NaN);
             SkiSlopeClassifier.AddSpine(kept, null, p => 0f);

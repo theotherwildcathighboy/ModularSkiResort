@@ -10,7 +10,10 @@ UpdateAfter `TempCostTooltipSystem` at UITooltip. This is load-bearing: `Tooltip
 All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`DisplayText`).
 
 - Always: the prompt (drawing, a hovered trail, or idle) and the width.
-- While drawing (`TrailStrokeToolSystem.Current`): the rating band and the steepest window, which is marked on the trail.
+- While drawing (`TrailStrokeToolSystem.Current`): the rating band and the grade that decides it. The stretch is marked on the trail.
+- The drop that is left (`TrailProfile.LeftM`), from `ShowLeftM` down. It assumes that the trail goes on as steep as its last
+  `LeftEndM`. After this much more drop, the trail rates harder than Keep to. With Keep to at Any, the present rating counts. `RatingBandRules.Budget` holds the rule.
+- A trail that is past Keep to says so, and the marked stretch is the reason.
 - Also while drawing: the length, the drop, and the fee. The fee is the vanilla money row, red when the city cannot pay.
 - Also while drawing: the skiers a day and the winter snow shares. The snowmaking share shows only with the dock's Snow guns box on
   (`TrailRules.SnowLineKey`). A cat track has no skiers line (`TrailRules.ReadoutSkiers`). Warnings cover no sign in range and a trail

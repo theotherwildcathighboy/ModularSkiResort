@@ -1935,6 +1935,8 @@ export const RULE_DIST_M = {
   slopeOverlay: 300,
   /** The widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
   plannerScanSide: 10000,
+  /** the deepest cut or fill of a trail's regrade (C# TrailRegrade.MaxDepthM) */
+  regradeDepth: 12,
 } as const;
 
 /** The gas an avalanche cannon burns for one trail on one morning (C# AvalancheCannonRules.GasPerTrail). */

@@ -23,6 +23,7 @@ import { GLYPH_INFO, columnLength, moneyShort, moneySign, percentTight, unitNbsp
 import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
+import { snowVolume } from "./recordRules";
 import { IconKey, iconKeyOf } from "./iconKey";
 import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
@@ -426,6 +427,12 @@ export function numArg(value: number, unit: Unit, signed?: boolean, minusIsUnkno
   return <UnitNumber value={value} unit={unit} signed={!!signed && value !== 0} />;
 }
 
+/** Moved earth as a <LocText> argument, m³ or yd³ with three digits that count. The game's own volume unit reads gallons. `feet`: useUnits().lengthImperial. */
+export function volumeArg(m3: number, feet: boolean): JSX.Element {
+  const N = numArg(snowVolume(m3, feet), Unit.Integer);
+  return feet ? <LocText entry={HUB_FMT.cubicYards} args={{ N }} /> : <LocText entry={HUB_FMT.cubicMeters} args={{ N }} />;
+}
+
 /** A planner length or height in meters as a <LocText> argument, rounded as the planner's map labels round it (units.ts labelMeters):
  *  never a whole-meter value converted to feet. `imperial`: useUnits().lengthImperial. */
 export function meterArg(m: number, unit: Unit.Length | Unit.Height, imperial: boolean): JSX.Element | string {
@@ -682,7 +689,7 @@ export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => str
  *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
  *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
 export function TrashButton({ lines, armed, setArmed, onDelete }: {
-  lines: readonly [string, string, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
+  lines: readonly [string, string | JSX.Element, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
 }): JSX.Element {
   useResetAfter(armed, () => setArmed(false), 4000);
   return (
