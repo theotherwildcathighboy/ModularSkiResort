@@ -1427,11 +1427,11 @@ a16-areas-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 
 a16-areas-1080 | control | h-btn.segButton "Overview" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | infoLine.foldRow.foldRowOpen "+Trails, lifts and school+28" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | areaMain.h-selected "Ash FlatLift 2: no power3,86" | h=47.1; pad=7 10 7 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | areaMain.h-selected "Ash FlatLift 2: no power3,86" | h=45.1; pad=6 10 6 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | h-btn.segButton "Rename" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-btn.segButton.segButtonNext "Show" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a16-areas-1080 | control | areaMain "Resort 2Closed000,000+¢10,26" | h=47.1; pad=7 10 7 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | areaMain "Not linked to a ski area1 tr" | h=47.1; pad=7 10 7 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | areaMain "Resort 2Closed000,000+¢10,26" | h=45.1; pad=6 10 6 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | areaMain "Not linked to a ski area1 tr" | h=45.1; pad=6 10 6 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | overlayItem.areaNew "New ski area" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.15)
 a16-areas-1080 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a16-areas-1080 | control | cardSwitch "Small panel" | h=22; pad=0 4 0 4; font=12; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1475,11 +1475,11 @@ a16-areas-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 
 a16-areas-2160 | control | h-btn.segButton "Overview" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | infoLine.foldRow.foldRowOpen "+Trails, lifts and school+28" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | areaMain.h-selected "Ash FlatLift 2: no power3,86" | h=47.1; pad=7 10 7 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | areaMain.h-selected "Ash FlatLift 2: no power3,86" | h=45.1; pad=6 10 6 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | h-btn.segButton "Rename" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-btn.segButton.segButtonNext "Show" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a16-areas-2160 | control | areaMain "Resort 2Closed000,000+¢10,26" | h=47.1; pad=7 10 7 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | areaMain "Not linked to a ski area1 tr" | h=47.1; pad=7 10 7 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | areaMain "Resort 2Closed000,000+¢10,26" | h=45.1; pad=6 10 6 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | areaMain "Not linked to a ski area1 tr" | h=45.1; pad=6 10 6 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | overlayItem.areaNew "New ski area" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.15)
 a16-areas-2160 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a16-areas-2160 | control | cardSwitch "Small panel" | h=22; pad=0 4 0 4; font=12; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
