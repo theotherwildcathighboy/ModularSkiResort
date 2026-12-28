@@ -605,7 +605,7 @@ namespace SkiResortMod.Systems
                     steep = true;
                 if (steep && t > MinHalfWidthM + WidthMarginM)
                 {
-                    free = MinHalfWidthM + WidthMarginM;   // the whole floor: the 1 m steps end at 7 m, and 7 + 7 m counts as a pinch
+                    free = Math.Max(free, MinHalfWidthM + WidthMarginM);   // the whole floor: the 1 m steps end at 7 m, and 7 + 7 m counts as a pinch
                     break;
                 }
                 int N = m_OwnPiste[c];
