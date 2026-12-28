@@ -239,7 +239,7 @@ namespace SkiResortMod.Systems
     {
         public Entity Entity; public string Name; public int Kind; public bool Bound;
         public float LengthM, DropM, AreaM2; public Entity Sign; public int Ordinal; public bool CustomName;
-        public int Band; public float GradePct, SteepestPct; public bool Approx;
+        public int Band; public float GradePct, SteepestPct; public bool Easier, Approx;
         public bool Member, Served; public Entity ServedBy;
         public float ValueFull, BandValue, SizeFactor, TypeFactor, ServedFactor;
         public int GunSpacingM, LightSpacingM; // the run's two prop sliders: meters, 0 = off, -1 = its kind carries none
@@ -2443,6 +2443,7 @@ namespace SkiResortMod.Systems
                     Band = row.Band,
                     GradePct = row.GradePct,
                     SteepestPct = row.SteepestPct,
+                    Easier = row.Easier,
                     Approx = row.Approx,
                     Member = member,
                     Served = member && served,
@@ -4700,7 +4701,7 @@ namespace SkiResortMod.Systems
                 h = MixE(h, r.Entity);
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.Kind | (r.Bound ? 1u << 8 : 0u) | (r.CustomName ? 1u << 9 : 0u) | (r.Approx ? 1u << 10 : 0u) |
-                           (r.Member ? 1u << 11 : 0u) | (r.Served ? 1u << 12 : 0u));
+                           (r.Member ? 1u << 11 : 0u) | (r.Served ? 1u << 12 : 0u) | (r.Easier ? 1u << 13 : 0u));
                 h = MixF(h, r.LengthM);
                 h = MixF(h, r.DropM);
                 h = MixF(h, r.AreaM2);

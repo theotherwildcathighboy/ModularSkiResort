@@ -531,6 +531,7 @@ export const HUB_LOC = {
   moneyMonthsTipRun: ["SkiResort.Hub.MONEY_MONTHS_TIP[Run]", "Sale months follow each other. They have at most 3 price rises."],
   cruxPitch: ["SkiResort.Tooltip.CRUX_PITCH", "Steepest pitch"],
   steepestPatch: ["SkiResort.Tooltip.STEEPEST_PATCH", "Steepest spot"],
+  runEasier: ["SkiResort.Hub.RUN_EASIER", "The steepest pitch is too short or mild for a harder rating."],
 
   liftsEmpty: ["SkiResort.Hub.LIFTS_EMPTY", "No lifts yet."],
   liftLine2SectionMissing: ["SkiResort.Hub.LIFT_LINE2[SectionMissing]", "Gap in the line"],

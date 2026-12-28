@@ -78,6 +78,8 @@ namespace SkiResortMod.Systems
         /// <summary>The drop a skier skis: the carriers ski a trail downhill whatever way
         /// it was drawn (SkiCarrierSystem's spine, "reversed"), so it is the absolute DropM. 0 for NaN.</summary>
         public float SkiedDropM => float.IsNaN(DropM) ? 0f : Math.Abs(DropM);
+        /// <summary>The steepest stretch of the spine that drops 30 m (RatingBandRules.DropGrade).</summary>
+        public float DropGrade;
         /// <summary>The steepest window: its start and end as arc lengths (m) along the spine.</summary>
         public float SteepFromM, SteepToM;
         public SlopeBand Band;
@@ -717,8 +719,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The profile over the terrain: heights every SmoothStepM along the spine (<paramref name="heightAt"/> = the terrain
         /// height at a plan point), the drop (first minus last), the mean grade, and the steepest GradeWindowM window of the spine with its
-        /// place (the tool marks it). The band is SkiSlopeClassifier.BandOf(the steepest window's grade), the trail's rating while
-        /// SkiTrail.m_Rating is 0.</summary>
+        /// place (the tool marks it). The band is the trail rule (RatingBandRules) on the spine: the trail's rating while SkiTrail.m_Rating
+        /// is 0.</summary>
         public static TrailProfile Profile(TrailShape s, Func<float2, float> heightAt)
         {
             var p = new TrailProfile { MinWidthM = float.MaxValue };
@@ -768,7 +770,8 @@ namespace SkiResortMod.Systems
                     p.SteepToM = at[j];
                 }
             }
-            p.Band = SkiSlopeClassifier.BandOf(p.MaxGrade);
+            p.DropGrade = RatingBandRules.DropGrade(h, at, m, new int[m]);
+            p.Band = RatingBandRules.BandOf(p.DropGrade, p.MaxGrade);
             return p;
         }
 

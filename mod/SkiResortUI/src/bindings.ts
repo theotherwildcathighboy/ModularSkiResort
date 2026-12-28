@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 172;
+export const HUB_CONTRACT = 173;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1623,6 +1623,9 @@ export interface RunRow {
   gradePct: number;
   /** Steepest patch, %. -1 not rated. */
   steepestPct: number;
+  /** The band is easier than the ground of the steepest pitch: that pitch is too short, or under the trail limits (C# RatingBandRules).
+   *  Never on a band kept from an old run. */
+  easier: boolean;
   /** true = lengthM / dropM are node estimates. */
   approx: boolean;
   /** Counted by its area's score (bound to a live sign). */

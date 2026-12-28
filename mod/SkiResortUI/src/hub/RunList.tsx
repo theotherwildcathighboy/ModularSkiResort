@@ -235,6 +235,7 @@ export function TrailStats({ row, live, liftName, gating, night, closedSeason = 
       ) : null}
       {/* A cat track's green is the tool's (graded under 25 %), not the rater's: no pitch rows (GradeBatch GR-20). Degrees; the data stays percent. */}
       {rated && row.kind !== RUN_KIND.CatTrack && row.gradePct >= 0 && <InfoLine label={t(HUB_LOC.cruxPitch)} value={slopeArg(row.gradePct, units)} />}
+      {rated && row.easier && <div className={styles.noteArea}><div className={styles.note1}>{t(HUB_LOC.runEasier)}</div></div>}
       {rated && row.kind !== RUN_KIND.CatTrack && row.steepestPct > row.gradePct && <InfoLine label={t(HUB_LOC.steepestPatch)} value={slopeArg(row.steepestPct, units)} />}
       <InfoLine label={t(HUB_LOC.colArea)} value={areaArg(hectares(row.areaM2), units.lengthImperial)} />
       {row.kind !== RUN_KIND.Natural && row.bound && (

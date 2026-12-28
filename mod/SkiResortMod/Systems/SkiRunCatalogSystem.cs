@@ -120,6 +120,7 @@ namespace SkiResortMod.Systems
             public byte RateState;
             public sbyte Band;           // -1 pending, -2 cannot be rated (states 2-4), else SlopeBand 0..4 (SkiSlopeClassifier.BandOf)
             public float GradePct, SteepestPct;
+            public bool Easier;   // the band is easier than the ground of the steepest pitch (RatingBandRules)
             public float TopM, BottomM;
             public bool Approx;
 
@@ -137,6 +138,7 @@ namespace SkiResortMod.Systems
         {
             public byte State;
             public sbyte Band;
+            public bool Easier;      // easier than the ground of its steepest pitch, by the rule (never a pinned band)
             public float RatingGrade, SteepestGrade, MeanGrade;
             public bool Connected;
             public float DropM, TopM, BottomM, LengthM;
@@ -1089,7 +1091,7 @@ namespace SkiResortMod.Systems
                 hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Index);
                 hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Version);
                 hash = SkiRunRatingRules.Mix(hash, (uint)row.Ordinal);
-                hash = SkiRunRatingRules.Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u) | (row.Easier ? 1u << 17 : 0u));
                 hash = SkiRunRatingRules.Mix(hash, math.asuint(row.GradePct));
                 hash = SkiRunRatingRules.Mix(hash, math.asuint(row.SteepestPct));
                 hash = SkiRunRatingRules.Mix(hash, math.asuint(row.TopM));
@@ -1272,6 +1274,7 @@ namespace SkiResortMod.Systems
                         row.Band = SkiRunRatingRules.CatTrackBand(row.Band);   // green by construction (the tool grades it under 25 %)
                     row.GradePct = r.RatingGrade * 100f;
                     row.SteepestPct = r.SteepestGrade * 100f;
+                    row.Easier = r.Easier && row.Kind != (int)RunKind.CatTrack;
                     row.TopM = r.TopM;
                     row.BottomM = r.BottomM;
                     row.LengthM = r.LengthM;
@@ -1287,6 +1290,7 @@ namespace SkiResortMod.Systems
             row.Band = SkiRunRatingRules.RowBand(row.RateState, -1);
             row.GradePct = -1f;
             row.SteepestPct = -1f;
+            row.Easier = false;
             row.TopM = row.NodeTopM;
             row.BottomM = row.NodeBottomM;
             row.LengthM = row.NodeLengthM;
@@ -1525,12 +1529,16 @@ namespace SkiResortMod.Systems
                 case RateStatus.Rated:
                     rating.State = RateRated;
                     rating.Band = (sbyte)res.Band;
+                    rating.Easier = res.Note == SlopeNote.Capped;
                     // A converted trail keeps its old run's band until its first geometry edit clears the pin. The grades and
                     // heights stay the geometry's (the hub's facts), only the band is the pinned one.
                     if (row.IsTrail && EntityManager.HasComponent<SkiTrail>(entry.Run) &&
                         TrailEditRules.PinnedBand(EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Flags,
                             EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Rating, out SlopeBand pinned))
+                    {
                         rating.Band = (sbyte)pinned;
+                        rating.Easier = false;
+                    }
                     rating.RatingGrade = res.RatingGrade;
                     rating.SteepestGrade = res.SteepestGrade;   // = RatingGrade in polyline mode (Classify)
                     rating.MeanGrade = res.MeanGrade;

@@ -442,14 +442,11 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.APPROX_PITCH", "Steepest pitch (estimated)" },
                 { "SkiResort.Tooltip.VERTICAL_DROP", "Vertical drop" },
                 { "SkiResort.Tooltip.STEEPEST_PATCH", "Steepest spot" },
+                { "SkiResort.Hub.RUN_EASIER", "The steepest pitch is too short or mild for a harder rating." },   // RunRow.easier
                 // The drawing tooltip's live slope in degrees (one decimal): AD = average, SD = steepest.
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX", "Avg {AD} · steepest {SD}" },
-                // The same line plus the deciding factor of the difficulty layer (SkiRunRater.NoteLine). W = width in
-                // meters (unit "length", converted by the UI), SS = steep share in percent, ST = its threshold slope in degrees.
-                { "SkiResort.Tooltip.SLOPE_AVG_MAX_NARROW", "Avg {AD} · steepest {SD} · narrow there: {W}" },
-                { "SkiResort.Tooltip.SLOPE_AVG_MAX_WIDE", "Avg {AD} · steepest {SD} · wide there: {W}" },
-                { "SkiResort.Tooltip.SLOPE_AVG_MAX_SHARE", "Avg {AD} · steepest {SD} · only {SS} is steeper than {ST}" },
-                { "SkiResort.Tooltip.SLOPE_AVG_MAX_GENTLE", "Avg {AD} · steepest {SD} · gentle trail, short steep pitch" },
+                // The same line on a trail that rates easier than the ground of its steepest pitch (RatingBandRules.Easier).
+                { "SkiResort.Tooltip.SLOPE_AVG_MAX_EASIER", "Avg {AD} · steepest {SD} · too short or mild for a harder rating" },
                 // The run's horizontal length, an IntTooltip label in front of a "length" unit value
                 // (SkiRunTooltipSystem.KeyLength).
                 { "SkiResort.Tooltip.RUN_LENGTH", "Length" },
@@ -480,6 +477,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.HOVER_PINNED", "{NAME}: {BAND}, kept from the old run until the trail is edited" },
                 { "SkiResort.Trail.WIDTH", "Width {W}" },
                 { "SkiResort.Trail.RATING", "{BAND}: steepest {SD} over {WIN}, marked on the trail" },
+                { "SkiResort.Trail.RATING_EASIER", "{BAND}: steepest {SD} over {WIN}, too short or mild for a harder rating" },   // RatingBandRules.Easier
                 { "SkiResort.Trail.RATING_ABOUT", "About {BAND}: steepest {SD} over {WIN}" },
                 { "SkiResort.Trail.RATED_ON_RELEASE", "Rated on release" },   // a stroke over TrailRules.RateLiveMaxM (TrailTooltipSystem.Grade.cs)
                 { "SkiResort.Trail.SIZE_WIDTH", "Length {L} · drop {D} · width {W}" },
@@ -506,6 +504,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.LOT_SIGN", "Crosses the lot of the Welcome Sign" },
                 { "SkiResort.Trail.LOT_SIGN_MORE", "Crosses the lot of the Welcome Sign and {N} more" },
                 { "SkiResort.Trail.HOVER", "{NAME}: {BAND}, steepest {SD}" },
+                { "SkiResort.Trail.HOVER_EASIER", "{NAME}: {BAND}, steepest {SD}, too short or mild for a harder rating" },
                 { "SkiResort.Trail.UNNAMED", "Trail" },
                 { "SkiResort.Trail.NOTICE_BUILT", "{BAND} trail built for {MONEY}" },
                 { "SkiResort.Trail.NOTICE_BUILT_TRACK", "Cat track built for {MONEY}" },
