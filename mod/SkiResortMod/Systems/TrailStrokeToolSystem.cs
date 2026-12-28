@@ -192,6 +192,8 @@ namespace SkiResortMod.Systems
         internal TrailProfile HoverProfile { get; private set; }
         internal SlopeBand HoverBand { get; private set; }
         internal float HoverGrade { get; private set; }
+        /// <summary>The rating is easier than the ground of the steepest pitch by the rule: never a pinned band or a cat track.</summary>
+        internal bool HoverEasier { get; private set; }
         internal SkiRunName HoverName { get; private set; }
         internal bool HoverHasName { get; private set; }
         internal string HoverCustomName { get; private set; }
@@ -1061,16 +1063,19 @@ namespace SkiResortMod.Systems
                 HoverBand = pinned;
                 HoverGrade = HoverProfile.MaxGrade;
                 HoverPinned = true;
+                HoverEasier = false;
             }
             else
             {
                 HoverPinned = false;
+            HoverEasier = false;
                 SlopeBand band;
                 float grade;
                 bool rated = HoverIsBowl ? m_Trails.RateBowl(best, out band, out grade) : m_Trails.RateRing(shape, out band, out grade);
                 TrailRules.RatingShown(HoverProfile, rated, band, grade, out SlopeBand shownBand, out float shownGrade);
                 HoverBand = shownBand;
                 HoverGrade = shownGrade;
+                HoverEasier = t.m_Kind != TrailRules.TrailCatTrack && RatingBandRules.Easier(shownBand, shownGrade);
             }
             HoverHasName = EntityManager.HasComponent<SkiRunName>(best);
             HoverName = HoverHasName ? EntityManager.GetComponentData<SkiRunName>(best) : default;
@@ -1451,13 +1456,13 @@ namespace SkiResortMod.Systems
 
         private static readonly List<float3> s_SteepPts = new List<float3>();   // DrawSteepest's points (main thread only)
 
-        /// <summary>The steepest window (the rating) as a thick band-colored bar with a white rim between its two ends on the spine. Every
+        /// <summary>The steepest window as a thick bar in the color of its ground (SteepBand) with a white rim between its two ends on the spine. Every
         /// rim step first, then every color step: a rim drawn after a color step would cover its round cap (stacked arcs at close zoom).</summary>
         private static void DrawSteepest(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, TrailProfile p)
         {
             if (s == null || s.Count < 2 || !(p.SteepToM > p.SteepFromM))
                 return;
-            UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)p.Band, p.MaxGrade, SlopeBandColors.EuNow);
+            UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)p.SteepBand, p.MaxGrade, SlopeBandColors.EuNow);
             c.a = 1f;
             DrawBar(buffer, ref hd, s, TrailRules.Arc(s.Pos), p.SteepFromM, p.SteepToM, c);
         }

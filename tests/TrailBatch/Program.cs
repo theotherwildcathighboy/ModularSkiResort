@@ -346,6 +346,8 @@ namespace TrailBatch
             TrailProfile p = TrailRules.Profile(s, h);
             Check(Near(p.MaxGrade, 0.6f, 0.01f), "TB-8a", $"the steepest 30 m is the pitch: {p.MaxGrade}");
             Check(p.SteepFromM >= 199f && p.SteepToM <= 241f, "TB-8b", $"the window lies on the pitch: {p.SteepFromM}-{p.SteepToM}");
+            // the bar on the pitch has the color of its ground: double black on a trail that rates black
+            Check(p.SteepBand == SlopeBand.DoubleBlack && p.Band == SlopeBand.Black, "TB-8d", $"the bar reads {p.SteepBand}, the trail {p.Band}");
             // the pitch drops 24 m; 60 m more at 10 % make the 30 m: S = 30 / 100. P = 60 % alone makes it black.
             Check(Near(p.DropGrade, 0.3f, 0.01f) && p.Band == RatingBandRules.BandOf(p.DropGrade, p.MaxGrade) && p.Band > SkiSlopeClassifier.BandOf(p.MeanGrade), "TB-8c",
                   $"the pitch rates the trail ({p.Band}, S {p.DropGrade}) above its mean ({SkiSlopeClassifier.BandOf(p.MeanGrade)})");
