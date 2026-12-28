@@ -24,6 +24,10 @@
     <!-- RealTrails.cs (TB-RT1..RT4): eleven real trails with their ground -->
     <Compile Include="RealTrails.cs" />
     <None Include="real-trails.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- TrailGuide.cs (TB-GL1..GL11): the suggested line, on made and on real ground -->
+    <Compile Include="TrailGuide.cs" />
+    <None Include="guide-ground.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailGuideRules.cs" Link="TrailGuideRules.cs" />
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
     <Compile Include="TrailSnow.cs" />

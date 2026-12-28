@@ -26,7 +26,7 @@ namespace SkiResortMod.Systems
 
         private TrailStrokeToolSystem m_Tool;
         private TrailSystem m_Trails;
-        private StringTooltip m_Prompt, m_Width, m_Rating, m_Keep, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_SnapStart, m_SnapEnd;
+        private StringTooltip m_Prompt, m_Width, m_Rating, m_Keep, m_NoWay, m_Size, m_Skiers, m_Snow, m_Warn, m_Lot, m_Notice, m_HoverName, m_SnapStart, m_SnapEnd;
         private IntTooltip m_Fee, m_EditFee;
         /// <summary>The fee's label says which of the trails pay for snow guns.</summary>
         private LocalizedString FeeLabel(TrailStrokeToolSystem.Live live)
@@ -79,6 +79,7 @@ namespace SkiResortMod.Systems
             m_Width = new StringTooltip { path = "skiTrailWidth", color = TooltipColor.Info };
             m_Rating = new StringTooltip { path = "skiTrailRating", color = TooltipColor.Info };
             m_Keep = new StringTooltip { path = "skiTrailKeep" };
+            m_NoWay = new StringTooltip { path = "skiTrailNoWay", color = TooltipColor.Info };
             m_Size = new StringTooltip { path = "skiTrailSize", color = TooltipColor.Info };
             m_Skiers = new StringTooltip { path = "skiTrailSkiers", color = TooltipColor.Info };
             m_Snow = new StringTooltip { path = "skiTrailSnow", color = TooltipColor.Info };
@@ -212,6 +213,11 @@ namespace SkiResortMod.Systems
             {
                 m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", width));
                 AddMouseTooltip(m_Width);
+            }
+            if (m_Tool.GuideNoWay)
+            {
+                m_NoWay.value = LocalizedString.Id(Prefix + "KEEP_NONE", ("BAND", ColorWord(m_Tool.TargetBand)));
+                AddMouseTooltip(m_NoWay);
             }
             if (drawing || dragging)
                 Snaps(drawing);

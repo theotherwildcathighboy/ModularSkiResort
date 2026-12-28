@@ -85,6 +85,7 @@ namespace TrailBatch
             ProfileEven();
             ProfilePitch();
             RealTrailTests();
+            GuideTests();
             Money();
             Capacity();
             Snow();

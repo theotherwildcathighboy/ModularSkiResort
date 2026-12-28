@@ -1,0 +1,449 @@
+// The suggested line of the trail tool: from a start down to the rim of a circle, no steeper along the line than a rating allows. Pure:
+// a shortest path over a height lattice, with the direction as part of the state, so a turn has a price and never folds back sharply.
+//   * An edge counts when its grade ALONG the line stays under a share of the rating's S limit, and it climbs no more than a skier
+//     coasts. Later passes (Passes) take short steeper pitches up to the P limit at a high price. The side slope is free:
+//     the rating takes a trail's own center line when that is easier (SkiSlopeClassifier.AddSpine).
+//   * The goal is the rim point with the most drop per cost. Cost = length, climbs, turns, and leaving the present direction.
+//   * The path is smoothed like a stroke (TrailRules.Smooth) and rated by TrailRules.Profile. A line that rates too hard is searched again
+//     in the next pass, and dropped in the end.
+//   * A line up from the start (a stroke drawn uphill) is the same search on the heights turned over.
+// One solver per worker: it keeps its arrays. No Unity engine calls. Tests: tests/TrailBatch/TrailGuide.cs.
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>What one search reads. The lattice has to cover the circle and TrailGuideRules.PadNodes more nodes on each side.</summary>
+    public sealed class TrailGuideInput
+    {
+        /// <summary>The place of node (0, 0); node (i, j) is at index j * Nx + i, StepM apart.</summary>
+        public float2 Origin;
+        public int Nx, Nz;
+        /// <summary>Ground heights; NaN = no ground known there, no way through.</summary>
+        public float[] H;
+        /// <summary>The ground between the nodes for the rating of the found line; null: the lattice.</summary>
+        public Func<float2, float> Ground;
+        /// <summary>TrailGuideRules.Free, Closed (water, the land outside the city, a major road) or Lot (free close to the start).</summary>
+        public byte[] Flags;
+        public float2 Start;
+        /// <summary>The direction the stroke has at its end (unit), or zero: no stroke yet.</summary>
+        public float2 Ahead;
+        /// <summary>The direction from the start to the end of the line that is shown now (unit), or zero.</summary>
+        public float2 Shown;
+        /// <summary>The line goes up from the start.</summary>
+        public bool Up;
+        public float RadiusM = TrailGuideRules.RadiusM, WidthM = 30f;
+        public SlopeBand Target;
+    }
+
+    public sealed class TrailGuideLine
+    {
+        /// <summary>The line from the start, or null.</summary>
+        public float2[] Pos;
+        /// <summary>No line, and there is ground to go to: the player should know.</summary>
+        public bool NoWay;
+        public SlopeBand Band;
+        public float LengthM, DropM;
+        /// <summary>Searches it took, and the states they looked at.</summary>
+        public int Tries, States;
+    }
+
+    public static class TrailGuideRules
+    {
+        public const byte Free = 0, Closed = 1, Lot = 2;
+        public const float StepM = 7f;
+        /// <summary>The circle of the Slope colors (SkiSlopeOverlaySystem.Tuning.RadiusM).</summary>
+        public const float RadiusM = 300f;
+        public const int PadNodes = 4;
+        /// <summary>The passes of a search, first to last: the share of the rating's limits, and whether an edge may be as steep as the P
+        /// limit. The first ones leave room for a hand that misses the line by some meters.</summary>
+        internal static readonly (float Share, bool Steep)[] Passes = { (0.8f, false), (0.9f, false), (0.8f, true), (0.9f, true), (0.7f, true), (0.6f, true) };
+        /// <summary>The price of a drop past the S limit, in lengths of the way that drop would need.</summary>
+        public const float SteepCost = 6f;
+        /// <summary>Real ground is rough: a part of an edge (about 7 m) may be this much steeper than the P limit, which counts over 30 m.</summary>
+        public const float RoughShare = 1.5f;
+        /// <summary>Ground steeper than this under the trail's width is a cliff: no trail across it.</summary>
+        public const float CliffGrade = 1f;
+        /// <summary>An edge climbs at most at this grade, and a meter up costs as much as this many meters of way.</summary>
+        public const float ClimbGrade = 0.08f, ClimbCost = 30f;
+        /// <summary>The price of one direction step (about 11 degrees) in a turn (m). It grows with the square of the steps. No turn is
+        /// sharper than MaxTurnSteps.</summary>
+        public const float TurnCost = 1.5f;
+        public const int MaxTurnSteps = 3;
+        /// <summary>The price per direction step between the stroke's direction and the line's first one (m), up to a right angle.</summary>
+        public const float LeaveCost = 4f;
+        /// <summary>A lot this near to the start is no obstacle: lines start at lift stations.</summary>
+        public const float LotFreeM = 35f;
+        /// <summary>A line gains at least this much height (m); ground this far below makes "no line" worth a word.</summary>
+        public const float MinDropM = 8f, NoWayDropM = 20f;
+        /// <summary>The way that is shown stays, unless another one is this much better.</summary>
+        public const float KeepShare = 1.1f;
+        /// <summary>Longer than this many radii is no suggestion.</summary>
+        public const float MaxCostRadii = 5f;
+
+        /// <summary>Nodes per side of the lattice around a start.</summary>
+        public static int WindowNodes(float radiusM) => 2 * ((int)math.ceil(radiusM / StepM) + PadNodes) + 1;
+
+        /// <summary>The lattice of a start. Its nodes stand on fixed places of the world, so a line does not shiver as the start moves.</summary>
+        public static void Window(TrailGuideInput q)
+        {
+            q.Nx = q.Nz = WindowNodes(q.RadiusM);
+            q.Origin = (math.round(q.Start / StepM) - (q.Nx - 1) / 2) * StepM;
+        }
+
+        /// <summary>Marks lots (the trail's edge keeps off them), major roads and the land outside the city in the flags.</summary>
+        public static void Mark(TrailGuideInput q, IReadOnlyList<TrailLot> lots, IReadOnlyList<float2[]> roads, CityLand land)
+        {
+            float half = 0.5f * q.WidthM;
+            for (int k = 0; lots != null && k < lots.Count; k++)
+            {
+                TrailLot lot = lots[k];
+                float2 reach = lot.Half + half;
+                float2 box = math.abs(lot.Right) * reach.x + math.abs(lot.Forward) * reach.y;
+                Cells(q, lot.Center - box, lot.Center + box, (node, p) =>
+                {
+                    float2 d = p - lot.Center;
+                    if (q.Flags[node] == Free && math.abs(math.dot(d, lot.Right)) <= reach.x && math.abs(math.dot(d, lot.Forward)) <= reach.y)
+                        q.Flags[node] = Lot;
+                });
+            }
+            for (int r = 0; roads != null && r < roads.Count; r++)
+                for (int i = 1; i < roads[r].Length; i++)
+                {
+                    // one node to each side: the search widens closed ground by half the trail
+                    float2 a = roads[r][i - 1], ab = roads[r][i] - a;
+                    float len2 = math.max(math.lengthsq(ab), 1e-6f);
+                    Cells(q, math.min(a, a + ab) - StepM, math.max(a, a + ab) + StepM, (node, p) =>
+                    {
+                        if (math.distancesq(p, a + ab * math.saturate(math.dot(p - a, ab) / len2)) <= StepM * StepM)
+                            q.Flags[node] = Closed;
+                    });
+                }
+            if (land != null && land.Touches(q.Origin, q.Origin + new float2(q.Nx, q.Nz) * StepM))
+                Cells(q, q.Origin, q.Origin + new float2(q.Nx, q.Nz) * StepM, (node, p) =>
+                {
+                    if (land.Outside(p))
+                        q.Flags[node] = Closed;
+                });
+        }
+
+        private static void Cells(TrailGuideInput q, float2 lo, float2 hi, Action<int, float2> each)
+        {
+            int2 a = math.max((int2)math.ceil((lo - q.Origin) / StepM), 0), b = math.min((int2)math.floor((hi - q.Origin) / StepM), new int2(q.Nx - 1, q.Nz - 1));
+            for (int j = a.y; j <= b.y; j++)
+                for (int i = a.x; i <= b.x; i++)
+                    each(j * q.Nx + i, q.Origin + new float2(i, j) * StepM);
+        }
+    }
+
+    /// <summary>The search with its arrays. One thread at a time.</summary>
+    public sealed class TrailGuideSolver
+    {
+        private const int Headings = 32;
+        private static readonly int2[] s_Off = new int2[Headings];
+        private static readonly float[] s_Len = new float[Headings];
+        private static readonly int[] s_Parts = new int[Headings];
+
+        private float[] m_Cost = new float[0], m_H = new float[0];
+        private int[] m_From = new int[0];
+        private byte[] m_Closed = new byte[0];
+        private float[] m_Edge = new float[0];   // per node and heading: 0 not seen, < 0 no way, else its cost
+        private readonly List<int> m_Entries = new List<int>(), m_Next = new List<int>();
+        private int[] m_Head = new int[0];
+
+        static TrailGuideSolver()
+        {
+            var all = new List<int2>();
+            for (int z = -3; z <= 3; z++)
+                for (int x = -3; x <= 3; x++)
+                    if (Gcd(math.abs(x), math.abs(z)) == 1)
+                        all.Add(new int2(x, z));
+            all.Sort((a, b) => math.atan2((float)a.y, a.x).CompareTo(math.atan2((float)b.y, b.x)));
+            for (int k = 0; k < Headings; k++)
+            {
+                s_Off[k] = all[k];
+                float nodes = math.length((float2)all[k]);
+                s_Len[k] = nodes * TrailGuideRules.StepM;
+                s_Parts[k] = math.max(1, (int)math.round(nodes));
+            }
+        }
+
+        private static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
+
+        /// <summary>Steps from heading a to b around the circle, signed.</summary>
+        private static int Turn(int a, int b)
+        {
+            int d = (b - a + Headings) % Headings;
+            return d > Headings / 2 ? d - Headings : d;
+        }
+
+        public TrailGuideLine Solve(TrailGuideInput q)
+        {
+            var line = new TrailGuideLine();
+            if (q == null || q.H == null || q.Target < SlopeBand.Green || q.Target > SlopeBand.Black || q.Nx < 3 || q.Nz < 3)
+                return line;
+            int nodes = q.Nx * q.Nz;
+            if (m_H.Length < nodes)
+            {
+                m_H = new float[nodes];
+                m_Closed = new byte[nodes];
+                m_Edge = new float[nodes * Headings];
+                m_Cost = new float[nodes * Headings];
+                m_From = new int[nodes * Headings];
+            }
+            // Up: the heights turned over, so "down" is the way of the search in both cases.
+            for (int k = 0; k < nodes; k++)
+                m_H[k] = q.Up ? -q.H[k] : q.H[k];
+            int2 s = (int2)math.round((q.Start - q.Origin) / TrailGuideRules.StepM);
+            if (s.x < 1 || s.y < 1 || s.x >= q.Nx - 1 || s.y >= q.Nz - 1)
+                return line;
+            int start = s.y * q.Nx + s.x;
+            Close(q, s);
+            if (float.IsNaN(m_H[start]) || (q.Flags != null && q.Flags[start] == TrailGuideRules.Closed))
+                return line;
+            foreach ((float share, bool steep) in TrailGuideRules.Passes)
+            {
+                line.Tries++;
+                int goal = Search(q, s, start, share, steep, line);
+                if (goal >= 0 && Take(q, goal, line))
+                    return line;
+            }
+            line.NoWay = LowestNear(q, s) <= m_H[start] - TrailGuideRules.NoWayDropM;
+            return line;
+        }
+
+        /// <summary>m_Closed: closed ground and cliffs, widened by half the trail but not right at the start, and the lots.</summary>
+        private void Close(TrailGuideInput q, int2 s)
+        {
+            int nx = q.Nx, nz = q.Nz;
+            for (int k = 0; k < nx * nz; k++)
+            {
+                byte f = q.Flags == null ? TrailGuideRules.Free : q.Flags[k];
+                m_Closed[k] = (byte)(float.IsNaN(m_H[k]) || f == TrailGuideRules.Closed || Cliff(nx, nz, k) ? 2 : 0);
+                if (f == TrailGuideRules.Lot && m_Closed[k] == 0)
+                {
+                    float2 d = new float2(k % nx - s.x, k / nx - s.y) * TrailGuideRules.StepM;
+                    m_Closed[k] = (byte)(math.lengthsq(d) > TrailGuideRules.LotFreeM * TrailGuideRules.LotFreeM ? 1 : 0);
+                }
+            }
+            int r = (int)math.round(math.min(q.WidthM, 60f) * 0.5f / TrailGuideRules.StepM);
+            for (int j = 0; j < nz; j++)
+                for (int i = 0; i < nx; i++)
+                    if (m_Closed[j * nx + i] == 2)
+                        for (int z = math.max(0, j - r); z <= math.min(nz - 1, j + r); z++)
+                            for (int x = math.max(0, i - r); x <= math.min(nx - 1, i + r); x++)
+                                if ((x - i) * (x - i) + (z - j) * (z - j) <= r * r && (x - s.x) * (x - s.x) + (z - s.y) * (z - s.y) > (r + 1) * (r + 1) &&
+                                    m_Closed[z * nx + x] == 0)
+                                    m_Closed[z * nx + x] = 1;
+            m_Closed[s.y * nx + s.x] = 0;
+        }
+
+        private bool Cliff(int nx, int nz, int k)
+        {
+            int i = k % nx, j = k / nx;
+            if (i < 1 || j < 1 || i >= nx - 1 || j >= nz - 1)
+                return false;
+            float gx = m_H[k + 1] - m_H[k - 1], gz = m_H[k + nx] - m_H[k - nx], over = 2f * TrailGuideRules.StepM * TrailGuideRules.CliffGrade;
+            return gx * gx + gz * gz > over * over;
+        }
+
+        /// <summary>The cost of the edge from a node along a heading, negative when there is no way. The heights between its ends are read
+        /// between the nodes, so a long edge cannot jump over a step.</summary>
+        private float Edge(TrailGuideInput q, int node, int h, float sLimit, float pLimit, bool steep)
+        {
+            int nx = q.Nx, i = node % nx, j = node / nx;
+            int2 o = s_Off[h], e = new int2(i, j) + o;
+            if (e.x < 0 || e.y < 0 || e.x >= nx || e.y >= q.Nz || m_Closed[e.y * nx + e.x] != 0)
+                return -1f;
+            float len = s_Len[h], a = m_H[node], b = m_H[e.y * nx + e.x], drop = a - b;
+            if (drop > (steep ? pLimit : sLimit) * len || -drop > TrailGuideRules.ClimbGrade * len)
+                return -1f;
+            int parts = s_Parts[h];
+            float part = len / parts, before = a, up = 0f;
+            for (int k = 1; k <= parts; k++)
+            {
+                float at = b;
+                if (k < parts)
+                {
+                    float2 p = new float2(i, j) + (float2)o * ((float)k / parts);
+                    int x = (int)math.floor(p.x), z = (int)math.floor(p.y);
+                    float fx = p.x - x, fz = p.y - z;
+                    int c = z * nx + x, right = fx > 0f ? 1 : 0, below = fz > 0f ? nx : 0;
+                    if (m_Closed[(int)math.round(p.y) * nx + (int)math.round(p.x)] != 0)
+                        return -1f;
+                    at = math.lerp(math.lerp(m_H[c], m_H[c + right], fx), math.lerp(m_H[c + below], m_H[c + below + right], fx), fz);
+                    if (float.IsNaN(at))
+                        return -1f;
+                }
+                if (before - at > TrailGuideRules.RoughShare * pLimit * part)
+                    return -1f;
+                up += math.max(0f, at - before);
+                before = at;
+            }
+            return len + up * TrailGuideRules.ClimbCost + TrailGuideRules.SteepCost * math.max(0f, drop / sLimit - len);
+        }
+
+        /// <summary>The best end state, or -1.</summary>
+        private int Search(TrailGuideInput q, int2 s, int start, float share, bool steep, TrailGuideLine line)
+        {
+            RatingBandRules.LimitsPast(q.Target, out float sLimit, out float pLimit);
+            sLimit *= share;
+            pLimit *= share;
+            int nx = q.Nx, states = nx * q.Nz * Headings;
+            for (int k = 0; k < states; k++)
+                m_Cost[k] = float.PositiveInfinity;
+            Array.Clear(m_Edge, 0, states);
+            float maxCost = q.RadiusM * TrailGuideRules.MaxCostRadii;
+            int buckets = (int)maxCost + 1;
+            if (m_Head.Length < buckets)
+                m_Head = new int[buckets];
+            for (int k = 0; k < buckets; k++)
+                m_Head[k] = -1;
+            m_Entries.Clear();
+            m_Next.Clear();
+
+            bool ahead = math.lengthsq(q.Ahead) > 0.25f;
+            for (int h = 0; h < Headings; h++)
+            {
+                float cost = 0f;
+                if (ahead)
+                {
+                    float2 dir = math.normalize((float2)s_Off[h]);
+                    float dot = math.clamp(math.dot(dir, math.normalize(q.Ahead)), -1f, 1f);
+                    if (dot < 0f)
+                        continue;
+                    cost = TrailGuideRules.LeaveCost * math.degrees(math.acos(dot)) / (360f / Headings);
+                }
+                Push(start * Headings + h, cost, -1, buckets);
+            }
+
+            float rim = q.RadiusM - 0.5f * TrailGuideRules.StepM, best = 0f, bestShown = 0f, valley = 0f;
+            int goal = -1, goalShown = -1, valleyGoal = -1;
+            for (int bucket = 0; bucket < buckets; bucket++)
+                for (int entry = m_Head[bucket]; entry >= 0; entry = m_Next[entry])
+                {
+                    int state = m_Entries[entry];
+                    float cost = m_Cost[state];
+                    if ((int)cost != bucket)
+                        continue;   // a cheaper way came later
+                    line.States++;
+                    int node = state / Headings, h = state % Headings;
+                    float2 off = new float2(node % nx - s.x, node / nx - s.y) * TrailGuideRules.StepM;
+                    float drop = m_H[start] - m_H[node];
+                    if (math.lengthsq(off) >= rim * rim)
+                    {
+                        float score = drop >= TrailGuideRules.MinDropM ? drop / cost : 0f;
+                        if (score > best)
+                        {
+                            best = score;
+                            goal = state;
+                        }
+                        if (score > bestShown && math.dot(math.normalize(off), q.Shown) > 0.7f)
+                        {
+                            bestShown = score;
+                            goalShown = state;
+                        }
+                        continue;
+                    }
+                    if (drop > math.max(TrailGuideRules.MinDropM, valley + 0.5f) && Bottom(q, node))
+                    {
+                        valley = drop;
+                        valleyGoal = state;
+                    }
+                    for (int t = -TrailGuideRules.MaxTurnSteps; t <= TrailGuideRules.MaxTurnSteps; t++)
+                    {
+                        int next = (h + t + Headings) % Headings, slot = node * Headings + next;
+                        float edge = m_Edge[slot];
+                        if (edge == 0f)
+                            m_Edge[slot] = edge = Edge(q, node, next, sLimit, pLimit, steep);
+                        if (edge < 0f)
+                            continue;
+                        int2 o = s_Off[next];
+                        Push((node + o.y * nx + o.x) * Headings + next, cost + edge + TrailGuideRules.TurnCost * t * t, state, buckets);
+                    }
+                }
+            if (goalShown >= 0 && bestShown * TrailGuideRules.KeepShare >= best)
+                return goalShown;
+            return goal >= 0 ? goal : valleyGoal;
+        }
+
+        private void Push(int state, float cost, int from, int buckets)
+        {
+            if (!(cost < m_Cost[state]) || cost >= buckets - 1)
+                return;
+            m_Cost[state] = cost;
+            m_From[state] = from;
+            int bucket = (int)cost;
+            m_Entries.Add(state);
+            m_Next.Add(m_Head[bucket]);
+            m_Head[bucket] = m_Entries.Count - 1;
+        }
+
+        /// <summary>The ground around a node is nowhere lower: a valley floor, where a line may end inside the circle. A shelf over a face is
+        /// no end.</summary>
+        private bool Bottom(TrailGuideInput q, int node)
+        {
+            const int reach = 4;
+            int nx = q.Nx, i = node % nx, j = node / nx;
+            for (int z = math.max(0, j - reach); z <= math.min(q.Nz - 1, j + reach); z++)
+                for (int x = math.max(0, i - reach); x <= math.min(nx - 1, i + reach); x++)
+                    if (m_H[z * nx + x] < m_H[node] - 1f)
+                        return false;
+            return true;
+        }
+
+        private float LowestNear(TrailGuideInput q, int2 s)
+        {
+            float low = float.PositiveInfinity, r = q.RadiusM / TrailGuideRules.StepM;
+            for (int j = 0; j < q.Nz; j++)
+                for (int i = 0; i < q.Nx; i++)
+                    if ((i - s.x) * (i - s.x) + (j - s.y) * (j - s.y) <= r * r && m_H[j * q.Nx + i] < low)
+                        low = m_H[j * q.Nx + i];
+            return low;
+        }
+
+        /// <summary>The path to a goal as a line: smoothed like a stroke, and only when it rates at most the target.</summary>
+        private bool Take(TrailGuideInput q, int goal, TrailGuideLine line)
+        {
+            var raw = new List<float3>();
+            for (int state = goal; state >= 0; state = m_From[state])
+            {
+                int node = state / Headings;
+                float2 p = m_From[state] < 0 ? q.Start : q.Origin + new float2(node % q.Nx, node / q.Nx) * TrailGuideRules.StepM;
+                raw.Add(new float3(p.x, p.y, q.WidthM));
+            }
+            raw.Reverse();
+            TrailShape shape = TrailRules.Smooth(raw);
+            if (shape == null)
+                return false;
+            Func<float2, float> ground = q.Ground ?? (p => HeightAt(q, p));
+            TrailProfile p1 = TrailRules.Profile(shape, ground);
+            if (float.IsNaN(p1.DropM) || p1.Band > q.Target)
+                return false;
+            // a stroke along the line is smoothed once more, which cuts its bends a little: that trail has to keep the rating, too
+            raw.Clear();
+            foreach (float2 p in shape.Pos)
+                raw.Add(new float3(p.x, p.y, q.WidthM));
+            TrailShape along = TrailRules.Smooth(raw);
+            if (along == null || !(TrailRules.Profile(along, ground).Band <= q.Target))
+                return false;
+            line.Pos = shape.Pos;
+            line.Band = p1.Band;
+            line.LengthM = p1.LengthM;
+            line.DropM = p1.SkiedDropM;
+            return true;
+        }
+
+        /// <summary>The lattice's ground between its nodes.</summary>
+        public static float HeightAt(TrailGuideInput q, float2 p)
+        {
+            float2 u = (p - q.Origin) / TrailGuideRules.StepM;
+            int2 c = math.clamp((int2)math.floor(u), 0, new int2(q.Nx - 2, q.Nz - 2));
+            float2 f = u - c;
+            int k = c.y * q.Nx + c.x;
+            return math.lerp(math.lerp(q.H[k], q.H[k + 1], f.x), math.lerp(q.H[k + q.Nx], q.H[k + q.Nx + 1], f.x), f.y);
+        }
+    }
+}

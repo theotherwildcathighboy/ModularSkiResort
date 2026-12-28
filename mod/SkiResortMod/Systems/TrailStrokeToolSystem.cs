@@ -237,6 +237,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Disabled = false;
+            GuideLoaded();   // TrailStrokeToolSystem.Guide.cs
             Closed();
             m_DrawJob.Complete();
             m_Drawn.Clear();
@@ -306,6 +307,7 @@ namespace SkiResortMod.Systems
         protected override void OnStopRunning()
         {
             LogOverlayCost();
+            GuideClosed();
             CancelKeyOff();
             BuildReleasedNow("tool closed");   // a released stroke whose grade is still worked out is built, not lost
             ClosedByStop();   // a stroke, a drag or a pending trail cut by a tool switch is dropped, never built (kept for a map tile purchase)
@@ -377,6 +379,7 @@ namespace SkiResortMod.Systems
                 UpdateGrade();            // Cat track mode: one width, the pieces' grade preview (TrailStrokeToolSystem.Grade.cs)
                 UpdateDirect();           // Build on release: the released stroke is built or dropped (TrailStrokeToolSystem.Direct.cs)
                 UpdatePendingReadout();   // TrailStrokeToolSystem.Pending.cs
+                UpdateGuide();            // the suggested line of Keep to (TrailStrokeToolSystem.Guide.cs)
                 Draw();
                 CountOverlay();
             }
@@ -1213,6 +1216,7 @@ namespace SkiResortMod.Systems
             }
             if (AreaMode)
                 return;   // the bowl brush draws the bowls only (DrawBowls)
+            DrawGuide(buffer);
             DrawPending(buffer, ref hd);   // the pending trail in the vanilla preview tint (TrailStrokeToolSystem.Pending.cs)
             if (Hover != Entity.Null && m_Mode == Mode.Idle && !HoverIsBowl && m_Trails.IsLiveTrail(Hover))
             {

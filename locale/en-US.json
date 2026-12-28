@@ -550,6 +550,7 @@
   "SkiResort.Trail.RATING_ABOUT": "About {BAND}: steepest {SD} over {WIN}",
   "SkiResort.Trail.KEEP_LEFT": "{DROP} more drop this steep turns it {BAND}",
   "SkiResort.Trail.KEEP_PAST": "The marked stretch makes it {BAND}",
+  "SkiResort.Trail.KEEP_NONE": "No {BAND} line from here",
   "SkiResort.Trail.RATED_ON_RELEASE": "Rated on release",
   "SkiResort.Trail.SIZE_WIDTH": "Length {L} · drop {D} · width {W}",
   "SkiResort.Trail.SNAPS": "{A} · {B}",

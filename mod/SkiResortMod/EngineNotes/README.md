@@ -230,6 +230,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailSnowRules.md`](TrailSnowRules.md) -> TrailSnowRules: the per-segment snow model (made vs natural depth, open bars and continuity, bill, ice, melt)
 - [`TrailStrokeToolSystem.Direct.md`](TrailStrokeToolSystem.Direct.md) -> TrailStrokeToolSystem.Direct: press, pick and build on release
 - [`TrailStrokeToolSystem.Grade.md`](TrailStrokeToolSystem.Grade.md) -> TrailStrokeToolSystem.Grade: the trail tool's Cat track mode, its split solve, Create and rate on release
+- [`TrailStrokeToolSystem.Guide.md`](TrailStrokeToolSystem.Guide.md) -> TrailStrokeToolSystem.Guide: the suggested line of Keep to, its search and its cost
 - [`TrailStrokeToolSystem.Lots.md`](TrailStrokeToolSystem.Lots.md) -> TrailStrokeToolSystem.Lots: which building lots the trail tool reads, when it reads them, and what a readout pays
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 - [`TrailStrokeToolSystem.Pending.md`](TrailStrokeToolSystem.Pending.md) -> TrailStrokeToolSystem.Pending: the pending trail's edits, readout, Create/Cancel, close and look
