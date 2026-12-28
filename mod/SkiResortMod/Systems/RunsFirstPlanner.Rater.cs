@@ -124,8 +124,9 @@ namespace SkiResortMod.Systems
         /// <summary>As SeenBand, where the decision's own predictor is the 30 m pitch band (RunBand).</summary>
         private static SlopeBand SeenRunBand(Grid g, List<float2> pts, int bit) => g.Rater.Use(bit) ? RaterBand(g, pts) : RunBand(g, pts);
 
-        /// <summary>A route reads green for a green run: by the ground (GroundBand), and by the rater too when green routes read it
-        /// (the rater is almost never easier than the ground band, so the ground band is a cheap first test).</summary>
+        /// <summary>A route reads green for a green run: by the ground (GroundBand), and by the rater too when green routes read it.
+        /// The trail rule may rate a run easier than its ground: a run on blue ground that would still rate green is not searched for, so
+        /// learning terrain stays on gentle ground.</summary>
         private static bool IsGreen(Grid g, List<float2> pts) => GroundBand(g, pts) == SlopeBand.Green && ReadsGreen(g, pts, RaterGreen);
 
         /// <summary>The rater reads the run green, or green routes do not read the rater. Called on the points the run will have.</summary>

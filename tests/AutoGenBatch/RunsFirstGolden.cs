@@ -17,9 +17,9 @@ namespace AutoGenBatch
     {
         private static readonly (string Id, ulong Hash)[] RfGolden =
         {
-            ("Alpine1 full", 0x01b7743ce8a1361dUL),   // T251 (1.0.2): easier bands moved runs and connectors, not lifts
-            ("Benched1 full", 0x83e758d57492bd63UL),  // r72: queue lines hang their end spans from the station anchors (L4 not shifted, L6 top 10 m)
-            ("Steep1 full", 0xd5f8bfe5611e5c2fUL),    // 30 m from a lot to any other lift's line: L6's top 119 m off L2's line, L4 not shifted
+            ("Alpine1 full", 0xc005d415ddd560c6UL),   // the trail rule rates easier: double black runs 7 to 2, blue 6 to 12, two lifts fewer
+            ("Benched1 full", 0xa4936b92cd3d668fUL),  // the trail rule rates easier: double black runs 9 to 6, blue 4 to 6, the same lifts
+            ("Steep1 full", 0xf973138ce7c18364UL),    // the trail rule rates easier: double black runs 13 to 10, black 0 to 3, the same lifts and connectors
         };
 
         private static void RunsFirstGoldenTests()
@@ -47,7 +47,7 @@ namespace AutoGenBatch
                 // port step R2-p1: a plain run's band in the plan is the band scorecard v7 gives it (the rater on its ribbon)
                 int differ = RunsFirst.BandDiffers(snap, first, out int plain, out double dkm);
                 Check(differ == 0, where, $"the plan's band differs from the scorecard's on {differ} of {plain} plain run(s) ({dkm:F2} km)");
-                Console.WriteLine($"REPORT rf golden {id}: {a:x16}, {first.Runs.Count} runs, {first.Lifts.Count} lifts, {first.Connectors.Count} connectors, {ms} ms");
+                Console.WriteLine($"REPORT rf golden {id}: {a:x16}, {first.Runs.Count} runs, {first.Lifts.Count} lifts, {first.Connectors.Count} connectors, green / blue / black / double black runs {string.Join(" / ", System.Linq.Enumerable.Range(1, 4).Select(b => first.Runs.Count(r => (int)r.Band == b)))}, {ms} ms");
             }
             RunsFirstPlannerTests();   // the planner object: two threads, cancel, progress (RunsFirstPlannerTests.cs)
         }
