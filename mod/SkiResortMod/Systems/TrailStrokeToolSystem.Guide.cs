@@ -18,7 +18,6 @@ using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
 using Game.Tools;
-using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -284,8 +283,8 @@ namespace SkiResortMod.Systems
             public int2 Size;
         }
 
-        /// <summary>The building lots in a box, from the object search tree: only objects with a lot.</summary>
-        [BurstCompile]
+        /// <summary>The building lots in a box, from the object search tree: only objects with a lot. No Burst: after a game patch the layout
+        /// guard would switch the whole trail tool off for it.</summary>
         private struct GuideLotsJob : IJob
         {
             [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Objects;

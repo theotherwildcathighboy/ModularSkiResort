@@ -158,6 +158,9 @@ namespace SkiResortMod.Systems
         /// <summary>FIRSTSYNC: the types that this file's updates take, taken once from OnCreate (tools/check-first-sync.js).</summary>
         private void TakeLotsTypes()
         {
+            GetComponentLookup<Game.Buildings.Extension>(isReadOnly: true);   // from here on: the lots job of TrailStrokeToolSystem.Guide.cs
+            GetComponentLookup<BuildingData>(isReadOnly: true);
+            GetComponentLookup<Game.Tools.Temp>(isReadOnly: true);
             GetComponentLookup<Game.Buildings.Building>(isReadOnly: true);
             GetComponentLookup<PrefabRef>(isReadOnly: true);
             GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
