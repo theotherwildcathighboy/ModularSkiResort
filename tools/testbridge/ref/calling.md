@@ -80,6 +80,8 @@ loads another way (`__dload` by hand, `sheet.mjs`, `loadcheck.ps1`) re-injects i
 `split-lines.js` gives `__split()`: every line of the open hub page that the game breaks because its cell holds text beside other nodes and is
 no flex row. A browser draws such a line in one piece, so the layout check does not see it. Run it once on each hub page.
 
+The same file gives `__squeezed()`: every box of the hub that the game draws narrower than its own width. A browser does not show that fault.
+
 ## The inline-text probe
 
 `__probeTip(ms = 2000)` (helpers.js) is the round 622 tooltip probe as one call. Hover the row with a real `move`, then await it while the

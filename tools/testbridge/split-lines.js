@@ -12,4 +12,14 @@ window.__split = function () {
   }
   return [...out].join("\n") || "none";
 };
+// Finds boxes of ours that the game squeezes under their own width in rem: a control with flex-basis 0 gives its buttons too little room, and a
+// browser does not do that. "none" = good. Use: "__squeezed()" on each open page and with each dock.
+window.__squeezed = function () {
+  const rem = window.innerHeight / 1080, out = new Set();
+  for (const e of document.querySelectorAll("[class*=sr-]")) {
+    const want = /^([\d.]+)rem$/.exec(getComputedStyle(e).width), have = e.getBoundingClientRect().width;
+    if (want && have > 0 && have < want[1] * rem * 0.9) out.add(`${String(e.className).slice(0, 40)} ${Math.round(have / rem)} of ${want[1]} rem`);
+  }
+  return [...out].join("\n") || "none";
+};
 1;
