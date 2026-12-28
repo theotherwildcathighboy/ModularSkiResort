@@ -739,7 +739,7 @@ namespace SkiResortMod.Systems
         private int m_IndexBuildingCount = -1;
         private int m_SigCatalog = int.MinValue, m_SigCensus = int.MinValue, m_SigLoops = int.MinValue,
             m_SigAttract = int.MinValue, m_SigTexels = int.MinValue, m_SigSnow = int.MinValue, m_SigGuns = int.MinValue, m_SigGuests = int.MinValue,
-            m_SigCharge = int.MinValue, m_SigSkiDays = int.MinValue, m_SigHazard = int.MinValue, m_SigTrails = int.MinValue;
+            m_SigCharge = int.MinValue, m_SigSkiDays = int.MinValue, m_SigHazard = int.MinValue, m_SigTrails = int.MinValue, m_SigParks = int.MinValue;
         // Both ski-day settings 0 (set once per rebuild in BuildResortRows, read by BuildProblems). The Efficiency row's hysteresis
         // state: the signs whose band showed the row on the last build (m_EffRowOn) and the ones of this build (m_EffRowOnNext, copied
         // after the loop: readonly, no swap).
@@ -1030,7 +1030,7 @@ namespace SkiResortMod.Systems
             m_ProvidersHow = "-";
             m_ProviderChecks = m_ProviderCheckDiffs = 0;
             m_SigCatalog = m_SigCensus = m_SigLoops = m_SigAttract = m_SigTexels = int.MinValue;
-            m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = m_SigHazard = m_SigTrails = int.MinValue;
+            m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = m_SigHazard = m_SigTrails = m_SigParks = int.MinValue;
             // The ski-day systems of this world (null-safe) and a fresh efficiency-row state.
             m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             m_LodgeParking = World.GetExistingSystemManaged<SkiLodgeParkingSystem>();
@@ -1162,6 +1162,8 @@ namespace SkiResortMod.Systems
                         sig = WhySkiDays; // moves at most once per SkiDaySystem pass
                     else if (SkiHazardSystem.HubVersion != m_SigHazard)
                         sig = WhyHazard; // a trail's reason, an area's danger word or coverage, the switch
+                    else if ((ParkFeatureSystem.Current?.Revision ?? 0) != m_SigParks)
+                        sig = WhyTrailEdit; // the features stand some frames after the edit; a paused city has no heartbeat that counts them
                     if (sig != null && m_PendingWhy == null)
                     {
                         m_PendingWhy = sig;
@@ -1392,6 +1394,7 @@ namespace SkiResortMod.Systems
             m_SigSkiDays = m_SkiDays != null ? m_SkiDays.Revision : 0;
             m_SigHazard = SkiHazardSystem.HubVersion;
             m_SigTrails = m_FrozenTrails.Version;
+            m_SigParks = ParkFeatureSystem.Current?.Revision ?? 0;
 
             RefreshTemplates();
             m_ResortsNext.Clear();
