@@ -23,6 +23,9 @@
     <Compile Include="Program.cs" />
     <!-- RealTrails.cs (TB-RT1..RT4): eleven real trails with their ground -->
     <Compile Include="RealTrails.cs" />
+    <!-- Regrade.cs (TB-RG1..RG7): a trail regraded to an easier rating (TrailRegradeRules.cs) -->
+    <Compile Include="Regrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRegradeRules.cs" Link="TrailRegradeRules.cs" />
     <None Include="real-trails.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
