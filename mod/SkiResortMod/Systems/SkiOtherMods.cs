@@ -1,5 +1,6 @@
-// Which other mods are loaded, for hub labels and log lines only. Detection is by assembly name (AppDomain, GetName().Name).
-// The class touches no type of another mod, and no behavior depends on it. It detects Realistic Workplaces And Households (assembly "RWH"),
+// Which other mods are loaded, for hub labels and log lines. Detection is by assembly name (AppDomain, GetName().Name).
+// The class touches no type of another mod, and one behavior depends on it: ResortParkRulesSystem leaves
+// the workplaces to Realistic Workplaces. It detects Realistic Workplaces And Households (assembly "RWH"),
 // Anarchy (assembly "Anarchy"), Meapy's Tourism Overhaul (Mod.DetectTourismOverhaul) and the known trip-planner swaps
 // (SkiTripSystems.BitOfAssembly). TripPlannerMask ORs the bits over every loaded assembly, so there is no early break.
 // Static class, not a system. Refresh() runs from SkiGuestCounterSystem.OnGameLoadingComplete, when every mod assembly is loaded.
@@ -16,7 +17,7 @@ namespace SkiResortMod.Systems
         public const string AnarchyAssembly = "Anarchy";
 
         /// <summary>True when an assembly named <see cref="RealisticWorkplacesAssembly"/> is loaded
-        /// (last Refresh). Labels only.</summary>
+        /// (last Refresh). Labels, and ResortParkRulesSystem then writes no jobs.</summary>
         public static bool RealisticWorkplacesDetected { get; private set; }
 
         /// <summary>True when an assembly named <see cref="AnarchyAssembly"/> is loaded (last Refresh). Labels only: whether its toggle is on
@@ -66,7 +67,7 @@ namespace SkiResortMod.Systems
                 {
                     RealisticWorkplacesDetected = found;
                     Mod.Log.Info($"Other mods: Realistic Workplaces And Households detected: {found} " +
-                                 $"(assembly {RealisticWorkplacesAssembly}; labels only)");
+                                 $"(assembly {RealisticWorkplacesAssembly}; it sets the jobs of our buildings)");
                 }
                 if (first || planners != TripPlannerMask)
                 {

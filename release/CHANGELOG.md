@@ -233,6 +233,7 @@ Notes...
 - Avalanches rumble like snow, without the sound of breaking glass. They no longer run in slow motion in a large city, and their snow cloud no longer stops at a small bump.
 - Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
 - A new cat track shows the game's own snow until its first grooming.
+- With Realistic Workplaces and Households, that mod sets the jobs of your lodges and ski school. This mod no longer writes over them.
 - A city that you save in 1.2 and load without the mod no longer loses its guests on the mountain.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
