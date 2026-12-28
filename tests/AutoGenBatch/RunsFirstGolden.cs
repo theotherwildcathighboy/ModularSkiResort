@@ -19,7 +19,7 @@ namespace AutoGenBatch
         {
             ("Alpine1 full", 0x877eaef1596f5cbaUL),   // a trail's center line counts as a way down: blue runs 9 to 10, double black 3 to 2
             ("Benched1 full", 0x6188e9b6b55a0440UL),  // the same: black runs 20 to 19
-            ("Steep1 full", 0x12c3f69edba8d370UL),    // the same: double black runs 10 to 8, black 3 to 5
+            ("Steep1 full", 0xc209be973d2d4326UL),    // P of the center line over 30 m: black and double black runs 5 and 8 to 5 and 7, a blue one new
         };
 
         private static void RunsFirstGoldenTests()

@@ -527,7 +527,7 @@ namespace SkiResortMod.Systems
             int flags = PieceFlags(focus);
             bool previewMoved = preview != m_PendingLivePreview;
             bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != BuildKind ||
-                           m_PendingLiveFlags != flags || (previewMoved && m_Frame % LiveEveryFrames == 0);
+                           m_PendingLiveFlags != flags || (PendingLive != null && PendingLive.Target != TargetBand) || (previewMoved && m_Frame % LiveEveryFrames == 0);
             if (changed)
             {
                 m_PendingLiveRev = m_Pending.Revision;

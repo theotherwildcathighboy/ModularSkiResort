@@ -158,6 +158,11 @@ namespace SkiResortMod.Systems
                 : UnitNumber("METERS", new LocalizedNumber<int>(DisplayUnits.Whole(m), "integer"));
         }
 
+        /// <summary>A drop that counts down in steps a player can follow: whole meters or 5 ft, never 0.</summary>
+        internal static ILocElement HeightLeft(float m) => DisplayState.LengthImperial
+            ? UnitNumber("FEET", new LocalizedNumber<int>(5 * Math.Max(1, DisplayUnits.Whole(m * DisplayUnits.FeetPerMeter / 5f)), "integer"))
+            : UnitNumber("METERS", new LocalizedNumber<int>(Math.Max(1, DisplayUnits.Whole(m)), "integer"));
+
         /// <summary>An area in m²: m² / km², or ft² / acres (Options > Lengths and elevation; vanilla "area" when that matches the game's
         /// setting, else vanilla's thresholds: 100,000 m² and 100,000 ft², installed index.js).</summary>
         internal static ILocElement Area(float m2)

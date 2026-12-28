@@ -50,7 +50,7 @@ namespace AutoGenBatch
                 RunsFirstScore.RibbonBand(s, l, RunsFirstScore.RibbonHalfWidthM, grid, res, out how);
 
             const string where = "RunsFirstScore ribbon band";
-            HeightSnapshot a = Snap((x, z) => 1000f + 0.15f * (1500f - z) + 0.20f * math.clamp(740f - z, 0f, 40f));
+            HeightSnapshot a = Snap((x, z) => 1000f + 0.15f * (1500f - z) + 0.22f * math.clamp(740f - z, 0f, 40f));
             SlopeBand straight = Band(a, Line((0, 20), (0, 1480)), out RunsFirstScore.RaterOutcome h0);
             Check(straight == SlopeBand.Blue && h0 == RunsFirstScore.RaterOutcome.Rated, where, $"the straight line over the pitch rates {straight} ({h0}), not Blue");
             var tricks = new (string Name, List<float2> Line)[]

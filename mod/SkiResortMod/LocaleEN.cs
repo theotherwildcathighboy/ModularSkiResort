@@ -476,9 +476,11 @@ namespace SkiResortMod
                 { "SkiResort.Trail.SNAP_END_TrailEnd", "Ends where a trail ends" },
                 { "SkiResort.Trail.HOVER_PINNED", "{NAME}: {BAND}, kept from the old run until the trail is edited" },
                 { "SkiResort.Trail.WIDTH", "Width {W}" },
-                { "SkiResort.Trail.RATING", "{BAND}: steepest {SD} over {WIN}, marked on the trail" },
+                { "SkiResort.Trail.RATING", "{BAND}: steepest {SD} over {WIN}" },
                 { "SkiResort.Trail.RATING_EASIER", "{BAND}: steepest {SD} over {WIN}, too short or mild to rate harder" },   // RatingBandRules.Easier
                 { "SkiResort.Trail.RATING_ABOUT", "About {BAND}: steepest {SD} over {WIN}" },
+                { "SkiResort.Trail.KEEP_LEFT", "{DROP} more drop this steep turns it {BAND}" },   // TrailTooltipSystem.KeepLine
+                { "SkiResort.Trail.KEEP_PAST", "The marked stretch makes it {BAND}" },
                 { "SkiResort.Trail.RATED_ON_RELEASE", "Rated on release" },   // a stroke over TrailRules.RateLiveMaxM (TrailTooltipSystem.Grade.cs)
                 { "SkiResort.Trail.SIZE_WIDTH", "Length {L} · drop {D} · width {W}" },
                 { "SkiResort.Trail.SNAPS", "{A} · {B}" },
@@ -3472,23 +3474,23 @@ namespace SkiResortMod
                 // Every span clears, but the rope runs through a tower steeper than the type's pitch cap (the red tower).
                 // Every span clears, but a rope half leaves a tower steeper than its chairs or cabins clear (the red tower).
                 { "SkiResort.LiftTool.PLAN_CLEARANCE", "Towers: {TOWERS}, length {LENGTH}. The rope leaves the red tower steeper than its chairs or cabins clear. The lift still runs." },
-                { "SkiResort.LiftTool.PLAN_PITCH", "Towers: {TOWERS}, length {LENGTH}. The rope runs through the red tower steeper than {CAP}, too steep for this lift. The lift still runs." },
+                { "SkiResort.LiftTool.PLAN_PITCH", "Towers: {TOWERS}, length {LENGTH}. The rope runs through the red tower steeper than {CAP}. The lift still runs." },
                 // Over a tower: its height (the tower model's), and how high the chairs or cabins pass over the ground next to it.
-                { "SkiResort.LiftTool.TOWER", "Tower {N} of {COUNT}: {HEIGHT} tall. Chairs and cabins pass {CLEAR} above the ground here." },
-                { "SkiResort.LiftTool.TOWER_PINNED", "Tower {N} of {COUNT}: {HEIGHT} tall, placed by you. Chairs and cabins pass {CLEAR} above the ground here." },
+                { "SkiResort.LiftTool.TOWER", "Tower {N} of {COUNT}: {HEIGHT} tall. Chairs and cabins clear the ground by {CLEAR}." },
+                { "SkiResort.LiftTool.TOWER_PINNED", "Tower {N} of {COUNT}: {HEIGHT} tall, placed by you. Chairs and cabins clear the ground by {CLEAR}." },
                 { "SkiResort.LiftTool.TOWER_LOW", "Tower {N} of {COUNT}: {HEIGHT} tall. Chairs and cabins come too close to the ground next to it." },
                 { "SkiResort.LiftTool.TOWER_BAND", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope next to it is too low or too high for the bars." },
                 { "SkiResort.LiftTool.TOWER_TRAIN", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope bends {DEG} here, past the {CAP} its wheels can follow." },
                 { "SkiResort.LiftTool.TOWER_SADDLE", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope bends {DEG} over its saddle, past the {CAP} limit of a tram." },
                 // The rope leaves the tower steeper than the art's carrier clearance for its head (the chair or cabin hangs plumb and meets the train).
                 { "SkiResort.LiftTool.TOWER_CLEARANCE", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope leaves it at {DEG}, past the {LIMIT} at which its chairs or cabins clear the tower." },
-                { "SkiResort.LiftTool.TOWER_PITCH", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope runs through it at {DEG}, steeper than {CAP}: too steep for this lift." },
+                { "SkiResort.LiftTool.TOWER_PITCH", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope runs through it at {DEG}, past the {CAP} of this lift." },
                 // Notices: shown for a few seconds after a refused click.
                 { "SkiResort.LiftTool.NOTHING_TO_BUILD", "Nothing to build yet: click both ends of the line first." },
                 { "SkiResort.LiftTool.NO_START", "Click near a lift station, or near the loose end of a lift line." },
                 { "SkiResort.LiftTool.TYPE_UNUSABLE", "This lift type cannot be drawn yet." },
-                { "SkiResort.LiftTool.SAME_END", "That is the first end: click the other one." },
-                { "SkiResort.LiftTool.SAME_STATION", "That is the first station: click the other one." },
+                { "SkiResort.LiftTool.SAME_END", "That is the first end." },
+                { "SkiResort.LiftTool.SAME_STATION", "That is the first station." },
                 { "SkiResort.LiftTool.TOO_SHORT", "These ends are too close together: a lift line needs at least {MIN}." },
                 { "SkiResort.LiftTool.TOO_LONG", "This lift type can be at most {MAX} long." },
                 { "SkiResort.LiftTool.STATION_UNUSABLE", "This station cannot take a lift line." },

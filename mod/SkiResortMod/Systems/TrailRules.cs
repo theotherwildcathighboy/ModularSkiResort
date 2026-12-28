@@ -80,6 +80,14 @@ namespace SkiResortMod.Systems
         public float SkiedDropM => float.IsNaN(DropM) ? 0f : Math.Abs(DropM);
         /// <summary>The steepest stretch of the spine that drops 30 m (RatingBandRules.DropGrade).</summary>
         public float DropGrade;
+        /// <summary>That stretch, as arc lengths (m) along the spine.</summary>
+        public float DropFromM, DropToM;
+        /// <summary>A stroke being drawn (Profile's count): the drop (m) that still fits when it goes on this steep, until it rates harder than
+        /// LeftBand. 0 = nothing to say: not steep, more than ShowLeftM, or no harder rating.</summary>
+        public float LeftM;
+        public SlopeBand LeftBand;
+        /// <summary>The stretch the rating comes from (RatingBandRules.DropDecides): the long one, else the steepest window.</summary>
+        public bool DropDecides => RatingBandRules.DropDecides(DropGrade, MaxGrade);
         /// <summary>The steepest window: its start and end as arc lengths (m) along the spine.</summary>
         public float SteepFromM, SteepToM;
         public SlopeBand Band;
@@ -124,7 +132,9 @@ namespace SkiResortMod.Systems
         public const float SmoothStepM = 2f;         // the resample step before the moving average
         public const float PointStepM = 10f;         // the saved point spacing (about; the points split the length evenly)
         public const float ControlEveryM = 50f;      // a control node about every 50 m, plus both ends
-        public const float GradeWindowM = 30f;       // the rating window (the steepest 30 m)
+        public const float GradeWindowM = RatingBandRules.PitchM;   // the rating window (the steepest 30 m)
+        public const float ShowLeftM = 20f;          // TrailProfile.LeftM shows from this much drop on: 10 m of the 30 are used
+        public const float LeftEndM = 20f;           // "this steep": the last part of the stroke
         public const float MinWidthM = 6f, MaxWidthM = 400f;   // the width range of the trail tool
         public const float MinLengthM = 30f;         // shorter strokes are refused (one grade window)
         public const int MaxPoints = 4000;           // 40 km at 10 m: a guard, not a design limit
@@ -721,9 +731,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The profile over the terrain: heights every SmoothStepM along the spine (<paramref name="heightAt"/> = the terrain
         /// height at a plan point), the drop (first minus last), the mean grade, and the steepest GradeWindowM window of the spine with its
-        /// place (the tool marks it). The band is the trail rule (RatingBandRules) on the spine: the trail's rating while SkiTrail.m_Rating
-        /// is 0.</summary>
-        public static TrailProfile Profile(TrailShape s, Func<float2, float> heightAt)
+        /// place. The band is the trail rule (RatingBandRules) on the spine: the trail's rating while SkiTrail.m_Rating
+        /// is 0. <paramref name="count"/>: with LeftM, up to the end of the rating it has, or of <paramref name="keep"/>.</summary>
+        public static TrailProfile Profile(TrailShape s, Func<float2, float> heightAt, bool count = false, SlopeBand keep = SlopeBand.Flat)
         {
             var p = new TrailProfile { MinWidthM = float.MaxValue };
             if (s == null || s.Count < 2)
@@ -755,8 +765,15 @@ namespace SkiResortMod.Systems
             p.MaxGrade = RatingBandRules.SteepestWindow(h, at, m, GradeWindowM, out int from, out int to);
             p.SteepFromM = at[from];
             p.SteepToM = at[to];
-            p.DropGrade = RatingBandRules.DropGrade(h, at, m, new int[m]);
+            var open = new int[m];
+            p.DropGrade = RatingBandRules.DropGrade(h, at, m, open, out p.DropFromM, out p.DropToM);
             p.Band = RatingBandRules.BandOf(p.DropGrade, p.MaxGrade);
+            if (count && total >= GradeWindowM && (keep == SlopeBand.Flat || keep >= p.Band))
+            {
+                p.LeftBand = (SlopeBand)math.max((int)SlopeBand.Green, math.max((int)keep, (int)p.Band));
+                float left = RatingBandRules.Budget(h, at, m, p.LeftBand, GradeWindowM, LeftEndM, open);
+                p.LeftM = left <= ShowLeftM ? left : 0f;
+            }
             return p;
         }
 
