@@ -593,6 +593,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 173 (trail rating): `RunRow` has `easier` after `steepestPct`. The band is easier than the ground of the steepest pitch
+  (`RatingBandRules.Easier`). A band that is kept from an old run and a cat track never set it.
 - 172 (snowmaking order): `snowOrderMove` takes a step in place of up / down: -1 one place earlier, 1 one place later, 0 to the front
   (`SnowCapacityRules.Move`).
 - 171 (skier of a record): `RecordRow` ends with `subject` and `skier`. `subject` is the lift, the trail or the place, and for `Vertical` the citizen. It is Null when that is gone.
@@ -1055,9 +1057,9 @@ panels keep the game's settings. The C# tooltips use vanilla's units while the c
 `SkiResort.Unit.*` keys (DisplayText), and a vanilla number line shows as text (`UnitTooltipLine`).
 
 ## European classes (contract 47, T162 rev. 2)
-European grading has its own limits on the crux grade (`gradePct`, C# `SlopeResult.RatingGrade`). Green piste: under 15 %. Blue: 15 to
-25 %. Red: 25 to 40 %. Black: 40 to 60 %. Ski route: 60 % and up. The code is `DisplayUnits.EuClassOf` and units.ts `euClassOf`, and tests
-pin both. Only the Green band splits. Red, black and route are the Blue, Black and DoubleBlack bands. Scoring, economy and saves stay on
+A European class follows the band. The Green band splits on the crux grade (`gradePct`, C# `SlopeResult.RatingGrade`): green piste
+under 15 %, blue from there. The color of a spot of ground uses 15, 25, 40 and 60 %. The code is `DisplayUnits.EuClassOf` and units.ts
+`euClassOf`, and tests pin both. Only the Green band splits. Red, black and route are the Blue, Black and DoubleBlack bands. Scoring, economy and saves stay on
 `SlopeBand`. `euGreen` (int) on ResortRow, QuickRunsState and QuickRunsPod counts the Green-band runs that show European green. The
 other Green-band runs show blue (units.ts `euCounts`). With no grade, the hub shows two discs (`euGreenBlue`, icon eugreenblue.svg). The
 world then draws blue, the hardest color of the band. No text ranks a European green against a blue (test-hub-rules T60.18).

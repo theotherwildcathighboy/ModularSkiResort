@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -644,12 +645,14 @@ namespace SkiResortMod.Systems
         /// straight track that leaves the corridor it starts in and stops at the game link to the other side. Two kinds: (1) the merged
         /// chain's own end (it starts off or ends onto an element) toward that element's nearest kept area, (2) the source end of a kept
         /// track that starts off or ends onto the merged chain toward the nearest host. A spur is an area of the merged chain. Pistes
-        /// that relate to a merged chain reach its hosts in ReachPisteEnds, which runs after this pass.</summary>
+        /// that relate to a merged chain reach its hosts in ReachPisteEnds, which runs after this pass. The nearest ends go first: two chains
+        /// on one host may want the same area, and the first spur blocks the other.</summary>
         private void MergedSpurs()
         {
+            var ends = new List<(float Dist, Elem B, Elem C, float2 End, List<int> Hosts)>();
             foreach (Elem b in m_E)
             {
-                if (!b.Merged || b.Areas.Count == 0 || Canceled)
+                if (!b.Merged || b.Areas.Count == 0)
                     continue;
                 var hosts = new List<int>(b.Areas);
                 for (int s = 0; s < 2; s++)
@@ -661,9 +664,22 @@ namespace SkiResortMod.Systems
                             continue;
                         Area near = NearArea(c, endPt, out bool linked, b.Areas);
                         if (near != null && !linked)
-                            Spur(b, endPt, hosts, near);
+                            ends.Add((GradeRaster.Inside(near.Ring, endPt) ? 0f : PlanGeometry.PointRingDistance(near.Ring, endPt), b, c, endPt, hosts));
                     }
                 }
+            }
+            foreach (var e in ends.OrderBy(x => x.Dist))   // a stable sort: equal distances keep the plan's order
+            {
+                if (Canceled)
+                    return;
+                Area near = NearArea(e.C, e.End, out bool linked, e.B.Areas);
+                if (near != null && !linked)
+                    Spur(e.B, e.End, e.Hosts, near);
+            }
+            foreach (Elem b in m_E)
+            {
+                if (!b.Merged || b.Areas.Count == 0 || Canceled)
+                    continue;
                 for (int x = 0; x < m_T.Count; x++)
                 {
                     Area xa = m_T[x];
@@ -683,13 +699,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The kept area of c nearest to p within RelationM + JunctionReachM (the relation gate's reach), and whether any area of c
-        /// is already a game link to one of the given track areas.</summary>
+        /// <summary>The kept area of c nearest to p within RelationM + 2 JunctionReachM, and whether any area of c is already a game link to
+        /// one of the given track areas. The relation gate's reach is one JunctionReachM less: ReachPisteEnds runs after the spurs and may
+        /// bring a piste that much nearer.</summary>
         private Area NearArea(Elem c, float2 p, out bool linked, List<int> tracks)
         {
             linked = false;
             Area best = null;
-            float bd = RelationM + JunctionReachM;
+            float bd = RelationM + 2f * JunctionReachM;
             foreach (int k in c.Areas)
             {
                 Area y = AreaOf(c, k);

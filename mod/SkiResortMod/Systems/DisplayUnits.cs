@@ -270,8 +270,8 @@ namespace SkiResortMod.Systems
         //   Route   60 % and up  a ski route (orange, Austria / Switzerland): no European piste color goes above black. 60 % is the
         //                        mod's double-black floor.
         // The class never crosses a SlopeBand boundary: red, black and route ARE the Blue, Black and DoubleBlack bands (their floors are
-        // the same 25 / 40 / 60 %), and the Green band splits into green and blue. The difficulty layer only moves Blue to Green (WideEase,
-        // crux under 27 %: European blue) or a black crux to Blue / Black (European red / black), so the class follows the band.
+        // the same 25 / 40 / 60 %), and the Green band splits into green and blue. The trail rule (RatingBandRules) may rate a trail one
+        // band easier than the ground of its steepest pitch (a 30 % pitch on a Green trail: European blue), so the class follows the band.
         // Scoring, bands, economy and saves stay on SlopeBand: a European green and a European blue are the same band and score the same.
         public const float EuGreenMaxPct = 15f;
 

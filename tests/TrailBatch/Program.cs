@@ -84,6 +84,7 @@ namespace TrailBatch
             Geometry();
             ProfileEven();
             ProfilePitch();
+            RealTrailTests();
             Money();
             Capacity();
             Snow();
@@ -324,7 +325,7 @@ namespace TrailBatch
             TrailProfile p = TrailRules.Profile(s, q => 1000f - 0.3f * q.y);
             Check(Near(p.MaxGrade, 0.3f, 1e-3f) && Near(p.MeanGrade, 0.3f, 1e-3f) && Near(p.DropM, 120f, 0.01f), "TB-7a",
                   $"an even 30 % slope: max {p.MaxGrade}, mean {p.MeanGrade}, drop {p.DropM}");
-            Check(p.Band == SkiSlopeClassifier.BandOf(0.3f) && Near(p.TopM, 1000f, 0.01f) && Near(p.BottomM, 880f, 0.01f), "TB-7b", "band and heights");
+            Check(p.Band == SlopeBand.Blue && Near(p.DropGrade, 0.3f, 1e-3f) && Near(p.TopM, 1000f, 0.01f) && Near(p.BottomM, 880f, 0.01f), "TB-7b", "band and heights");
             Check(Near(p.AreaM2, 12000f, 0.5f) && p.MinWidthM == 30f && p.MaxWidthM == 30f && Near(p.LengthM, 400f, 0.01f), "TB-7c", "area, widths, length");
             Check(Near(p.SteepToM - p.SteepFromM, TrailRules.GradeWindowM, 0.01f), "TB-7d", "the window is GradeWindowM long");
             TrailProfile none = TrailRules.Profile(s, null);
@@ -345,8 +346,9 @@ namespace TrailBatch
             TrailProfile p = TrailRules.Profile(s, h);
             Check(Near(p.MaxGrade, 0.6f, 0.01f), "TB-8a", $"the steepest 30 m is the pitch: {p.MaxGrade}");
             Check(p.SteepFromM >= 199f && p.SteepToM <= 241f, "TB-8b", $"the window lies on the pitch: {p.SteepFromM}-{p.SteepToM}");
-            Check(p.Band == SkiSlopeClassifier.BandOf(p.MaxGrade) && p.Band > SkiSlopeClassifier.BandOf(p.MeanGrade), "TB-8c",
-                  $"the pitch rates the trail ({p.Band}) above its mean ({SkiSlopeClassifier.BandOf(p.MeanGrade)})");
+            // the pitch drops 24 m; 60 m more at 10 % make the 30 m: S = 30 / 100. P = 60 % alone makes it black.
+            Check(Near(p.DropGrade, 0.3f, 0.01f) && p.Band == RatingBandRules.BandOf(p.DropGrade, p.MaxGrade) && p.Band > SkiSlopeClassifier.BandOf(p.MeanGrade), "TB-8c",
+                  $"the pitch rates the trail ({p.Band}, S {p.DropGrade}) above its mean ({SkiSlopeClassifier.BandOf(p.MeanGrade)})");
         }
 
         // TB-9..12: money

@@ -1,21 +1,16 @@
-// Difficulty view for the drawing tooltip, in its own partial so the shipped file stays untouched.
+// Difficulty view for the drawing tooltip: the crux band beside the readout's own (rated) band.
 // Reads m_Result under TryGetReadout's gates, so it is valid only when the readout is.
-// Hysteresis: when the rated band equals the crux band, the code shows the readout's own hysteresis band.
-// Otherwise it shows the rated band directly (the steep-share cap boundary is not a single grade threshold).
 
 namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRunDrawFeedbackSystem
     {
-        /// <summary>Band is the band to show. The rest comes from the classifier (SlopeResult).</summary>
+        /// <summary>Easier: the band shown is easier than the ground of the steepest pitch. The crux band comes from the classifier.</summary>
         public struct Difficulty
         {
             public bool Valid;
-            public SlopeBand Band;
             public SlopeBand CruxBand;
-            public SlopeNote Note;
-            public float WidthM;         // mean extent over the crux stretch, m (-1 = unknown)
-            public float SteepShare;     // fraction of cells at/above the crux band's floor (Capped only)
+            public bool Easier;
         }
 
         /// <summary>True only when TryGetReadout is true (same gates, same one-frame lag).</summary>
@@ -27,10 +22,7 @@ namespace SkiResortMod.Systems
             SlopeResult res = m_Result;
             d.Valid = true;
             d.CruxBand = res.CruxBand;
-            d.Note = res.Note;
-            d.WidthM = res.CruxWidthM;
-            d.SteepShare = res.SteepShare;
-            d.Band = res.Band != res.CruxBand ? res.Band : r.Band;
+            d.Easier = r.Band < res.CruxBand;
             return true;
         }
     }

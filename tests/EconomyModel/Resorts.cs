@@ -91,7 +91,11 @@ namespace EconomyModel
                 Trails.Add(new Trail
                 {
                     Name = prefix + (i + 1), Ha = ha / n, LengthM = lengthM, BottomM = bottom, TopM = bottom + dropM, Kind = kind, Guns = i < guns,
+#if RULES_113
                     Band = (byte)SkiSlopeClassifier.BandOf(dropM / lengthM),
+#else
+                    Band = (byte)RatingBandRules.BandOf(dropM / lengthM, dropM / lengthM),   // an even slope
+#endif
                 });
             }
         }

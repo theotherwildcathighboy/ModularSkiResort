@@ -27,10 +27,7 @@ namespace SkiResortMod.Systems
         public const string KeyLength = "SkiResort.Tooltip.RUN_LENGTH";
         public const string KeySteepest = "SkiResort.Tooltip.STEEPEST_PATCH";
         public const string KeySlope = "SkiResort.Tooltip.SLOPE_AVG_MAX"; // "Avg {AD} · steepest {SD}"
-        public const string KeySlopeNarrow = "SkiResort.Tooltip.SLOPE_AVG_MAX_NARROW"; // + "· narrow {W} at the crux"
-        public const string KeySlopeWide = "SkiResort.Tooltip.SLOPE_AVG_MAX_WIDE"; // + "· wide {W} at the crux"
-        public const string KeySlopeShare = "SkiResort.Tooltip.SLOPE_AVG_MAX_SHARE"; // + "· only {SS} of the run is steeper than {ST}"
-        public const string KeySlopeGentle = "SkiResort.Tooltip.SLOPE_AVG_MAX_GENTLE"; // + "· gentle run, short steep pitch"
+        public const string KeySlopeEasier = "SkiResort.Tooltip.SLOPE_AVG_MAX_EASIER"; // + why the rating is easier than the steepest pitch
 
         /// <summary>Built once, North American by (int)SlopeBand (Flat 0 .. DoubleBlack 4).</summary>
         private static readonly LocalizedString[] BandText =
@@ -66,8 +63,8 @@ namespace SkiResortMod.Systems
         private IntTooltip m_Drop;
         private UnitTooltipLine m_LengthUnits, m_DropUnits;   // the two as text while Options > Lengths differs from the game's setting
         private StringTooltip m_Slope; // "Avg 18 ° (32 %) · steepest 31 ° (60 %)", rebuilt only when a rounded number changes
-        private float m_SlopeAd = -1f, m_SlopeSd = -1f, m_SlopeSt = -1f;   // degrees, one decimal
-        private int m_SlopeKind = -1, m_SlopeW = -1, m_SlopeSs = -1; // suffix kind (SkiRunRater.SlopeNoteLine) and its numbers
+        private float m_SlopeAd = -1f, m_SlopeSd = -1f;   // degrees, one decimal
+        private bool m_SlopeEasier;      // the line says why the rating is easier than the steepest pitch
         private int m_SlopeUnits = -1;   // DisplayState.Packed the line was built in (slope format, lengths)
         private FloatTooltip m_Steepest; // steepest avoidable patch (line 5), degrees
         private int m_ShownBand = -1; // band currently written into m_Grade.value
@@ -169,10 +166,9 @@ namespace SkiResortMod.Systems
                     return;
 
                 // Lines 1-5, the rating lines. Defensive: an out-of-contract band shows none of them rather than garbage.
-                // Line 1 takes the rated band from the classifier result. The readout's own Band is the crux band and stays the input
-                // of line 5.
+                // Line 5 compares with the crux band: the ground of the steepest pitch, not the trail's rating.
                 bool haveDiff = m_Feedback.TryGetDifficulty(out SkiRunDrawFeedbackSystem.Difficulty dif);
-                int band = haveDiff ? (int)dif.Band : (int)r.Band;
+                int band = (int)r.Band;
                 if (band >= 0 && band < BandText.Length)
                 {
                     // Band. Assign the struct only on change (object.Equals boxes, see engine notes). European grading names the class of the
@@ -216,44 +212,15 @@ namespace SkiResortMod.Systems
                     if (SkiRunRater.SlopeReadout(r.MeanGrade, r.RatingGrade, r.SteepestGrade,
                             out float avgDeg, out float maxDeg))
                     {
-                        // The suffix naming the deciding factor (width / steep share / gentle run), if any.
-                        SkiRunRater.SlopeNoteLine noteKind = SkiRunRater.SlopeNoteLine.None;
-                        int noteW = 0, noteSs = 0;
-                        float noteSt = 0f;
-                        if (haveDiff)
-                            noteKind = SkiRunRater.NoteLine(dif.Note, dif.WidthM, dif.SteepShare, dif.CruxBand, out noteW, out noteSs, out noteSt);
+                        bool easier = haveDiff && dif.Easier;
                         int units = DisplayState.Packed;
-                        if (avgDeg != m_SlopeAd || maxDeg != m_SlopeSd || units != m_SlopeUnits ||
-                            (int)noteKind != m_SlopeKind || noteW != m_SlopeW || noteSs != m_SlopeSs || noteSt != m_SlopeSt)
+                        if (avgDeg != m_SlopeAd || maxDeg != m_SlopeSd || units != m_SlopeUnits || easier != m_SlopeEasier)
                         {
                             ILocElement ad = DisplayText.SlopeDeg(avgDeg), sd = DisplayText.SlopeDeg(maxDeg);   // degrees or percent
-                            switch (noteKind)
-                            {
-                                case SkiRunRater.SlopeNoteLine.Narrow:
-                                case SkiRunRater.SlopeNoteLine.Wide:
-                                    m_Slope.value = LocalizedString.Id(noteKind == SkiRunRater.SlopeNoteLine.Narrow ? KeySlopeNarrow : KeySlopeWide,
-                                        ("AD", ad), ("SD", sd),
-                                        ("W", DisplayText.Length(noteW))); // m or yd (Options > Lengths and elevation)
-                                    break;
-                                case SkiRunRater.SlopeNoteLine.Share:
-                                    m_Slope.value = LocalizedString.Id(KeySlopeShare,
-                                        ("AD", ad), ("SD", sd),
-                                        ("SS", DisplayText.Percent(noteSs)),
-                                        ("ST", DisplayText.SlopeDeg(noteSt)));
-                                    break;
-                                case SkiRunRater.SlopeNoteLine.Gentle:
-                                    m_Slope.value = LocalizedString.Id(KeySlopeGentle, ("AD", ad), ("SD", sd));
-                                    break;
-                                default:
-                                    m_Slope.value = LocalizedString.Id(KeySlope, ("AD", ad), ("SD", sd));
-                                    break;
-                            }
+                            m_Slope.value = LocalizedString.Id(easier ? KeySlopeEasier : KeySlope, ("AD", ad), ("SD", sd));
                             m_SlopeAd = avgDeg;
                             m_SlopeSd = maxDeg;
-                            m_SlopeKind = (int)noteKind;
-                            m_SlopeW = noteW;
-                            m_SlopeSs = noteSs;
-                            m_SlopeSt = noteSt;
+                            m_SlopeEasier = easier;
                             m_SlopeUnits = units;
                         }
                         AddMouseTooltip(m_Slope);
@@ -261,7 +228,7 @@ namespace SkiResortMod.Systems
 
                     // Steepest patch (avoidable): connected, a real margin above the crux, a different rounded percentage, a higher band than the
                     // shown one (SlopeBatch sweeps it).
-                    if (SkiSlopeClassifier.SteepestPatchShown(r.RatingGrade, r.SteepestGrade, r.Band, r.Connected))
+                    if (SkiSlopeClassifier.SteepestPatchShown(r.RatingGrade, r.SteepestGrade, haveDiff ? dif.CruxBand : r.Band, r.Connected))
                     {
                         DisplayText.SetSlope(m_Steepest, r.SteepestGrade);
                         AddMouseTooltip(m_Steepest);

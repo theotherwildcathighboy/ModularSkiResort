@@ -21,6 +21,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- RealTrails.cs (TB-RT1..RT4): eleven real trails with their ground -->
+    <Compile Include="RealTrails.cs" />
+    <None Include="real-trails.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
     <Compile Include="TrailSnow.cs" />
@@ -191,6 +194,7 @@
     <!-- TrailRules' pure dependencies: the fee table, the feature view, the capacity rule and the rater's bands -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RatingBandRules.cs" Link="RatingBandRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <!-- SkiResortScore.cs's pure dependencies (the set tests/SaveBatch links) -->

@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiRunDrawFeedbackSystem : GameSystemBase
     {
         /// <summary>What the tooltip shows. Band is the display band (with SkiSlopeClassifier.DisplayHysteresis while the same Temp is
-        /// live) of RatingGrade. RatingGrade = the crux of the easiest line (ring mode) or the k-th largest 20 m window (polyline mode).
+        /// live) of the trail rule (RatingBandRules). RatingGrade = the crux of the easiest line (ring mode) or the k-th largest 20 m window (polyline mode).
         /// SteepestGrade = "the steepest patch, avoidable or not" (equal to RatingGrade in polyline mode, where a line has one path).
         /// Connected = false when the run's Mask split into parts and the rating used P90 instead. Grades are fractions (0.15 = 15 %), Drop in
         /// meters. Length = SlopeResult.Length, horizontal meters.</summary>
@@ -976,7 +976,7 @@ namespace SkiResortMod.Systems
                 m_Readout.Length = m_Result.Length;
                 LengthRect = m_Result.LengthRect;
                 AxisLength = m_Result.AxisLength;
-                m_Readout.Band = DisplayBand(m_Result.RatingGrade);
+                m_Readout.Band = DisplayBand();
                 P90Grade = m_Result.P90Grade;
                 TopZoneCells = m_Result.TopZoneCells;
                 BottomZoneCells = m_Result.BottomZoneCells;
@@ -1042,12 +1042,17 @@ namespace SkiResortMod.Systems
             return SkiRunRater.IsRated(s);
         }
 
-        /// <summary>Band changes only when RatingGrade passes a threshold by &gt;= DisplayHysteresis while the same Temp is live. up =
-        /// BandOf(r - H) is the band the rating clears by H. down = BandOf(r + H) is the highest band within H. The shown band is kept
-        /// while it lies in [up, down].</summary>
-        private SlopeBand DisplayBand(float rating)
+        /// <summary>The band with both grades of the last result moved by <paramref name="by"/>. No easiest line (a polyline, a broken Mask):
+        /// the ground band of the rating, as the classifier.</summary>
+        private SlopeBand BandMovedBy(float by) => m_Result.DropGrade >= 0f
+            ? RatingBandRules.BandOf(m_Result.DropGrade + by, m_Result.RatingGrade + by)
+            : SkiSlopeClassifier.BandOf(m_Result.RatingGrade + by);
+
+        /// <summary>The band changes only when a grade passes its limit by &gt;= DisplayHysteresis while the same Temp is live. up is the
+        /// band the grades clear by H. down is the highest band within H. The shown band is kept while it lies in [up, down].</summary>
+        private SlopeBand DisplayBand()
         {
-            SlopeBand raw = SkiSlopeClassifier.BandOf(rating);
+            SlopeBand raw = m_Result.Band;
             if (!m_ShownBandValid)
             {
                 m_ShownBandValid = true;
@@ -1055,8 +1060,8 @@ namespace SkiResortMod.Systems
                 return raw;
             }
             float h = SkiSlopeClassifier.DisplayHysteresis;
-            SlopeBand up = SkiSlopeClassifier.BandOf(rating - h);
-            SlopeBand down = SkiSlopeClassifier.BandOf(rating + h);
+            SlopeBand up = BandMovedBy(-h);
+            SlopeBand down = BandMovedBy(h);
             if (m_ShownBand < up)
                 m_ShownBand = up;
             else if (m_ShownBand > down)

@@ -531,6 +531,7 @@ export const HUB_LOC = {
   moneyMonthsTipRun: ["SkiResort.Hub.MONEY_MONTHS_TIP[Run]", "Sale months follow each other. They have at most 3 price rises."],
   cruxPitch: ["SkiResort.Tooltip.CRUX_PITCH", "Steepest pitch"],
   steepestPatch: ["SkiResort.Tooltip.STEEPEST_PATCH", "Steepest spot"],
+  runEasier: ["SkiResort.Hub.RUN_EASIER", "Its steepest pitch is too short or mild to rate harder."],
 
   liftsEmpty: ["SkiResort.Hub.LIFTS_EMPTY", "No lifts yet."],
   liftLine2SectionMissing: ["SkiResort.Hub.LIFT_LINE2[SectionMissing]", "Gap in the line"],
@@ -1172,7 +1173,7 @@ export const HUB_LOC = {
   /* Old-run conversion: the conversion card and its notice line */
   convertTitle: ["SkiResort.Hub.CONVERT_CARD[Title]", "Runs from an older version"],
   convertTip: ["SkiResort.Hub.CONVERT_CARD[Tip]", "Old runs become trails and bowls. They stay closed until you keep the trails or undo the conversion."],
-  convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, rating, snow, glade trees and the fees you paid. Cat tracks stay graded."],
+  convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, rating, snow, glade trees and paid fees. Cat tracks stay graded."],
   convertFrozen: ["SkiResort.Hub.CONVERT_CARD[Frozen]", "Old runs earn nothing and draw no skiers until you choose."],
   convertBackup: ["SkiResort.Hub.CONVERT_CARD[Backup]", "A backup save is made first."],
   convertBackupFailed: ["SkiResort.Hub.CONVERT_CARD[BackupFailed]", "The backup save failed. Nothing changed."],
@@ -1397,7 +1398,7 @@ export const HUB_LOC = {
   mapExportScreen: ["SkiResort.Hub.TRAIL_MAP_EXPORT_SIZE[Screen]", "Screen"],
   mapExportScreenTip: ["SkiResort.Hub.TRAIL_MAP_EXPORT_SIZE_TIP[Screen]", "The size of the game window."],
   mapExportPoster: ["SkiResort.Hub.TRAIL_MAP_EXPORT_SIZE[Poster]", "Poster"],
-  mapExportPosterTip: ["SkiResort.Hub.TRAIL_MAP_EXPORT_SIZE_TIP[Poster]", "4096 by 2560 pixels, with stats, a map key and lists of lifts and trails."],
+  mapExportPosterTip: ["SkiResort.Hub.TRAIL_MAP_EXPORT_SIZE_TIP[Poster]", "4096 by 2560 pixels, with stats, a key and the lifts and trails."],
   mapExportNoLabels: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NO_LABELS", "No labels"],
   mapExportNoLabelsTip: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NO_LABELS_TIP", "Only the painting."],
   mapExportSaving: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[Saving]", "Saving the picture"],
@@ -2117,9 +2118,9 @@ export const HUB_FMT = {
   quickLiftPlacedWhy: ["SkiResort.Tooltip.QUICK_LIFT_STATE[StationsPlacedWhy]", "Stations placed, no line: {WHY}"],
   quickLiftRefused: ["SkiResort.Tooltip.QUICK_LIFT_STATE[Refused]", "Not built: {WHY}"],
   quickLiftFitting: ["SkiResort.Tooltip.QUICK_LIFT_STATE[NeedsFitting]", "Towers need fitting by hand: {WHY}"],
-  quickLiftBuiltFlagged: ["SkiResort.Tooltip.QUICK_LIFT_STATE[BuiltFlagged]", "Built. Tower {TOWER} bends the rope {BEND} degrees, its limit is {CAP}."],
-  quickLiftFlaggedAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FlaggedAt]", "Builds flagged. Tower {TOWER} bends the rope {BEND} degrees, its limit is {CAP}."],
-  quickLiftFittingAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FittingAt]", "Towers need fitting by hand. Tower {TOWER} bends the rope {BEND} degrees, its limit is {CAP}."],
+  quickLiftBuiltFlagged: ["SkiResort.Tooltip.QUICK_LIFT_STATE[BuiltFlagged]", "Built. Tower {TOWER} bends the rope {BEND} degrees, at most {CAP}."],
+  quickLiftFlaggedAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FlaggedAt]", "Builds flagged. Tower {TOWER} bends the rope {BEND} degrees, at most {CAP}."],
+  quickLiftFittingAt: ["SkiResort.Tooltip.QUICK_LIFT_STATE[FittingAt]", "Towers need fitting by hand. Tower {TOWER} bends the rope {BEND} degrees, at most {CAP}."],
   quickLiftFlagTip: ["SkiResort.Hub.QUICK_LIFT_FLAG_TIP", "The rope bends too much at tower {TOWER}, {ALONG} from the base station."],
   /* Old-run conversion */
   convertIntro: ["SkiResort.Hub.CONVERT_FMT[Intro]", "Old runs in this save: {N}"],

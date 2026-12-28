@@ -1,4 +1,4 @@
-// Pure, deterministic slope rating of a ski-run polygon: RatingGrade = the crux of the easiest line (a minimax path between the end zones). A difficulty layer then moves the band.
+// Pure, deterministic slope rating of a ski-run polygon: RatingGrade = the crux of the easiest line (a minimax path between the end zones). RatingBandRules gives the trail's band.
 // Entities-free on purpose. The usings are System, System.Collections.Generic and Unity.Mathematics ONLY. So the same file compiles
 // into the net48 mod (default **/*.cs glob) AND links into the net8 headless test host tests/SlopeBatch.
 // Contract: no static mutable state (consts only), never logs, never throws on bad input (every degenerate input returns a
@@ -22,19 +22,12 @@ namespace SkiResortMod.Systems
         DoubleBlack = 4,
     }
 
-    /// <summary>Difficulty layer: why SlopeResult.Band differs from (or nearly differs from) BandOf(RatingGrade). None = the crux
-    /// band stands. Capped = a black (double black) crux capped one band down by the steep-cell share. WideEase = a crux just above
-    /// the green/blue boundary on a wide gentle run rounded down to green. NarrowKept = retired (width alone does not keep
-    /// a band; FinishBand never sets it, the value stays for the enum and the tooltip mapping). LongKept = the cap WOULD have applied but the crux pitch is at least
-    /// CruxLengthForBlack long (the length decides). GreenMean = a black or double black crux on a run whose MEAN grade is green, rated blue.</summary>
+    /// <summary>Why SlopeResult.Band differs from CruxBand. Capped = the trail rates easier than its steepest pitch reads as ground: the
+    /// steep part is too short, or under the trail limits (RatingBandRules).</summary>
     public enum SlopeNote : byte
     {
         None = 0,
         Capped = 1,
-        WideEase = 2,
-        NarrowKept = 3,
-        LongKept = 4,
-        GreenMean = 5,
     }
 
     public enum SlopeStatus
@@ -96,7 +89,7 @@ namespace SkiResortMod.Systems
     public sealed class SlopeResult
     {
         public SlopeStatus Status;
-        public SlopeBand Band;  // THE rated band: BandOf(RatingGrade) moved by the difficulty layer (CruxBand, Note) in ring mode
+        public SlopeBand Band;  // THE rated band: RatingBandRules.BandOf(DropGrade, RatingGrade) in ring mode
         public float RatingGrade, MeanGrade, Drop, MinHeight, MaxHeight, Area, FallCoherence;
         public float2 FallLine;
         public readonly float[] BandShare = new float[5];
@@ -129,22 +122,20 @@ namespace SkiResortMod.Systems
         public float LengthRect;                // m, ring: (P + sqrt(max(0, P² − 16A))) / 4 over the sanitized ring (closing edge included), polyline 0
         public float AxisLength;                // m, ring: ZoneByFallLine ? fall-line key range of the inside cells + step : 0, polyline 0
 
-        // The difficulty layer
+        // The trail's band
         // on top of the crux. RatingGrade stays the raw crux (the oracle, "Steepest pitch").
         // Band = the band the run is RATED (the catalog, the hub and the economy read it). Polyline mode,
         // a broken Mask (!Connected) and cleared results: CruxBand == Band, BandGrade == RatingGrade,
-        // Note None. Evaluated in ring mode only when the crux band is Blue, Black or Double black.
-        public SlopeBand CruxBand;              // BandOf(RatingGrade): the crux's own band
-        public float BandGrade;                 // the grade Band reads: RatingGrade, or when the layer moved the band the crux limited to just below the band's ceiling (a DisplayBand input)
-        public SlopeNote Note;                  // why Band moved / nearly moved (SlopeNote)
-        public float SteepShare;                // black/double-black crux: share of inside cells at/above the band floor (40 / 60 %), unweighted, else 0
-        public float CruxPitchM;                // black/double-black crux: length of the crux pitch along the easiest line, m: the stretch at/above the band floor (+ EndZoneDepthM per end it touches), no blur allowance, else 0
-        public float CruxWidthM;                // mean perpendicular extent over the crux stretch, m. -1 = not evaluated / no usable fall line
+        // Note None, DropGrade -1.
+        public SlopeBand CruxBand;              // BandOf(RatingGrade): the crux's own band as ground
+        public float DropGrade;                 // the steepest stretch of the easiest line that drops 30 m (RatingBandRules.DropGrade). -1 = no easiest line
+        public float BandGrade;                 // RatingGrade held inside Band's own ground range (RatingBandRules.GradeInBand)
+        public SlopeNote Note;                  // why Band is easier than CruxBand (SlopeNote)
 
-        // Classifier-private: the easiest line (cell indices, bottom zone -> top zone) the crux pass walked,
-        // and the index of the crux cell on it. Grown, never shrunk.
+        // Classifier-private: the easiest line (cell indices, bottom zone -> top zone) the crux pass walked. Grown, never shrunk.
         internal int[] Path;
-        internal int PathLen, PathCrux;
+        internal int PathLen;
+        internal float[] LineH, LineD;          // its heights and distances, top end first (LineDropGrade)
 
         // Classifier-private: |Σg| / n, the mean box gradient's magnitude (ring mode) — the
         // end-zone key gate's input, kept so CruxForTest re-decides the key exactly as Classify.
@@ -169,11 +160,8 @@ namespace SkiResortMod.Systems
             CruxBand = SlopeBand.Flat;
             BandGrade = 0f;
             Note = SlopeNote.None;
-            SteepShare = 0f;
-            CruxPitchM = 0f;
-            CruxWidthM = -1f;
+            DropGrade = -1f;
             PathLen = 0;
-            PathCrux = 0;
             RatingGrade = 0f;
             SteepestGrade = 0f;
             P90Grade = 0f;
@@ -221,19 +209,7 @@ namespace SkiResortMod.Systems
 
         // Crux end zones (key, size and cap: EngineNotes/SkiSlopeClassifier.md). RatingBuckets = the counting-sort resolution of the
         // per-cell values: bucket = min(2047, (int)(o·1024)), i.e. 1/1024 = 0.098 % grade wide up to 200 %.
-        // Difficulty layer, applied AFTER the crux (see FinishBand). The reason for each constant is in the same note:
-        //  SteepShareForBlack, DoubleBlackShare  steep-cell share below which a black / double black crux is capped one band
-        //  CruxLengthForBlack                    a pitch whose own steep stretch is this long is never capped (no blur allowance)
-        //  CapMaxOverFloor                       only a BORDERLINE band is capped (crux < floor + 10 pp)
-        //  WideRunM, WideEase                    a wide run with a crux just above the green/blue boundary rounds down to green
-        public const float SteepShareForBlack = 0.15f, DoubleBlackShare = 0.10f, CruxLengthForBlack = 40f;
-        public const float CapMaxOverFloor = 0.10f, WideRunM = 60f, WideEase = 0.02f;
-        //  GreenMeanKeepsBlueMax 25 %  a run whose MEAN grade is below this (the green band, the classifier's own green/blue
-        //                           boundary) rates at most BLUE however short and steep its crux, unless the unavoidable pitch
-        //                           is CruxLengthForBlack or longer: a cat track is narrow and has a short kick. It is not a
-        //                           black diamond. The share, margin and width rules do not apply to it.
-        public const float GreenMeanKeepsBlueMax = GradeBlue;
-
+        // The limits of a whole trail are RatingBandRules', applied after the crux (FinishBand).
         public const float EndZoneShare = 0.10f, EndZoneMaxM2 = 2000f;
         public const float EndZoneDepthM = 20f, EndZoneMinMeanGrade = 0.03f, EndZoneMinCoherence = 0.5f;
         public const int RatingBuckets = 2048;
@@ -854,7 +830,7 @@ namespace SkiResortMod.Systems
                 result.SteepestGrade = result.RatingGrade;
                 result.P90Grade = result.RatingGrade;
                 result.Connected = true;
-                result.CruxBand = result.Band;  // no lattice, no difficulty layer
+                result.CruxBand = result.Band;  // no lattice, no easiest line
                 result.BandGrade = result.RatingGrade;
             }
             result.Status = status;
@@ -1073,7 +1049,7 @@ namespace SkiResortMod.Systems
             // MeanGradient and FallCoherence: the end-zone key gate reads them, so they are set
             // above on every path).
             Crux(grid, result, endZoneShare, endZoneMaxM2, endZoneDepthM, endZoneMinMeanGrade, endZoneMinCoherence);
-            FinishBand(grid, result);  // Band = BandOf(RatingGrade) moved by the difficulty layer
+            FinishBand(grid, result);
 
             // Run length = max(equivalent rectangle, fall-line extent). Reads only the sanitized points and AxisLength (set by Crux).
             // It writes only the three length fields. No rating output depends on them.
@@ -1491,11 +1467,10 @@ namespace SkiResortMod.Systems
                 return; // cannot happen once connected. CruxValid stays false
 
             // Walk bottom -> top. The ">=" lets a later (nearer the top) cell win ties.
-            // The walked cells are also recorded (bottom -> top) so the difficulty layer can
-            // measure the crux pitch and its width without a second traversal.
+            // The walked cells are also recorded (bottom -> top): FinishBand measures the line on them.
             Grow(ref result.Path, n + 2);
             int[] path = result.Path;
-            int pathLen = 0, pathCrux = 0;
+            int pathLen = 0;
             int crux = found, cur = found, steps = 0;
             float cruxValue = cg[found];
             while (true)
@@ -1506,7 +1481,6 @@ namespace SkiResortMod.Systems
                 {
                     cruxValue = cg[cur];
                     crux = cur;
-                    pathCrux = pathLen - 1;
                 }
                 int p = uf[cur];
                 if (p < 0 || ++steps > n)
@@ -1514,17 +1488,16 @@ namespace SkiResortMod.Systems
                 cur = p;
             }
             result.PathLen = pathLen;
-            result.PathCrux = pathCrux;
             result.CruxValid = true;
             result.CruxJ = crux / nx;
             result.CruxI = crux - result.CruxJ * nx;
             result.CruxHeight = h[crux];
         }
 
-        // ================================================================== Difficulty layer
+        // ================================================================== The trail's band
 
         /// <summary>Floor of a band's grade range (Green 6 %, Blue 25 %, Black 40 %, Double black 60 %).</summary>
-        private static float FloorOf(SlopeBand band)
+        internal static float FloorOf(SlopeBand band)
         {
             switch (band)
             {
@@ -1536,12 +1509,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Sets Band / CruxBand / BandGrade / Note and the evidence fields from the finished crux pass. Pure: reads only the
-        /// result (CellGrade, the recorded easiest line Path, FallLine, MeanGrade, RatingGrade) and the grid's Mask, with no terrain sampling and
-        /// no allocation. Three rules: steep-share cap, green mean (checked before the share rule) and wide ease. Their text and
-        /// constants are in EngineNotes/SkiSlopeClassifier.md ("Near FinishBand"). Widths need a usable fall line (ZoneByFallLine).
-        /// Without one, width is unknown (CruxWidthM -1) and no width rule fires. Polyline mode, a broken Mask (the rating is the P90
-        /// fallback, no easiest line) and ShortRun results with no valid crux keep Band = BandOf(RatingGrade).</summary>
+        /// <summary>Sets Band / CruxBand / DropGrade / BandGrade / Note from the finished crux pass. Pure: reads only the result (RatingGrade,
+        /// the recorded easiest line Path) and the grid's Heights, with no terrain sampling. The rule is RatingBandRules.BandOf of DropGrade
+        /// and RatingGrade. Polyline mode, a broken Mask (the rating is the P90 fallback, no easiest line) and results with no valid crux keep
+        /// Band = BandOf(RatingGrade).</summary>
         private static void FinishBand(SlopeGrid grid, SlopeResult result)
         {
             float rating = result.RatingGrade;
@@ -1550,167 +1521,46 @@ namespace SkiResortMod.Systems
             result.Band = crux;
             result.BandGrade = rating;
             result.Note = SlopeNote.None;
-            result.SteepShare = 0f;
-            result.CruxPitchM = 0f;
-            result.CruxWidthM = -1f;
-            if (!result.Connected || !result.CruxValid || result.PathLen < 1 || result.PathCrux < 0 || result.PathCrux >= result.PathLen ||
-                !SkiMath.IsFinite(rating) || !SkiMath.IsFinite(result.MeanGrade))
+            result.DropGrade = -1f;
+            if (!result.Connected || !result.CruxValid || result.PathLen < 1 || !SkiMath.IsFinite(rating))
                 return;
-            if (crux != SlopeBand.Blue && crux != SlopeBand.Black && crux != SlopeBand.DoubleBlack)
-                return;
+            // No stretch of the line is steeper than its steepest pitch: the even sharing inside a bent chord can read a tenth more than an
+            // even slope has. So a trail never rates harder than the ground of its steepest pitch.
+            result.DropGrade = math.min(LineDropGrade(grid, result), rating);
+            result.Band = RatingBandRules.BandOf(result.DropGrade, rating);
+            result.BandGrade = RatingBandRules.GradeInBand(result.Band, rating);
+            if (result.Band < crux)
+                result.Note = SlopeNote.Capped;
+        }
 
-            int nx = grid.Nx, nz = grid.Nz;
+        /// <summary>S of the easiest line (RatingBandRules.DropGrade): the node heights of its cells, top end first, and the distance along it
+        /// in chords of about ChordM, shared out evenly between the cells of a chord.</summary>
+        private static float LineDropGrade(SlopeGrid grid, SlopeResult result)
+        {
+            int n = result.PathLen, nx = grid.Nx;
+            if (n < 2)
+                return result.RatingGrade;                     // a line of one cell: its own pitch is all there is
             float s = grid.Step;
-            float[] cg = result.CellGrade;
+            Grow(ref result.LineH, n);
+            Grow(ref result.LineD, n);
+            Grow(ref result.Queue, n);
+            float[] lineH = result.LineH, lineD = result.LineD, h = grid.Heights;
             int[] path = result.Path;
-            int pathLen = result.PathLen, pc = result.PathCrux;
-            float floor = FloorOf(crux);
-
-            // The crux stretch: the cells of the easiest line around the crux cell that read at/above the
-            // crux band's floor (the line is recorded bottom -> top, indices lo..hi, lo the downhill end).
-            int lo = pc, hi = pc;
-            while (lo > 0 && cg[path[lo - 1]] >= floor)
-                lo--;
-            while (hi < pathLen - 1 && cg[path[hi + 1]] >= floor)
-                hi++;
-            double stretchM = s;                           // one cell long at least
-            for (int k = lo; k < hi; k++)
+            for (int k = 0; k < n; k++)
+                lineH[k] = h[path[n - 1 - k]];                 // the path is recorded bottom -> top
+            int per = math.max(1, (int)math.round(RatingBandRules.ChordM / s));
+            double along = 0.0;
+            lineD[0] = 0f;
+            for (int a = 0; a < n - 1; a += per)
             {
-                int d = path[k + 1] - path[k];
-                stretchM += (d == 1 || d == -1 || d == nx || d == -nx) ? s : 1.41421356 * s;   // 8-neighbor step: orthogonal or diagonal
+                int b = math.min(n - 1, a + per), p = path[n - 1 - a], q = path[n - 1 - b];
+                double di = p % nx - q % nx, dj = p / nx - q / nx;
+                double chord = s * math.sqrt(di * di + dj * dj);
+                for (int k = a + 1; k <= b; k++)
+                    lineD[k] = (float)(along + chord * (k - a) / (b - a));
+                along += chord;
             }
-            // A stretch that reaches an end of the easiest line is cut by the end zone (the line starts / ends inside it, engine notes limit (a)).
-            // The pitch may continue into the zone. So each touched end adds the zone depth, and a short-looking wall is not capped.
-            if (lo == 0)
-                stretchM += EndZoneDepthM;
-            if (hi == pathLen - 1)
-                stretchM += EndZoneDepthM;
-
-            // Perpendicular direction of the mean fall line (lattice axes i <-> x, j <-> z).
-            bool haveAxis = result.ZoneByFallLine && (result.FallLine.x != 0f || result.FallLine.y != 0f);
-            float px = -result.FallLine.y, pz = result.FallLine.x;
-            int wideSide = (int)math.ceil(WideRunM / s) + 1;
-
-            if (crux == SlopeBand.Blue)
-            {
-                // Rule 2: wide ease at the green/blue boundary.
-                if (rating < GradeBlue + WideEase && result.MeanGrade < GradeBlue && haveAxis)
-                {
-                    float w = StretchWidth(grid.Mask, nx, nz, path, lo, hi, px, pz, s, wideSide);
-                    result.CruxWidthM = w;
-                    if (w > WideRunM)
-                    {
-                        result.Band = SlopeBand.Green;
-                        result.BandGrade = rating < GradeBlue - 2f * DisplayHysteresis ? rating : GradeBlue - 2f * DisplayHysteresis;
-                        result.Note = SlopeNote.WideEase;
-                    }
-                }
-                return;
-            }
-
-            // Rule 3: a green-mean run (cat track, traverse) rates at most blue unless its
-            // unavoidable pitch is long. Narrowness does NOT keep the band here (cat tracks are narrow by nature).
-            if (result.MeanGrade < GreenMeanKeepsBlueMax)
-            {
-                float pitchG = (float)stretchM;            // the own steep stretch, no blur allowance
-                result.CruxPitchM = pitchG;
-                if (haveAxis)
-                    result.CruxWidthM = StretchWidth(grid.Mask, nx, nz, path, lo, hi, px, pz, s, wideSide);
-                if (pitchG >= CruxLengthForBlack)
-                {
-                    result.Note = SlopeNote.LongKept;
-                    return;
-                }
-                float ceilingG = GradeBlack - 2f * DisplayHysteresis;
-                result.Band = SlopeBand.Blue;
-                result.BandGrade = rating < ceilingG ? rating : ceilingG;
-                result.Note = SlopeNote.GreenMean;
-                return;
-            }
-
-            // Rule 1: the steep-share cap (crux black or double black).
-            bool black = crux == SlopeBand.Black;
-            float shareLimit = black ? SteepShareForBlack : DoubleBlackShare;
-            if (!(rating - floor < CapMaxOverFloor) || !(result.MeanGrade < floor))
-                return;
-
-            int[] mRuns = grid.MaskRuns, mStart = grid.MaskRowStart;
-            byte[] mask = grid.Mask;
-            long steep = 0, cells = 0;
-            for (int j = Dilation; j < nz - Dilation; j++)
-            {
-                int row = j * nx;
-                for (int rk = mStart[j]; rk < mStart[j + 1]; rk++)
-                {
-                    int a = mRuns[2 * rk] < Dilation ? Dilation : mRuns[2 * rk];
-                    int b = mRuns[2 * rk + 1] > nx - 1 - Dilation ? nx - 1 - Dilation : mRuns[2 * rk + 1];
-                    for (int i = a; i <= b; i++)
-                    {
-                        int q = row + i;
-                        if (mask[q] == 0)
-                            continue;
-                        cells++;
-                        if (cg[q] >= floor)
-                            steep++;
-                    }
-                }
-            }
-            if (cells == 0)
-                return;
-            float share = (float)((double)steep / cells);
-            result.SteepShare = share;
-            float pitchM = (float)stretchM;                 // the own steep stretch, no blur allowance
-            result.CruxPitchM = pitchM;
-            if (haveAxis)
-                result.CruxWidthM = StretchWidth(mask, nx, nz, path, lo, hi, px, pz, s, wideSide);
-            if (!(share < shareLimit))
-                return;                                     // plenty of steep cells: a real black (double black) run
-
-            if (pitchM >= CruxLengthForBlack)
-            {
-                result.Note = SlopeNote.LongKept;           // a long unavoidable wall is black whatever the share
-                return;
-            }
-            // A short pitch is capped whatever the width: a narrow spot alone (a cat track bank, a gully kink) never keeps the band.
-            // SlopeNote.NarrowKept stays in the enum for the tooltip mapping but FinishBand never sets it.
-            result.Band = black ? SlopeBand.Blue : SlopeBand.Black;
-            float ceilingBelow = floor - 2f * DisplayHysteresis;
-            result.BandGrade = rating < ceilingBelow ? rating : ceilingBelow;
-            result.Note = SlopeNote.Capped;
-        }
-
-        /// <summary>Mean perpendicular extent (m) over the easiest-line cells path[lo..hi].</summary>
-        private static float StretchWidth(byte[] mask, int nx, int nz, int[] path, int lo, int hi, float px, float pz, float step, int maxSide)
-        {
-            double sum = 0.0;
-            for (int k = lo; k <= hi; k++)
-            {
-                int q = path[k];
-                int j = q / nx, i = q - j * nx;
-                sum += Extent(mask, nx, nz, i, j, px, pz, step, maxSide);
-            }
-            return (float)(sum / (hi - lo + 1));
-        }
-
-        /// <summary>Extent (m) of the Mask through cell (i, j) along the unit direction (px, pz) in lattice
-        /// axes: the inside cells met stepping one cell-length at a time each way, plus the cell itself, times
-        /// the step. At most 2·maxSide + 1 cells (a lower bound when both sides run out of steps). Cells
-        /// outside the clamped lattice count as outside.</summary>
-        private static float Extent(byte[] mask, int nx, int nz, int i, int j, float px, float pz, float step, int maxSide)
-        {
-            int count = 1;
-            for (int dir = -1; dir <= 1; dir += 2)
-            {
-                for (int t = 1; t <= maxSide; t++)
-                {
-                    int ci = (int)math.floor(i + dir * t * px + 0.5f);
-                    int cj = (int)math.floor(j + dir * t * pz + 0.5f);
-                    if (ci < Dilation || ci >= nx - Dilation || cj < Dilation || cj >= nz - Dilation || mask[cj * nx + ci] == 0)
-                        break;
-                    count++;
-                }
-            }
-            return count * step;
+            return RatingBandRules.DropGrade(lineH, lineD, n, result.Queue);
         }
 
         /// <summary>z = clamp(round(share·n), 1, max(1, cap)), never above n. Round half up, in

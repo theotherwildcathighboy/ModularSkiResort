@@ -50,7 +50,8 @@ namespace TrailBatch
             TrailSide fs = TrailSideRules.Of(far, fp, fp.MaxGrade, step);
             Check(fs.Grades.Length == TrailSideRules.MaxParts && fs.Grades.Max() == (int)math.round(fp.MaxGrade * 100f) && fp.MaxGrade > 0.55f, "TB-SIDE3",
                   $"{fs.Grades.Length} parts, the steepest {fs.Grades.Max()} % is the profile's {fp.MaxGrade:P0}");
-            Check(fs.Bands.Max() == (int)fp.Band, "TB-SIDE3", "so the picture holds the band that rates the trail");
+            Check(fs.Bands.Max() == (int)SkiSlopeClassifier.BandOf(fp.MaxGrade), "TB-SIDE3", "the picture holds the ground band of the steepest pitch");
+            Check(fp.Band == SlopeBand.Black && fp.Band < SkiSlopeClassifier.BandOf(fp.MaxGrade), "TB-SIDE3", "30 m at 60 % rate the trail black, one band under that ground");
             foreach (float shown in new[] { 0.38f, 0.42f })
                 Check(TrailSideRules.Of(down, prof, shown, two).Grades.Max() == (int)math.round(shown * 100f), "TB-SIDE3", $"rated {shown:P0}: no part is steeper, one is as steep");
 

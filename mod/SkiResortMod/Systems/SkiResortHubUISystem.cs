@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 172;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 173;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4531,6 +4531,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.GradePct));
                 writer.PropertyName("steepestPct");
                 writer.Write(Fin(r.SteepestPct));
+                writer.PropertyName("easier");        // the band is easier than the ground of the steepest pitch
+                writer.Write(r.Easier);
                 writer.PropertyName("approx");
                 writer.Write(r.Approx);
                 writer.PropertyName("member");

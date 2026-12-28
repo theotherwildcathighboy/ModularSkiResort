@@ -404,7 +404,7 @@ namespace SlopeBatch
             TooltipLineTests();             // display rule (SteepestPatchShown)
             SlopeReadoutTests();            // SkiRunRater.SlopeReadout + the 20 % mean / 35 % pitch worked example
             s_FingerprintOn = false;        // the worked examples are new classifications: keep the corpus fingerprint comparable
-            DifficultyTests();              // difficulty layer: worked examples (Sidecutter, Shortcut, pitch, wall, gully, cat track, wide ease) + NoteLine
+            DifficultyTests();              // difficulty layer: worked examples of the trail rule (RatingBandRules) and unit cases of its two numbers
             s_FingerprintOn = true;
             DisconnectedTests();
             FieldFixture();                 // field-case meadow
@@ -433,9 +433,9 @@ namespace SlopeBatch
                 "INFO  rating fingerprint (every PostCheck'd classification outside the R3 length sections): {0} classification(s), FNV-1a 64 0x{1:X16}",
                 s_FingerprintCount, s_Fingerprint));
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "INFO  T44 difficulty layer: {0} ring classifications re-derived by the oracle ({1} moved the band: capped {2}, green-mean {3}, wide-ease {4}; kept by pitch length {6}{5}); " +
-                "{7} of {8} fingerprinted classifications FLIP (rated band != crux band); layer fingerprint FNV-1a 64 0x{9:X16}",
-                s_DiffChecks, s_DiffMoved, s_DiffCapped, s_DiffGreenMean, s_DiffWide, "", s_DiffLongKept, s_FlipCount, s_FingerprintCount, s_DiffFingerprint));
+                "INFO  T44 trail rule: {0} ring classifications re-derived by the oracle ({1} rated easier than the crux ground, {2} whole-line averages, worst S difference {3:G3}); " +
+                "{4} of {5} fingerprinted classifications FLIP (rated band != crux band); layer fingerprint FNV-1a 64 0x{6:X16}",
+                s_DiffChecks, s_DiffMoved, s_DiffWhole, s_DiffWorst, s_FlipCount, s_FingerprintCount, s_DiffFingerprint));
             {
                 string[] nm = { "Flat", "Green", "Blue", "Black", "DblBlk" };
                 System.Text.StringBuilder fm = new System.Text.StringBuilder("INFO  T44 flips by crux band -> rated band:");
@@ -449,13 +449,13 @@ namespace SlopeBatch
             }
             total.Stop();
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "SUMMARY  SlopeBatch R2b+T44 bands 6/25/40/60 SteepShareForBlack={13} DoubleBlackShare={14} CruxLengthForBlack={15}{16} CapMaxOverFloor={17}{18} WideRunM={19} WideEase={20} GreenMeanKeepsBlueMax={21} EndZoneShare={0} EndZoneDepthM={10} EndZoneMinMeanGrade={11} EndZoneMinCoherence={12} EndZoneMaxM2={1} " +
+                "SUMMARY  SlopeBatch R2b+T44 bands 6/25/40/60 trail rule S {13}/{14}/{15} over {16} m, P {17}/{18}/{19} EndZoneShare={0} EndZoneDepthM={10} EndZoneMinMeanGrade={11} EndZoneMinCoherence={12} EndZoneMaxM2={1} " +
                 "RatingBuckets={2} MinRatingCells={3} RatingAreaM2={4} classifies={5} checks={6} failures={7} specGaps={8} elapsed={9:F1}s",
                 SkiSlopeClassifier.EndZoneShare, SkiSlopeClassifier.EndZoneMaxM2, SkiSlopeClassifier.RatingBuckets,
                 SkiSlopeClassifier.MinRatingCells, SkiSlopeClassifier.RatingAreaM2, s_Classifies, s_Checks, s_Failures, s_SpecGaps,
                 total.Elapsed.TotalSeconds, SkiSlopeClassifier.EndZoneDepthM, SkiSlopeClassifier.EndZoneMinMeanGrade, SkiSlopeClassifier.EndZoneMinCoherence,
-                SkiSlopeClassifier.SteepShareForBlack, SkiSlopeClassifier.DoubleBlackShare, SkiSlopeClassifier.CruxLengthForBlack, " (own stretch, T251)",
-                SkiSlopeClassifier.CapMaxOverFloor, "", SkiSlopeClassifier.WideRunM, SkiSlopeClassifier.WideEase, SkiSlopeClassifier.GreenMeanKeepsBlueMax));
+                RatingBandRules.BlueS, RatingBandRules.BlackS, RatingBandRules.DoubleBlackS, RatingBandRules.DropM,
+                RatingBandRules.BlueP, RatingBandRules.BlackP, RatingBandRules.DoubleBlackP));
             Environment.ExitCode = s_Failures;
             return s_Failures;
         }
@@ -649,9 +649,7 @@ namespace SlopeBatch
 
         private static void FoldDiff(SlopeGrid g, SlopeResult r)
         {
-            uint[] vals = { (uint)r.Band, (uint)r.Note, (uint)BitConverter.SingleToInt32Bits(r.BandGrade), (uint)BitConverter.SingleToInt32Bits(r.SteepShare),
-                            (uint)BitConverter.SingleToInt32Bits(r.CruxPitchM),
-                            (uint)BitConverter.SingleToInt32Bits(r.CruxWidthM) };
+            uint[] vals = { (uint)r.Band, (uint)r.Note, (uint)BitConverter.SingleToInt32Bits(r.BandGrade), (uint)BitConverter.SingleToInt32Bits(r.DropGrade) };
             foreach (uint v in vals)
                 for (int b = 0; b < 4; b++)
                 {
@@ -664,8 +662,7 @@ namespace SlopeBatch
                 s_FlipMatrix[(int)r.CruxBand, (int)r.Band]++;
                 if (s_FlipFirst.Count < 10)
                     s_FlipFirst.Add(s_FoldWhere + ": crux " + P(r.RatingGrade) + " " + Ab(r.CruxBand) + " -> " + Ab(r.Band) + " (" + r.Note + "), mean " + P(r.MeanGrade) +
-                                    ", steep share " + P(r.SteepShare) + ", pitch " + F(Math.Round(r.CruxPitchM, 1)) +
-                                    " m, width " + F(Math.Round(r.CruxWidthM, 1)) + " m, cells " + g.InsideCells + ", step " + F(Math.Round(g.Step, 2)) + " m");
+                                    ", steepest 30 m of drop " + P(r.DropGrade) + ", cells " + g.InsideCells + ", step " + F(Math.Round(g.Step, 2)) + " m");
             }
         }
 
@@ -1353,70 +1350,90 @@ namespace SlopeBatch
                 Check(r.RatingGrade == r.P90Grade && !r.CruxValid, w, "disconnected: rating " + Rt(r.RatingGrade) + " must equal P90 " +
                                                                      Rt(r.P90Grade) + ", CruxValid " + r.CruxValid);
             }
-            DifficultyOracle(w, g, r);   // Band = BandOf(rating) moved by the difficulty layer, re-derived
+            DifficultyOracle(w, g, r);   // Band by the trail rule, re-derived
         }
 
 
-        private static long s_DiffChecks, s_DiffMoved, s_DiffCapped, s_DiffGreenMean, s_DiffWide, s_DiffLongKept;
+        private static long s_DiffChecks, s_DiffMoved, s_DiffWhole;
+        private static double s_DiffWorst;
 
-        private static float DFloor(SlopeBand b)
+        /// <summary>The steepest stretch that drops 30 m, computed the long way: from each cell of the easiest line, walk down until the
+        /// ground lies 30 m lower. Double precision, every pair, the distances from the cells' own positions in 20 m chords.</summary>
+        private static double SteepestDrop(SlopeGrid g, SlopeResult r, out bool whole)
         {
-            switch (b)
+            int n = r.PathLen;
+            whole = false;
+            var h = new double[n];
+            var at = new double[n];
+            var pos = new double2[n];
+            for (int k = 0; k < n; k++)
             {
-                case SlopeBand.Green: return 0.06f;
-                case SlopeBand.Blue: return 0.25f;
-                case SlopeBand.Black: return 0.40f;
-                case SlopeBand.DoubleBlack: return 0.60f;
-                default: return 0f;
+                int cell = r.Path[n - 1 - k];
+                h[k] = g.Heights[cell];
+                pos[k] = new double2(cell % g.Nx, cell / g.Nx) * g.Step;
             }
-        }
-
-        /// <summary>Perpendicular extent through (i, j): independent re-implementation (a double-precision march
-        /// along the unit vector (px, pz), rounding half up) of SkiSlopeClassifier.Extent.</summary>
-        private static float DExtent(SlopeGrid g, int i, int j, float px, float pz, int maxSide)
-        {
-            int count = 1;
-            for (int dir = -1; dir <= 1; dir += 2)
-                for (int t = 1; t <= maxSide; t++)
+            int per = Math.Max(1, (int)Math.Round(20.0 / g.Step, MidpointRounding.AwayFromZero));
+            for (int k = 1; k < n; k++)
+            {
+                int from = (k - 1) / per * per, to = Math.Min(from + per, n - 1);
+                at[k] = at[from] + math.length(pos[to] - pos[from]) * (k - from) / (to - from);
+            }
+            if (h[0] < h[n - 1])
+            {
+                Array.Reverse(h);
+                Array.Reverse(at);
+            }
+            double best = 0.0;
+            for (int a = 0; a < n; a++)
+                for (int b = a + 1; b < n; b++)
                 {
-                    int ci = (int)Math.Floor(i + dir * t * px + 0.5f), cj = (int)Math.Floor(j + dir * t * pz + 0.5f);
-                    if (ci < SkiSlopeClassifier.Dilation || ci >= g.Nx - SkiSlopeClassifier.Dilation || cj < SkiSlopeClassifier.Dilation ||
-                        cj >= g.Nz - SkiSlopeClassifier.Dilation || g.Mask[cj * g.Nx + ci] == 0)
-                        break;
-                    count++;
+                    if (h[a] - h[b] < 30.0)
+                        continue;
+                    double part = (h[b - 1] - h[a] + 30.0) / (h[b - 1] - h[b]);
+                    double reach = at[b - 1] + (at[b] - at[b - 1]) * part;
+                    best = Math.Max(best, 30.0 / Math.Abs(reach - at[a]));
+                    break;
                 }
-            return count * g.Step;
+            if (best > 0.0)
+                return best;
+            whole = true;
+            return (h[0] - h[n - 1]) / Math.Abs(at[n - 1] - at[0]);
         }
 
-        /// <summary>The difficulty layer re-derived from the published numbers (CellGrade, the Mask, the recorded easiest
-        /// line, FallLine, MeanGrade, RatingGrade) with its own loops, asserted EXACTLY equal on every ring classification:
-        /// Band, CruxBand, Note, BandGrade's band, SteepShare, CruxPitchM, CruxWidthM.</summary>
+        /// <summary>The limits written out once more, as a table: the hardest row that S or P reaches.</summary>
+        private static SlopeBand RuleTable(double s, double p)
+        {
+            if (p < 0.06f)
+                return SlopeBand.Flat;
+            float[] sMin = { 0f, 0.25f, 0.45f, 0.65f }, pMin = { 0f, 0.35f, 0.60f, 0.80f };
+            int row = 0;
+            for (int k = 1; k < 4; k++)
+                if (s >= sMin[k] || p >= pMin[k])
+                    row = k;
+            return (SlopeBand)((int)SlopeBand.Green + row);
+        }
+
+        /// <summary>The trail rule re-derived from the published numbers (the recorded easiest line, the node heights, RatingGrade) with its
+        /// own loops, on every ring classification: DropGrade, Band, CruxBand, Note and BandGrade.</summary>
         private static void DifficultyOracle(string w, SlopeGrid g, SlopeResult r)
         {
             s_DiffChecks++;
             SlopeBand cb = SkiSlopeClassifier.BandOf(r.RatingGrade);
             Check(r.CruxBand == cb, w, "CruxBand " + r.CruxBand + " != BandOf(rating) " + cb);
-            Check(SkiSlopeClassifier.BandOf(r.BandGrade) == r.Band && r.BandGrade <= r.RatingGrade, w,
+            Check(SkiSlopeClassifier.BandOf(r.BandGrade) == r.Band, w,
                   "BandGrade " + P(r.BandGrade) + " reads " + SkiSlopeClassifier.BandOf(r.BandGrade) + ", Band " + r.Band + ", rating " + P(r.RatingGrade));
-            bool moved = r.Band != cb;
-            if (moved)
+            Check(r.Note == (r.Band < cb ? SlopeNote.Capped : SlopeNote.None), w, "note " + r.Note + ", band " + r.Band + ", crux band " + cb);
+            if (r.Band < cb)
                 s_DiffMoved++;
             if (!r.Connected || !r.CruxValid)
             {
-                Check(!moved && r.Note == SlopeNote.None && r.CruxWidthM == -1f, w, "no easiest line, but Band " + r.Band + " note " + r.Note);
+                Check(r.Band == cb && r.DropGrade == -1f, w, "no easiest line, but Band " + r.Band + ", DropGrade " + F(r.DropGrade));
                 return;
             }
-            SlopeBand exp = cb;
-            SlopeNote expNote = SlopeNote.None;
-            float mean = r.MeanGrade, rating = r.RatingGrade, s = g.Step, floor = DFloor(cb);
-            bool axis = r.ZoneByFallLine && (r.FallLine.x != 0f || r.FallLine.y != 0f);
-            float px = -r.FallLine.y, pz = r.FallLine.x;
             int[] path = r.Path;
-            int pl = r.PathLen, pc = r.PathCrux, nx = g.Nx;
-            if (!Check(pl >= 1 && pc >= 0 && pc < pl, w, "path " + pl + " crux index " + pc))
+            int pl = r.PathLen, nx = g.Nx;
+            if (!Check(pl >= 1, w, "path " + pl))
                 return;
-            Check(path[pc] == r.CruxJ * nx + r.CruxI, w, "path crux cell " + path[pc] + " vs (" + r.CruxI + "," + r.CruxJ + ")");
-            float[] v = r.CellGrade;
             for (int k = 0; k + 1 < pl; k++)
             {
                 int d = Math.Abs(path[k + 1] - path[k]);
@@ -1426,94 +1443,19 @@ namespace SlopeBatch
                     break;
                 }
             }
-            if (cb == SlopeBand.Blue || cb == SlopeBand.Black || cb == SlopeBand.DoubleBlack)
-            {
-                int lo = pc, hi = pc;
-                while (lo > 0 && v[path[lo - 1]] >= floor) lo--;
-                while (hi < pl - 1 && v[path[hi + 1]] >= floor) hi++;
-                double stretch = s;
-                for (int k = lo; k < hi; k++)
-                {
-                    int d = Math.Abs(path[k + 1] - path[k]);
-                    stretch += (d == 1 || d == nx) ? s : 1.41421356 * s;
-                }
-                if (lo == 0) stretch += SkiSlopeClassifier.EndZoneDepthM;
-                if (hi == pl - 1) stretch += SkiSlopeClassifier.EndZoneDepthM;
-                int wideSide = (int)Math.Ceiling(SkiSlopeClassifier.WideRunM / s) + 1;
-                Func<float> stretchWidth = () =>
-                {
-                    double sum = 0;
-                    for (int k = lo; k <= hi; k++)
-                    {
-                        int q = path[k], j = q / nx, i = q - j * nx;
-                        sum += DExtent(g, i, j, px, pz, wideSide);
-                    }
-                    return (float)(sum / (hi - lo + 1));
-                };
-                float pitch = (float)stretch;                         // T251: the own steep stretch, no blur allowance
-                bool evidence = false;
-                if (cb == SlopeBand.Blue)
-                {
-                    if (rating < 0.25f + SkiSlopeClassifier.WideEase && mean < 0.25f && axis)
-                    {
-                        float wd = stretchWidth();
-                        Check(r.CruxWidthM == wd, w, "wide-ease width " + F(r.CruxWidthM) + " vs oracle " + F(wd));
-                        if (wd > SkiSlopeClassifier.WideRunM) { exp = SlopeBand.Green; expNote = SlopeNote.WideEase; }
-                    }
-                    else
-                        Check(r.CruxWidthM == -1f, w, "width evaluated outside the wide-ease condition: " + F(r.CruxWidthM));
-                }
-                else if (mean < SkiSlopeClassifier.GreenMeanKeepsBlueMax)
-                {
-                    Check(Math.Abs(r.CruxPitchM - pitch) <= 1e-3, w, "green-mean pitch " + F(r.CruxPitchM) + " vs oracle " + F(pitch));
-                    if (axis)
-                        Check(r.CruxWidthM == stretchWidth(), w, "green-mean width " + F(r.CruxWidthM));
-                    if (pitch >= SkiSlopeClassifier.CruxLengthForBlack) expNote = SlopeNote.LongKept;
-                    else { exp = SlopeBand.Blue; expNote = SlopeNote.GreenMean; }
-                }
-                else if (rating - floor < SkiSlopeClassifier.CapMaxOverFloor && mean < floor)
-                {
-                    evidence = true;
-                    bool black = cb == SlopeBand.Black;
-                    float limit = black ? SkiSlopeClassifier.SteepShareForBlack : SkiSlopeClassifier.DoubleBlackShare;
-                    long cells = 0, steep = 0;
-                    for (int j = 0; j < g.Nz; j++)
-                        for (int i = 0; i < g.Nx; i++)
-                        {
-                            int q = j * g.Nx + i;
-                            if (g.Mask[q] == 0) continue;
-                            cells++;
-                            if (v[q] < floor) continue;
-                            steep++;
-                        }
-                    float share = (float)((double)steep / cells);
-                    Check(r.SteepShare == share, w, "steep share " + F(r.SteepShare) + " vs oracle " + F(share));
-                    Check(Math.Abs(r.CruxPitchM - pitch) <= 1e-3, w, "pitch " + F(r.CruxPitchM) + " vs oracle " + F(pitch));
-                    float wd = axis ? stretchWidth() : -1f;
-                    Check(r.CruxWidthM == wd, w, "width " + F(r.CruxWidthM) + " vs oracle " + F(wd));
-                    if (share < limit)
-                    {
-                        // T251: a short pitch is capped whatever the width (NarrowKept retired).
-                        if (pitch >= SkiSlopeClassifier.CruxLengthForBlack) expNote = SlopeNote.LongKept;
-                        else { exp = black ? SlopeBand.Blue : SlopeBand.Black; expNote = SlopeNote.Capped; }
-                    }
-                }
-                if (!evidence && cb != SlopeBand.Blue && mean >= SkiSlopeClassifier.GreenMeanKeepsBlueMax)
-                    Check(r.SteepShare == 0f && r.CruxPitchM == 0f && r.CruxWidthM == -1f, w, "evidence set outside the cap condition");
-            }
-            else
-            {
-                Check(r.Note == SlopeNote.None && r.SteepShare == 0f && r.CruxPitchM == 0f && r.CruxWidthM == -1f, w, "layer touched a " + cb + " crux");
-            }
-            Check(r.Band == exp && r.Note == expNote, w, "Band " + r.Band + " note " + r.Note + ", oracle " + exp + " note " + expNote +
-                  " (crux " + P(rating) + ", mean " + P(mean) + ")");
-            switch (r.Note)
-            {
-                case SlopeNote.Capped: s_DiffCapped++; break;
-                case SlopeNote.GreenMean: s_DiffGreenMean++; break;
-                case SlopeNote.WideEase: s_DiffWide++; break;
-                case SlopeNote.LongKept: s_DiffLongKept++; break;
-            }
+            bool whole = false;
+            double s = pl == 1 ? r.RatingGrade : Math.Min(SteepestDrop(g, r, out whole), r.RatingGrade);
+            Check(r.Band <= cb, w, "Band " + r.Band + " is harder than the ground of the steepest pitch, " + cb);
+            if (whole)
+                s_DiffWhole++;
+            double off = Math.Abs(s - r.DropGrade);
+            s_DiffWorst = Math.Max(s_DiffWorst, off);
+            Check(off <= 1e-3 * Math.Max(1.0, s), w, "DropGrade " + F(r.DropGrade) + " vs oracle " + F(s));
+            bool nearLimit = false;   // the two may differ only where S lies on a limit
+            foreach (double limit in new[] { 0.25, 0.45, 0.65 })
+                nearLimit |= Math.Abs(s - limit) <= off;
+            Check(r.Band == RuleTable(s, r.RatingGrade) || nearLimit, w, "Band " + r.Band + ", oracle " + RuleTable(s, r.RatingGrade) +
+                  " (S " + P(s) + ", crux " + P(r.RatingGrade) + ")");
         }
 
 
@@ -2525,7 +2467,7 @@ namespace SlopeBatch
                         string w = sc.Name + " a" + ang + " m" + op;
                         SlopeStatus sq = RunScn(sc, fr, op, s_Grid, s_Result, w);
                         float rq = s_Result.RatingGrade, mq = s_Result.MeanGrade;
-                        SlopeBand bq = s_Result.Band;
+                        SlopeBand bq = s_Result.CruxBand;   // the runout cannot hide the pitch from the crux
                         RunScn(pitchOnly, above ? Frame.Make(fr.World(runout, 0).x, fr.World(runout, 0).y, ang) : fr, op, s_Grid, s_Result, w + " pitch");
                         float rp = s_Result.RatingGrade, mp = s_Result.MeanGrade;
                         worstVsPitch = Math.Abs(rq - rp) > Math.Abs(worstVsPitch) ? rq - rp : worstVsPitch;
@@ -2690,7 +2632,7 @@ namespace SlopeBatch
             double2[] spots = { new double2(150, 0), new double2(150, 17), new double2(75, -20), new double2(181.3, -8.3), new double2(220.6, 5.1) };
             for (int m = 1; m <= 2; m++)
             {
-                int n = 0, lt01 = 0, lt05 = 0, lt1 = 0, ge1 = 0, flips = 0, sGe1 = 0, sFlips = 0;
+                int n = 0, lt01 = 0, lt05 = 0, lt1 = 0, ge1 = 0, flips = 0, rated = 0, sGe1 = 0, sFlips = 0;
                 double worst = 0, worstSteep = 0;
                 string worstAt = "", worstSteepAt = "";
                 foreach (double g in MidBand)
@@ -2704,7 +2646,7 @@ namespace SlopeBatch
                             Terrain t = Terrain.For((x, z) => 1000.0 - g * fr.Along(x, z), ring, 60);
                             Rate(t, ring, m);
                             float r0 = s_Result.RatingGrade, s0 = s_Result.SteepestGrade;
-                            SlopeBand b0 = s_Result.Band, sb0 = SkiSlopeClassifier.BandOf(s0);
+                            SlopeBand b0 = s_Result.CruxBand, r00 = s_Result.Band, sb0 = SkiSlopeClassifier.BandOf(s0);
                             foreach (double2 spot in spots)
                             {
                                 double2 pw = fr.World(spot.x, spot.y);
@@ -2723,7 +2665,8 @@ namespace SlopeBatch
                                     else if (ad < 0.005) lt05++;
                                     else if (ad < 0.01) lt1++;
                                     else ge1++;
-                                    if (s_Result.Band != b0) flips++;
+                                    if (s_Result.CruxBand != b0) flips++;
+                                    if (s_Result.Band != r00) rated++;
                                     if (ad > Math.Abs(worst))
                                     {
                                         worst = d;
@@ -2738,7 +2681,7 @@ namespace SlopeBatch
                                         worstSteepAt = w + " " + P(s0) + " -> " + P(s_Result.SteepestGrade);
                                     }
                                     Check(st == SlopeStatus.Ok, w, "status " + st);
-                                    Check(s_Result.Band == b0 && ad <= 0.01, w, "rating " + P(r0) + " -> " + P(s_Result.RatingGrade) + " (" + b0 + " -> " + s_Result.Band + ")");
+                                    Check(s_Result.CruxBand == b0 && ad <= 0.01, w, "rating " + P(r0) + " -> " + P(s_Result.RatingGrade) + " (" + b0 + " -> " + s_Result.CruxBand + ")");
                                     Check(SkiSlopeClassifier.BandOf(s_Result.SteepestGrade) == sb0 && Math.Abs(ds) <= 0.01, w,
                                         "steepest " + P(s0) + " -> " + P(s_Result.SteepestGrade));
                                 }
@@ -2748,6 +2691,9 @@ namespace SlopeBatch
                 }
                 Console.WriteLine("SPIKE m=" + m + " k=" + RingK(Step(m)) + " cases=" + n + " rating: worst=" + P(worst) + " |d|<0.1%:" + lt01 + " 0.1-0.5%:" + lt05 +
                                   " 0.5-1%:" + lt1 + " >=1%:" + ge1 + " bandFlips=" + flips + " worstCase: " + worstAt);
+                // The spike may send the easiest line another way, so S (and the trail's band) may move where S lies near a limit.
+                Check(rated * 200 <= n, "spike m" + m, rated + " of " + n + " spikes change the trail's band, want 0.5 % at most");
+                Console.WriteLine("SPIKE m=" + m + " trail band changes: " + rated + " of " + n);
                 Console.WriteLine("SPIKE m=" + m + " steepest (R1 statistic): worst=" + P(worstSteep) + " >=1%:" + sGe1 + " bandFlips=" + sFlips + " worstCase: " + worstSteepAt);
             }
         }
@@ -3483,8 +3429,8 @@ namespace SlopeBatch
                             if (!asserted)
                                 continue;
                             Check(st == SlopeStatus.Ok && r.Connected, w, "status " + st + ", connected " + r.Connected);
-                            Check(Math.Abs(r.RatingGrade - want) <= 0.03 && r.Band == SlopeBand.Black, w,
-                                "rating " + P(r.RatingGrade) + " " + r.Band + ", want " + P(want) + " ± 3 % Black");
+                            Check(Math.Abs(r.RatingGrade - want) <= 0.03 && r.CruxBand == SlopeBand.Black, w,
+                                "rating " + P(r.RatingGrade) + " " + r.CruxBand + ", want " + P(want) + " ± 3 % Black");
                             if (isC)
                                 Check(r.CruxValid && cs >= 170.0 && cs <= 230.0, w, "crux at s = " + F(cs) + " m, want inside the band [170, 230]");
                         }
@@ -4034,7 +3980,7 @@ namespace SlopeBatch
                         SlopeStatus st = RunScn(sc, fr, op, s_Grid, s_Result, w);
                         SlopeResult r = s_Result;
                         float rating = r.RatingGrade;
-                        SlopeBand band = r.CruxBand;   // the zones decide the crux (T251: the layer may move a short pitch; DifficultyOracle asserts it)
+                        SlopeBand band = r.CruxBand;   // the zones decide the crux (the trail rule may rate it easier; DifficultyOracle asserts it)
                         bool byFall = r.ZoneByFallLine;
                         lo = Math.Min(lo, rating);
                         hi = Math.Max(hi, rating);
@@ -4336,7 +4282,7 @@ namespace SlopeBatch
                         if (r.CruxBand > bHi) bHi = r.CruxBand;
                         Check(st == SlopeStatus.Ok && r.Connected && r.ZoneByFallLine, w, "status " + st + ", connected " + r.Connected + ", fall-line key " + r.ZoneByFallLine);
                         if (kind == 0)
-                            Check(Math.Abs(r.RatingGrade - 0.45) <= 0.015 && r.CruxBand == SlopeBand.Black /* crux band: T251 rates a 40 m wall on a 15 % run blue, DifficultyOracle asserts it */ && depth <= env, w,
+                            Check(Math.Abs(r.RatingGrade - 0.45) <= 0.015 && r.CruxBand == SlopeBand.Black /* the crux band; DifficultyOracle asserts the rated one */ && depth <= env, w,
                                 "control: rating " + P(r.RatingGrade) + " " + r.CruxBand + " (want crux Black 45 ± 1.5 %), zone depth " + F(Math.Round(depth, 1)) +
                                 " m (want <= " + F(env) + " m)");
                         else
@@ -4509,15 +4455,14 @@ namespace SlopeBatch
 
         private static readonly double[] DiffAngles = { 0, 17, 45, 90 };
 
-        /// <summary>One worked example over DiffAngles (m = 1): asserts the crux band, the rated band and the note on every frame and
-        /// prints the measured numbers (ranges over the frames) as an INFO row.</summary>
+        /// <summary>One worked example over DiffAngles (m = 1): asserts the crux band, S within <paramref name="tolS"/> of the hand-computed
+        /// <paramref name="wantS"/>, the rated band and the note on every frame, and prints the measured ranges as an INFO row.</summary>
         private static void DiffCase(string name, double len, double width, double[] lens, double[] grades,
-                                     SlopeBand wantCrux, SlopeBand want, SlopeNote wantNote)
+                                     SlopeBand wantCrux, double wantS, SlopeBand want, double tolS = 0.02)
         {
-            double cMin = 9, cMax = -9, mMin = 9, mMax = -9, shMin = 9, shMax = -9, pMin = 1e9, pMax = -1e9, wMin = 1e9, wMax = -1e9;
+            double cMin = 9, cMax = -9, sMin = 9, sMax = -9;
             int frames = 0;
             double drop = 0;
-            foreach (double g in grades) { }
             foreach (double ang in DiffAngles)
             {
                 double rad = ang * Math.PI / 180.0;
@@ -4532,100 +4477,78 @@ namespace SlopeBatch
                     continue;
                 Check(r.Connected && r.CruxValid, w, "no easiest line");
                 Check(r.CruxBand == wantCrux, w, "crux band " + r.CruxBand + " (crux " + P(r.RatingGrade) + "), want " + wantCrux);
-                Check(r.Band == want && r.Note == wantNote, w, "rated " + r.Band + " note " + r.Note + " (crux " + P(r.RatingGrade) + ", mean " + P(r.MeanGrade) +
-                      ", share " + P(r.SteepShare) + ", pitch " + F(Math.Round(r.CruxPitchM, 1)) + " m, width " +
-                      F(Math.Round(r.CruxWidthM, 1)) + " m), want " + want + " note " + wantNote);
+                Check(Math.Abs(r.DropGrade - wantS) <= tolS, w, "S " + P(r.DropGrade) + ", want " + P(wantS));
+                SlopeNote wantNote = want < wantCrux ? SlopeNote.Capped : SlopeNote.None;
+                Check(r.Band == want && r.Note == wantNote, w, "rated " + r.Band + " note " + r.Note + " (crux " + P(r.RatingGrade) + ", S " + P(r.DropGrade) +
+                      "), want " + want + " note " + wantNote);
                 frames++;
                 drop = r.Drop;
                 cMin = Math.Min(cMin, r.RatingGrade); cMax = Math.Max(cMax, r.RatingGrade);
-                mMin = Math.Min(mMin, r.MeanGrade); mMax = Math.Max(mMax, r.MeanGrade);
-                shMin = Math.Min(shMin, r.SteepShare); shMax = Math.Max(shMax, r.SteepShare);
-                pMin = Math.Min(pMin, r.CruxPitchM); pMax = Math.Max(pMax, r.CruxPitchM);
-                wMin = Math.Min(wMin, r.CruxWidthM); wMax = Math.Max(wMax, r.CruxWidthM);
+                sMin = Math.Min(sMin, r.DropGrade); sMax = Math.Max(sMax, r.DropGrade);
             }
             if (frames > 0)
-                Console.WriteLine("INFO  T44 example " + name + " (" + F(len) + " x " + F(width) + " m, drop ~" + F(Math.Round(drop)) + " m, " + frames + " frames): crux " +
-                                  P(cMin) + "-" + P(cMax) + " " + Ab(wantCrux) + ", mean " + P(mMin) + "-" + P(mMax) + ", steep share " + P(shMin) + "-" + P(shMax) +
-                                  ", pitch " + F(Math.Round(pMin, 1)) + "-" + F(Math.Round(pMax, 1)) + " m, width " + F(Math.Round(wMin, 1)) + "-" + F(Math.Round(wMax, 1)) +
-                                  " m -> " + Ab(want) + " (" + wantNote + ")");
+                Console.WriteLine("INFO  trail rule example " + name + " (" + F(len) + " x " + F(width) + " m, drop ~" + F(Math.Round(drop)) + " m, " + frames + " frames): crux " +
+                                  P(cMin) + "-" + P(cMax) + " " + Ab(wantCrux) + ", S " + P(sMin) + "-" + P(sMax) + " -> " + Ab(want));
         }
 
         private static void DifficultyTests()
         {
-            // Sidecutter: black, 1 km, 281 m drop. A 400 m face at 46 % between a 12 % approach and a 20 % runout. 40 % of the
-            // cells are at/above 40 %. The pitch is long. The mean is 28 %. It is black by every rule.
-            DiffCase("Sidecutter 1 km", 1000, 40, new[] { 300.0, 400.0, 300.0 }, new[] { 0.12, 0.46, 0.20 },
-                     SlopeBand.Black, SlopeBand.Black, SlopeNote.None);
-            // Shortcut: blue, 250 m. A uniform 28 % slope (70 m drop): the layer never looks at a blue crux outside the green/blue boundary.
-            DiffCase("Shortcut 250 m", 250, 30, new[] { 250.0 }, new[] { 0.28 }, SlopeBand.Blue, SlopeBand.Blue, SlopeNote.None);
-            // 20 % mean / 35 % crux: blue.
-            DiffCase("20% mean, 35% crux", 300, 60, new[] { 100.0, 100.0, 100.0 }, new[] { 0.125, 0.35, 0.125 }, SlopeBand.Blue, SlopeBand.Blue, SlopeNote.None);
-            // 20 % mean with ONE 50 m 55 % full-width wall: black whatever the mean (the wall is longer than CruxLengthForBlack).
-            DiffCase("20% mean, one 50 m 55% wall", 600, 60, new[] { 275.0, 50.0, 275.0 }, new[] { 0.164, 0.55, 0.164 },
-                     SlopeBand.Black, SlopeBand.Black, SlopeNote.LongKept);
-            // The same with a 15 m 55 % pitch over 5 % of the cells: hard blue (green-mean rule). The 20 m window reads it ~46 %.
-            DiffCase("20% mean, one 15 m 55% pitch (5% of cells)", 300, 60, new[] { 142.5, 15.0, 142.5 }, new[] { 0.18, 0.55, 0.18 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.GreenMean);
-            // Blue-band mean (29 %) with a 15 m 48 % pitch: the steep-share cap proper.
-            DiffCase("29% mean, one 15 m 48% pitch", 300, 60, new[] { 142.5, 15.0, 142.5 }, new[] { 0.28, 0.48, 0.28 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            // A 12 m wide gully with the same kind of short 50 % pitch (31 % mean): hard blue. Before T251 the width kept it black (NarrowKept);
-            // since T251 a narrow spot alone never keeps the band.
-            DiffCase("12 m gully, 12 m 50% pitch, 31% mean", 300, 12, new[] { 144.0, 12.0, 144.0 }, new[] { 0.30, 0.50, 0.30 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            // The same at 60 m wide: hard blue, as before.
-            DiffCase("60 m wide, 12 m 50% pitch, 31% mean", 300, 60, new[] { 144.0, 12.0, 144.0 }, new[] { 0.30, 0.50, 0.30 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            // T251 (DECISIONS 672): a blue run may have a short steep pitch. The own steep stretch must reach CruxLengthForBlack (no blur
-            // allowance), and width alone never keeps black. A 20 m and a 30 m 45 % rollover on a 28 % run, 40 m wide: blue. The 30 m one
-            // read 1.0.1 black (stretch ~20 m + 20 m blur = 40 m: LongKept).
-            DiffCase("T251 blue, 20 m 45% rollover", 400, 40, new[] { 190.0, 20.0, 190.0 }, new[] { 0.28, 0.45, 0.28 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            DiffCase("T251 blue, 30 m 45% rollover", 400, 40, new[] { 185.0, 30.0, 185.0 }, new[] { 0.28, 0.45, 0.28 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            // The same 25 m rollover on a 15 m wide blue run: blue (1.0.1: black, NarrowKept).
-            DiffCase("T251 blue 15 m wide, 25 m 45% rollover", 400, 15, new[] { 187.5, 25.0, 187.5 }, new[] { 0.28, 0.45, 0.28 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            // A cat track crossing a 36 % blue run: a level 6 m bench between two 7 m 62 % banks (the grade tool's cut and fill keep the drop).
-            // The 20 m window reads the pair as one short black pitch. Blue at 40 m wide and at 15 m wide.
-            DiffCase("T251 cat track bench across a blue run", 400, 40, new[] { 190.0, 7.0, 6.0, 7.0, 190.0 }, new[] { 0.36, 0.62, 0.02, 0.62, 0.36 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            DiffCase("T251 cat track bench across a 15 m blue run", 400, 15, new[] { 190.0, 7.0, 6.0, 7.0, 190.0 }, new[] { 0.36, 0.62, 0.02, 0.62, 0.36 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.Capped);
-            // A genuinely long pitch stays black: a 60 m 45 % pitch on an 800 m 30 % run (7.5 % of the cells, under the share limit). The own
-            // stretch reads ~45 m: LongKept.
-            DiffCase("T251 black, 60 m 45% pitch", 800, 40, new[] { 370.0, 60.0, 370.0 }, new[] { 0.30, 0.45, 0.30 },
-                     SlopeBand.Black, SlopeBand.Black, SlopeNote.LongKept);
-            // Double black: a 15 m 70 % pitch over a 35 % run: black, not double black (one band only, never to blue).
-            DiffCase("35% mean, 15 m 70% pitch", 300, 60, new[] { 142.5, 15.0, 142.5 }, new[] { 0.35, 0.70, 0.35 },
-                     SlopeBand.DoubleBlack, SlopeBand.Black, SlopeNote.Capped);
-            // a cat track is not a black diamond. 6 m wide, 8 % mean, one 25 m 45 % pitch: blue. A 60 m wall: black.
-            DiffCase("cat track 6 m, one 25 m 45% pitch", 400, 6, new[] { 187.5, 25.0, 187.5 }, new[] { 0.08, 0.45, 0.08 },
-                     SlopeBand.Black, SlopeBand.Blue, SlopeNote.GreenMean);
-            DiffCase("cat track 6 m, one 60 m 45% wall", 400, 6, new[] { 170.0, 60.0, 170.0 }, new[] { 0.08, 0.45, 0.08 },
-                     SlopeBand.Black, SlopeBand.Black, SlopeNote.LongKept);
-            // Wide ease: a 26 % crux (1 pp above the green/blue boundary) on a 90 m wide run with a 16 % mean is green. At 30 m wide it stays blue. A 28 % crux (3 pp above) stays blue.
-            DiffCase("wide 90 m, 40 m pitch at 26%, 16% mean", 400, 90, new[] { 180.0, 40.0, 180.0 }, new[] { 0.15, 0.26, 0.15 }, SlopeBand.Blue, SlopeBand.Green, SlopeNote.WideEase);
-            DiffCase("narrow 30 m, 40 m pitch at 26%, 16% mean", 400, 30, new[] { 180.0, 40.0, 180.0 }, new[] { 0.15, 0.26, 0.15 }, SlopeBand.Blue, SlopeBand.Blue, SlopeNote.None);
-            DiffCase("wide 90 m, 40 m pitch at 28%, 17% mean", 400, 90, new[] { 180.0, 40.0, 180.0 }, new[] { 0.15, 0.28, 0.15 }, SlopeBand.Blue, SlopeBand.Blue, SlopeNote.None);
+            // S by hand = 30 m / the length of the steepest stretch that drops 30 m.
+            DiffCase("steady 43 %", 300, 40, new[] { 300.0 }, new[] { 0.43 }, SlopeBand.Black, 0.43, SlopeBand.Blue);
+            DiffCase("steady 50 %", 200, 40, new[] { 200.0 }, new[] { 0.50 }, SlopeBand.Black, 0.50, SlopeBand.Black);
+            DiffCase("steady 28 %, 250 m", 250, 30, new[] { 250.0 }, new[] { 0.28 }, SlopeBand.Blue, 0.28, SlopeBand.Blue);
+            // 45 m at 50 % drop 22.5 m, 37.5 m more at 20 % make the 30 m: 30 / 82.5.
+            DiffCase("20 % trail, 45 m pitch of 50 %", 400, 40, new[] { 180.0, 45.0, 175.0 }, new[] { 0.20, 0.50, 0.20 }, SlopeBand.Black, 30.0 / 82.5, SlopeBand.Blue, 0.03);   // at 17 degrees the line slants a little: a longer way
+            DiffCase("20 % trail, 80 m pitch of 50 %", 400, 40, new[] { 160.0, 80.0, 160.0 }, new[] { 0.20, 0.50, 0.20 }, SlopeBand.Black, 0.50, SlopeBand.Black, 0.055);
+            // 30 m at 28 % drop 8.4 m, 144 m more at 15 %: 30 / 174.
+            DiffCase("15 % trail, 30 m kick of 28 %", 500, 40, new[] { 235.0, 30.0, 235.0 }, new[] { 0.15, 0.28, 0.15 }, SlopeBand.Blue, 30.0 / 174.0, SlopeBand.Green);
+            // 30 m at 85 % drop 25.5 m, 22.5 m more at 20 %: 30 / 52.5 = black by S. The short pitch alone makes it double black.
+            DiffCase("20 % trail, 30 m pitch of 85 %", 400, 40, new[] { 185.0, 30.0, 185.0 }, new[] { 0.20, 0.85, 0.20 }, SlopeBand.DoubleBlack, 30.0 / 52.5, SlopeBand.DoubleBlack, 0.04);
+            // 100 m that drop 16 m in all: the whole line counts. Its ends lie inside the end zones, so the 40 % third weighs a little more.
+            DiffCase("drop under 30 m", 100, 30, new[] { 35.0, 30.0, 35.0 }, new[] { 0.10, 0.30, 0.10 }, SlopeBand.Blue, 0.16, SlopeBand.Green, 0.04);
+            // A climb of 4 m in the line: down 100 m at 30 %, up 40 m at 10 %, down again. The steepest 30 m of drop lies in one of the 30 % parts.
+            DiffCase("a climb of 40 m at 10 %", 340, 40, new[] { 150.0, 40.0, 150.0 }, new[] { 0.30, -0.10, 0.30 }, SlopeBand.Blue, 0.30, SlopeBand.Blue);
+            // Two 60 m parts at 30 % with a climb between: no part drops 30 m alone. 18 m, up 4 m, then 16 m: 30 / (60 + 40 + 53.3).
+            DiffCase("a climb inside the 30 m of drop", 600, 40, new[] { 220.0, 60.0, 40.0, 60.0, 220.0 }, new[] { 0.05, 0.30, -0.10, 0.30, 0.05 },
+                     SlopeBand.Blue, 30.0 / 153.3, SlopeBand.Green);
+            // A 400 m face at 46 % between a 12 % approach and a 20 % runout.
+            DiffCase("1 km with a 400 m face of 46 %", 1000, 40, new[] { 300.0, 400.0, 300.0 }, new[] { 0.12, 0.46, 0.20 }, SlopeBand.Black, 0.46, SlopeBand.Black);
+            // A level 6 m bench between two 7 m banks of 62 % across a 36 % slope (a cat track that crosses the trail): blue.
+            DiffCase("cat track bench across a 36 % trail", 400, 15, new[] { 190.0, 7.0, 6.0, 7.0, 190.0 }, new[] { 0.36, 0.62, 0.02, 0.62, 0.36 },
+                     SlopeBand.Black, 0.40, SlopeBand.Blue, 0.05);
+            RuleUnits();
+        }
 
-            // SkiRunRater.NoteLine unit cases (the tooltip suffix).
-            const string u = "difficulty/noteline";
-            SkiRunRater.SlopeNoteLine k = SkiRunRater.NoteLine(SlopeNote.NarrowKept, 13.6f, 0f, SlopeBand.Black, out int wr, out int sp, out float th);
-            Check(k == SkiRunRater.SlopeNoteLine.Narrow && wr == 14, u, "narrow 13.6 -> " + k + " " + wr);
-            k = SkiRunRater.NoteLine(SlopeNote.WideEase, 72.2f, 0f, SlopeBand.Blue, out wr, out sp, out th);
-            Check(k == SkiRunRater.SlopeNoteLine.Wide && wr == 72, u, "wide 72.2 -> " + k + " " + wr);
-            k = SkiRunRater.NoteLine(SlopeNote.Capped, 30f, 0.004f, SlopeBand.Black, out wr, out sp, out th);
-            Check(k == SkiRunRater.SlopeNoteLine.Share && sp == 1 && th == 21.8f, u, "share 0.4 % -> " + k + " " + sp + " / " + th);
-            k = SkiRunRater.NoteLine(SlopeNote.Capped, 30f, 0.062f, SlopeBand.DoubleBlack, out wr, out sp, out th);
-            Check(k == SkiRunRater.SlopeNoteLine.Share && sp == 6 && th == 31f, u, "share 6.2 % db -> " + k + " " + sp + " / " + th);
-            k = SkiRunRater.NoteLine(SlopeNote.GreenMean, -1f, 0f, SlopeBand.Black, out wr, out sp, out th);
-            Check(k == SkiRunRater.SlopeNoteLine.Gentle && wr == 0, u, "green mean -> " + k);
-            Check(SkiRunRater.NoteLine(SlopeNote.None, 20f, 0.1f, SlopeBand.Black, out wr, out sp, out th) == SkiRunRater.SlopeNoteLine.None, u, "none");
-            Check(SkiRunRater.NoteLine(SlopeNote.LongKept, 20f, 0.1f, SlopeBand.Black, out wr, out sp, out th) == SkiRunRater.SlopeNoteLine.None, u, "long kept says nothing");
-            Check(SkiRunRater.NoteLine(SlopeNote.NarrowKept, -1f, 0f, SlopeBand.Black, out wr, out sp, out th) == SkiRunRater.SlopeNoteLine.None, u, "narrow, unknown width");
-            Check(SkiRunRater.NoteLine(SlopeNote.WideEase, float.NaN, 0f, SlopeBand.Blue, out wr, out sp, out th) == SkiRunRater.SlopeNoteLine.None, u, "wide, NaN width");
-            Check(SkiRunRater.NoteLine(SlopeNote.Capped, 30f, float.PositiveInfinity, SlopeBand.Black, out wr, out sp, out th) == SkiRunRater.SlopeNoteLine.None, u, "share inf");
+        /// <summary>RatingBandRules without a grid: the limits (half-open), S of hand-made lines, the grade inside the band.</summary>
+        private static void RuleUnits()
+        {
+            const string u = "difficulty/units";
+            Check(RatingBandRules.BandOf(0.9f, 0.0599f) == SlopeBand.Flat && RatingBandRules.BandOf(0f, 0.06f) == SlopeBand.Green, u, "flat under a 6 % pitch");
+            Check(RatingBandRules.BandOf(0.2499f, 0.3499f) == SlopeBand.Green && RatingBandRules.BandOf(0.25f, 0.30f) == SlopeBand.Blue &&
+                  RatingBandRules.BandOf(0.10f, 0.35f) == SlopeBand.Blue, u, "green / blue 25 and 35 %");
+            Check(RatingBandRules.BandOf(0.4499f, 0.5999f) == SlopeBand.Blue && RatingBandRules.BandOf(0.45f, 0.50f) == SlopeBand.Black &&
+                  RatingBandRules.BandOf(0.10f, 0.60f) == SlopeBand.Black, u, "blue / black 45 and 60 %");
+            Check(RatingBandRules.BandOf(0.6499f, 0.7999f) == SlopeBand.Black && RatingBandRules.BandOf(0.65f, 0.70f) == SlopeBand.DoubleBlack &&
+                  RatingBandRules.BandOf(0.10f, 0.80f) == SlopeBand.DoubleBlack, u, "black / double black 65 and 80 %");
+            Check(RatingBandRules.BandOf(float.NaN, float.NaN) == SlopeBand.Flat && RatingBandRules.BandOf(float.NaN, 0.3f) == SlopeBand.Green, u, "NaN counts as 0");
+            var open = new int[8];
+            // 100 -> 80 over 100 m, -> 40 over 50 m, -> 30 over 100 m: from 80 the place 30 m lower is 37.5 m on. S = 80 %.
+            float[] h = { 100f, 80f, 40f, 30f }, d = { 0f, 100f, 150f, 250f };
+            Check(Math.Abs(RatingBandRules.DropGrade(h, d, 4, open) - 0.80f) < 1e-5, u, "interpolated crossing " + RatingBandRules.DropGrade(h, d, 4, open));
+            // the same line from its lower end
+            float[] up = { 30f, 40f, 80f, 100f }, ud = { 0f, 100f, 150f, 250f };
+            Check(Math.Abs(RatingBandRules.DropGrade(up, ud, 4, open) - 0.80f) < 1e-5, u, "the line reversed " + RatingBandRules.DropGrade(up, ud, 4, open));
+            // 24 m in 200 m: the average
+            Check(Math.Abs(RatingBandRules.DropGrade(new[] { 24f, 4f, 0f }, new[] { 0f, 50f, 200f }, 3, open) - 0.12f) < 1e-5, u, "under 30 m: the whole line");
+            Check(Math.Abs(RatingBandRules.DropGrade(new[] { 30f, 0f }, new[] { 0f, 100f }, 2, open) - 0.30f) < 1e-5, u, "exactly 30 m");
+            Check(RatingBandRules.DropGrade(new[] { 10f }, new[] { 0f }, 1, open) == 0f && RatingBandRules.DropGrade(null, null, 0, open) == 0f, u, "no line");
+            foreach (SlopeBand band in new[] { SlopeBand.Green, SlopeBand.Blue, SlopeBand.Black, SlopeBand.DoubleBlack })
+                for (int k = 0; k <= 120; k++)
+                {
+                    float g = RatingBandRules.GradeInBand(band, k / 100f);
+                    Check(SkiSlopeClassifier.BandOf(g) == band, u, "GradeInBand(" + band + ", " + k + " %) = " + F(g));
+                }
+            Check(RatingBandRules.Easier(SlopeBand.Blue, 0.53f) && !RatingBandRules.Easier(SlopeBand.Black, 0.53f) && !RatingBandRules.Easier(SlopeBand.Black, 0.30f), u, "easier");
         }
 
 

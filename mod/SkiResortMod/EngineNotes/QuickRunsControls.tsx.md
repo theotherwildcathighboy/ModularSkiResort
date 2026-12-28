@@ -139,7 +139,7 @@ The runs-first planner ignores four knobs. The hub hides them. It shows the new 
 - The sheet rows carry the same two flags. The writer looks up the plan of the same key (`t.Result.Resort`). The flags read false once the
   tool no longer holds the plan. A Proposed row that is switched on shows the flag text in place of "Not built yet". A row switched off
   says only that.
-- A Built row with `overLimitTowers` above 0 reads in the warning style: "Built. Tower 7 bends the rope 41 degrees, its limit is 32."
+- A Built row with `overLimitTowers` above 0 reads in the warning style: "Built. Tower 7 bends the rope 41 degrees, at most 32."
   The values are `overLimitTower`, `overLimitBendDeg` and `overLimitCapDeg`. Its sub line has a tooltip with the tower's distance from the base
   (`overLimitAlongM`). The row state stays Built.
 - `PLAN_TRAINS` means two or more towers over their limit. It has its own reason text in SENT_KEYS: "two or more towers bend the rope more
