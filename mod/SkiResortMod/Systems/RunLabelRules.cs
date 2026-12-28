@@ -23,6 +23,7 @@ namespace SkiResortMod.Systems
         public const int AlphaSteps = 8;
         public const int MaxChars = 32;
         public const float MaxWidthFraction = 1.0f;
+        public const float LineNameGapM = 300f;
         public const float CullBaseM = 500f;
         public const float CullPerZoom = 2.5f;
 
@@ -671,6 +672,30 @@ namespace SkiResortMod.Systems
                 return scale;
             float cap = MaxWidthFraction * extentM / textWidthLocal;
             return cap < scale ? cap : scale;
+        }
+
+        private static readonly float[] s_LineSpots = { 0.5f, 0.35f, 0.65f, 0.2f, 0.8f };
+
+        /// <summary>Where a line's name stands on it, as a share of its length: the middle, or the first other spot that keeps LineNameGapM
+        /// from the names already placed. No spot keeps it: the one farthest from its nearest name.</summary>
+        public static float LineSpot(float2 a, float2 b, System.Collections.Generic.IReadOnlyList<float2> placed)
+        {
+            float best = s_LineSpots[0], bestGap = -1f;
+            foreach (float spot in s_LineSpots)
+            {
+                float2 p = math.lerp(a, b, spot);
+                float gap = float.MaxValue;
+                for (int i = 0; i < placed.Count; i++)
+                    gap = math.min(gap, math.distance(p, placed[i]));
+                if (gap >= LineNameGapM)
+                    return spot;
+                if (gap > bestGap)
+                {
+                    bestGap = gap;
+                    best = spot;
+                }
+            }
+            return best;
         }
 
         public static float CullRadius(float zoom)

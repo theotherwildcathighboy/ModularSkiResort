@@ -1259,7 +1259,7 @@ namespace SkiResortMod
                 // PLAN_LIFT_ONE for a lift that reaches exactly 1 trail (QuickRunsPlanRules.CountKey), 0 reads plural
                 { "SkiResort.Label.PLAN_LIFT", "{ID}: {TYPE}, {LENGTH}, {RISE} up, reaches {RUNS} trails" },
                 { "SkiResort.Label.PLAN_LIFT_ONE", "{ID}: {TYPE}, {LENGTH}, {RISE} up, reaches 1 trail" },
-                { "SkiResort.Label.PLAN_POD", "Trails from {ID}: {CLASS}" },
+                { "SkiResort.Label.PLAN_POD", "{ID}" },
                 { "SkiResort.Label.PLAN_OTHER", "Other trails" },
                 { "SkiResort.Label.PLAN_TRACK", "Cat track" },
                 // The base areas (BaseAreaRules.BaseName), on the ground and on the trail map

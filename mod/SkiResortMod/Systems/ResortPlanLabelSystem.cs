@@ -1,11 +1,11 @@
 // Resort Planner world labels: one label per proposed lift ("P2: Detachable, 1.3 km, 540 m up, reaches 7 trails"; PLAN_LIFT_ONE for 1)
-// at the chord midpoint and one per lift group ("Trails from P2: Intermediate") at its top. The group without a lift reads "Other trails". The longest cat tracks (at least
+// on its chord (RunLabelRules.LineSpot) and one per lift group ("P2") at its top. The group without a lift reads "Other trails". The longest cat tracks (at least
 // MinTrackLabelM, at most MaxTrackLabels) get "Cat track" at the middle of their center line, in the overlay's cat track color. The labels
 // are read from the quick runs tool's published result (never the live planner).
 // They are built once per published plan (at most MaxLabels) with the same TextMeshPro mesh pattern as SkiRunLabelSystem. A plan holds
 // at most 15 lifts, 16 groups and 24 track labels, so the cap is not reached. If it is, one WARN line names the plan's count. Pinned
 // lifts get no label: the game already names an existing lift. Labels are drawn only while the tool is open in Preview. Locale:
-// SkiResort.Label.PLAN_LIFT / PLAN_POD / PLAN_OTHER / PLAN_TRACK, {TYPE} = SkiResort.Hub.LIFT_TYPE[id], {CLASS} = SkiResort.Tooltip.QUICK_CLASS[band].
+// SkiResort.Label.PLAN_LIFT / PLAN_POD / PLAN_OTHER / PLAN_TRACK, {TYPE} = SkiResort.Hub.LIFT_TYPE[id].
 // Phase: Rendering, NOT anchored to OverlayRenderSystem (the labels are Graphics.DrawMesh calls, and nothing is written to the overlay
 // buffers). The label material takes the render queue after the overlay curve material (the plan lines), RunLabelRules.QueueAbove,
 // so the labels draw over the lines. One INFO line per load names both queues.
@@ -205,12 +205,14 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_Terrain.GetHeightData();
             string podT = Template("SkiResort.Label.PLAN_POD");
             string otherT = Template("SkiResort.Label.PLAN_OTHER"), trackT = Template("SkiResort.Label.PLAN_TRACK");
+            var names = new List<float2>();   // lifts that run close together get their names at different heights of the line
             for (int li = 0; li < plan.Lifts.Length; li++)
             {
                 PlanLift l = plan.Lifts[li];
                 if (l.Origin == LiftOrigin.Pinned)
                     continue;
-                float2 mid = 0.5f * (l.Bottom.xz + l.Top.xz);
+                float2 mid = math.lerp(l.Bottom.xz, l.Top.xz, RunLabelRules.LineSpot(l.Bottom.xz, l.Top.xz, names));
+                names.Add(mid);
                 string type = SkiCatalog.Lifts[Math.Min((int)l.TypeIndex, SkiCatalog.Lifts.Count - 1)].Id;
                 // "reaches 1 trail" / "reaches 3 trails" (PLAN_LIFT_ONE / PLAN_LIFT), never "trail(s)"
                 string text = Template(QuickRunsPlanRules.CountKey("SkiResort.Label.PLAN_LIFT", l.Serves))
@@ -223,11 +225,11 @@ namespace SkiResortMod.Systems
             }
             foreach (PlanPod pod in plan.Pods)
             {
-                // A group is named by its lift ("Runs from P2"). The group no lift starts is "Other runs" (links, ways home, loose runs)
+                // The ring is 80 m wide, so it holds the lift's number only. Its color is the rating, and the tooltip has the words. The group
+                // no lift starts is "Other trails" (links, ways home, loose trails)
                 string text = pod.Lift >= 0 && pod.Lift < plan.Lifts.Length
                     ? podT.Replace("{ID}", plan.Lifts[pod.Lift].Origin == LiftOrigin.Pinned ? Template("SkiResort.Tooltip.QUICK_LIFT_ID_PINNED")
                             : "P" + QuickRunsPlanRules.Ordinal(plan, pod.Lift).ToString(CultureInfo.InvariantCulture))
-                        .Replace("{CLASS}", Template("SkiResort.Tooltip.QUICK_CLASS[" + pod.PrimaryClass + "]"))
                     : otherT;
                 RunLabelRules.BandRgb(PlanGeometry.ScoreBandOf(pod.PrimaryClass), m_BuiltScheme, DisplayUnits.EuGreenMaxPct,   // no grade: "blue or easier"
                     out byte r, out byte g, out byte b);

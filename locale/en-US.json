@@ -1254,7 +1254,7 @@
   "SkiResort.Tooltip.QUICK_WARN[NoWayToBottom]": "Some lifts have no trail or cat track to the bottom of the region.",
   "SkiResort.Label.PLAN_LIFT": "{ID}: {TYPE}, {LENGTH}, {RISE} up, reaches {RUNS} trails",
   "SkiResort.Label.PLAN_LIFT_ONE": "{ID}: {TYPE}, {LENGTH}, {RISE} up, reaches 1 trail",
-  "SkiResort.Label.PLAN_POD": "Trails from {ID}: {CLASS}",
+  "SkiResort.Label.PLAN_POD": "{ID}",
   "SkiResort.Label.PLAN_OTHER": "Other trails",
   "SkiResort.Label.PLAN_TRACK": "Cat track",
   "SkiResort.Label.BASE_AREA[Main]": "Main base",

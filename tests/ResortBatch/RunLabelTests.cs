@@ -183,6 +183,13 @@ namespace ResortBatch
             Check(RunLabelRules.FitScale(2f, 0f, 50f) == 2f, W, "no text width = unchanged");
             Check(RunLabelRules.FitScale(2f, 100f, 0f) == 2f, W, "no extent = unchanged");
 
+            var none = new float2[0];
+            float2 bottom = new float2(0f, 0f), top = new float2(0f, 1000f);
+            Check(RunLabelRules.LineSpot(bottom, top, none) == 0.5f, W, "the first line name stands in the middle");
+            Check(RunLabelRules.LineSpot(bottom, top, new[] { new float2(100f, 500f) }) == 0.2f, W, "a name beside the middle moves this one down the line");
+            Check(RunLabelRules.LineSpot(bottom, top, new[] { new float2(400f, 500f) }) == 0.5f, W, "a name 400 m away moves nothing");
+            Check(RunLabelRules.LineSpot(bottom, new float2(0f, 100f), new[] { new float2(0f, 60f) }) == 0.2f, W, "a short line takes the spot farthest from the other name");
+
             Check(Near(RunLabelRules.CullRadius(1000f), 3000.0, 1e-3), W, "cull radius at 1000 m zoom = 500 + 2.5 x 1000");
             Check(RunLabelRules.InRange(3000f, 0f, 1000f), W, "exactly on the cull radius is in");
             Check(!RunLabelRules.InRange(3001f, 0f, 1000f), W, "beyond the cull radius is out");
