@@ -1274,7 +1274,7 @@ namespace SkiResortMod.Systems
                         row.Band = SkiRunRatingRules.CatTrackBand(row.Band);   // green by construction (the tool grades it under 25 %)
                     row.GradePct = r.RatingGrade * 100f;
                     row.SteepestPct = r.SteepestGrade * 100f;
-                    row.Easier = r.Easier && row.Kind != (int)RunKind.CatTrack;
+                    row.Easier = r.Easier && !row.Features.IsCatTrack;
                     row.TopM = r.TopM;
                     row.BottomM = r.BottomM;
                     row.LengthM = r.LengthM;
