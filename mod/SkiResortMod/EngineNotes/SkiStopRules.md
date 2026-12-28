@@ -11,7 +11,7 @@ Some skiers stop at the edge of a trail for a moment, alone or in a group, and s
 A place is a stretch of the edge for up to 5 skiers, 2.2 m apart, one above the other. `SkiRestSpots.Of` accepts it when:
 
 - the trail is at least 16 m wide there
-- it is 130 m from the top, 170 m from the end and 200 m from the last place
+- it is 130 m from the top, 170 m from the end and 140 m from the last place
 - nothing stands within 1.6 m of the skiers, or within 0.8 m of the edge on the 32 m before and after them
 - no road, path, track, waterway or snow shed lies within 7 m
 - no other run lies closer than 4 m
@@ -44,11 +44,11 @@ makes nobody wait. A cheer needs two who stand there.
 
 ## Who
 
-- 8 of 100 skiers who start a trail with a free place open a group. 40 of 100 join a group on their way.
-- A party stops as a whole in 15 of 100 cases. Its first member decides, and the others read the answer (`m_PartyRests`). A member
+- 25 of 100 skiers who start a trail with a free place open a group. 60 of 100 join a group on their way.
+- A party stops as a whole in 35 of 100 cases. Its first member decides, and the others read the answer (`m_PartyRests`). A member
   who would come too late for the others does not join. A member who starts after the others opens no group. The group waits for its last member as long as the first one may stand (40 s).
-- A group stands 14 to 22 s of movement, about 5 to 7 game minutes. Then the place is empty for 75 s.
-- No break: a patroller at work, less than a game hour before the end of the ski day, a trail that is closed or dark.
+- A group stands 14 to 22 s of movement, about 5 to 7 game minutes. Then the place is empty for 30 s.
+- No break: a patroller at work, less than 20 game minutes before the end of the ski day, a trail that is closed or dark.
 - When a trail closes or goes dark, `RestEvents` sends everybody on in the same frame. Who stands takes its stance first and goes after 2 s. Who fell gets up first.
 - When the trail gets another shape under them, `KeepRest` leaves them where they are and sends them on in the same way.
 - When only the places change (`RestsMoved`), a group at a place that stays goes on. A new place within 40 m of an old group stays empty until
@@ -69,9 +69,9 @@ Now and then a skier falls at such a place and gets up again. Nobody is hurt, an
 
 How often per trail:
 
-- a trail below its level: 1 in 150
-- a trail at its level: 1 in 40
-- a harder trail: 1 in 12
+- a trail below its level: 1 in 100
+- a trail at its level: 1 in 25
+- a harder trail: 1 in 8
 
 A fall takes a free place for itself. So all rules above hold: no lift ramp, no halfpipe, no road, no line of others. A party stops
 beside the one who fell and goes on with it.

@@ -73,7 +73,7 @@ namespace LiftBatch
             Check(math.abs(grip.y - tip.y) < 1e-3f && grip.y > RiderGearRules.BasketR && grip.y < 0.08f && grip.z > tip.z + 1f, "SP-6", $"the poles lie from {grip} to {tip}");
             for (byte t = 0; t < 4; t++)
                 for (sbyte b = 1; b <= 4; b++)
-                    Check(SkiStopRules.FallShare(t, b) == (b < t + 1 ? 1f / 150f : b == t + 1 ? 1f / 40f : 1f / 12f), "SP-6", $"tier {t}, band {b}: {SkiStopRules.FallShare(t, b)}");
+                    Check(SkiStopRules.FallShare(t, b) == (b < t + 1 ? 1f / 100f : b == t + 1 ? 1f / 25f : 1f / 8f), "SP-6", $"tier {t}, band {b}: {SkiStopRules.FallShare(t, b)}");
             Report.Add($"a fall: the clip at most {mostT:F2} times its speed, the blend {mostW:F1} a second; on its feet after {longest:F1} s at most");
         }
 

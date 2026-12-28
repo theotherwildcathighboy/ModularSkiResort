@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
     internal static class SkiRestSpots
     {
         /// <summary>This far from the top and from the end of a trail, and from the next place (m).</summary>
-        public const float EntryM = 130f, EndM = 170f, ApartM = 200f;
+        public const float EntryM = 130f, EndM = 170f, ApartM = 140f;
 
         /// <summary>The least half width of a trail with a place; how far another run, and a road, path, track or roof, stays away (m).</summary>
         public const float MinHalfM = 8f, OtherM = 4f, WayM = 7f;

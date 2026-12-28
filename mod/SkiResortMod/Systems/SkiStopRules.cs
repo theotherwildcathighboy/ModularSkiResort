@@ -68,7 +68,7 @@ namespace SkiResortMod.Systems
         public static float FallShare(byte tier, sbyte band)
         {
             int over = (band < 0 ? 2 : band) - tier - 1;
-            return over < 0 ? 1f / 150f : over == 0 ? 1f / 40f : 1f / 12f;
+            return over < 0 ? 1f / 100f : over == 0 ? 1f / 25f : 1f / 8f;
         }
 
         /// <summary>0 = on its feet, 1 = down in the snow. <paramref name="stoodS"/>: s since it came to its place.</summary>

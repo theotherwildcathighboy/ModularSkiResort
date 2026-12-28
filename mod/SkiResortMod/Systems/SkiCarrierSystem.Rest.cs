@@ -86,12 +86,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>Of the skiers who start a trail with a free place: this many stop and open a group, and this many join a group on their
         /// way. A party opens one this often.</summary>
-        private const float RestOpenShare = 0.08f, RestJoinShare = 0.4f, RestPartyShare = 0.15f;
+        private const float RestOpenShare = 0.25f, RestJoinShare = 0.6f, RestPartyShare = 0.35f;
 
         /// <summary>A group stands 14 to 22 s of movement (about 5 to 7 game minutes) after its first skier came. A place rests after a group. The
         /// skiers of a group leave one after another (s). A party waits for its last member as long as the first one may stand
         /// (SkiStopRules.MaxStandS).</summary>
-        private const float RestHoldS = 14f, RestHoldMoreS = 8f, RestFreeS = 75f, RestApartS = 0.7f;
+        private const float RestHoldS = 14f, RestHoldMoreS = 8f, RestFreeS = 30f, RestApartS = 0.7f;
 
         /// <summary>Who stands on a trail that closes goes on after this (s).</summary>
         private const float RestSendS = 2f;
@@ -99,8 +99,8 @@ namespace SkiResortMod.Systems
         /// <summary>Of the groups, this many cheer before they go on. A party always does when the one who fell is up.</summary>
         private const float RestCheerShare = 0.5f;
 
-        /// <summary>No break within a game hour of the end of the ski day (frames).</summary>
-        private const uint RestLastFrames = 262144u / 24u;
+        /// <summary>No break within 20 game minutes of the end of the ski day (frames).</summary>
+        private const uint RestLastFrames = 262144u / 72u;
 
         /// <summary>A group this close along the trail keeps a new place empty (m).</summary>
         private const float RestNearM = 40f;
@@ -499,9 +499,17 @@ namespace SkiResortMod.Systems
                 without += (sp.Clear?.Rests.Length ?? 0) == 0 ? 1 : 0;
             }
             var at = new StringBuilder();
+            var coming = new StringBuilder();   // who has its place and is on the way over
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
+                if (c.Rest.At.Any && c.Rest.Arrived <= 0f && m_SpineById.TryGetValue(c.SpineId, out Spine on))
+                {
+                    on.U.Sample(c.Rest.At.S, out float2 p, out float2 t, out float half);
+                    float2 to = p + new float2(t.y, -t.x) * (math.sign(c.Rest.At.Off) * (half - c.Rest.At.Edge));
+                    coming.Append(coming.Length > 0 ? "," : "").Append(System.FormattableString.Invariant(
+                        $"{{\"kind\":{c.Rest.Kind},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{to.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{to.y:F1},\"downX\":{t.x:F2},\"downZ\":{t.y:F2},\"side\":{(int)math.sign(c.Rest.At.Off)},\"leftM\":{c.Rest.At.S - c.S:F0} }}"));
+                }
                 if (!c.Rest.Stands(c.S))
                     continue;
                 if (stand++ < 40)
@@ -509,7 +517,7 @@ namespace SkiResortMod.Systems
                         $"{{\"kind\":{c.Rest.Kind},\"cheers\":{(c.Rest.Cheers ? 1 : 0)},\"group\":{c.Rest.Group},\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"x\":{c.LastPos.x:F1},\"y\":{c.LastPos.y:F1},\"z\":{c.LastPos.z:F1},\"leaveInS\":{math.abs(c.Rest.LeaveAt) - m_ClockS:F1} }}"));
             }
             sb.Append(",\"places\":").Append(places).Append(",\"trails\":").Append(m_Spines.Count).Append(",\"trailsWithout\":").Append(without).Append(",\"groups\":").Append(m_RestGroups).Append(",\"stops\":").Append(m_RestStops)
-              .Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":").Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("],\"passedOver\":{");
+              .Append(",\"falls\":").Append(m_RestFalls).Append(",\"sentOn\":").Append(m_RestSentOn).Append(",\"standing\":").Append(stand).Append(",\"now\":[").Append(at).Append("],\"coming\":[").Append(coming).Append("],\"passedOver\":{");
             for (int i = 0; i < m_RestNo.Length; i++)
                 sb.Append(i > 0 ? "," : "").Append('"').Append((RestNo)i).Append("\":").Append(m_RestNo[i]);
             sb.Append("}}");
