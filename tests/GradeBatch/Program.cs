@@ -1076,8 +1076,8 @@ namespace GradeBatch
         /// (a) The along-track correction is clamped to InsideMaxM. A flat constant-grade track over a raised plateau inside a run cuts
         /// 2.0 m of a 2.0 m plateau and 2.0 m of a 2.1 m one (0.1 m stays). It cuts half that 5 m inside the outline (the 10 m inward fade).
         /// It cuts none outside the flat top beyond the side fade. The cross slope is the ground's (no bench).
-        /// (b) The allowance steps down until the crossed run keeps its rated band. A 23.5 % green run under a raised
-        /// constant-grade track turns Blue at 2 m (crux 26 %). The chooser takes 1 m, which keeps it Green.
+        /// (b) The allowance steps down until the crossed run keeps its rated band. A 15 % green run with a 45 m pitch of 33.5 % under a
+        /// raised constant-grade track turns Blue at 2 m (a short pitch of 35 % is blue). The chooser takes less, which keeps it Green.
         /// (c) A level traverse of 15-52 % runs keeps their bands at the full 2 m.</summary>
         private static void InsideRuns()
         {
@@ -1116,10 +1116,10 @@ namespace GradeBatch
                 Check(math.abs(got - expect) < 0.05f, "GR-22a inward fade", $"at x {c.x:F2} ({60f + c.x:F2} m in): {got:F2} m, expected {expect:F2} m");
             }
 
-            // (b) a 40 m wide 23.5 % green run under a constant-grade track whose ramp rides 3-4 m above it (a 6 m mound under the track's
-            // start): the full 2 m fill along the corridor would turn the run Blue. 1 m keeps it Green
+            // (b) a 40 m wide 15 % green run, 33.5 % on the 45 m below the crossing, under a constant-grade track whose ramp rides 3-4 m above it (a 6 m mound under the track's
+            // start): the full 2 m fill along the corridor would turn the run Blue
             {
-                Func<float2, float> wobble = xz => 1000f + 0.235f * xz.y + 6f * math.saturate((-120f - xz.x) / 40f);
+                Func<float2, float> wobble = xz => 1000f + 0.15f * xz.y + 0.185f * math.clamp(xz.y, -45f, 0f) + 6f * math.saturate((-120f - xz.x) / 40f);
                 float2[] runB = { new float2(-20, -150), new float2(20, -150), new float2(20, 150), new float2(-20, 150) };
                 var keepB = new List<float2[]> { runB };
                 var track = Line(new float2(-200, 0.25f), new float2(200, 0.25f));
@@ -1135,7 +1135,7 @@ namespace GradeBatch
                 }
                 bool full = KeepsBand(2f);
                 float chosen = GradeRaster.ChooseInsideAllowance(KeepsBand);
-                Console.WriteLine($"INFO  GR-22b 23.5 % green run under a raised constant-grade track: before {Rated(b0, st0)}; at 2 m {bands[2f]}; chosen allowance {chosen:F1} m " +
+                Console.WriteLine($"INFO  GR-22b 15 % green run with a 33.5 % pitch under a raised constant-grade track: before {Rated(b0, st0)}; at 2 m {bands[2f]}; chosen allowance {chosen:F1} m " +
                                   $"({string.Join(", ", bands)})");
                 Check(st0 == RateStatus.Rated && !full, "GR-22b the case is real", $"at 2 m the band must change ({b0.Band} -> {bands[2f]})");
                 Check(chosen >= 0f && chosen < 2f, "GR-22b reduced", $"a smaller allowance keeps the band (chosen {chosen})");
