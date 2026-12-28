@@ -543,6 +543,7 @@
     "not connected (no C#)": Object.assign({}, base, { contract: 0, city: Object.assign({}, city, { known: false }) }),
     "contract mismatch (DLL 20, UI 21)": Object.assign({}, base, { contract: 20, hubOpen: true }),
     "connected, empty city": Object.assign({}, base, { hubOpen: true, build: buildItems({ locked: ["lodgeGrand", "liftTram", "baseStationTram", "topStationTram"] }) }),
+    "connected, empty city, planner with a plan": Object.assign({}, base, { hubOpen: true, quickRuns: quickPreview, build: buildItems({}) }),
     "Ash Flat (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history,
       glade: Object.assign({}, glade, { active: true }), build: buildItems({ active: "runGroomed", built: ["school"] }) }),
     // The four display Options mixed (post-release round 1): European grading, imperial lengths, inches and °F, percent slopes (displayUnits

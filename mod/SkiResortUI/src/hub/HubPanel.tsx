@@ -136,7 +136,9 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const areasOpen = useValue(areaListOpen$);
   // Edit of a built trail keeps the full panel: the trail's own rows stand there.
   const editing = !isNullEntity(useValue(reshapeRun$));
-  const cardMay = hasSign && !convertShown && !editing;
+  // A city without a sign shows the card too: a new player may start with the planner, a trail or a lift, and their facts stand only in the card.
+  const facts = tool === "planner" || tool === "trail" || tool === "catTrack" || tool === "liftLine";
+  const cardMay = (hasSign || facts) && !convertShown && !editing;
   const card = cardMay && tool !== "" && !cardOff && !areasOpen;
   const fixed = hasSign || (runs?.length ?? 0) > 0 || (lifts?.length ?? 0) > 0;
   const rows = view === "runs" ? runsOf(runs, shownSign).length : view === "lifts" ? liftsOf(lifts, shownSign).length : 0;
