@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
                 if (!PlanShows(dragging || drawing))
                 {
                     // "About": the spine profile's estimate while the stroke moves; the ring rater's rating once it holds still or is released
-                    m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : RatingBandRules.Easier(live.Band, live.Grade) ? "RATING_EASIER" : "RATING"),
+                    m_Rating.value = LocalizedString.Id(Prefix + (live.Estimate ? "RATING_ABOUT" : !m_Tool.CatTrackMode && RatingBandRules.Easier(live.Band, live.Grade) ? "RATING_EASIER" : "RATING"),
                         ("BAND", Band(live.Band, live.Grade)), ("SD", DisplayText.Slope(live.Grade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                     AddMouseTooltip(m_Rating);
                 }
@@ -340,7 +340,7 @@ namespace SkiResortMod.Systems
         {
             m_HoverName.value = m_Tool.HoverPinned
                 ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)))
-                : LocalizedString.Id(Prefix + (RatingBandRules.Easier(m_Tool.HoverBand, m_Tool.HoverGrade) ? "HOVER_EASIER" : "HOVER"), ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
+                : LocalizedString.Id(Prefix + (m_Tool.HoverEasier ? "HOVER_EASIER" : "HOVER"), ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
             AddMouseTooltip(m_HoverName);
         }
 

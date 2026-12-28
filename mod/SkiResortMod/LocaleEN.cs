@@ -1300,7 +1300,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SYNC_FMT[Failed]", "Not synced: {N}" },
                 { "SkiResort.Hub.CONVERT_CARD[Title]", "Runs from an older version" },
                 { "SkiResort.Hub.CONVERT_CARD[Tip]", "Old runs become trails and bowls. They stay closed until you keep the trails or undo the conversion." },
-                { "SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, rating, snow, glade trees and paid fees. Cat tracks stay graded." },
+                { "SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, snow, glade trees and paid fees. Cat tracks stay graded." },
                 { "SkiResort.Hub.CONVERT_CARD[Frozen]", "Old runs earn nothing and draw no skiers until you choose." },
                 { "SkiResort.Hub.CONVERT_CARD[Backup]", "A backup save is made first." },
                 { "SkiResort.Hub.CONVERT_CARD[BackupFailed]", "The backup save failed. Nothing changed." },
@@ -3488,7 +3488,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.BACKWARD", "Cannot build: a station faces away from the line. Turn that station around." },
                 // CROSSES: a lift of the same type (the game joins the two). Another type passes over or under with the box clearance the
                 // game validates, or is refused with the reason (LiftLineInput.CrossKey).
-                { "SkiResort.LiftTool.CROSSES", "This line crosses a lift of the same type. Building it joins the two with a tower at the crossing." },
+                { "SkiResort.LiftTool.CROSSES", "This line crosses a lift of the same type. Building it joins the two. The other lift gets a tower." },
                 { "SkiResort.LiftTool.CROSSES_OVER", "Passes over another lift, with towers tall enough for the clearance." },
                 { "SkiResort.LiftTool.CROSSES_UNDER", "Passes under another lift, which runs high enough here." },
                 { "SkiResort.LiftTool.CROSS_CLEARANCE", "Cannot pass over or under the other lift here: the game needs {M} between them, and no towers give it." },

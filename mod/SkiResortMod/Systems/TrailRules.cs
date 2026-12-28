@@ -83,6 +83,8 @@ namespace SkiResortMod.Systems
         /// <summary>The steepest window: its start and end as arc lengths (m) along the spine.</summary>
         public float SteepFromM, SteepToM;
         public SlopeBand Band;
+        /// <summary>The steepest window as ground: the color of its bar on the trail. Band is the whole trail's rating and can be easier.</summary>
+        public SlopeBand SteepBand => SkiSlopeClassifier.BandOf(MaxGrade);
     }
 
     public static class TrailRules

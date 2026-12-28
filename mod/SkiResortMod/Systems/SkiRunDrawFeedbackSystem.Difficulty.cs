@@ -5,7 +5,8 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRunDrawFeedbackSystem
     {
-        /// <summary>Easier: the band shown is easier than the ground of the steepest pitch. The crux band comes from the classifier.</summary>
+        /// <summary>Easier: the rule rates the trail easier than the ground of its steepest pitch, and the band shown says so. A band that only
+        /// the display hysteresis holds down is not easier.</summary>
         public struct Difficulty
         {
             public bool Valid;
@@ -22,7 +23,7 @@ namespace SkiResortMod.Systems
             SlopeResult res = m_Result;
             d.Valid = true;
             d.CruxBand = res.CruxBand;
-            d.Easier = r.Band < res.CruxBand;
+            d.Easier = res.Note == SlopeNote.Capped && r.Band < res.CruxBand;
             return true;
         }
     }

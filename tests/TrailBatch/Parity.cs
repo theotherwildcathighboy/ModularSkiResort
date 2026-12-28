@@ -71,7 +71,7 @@ namespace TrailBatch
             public float2[] Ring;
             public float[] RingY;
             public bool Rated;
-            public float Grade;     // the rater's band grade (SlopeResult.BandGrade)
+            public float Grade;     // the rater's steepest pitch (SlopeResult.RatingGrade)
             public byte Band;
             public double AreaM2;
             public float TopM, BottomM;
@@ -216,7 +216,7 @@ namespace TrailBatch
             {
                 var poly = new List<ParityRun>();
                 var trail = new List<ParityRun>();
-                int corridor = 0, network = 0, bowl = 0, lost = 0, pisteBandChanges = 0;
+                int corridor = 0, network = 0, bowl = 0, lost = 0, pisteBandChanges = 0, branchBandChanges = 0;
                 double coverIn = 0.0, coverKept = 0.0;
                 for (int i = 0; i < r.Shapes.Count; i++)
                 {
@@ -265,6 +265,11 @@ namespace TrailBatch
                                 windowRated++;
                                 if ((byte)prof.Band == p.Band) windowSame++;
                             }
+                        }
+                        else if (t.Rated && p.Rated && t.Band != p.Band && p.Features.IsPiste)
+                        {
+                            branchBandChanges++;   // a branch is a trail of its own: it can bring a band that the one run did not have
+                            Console.WriteLine($"INFO  TB-P2 branch band {r.Name} {s.Id}: the run {(SlopeBand)p.Band} {p.Grade:P1}, its branch {(SlopeBand)t.Band} {t.Grade:P1}, {prof.LengthM:F0} m");
                         }
                         first = false;
                     }
@@ -321,7 +326,7 @@ namespace TrailBatch
                 }
                 Check(Math.Abs(vTol) <= ScoreTol, "TB-P2c " + r.Name, $"run value {rp.RunsValue:F2} -> {rt.RunsValue:F2} ({vTol:P1}) beyond {ScoreTol:P0}");
                 Check(Math.Abs(cTol) <= CapacityTol, "TB-P2d " + r.Name, $"ski-day capacity {rp.RunsCapacity:F0} -> {rt.RunsCapacity:F0} ({cTol:P1}) beyond {CapacityTol:P0}");
-                Check(rt.VarietyBands == rp.VarietyBands || pisteBandChanges > 0, "TB-P2e " + r.Name,
+                Check(rt.VarietyBands == rp.VarietyBands || pisteBandChanges + branchBandChanges > 0, "TB-P2e " + r.Name,
                     $"variety bands {rp.VarietyBands} -> {rt.VarietyBands} with no piste band change (a counted run lost or gained by the conversion)");
                 Check(coverIn <= 0.0 || coverKept / coverIn >= GladeCoverMin, "TB-P2f " + r.Name, $"glade cover {Share(coverKept, coverIn):P1} under {GladeCoverMin:P0}");
                 for (int kind = 0; kind <= (int)RunKind.CatTrack; kind++)
@@ -383,7 +388,7 @@ namespace TrailBatch
             {
                 run.Rated = true;
                 run.Band = (byte)res.Band;
-                run.Grade = res.BandGrade;
+                run.Grade = res.RatingGrade;
                 run.TopM = res.MaxHeight;
                 run.BottomM = res.MinHeight;
             }

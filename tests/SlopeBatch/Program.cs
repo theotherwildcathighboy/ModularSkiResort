@@ -649,7 +649,7 @@ namespace SlopeBatch
 
         private static void FoldDiff(SlopeGrid g, SlopeResult r)
         {
-            uint[] vals = { (uint)r.Band, (uint)r.Note, (uint)BitConverter.SingleToInt32Bits(r.BandGrade), (uint)BitConverter.SingleToInt32Bits(r.DropGrade) };
+            uint[] vals = { (uint)r.Band, (uint)r.Note, (uint)BitConverter.SingleToInt32Bits(r.DropGrade) };
             foreach (uint v in vals)
                 for (int b = 0; b < 4; b++)
                 {
@@ -1355,37 +1355,58 @@ namespace SlopeBatch
 
 
         private static long s_DiffChecks, s_DiffMoved, s_DiffWhole;
-        private static double s_DiffWorst;
+        private static double s_DiffWorst, s_LineClip;
 
-        /// <summary>The steepest stretch that drops 30 m, computed the long way: from each cell of the easiest line, walk down until the
-        /// ground lies 30 m lower. Double precision, every pair, the distances from the cells' own positions in 20 m chords.</summary>
-        private static double SteepestDrop(SlopeGrid g, SlopeResult r, out bool whole)
+        /// <summary>The steepest stretch that drops 30 m, computed the long way from the corners of the measured line: its own walk, its own
+        /// height reads, and from each point down until the ground lies 30 m lower. Every point of the walk must lie on the trail, over
+        /// ground at most 5 points of grade steeper than the crux.</summary>
+        private static double SteepestDrop(string w, SlopeGrid g, SlopeResult r, out bool whole)
         {
-            int n = r.PathLen;
             whole = false;
-            var h = new double[n];
-            var at = new double[n];
-            var pos = new double2[n];
-            for (int k = 0; k < n; k++)
+            var h = new List<double>();
+            var at = new List<double>();
+            double along = 0.0, steep = 0.0;
+            for (int c = r.LineCorners - 1; c > 0; c--)
             {
-                int cell = r.Path[n - 1 - k];
-                h[k] = g.Heights[cell];
-                pos[k] = new double2(cell % g.Nx, cell / g.Nx) * g.Step;
+                double2 from = new double2(r.LineB[c]), to = new double2(r.LineB[c - 1]);
+                double len = math.length(to - from);
+                int parts = Math.Max(1, (int)Math.Ceiling(4.0 * len));
+                for (int e = c == r.LineCorners - 1 ? 0 : 1; e <= parts; e++)
+                {
+                    double2 p = from + (to - from) * ((double)e / parts);
+                    int i = (int)Math.Floor(p.x), j = (int)Math.Floor(p.y);
+                    double fx = p.x - i, fz = p.y - j;
+                    float[] n = g.Heights;
+                    int q = j * g.Nx + i;
+                    h.Add((n[q] * (1 - fx) + n[q + 1] * fx) * (1 - fz) + (n[q + g.Nx] * (1 - fx) + n[q + g.Nx + 1] * fx) * fz);
+                    at.Add(along + len * g.Step * e / parts);
+                    int cell = (int)Math.Floor(p.y + 0.5) * g.Nx + (int)Math.Floor(p.x + 0.5);
+                    // The sight test looks every half cell, so the line may clip corners of closed cells: under 0.71 cell each, two at a bend.
+                    // Outside the trail: the last half cell at the outline.
+                    bool over = r.CellBand[cell] != SkiSlopeClassifier.BandOutside && r.CellGrade[cell] > r.RatingGrade + 0.0501f;
+                    steep = over ? steep + len / parts : 0.0;
+                    s_LineClip = Math.Max(s_LineClip, steep);
+                    if (steep > 1.42)
+                    {
+                        Check(false, w, "the line runs over a pitch of " + P(r.CellGrade[cell]) + ", crux " + P(r.RatingGrade));
+                        steep = -1e9;
+                    }
+                }
+                along += len * g.Step;
             }
-            int per = Math.Max(1, (int)Math.Round(20.0 / g.Step, MidpointRounding.AwayFromZero));
-            for (int k = 1; k < n; k++)
+            int count = h.Count;
+            Check(along >= g.Step * math.length(new double2(r.LineB[0] - r.LineB[r.LineCorners - 1])) - 1e-3, w, "the line is shorter than its ends lie apart");
+            if (count < 2 || along <= 0.0)
+                return r.RatingGrade;
+            bool up = h[0] < h[count - 1];
+            if (up)
             {
-                int from = (k - 1) / per * per, to = Math.Min(from + per, n - 1);
-                at[k] = at[from] + math.length(pos[to] - pos[from]) * (k - from) / (to - from);
-            }
-            if (h[0] < h[n - 1])
-            {
-                Array.Reverse(h);
-                Array.Reverse(at);
+                h.Reverse();
+                at.Reverse();
             }
             double best = 0.0;
-            for (int a = 0; a < n; a++)
-                for (int b = a + 1; b < n; b++)
+            for (int a = 0; a < count; a++)
+                for (int b = a + 1; b < count; b++)
                 {
                     if (h[a] - h[b] < 30.0)
                         continue;
@@ -1397,7 +1418,7 @@ namespace SlopeBatch
             if (best > 0.0)
                 return best;
             whole = true;
-            return (h[0] - h[n - 1]) / Math.Abs(at[n - 1] - at[0]);
+            return (h[0] - h[count - 1]) / along;
         }
 
         /// <summary>The limits written out once more, as a table: the hardest row that S or P reaches.</summary>
@@ -1414,14 +1435,12 @@ namespace SlopeBatch
         }
 
         /// <summary>The trail rule re-derived from the published numbers (the recorded easiest line, the node heights, RatingGrade) with its
-        /// own loops, on every ring classification: DropGrade, Band, CruxBand, Note and BandGrade.</summary>
+        /// own loops, on every ring classification: DropGrade, Band, CruxBand and Note.</summary>
         private static void DifficultyOracle(string w, SlopeGrid g, SlopeResult r)
         {
             s_DiffChecks++;
             SlopeBand cb = SkiSlopeClassifier.BandOf(r.RatingGrade);
             Check(r.CruxBand == cb, w, "CruxBand " + r.CruxBand + " != BandOf(rating) " + cb);
-            Check(SkiSlopeClassifier.BandOf(r.BandGrade) == r.Band, w,
-                  "BandGrade " + P(r.BandGrade) + " reads " + SkiSlopeClassifier.BandOf(r.BandGrade) + ", Band " + r.Band + ", rating " + P(r.RatingGrade));
             Check(r.Note == (r.Band < cb ? SlopeNote.Capped : SlopeNote.None), w, "note " + r.Note + ", band " + r.Band + ", crux band " + cb);
             if (r.Band < cb)
                 s_DiffMoved++;
@@ -1444,7 +1463,7 @@ namespace SlopeBatch
                 }
             }
             bool whole = false;
-            double s = pl == 1 ? r.RatingGrade : Math.Min(SteepestDrop(g, r, out whole), r.RatingGrade);
+            double s = Math.Min(SteepestDrop(w, g, r, out whole), r.RatingGrade);
             Check(r.Band <= cb, w, "Band " + r.Band + " is harder than the ground of the steepest pitch, " + cb);
             if (whole)
                 s_DiffWhole++;
@@ -4458,7 +4477,7 @@ namespace SlopeBatch
         /// <summary>One worked example over DiffAngles (m = 1): asserts the crux band, S within <paramref name="tolS"/> of the hand-computed
         /// <paramref name="wantS"/>, the rated band and the note on every frame, and prints the measured ranges as an INFO row.</summary>
         private static void DiffCase(string name, double len, double width, double[] lens, double[] grades,
-                                     SlopeBand wantCrux, double wantS, SlopeBand want, double tolS = 0.02)
+                                     SlopeBand wantCrux, double wantS, SlopeBand want, double tolS = 0.01)
         {
             double cMin = 9, cMax = -9, sMin = 9, sMax = -9;
             int frames = 0;
@@ -4498,14 +4517,14 @@ namespace SlopeBatch
             DiffCase("steady 50 %", 200, 40, new[] { 200.0 }, new[] { 0.50 }, SlopeBand.Black, 0.50, SlopeBand.Black);
             DiffCase("steady 28 %, 250 m", 250, 30, new[] { 250.0 }, new[] { 0.28 }, SlopeBand.Blue, 0.28, SlopeBand.Blue);
             // 45 m at 50 % drop 22.5 m, 37.5 m more at 20 % make the 30 m: 30 / 82.5.
-            DiffCase("20 % trail, 45 m pitch of 50 %", 400, 40, new[] { 180.0, 45.0, 175.0 }, new[] { 0.20, 0.50, 0.20 }, SlopeBand.Black, 30.0 / 82.5, SlopeBand.Blue, 0.03);   // at 17 degrees the line slants a little: a longer way
-            DiffCase("20 % trail, 80 m pitch of 50 %", 400, 40, new[] { 160.0, 80.0, 160.0 }, new[] { 0.20, 0.50, 0.20 }, SlopeBand.Black, 0.50, SlopeBand.Black, 0.055);
+            DiffCase("20 % trail, 45 m pitch of 50 %", 400, 40, new[] { 180.0, 45.0, 175.0 }, new[] { 0.20, 0.50, 0.20 }, SlopeBand.Black, 30.0 / 82.5, SlopeBand.Blue);
+            DiffCase("20 % trail, 80 m pitch of 50 %", 400, 40, new[] { 160.0, 80.0, 160.0 }, new[] { 0.20, 0.50, 0.20 }, SlopeBand.Black, 0.50, SlopeBand.Black);
             // 30 m at 28 % drop 8.4 m, 144 m more at 15 %: 30 / 174.
             DiffCase("15 % trail, 30 m kick of 28 %", 500, 40, new[] { 235.0, 30.0, 235.0 }, new[] { 0.15, 0.28, 0.15 }, SlopeBand.Blue, 30.0 / 174.0, SlopeBand.Green);
             // 30 m at 85 % drop 25.5 m, 22.5 m more at 20 %: 30 / 52.5 = black by S. The short pitch alone makes it double black.
-            DiffCase("20 % trail, 30 m pitch of 85 %", 400, 40, new[] { 185.0, 30.0, 185.0 }, new[] { 0.20, 0.85, 0.20 }, SlopeBand.DoubleBlack, 30.0 / 52.5, SlopeBand.DoubleBlack, 0.04);
-            // 100 m that drop 16 m in all: the whole line counts. Its ends lie inside the end zones, so the 40 % third weighs a little more.
-            DiffCase("drop under 30 m", 100, 30, new[] { 35.0, 30.0, 35.0 }, new[] { 0.10, 0.30, 0.10 }, SlopeBand.Blue, 0.16, SlopeBand.Green, 0.04);
+            DiffCase("20 % trail, 30 m pitch of 85 %", 400, 40, new[] { 185.0, 30.0, 185.0 }, new[] { 0.20, 0.85, 0.20 }, SlopeBand.DoubleBlack, 30.0 / 52.5, SlopeBand.DoubleBlack);
+            // 100 m that drop 16 m in all: the whole trail counts.
+            DiffCase("drop under 30 m", 100, 30, new[] { 35.0, 30.0, 35.0 }, new[] { 0.10, 0.30, 0.10 }, SlopeBand.Blue, 0.16, SlopeBand.Green);
             // A climb of 4 m in the line: down 100 m at 30 %, up 40 m at 10 %, down again. The steepest 30 m of drop lies in one of the 30 % parts.
             DiffCase("a climb of 40 m at 10 %", 340, 40, new[] { 150.0, 40.0, 150.0 }, new[] { 0.30, -0.10, 0.30 }, SlopeBand.Blue, 0.30, SlopeBand.Blue);
             // Two 60 m parts at 30 % with a climb between: no part drops 30 m alone. 18 m, up 4 m, then 16 m: 30 / (60 + 40 + 53.3).
@@ -4516,10 +4535,183 @@ namespace SlopeBatch
             // A level 6 m bench between two 7 m banks of 62 % across a 36 % slope (a cat track that crosses the trail): blue.
             DiffCase("cat track bench across a 36 % trail", 400, 15, new[] { 190.0, 7.0, 6.0, 7.0, 190.0 }, new[] { 0.36, 0.62, 0.02, 0.62, 0.36 },
                      SlopeBand.Black, 0.40, SlopeBand.Blue, 0.05);
+            // The same pitch at the top, in the middle and at the bottom.
+            foreach (double at in new[] { 0.0, 200.0, 400.0 })
+                PlaceCase("100 m of 30 % on a 10 % trail", 500, 40, at, 100, 0.30, 0.10, 0.30, SlopeBand.Blue);
+            foreach (double at in new[] { 0.0, 165.0, 330.0 })
+                PlaceCase("70 m of 55 % on a 15 % trail", 400, 40, at, 70, 0.55, 0.15, 0.55, SlopeBand.Black);
+            // Short even trails: the length does not change the rating.
+            foreach (double len in new[] { 60.0, 80.0, 110.0, 140.0 })
+            {
+                DiffCase("steady 47 %, " + F(len) + " m", len, 34, new[] { len }, new[] { 0.47 }, SlopeBand.Black, 0.47, SlopeBand.Black);
+                DiffCase("steady 26 %, " + F(len) + " m", len, 34, new[] { len }, new[] { 0.26 }, SlopeBand.Blue, 0.26, SlopeBand.Blue, 0.005);
+            }
+            ZigzagCase();
+            BigStepAngles();
+            ProfileSweep(1, 0.03, 0.97, 0.10);
+            ProfileSweep(2, 0.05, 0.96, 0.20);
             RuleUnits();
         }
 
-        /// <summary>RatingBandRules without a grid: the limits (half-open), S of hand-made lines, the grade inside the band.</summary>
+        private static void PlaceCase(string name, double len, double width, double at, double pitchM, double pitch, double rest, double wantS, SlopeBand want)
+        {
+            var lens = new List<double>();
+            var grades = new List<double>();
+            if (at > 0) { lens.Add(at); grades.Add(rest); }
+            lens.Add(pitchM); grades.Add(pitch);
+            if (at + pitchM < len) { lens.Add(len - at - pitchM); grades.Add(rest); }
+            DiffCase(name + ", from " + F(at) + " m", len, width, lens.ToArray(), grades.ToArray(), SkiSlopeClassifier.BandOf((float)pitch), wantS, want);
+        }
+
+        /// <summary>A real detour counts as way: three legs of a 24 m wide trail that crosses an even 40 % face at 60 degrees to the fall line.
+        /// Along a leg the ground falls 40 % x cos 60 = 20 %. The line runs from inside corner to inside corner (24 %) and drops straight
+        /// down for some meters in a wide turn, so S lies higher, but never near the 40 % that the ends alone would give.</summary>
+        private static void ZigzagCase()
+        {
+            foreach (double turn in new double[] { 0, 30 })
+            {
+                double rad = turn * Math.PI / 180.0;
+                Func<double, double, double2> P2 = (x, z) => new double2(x * Math.Cos(rad) - z * Math.Sin(rad), x * Math.Sin(rad) + z * Math.Cos(rad));
+                double c = 0.5, s = Math.Sqrt(0.75), leg = 240.0, half = 12.0;
+                // the center line's turns: x = down the face, z = across it
+                var mid = new[] { new double2(0, 0), new double2(leg * c, leg * s), new double2(2 * leg * c, 0), new double2(3 * leg * c, leg * s) };
+                var ring = new List<double2>();
+                // one edge down, the other back up: square ends, mitered turns (the bisector of two legs runs across the face)
+                var off = new[] { new double2(-s, c) * half, new double2(0, half / c), new double2(0, half / c), new double2(-s, c) * half };
+                for (int k = 0; k < 4; k++)
+                    ring.Add(P2(mid[k].x + off[k].x, mid[k].y + off[k].y));
+                for (int k = 3; k >= 0; k--)
+                    ring.Add(P2(mid[k].x - off[k].x, mid[k].y - off[k].y));
+                HeightFn f = (x, z) => 1000.0 - 0.40 * (x * Math.Cos(rad) + z * Math.Sin(rad));
+                Terrain t = Terrain.For(f, ring.ToArray(), 60);
+                string w = "difficulty/zigzag a" + turn;
+                SlopeStatus st = RateWith(t, Pts(ring.ToArray(), false), 1, s_Grid, s_Result, Zp.Shipped, w);
+                if (!Check(st == SlopeStatus.Ok && s_Result.CruxValid, w, "status " + st))
+                    continue;
+                Console.WriteLine("INFO  trail rule zigzag on a 40 % face, " + F(turn) + " deg: crux " + P(s_Result.RatingGrade) + ", S " + P(s_Result.DropGrade) + ", way " +
+                                  F(Math.Round(s_Result.LineD[s_Result.LineLen - 1])) + " m of 720 m");
+                Check(s_Result.DropGrade >= 0.19 && s_Result.DropGrade <= 0.30, w, "S " + P(s_Result.DropGrade) + ", want 19-30 % (the legs), not the face's 40 %");
+            }
+        }
+
+        /// <summary>7 m cells: an even wide slope reads its own grade at every compass direction.</summary>
+        private static void BigStepAngles()
+        {
+            double lo = 9, hi = -9;
+            for (int deg = 0; deg < 360; deg += 15)
+            {
+                Frame fr = Frame.Make(3.1, -8.7, deg);
+                double2[] ring = Rect(500, 250, fr);
+                Terrain t = Terrain.For((x, z) => 1000.0 - 0.46 * fr.Along(x, z), ring, 80);
+                string w = "difficulty/7 m cells, even 46 % a" + deg;
+                SlopeStatus st = RateWith(t, Pts(ring, false), 2, s_Grid, s_Result, Zp.Shipped, w);
+                Check(st == SlopeStatus.Ok && s_Result.Band == SlopeBand.Black && Math.Abs(s_Result.DropGrade - 0.46) <= 0.005, w, "S " + P(s_Result.DropGrade) + " " + s_Result.Band);
+                lo = Math.Min(lo, s_Result.DropGrade);
+                hi = Math.Max(hi, s_Result.DropGrade);
+            }
+            Console.WriteLine("INFO  trail rule, 7 m cells: even 46 %, 500 x 250 m, 24 directions: S " + P(lo) + "-" + P(hi));
+        }
+
+        /// <summary>S of a grade profile in closed form: the steepest stretch starts or ends where the grade changes, or at an end of the trail.</summary>
+        private static double ProfileS(double[] lens, double[] grades)
+        {
+            int n = lens.Length;
+            var at = new double[n + 1];
+            var down = new double[n + 1];
+            for (int k = 0; k < n; k++)
+            {
+                at[k + 1] = at[k] + lens[k];
+                down[k + 1] = down[k] + lens[k] * grades[k];
+            }
+            Func<double, double> Where = drop =>
+            {
+                int k = 0;
+                while (k < n - 1 && down[k + 1] < drop)
+                    k++;
+                return at[k] + (drop - down[k]) / grades[k];
+            };
+            if (down[n] < 30.0)
+                return down[n] / at[n];
+            double way = double.MaxValue;
+            for (int k = 0; k <= n; k++)
+            {
+                if (down[k] + 30.0 <= down[n])
+                    way = Math.Min(way, Where(down[k] + 30.0) - at[k]);
+                if (down[k] >= 30.0)
+                    way = Math.Min(way, at[k] - Where(down[k] - 30.0));
+            }
+            return 30.0 / way;
+        }
+
+        /// <summary>Random straight trails with a known profile at random directions: one pitch at the top, in the middle or at the bottom, or
+        /// steps of 50 m. The ground beyond the ends is level (a lift base) in half of them. S against ProfileS. The rare large misses are pitches
+        /// that drop just about 30 m: the lattice rounds the foot of such a pitch off by up to a cell.</summary>
+        private static void ProfileSweep(int m, double within, double share, double most)
+        {
+            Check(Math.Abs(ProfileS(new[] { 100.0, 400.0 }, new[] { 0.30, 0.10 }) - 0.30) < 1e-9 &&
+                  Math.Abs(ProfileS(new[] { 180.0, 45.0, 175.0 }, new[] { 0.20, 0.50, 0.20 }) - 30.0 / 82.5) < 1e-9, "difficulty/profile", "the closed form");
+            var rng = new Unity.Mathematics.Random((uint)(4091 + m));
+            int n = 0, good = 0;
+            double worst = 0;
+            string worstAt = "";
+            for (int c = 0; c < 600; c++)
+            {
+                double len = 200 + 400 * rng.NextDouble(), width = (m == 1 ? 20 : 40) + 25 * rng.NextDouble(), deg = 360 * rng.NextDouble();
+                double[] lens, grades;
+                int kind = c % 4;
+                if (kind == 3)
+                {
+                    int k = (int)(len / 50);
+                    lens = new double[k];
+                    grades = new double[k];
+                    for (int i = 0; i < k; i++)
+                    {
+                        lens[i] = len / k;
+                        grades[i] = 0.05 + 0.55 * rng.NextDouble();
+                    }
+                }
+                else
+                {
+                    double pitchM = 40 + 80 * rng.NextDouble(), pitch = 0.25 + 0.5 * rng.NextDouble(), rest = 0.05 + 0.2 * rng.NextDouble();
+                    double before = 40 + (len - pitchM - 80) * rng.NextDouble();
+                    lens = kind == 0 ? new[] { pitchM, len - pitchM } : kind == 2 ? new[] { len - pitchM, pitchM } : new[] { before, pitchM, len - pitchM - before };
+                    grades = kind == 0 ? new[] { pitch, rest } : kind == 2 ? new[] { rest, pitch } : new[] { rest, pitch, rest };
+                }
+                bool level = (c / 4) % 2 == 1;
+                Frame fr = Frame.Make(-40 + 80 * rng.NextDouble(), -40 + 80 * rng.NextDouble(), deg);
+                HeightFn on = PiecewiseGrade(fr, lens, grades);
+                HeightFn f = (x, z) =>
+                {
+                    double a = fr.Along(x, z);
+                    if (level && a > len)
+                    {
+                        double2 end = fr.World(len, 0);
+                        return on(end.x, end.y);
+                    }
+                    return a < 0 && !level ? 1000.0 - a * grades[0] : on(x, z);
+                };
+                double2[] ring = Rect(len, width, fr);
+                Terrain t = Terrain.For(f, ring, 80);
+                string w = "difficulty/profile m" + m + " #" + c;
+                SlopeStatus st = RateWith(t, Pts(ring, false), m, s_Grid, s_Result, Zp.Shipped, w);
+                if (!Check(st == SlopeStatus.Ok, w, "status " + st))
+                    continue;
+                double want = ProfileS(lens, grades), off = s_Result.DropGrade / want - 1.0;
+                n++;
+                if (Math.Abs(off) <= within)
+                    good++;
+                if (Math.Abs(off) > Math.Abs(worst))
+                {
+                    worst = off;
+                    worstAt = "#" + c + " kind " + kind + ": S " + P(s_Result.DropGrade) + ", exact " + P(want) + ", crux " + P(s_Result.RatingGrade);
+                }
+            }
+            Console.WriteLine("INFO  trail rule, random profiles at " + F(3.5 * m) + " m cells: " + good + " of " + n + " within " + P(within) + " of the exact S; worst " + P(worst) + " (" + worstAt + ")");
+            Check(good >= share * n, "difficulty/profile m" + m, good + " of " + n + " within " + P(within));
+            Check(Math.Abs(worst) <= most, "difficulty/profile m" + m, "worst " + P(worst) + " " + worstAt);
+        }
+
+        /// <summary>RatingBandRules without a grid: the limits (half-open), S of hand-made lines.</summary>
         private static void RuleUnits()
         {
             const string u = "difficulty/units";
@@ -4542,12 +4734,6 @@ namespace SlopeBatch
             Check(Math.Abs(RatingBandRules.DropGrade(new[] { 24f, 4f, 0f }, new[] { 0f, 50f, 200f }, 3, open) - 0.12f) < 1e-5, u, "under 30 m: the whole line");
             Check(Math.Abs(RatingBandRules.DropGrade(new[] { 30f, 0f }, new[] { 0f, 100f }, 2, open) - 0.30f) < 1e-5, u, "exactly 30 m");
             Check(RatingBandRules.DropGrade(new[] { 10f }, new[] { 0f }, 1, open) == 0f && RatingBandRules.DropGrade(null, null, 0, open) == 0f, u, "no line");
-            foreach (SlopeBand band in new[] { SlopeBand.Green, SlopeBand.Blue, SlopeBand.Black, SlopeBand.DoubleBlack })
-                for (int k = 0; k <= 120; k++)
-                {
-                    float g = RatingBandRules.GradeInBand(band, k / 100f);
-                    Check(SkiSlopeClassifier.BandOf(g) == band, u, "GradeInBand(" + band + ", " + k + " %) = " + F(g));
-                }
             Check(RatingBandRules.Easier(SlopeBand.Blue, 0.53f) && !RatingBandRules.Easier(SlopeBand.Black, 0.53f) && !RatingBandRules.Easier(SlopeBand.Black, 0.30f), u, "easier");
         }
 

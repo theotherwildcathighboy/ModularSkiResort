@@ -1173,7 +1173,7 @@ export const HUB_LOC = {
   /* Old-run conversion: the conversion card and its notice line */
   convertTitle: ["SkiResort.Hub.CONVERT_CARD[Title]", "Runs from an older version"],
   convertTip: ["SkiResort.Hub.CONVERT_CARD[Tip]", "Old runs become trails and bowls. They stay closed until you keep the trails or undo the conversion."],
-  convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, rating, snow, glade trees and paid fees. Cat tracks stay graded."],
+  convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Each run keeps its name, snow, glade trees and paid fees. Cat tracks stay graded."],
   convertFrozen: ["SkiResort.Hub.CONVERT_CARD[Frozen]", "Old runs earn nothing and draw no skiers until you choose."],
   convertBackup: ["SkiResort.Hub.CONVERT_CARD[Backup]", "A backup save is made first."],
   convertBackupFailed: ["SkiResort.Hub.CONVERT_CARD[BackupFailed]", "The backup save failed. Nothing changed."],
