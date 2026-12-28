@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
 
             // Every run of ours but cat tracks: the area runs and the trails (a trail has no area entity)
             AreaOutlines(false, area, trails, obs.Runs);
-            TrailOutlines(false, self, area, trails, obs.Runs);
+            TrailOutlines(false, self, area, trails, obs.Runs, obs.Spines);
             return obs;
         }
 
@@ -200,7 +200,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The same for the trails, by their outline rings, without <paramref name="self"/>. Copies: a worker job holds them past the
         /// next trail change.</summary>
-        private static void TrailOutlines(bool catTracks, Entity self, Bounds2 area, TrailSystem trails, List<float2[]> into)
+        private static void TrailOutlines(bool catTracks, Entity self, Bounds2 area, TrailSystem trails, List<float2[]> into,
+                                          Dictionary<float2[], SpineLine> spines = null)
         {
             TrailRunSource source = trails.RunSource;
             int count = source.Count;
@@ -209,7 +210,12 @@ namespace SkiResortMod.Systems
                 RunSourceView v = source.Get(i);
                 if (v.Run != self && v.Outline != null && v.Outline.Length >= 3 && v.Features.Known && v.Features.IsCatTrack == catTracks &&
                     MathUtils.Intersect(BoxOf(v.Outline), area))
-                    into.Add((float2[])v.Outline.Clone());
+                {
+                    var ring = (float2[])v.Outline.Clone();
+                    into.Add(ring);
+                    if (spines != null && v.Spine != null)
+                        spines[ring] = v.Spine;   // never written after it is built
+                }
             }
         }
 

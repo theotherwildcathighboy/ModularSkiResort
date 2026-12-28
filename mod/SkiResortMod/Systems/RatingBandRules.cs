@@ -1,6 +1,6 @@
 // The band of a whole trail from two numbers of its line: S = the steepest stretch that drops DropM, P = the steepest short pitch.
-// The harder of the two limits decides. SkiSlopeClassifier.FinishBand (the finished trail) and TrailRules.Profile (the live estimate)
-// both call it, so the drawing tooltip, the planner and the built trail follow one rule. The color of a spot of ground is not a
+// The harder of the two limits decides. SkiSlopeClassifier (FinishBand and AddSpine, the finished trail) and TrailRules.Profile (the live
+// estimate) both call it, so the drawing tooltip, the planner and the built trail follow one rule. The color of a spot of ground is not a
 // trail rating: it stays SkiSlopeClassifier.BandOf. Pure and Entities-free, no allocation. Tests: tests/SlopeBatch.
 
 namespace SkiResortMod.Systems
@@ -62,6 +62,34 @@ namespace SkiResortMod.Systems
                 over = d[n - 1] - d[0];
             }
             return over > 0f ? drop / over : 0f;
+        }
+
+        /// <summary>The steepest stretch of <paramref name="window"/> m (the whole line when shorter) of a line of <paramref name="n"/> points:
+        /// its grade, up or down, and its first and last point. 0 and no points for a line under 0.5 m.</summary>
+        public static float SteepestWindow(float[] h, float[] d, int n, float window, out int from, out int to)
+        {
+            from = to = 0;
+            float steepest = 0f;
+            window = System.Math.Min(window, d[n - 1] - d[0]);
+            int j = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (j < i)
+                    j = i;
+                while (j < n - 1 && d[j] - d[i] < window - 1e-3f)
+                    j++;
+                float run = d[j] - d[i];
+                if (run < window - 1e-3f || run <= 0.5f)
+                    break;
+                float g = System.Math.Abs(h[i] - h[j]) / run;
+                if (g > steepest)
+                {
+                    steepest = g;
+                    from = i;
+                    to = j;
+                }
+            }
+            return steepest;
         }
 
         /// <summary>The trail rates easier than its steepest pitch reads as ground: the texts that show the pitch say why.</summary>

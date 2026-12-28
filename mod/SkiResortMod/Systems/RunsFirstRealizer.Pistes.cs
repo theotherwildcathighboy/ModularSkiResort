@@ -1314,6 +1314,8 @@ namespace SkiResortMod.Systems
                 m_RateWhy = b.RateWhy = $"{rs} {res.Status}{(res.Connected ? "" : " not connected")}{(sampler.Misses > 0 ? " sampler misses" : "")}";
                 return false;
             }
+            // the center line of the trail this piste is built as (QuickRunsRules.TrailOf)
+            SkiSlopeClassifier.AddSpine(res, TrailRules.SpineOf(PlannerTrailRules.ShapeOf(b.Line, b.Hl, b.Hr, 0f, 0f)?.Pos), H);
             b.Nodes = nodes;
             b.Fallback = !res.Connected;
             b.Band = res.Band;

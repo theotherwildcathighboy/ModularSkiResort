@@ -17,9 +17,9 @@ namespace AutoGenBatch
     {
         private static readonly (string Id, ulong Hash)[] RfGolden =
         {
-            ("Alpine1 full", 0xe881a69d02a733c4UL),   // the steepest 30 m of drop on a straightened line up to the trail's ends: blue runs 12 to 9, black 17 to 19
-            ("Benched1 full", 0xde2966d788c0069fUL),  // the same: blue runs 6 to 4, black 18 to 20
-            ("Steep1 full", 0xf973138ce7c18364UL),    // the trail rule rates easier: double black runs 13 to 10, black 0 to 3, the same lifts and connectors
+            ("Alpine1 full", 0x877eaef1596f5cbaUL),   // a trail's center line counts as a way down: blue runs 9 to 10, double black 3 to 2
+            ("Benched1 full", 0x6188e9b6b55a0440UL),  // the same: black runs 20 to 19
+            ("Steep1 full", 0x12c3f69edba8d370UL),    // the same: double black runs 10 to 8, black 3 to 5
         };
 
         private static void RunsFirstGoldenTests()

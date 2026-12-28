@@ -246,8 +246,11 @@ namespace SkiResortMod.Systems
                 var result = new SlopeResult();
                 RateStatus st = SkiRunRater.Rate(nodes, nodes.Length, inp.RateOrigin, ref sampler, inp.RateTexel, 0, new SlopeGrid(), null, result,
                     out int _, out float _, out float _);
-                if (st == RateStatus.Rated)
-                    bands[k] = (sbyte)result.Band;
+                if (st != RateStatus.Rated)
+                    continue;
+                if (inp.Obstacles.Spines.TryGetValue(poly, out SpineLine spine))
+                    SkiSlopeClassifier.AddSpine(result, spine, xz => sampler.Sample(new float3(xz.x, 0f, xz.y)));
+                bands[k] = (sbyte)result.Band;
             }
             return bands;
         }

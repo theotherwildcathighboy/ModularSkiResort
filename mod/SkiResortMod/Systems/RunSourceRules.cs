@@ -255,6 +255,7 @@ namespace SkiResortMod.Systems
     public struct TrailGeom
     {
         public TrailProfile Profile;
+        public SpineLine Spine;   // null for a bowl
         public float2[] Ring;
         public float[] RingY;
         public float RingTop, RingBottom;

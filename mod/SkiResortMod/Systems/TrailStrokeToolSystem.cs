@@ -1068,7 +1068,7 @@ namespace SkiResortMod.Systems
             else
             {
                 HoverPinned = false;
-            HoverEasier = false;
+                HoverEasier = false;
                 SlopeBand band;
                 float grade;
                 bool rated = HoverIsBowl ? m_Trails.RateBowl(best, out band, out grade) : m_Trails.RateRing(shape, out band, out grade);

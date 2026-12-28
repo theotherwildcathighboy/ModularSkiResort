@@ -86,6 +86,13 @@ namespace SkiResortMod.Systems
         internal int[] MergeHead;               // ring-mode Need merge scratch (2·Dilation + 1 row cursors)
     }
 
+    /// <summary>A trail's center line as the rating reads it: points along it and their distances from the start (TrailRules.SpineOf).</summary>
+    public sealed class SpineLine
+    {
+        public float2[] At;
+        public float[] D;
+    }
+
     public sealed class SlopeResult
     {
         public SlopeStatus Status;
@@ -127,7 +134,8 @@ namespace SkiResortMod.Systems
         // Band = the band the run is RATED (the catalog, the hub and the economy read it). Polyline mode,
         // a broken Mask (!Connected) and cleared results: CruxBand == Band, Note None, DropGrade -1.
         public SlopeBand CruxBand;              // BandOf(RatingGrade): the crux's own band as ground
-        public float DropGrade;                 // the steepest stretch of the easiest line that drops 30 m (RatingBandRules.DropGrade). -1 = no easiest line
+        public float DropGrade;                 // the steepest stretch of the easiest line that drops 30 m (RatingBandRules.DropGrade). -1 = no easiest line.
+                                                // AddSpine lowers it and RatingGrade to the trail's center line when that is easier
         public SlopeNote Note;                  // why Band is easier than CruxBand (SlopeNote)
 
         // Classifier-private: the easiest line (cell indices, bottom zone -> top zone) the crux pass walked. Grown, never shrunk.
@@ -1526,9 +1534,39 @@ namespace SkiResortMod.Systems
             // The line may run over ground up to LineEase steeper than P. Held to P, a trail never rates harder than the ground of its
             // steepest pitch.
             result.DropGrade = math.min(LineDropGrade(grid, result), rating);
-            result.Band = RatingBandRules.BandOf(result.DropGrade, rating);
-            if (result.Band < crux)
-                result.Note = SlopeNote.Capped;
+            SetBand(result);
+        }
+
+        /// <summary>A trail's own center line is a way down too: S and P become the smaller of the easiest line's and the center line's, both on
+        /// the same terrain (<paramref name="heightAt"/> = the heights the ring was rated on), and the band follows. So a zigzag rates by its
+        /// legs, not by the straight way down across its wide bends. P is held to at least GradeGreen (or the ring's own P below it): a trail
+        /// along a slope never turns Flat. RatingGrade becomes the smaller P, SteepestGrade and the crux cell stay the ring's. Nothing changes
+        /// without an easiest line (DropGrade -1), without a spine, or when a height is not finite.</summary>
+        public static void AddSpine(SlopeResult result, SpineLine spine, Func<float2, float> heightAt)
+        {
+            int n = spine == null || heightAt == null ? 0 : spine.At.Length;
+            if (n < 2 || result == null || !(result.DropGrade >= 0f))
+                return;
+            var h = new float[n];
+            for (int k = 0; k < n; k++)
+            {
+                h[k] = heightAt(spine.At[k]);
+                if (!SkiMath.IsFinite(h[k]))
+                    return;
+            }
+            float p = RatingBandRules.SteepestWindow(h, spine.D, n, WindowLength, out int _, out int _);
+            p = math.min(result.RatingGrade, math.max(p, GradeGreen));
+            result.RatingGrade = p;
+            result.DropGrade = math.min(p, math.min(result.DropGrade, RatingBandRules.DropGrade(h, spine.D, n, new int[n])));
+            SetBand(result);
+        }
+
+        /// <summary>Band, CruxBand and Note from RatingGrade and DropGrade.</summary>
+        private static void SetBand(SlopeResult result)
+        {
+            result.CruxBand = BandOf(result.RatingGrade);
+            result.Band = RatingBandRules.BandOf(result.DropGrade, result.RatingGrade);
+            result.Note = result.Band < result.CruxBand ? SlopeNote.Capped : SlopeNote.None;
         }
 
         // The easiest line is measured as a skier would ski it: pulled straight over ground no steeper than P + LineEase, its ends moved

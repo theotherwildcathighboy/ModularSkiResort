@@ -737,44 +737,44 @@ namespace SkiResortMod.Systems
                 p.MinWidthM = math.min(p.MinWidthM, s.Width[i]);
                 p.MaxWidthM = math.max(p.MaxWidthM, s.Width[i]);
             }
-            int m = math.max(2, (int)math.ceil(total / SmoothStepM) + 1);
+            SpineLine line = SpineOf(s.Pos, arc);
+            float[] at = line.D;
+            int m = at.Length;
             var h = new float[m];
-            var at = new float[m];
             p.TopM = float.MinValue;
             p.BottomM = float.MaxValue;
             for (int k = 0; k < m; k++)
             {
-                float d = math.min(total, k * total / (m - 1));
-                at[k] = d;
-                h[k] = heightAt != null ? heightAt(PointAt(s.Pos, arc, d)) : 0f;
+                h[k] = heightAt != null ? heightAt(line.At[k]) : 0f;
                 p.TopM = math.max(p.TopM, h[k]);
                 p.BottomM = math.min(p.BottomM, h[k]);
             }
             p.DropM = h[0] - h[m - 1];
             p.MeanGrade = total > 1f ? math.abs(p.DropM) / total : 0f;
             // the steepest window: GradeWindowM of arc (or the whole trail when shorter)
-            float window = math.min(GradeWindowM, total);
-            int j = 0;
-            for (int i = 0; i < m; i++)
-            {
-                if (j < i)
-                    j = i;
-                while (j < m - 1 && at[j] - at[i] < window - 1e-3f)
-                    j++;
-                float run = at[j] - at[i];
-                if (run < window - 1e-3f || run <= 0.5f)
-                    break;
-                float g = math.abs(h[i] - h[j]) / run;
-                if (g > p.MaxGrade)
-                {
-                    p.MaxGrade = g;
-                    p.SteepFromM = at[i];
-                    p.SteepToM = at[j];
-                }
-            }
+            p.MaxGrade = RatingBandRules.SteepestWindow(h, at, m, GradeWindowM, out int from, out int to);
+            p.SteepFromM = at[from];
+            p.SteepToM = at[to];
             p.DropGrade = RatingBandRules.DropGrade(h, at, m, new int[m]);
             p.Band = RatingBandRules.BandOf(p.DropGrade, p.MaxGrade);
             return p;
+        }
+
+        /// <summary>The center line as Profile and the rating (SkiSlopeClassifier.AddSpine) read it: a point about every SmoothStepM. Null for
+        /// under 2 points or no length.</summary>
+        public static SpineLine SpineOf(float2[] pos) => pos == null || pos.Length < 2 ? null : SpineOf(pos, Arc(pos));
+
+        private static SpineLine SpineOf(float2[] pos, float[] arc)
+        {
+            float total = arc[arc.Length - 1];
+            int m = math.max(2, (int)math.ceil(total / SmoothStepM) + 1);
+            var line = new SpineLine { At = new float2[m], D = new float[m] };
+            for (int k = 0; k < m; k++)
+            {
+                line.D[k] = math.min(total, k * total / (m - 1));
+                line.At[k] = PointAt(pos, arc, line.D[k]);
+            }
+            return line;
         }
 
         /// <summary>Frames a stroke (or a pending drag's preview) must stay unchanged before the draw readout runs the ring rater: about

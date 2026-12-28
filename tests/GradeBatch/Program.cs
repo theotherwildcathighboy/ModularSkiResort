@@ -925,6 +925,27 @@ namespace GradeBatch
             int at = diag.Raster.AlongTrackSteepSample(Map, diag.Path, new List<float2[]> { steepRun }, p.CrossBlendM, p.MaxGrade);
             Check(at >= 0, "GR-20c steep crossing",
                   $"a diagonal down a 45 % run (ground {0.45f * 300f / math.length(new float2(300, 300)):P0} along the track) must trip CrossingSteep (sample {at})");
+
+            // (e) a crossed trail rates by its center line too, as in the catalog: 70 degrees off the fall line of a 50 % face it falls 17 %
+            Func<float2, float> face = xz => 1000f + 0.5f * xz.y;
+            float2 along = new float2(math.sin(math.radians(70f)), math.cos(math.radians(70f))), side = new float2(-along.y, along.x);
+            float2[] trail = { side * 12f, along * 300f + side * 12f, along * 300f - side * 12f, side * -12f };
+            var obs = new GradeObstacles();
+            obs.Runs.Add(trail);
+            var crossing = Solve(Line(new float2(60, 60), new float2(220, 40)), face, p, true, obs.Runs);
+            var bilinear = new GradedSampler { Ground = face };
+            float2 origin = Map.TexelCenter(0, 0);
+            var inp = new GradeSolveInput { Map = Map, Obstacles = obs, Height = w => bilinear.Sample(w), RateOrigin = new double2(origin.x, origin.y), RateTexel = Map.Cell.x };
+            sbyte bare = GradeSolver.RateCrossed(inp, crossing.Raster, new[] { true }, false)[0];
+            var spine = new SpineLine { At = new float2[151], D = new float[151] };
+            for (int k = 0; k <= 150; k++)
+            {
+                spine.D[k] = 2f * k;
+                spine.At[k] = along * spine.D[k];
+            }
+            obs.Spines[trail] = spine;
+            sbyte ridden = GradeSolver.RateCrossed(inp, crossing.Raster, new[] { true }, false)[0];
+            Check(bare > (sbyte)SlopeBand.Green && ridden == (sbyte)SlopeBand.Green, "GR-20e center line", $"the crossed trail rates {(SlopeBand)bare} by its outline and {(SlopeBand)ridden} with its center line, want Green");
         }
 
         // ----- GR-20d / GR-21 (review fixes, 2026-10-25): the grade along the track in the crossing fade, and a track beside a run -----

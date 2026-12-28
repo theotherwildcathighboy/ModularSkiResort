@@ -106,6 +106,8 @@ namespace AutoGenBatch
         /// (reference keys). Several outlines = one line skied through pieces: it takes the hardest piece's band. A line without an
         /// entry is rated on a ribbon (RunsFirstScore.RibbonOf).</summary>
         public readonly Dictionary<List<float2>, float2[][]> Rings = new Dictionary<List<float2>, float2[][]>();
+        /// <summary>The center line of the trail each of those outlines is built as: the rating reads both (SkiSlopeClassifier.AddSpine).</summary>
+        public readonly Dictionary<float2[], SpineLine> Spines = new Dictionary<float2[], SpineLine>();
     }
 
     internal static class RunsFirstScore
@@ -322,7 +324,7 @@ namespace AutoGenBatch
                 SlopeBand hardest = SlopeBand.Green;
                 foreach (float2[] rg in rings)
                 {
-                    SlopeBand b = OutlineBand(s, rg, rateGrid, rateRes, out how);
+                    SlopeBand b = OutlineBand(s, rg, rateGrid, rateRes, out how, plan.Spines.TryGetValue(rg, out SpineLine line) ? line : null);
                     Count(how);
                     hardest = b > hardest ? b : hardest;
                 }
@@ -1126,8 +1128,8 @@ namespace AutoGenBatch
         /// <summary>v7: SkiRunRater.Rate on the ring's nodes at snapshot heights, as the realizer (RunsFirstRealizer.RateRing) and the
         /// catalog rate a run. True with the rater's band when it rates (status Ok or ShortRun; a broken outline carries the classifier's
         /// P90 fallback band, res.Connected false). Flat counts as green. False when the game would show "not rated" (Failed, NoTerrain,
-        /// TooLarge; a snapshot miss is a NaN height, NonFinite).</summary>
-        public static bool RateRing(HeightSnapshot s, float2[] ring, SlopeGrid grid, SlopeResult res, out SlopeBand band)
+        /// TooLarge; a snapshot miss is a NaN height, NonFinite). <paramref name="spine"/>: the trail's center line, null for a bare outline.</summary>
+        public static bool RateRing(HeightSnapshot s, float2[] ring, SlopeGrid grid, SlopeResult res, out SlopeBand band, SpineLine spine = null)
         {
             band = SlopeBand.Green;
             if (ring == null || ring.Length < 3)
@@ -1139,6 +1141,7 @@ namespace AutoGenBatch
             RateStatus rs = SkiRunRater.Rate(nodes, nodes.Length, s.Origin, ref sampler, s.TexelM, 0, grid, null, res, out int _, out float _, out float _);
             if (rs != RateStatus.Rated || sampler.Misses > 0)
                 return false;
+            SkiSlopeClassifier.AddSpine(res, spine, p => s.Sample(new float3(p.x, 0f, p.y)));
             band = res.Band == SlopeBand.Flat ? SlopeBand.Green : res.Band;
             return true;
         }
@@ -1150,7 +1153,7 @@ namespace AutoGenBatch
         public static SlopeBand RibbonBand(HeightSnapshot s, IList<float2> centerline, float halfWidth, SlopeGrid grid, SlopeResult res, out RaterOutcome how)
         {
             float2[] ring = centerline == null || centerline.Count < 2 ? null : RibbonOf(centerline, halfWidth);
-            if (!RateRing(s, ring, grid, res, out SlopeBand band))
+            if (!RateRing(s, ring, grid, res, out SlopeBand band, ring == null ? null : TrailRules.SpineOf(GradePath.Build(centerline, RibbonStepM).Xz)))
             {
                 how = RaterOutcome.Unrated;
                 return SlopeBand.DoubleBlack;
@@ -1166,9 +1169,9 @@ namespace AutoGenBatch
 
         /// <summary>v7: the band of a given (built) outline, as the game shows it: a mask that is not connected keeps the classifier's
         /// P90 band; an outline the rater cannot rate rates DoubleBlack.</summary>
-        public static SlopeBand OutlineBand(HeightSnapshot s, float2[] ring, SlopeGrid grid, SlopeResult res, out RaterOutcome how)
+        public static SlopeBand OutlineBand(HeightSnapshot s, float2[] ring, SlopeGrid grid, SlopeResult res, out RaterOutcome how, SpineLine spine = null)
         {
-            if (!RateRing(s, ring, grid, res, out SlopeBand band))
+            if (!RateRing(s, ring, grid, res, out SlopeBand band, spine))
             {
                 how = RaterOutcome.Unrated;
                 return SlopeBand.DoubleBlack;

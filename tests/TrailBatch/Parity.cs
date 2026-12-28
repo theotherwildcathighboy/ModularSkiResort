@@ -216,7 +216,8 @@ namespace TrailBatch
             {
                 var poly = new List<ParityRun>();
                 var trail = new List<ParityRun>();
-                int corridor = 0, network = 0, bowl = 0, lost = 0, pisteBandChanges = 0, branchBandChanges = 0;
+                int corridor = 0, network = 0, bowl = 0, lost = 0, pisteBandChanges = 0;
+                int mayLose = 0, mayGain = 0;   // variety bits: the bands that a changed run or branch had, and has now
                 double coverIn = 0.0, coverKept = 0.0;
                 for (int i = 0; i < r.Shapes.Count; i++)
                 {
@@ -248,13 +249,18 @@ namespace TrailBatch
                         if (ts == null)
                             continue;
                         float2[] ring = RunSourceRules.TrailRing(ts);
-                        ParityRun t = RateRun(s.Id, f, ring, s.Height, true, p.Source);
+                        ParityRun t = RateRun(s.Id, f, ring, s.Height, true, p.Source, TrailRules.SpineOf(ts.Pos));
                         t.Main = first;
                         t.AreaM2 = TrailRules.AreaM2(ts);   // the catalog's trail row area (TrailRules, not the ring's)
                         TrailProfile prof = TrailRules.Profile(ts, q => (float)s.Height(new double2(q.x, q.y)));
                         t.WindowBand = (sbyte)prof.Band;
                         trail.Add(t);
                         rings.Add(ring);
+                        if (t.Rated && p.Rated && t.Band != p.Band && p.Features.IsPiste)
+                        {
+                            mayLose |= Score.VarietyBitOf(p.Band);
+                            mayGain |= Score.VarietyBitOf(t.Band);   // a branch is a trail of its own: it can bring a band that the one run did not have
+                        }
                         if (first)
                         {
                             if (t.Rated && p.Rated)
@@ -268,7 +274,6 @@ namespace TrailBatch
                         }
                         else if (t.Rated && p.Rated && t.Band != p.Band && p.Features.IsPiste)
                         {
-                            branchBandChanges++;   // a branch is a trail of its own: it can bring a band that the one run did not have
                             Console.WriteLine($"INFO  TB-P2 branch band {r.Name} {s.Id}: the run {(SlopeBand)p.Band} {p.Grade:P1}, its branch {(SlopeBand)t.Band} {t.Grade:P1}, {prof.LengthM:F0} m");
                         }
                         first = false;
@@ -326,8 +331,9 @@ namespace TrailBatch
                 }
                 Check(Math.Abs(vTol) <= ScoreTol, "TB-P2c " + r.Name, $"run value {rp.RunsValue:F2} -> {rt.RunsValue:F2} ({vTol:P1}) beyond {ScoreTol:P0}");
                 Check(Math.Abs(cTol) <= CapacityTol, "TB-P2d " + r.Name, $"ski-day capacity {rp.RunsCapacity:F0} -> {rt.RunsCapacity:F0} ({cTol:P1}) beyond {CapacityTol:P0}");
-                Check(rt.VarietyBands == rp.VarietyBands || pisteBandChanges + branchBandChanges > 0, "TB-P2e " + r.Name,
-                    $"variety bands {rp.VarietyBands} -> {rt.VarietyBands} with no piste band change (a counted run lost or gained by the conversion)");
+                int gained = rt.VarietyBands & ~rp.VarietyBands, dropped = rp.VarietyBands & ~rt.VarietyBands;
+                Check((gained & ~mayGain) == 0 && (dropped & ~mayLose) == 0, "TB-P2e " + r.Name,
+                    $"variety bands {rp.VarietyBands} -> {rt.VarietyBands}: no run or branch changed to a gained band ({gained & ~mayGain}) or from a lost band ({dropped & ~mayLose})");
                 Check(coverIn <= 0.0 || coverKept / coverIn >= GladeCoverMin, "TB-P2f " + r.Name, $"glade cover {Share(coverKept, coverIn):P1} under {GladeCoverMin:P0}");
                 for (int kind = 0; kind <= (int)RunKind.CatTrack; kind++)
                 {
@@ -369,8 +375,8 @@ namespace TrailBatch
             return ts;
         }
 
-        /// <summary>What the catalog row of a run holds: the area rater on the ring (the run's terrain), the ring facts, the plan area.</summary>
-        private static ParityRun RateRun(string id, RunFeatures f, float2[] ring, Func<double2, double> h, bool trail, int source)
+        /// <summary>What the catalog row of a run holds: the area rater on the ring and the center line, if it has one (the run's terrain), the ring facts, the plan area.</summary>
+        private static ParityRun RateRun(string id, RunFeatures f, float2[] ring, Func<double2, double> h, bool trail, int source, SpineLine spine = null)
         {
             var ys = new float[ring.Length];
             for (int k = 0; k < ring.Length; k++)
@@ -384,6 +390,8 @@ namespace TrailBatch
             var res = new SlopeResult();
             RateStatus st = SkiRunRater.Rate(Nodes(ring, ys), ring.Length, ParityOrigin, ref sampler, ParityTexel, 0, new SlopeGrid(), null, res,
                 out int _, out float _, out float _);
+            if (st == RateStatus.Rated)
+                SkiSlopeClassifier.AddSpine(res, spine, p => (float)h(new double2(p.x, p.y)));
             if (st == RateStatus.Rated && (int)res.Band >= 0 && (int)res.Band <= Score.BandDoubleBlack)
             {
                 run.Rated = true;

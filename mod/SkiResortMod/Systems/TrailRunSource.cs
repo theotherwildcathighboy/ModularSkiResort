@@ -117,6 +117,8 @@ namespace SkiResortMod.Systems
         /// <summary>The outline ring in plan and its heights (shared arrays, read only; null when unknown).</summary>
         public float2[] Outline;
         public float[] OutlineY;
+        /// <summary>A trail's center line for the rating (SkiSlopeClassifier.AddSpine). Null for a bowl and an area.</summary>
+        public SpineLine Spine;
         /// <summary>Not closed by the player.</summary>
         public bool Open;
     }
@@ -134,7 +136,7 @@ namespace SkiResortMod.Systems
     /// <summary>The trails as runs. Views are rebuilt on the main thread when TrailSystem.Version changes. The profile and the ring heights
     /// sample the terrain only for a trail whose spine changed or after TrailSystem.TerrainKey moved (TrailGeomCache), so a terraform
     /// under a trail shows at that trail's next change or at the first trail change after a terrain tool; the catalog re-rates on the epoch. The
-    /// Band here is the spine's steepest window (the trail tool's preview); the catalog's row band is the rater's on the ring, and that one
+    /// Band here is the spine's steepest window (the trail tool's preview); the catalog's row band is the rater's on the ring and the spine, and that one
     /// counts. The ring and its height array are new objects only when the trail changed, so a consumer's reference test
     /// sees "unchanged".</summary>
     public sealed class TrailRunSource : IRunSource
@@ -263,6 +265,7 @@ namespace SkiResortMod.Systems
                     TopNode = topNode,
                     Outline = ring,
                     OutlineY = ringY,
+                    Spine = g.Spine,
                     Open = (e.Trail.m_Flags & TrailRules.FlagClosed) == 0,
                 });
             }
@@ -291,7 +294,7 @@ namespace SkiResortMod.Systems
                 if (math.all(math.isfinite(end)))
                     topNode = end;
             }
-            return new TrailGeom { Profile = p, Ring = ring, RingY = ringY, RingTop = ringTop, RingBottom = ringBottom, TopNode = topNode };
+            return new TrailGeom { Profile = p, Spine = bowl ? null : TrailRules.SpineOf(e.Shape.Pos), Ring = ring, RingY = ringY, RingTop = ringTop, RingBottom = ringBottom, TopNode = topNode };
         }
     }
 }
