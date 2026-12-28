@@ -45,8 +45,8 @@ namespace TrailBatch
         /// the fitted outline differs from the drawn one at the edges by up to the T0 Hausdorff limit (max(20 m, 1 x width)).</summary>
         private const double BandChangeTol = 0.10;
         /// <summary>A converted run has a center line that its area had not, and P over 30 m along it: many cat tracks on a slope rate a band
-        /// easier (32 of 313). Harder is only noise.</summary>
-        private const double BandHarderTol = 0.02, BandEasierTol = 0.15;
+        /// easier (32 of 313). None gets harder; the limit leaves room for one.</summary>
+        private const double BandHarderTol = 0.005, BandEasierTol = 0.15;
 
         /// <summary>Share of the polygon's ground (a tree inside the run, the glade trait) that a trail of the run must cover: 1 - the T0
         /// XOR limit (S1Fit.CorridorXorTol = 25 %), summed per resort.</summary>
@@ -359,7 +359,7 @@ namespace TrailBatch
                               $"({Share(windowSame, windowRated):P1}): the reason the catalog rates trails with the area rater (T2c call 1)");
             double harder = convTotal > 0 ? (double)bandHarder / convTotal : 0.0;
             Check(harder <= BandHarderTol && bandShare - harder <= BandEasierTol, "TB-P2h",
-                  $"of the converted runs {harder:P1} rate harder (at most {BandHarderTol:P0}), {bandShare - harder:P1} easier (at most {BandEasierTol:P0})");
+                  $"of the converted runs {harder:P1} rate harder (at most {BandHarderTol:P1}), {bandShare - harder:P1} easier (at most {BandEasierTol:P0})");
             Check(convTotal - nameSame <= Math.Ceiling(BandChangeTol * convTotal), "TB-P2i", $"name traits differ on {convTotal - nameSame} of {convTotal}");
             Check(servedLost <= ServedLossTol * Math.Max(1, servedPoly), "TB-P2j", $"{servedLost} converted run(s) lose the lift service");
         }
