@@ -1,4 +1,4 @@
-# SkiSlopeClassifier: how a ski run is rated (crux of the easiest line), its end zones, difficulty layer, measured limits and engine facts
+# SkiSlopeClassifier: how a ski run is rated (crux of the easiest line), its end zones, trail rule, measured limits and engine facts
 
 `SkiSlopeClassifier` is a pure, deterministic slope-difficulty rating for a ski-run polygon. It is Entities-free on purpose. Its usings
 are System, System.Collections.Generic and Unity.Mathematics ONLY. So the same file is compiled into the net48 mod (default `**/*.cs`
@@ -64,30 +64,40 @@ Rating the steepest ~86 m² instead read a corner touching a bank as Double blac
   exactly.
 * Polyline mode keeps its statistic: a line has exactly one path, so its k-th window IS its crux.
 
-## Difficulty layer
+## Trail rule
 
-This layer covers an IRL "hard blue", run width, and the rule that no cat track becomes a black diamond. The layer does not change `RatingGrade`
-or any crux output. It only reads them. `SlopeResult.Band` is `BandOf(RatingGrade)`, moved by `FinishBand`. This happens in ring mode with a valid
-easiest line only. The rules are:
+`FinishBand` turns the finished crux pass into the band of the trail. It changes no crux output. The rule and its limits are in
+`RatingBandRules`, which `TrailRules.Profile` (the live estimate) also calls. Two numbers of the easiest line decide:
 
-1. Green-mean runs (`MeanGrade` < `GreenMeanKeepsBlueMax`) rate at most blue, unless the crux pitch is >= `CruxLengthForBlack`.
-2. Otherwise, a borderline black (double black) crux rates one band lower when both conditions hold: its steep-cell share is below
-   `SteepShareForBlack` (`DoubleBlackShare`) and the mean is below its floor. The exception: the pitch is long. Width does not keep the band
-   (T251, 1.0.2).
-3. A blue crux < `WideEase` above the green/blue boundary on a run wider than `WideRunM` with a green mean rates green.
+* P = `RatingGrade`, the crux: the steepest short pitch (a window of about 20 m).
+* S = `DropGrade`, the steepest stretch that drops `DropM` (30 m): 30 m / the shortest distance to a place 30 m lower, over all cells of the
+  line, by proportion between two cells. A line that drops less: its whole drop / its whole length.
 
-Pitch length = (meters of the recorded easiest line (`SlopeResult.Path`, written by the crux pass) at or above the crux band's floor) +
-`EndZoneDepthM` per end it touches. No blur allowance (T251, 1.0.2). Widths = Mask extent across the mean fall line over the lattice already built (no
-terrain sampling). The code publishes `CruxBand` / `BandGrade` / `Note` and the evidence fields for the tooltip and the tests.
+| Band | S under | P under |
+|---|---|---|
+| Green | 25 % | 35 % |
+| Blue | 45 % | 60 % |
+| Black | 65 % | 80 % |
+| Double black | - | - |
+
+The harder of the two decides. P under 6 % is Flat. The band is never harder than `BandOf(P)`, the ground color of the steepest pitch.
+
+The distance is measured in chords of about `ChordM` (20 m, 6 cells at 3.5 m), shared evenly between the cells of a chord. A lattice line has
+only steps of 45 degrees, so its cell steps read up to 8 % too long. The heights are those of the cells, not of the 20 m box. O(cells) by a queue
+of falling heights, no allocation after the first rating (`LineH`, `LineD`, `Queue` grow and stay).
+
+`Note` is `Capped` when the band is easier than `BandOf(P)`: the tooltips and the hub then say why. `BandGrade` is P held inside the ground range
+of the band. Polyline mode and a broken Mask have no easiest line: `Band` = `BandOf(RatingGrade)` and `DropGrade` = -1. A stroke that is still a
+line thus reads its steepest pitch, and the ribbon on release gets the rule.
 
 Limits:
 
-* Widths need a usable fall line (`ZoneByFallLine`).
-* The easiest line is the BFS-shortest traversable path, so its stretch follows the pitch the line crosses.
-* The pitch estimate wobbles about +-5 m on a 3.5 m lattice, so "40 m" is a soft edge.
-* The 20 m window shortens a wall: a wall of L m reads about L - 15 .. L - 5 m at/above its floor. Since T251 the estimate does not add the
-  window back, so the edge sits at a REAL wall of about 45-55 m (SlopeBatch: a 30 m 45 % rollover reads 18-29 m, a 60 m 45 % pitch 53-66 m,
-  a 50 m 55 % wall 43-46 m). This is deliberate (DECISIONS 672): a blue run may have a short steep pitch.
+* The easiest line starts and ends at the edge of the end zones, about 20 m inside the trail. A pitch in the last 20 m counts in part: a 100 m
+  pitch of 30 % at the very top, over a long runout, rates green.
+* S is held to P. Inside a bent chord the even sharing can read S up to 17 % over an even slope.
+* The easiest line may slant or wind on even ground. Then S reads up to 11 % low at 3.5 m, and up to 25 % low at 7 m (very large trails).
+  A chord across a hairpin reads a little short, so steeper.
+* The live estimate follows the spine, not the easiest line. On 85 real trails it gives the band of the rating on 75, and is one band off on 10.
 
 ## Known and deliberate
 
@@ -229,13 +239,7 @@ game's Mono ran an earlier version at ~5-8x CoreCLR. This version is unmeasured.
 ## Near SlopeNote
 
 * `None` = the crux band stands.
-* `Capped` = a black (double black) crux capped one band down by the steep-cell share.
-* `WideEase` = a crux within `WideEase` of the green/blue boundary on a wide gentle run rounded down to green.
-* `NarrowKept` = retired in T251 (1.0.2). Before, the width kept a capped band when the crux stretch was narrower than 20 m. `FinishBand` no
-  longer sets it. The value stays in the enum and in the tooltip mapping.
-* `LongKept` = the cap would apply, but the crux pitch is at least `CruxLengthForBlack` long. The length decides.
-* `GreenMean` = a black or double black crux on a run whose MEAN grade is in the green band, rated blue (no cat track becomes
-  a black diamond).
+* `Capped` = the trail rule rates the trail easier than the ground of its crux.
 
 ## Near SlopeGrid.MaskRuns
 
@@ -246,7 +250,7 @@ in exactly one Mask run (same for Need). Ring mode has Mask and Need runs. Polyl
 Consumers (`Classify`, `SkiRunDrawFeedbackSystem`'s fill / strips / capture, SlopeBatch) walk these, so managed work is O(Mask) /
 O(Need), never O(bbox). The exception is the bbox-sized memsets (`Plan`'s `Array.Clear` of Mask and Need, `Classify`'s `FillOutside`).
 
-## Near SteepShareForBlack (end-zone and difficulty constants)
+## Near EndZoneShare (end-zone and trail rule constants)
 
 Crux end zones. The key is the position along the mean fall line (key = -(FallLine . (i, j))*step) when the mean box gradient |sum g| / n >=
 `EndZoneMinMeanGrade` OR `FallCoherence` = |sum g| / sum |g| >= `EndZoneMinCoherence` (see "What the rating is"). Otherwise the key is the node height.
@@ -256,23 +260,9 @@ than the mean (limit (g)). On the height key, cap = floor(`EndZoneMaxM2` / step^
 end. `RatingBuckets` = the counting-sort resolution of the per-cell values: bucket = min(2047, (int)(o*1024)), i.e. 1/1024 = 0.098 %
 grade wide up to 200 %.
 
-The difficulty layer applies AFTER the crux (see `FinishBand`). Each constant follows, with its reason:
-
-* `SteepShareForBlack` 0.15: a black crux is capped at blue ("hard blue") when fewer than 15 % of the run's cells read at/above 40 %.
-  A few steep cells are a pitch, not a black run.
-* `DoubleBlackShare` 0.10: the same test against the 60 % band, one step tighter. A 60 % face is rarer, and the cap only drops a double
-  black to black, never to blue.
-* `CruxLengthForBlack` 40 m: never cap a crux pitch whose own steep stretch is this long along the easiest line. Measured as the stretch
-  at/above the floor (+ `EndZoneDepthM` per touched end), with no blur allowance (T251, 1.0.2). The 20 m window shortens a wall of length L
-  to about L - 15 .. L - 5 m, so a real wall needs about 45-55 m.
-* `PitchBlurM` 20 m: RETIRED in T251 (1.0.2). The estimate used to add it back. Then about 25-35 m of real steepness made black, and the
-  owner's blue runs with a short rollover rated black (DECISIONS 672).
-* `CapMaxOverFloor` 0.10: only a BORDERLINE band is capped (crux < floor + 10 pp, "a borderline black"). A 20 m wall at 62 % is black
-  however few the cells.
-* `NarrowWidthM` 20 m: RETIRED in T251 (1.0.2). A narrow steep spot (a cat track bank, a gully kink) no longer keeps black by itself.
-  A real chute is mostly steep, so the share rule keeps it black anyway.
-* `WideRunM` 60 m, `WideEase` 0.02: a crux within 2 pp above the green/blue boundary on a run wider than 60 m with a blue-or-gentler
-  mean rounds down to green. Room to turn makes the same slope easier.
+The trail rule applies AFTER the crux (see `FinishBand` and "Trail rule"). Its constants are in `RatingBandRules`. 30 m of drop is about 10
+stories: long enough that a rollover does not rate a trail, short enough that a flat runout cannot hide a face. The limits of P lie above
+those of S, because every trail has a short pitch that is steeper than its face.
 
 ## Near SteepestPatchShown
 
@@ -367,34 +357,11 @@ union-find used (no key recomputation here).
 
 ## Near FinishBand
 
-`FinishBand` sets `Band` / `CruxBand` / `BandGrade` / `Note` and the evidence fields from the finished crux pass. It is pure: it reads only the result
-(`CellGrade`, the recorded easiest line `Path`, `FallLine`, `MeanGrade`, `RatingGrade`) and the grid's Mask. It does no terrain sampling and no
-allocation. Each rule is a pure function of those numbers (for constants and reasons, see "Near SteepShareForBlack").
+`FinishBand` sets `Band` / `CruxBand` / `DropGrade` / `BandGrade` / `Note` from the finished crux pass. It is pure: it reads only the result
+(the recorded easiest line `Path`, `RatingGrade`) and the grid's heights. It does no terrain sampling. See "Trail rule". Polyline mode, a broken Mask
+(the rating is the P90 fallback, no easiest line) and `ShortRun` results with no valid crux keep `Band` = `BandOf(RatingGrade)`.
 
-1. Steep-share cap. The rule applies when all of these hold:
-   * The crux is in the black (double black) band, within `CapMaxOverFloor` of its floor.
-   * `MeanGrade` is below the floor.
-   * The share of inside cells with `CellGrade` >= the floor is below `SteepShareForBlack` (`DoubleBlackShare`).
+## Old saves
 
-   Then the run rates one band lower (black -> blue, double black -> black, never two). The rule does not apply when the crux pitch is
-   `CruxLengthForBlack` or longer (`LongKept`). Width plays no part (T251, 1.0.2: the old `NarrowKept` exception is retired).
-2. Wide ease. A blue crux less than `WideEase` above the green/blue boundary, with `MeanGrade` below the boundary and a crux stretch wider than
-   `WideRunM`, rates Green.
-3. Green mean. `MeanGrade` below `GreenMeanKeepsBlueMax` (the green band): the run rates at most blue however short and steep the crux (double
-   black included), unless the pitch is `CruxLengthForBlack` or longer (`LongKept`). The code checks this before the share rule. It has no share,
-   margin or width condition.
-
-Widths are perpendicular extents of the Mask across the mean fall line (cells x step), marched over the lattice already built. They
-need a usable fall line (`ZoneByFallLine`). Without one (cones, craters, flat ground), width is unknown (`CruxWidthM` -1) and no width
-rule fires. Polyline mode, a broken Mask (the rating is the P90 fallback, no easiest line) and `ShortRun` results with no valid crux
-keep `Band` = `BandOf(RatingGrade)`.
-
-## T251 (1.0.2): blue runs easier
-
-The rule changed in two places (DECISIONS 672). The pitch length test uses the own steep stretch (no `PitchBlurM`). Width never keeps
-the band (no `NarrowKept`). The crux outputs did not change: the SlopeBatch rating fingerprint is the same before and after
-(0xF8EF9FD4CDD3AD80). Only `Band`, `Note`, `BandGrade` and `CruxPitchM` move.
-
-Old saves re-rate on load (the catalog rating cache is not saved), so a run may change band on load. The per-load count of such runs
-(`LegacyBand101`, the `T251:` part of the `Catalog [rate-warmup]` line) and its SlopeBatch oracle were retired once the 1.0.2 old-save
-check passed.
+A rating is not saved, so every trail re-rates on load and may change its band there. A trail converted from an old run keeps its pinned band until
+it is reshaped.

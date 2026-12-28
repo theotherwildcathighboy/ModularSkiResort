@@ -51,8 +51,8 @@ no key: pieces, sections, effects, meshes.
   apart (`Readout.Connected` false). The number is then the P90 fallback, not an unavoidable pitch.
 - Band thresholds are 6 / 25 / 40 / 60 % (`SkiSlopeClassifier`). Flat does not say "unrated". Band -1 in the hub is "Being rated"
   (`SkiResort.Hub.PENDING`), so no two states share the word.
-- `SLOPE_AVG_MAX*` are the live grade lines. The variants add the
-  deciding factor of the difficulty layer (`SkiRunRater.NoteLine`). W is a "length" unit value that the UI converts.
+- `SLOPE_AVG_MAX*` are the live grade lines. `SLOPE_AVG_MAX_EASIER` adds why a trail
+  rates easier than its steepest pitch (`RatingBandRules.Easier`).
 
 ## Glade tooltip keys (`SkiResort.GladeTooltip.*`)
 - `SkiGladeTooltipSystem` reads them through `LocalizedString.Id(key)` and builds them once in OnCreate. Keys: `TARGET[Interior|TreeLine]`,

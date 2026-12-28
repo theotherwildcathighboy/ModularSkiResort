@@ -22,7 +22,7 @@ Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a 
 - **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target. The **Snapping** check in the dock turns this off.
 - **Linking:** the trail links to the nearest Welcome Sign within the ski area radius (**5 km** by default), measured from the middle of the trail. It stays linked if the radius changes later. With no sign in range, the tooltip warns that the trail will not count. It links once you place a sign in range.
 - **Feedback:** each stretch of the stroke has the color of its slope, with a white line along each edge. The steepest **30 m** is marked on the trail with a thick bar. The tooltip shows the width, the rating with its steepest slope over **30 m**, length and drop. It also shows the one-time fee and the skiers a day the trail has room for. The rating changes as you draw. The built trail is rated as in Rating below.
-- **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
+- **Colors:** the slope of each spot, not the rating of the trail. North American: gray flat, green, blue from 14°, black from 21.8°, red from 31°. European: gray flat, green, blue from 8.5°, red from 14°, black from 21.8°, orange from 31°.
 - **Length:** a trail is at least **30 m** long. A shorter trail is not built.
 - **City limits:** you can build a trail only on map tiles that your city owns. The trail turns red where it leaves them, and the tooltip tells you to buy the tile first. The same rule holds for cat tracks, bowls and halfpipes. A trail that already lies outside stays. You can still edit it, but not move it onto more land outside.
 - **Hike-out:** skiers go from the higher end to the lower one. The tooltip warns when they must climb **10 m** or more on foot, for example out of a valley. An amber bar marks the place. A hike-out is allowed, and the trail works as any other. Rolls and flat benches that skiers cross with their speed do not count. The tooltip also says what helps: a T-bar where the climb is long and even enough for one, otherwise a way around it. Where a finished lift goes up beside the climb, there is no warning. The same warning is there for cat tracks, not for bowls.
@@ -49,19 +49,25 @@ Skiers change trails only where trails meet. Two trails meet when their edges co
 
 ## Rating
 
-Rating = slope of the **steepest pitch** that skiers cannot avoid: the crux of the easiest line from trail top to trail bottom. A flat runout cannot hide a steep pitch, and one corner on a bank cannot make a double black.
+The rating looks at the easiest line from trail top to trail bottom. A steep corner that skiers can go around does not count. Two slopes on that line decide:
 
-| Slope of that pitch | North American | European | Worth (before size and type) |
-|---|---|---|---|
-| under 3.4° | Flat (unrated) | Flat (unrated) | 0 |
-| 3.4 to 8.5° | Green circle | Green piste | 6 |
-| 8.5 to 14° | Green circle | Blue piste | 6 |
-| 14 to 21.8° | Blue square | Red piste | 12 |
-| 21.8 to 31° | Black diamond | Black piste | 20 |
-| 31° and over | Double black diamond | Ski route (orange) | 28 |
+- **Steepest part:** the steepest part that drops **30 m** (about 100 ft). A flat runout cannot hide it. On a trail with less drop, the whole trail counts.
+- **Short pitch:** the steepest short pitch, which the hub calls *Steepest pitch*. It counts only when it is very steep.
+
+A trail gets the first rating in this table with both slopes under the limits.
+
+| North American | European | Steepest part | Short pitch | Worth (before size and type) |
+|---|---|---|---|---|
+| Flat (unrated) | Flat (unrated) | any | under 3.4° | 0 |
+| Green circle | Green piste | under 14° | under 8.5° | 6 |
+| Green circle | Blue piste | under 14° | under 19.3° | 6 |
+| Blue square | Red piste | under 24.2° | under 31° | 12 |
+| Black diamond | Black piste | under 33° | under 38.7° | 20 |
+| Double black diamond | Ski route (orange) | 33° and over | 38.7° and over | 28 |
 
 - **Grading:** option **Trail grading** (Options > Modular Ski Resort > General): Auto (the city's map theme), North American or European. It changes names, markers and colors only. A European green and blue piste are the same band and score the same.
-- **Short steep pitches:** a borderline black or double black rates one band easier when little of the trail is that steep. A pitch whose own steep stretch is **40 m** or longer keeps it. A narrow steep spot, such as a cat track bank, does not keep the harder band. A trail averaging under 14° rates at most blue (European: red), unless its steep stretch is 40 m or longer.
+- **Short steep pitches:** a trail at 11° with a pitch of 45 m at 27° is a blue square. With 80 m at 27° it is a black diamond.
+- **Colors of the ground:** they show the slope of each spot, so a blue trail can have a black stretch. The tooltip and the trail's details then say that the steepest pitch is too short or mild for a harder rating.
 - **Cannot be rated:** outline too large, too thin or without terrain. Worth **3**.
 - **New trail:** counts **0** until rated. A reshaped trail keeps its last rating while it is rated again.
 - **Size factor:** bigger trails are worth more, with diminishing returns: **1** at 2 ha, the cap **2** at about 56 ha. Values: [Attraction Formula](/reference/attraction/#size-factor).

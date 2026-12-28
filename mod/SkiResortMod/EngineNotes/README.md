@@ -189,7 +189,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiRunTreeMember.md`](SkiRunTreeMember.md) -> SkiRunTreeMember: why glade trees carry a tag instead of Owner(run), and the save layout of that tag
 - [`SkiRunUpkeepSystem.md`](SkiRunUpkeepSystem.md) -> SkiRunUpkeepSystem: how run operating costs are billed, booked and logged
 - [`SkiSeasonDressSystem.md`](SkiSeasonDressSystem.md) -> SkiSeasonDressSystem: how buildings dress for the season through the game's Snow flag (held roof snow, rack twins, all-year patio rows, rebuild, season wait)
-- [`SkiSlopeClassifier.md`](SkiSlopeClassifier.md) -> SkiSlopeClassifier: how a ski run is rated (crux of the easiest line), its end zones, difficulty layer, measured limits and engine facts
+- [`SkiSlopeClassifier.md`](SkiSlopeClassifier.md) -> SkiSlopeClassifier: how a ski run is rated (crux of the easiest line), its end zones, trail rule, measured limits and engine facts
 - [`SkiSlopeOverlaySystem.md`](SkiSlopeOverlaySystem.md) -> SkiSlopeOverlaySystem: slope colors around the cursor, one classifier with the rating, the tile cache and its cost
 - [`SkiSnowGunPlumeSystem.md`](SkiSnowGunPlumeSystem.md) -> SkiSnowGunPlumeSystem: how snow-gun vapor plumes are driven through the engine's effect system
 - [`SkiSnowInjectionSystem.Bowls.md`](SkiSnowInjectionSystem.Bowls.md) -> SkiSnowInjectionSystem.Bowls: how a bowl's snow share is measured and settled from the vanilla snow map

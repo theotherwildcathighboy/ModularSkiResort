@@ -110,7 +110,7 @@ system's: texel 1/hd.scale.x, origin -hd.offset.xz (TerrainSystem.cs:2618-2622, 
 
 A built run's band matches the drawing tooltip, with two exceptions. Both are by design:
 - The tooltip's per-Temp step hysteresis held a larger m.
-- The rating is within `DisplayHysteresis` (0.5 %) of a band threshold (the cache shows `BandOf(RatingGrade)`).
+- The rating is within `DisplayHysteresis` (0.5 %) of a band threshold (the tooltip holds its band there).
 
 The cache rules:
 

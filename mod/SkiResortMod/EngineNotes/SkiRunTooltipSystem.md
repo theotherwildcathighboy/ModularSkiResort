@@ -19,8 +19,8 @@ Up to six lines:
 5. "Avg 18 ° (32 %) · steepest 31 ° (60 %)", `StringTooltip`, path `skiRunSlope`: the live grade, so the
    player sees why the run will rate as it does before the drop. The line uses `LocalizedString.Id(SLOPE_AVG_MAX)` with four
    `LocalizedNumber<int>` args (units "angle" / "percentage"). The code rebuilds it only when a rounded number changes. The numbers come
-   from `SkiRunRater.SlopeReadout`. A suffix names the deciding factor (`SkiRunRater.NoteLine`, keys `SLOPE_AVG_MAX_NARROW` / `_WIDE` /
-   `_SHARE` / `_GENTLE`). It is unverified in game how a `LocalizedNumber` arg with these units renders (vanilla passes units this way,
+   from `SkiRunRater.SlopeReadout`. The key `SLOPE_AVG_MAX_EASIER` replaces it when the trail rates easier than the ground of its steepest
+   pitch (`RatingBandRules`). It is unverified in game how a `LocalizedNumber` arg with these units renders (vanilla passes units this way,
    ModManager.cs:341, GraphicsSettings.cs:654).
 6. "Steepest spot: 45 %": `IntTooltip`. It shows only when `SkiSlopeClassifier.SteepestPatchShown` is true (Connected, a real
    margin above the crux, a different rounded percentage, a higher band than shown). It explains red cells on a run rated easier. It
