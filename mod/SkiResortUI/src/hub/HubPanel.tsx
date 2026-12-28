@@ -276,7 +276,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       }
       onClose={onClose}
       initialPosition={HUB_PANEL_INITIAL_POSITION}
-      className={cx(styles.panel, motion && styles.motion, fixed && styles.panelFixed, card && styles.panelCard)}
+      className={cx(styles.panel, motion && styles.motion, (fixed || card) && styles.panelFixed, card && styles.panelCard)}
       contentClassName={cx(styles.panelContent, card && styles.panelContentCard)}
     >
       <FitContext.Provider value={contentRef}>

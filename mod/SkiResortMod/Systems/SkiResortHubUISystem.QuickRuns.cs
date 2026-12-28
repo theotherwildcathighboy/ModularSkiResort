@@ -169,6 +169,12 @@ namespace SkiResortMod.Systems
                 LastTriggerText = "quickRunsToggle: off";
                 return;
             }
+            if (LiftBuildSys()?.HoldsPlanner == true)
+            {
+                LiftBuildSys().DropPlannerReturn();
+                LastTriggerText = "quickRunsToggle: off (the lifts go on)";
+                return;
+            }
             bool ok = m_QuickRunsTool.TryActivate("hub" + SourceSuffix(source));
             Mod.Log.Info($"Hub [quickRuns] toggle — activate {(ok ? "ok" : "refused: " + m_QuickRunsTool.UnavailableReasonKey)} ({source})");
             LastTriggerText = $"quickRunsToggle: {(ok ? "on" : "refused: " + m_QuickRunsTool.UnavailableReasonKey)}";
@@ -185,12 +191,13 @@ namespace SkiResortMod.Systems
         private void PushQuickRuns(bool resubscribed)
         {
             QuickRunsToolSystem t = m_QuickRunsTool;
-            int key = t.HubRevision * 8 + (t.UnavailableReasonKey == null ? 1 : 0) + (t.IsActive ? 2 : 0) + (t.CanPlanAround ? 4 : 0);
             // The plan sheet and the lift queue move on their own revisions, and a notice ends by time.
             ResortLiftBuildSystem lb = LiftBuildSys();
+            bool open = PlannerShown(t, lb);
+            int key = t.HubRevision * 8 + (t.UnavailableReasonKey == null ? 1 : 0) + (open ? 2 : 0) + (t.CanPlanAround ? 4 : 0);
             int sheetRev = lb != null ? lb.Sheet.Revision : -1, queueRev = lb != null ? lb.QueueRevision : -1;
             bool notice = lb != null && lb.Notice != null;
-            bool shown = PlanSheetShownNow(t.IsActive, lb);   // a change of the shown area or of the sheet's area pushes too
+            bool shown = PlanSheetShownNow(open, lb);   // a change of the shown area or of the sheet's area pushes too
             int choicesShort = t.ChoicesShort;                // the money moves without a tool revision
             if (!resubscribed && key == m_QuickRunsKey && choicesShort == m_ChoicesShort && sheetRev == m_LiftsSheetRev && queueRev == m_LiftsQueueRev && notice == m_LiftsNotice &&
                 shown == m_LiftsSheetShown)
@@ -204,6 +211,9 @@ namespace SkiResortMod.Systems
             m_QuickRuns.Update();
         }
 
+        /// <summary>The hub shows the planner: it is the tool in hand, or its lift queue runs and gives the tool back to it.</summary>
+        private static bool PlannerShown(QuickRunsToolSystem t, ResortLiftBuildSystem lb) => t.IsActive || lb?.HoldsPlanner == true;
+
         private static readonly string[] s_QuickPhaseNames = System.Enum.GetNames(typeof(QuickRunsToolSystem.ToolPhase));
         private static readonly string[] s_QuickRegionNames = System.Enum.GetNames(typeof(QuickRegionState));
 
@@ -212,7 +222,7 @@ namespace SkiResortMod.Systems
         {
             QuickRunsToolSystem t = m_QuickRunsTool;
             string reason = t.UnavailableReasonKey;
-            bool active = t.IsActive;
+            bool active = PlannerShown(t, LiftBuildSys());
             QuickRegionReadout ro = t.Readout;
             QuickTotals tot = t.Totals;
             AutoPlanKnobs k = t.Knobs;
