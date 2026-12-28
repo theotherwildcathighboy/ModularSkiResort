@@ -2353,8 +2353,9 @@ namespace SkiResortMod.Systems
                     if (aj.Specialties != 0)
                     {
                         uint skier = SkiCarrierRules.SkierHash(citizen.m_PseudoRandom, citizen.m_BirthDay);
+                        byte tier = SkiCarrierRules.TierOf(skier);
                         word *= SpecialtyRules.Factor(aj.Specialties, tourist, age == CitizenAge.Child || age == CitizenAge.Teen,
-                                                      SkiCarrierRules.TierOf(skier), SkiCarrierRules.BoardOf(skier) != SkiCarrierRules.BoardNone, TimeOfDay * 24.0);
+                                                      tier >= SkiCarrierRules.TierBlack, tier == SkiCarrierRules.TierGreen, SkiCarrierRules.BoardOf(skier) != SkiCarrierRules.BoardNone, TimeOfDay * 24.0);
                     }
                     if (!pick.Fits)
                     {

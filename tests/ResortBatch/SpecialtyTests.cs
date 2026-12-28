@@ -16,8 +16,6 @@ namespace ResortBatch
 {
     public static class SpecialtyTests
     {
-        private const byte Blue = SkiCarrierRules.TierBlue, Black = SkiCarrierRules.TierBlack;
-
         private static int Bits(params S[] all)
         {
             int m = 0;
@@ -57,23 +55,22 @@ namespace ResortBatch
             var unread = small;
             unread.VerticalM = 0.0;
             C(R.Of(small) == Bits(S.SmallHill) && R.Of(tall) == 0 && R.Of(few) == 0 && R.Of(unread) == 0, "SP-1", "a small hill: ten trails, three lifts, 200 m at most, and heights that are known");
-            C(R.Factor(Bits(S.Parks), false, false, Blue, true, 10.0) == 1.15 && R.Factor(Bits(S.Parks), false, false, Blue, false, 10.0) == 1.0 &&
-              R.Factor(Bits(S.SmallHill), true, false, SkiCarrierRules.TierGreen, false, 10.0) == 1.15 && R.Factor(Bits(S.SmallHill), true, false, Blue, false, 10.0) == 1.0, "SP-2", "boarders and beginners");
-            C(R.Factor(Bits(S.Lunches), true, false, Blue, false, 11.0) == 1.15 && R.Factor(Bits(S.Lunches), true, false, Blue, false, 10.9) == 1.0 && R.Factor(Bits(S.Lunches), true, false, Blue, false, 15.0) == 1.0, "SP-2",
+            C(R.Factor(Bits(S.Parks), false, false, false, false, true, 10.0) == 1.15 && R.Factor(Bits(S.Parks), false, false, false, false, false, 10.0) == 1.0 &&
+              R.Factor(Bits(S.SmallHill), true, false, false, true, false, 10.0) == 1.15 && R.Factor(Bits(S.SmallHill), true, false, false, false, false, 10.0) == 1.0, "SP-2", "boarders and beginners");
+            C(R.Factor(Bits(S.Lunches), true, false, false, false, false, 11.0) == 1.15 && R.Factor(Bits(S.Lunches), true, false, false, false, false, 10.9) == 1.0 && R.Factor(Bits(S.Lunches), true, false, false, false, false, 15.0) == 1.0, "SP-2",
               "long lunches: from 11:00 to 15:00");
 
             int two = Bits(S.Families, S.Night);
-            C(R.Factor(two, false, true, Blue, false, 10.0) == 1.15 && R.Factor(two, false, true, Blue, false, 18.0) == 1.15 && R.Factor(two, false, false, Blue, false, 15.0) == 1.15 &&
-              R.Factor(two, false, false, Blue, false, 14.9) == 1.0 && R.Factor(two, true, false, Black, false, 18.0) == 1.0 && R.Factor(0, true, true, Black, false, 18.0) == 1.0, "SP-2", "families and night skiing");
-            C(R.Factor(Bits(S.Experts, S.BigMountain), true, false, Black, false, 9.0) == 1.15 && R.Factor(Bits(S.Experts, S.BigMountain), false, false, Blue, false, 9.0) == 1.0, "SP-2", "experts and tourists");
+            C(R.Factor(two, false, true, false, false, false, 10.0) == 1.15 && R.Factor(two, false, true, false, false, false, 18.0) == 1.15 && R.Factor(two, false, false, false, false, false, 15.0) == 1.15 &&
+              R.Factor(two, false, false, false, false, false, 14.9) == 1.0 && R.Factor(two, true, false, true, false, false, 18.0) == 1.0 && R.Factor(0, true, true, true, false, false, 18.0) == 1.0, "SP-2", "families and night skiing");
+            C(R.Factor(Bits(S.Experts, S.BigMountain), true, false, true, false, false, 9.0) == 1.15 && R.Factor(Bits(S.Experts, S.BigMountain), false, false, false, false, false, 9.0) == 1.0, "SP-2", "experts and tourists");
 
             // a crowd of 1,000: a third tourists, a quarter young, a fifth experts, two fifths beginners, a fifth in the evening and a fifth at midday, each spread evenly over the others
-            byte[] tiers = { Black, SkiCarrierRules.TierGreen, SkiCarrierRules.TierGreen, Blue, Blue };
             foreach (int mask in new[] { two, Bits(S.SmallHill, S.Families), Bits(S.SmallHill, S.Lunches), Bits(S.SmallHill, S.Night), Bits(S.BigMountain, S.Lunches), Bits(S.Parks, S.Families), Bits(S.Families, S.Experts), Bits(S.Families, S.BigMountain), Bits(S.Experts, S.BigMountain), Bits(S.Night, S.BigMountain), Bits(S.Experts, S.Night) })
             {
                 double sum = 0.0;
                 for (int i = 0; i < 900; i++)
-                    sum += R.Factor(mask, i % 3 == 0, i / 3 % 4 == 0, tiers[i / 12 % 5], i / 300 % 3 == 0 && i % 4 == 0, i / 60 % 5 == 0 ? 18.0 : i / 60 % 5 == 1 ? 12.0 : 9.0) / 900.0;
+                    sum += R.Factor(mask, i % 3 == 0, i / 3 % 4 == 0, i / 12 % 5 == 0, i / 12 % 5 == 1 || i / 12 % 5 == 2, i / 300 % 3 == 0 && i % 4 == 0, i / 60 % 5 == 0 ? 18.0 : i / 60 % 5 == 1 ? 12.0 : 9.0) / 900.0;
                 C(sum > 1.02 && sum * (1.0 + SeasonGoalRules.PerGoalPct * SeasonGoalRules.Slots / 100.0) < 1.20, "SP-3", $"mask {mask}: {sum:F3} on its own, below 1.20 with three goals");
             }
             Closures(C);

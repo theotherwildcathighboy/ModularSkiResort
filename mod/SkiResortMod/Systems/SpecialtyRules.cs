@@ -112,10 +112,10 @@ namespace SkiResortMod.Systems
         public static bool Has(int mask, Specialty s) => (mask & 1 << (int)s) != 0;
 
         /// <summary>The factor on this guest's chance of a ski day here: MorePct more when one of the specialties is his. Two of them count once.</summary>
-        public static double Factor(int mask, bool tourist, bool young, byte tier, bool boarder, double hour) =>
-            (Has(mask, Specialty.Families) && young) || (Has(mask, Specialty.Experts) && tier >= SkiCarrierRules.TierBlack) || (Has(mask, Specialty.Night) && !tourist && hour >= NightFromHour) ||
+        public static double Factor(int mask, bool tourist, bool young, bool expert, bool beginner, bool boarder, double hour) =>
+            (Has(mask, Specialty.Families) && young) || (Has(mask, Specialty.Experts) && expert) || (Has(mask, Specialty.Night) && !tourist && hour >= NightFromHour) ||
             (Has(mask, Specialty.BigMountain) && tourist) || (Has(mask, Specialty.Parks) && boarder) ||
-            (Has(mask, Specialty.Lunches) && hour >= LunchFromHour && hour < NightFromHour) || (Has(mask, Specialty.SmallHill) && tier == SkiCarrierRules.TierGreen)
+            (Has(mask, Specialty.Lunches) && hour >= LunchFromHour && hour < NightFromHour) || (Has(mask, Specialty.SmallHill) && beginner)
                 ? 1.0 + MorePct / 100.0
                 : 1.0;
     }
