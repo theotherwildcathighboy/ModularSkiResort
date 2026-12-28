@@ -268,6 +268,7 @@ namespace SkiResortMod.Systems
                 m_ToolSystem.EventToolChanged -= m_ToolChangedHandler;
             m_ZoomBarrier?.Dispose();
             OverlayJobDestroy();
+            GuideDestroy();
             base.OnDestroy();
         }
 
@@ -369,7 +370,7 @@ namespace SkiResortMod.Systems
         {
             applyMode = ApplyMode.None;   // nothing to apply: the tool emits no definitions; TrailSystem builds the entities
             if (!m_Game || m_Disabled)
-                return inputDeps;
+                return GuideDeps(inputDeps);
             try
             {
                 m_Frame++;
@@ -392,7 +393,7 @@ namespace SkiResortMod.Systems
                 m_Error.Fail(nameof(TrailStrokeToolSystem), ", the trail tool is off until the next load (saved trails are untouched)", e);
                 try { Deactivate("exception"); } catch (Exception) { /* logged above */ }
             }
-            return inputDeps;
+            return GuideDeps(inputDeps);
         }
 
         private void Closed() => Closed(false);
@@ -409,6 +410,7 @@ namespace SkiResortMod.Systems
                 m_ZoomBarrier.blocked = false;
             m_Mode = Mode.Idle;
             m_Raw.Clear();
+            m_GuideFollow.Begin();
             m_RawAtLive = -1;
             Current = null;
             m_RightDown = false;
@@ -677,6 +679,7 @@ namespace SkiResortMod.Systems
             Current = null;
             StartSnap = EndSnap = m_PressSnap = m_EndPin = m_StartAhead = m_EndAhead = SnapPoint.None(float2.zero);
             m_StartJoin = m_EndJoin = StrokeJoin.None;
+            m_GuideFollow.Begin();
         }
 
         /// <summary>The snap of a start or an end at <paramref name="p"/>, timed for the [cost] line. <paramref name="pending"/>: a stroke

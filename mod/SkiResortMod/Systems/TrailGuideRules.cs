@@ -43,7 +43,8 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The line from the start, or null.</summary>
         public float2[] Pos;
-        /// <summary>The search found no way of that rating inside the circle, and the ground does go down (up): the player should know.</summary>
+        /// <summary>The ground goes down (up), and no way inside the circle keeps the rating's limits: the player should know. False when only
+        /// the search gave up: its turns, its first direction and its length have limits, too.</summary>
         public bool NoWay;
         /// <summary>No line, because the stroke is past the rating already.</summary>
         public bool Past;
@@ -63,6 +64,8 @@ namespace SkiResortMod.Systems
         /// <summary>The passes of a search, first to last: the share of the rating's limits, and whether an edge may be as steep as the P
         /// limit. The first ones leave room for a hand that misses the line by some meters.</summary>
         internal static readonly (float Share, bool Steep)[] Passes = { (0.8f, false), (0.9f, false), (0.8f, true), (0.9f, true), (0.7f, true), (0.6f, true) };
+        /// <summary>A part of a line keeps this share of the S limit: its last bend is smoothed another way when the trail ends there.</summary>
+        public const float EarlyShare = 0.96f;
         /// <summary>The price of a drop past the S limit, in lengths of the way that drop would need.</summary>
         public const float SteepCost = 6f;
         /// <summary>Real ground is rough: a part of an edge (about 7 m) may be this much steeper than the P limit, which counts over 30 m.</summary>
@@ -245,7 +248,7 @@ namespace SkiResortMod.Systems
                 if (goal >= 0 && Take(q, s, goal, ground, line))
                     return line;
             }
-            line.NoWay = LowestNear(q, s) <= m_H[start] - TrailGuideRules.NoWayDropM;
+            line.NoWay = LowestNear(q, s) <= m_H[start] - TrailGuideRules.NoWayDropM && !Reachable(q, s, start);
             return line;
         }
 
@@ -430,6 +433,34 @@ namespace SkiResortMod.Systems
             m_Head[bucket] = m_Entries.Count - 1;
         }
 
+        /// <summary>Some way keeps the limits step by step, whatever its turns, its first direction and its length.</summary>
+        private bool Reachable(TrailGuideInput q, int2 s, int start)
+        {
+            RatingBandRules.LimitsPast(q.Target, out float sLimit, out float pLimit);
+            int nx = q.Nx, count = 1;
+            float rim = q.RadiusM - 0.5f * TrailGuideRules.StepM;
+            Array.Clear(m_Edge, 0, nx * q.Nz);   // 1 = seen
+            m_From[0] = start;                   // the queue
+            m_Edge[start] = 1f;
+            for (int k = 0; k < count; k++)
+            {
+                int node = m_From[k];
+                bool low = m_H[start] - m_H[node] >= TrailGuideRules.MinDropM;
+                bool outside = math.lengthsq(new float2(node % nx - s.x, node / nx - s.y)) * TrailGuideRules.StepM * TrailGuideRules.StepM >= rim * rim;
+                if (low && (outside || Bottom(q, node)))
+                    return true;
+                for (int h = 0; h < Headings && !outside; h++)
+                {
+                    int next = node + s_Off[h].y * nx + s_Off[h].x;
+                    if (Edge(q, node, h, sLimit, pLimit, true) < 0f || m_Edge[next] != 0f)
+                        continue;
+                    m_Edge[next] = 1f;
+                    m_From[count++] = next;
+                }
+            }
+            return false;
+        }
+
         /// <summary>The ground around a node is nowhere lower: a valley floor, where a line may end inside the circle. A shelf over a face is
         /// no end.</summary>
         private bool Bottom(TrailGuideInput q, int node)
@@ -493,7 +524,31 @@ namespace SkiResortMod.Systems
             if (shape == null)
                 return line != null;
             TrailProfile p1 = TrailRules.Profile(shape, ground);
-            return p1.Band > q.Target && !(whole && p1.LengthM < RatingBandRules.PitchM);
+            if (p1.Band > q.Target)
+                return !(whole && p1.LengthM < RatingBandRules.PitchM);
+            return line != null && EarlyPast(shape.Pos, stroke, q, ground);
+        }
+
+        /// <summary>The trail may end anywhere on the line. A trail that drops under 30 m has S over its whole length, so it can rate harder than
+        /// the whole line. P of a part is a P of the whole.</summary>
+        private static bool EarlyPast(float2[] pos, float2[] stroke, TrailGuideInput q, Func<float2, float> ground)
+        {
+            SpineLine way = TrailRules.SpineOf(pos);
+            if (way == null)
+                return false;
+            float before = 0f, top = ground(way.At[0]);
+            for (int k = 1; stroke != null && k < stroke.Length; k++)
+                before += math.distance(stroke[k - 1], stroke[k]);
+            RatingBandRules.LimitsPast(q.Target, out float sLimit, out float _);
+            for (int k = 1; k < way.At.Length; k++)
+            {
+                float drop = math.abs(top - ground(way.At[k]));
+                if (drop >= RatingBandRules.DropM)
+                    return false;   // from here on S has its 30 m
+                if (way.D[k] >= math.max(before, RatingBandRules.PitchM) && drop >= TrailGuideRules.EarlyShare * sLimit * way.D[k])
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The smoothed line cuts bends: its middle or an edge of the trail lies on closed ground.</summary>

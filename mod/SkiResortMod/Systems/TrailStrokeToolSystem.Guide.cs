@@ -10,14 +10,15 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Colossal.Entities;
 using Colossal.Collections;
+using Colossal.Entities;
 using Colossal.Mathematics;
 using Game.Common;
 using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
 using Game.Tools;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
@@ -31,7 +32,7 @@ namespace SkiResortMod.Systems
         private const float GuideWetDepthM = 0.1f;   // the cat track tool's threshold
         private const float GuideDashM = 8f, GuideGapM = 6f, GuideWidthM = 2.5f;
         private const float GuideOnwardM = 150f;     // a line that is followed grows when this much of it is left
-        private const int GuideFrames = 6;
+        private const int GuideFrames = 6, GuideWaterFrames = 20;
         private const float GuideLotsM = 100f;       // the lots are read again after this much way, or after some seconds
         private const int GuideLotsFrames = 600;
 
@@ -61,8 +62,11 @@ namespace SkiResortMod.Systems
         private Game.Objects.SearchSystem m_GuideObjects;
         private readonly List<Line3.Segment> m_GuideDashes = new List<Line3.Segment>();
         private readonly List<TrailLot> m_GuideLots = new List<TrailLot>();
-        private float2 m_GuideLotsAt;
-        private int m_GuideLotsFrame = int.MinValue, m_GuideFrame = -GuideFrames;
+        private float2 m_GuideLotsAt, m_GuideLotsAskAt;
+        private NativeList<GuideLot> m_GuideLotsFound;
+        private JobHandle m_GuideLotsJob;
+        private bool m_GuideLotsAsked, m_GuideLotsKnown;
+        private int m_GuideLotsFrame, m_GuideFrame = -GuideFrames, m_GuideWaits;
         private bool m_GuideOff;
         private int m_GuideRuns, m_GuideFound;
         private double m_GuideMs, m_GuideMaxMs, m_GuideMainMs, m_GuideMainMaxMs;
@@ -111,7 +115,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             float2[] pos = m_Guide?.Pos;
-            if (m_Mode == Mode.Drawing && pos != null && m_GuideOf.Target == TargetBand && m_GuideFollow.Near)
+            if (m_Mode == Mode.Drawing && pos != null && m_GuideOf.Target == TargetBand && m_GuideOf.WidthM == WidthM && m_GuideFollow.Near)
             {
                 if (!m_GuideEnded && TrailGuideFollow.Length(pos) - m_GuideFollow.AtM < GuideOnwardM)
                     TimedGuide(pos[pos.Length - 1], math.normalizesafe(pos[pos.Length - 1] - pos[math.max(0, pos.Length - 3)]), m_GuideOf.Up, m_Guide);
@@ -159,13 +163,13 @@ namespace SkiResortMod.Systems
             {
                 if (m_Raw.Count <= 1)
                     m_GuideFollow.Begin();
-                if (!Snapping || !GuideWanted || m_Guide?.Pos == null || m_GuideOf.Target != TargetBand || m_EndJoin.Joined || EndTaken())
-                {
+                bool was = m_GuideFollow.On;
+                bool may = Snapping && GuideWanted && m_Guide?.Pos != null && m_GuideOf.Target == TargetBand && !m_EndJoin.Joined && !EndTaken();
+                if (!may)
                     m_GuideFollow.Reset();
-                    return false;
-                }
-                bool was = m_GuideFollow.On, on = m_GuideFollow.Move(m_Raw, m_Guide.Pos, m_Cursor, WidthM);
-                if (was != on)
+                bool gave = !m_GuideFollow.On && m_GuideFollow.Slant(m_Raw);
+                bool on = may && m_GuideFollow.Move(m_Raw, m_Guide.Pos, m_Cursor, WidthM);
+                if (gave || was != on)
                     m_RawAtLive = -1;   // samples were replaced: their number says nothing
                 return on;
             }
@@ -191,13 +195,13 @@ namespace SkiResortMod.Systems
             if (!hd.isCreated)
                 return;
             m_GuideWater ??= World.GetOrCreateSystemManaged<WaterSystem>();
-            WaterSurfaceData<SurfaceWater> water = m_GuideWater.GetSurfaceData(out JobHandle deps);
-            m_GuideObjects ??= World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
-            NativeQuadTree<Entity, QuadTreeBoundsXZ> objects = m_GuideObjects.GetStaticSearchTree(readOnly: true, out JobHandle treeDeps);
-            deps = JobHandle.CombineDependencies(deps, treeDeps);
-            if (!deps.IsCompleted)
-                return;   // the water or the tree is being written: the next frame asks again
-            deps.Complete();   // done already: no wait
+            WaterSurfaceData<SurfaceWater> water = m_GuideWater.GetSurfaceData(out JobHandle waterDeps);
+            if (!waterDeps.IsCompleted && m_GuideWaits++ < GuideWaterFrames)
+                return;
+            m_GuideWaits = 0;
+            waterDeps.Complete();   // game 1.7.0f1 writes the depths on the main thread: this handle is always done
+            if (!GuideLotsNear(start))
+                return;   // their search runs: a later frame goes on
             m_GuideFrame = m_Frame;
             bool same = after == null && m_GuideOf != null && m_GuideOf.Target == TargetBand && m_GuideOf.Up == up && m_Guide?.Pos != null;
             var q = new TrailGuideInput
@@ -225,7 +229,6 @@ namespace SkiResortMod.Systems
                 m_GuideWet.Fill(ref water, q.Nx, q.Nz, i => q.Origin.x + i * TrailGuideRules.StepM, j => q.Origin.y + j * TrailGuideRules.StepM,
                                 GuideWetDepthM, m_GuideFlags);   // 1 = TrailGuideRules.Closed
             HeightSnapshot snap = GuideSnapshot(ref hd, q);
-            GuideLotsNear(start, objects);
             var lots = m_GuideLots.ToArray();
             var roads = new List<float2[]>(m_Trails.MajorRoads());
             CityLand land = m_Trails.Land();   // immutable
@@ -274,34 +277,107 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>The building lots around the start, from the object search tree: only objects with a lot, only near the circle.</summary>
-        private void GuideLotsNear(float2 start, NativeQuadTree<Entity, QuadTreeBoundsXZ> objects)
+        private struct GuideLot
         {
-            if (m_GuideLotsFrame != int.MinValue && m_Frame - m_GuideLotsFrame < GuideLotsFrames &&
-                math.distance(m_GuideLotsAt, start) < GuideLotsM)
-                return;
-            m_GuideLotsFrame = m_Frame;
-            m_GuideLotsAt = start;
-            m_GuideLots.Clear();
-            EntityManager em = EntityManager;
-            ResolveLotPrefabs();   // our lift stations (TrailStrokeToolSystem.Lots.cs)
-            const float reach = TrailGuideRules.RadiusM + GuideLotsM + 60f;
-            var found = new NativeList<Entity>(256, Allocator.Temp);
-            var near = new XzBoxCollector(new Bounds2(start - reach, start + reach), found) { Only = BoundsMask.HasLot };
-            objects.Iterate(ref near);
-            for (int i = 0; i < found.Length; i++)
+            public Entity Prefab;
+            public float2 Center, Right, Forward;
+            public int2 Size;
+        }
+
+        /// <summary>The building lots in a box, from the object search tree: only objects with a lot.</summary>
+        [BurstCompile]
+        private struct GuideLotsJob : IJob
+        {
+            [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Objects;
+            [ReadOnly] public ComponentLookup<Game.Buildings.Building> Buildings;
+            [ReadOnly] public ComponentLookup<Game.Buildings.Extension> Extensions;
+            [ReadOnly] public ComponentLookup<Deleted> Gone;
+            [ReadOnly] public ComponentLookup<Temp> Temps;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
+            [ReadOnly] public ComponentLookup<BuildingData> Data;
+            [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
+            public Bounds2 Box;
+            public NativeList<GuideLot> Lots;
+
+            public void Execute()
             {
-                Entity e = found[i];
-                if (!em.HasComponent<Game.Buildings.Building>(e) && !em.HasComponent<Game.Buildings.Extension>(e))
-                    continue;
-                if (em.HasComponent<Deleted>(e) || em.HasComponent<Temp>(e) || !em.TryGetComponent(e, out PrefabRef prefab) ||
-                    !em.TryGetComponent(prefab.m_Prefab, out BuildingData bd) || !em.TryGetComponent(e, out Game.Objects.Transform t))
-                    continue;
-                m_GuideLots.Add(TrailLot.Of(t.m_Position.xz, math.mul(t.m_Rotation, new float3(1f, 0f, 0f)).xz,
-                                            math.mul(t.m_Rotation, new float3(0f, 0f, 1f)).xz, bd.m_LotSize,
-                                            m_LotPrefabs.TryGetValue(prefab.m_Prefab, out LotPrefab ours) && ours.Station));
+                var found = new NativeList<Entity>(256, Allocator.Temp);
+                var near = new XzBoxCollector(Box, found) { Only = BoundsMask.HasLot };
+                Objects.Iterate(ref near);
+                Lots.Clear();
+                for (int i = 0; i < found.Length; i++)
+                {
+                    Entity e = found[i];
+                    if ((!Buildings.HasComponent(e) && !Extensions.HasComponent(e)) || Gone.HasComponent(e) || Temps.HasComponent(e) ||
+                        !Prefabs.TryGetComponent(e, out PrefabRef prefab) || !Data.TryGetComponent(prefab.m_Prefab, out BuildingData bd) ||
+                        !Transforms.TryGetComponent(e, out Game.Objects.Transform t))
+                        continue;
+                    Lots.Add(new GuideLot
+                    {
+                        Prefab = prefab.m_Prefab, Center = t.m_Position.xz, Size = bd.m_LotSize,
+                        Right = math.mul(t.m_Rotation, new float3(1f, 0f, 0f)).xz, Forward = math.mul(t.m_Rotation, new float3(0f, 0f, 1f)).xz,
+                    });
+                }
+                found.Dispose();
             }
-            found.Dispose();
+        }
+
+        /// <summary>The building lots around the start are known. Else a job reads them, and a later frame asks again: the main thread never
+        /// waits, and the job waits only for the writers that run when it starts. Old lots near the start serve until the new ones are
+        /// there.</summary>
+        private bool GuideLotsNear(float2 start)
+        {
+            if (m_GuideLotsAsked && m_GuideLotsJob.IsCompleted)
+            {
+                m_GuideLotsJob.Complete();
+                m_GuideLotsAsked = false;
+                m_GuideLotsAt = m_GuideLotsAskAt;
+                m_GuideLotsKnown = true;
+                ResolveLotPrefabs();   // our lift stations (TrailStrokeToolSystem.Lots.cs)
+                m_GuideLots.Clear();
+                for (int i = 0; i < m_GuideLotsFound.Length; i++)
+                {
+                    GuideLot l = m_GuideLotsFound[i];
+                    m_GuideLots.Add(TrailLot.Of(l.Center, l.Right, l.Forward, l.Size, m_LotPrefabs.TryGetValue(l.Prefab, out LotPrefab ours) && ours.Station));
+                }
+            }
+            bool near = m_GuideLotsKnown && math.distance(m_GuideLotsAt, start) < GuideLotsM;
+            if (!m_GuideLotsAsked && (!near || m_Frame - m_GuideLotsFrame >= GuideLotsFrames))
+            {
+                if (!m_GuideLotsFound.IsCreated)
+                    m_GuideLotsFound = new NativeList<GuideLot>(256, Allocator.Persistent);
+                m_GuideObjects ??= World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+                const float reach = TrailGuideRules.RadiusM + GuideLotsM + 60f;
+                m_GuideLotsJob = new GuideLotsJob
+                {
+                    Objects = m_GuideObjects.GetStaticSearchTree(readOnly: true, out JobHandle treeDeps),
+                    Buildings = GetComponentLookup<Game.Buildings.Building>(true),
+                    Extensions = GetComponentLookup<Game.Buildings.Extension>(true),
+                    Gone = GetComponentLookup<Deleted>(true),
+                    Temps = GetComponentLookup<Temp>(true),
+                    Prefabs = GetComponentLookup<PrefabRef>(true),
+                    Data = GetComponentLookup<BuildingData>(true),
+                    Transforms = GetComponentLookup<Game.Objects.Transform>(true),
+                    Box = new Bounds2(start - reach, start + reach),
+                    Lots = m_GuideLotsFound,
+                }.Schedule(JobHandle.CombineDependencies(Dependency, treeDeps));
+                m_GuideObjects.AddStaticSearchTreeReader(m_GuideLotsJob);
+                m_GuideLotsAsked = true;
+                m_GuideLotsAskAt = start;
+                m_GuideLotsFrame = m_Frame;
+            }
+            return near;
+        }
+
+        /// <summary>The tool's handle with the lots job: a writer of a component it reads waits for it.</summary>
+        private JobHandle GuideDeps(JobHandle inputDeps) =>
+            m_GuideLotsAsked ? JobHandle.CombineDependencies(inputDeps, m_GuideLotsJob) : inputDeps;
+
+        private void GuideDestroy()
+        {
+            m_GuideLotsJob.Complete();
+            if (m_GuideLotsFound.IsCreated)
+                m_GuideLotsFound.Dispose();
         }
 
         private void TakeGuide()
@@ -338,7 +414,7 @@ namespace SkiResortMod.Systems
                 Array.Copy(found.Pos, 1, longer, m_Guide.Pos.Length, found.Pos.Length - 1);
                 m_Guide.Pos = longer;
             }
-            else if (m_GuideFollow.Near && !found.Past)
+            else if (m_GuideFollow.Near && m_GuideOf.WidthM == job.Input.WidthM && !found.Past)
             {
                 return;   // the stroke came near the shown line while this search ran
             }
@@ -380,8 +456,9 @@ namespace SkiResortMod.Systems
             m_GuideKey++;
             ForgetGuide();
             m_GuideOff = false;
+            m_GuideLotsJob.Complete();   // of the old city
+            m_GuideLotsAsked = m_GuideLotsKnown = false;
             m_GuideLots.Clear();
-            m_GuideLotsFrame = int.MinValue;
         }
 
         private void ForgetGuide()

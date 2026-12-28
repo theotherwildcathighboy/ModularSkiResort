@@ -27,7 +27,7 @@
     <Compile Include="Regrade.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRegradeRules.cs" Link="TrailRegradeRules.cs" />
     <None Include="real-trails.txt" CopyToOutputDirectory="PreserveNewest" />
-    <!-- TrailGuide.cs (TB-GL1..GL15, TB-GF1..GF5): the suggested line, on made and on real ground -->
+    <!-- TrailGuide.cs (TB-GL1..GL16, TB-GF1..GF7): the suggested line, on made and on real ground -->
     <Compile Include="TrailGuide.cs" />
     <None Include="guide-ground.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailGuideRules.cs" Link="TrailGuideRules.cs" />

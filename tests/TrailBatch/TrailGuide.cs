@@ -149,7 +149,7 @@ namespace TrailBatch
                     string what = $"ground {g.Key}, {band}: ";
                     // no green way anywhere, ground C has only a black one
                     bool want = band == SlopeBand.Black || (g.Key != "C" && band == SlopeBand.Blue);
-                    Check((a.Pos != null) == want && a.NoWay != want, "TB-GL9", what + (want ? "no line" : "a line where none was"));
+                    Check((a.Pos != null) == want && !a.NoWay, "TB-GL9", what + (want ? "no line" : "a line where none was"));
                     if (a.Pos == null)
                         continue;
                     Check(a.Band <= band, "TB-GL9", what + "rates " + a.Band);
@@ -203,6 +203,23 @@ namespace TrailBatch
             q.Target = SlopeBand.Green;
             b = s_Guide.Solve(q);
             Check(b.Pos == null && b.Past && !b.NoWay, "TB-GL12", "a line after a stroke that is past the rating");
+
+            // GL16: a trail that ends early on the line keeps the rating, too: 35 m at 50 %, then 30 %
+            Func<float2, float> lip = p => p.x < 35f ? -0.5f * p.x : -17.5f - 0.3f * (p.x - 35f);
+            foreach (bool straight in new[] { true, false })
+            {
+                a = straight ? new TrailGuideLine { Pos = new[] { float2.zero, new float2(100f, 0f), new float2(300f, 0f) } } : s_Guide.Solve(GuideOn(lip, SlopeBand.Blue));
+                int hard = 0;
+                Check(a.Pos != null, "TB-GL16", "no blue line over a steep lip");
+                for (float d = 30f; a.Pos != null && d < 150f; d += 2f)
+                {
+                    var part = new List<float3>();
+                    for (float e = 0f; e <= d; e += 2f)
+                        part.Add(new float3(GuideAt(a.Pos, e), 30f));
+                    hard += TrailRules.Profile(TrailRules.Smooth(part), lip).Band > SlopeBand.Blue ? 1 : 0;
+                }
+                Check(hard > 0 == straight, "TB-GL16", straight ? "the straight way is blue everywhere" : $"{hard} early ends rate harder than blue");
+            }
 
             // GL15: the tail: back until 30 m of drop, all of a flat stroke, and the same going up
             var way = new float2[101];
@@ -295,7 +312,7 @@ namespace TrailBatch
             foreach (KeyValuePair<string, Func<float2, float>> g in real)
                 for (SlopeBand band = SlopeBand.Green; band <= SlopeBand.Black; band++)
                 {
-                    int found = 0, noWay = 0, free = 0, snapped = 0, off = 0;
+                    int found = 0, noWay = 0, free = 0, snapped = 0, off = 0, early = 0;
                     var rnd = new System.Random(7);
                     for (int c = 0; c < 60; c++)
                     {
@@ -310,15 +327,24 @@ namespace TrailBatch
                         SlopeResult built = RateTrail(TrailRules.Smooth(hand), g.Value);
                         snapped += built.Band > band ? 1 : 0;
                         free += RateTrail(TrailRules.Smooth(loose), g.Value).Band > band ? 1 : 0;
+                        for (int k = 9; k < hand.Count; k += 4)   // let go before the end of the line
+                        {
+                            TrailShape part = TrailRules.Smooth(hand.GetRange(0, k));
+                            if (part == null || TrailRules.Profile(part, g.Value).LengthM < TrailRules.MinLengthM || RateTrail(part, g.Value).Band <= band)
+                                continue;
+                            early++;
+                            break;
+                        }
                         float most = 0f;
                         for (int k = 0; k < hand.Count; k++)
                         {
-                            TrailGuideFollow.Nearest(a.Pos, hand[k].xy, 0f, out float away);
+                            TrailGuideFollow.Nearest(a.Pos, hand[k].xy, 0f, float.PositiveInfinity, out float away);
                             most = math.max(most, away);
                         }
                         off += most > 1.01f ? 1 : 0;
                     }
-                    Console.WriteLine($"  the suggested line on ground {g.Key}, {band}: {found} of 60 starts, {noWay} without a way; a hand 5 m off rates harder on {snapped} with Snapping, {free} without");
+                    Console.WriteLine($"  the suggested line on ground {g.Key}, {band}: {found} of 60 starts, {noWay} without a way; a hand 5 m off rates harder on {snapped} with Snapping ({early} when let go early), {free} without");
+                    Check(early == 0, "TB-GF1", $"ground {g.Key}, {band}: {early} of {found} snapped strokes rate harder when they end early");
                     Check(snapped == 0, "TB-GF1", $"ground {g.Key}, {band}: {snapped} of {found} snapped strokes rate harder");
                     Check(off == 0, "TB-GF1", $"ground {g.Key}, {band}: {off} of {found} snapped strokes lie beside the line");
                 }
@@ -361,6 +387,26 @@ namespace TrailBatch
             float2[] left = TrailRules.Smooth(gone).Pos;
             for (int k = 2; k < left.Length; k++)
                 Check(math.dot(math.normalizesafe(left[k] - left[k - 1]), math.normalizesafe(left[k - 1] - left[k - 2])) > 0.6f, "TB-GF4", "a kink where the stroke leaves, at " + left[k]);
+            // GF6: a hairpin with legs 24 m apart: a hand between the legs stays on its own leg
+            var pin = new List<float2>();
+            for (float x = 0f; x <= 200f; x += 10f)
+                pin.Add(new float2(x, 0f));
+            for (float w = -90f; w <= 90f; w += 15f)
+                pin.Add(new float2(200f, 12f) + 12f * new float2(math.cos(math.radians(w)), math.sin(math.radians(w))));
+            for (float x = 200f; x >= 0f; x -= 10f)
+                pin.Add(new float2(x, 24f));
+            List<float3> legs = Draw(follow, pin.ToArray(), Way(new float2(0f, 0f), new float2(60f, 0f), new float2(100f, 13.5f), new float2(180f, 13.5f)), 0f, 0f);
+            Check(follow.On && follow.AtM < 185f && Off(legs) < 1f, "TB-GF6", $"the stroke jumps to the other leg: {follow.AtM:F0} m along, {Off(legs):F0} m off");
+            legs = Draw(follow, pin.ToArray(), pin.ToArray(), 0f, 0f);
+            Check(follow.On && follow.AtM > 420f, "TB-GF6", $"the stroke does not follow a hairpin: {follow.AtM:F0} m along");
+            // GF7: another snap takes the end 15 m beside the line: the stroke gives its last part back
+            List<float3> taken = Draw(follow, line, Way(new float2(0f, 0f), new float2(100f, 0f), new float2(200f, 15f)), 0f, 0f);
+            Check(follow.On, "TB-GF7", "let go 15 m from the line");
+            float ends = taken[taken.Count - 1].x;
+            follow.Reset();
+            Check(follow.Slant(taken) && !follow.Slant(taken) && math.abs(ends - taken[taken.Count - 1].x - 22f) < 6f, "TB-GF7", $"gives back {ends - taken[taken.Count - 1].x:F0} m");
+            follow.Begin();
+            Check(!follow.Near, "TB-GF7", "a dropped stroke still holds the line");
             // GF5: a drag in few frames, and one that goes back a little
             List<float3> fast = Draw(follow, line, Way(new float2(0f, 0f), new float2(400f, 3f)), 0f, 0f, 90f);
             Check(follow.On && Off(fast) < 1.01f && fast.Count > 50, "TB-GF5", $"a fast drag: {Off(fast):F1} m off, {fast.Count} samples");

@@ -25,21 +25,29 @@ on the ground of the game. It is then rated once more as the way on of the strok
 most 30 m of drop above its end. So `TrailGuideRules.Tail` takes the stroke back to that height, whatever its length. A stroke that is
 past the rating already gets no line.
 
+The trail may end anywhere on the line, too. A trail that drops under 30 m has S over its whole length. So 35 m at 50 %
+are black, though the whole line is blue. Every part of the line from 30 m of length on has to keep 96 % of the S limit. That check ends
+where the trail has dropped 30 m. This costs lines on steep starts: 295 of 540 test starts have one, and 325 without this rule.
+
 The passes run in turn: 80 % and 90 % of the S limit, then both with short pitches up to the P limit. The last two are 70 % and 60 %.
-The first line that keeps the rating wins. Without a line, the tooltip says "No blue line within 300 m", but only where the ground goes
-down at least 20 m.
+The first line that keeps the rating wins. Without a line, the tooltip can say "No blue line within 300 m". It does so
+only where that is true. The ground goes down at least 20 m, and no way inside the circle keeps the limits step by step (`Reachable`).
+The search has limits for turns, for the first direction and for the length. When only one of these fails, nothing shows.
 
 A stroke that climbs more than 10 m goes on uphill: the search runs on the heights turned over.
 
 ## The snap onto the line
 
-The first passes leave room for the hand, but not enough of it. The test draws 325 lines with a hand that strays 5 m from them. Free
-drawing rates harder on 17 of 31 green lines, 23 of 128 blue ones and 1 of 166 black ones. With Snapping no stroke rates harder.
+The first passes leave room for the hand, but not enough of it. The test draws 295 lines with a hand that strays 5 m from them. Free
+drawing rates harder on 12 of 25 green lines, 14 of 108 blue ones and 1 of 162 black ones. With Snapping no stroke rates harder, nor
+one that ends early.
 
 The stroke is caught when the cursor stays within 10 m of the line for 25 m of way along it. The part that strayed is put on the line. It
-is let go when the cursor is more than 16 m away. After that, 5 m is the limit for the next catch. So a player who leaves the line can
-run beside it. A stroke across the line, or the other way along it, makes no way along the line and is never caught. A station, a trail
-or a pending piece at the cursor wins over the line. Without Snapping the hand is free.
+is let go when the cursor is more than 16 m away. After that, 5 m is the limit for the next catch. So a player who leaves the line can run
+beside it. The place on the line moves at most 1.5 times as far as the cursor, plus 5 m. So a hand between the legs of a hairpin does not
+jump to the next leg. A stroke that leaves the line gives its last part back, 1.5 times the distance to the cursor, so it leaves at a
+slant. A new width searches the line again. A stroke across the line is never caught,
+and neither is one the other way along it. A station, a trail or a pending piece at the cursor wins over the line. Without Snapping the hand is free.
 
 While the stroke is near the line, no search starts from the stroke: the line has to stand still. When less than 150 m of it is left, a
 search continues it from its end. Its first turn is no sharper than any other, and it is rated with the stroke and the rest of the line.
@@ -47,9 +55,13 @@ search continues it from its end. Its first turn is no sharper than any other, a
 ## The worker
 
 One search runs at a time (`Task`, polled like the full grade solve). A new one starts after 10 m of way, and at most every 6 frames. The
-main thread copies the terrain rows under the lattice and the stroke's tail, and reads the water nodes. The lots come from the static
-object search tree: only objects with a lot, only around the circle, again after 600 frames or 100 m. While a job writes the water or the
-tree, nothing is read and nothing waits: the next frame asks again. The heights, the lots, the roads and the city limits go into the
+main thread copies the terrain rows under the lattice and the stroke's tail, and reads the water nodes. A job reads the lots from the
+static object search tree. It takes only objects with a lot around the circle, and runs again after 600 frames or 100 m.
+
+The main thread waits for neither, at any game speed. The lots job depends on the writers that run when it starts, not on later ones, so
+it always ends. Until then the old lots serve when they are near, else the search starts some frames later. The game writes the water
+depths on the main thread (1.7.0f1, `BaseDataReader.m_Writers` is never set), so their handle is always done. Should that change, the
+search tries again for 20 frames and then completes that one copy. The heights, the lots, the roads and the city limits go into the
 lattice on the worker. The Slope colors keep their own tiles, and only while they show, so the search does not use them.
 
 The dashes are cut once per answer. The overlay draws them from the one nearest to the present start on, through the tool's own queue.
