@@ -1213,7 +1213,7 @@ export const HUB_LOC = {
   dockKeepTo: ["SkiResort.Hub.DOCK[KeepTo]", "Keep to"],
   dockKeepAny: ["SkiResort.Hub.DOCK[KeepAny]", "Any"],
   dockSnapping: ["SkiResort.Hub.DOCK[Snapping]", "Snapping"],
-  dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails."],
+  dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Snaps to stations, trails and the dashed line."],
   dockDirect: ["SkiResort.Hub.DOCK[Direct]", "Build on release"],
   dockDirectTip: ["SkiResort.Hub.DOCK[DirectTip]", "Off: strokes wait for Create."],
   /* the bar of the picked trail */

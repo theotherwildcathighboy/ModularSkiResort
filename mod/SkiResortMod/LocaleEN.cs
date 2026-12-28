@@ -2324,7 +2324,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK[KeepTo]", "Keep to" },
                 { "SkiResort.Hub.DOCK[KeepAny]", "Any" },
                 { "SkiResort.Hub.DOCK[Snapping]", "Snapping" },
-                { "SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails." },
+                { "SkiResort.Hub.DOCK[SnappingTip]", "Snaps to stations, trails and the dashed line." },
                 { "SkiResort.Hub.DOCK[Direct]", "Build on release" },
                 { "SkiResort.Hub.DOCK[DirectTip]", "Off: strokes wait for Create." },
                 { "SkiResort.Hub.DOCK[Split]", "Split" },

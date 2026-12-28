@@ -516,8 +516,9 @@ namespace SkiResortMod.Systems
                     {
                         if (m_HasCursor)
                         {
-                            TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, WidthM);
                             m_EndPin = SnapFor(false, m_Cursor, WidthM, true, -1, CatTrackMode);
+                            if (!FollowGuide())   // onto the suggested line (TrailStrokeToolSystem.Guide.cs)
+                                TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, WidthM);
                             UpdateJoins();
                         }
                         TrackPress(mouse);

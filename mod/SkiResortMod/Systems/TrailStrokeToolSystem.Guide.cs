@@ -2,6 +2,7 @@
 // the press: from the cursor) to the rim of the Slope colors circle. TrailGuideRules finds it on a worker, one search at a time.
 //   * The main thread copies the terrain rows and the water around the start, at most every GuideFrames and after GuideMoveM of way.
 //   * The last line stays until the next one is ready. A new "Keep to" drops it at once: its color would be wrong.
+//   * With Snapping, a stroke that runs along it lies on it (TrailGuideFollow). The line then stays and grows at its far end.
 //   * Not for cat tracks, bowls, terrain parks, a picked trail and a handle in the hand.
 // Nothing is saved. Log: one "[cost] suggested line" line per open of the tool. A failure turns the line off until the next load.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Guide.md
@@ -29,6 +30,7 @@ namespace SkiResortMod.Systems
         private const float GuideMoveM = 10f, GuideAheadM = 12f, GuideUphillM = 10f, GuideFarM = 60f;
         private const float GuideWetDepthM = 0.1f;   // the cat track tool's threshold
         private const float GuideDashM = 8f, GuideGapM = 6f, GuideWidthM = 2.5f;
+        private const float GuideOnwardM = 150f;     // a line that is followed grows when this much of it is left
         private const int GuideFrames = 6;
         private const float GuideLotsM = 100f;       // the lots are read again after this much way, or after some seconds
         private const int GuideLotsFrames = 600;
@@ -38,6 +40,8 @@ namespace SkiResortMod.Systems
             public TrailGuideInput Input;
             public Task<TrailGuideLine> Task;
             public double Ms;
+            /// <summary>The line this search continues, or null.</summary>
+            public TrailGuideLine After;
             /// <summary>m_GuideKey at its start: a search from before a load or a close is dropped.</summary>
             public int Key;
         }
@@ -51,6 +55,8 @@ namespace SkiResortMod.Systems
         private GuideJob m_GuideJob;
         private TrailGuideInput m_GuideOf;            // what the shown answer was found for (null: no answer)
         private TrailGuideLine m_Guide;
+        private readonly TrailGuideFollow m_GuideFollow = new TrailGuideFollow();
+        private bool m_GuideEnded;                    // the shown line has no way on
         private int m_GuideKey;
         private Game.Objects.SearchSystem m_GuideObjects;
         private readonly List<Line3.Segment> m_GuideDashes = new List<Line3.Segment>();
@@ -104,17 +110,24 @@ namespace SkiResortMod.Systems
                 ForgetGuide();   // the stroke is past the rating: no line can keep it
                 return;
             }
+            float2[] pos = m_Guide?.Pos;
+            if (m_Mode == Mode.Drawing && pos != null && m_GuideOf.Target == TargetBand && m_GuideFollow.Near)
+            {
+                if (!m_GuideEnded && TrailGuideFollow.Length(pos) - m_GuideFollow.AtM < GuideOnwardM)
+                    TimedGuide(pos[pos.Length - 1], math.normalizesafe(pos[pos.Length - 1] - pos[math.max(0, pos.Length - 3)]), m_GuideOf.Up, m_Guide);
+                return;
+            }
             GuideStart(out float2 start, out float2 ahead, out bool up);
             if (m_GuideOf != null && m_GuideOf.Target == TargetBand && m_GuideOf.Up == up && m_GuideOf.WidthM == WidthM &&
                 math.distancesq(m_GuideOf.Start, start) < GuideMoveM * GuideMoveM)
                 return;
-            TimedGuide(start, ahead, up);
+            TimedGuide(start, ahead, up, null);
         }
 
-        private void TimedGuide(float2 start, float2 ahead, bool up)
+        private void TimedGuide(float2 start, float2 ahead, bool up, TrailGuideLine after)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            LaunchGuide(start, ahead, up);
+            LaunchGuide(start, ahead, up, after);
             double ms = SkiFrameCost.Ms(t0);
             m_GuideMainMs += ms;
             m_GuideMainMaxMs = math.max(m_GuideMainMaxMs, ms);
@@ -138,7 +151,41 @@ namespace SkiResortMod.Systems
                  TerrainUtils.SampleHeight(ref hd, new float3(first.x, 0f, first.y)) + GuideUphillM;
         }
 
-        private void LaunchGuide(float2 start, float2 ahead, bool up)
+        /// <summary>The cursor's move in a stroke: true when the stroke lies on the line (the samples are set). A station, a trail or a pending
+        /// piece at the end wins.</summary>
+        private bool FollowGuide()
+        {
+            try
+            {
+                if (m_Raw.Count <= 1)
+                    m_GuideFollow.Begin();
+                if (!Snapping || !GuideWanted || m_Guide?.Pos == null || m_GuideOf.Target != TargetBand || m_EndJoin.Joined || EndTaken())
+                {
+                    m_GuideFollow.Reset();
+                    return false;
+                }
+                bool was = m_GuideFollow.On, on = m_GuideFollow.Move(m_Raw, m_Guide.Pos, m_Cursor, WidthM);
+                if (was != on)
+                    m_RawAtLive = -1;   // samples were replaced: their number says nothing
+                return on;
+            }
+            catch (Exception e)
+            {
+                GuideFailed(e);
+                return false;
+            }
+        }
+
+        private bool EndTaken()
+        {
+            if (!m_EndPin.Snapped)
+                return false;
+            TrailStrokeJoinRules.RawEnd(m_Raw, false, out float2 end, out float2 outward, out float _);
+            return TrailEditRules.Ahead(m_EndPin, end, outward).Snapped;
+        }
+
+        /// <summary><paramref name="after"/>: the line this one continues from its end, or null.</summary>
+        private void LaunchGuide(float2 start, float2 ahead, bool up, TrailGuideLine after)
         {
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             if (!hd.isCreated)
@@ -152,16 +199,17 @@ namespace SkiResortMod.Systems
                 return;   // the water or the tree is being written: the next frame asks again
             deps.Complete();   // done already: no wait
             m_GuideFrame = m_Frame;
-            bool same = m_GuideOf != null && m_GuideOf.Target == TargetBand && m_GuideOf.Up == up && m_Guide?.Pos != null;
+            bool same = after == null && m_GuideOf != null && m_GuideOf.Target == TargetBand && m_GuideOf.Up == up && m_Guide?.Pos != null;
             var q = new TrailGuideInput
             {
-                Start = start, Ahead = ahead, Up = up, WidthM = WidthM, Target = TargetBand,
+                Start = start, Ahead = ahead, Up = up, WidthM = WidthM, Target = TargetBand, Onward = after != null,
                 Shown = same ? math.normalizesafe(m_Guide.Pos[m_Guide.Pos.Length - 1] - start) : float2.zero,
             };
             if (m_Mode == Mode.Drawing)
             {
                 TerrainHeightData at = hd;
-                q.Stroke = TrailGuideRules.Tail(m_Raw.ConvertAll(r => r.xy).ToArray(), p => TerrainUtils.SampleHeight(ref at, new float3(p.x, 0f, p.y)), up);
+                q.Stroke = TrailGuideRules.Tail(TrailGuideFollow.WithRest(m_Raw, after?.Pos ?? new float2[0], m_GuideFollow.AtM),
+                                                p => TerrainUtils.SampleHeight(ref at, new float3(p.x, 0f, p.y)), up);
             }
             TrailGuideRules.Window(q);
             int nodes = q.Nx * q.Nz;
@@ -182,7 +230,7 @@ namespace SkiResortMod.Systems
             var roads = new List<float2[]>(m_Trails.MajorRoads());
             CityLand land = m_Trails.Land();   // immutable
             q.Ground = p => snap.Sample(new float3(p.x, 0f, p.y));
-            var job = new GuideJob { Input = q, Key = m_GuideKey };
+            var job = new GuideJob { Input = q, After = after, Key = m_GuideKey };
             job.Task = Task.Run(() =>
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -277,8 +325,30 @@ namespace SkiResortMod.Systems
                 ForgetGuide();
                 return;
             }
-            m_GuideOf = job.Input;
-            m_Guide = job.Task.Result;
+            TrailGuideLine found = job.Task.Result;
+            if (job.After != null)
+            {
+                if (m_Guide != job.After)
+                    return;   // the stroke has left that line meanwhile
+                m_GuideEnded = found.Pos == null;
+                if (m_GuideEnded)
+                    return;
+                var longer = new float2[m_Guide.Pos.Length + found.Pos.Length - 1];
+                Array.Copy(m_Guide.Pos, longer, m_Guide.Pos.Length);
+                Array.Copy(found.Pos, 1, longer, m_Guide.Pos.Length, found.Pos.Length - 1);
+                m_Guide.Pos = longer;
+            }
+            else if (m_GuideFollow.Near && !found.Past)
+            {
+                return;   // the stroke came near the shown line while this search ran
+            }
+            else
+            {
+                m_GuideOf = job.Input;
+                m_Guide = found;
+                m_GuideEnded = false;
+                m_GuideFollow.Reset();
+            }
             m_GuideDashes.Clear();
             if (m_Guide.Pos == null)
                 return;
@@ -318,6 +388,7 @@ namespace SkiResortMod.Systems
         {
             m_Guide = null;
             m_GuideOf = null;
+            m_GuideFollow.Reset();
             m_GuideDashes.Clear();
         }
 

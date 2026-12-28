@@ -33,6 +33,8 @@ namespace SkiResortMod.Systems
         public bool Up;
         /// <summary>The stroke before the start (TrailGuideRules.Tail), or null: the line is rated together with it.</summary>
         public float2[] Stroke;
+        /// <summary>The line continues another one: its first step turns no more than any other.</summary>
+        public bool Onward;
         public float RadiusM = TrailGuideRules.RadiusM, WidthM = 30f;
         public SlopeBand Target;
     }
@@ -359,7 +361,7 @@ namespace SkiResortMod.Systems
                     float2 dir = math.normalize((float2)s_Off[h]);
                     float dot = math.clamp(math.dot(dir, math.normalize(q.Ahead)), -1f, 1f);
                     float turn = math.degrees(math.acos(dot)) / (360f / Headings);
-                    if (dot < 0f)
+                    if (dot < 0f || (q.Onward && turn > TrailGuideRules.MaxTurnSteps))
                         continue;
                     cost = TrailGuideRules.LeaveCost * turn;
                 }

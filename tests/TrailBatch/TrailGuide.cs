@@ -177,6 +177,8 @@ namespace TrailBatch
                 Check(b.Pos != null && math.distance(EndOf(a), EndOf(b)) < 60f, "TB-GL10", "the line jumps after a move of 3 m");
             }
 
+            GuideFollowTests(real);
+
             // GL12: the stroke counts. 25 m of way at 20 %, 50 m at 50 %, then ground of 36 %: the stroke is blue, both together are black
             Func<float2, float> bend = p => p.x < -50f ? 25f - 0.2f * (p.x + 50f) : p.x < 0f ? -0.5f * p.x : -0.36f * p.x;
             q = GuideOn(bend, SlopeBand.Blue);
@@ -256,6 +258,24 @@ namespace TrailBatch
             Check(worst < 80.0, "TB-GL11", $"{worst:F0} ms for a search");
         }
 
+        /// <summary>A hand that draws along a way, strayM beside it in long waves, a cursor place every stepM. The tool's part: the snap, or
+        /// the samples as they come.</summary>
+        private static List<float3> Draw(TrailGuideFollow follow, float2[] line, float2[] way, float strayM, float wave, float stepM = 6f)
+        {
+            var raw = new List<float3>();
+            float len = TrailGuideFollow.Length(way), at = 0f;
+            follow.Begin();
+            for (float d = 0f; d < len; d += stepM)
+            {
+                float2 p = GuideAt(way, d), t = math.normalizesafe(GuideAt(way, math.min(len, d + 2f)) - GuideAt(way, math.max(0f, d - 2f)));
+                float2 cursor = p + new float2(-t.y, t.x) * (strayM * (math.sin(wave + d / 25f) - (d < 1f ? math.sin(wave) : 0f)));
+                if (raw.Count == 0 || !follow.Move(raw, line, cursor, 30f))
+                    TrailRules.AddSegment(raw, cursor, cursor, 30f);
+                at = d;
+            }
+            return raw;
+        }
+
         private static float2 GuideAt(float2[] line, float at)
         {
             for (int i = 1; i < line.Length; i++)
@@ -266,6 +286,87 @@ namespace TrailBatch
                 at -= len;
             }
             return line[line.Length - 1];
+        }
+
+        /// <summary>TB-GF: a stroke that runs along the line lies on it.</summary>
+        private static void GuideFollowTests(Dictionary<string, Func<float2, float>> real)
+        {
+            // GF1: real ground, random starts, a hand 5 m off: with the snap the trail keeps the promised rating
+            foreach (KeyValuePair<string, Func<float2, float>> g in real)
+                for (SlopeBand band = SlopeBand.Green; band <= SlopeBand.Black; band++)
+                {
+                    int found = 0, noWay = 0, free = 0, snapped = 0, off = 0;
+                    var rnd = new System.Random(7);
+                    for (int c = 0; c < 60; c++)
+                    {
+                        var at = new float2((float)rnd.NextDouble() * 60f - 30f, (float)rnd.NextDouble() * 60f - 30f);
+                        TrailGuideLine a = s_Guide.Solve(GuideOn(g.Value, band, at));
+                        float wave = (float)rnd.NextDouble() * 6f;
+                        noWay += a.NoWay ? 1 : 0;
+                        if (a.Pos == null)
+                            continue;
+                        found++;
+                        List<float3> hand = Draw(new TrailGuideFollow(), a.Pos, a.Pos, 5f, wave), loose = Draw(new TrailGuideFollow(), null, a.Pos, 5f, wave);
+                        SlopeResult built = RateTrail(TrailRules.Smooth(hand), g.Value);
+                        snapped += built.Band > band ? 1 : 0;
+                        free += RateTrail(TrailRules.Smooth(loose), g.Value).Band > band ? 1 : 0;
+                        float most = 0f;
+                        for (int k = 0; k < hand.Count; k++)
+                        {
+                            TrailGuideFollow.Nearest(a.Pos, hand[k].xy, 0f, out float away);
+                            most = math.max(most, away);
+                        }
+                        off += most > 1.01f ? 1 : 0;
+                    }
+                    Console.WriteLine($"  the suggested line on ground {g.Key}, {band}: {found} of 60 starts, {noWay} without a way; a hand 5 m off rates harder on {snapped} with Snapping, {free} without");
+                    Check(snapped == 0, "TB-GF1", $"ground {g.Key}, {band}: {snapped} of {found} snapped strokes rate harder");
+                    Check(off == 0, "TB-GF1", $"ground {g.Key}, {band}: {off} of {found} snapped strokes lie beside the line");
+                }
+
+            var line = new float2[41];
+            for (int i = 0; i < line.Length; i++)
+                line[i] = new float2(10f * i, 0f);
+            float2[] Way(params float2[] p) => p;
+            float Off(List<float3> raw)
+            {
+                float most = 0f;
+                foreach (float3 r in raw)
+                    most = math.max(most, math.abs(r.y));
+                return most;
+            }
+            // GF2: 25 m away, the other way, and across: not touched
+            var follow = new TrailGuideFollow();
+            foreach ((string what, float2[] way) in new[]
+                     {
+                         ("25 m away", Way(new float2(0f, 25f), new float2(400f, 25f))), ("the other way", Way(new float2(300f, 4f), new float2(20f, 4f))),
+                         ("across", Way(new float2(200f, -80f), new float2(210f, 80f))),
+                     })
+            {
+                List<float3> with = Draw(follow, line, way, 0f, 0f), without = Draw(new TrailGuideFollow(), null, way, 0f, 0f);
+                bool same = with.Count == without.Count && !follow.On;
+                for (int k = 0; same && k < with.Count; k++)
+                    same = math.all(with[k] == without[k]);
+                Check(same, "TB-GF2", what + ": the line pulls the stroke");
+            }
+            // GF3: a stroke that comes in from the side is caught, and the way before it stays
+            List<float3> side = Draw(follow, line, Way(new float2(20f, 90f), new float2(100f, 6f), new float2(390f, 6f)), 0f, 0f);
+            Check(follow.On && math.abs(side[side.Count - 1].y) < 0.01f && math.abs(side[0].y - 90f) < 0.01f, "TB-GF3", $"not caught: ends at {side[side.Count - 1]}");
+            for (int k = 2; k < side.Count; k++)
+                Check(math.dot(math.normalizesafe(side[k].xy - side[k - 1].xy), math.normalizesafe(side[k - 1].xy - side[k - 2].xy)) > 0.5f, "TB-GF3", "a fold at " + side[k]);
+            // GF4: leaving: 14 m away it still holds, past 16 m it lets go, and 8 m beside the line it does not catch again
+            Draw(follow, line, Way(new float2(0f, 0f), new float2(100f, 0f), new float2(200f, 14f)), 0f, 0f);
+            Check(follow.On, "TB-GF4", "let go 14 m from the line");
+            List<float3> gone = Draw(follow, line, Way(new float2(0f, 0f), new float2(100f, 0f), new float2(160f, 30f), new float2(220f, 8f), new float2(400f, 8f)), 0f, 0f);
+            Check(!follow.On && Off(gone) > 25f && math.abs(gone[gone.Count - 1].y - 8f) < 0.5f, "TB-GF4", $"caught again after it was left: ends at {gone[gone.Count - 1]}");
+            float2[] left = TrailRules.Smooth(gone).Pos;
+            for (int k = 2; k < left.Length; k++)
+                Check(math.dot(math.normalizesafe(left[k] - left[k - 1]), math.normalizesafe(left[k - 1] - left[k - 2])) > 0.6f, "TB-GF4", "a kink where the stroke leaves, at " + left[k]);
+            // GF5: a drag in few frames, and one that goes back a little
+            List<float3> fast = Draw(follow, line, Way(new float2(0f, 0f), new float2(400f, 3f)), 0f, 0f, 90f);
+            Check(follow.On && Off(fast) < 1.01f && fast.Count > 50, "TB-GF5", $"a fast drag: {Off(fast):F1} m off, {fast.Count} samples");
+            List<float3> back = Draw(follow, line, Way(new float2(0f, 0f), new float2(200f, 0f), new float2(190f, 2f), new float2(300f, 2f)), 0f, 0f);
+            for (int k = 1; k < back.Count; k++)
+                Check(back[k].x > back[k - 1].x, "TB-GF5", "the stroke goes back at " + back[k]);
         }
 
         private static Dictionary<string, Func<float2, float>> GuideGround()

@@ -2,7 +2,7 @@
 
 With Keep to set, the trail tool draws a dashed line in the rating's color. It starts at the end of the stroke, or at the cursor before
 the press. It leads down to the rim of the Slope colors circle (300 m). The line is an offer, and nothing is saved.
-The pure search is `TrailGuideRules`. Tests: tests/TrailBatch/TrailGuide.cs (TB-GL*),
+The pure search is `TrailGuideRules`, the snap onto the line is `TrailGuideFollow`. Tests: tests/TrailBatch/TrailGuide.cs (TB-GL*, TB-GF*),
 with the ground of three real mountains.
 
 ## The search
@@ -31,6 +31,19 @@ down at least 20 m.
 
 A stroke that climbs more than 10 m goes on uphill: the search runs on the heights turned over.
 
+## The snap onto the line
+
+The first passes leave room for the hand, but not enough of it. The test draws 325 lines with a hand that strays 5 m from them. Free
+drawing rates harder on 17 of 31 green lines, 23 of 128 blue ones and 1 of 166 black ones. With Snapping no stroke rates harder.
+
+The stroke is caught when the cursor stays within 10 m of the line for 25 m of way along it. The part that strayed is put on the line. It
+is let go when the cursor is more than 16 m away. After that, 5 m is the limit for the next catch. So a player who leaves the line can
+run beside it. A stroke across the line, or the other way along it, makes no way along the line and is never caught. A station, a trail
+or a pending piece at the cursor wins over the line. Without Snapping the hand is free.
+
+While the stroke is near the line, no search starts from the stroke: the line has to stand still. When less than 150 m of it is left, a
+search continues it from its end. Its first turn is no sharper than any other, and it is rated with the stroke and the rest of the line.
+
 ## The worker
 
 One search runs at a time (`Task`, polled like the full grade solve). A new one starts after 10 m of way, and at most every 6 frames. The
@@ -40,5 +53,5 @@ tree, nothing is read and nothing waits: the next frame asks again. The heights,
 lattice on the worker. The Slope colors keep their own tiles, and only while they show, so the search does not use them.
 
 The dashes are cut once per answer. The overlay draws them from the one nearest to the present start on, through the tool's own queue.
-The log gets one "[cost] suggested line" line per open of the tool. An exception in the search or the drawing turns the line
+The log gets one "[cost] suggested line" line per open of the tool. An exception in the search, the snap or the drawing turns the line
 off until the next load, never the tool. A search from before a load or a close carries an old key, and its answer is dropped.
