@@ -1592,7 +1592,8 @@ function run(srcDir) {
     // build 4070 -> 4098: the row "Mid station" of a held gondola station with its three ways (Straight, Left, Right).
     // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), one row for several large blasts, and what a trail
     // that stays closed costs: its snow stays.
-    const HUB_TEXT_BUDGET = { page: 6830, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2840, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    // page 6830 -> 7100: three more things a ski area can be known for (names of two to five words, one or two show) and what they need, in the tip.
+    const HUB_TEXT_BUDGET = { page: 7100, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2840, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],
@@ -5289,11 +5290,15 @@ function run(srcDir) {
   // T-known: what a ski area is known for (SpecialtyRules.cs)
   {
     const cs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod/Systems/SpecialtyRules.cs"), "utf8"), num = (n) => Number(cs.match(new RegExp("\\b" + n + " = ([\\d.]+)"))[1]);
-    eq("T-known.1 the specialties and the numbers in the texts are the C# ones", [Object.entries(BIND.SPECIALTY), ST.SPECIALTY_PCT, ST.EXPERT_VERTICAL_M, ST.BIG_VERTICAL_M],
-      [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM")]);
+    eq("T-known.1 the specialties and the numbers in the texts are the C# ones", [Object.entries(BIND.SPECIALTY), ST.SPECIALTY_PCT, ST.EXPERT_VERTICAL_M, ST.BIG_VERTICAL_M, ST.SMALL_VERTICAL_M],
+      [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM"), num("SmallVerticalM")]);
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), has = (s) => text.includes(s);
-    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts at least {LENGTH} long`)],
-      [true, true, 3, true, 2, true]);
+    eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts at least {LENGTH} long`),
+      has(`${num("ParkParks")} terrain parks`), has(`${num("LunchLodges")} lodges, ${num("LunchNoRoad")} of them without a road`), has(`${num("SmallTrails")} trails, ${num("SmallLifts")} lifts, and at most`)],
+      [true, true, 3, true, 2, true, true, true, true]);
+    const stars = fs.readFileSync(path.join(srcDir, "hub", "ResortStars.tsx"), "utf8");
+    eq("T-known.3 every specialty has a name, and an area without one says so, with a line of its own before the first star",
+      [Object.keys(BIND.SPECIALTY).filter((n) => !stars.includes("[SPECIALTY." + n + "]: HUB_LOC.")), /area\.stars > 0 \? HUB_LOC\.knownNone : HUB_LOC\.knownNobody/.test(stars)], [[], true]);
   }
 
   // T-goal: the season goals (goalRules.ts)

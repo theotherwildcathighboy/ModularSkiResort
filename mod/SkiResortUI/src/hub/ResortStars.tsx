@@ -14,7 +14,7 @@ import { Fold } from "./fit";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { FlexBar, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, TipLines, cx, meterArg, numArg, useUnits } from "./parts";
 import {
-  BIG_VERTICAL_M, COUNT_FROM_M, EXPERT_VERTICAL_M, FULL_MAX_PCT, GOOD_GUESTS, HOTEL_WALK_M, LIFT_OPEN_PCT, MAX_STARS, NEEDS_SHOWN, SPECIALTY_PCT,
+  BIG_VERTICAL_M, COUNT_FROM_M, EXPERT_VERTICAL_M, FULL_MAX_PCT, GOOD_GUESTS, HOTEL_WALK_M, LIFT_OPEN_PCT, MAX_STARS, NEEDS_SHOWN, SMALL_VERTICAL_M, SPECIALTY_PCT,
   doneNeeds, isOneThing, missingNeeds, monthWhy, needShare, starMarks, starsOf,
 } from "./starRules";
 import type { MonthWhy } from "./starRules";
@@ -134,9 +134,12 @@ const KNOWN_TEXT: Readonly<Record<number, LocEntry>> = {
   [SPECIALTY.Experts]: HUB_LOC.knownExperts,
   [SPECIALTY.Night]: HUB_LOC.knownNight,
   [SPECIALTY.BigMountain]: HUB_LOC.knownBig,
+  [SPECIALTY.Parks]: HUB_LOC.knownParks,
+  [SPECIALTY.Lunches]: HUB_LOC.knownLunches,
+  [SPECIALTY.SmallHill]: HUB_LOC.knownSmall,
 };
 
-/** "Families, Night skiing", "" without one. */
+/** "Kids faster than you, Skiing past bedtime", "" without one. The tip names the guests and the need in plain words. */
 export function knownText(area: ResortStarsArea | null, t: Translate): string {
   return area ? area.specialties.filter((s) => KNOWN_TEXT[s]).map((s) => t(KNOWN_TEXT[s])).join(", ") : "";
 }
@@ -144,11 +147,13 @@ export function knownText(area: ResortStarsArea | null, t: Translate): string {
 function KnownFor({ area, t }: { area: ResortStarsArea; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial;
   return (
-    <InfoLine label={t(HUB_LOC.knownTitle)} value={knownText(area, t) || t(HUB_LOC.knownNone)}
+    <InfoLine label={t(HUB_LOC.knownTitle)} value={knownText(area, t) || t(area.stars > 0 ? HUB_LOC.knownNone : HUB_LOC.knownNobody)}
       tip={<TipLines lines={[
         <LocText key="p" entry={HUB_FMT.knownTip} args={{ PCT: numArg(SPECIALTY_PCT, Unit.Percentage) }} />, t(HUB_LOC.knownTipFamilies),
         <LocText key="e" entry={HUB_FMT.knownTipExperts} args={{ HEIGHT: meterArg(EXPERT_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipNight),
-        <LocText key="b" entry={HUB_FMT.knownTipBig} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial), HEIGHT: meterArg(BIG_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipMost)]} />} />
+        <LocText key="b" entry={HUB_FMT.knownTipBig} args={{ LENGTH: meterArg(COUNT_FROM_M, Unit.Length, imperial), HEIGHT: meterArg(BIG_VERTICAL_M, Unit.Height, imperial) }} />,
+        t(HUB_LOC.knownTipParks), t(HUB_LOC.knownTipLunches),
+        <LocText key="s" entry={HUB_FMT.knownTipSmall} args={{ HEIGHT: meterArg(SMALL_VERTICAL_M, Unit.Height, imperial) }} />, t(HUB_LOC.knownTipMost)]} />} />
   );
 }
 

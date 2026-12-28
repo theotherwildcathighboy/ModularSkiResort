@@ -101,10 +101,10 @@ namespace SkiResortMod.Systems
                 writer.ArrayEnd();
                 writer.PropertyName("specialties");
                 int known = m_StarSystem.SpecialtiesOf(sign), count = 0;
-                for (int s = 1; s <= (int)Specialty.BigMountain; s++)
+                for (int s = 1; s <= (int)SpecialtyRules.Last; s++)
                     count += SpecialtyRules.Has(known, (Specialty)s) ? 1 : 0;
                 writer.ArrayBegin((uint)count);
-                for (int s = 1; s <= (int)Specialty.BigMountain; s++)
+                for (int s = 1; s <= (int)SpecialtyRules.Last; s++)
                     if (SpecialtyRules.Has(known, (Specialty)s))
                         writer.Write(s);
                 writer.ArrayEnd();

@@ -2351,8 +2351,11 @@ namespace SkiResortMod.Systems
                     double guestWorth = SkiBudgetRules.GuestWorth(aj.Worth, budget);
                     double word = aj.WordOfMouth * aj.StarDraw;
                     if (aj.Specialties != 0)
+                    {
+                        uint skier = SkiCarrierRules.SkierHash(citizen.m_PseudoRandom, citizen.m_BirthDay);
                         word *= SpecialtyRules.Factor(aj.Specialties, tourist, age == CitizenAge.Child || age == CitizenAge.Teen,
-                                                      SkiCarrierRules.TierOf(SkiCarrierRules.SkierHash(citizen.m_PseudoRandom, citizen.m_BirthDay)) >= SkiCarrierRules.TierBlack, TimeOfDay * 24.0);
+                                                      SkiCarrierRules.TierOf(skier), SkiCarrierRules.BoardOf(skier) != SkiCarrierRules.BoardNone, TimeOfDay * 24.0);
+                    }
                     if (!pick.Fits)
                     {
                         if (last && TooLate(a, pick, who, aj, guestWorth, word, ownDeadline, co.ClosingFrame,

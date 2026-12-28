@@ -2479,7 +2479,7 @@ export interface StarMonth {
 }
 
 /** What a ski area can be known for (C# Specialty). */
-export const SPECIALTY = { Families: 1, Experts: 2, Night: 3, BigMountain: 4 } as const;
+export const SPECIALTY = { Families: 1, Experts: 2, Night: 3, BigMountain: 4, Parks: 5, Lunches: 6, SmallHill: 7 } as const;
 
 /** `resortStars`: one row per ski area with a score. */
 export interface ResortStarsArea {

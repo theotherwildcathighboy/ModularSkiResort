@@ -183,13 +183,13 @@ namespace SkiResortMod.Systems
             f.Parks += park ? 1 : 0;
         }
 
-        /// <summary>What the area offers beyond trails, lifts and lodges. Night skiing counts once, by its trails or by its name.</summary>
+        /// <summary>What the area offers beyond trails, lifts and lodges. Night skiing and the parks count once, by what stands there or by the name.</summary>
         public static int Extras(in StarFacts f)
         {
             int n = f.Parks > 0 ? 1 : 0;
             n += f.Lit >= LitGoal || SpecialtyRules.Has(f.Specialties, Specialty.Night) ? 1 : 0;
-            for (Specialty s = Specialty.Families; s <= Specialty.BigMountain; s++)
-                n += s != Specialty.Night && SpecialtyRules.Has(f.Specialties, s) ? 1 : 0;
+            for (Specialty s = Specialty.Families; s <= SpecialtyRules.Last; s++)
+                n += s != Specialty.Night && s != Specialty.Parks && SpecialtyRules.Has(f.Specialties, s) ? 1 : 0;
             return n;
         }
 

@@ -11,8 +11,8 @@ import type { HistoryBucket } from "./historyRules";
 import { seasonAhead } from "./recordRules";
 
 export const MAX_STARS = 5;
-/** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM. */
-export const SPECIALTY_PCT = 15, EXPERT_VERTICAL_M = 400, BIG_VERTICAL_M = 600;
+/** C# SpecialtyRules: MorePct, ExpertVerticalM, BigVerticalM, SmallVerticalM. */
+export const SPECIALTY_PCT = 15, EXPERT_VERTICAL_M = 400, BIG_VERTICAL_M = 600, SMALL_VERTICAL_M = 200;
 /** C# ResortStarRules: CountFromM, GoodMonthGuests of the fourth and of the fifth star, LiftOpenPct, FullMaxPct. HotelWalkRules: WalkM. */
 export const COUNT_FROM_M = 300, GOOD_GUESTS: readonly number[] = [300, 750], LIFT_OPEN_PCT = 80, FULL_MAX_PCT = 25, HOTEL_WALK_M = 900;
 /** The hub shows so many of the open conditions, the others behind a click. */

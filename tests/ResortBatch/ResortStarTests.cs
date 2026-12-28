@@ -227,6 +227,7 @@ namespace ResortBatch
             C(R.Extras(new StarFacts { Lit = 2 }) == 0 && R.Extras(new StarFacts { Lit = 3 }) == 1 && R.Extras(new StarFacts { Parks = 4 }) == 1, W7, "three lit trails are night skiing, four parks count once");
             C(R.Extras(new StarFacts { Lit = 9, Specialties = 1 << (int)Specialty.Night }) == 1, W7, "night skiing counts once, by trails and by name");
             C(R.Extras(new StarFacts { Specialties = 1 << (int)Specialty.Night | 1 << (int)Specialty.Families }) == 2, W7, "two specialties are two");
+            C(R.Extras(new StarFacts { Parks = 2, Specialties = 1 << (int)Specialty.Parks }) == 1, W7, "the parks count once, by what stands there and by name");
 
             const string W8 = "stars RS-8 April, everything closed";
             SkiResortScore.Result winter = WhenOpen(1.0, false), april = WhenOpen(0.0, true);
