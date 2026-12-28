@@ -105,7 +105,7 @@ function StepLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
       ? <LocText key="build" entry={HUB_FMT.quickBuildProgress} args={{ N: numArg(q.buildDone, Unit.Integer), M: numArg(q.buildTotal, Unit.Integer) }} />
       : <>{t(HUB_LOC.quickBuilding)}</>);
   } else if (q.corners < 3) {
-    if (q.corners === 0 && q.canPlanAround) lines.push(<>{t(HUB_LOC.quickAroundLift)}</>);
+    if (q.corners === 0 && q.canPlanAround && !q.sheet.running) lines.push(<>{t(HUB_LOC.quickAroundLift)}</>);
   } else {
     lines.push(<LocText key="region" entry={HUB_FMT.quickRegion} args={{
       N: numArg(q.corners, Unit.Integer), AREA: numArg(q.areaM2, Unit.Area), MAX: numArg(q.maxAreaM2, Unit.Area), V: meterArg(q.verticalM, Unit.Height, units.lengthImperial),

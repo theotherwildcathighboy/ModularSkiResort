@@ -101,7 +101,7 @@ namespace TrailBatch
             int now = direct.IndexOf("private void BuildReleasedNow(", StringComparison.Ordinal);
             Check(now > 0 && direct.IndexOf("DropHeld(source);", now, StringComparison.Ordinal) < direct.IndexOf("CreatePending(source)", now, StringComparison.Ordinal), F,
                   "a close drops the stroke in the hand, then builds the released one");
-            Check(sys.Contains("(toolOnly && UndoTopByTool == 0)") && !sys.Substring(sys.IndexOf("static bool IsToolOp(", StringComparison.Ordinal), 260).Contains("Op.Features"), F,
+            Check(sys.Contains("(toolOnly && UndoTopByTool == 0)") && !sys.Substring(sys.IndexOf("static bool IsToolOp(", StringComparison.Ordinal), 290).Contains("Op.Features"), F,
                   "a right click takes back no change made in the hub");
             string plan = CtSrc("QuickRunsToolSystem.Build.cs"), planTrails = CtSrc("QuickRunsToolSystem.Trails.cs");
             int undone = plan.IndexOf("if (UndoTrail(b, out int trailPaid))", StringComparison.Ordinal);

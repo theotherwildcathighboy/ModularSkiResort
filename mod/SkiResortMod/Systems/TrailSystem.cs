@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
             public readonly List<FelledTree> Felled = new List<FelledTree>();
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns, Ground, StandTrees }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns, Ground, StandTrees, Regrade }
 
         private sealed class Request
         {
@@ -133,6 +133,7 @@ namespace SkiResortMod.Systems
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
             public List<Entity> Targets;    // Op.SnowGuns
             public List<FelledTree> Trees;  // Op.StandTrees
+            public RegradeResult Regrade;   // Op.Regrade: the solved ground, Index = its price (TrailSystem.Regrade.cs)
             public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order, Index = its sequence (TrailSystem.TrackEarth.cs)
         }
 
@@ -360,7 +361,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The ops only the trail tool asks for. The others come from the hub, or from both (a delete, a park feature).</summary>
         private static bool IsToolOp(Op op) =>
-            op == Op.Create || op == Op.Edit || op == Op.Split || op == Op.Join || op == Op.Cut || op == Op.Bowl || op == Op.BowlMask || op == Op.CatTracks;
+            op == Op.Create || op == Op.Edit || op == Op.Split || op == Op.Join || op == Op.Cut || op == Op.Bowl || op == Op.BowlMask || op == Op.CatTracks ||
+            op == Op.Regrade;
 
         private void Apply(Request r)
         {
@@ -425,6 +427,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.Ground:
                     ApplyGround(r.Target, (TrailGround)r.Kind, r.Source);   // TrailSystem.Ground.cs
+                    break;
+                case Op.Regrade:
+                    ApplyRegrade(r.Target, r.Regrade, r.Index, r.Source);   // TrailSystem.Regrade.cs
                     break;
                 case Op.StandTrees:
                 {
@@ -1145,6 +1150,9 @@ namespace SkiResortMod.Systems
                 y[i] = TerrainUtils.SampleHeight(ref hd, new float3(pts[i].x, 0f, pts[i].y));
             return y;
         }
+
+        /// <summary>The ground was changed and the CPU heights may still be the old ones: TerrainKey moves on soon.</summary>
+        internal bool TerrainKeyPending => World.GetExistingSystemManaged<SkiRunCatalogSystem>()?.TerrainEpochPending ?? false;
 
         /// <summary>The terrain key of the trail views (TrailRunSource's TrailGeomCache): it moves with each load, with the catalog's
         /// terrain epoch (after the player leaves a terrain tool or grades a cat track) and when the height data comes up. A value of

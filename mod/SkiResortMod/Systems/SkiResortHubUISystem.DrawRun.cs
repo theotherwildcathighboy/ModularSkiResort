@@ -3,7 +3,7 @@
 // path opens the vanilla area tool with a run prefab, so none paints a 1.0-style run area. Retired tiles stay in the catalog, not sent.
 // The option row (binding `drawRun`, bindings.ts DrawRun) sets the kind and flags the tool builds with (TrailStrokeToolSystem.Kind / Flags).
 // setDrawRun "ground" and "bowl" are the Shape row (a trail, a graded road = the tool's Cat track mode, dig only, a bowl), "evenSlope" and
-// "trackGuns" options of a graded road, "target" the Keep to row, "direct" build on release; "create" / "cancel" the dock's cells, "op", "park", "deletePicked" the picked trail's bar.
+// "trackGuns" options of a graded road, "target" the Keep to row, "direct" build on release; "create" / "cancel" the dock's cells, "op", "park", "deletePicked", "regrade" the picked trail's bar.
 // Engine notes: EngineNotes/SkiResortHubUISystem.DrawRun.md
 using System;
 using Colossal.UI.Binding;
@@ -38,8 +38,14 @@ namespace SkiResortMod.Systems
             public Entity Picked;         // the picked trail: it shows its handles (Entity.Null: none)
             public string PickedName;
             public int PickedKind;        // its TrailRules kind (0: none is picked)
+            public int PickedRefund;      // what its delete gives back
             public int Op;                // TrailOp: the bar's act that waits for a press on it
             public int Target;            // Keep to: the hardest band a new trail may get (a SlopeBand 1..3), 0 any
+            public int RegradeTo;         // the band the picked trail can be regraded to (a SlopeBand 1..3), 0 no offer
+            public int Regrade;           // RegradeStage
+            public float RegradeEarth, RegradeDepth;   // Open: the earth it moves, m3, and its deepest cut or fill, m. Refused: the depth it would need
+            public int RegradeCost;       // Open: its price
+            public string RegradeWhy;     // Refused: the reason (hubText.ts REGRADE_WHY). Open: "MONEY" when the city cannot pay
 
             public void Write(IJsonWriter writer)
             {
@@ -100,10 +106,24 @@ namespace SkiResortMod.Systems
                 writer.Write(PickedName ?? "");
                 writer.PropertyName("pickedKind");
                 writer.Write(PickedKind);
+                writer.PropertyName("pickedRefund");
+                writer.Write(PickedRefund);
                 writer.PropertyName("op");
                 writer.Write(Op);
                 writer.PropertyName("target");
                 writer.Write(Target);
+                writer.PropertyName("regradeTo");
+                writer.Write(RegradeTo);
+                writer.PropertyName("regrade");
+                writer.Write(Regrade);
+                writer.PropertyName("regradeEarth");
+                writer.Write(RegradeEarth);
+                writer.PropertyName("regradeDepth");
+                writer.Write(RegradeDepth);
+                writer.PropertyName("regradeCost");
+                writer.Write(RegradeCost);
+                writer.PropertyName("regradeWhy");
+                writer.Write(RegradeWhy ?? "");
                 writer.TypeEnd();
             }
 
@@ -113,7 +133,9 @@ namespace SkiResortMod.Systems
                 ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock && CatTrack == o.CatTrack &&
                 SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && SmoothRolls == o.SmoothRolls && TrackGuns == o.TrackGuns && Snap == o.Snap &&
                 GunTrails == o.GunTrails && Drawn == o.Drawn && GunsHa == o.GunsHa && FeedHa == o.FeedHa && FeedC == o.FeedC && FeedOff == o.FeedOff &&
-                Direct == o.Direct && Picked == o.Picked && PickedName == o.PickedName && PickedKind == o.PickedKind && Op == o.Op && Target == o.Target;
+                Direct == o.Direct && Picked == o.Picked && PickedName == o.PickedName && PickedKind == o.PickedKind && PickedRefund == o.PickedRefund && Op == o.Op && Target == o.Target &&
+                RegradeTo == o.RegradeTo && Regrade == o.Regrade && RegradeEarth == o.RegradeEarth && RegradeDepth == o.RegradeDepth && RegradeCost == o.RegradeCost &&
+                RegradeWhy == o.RegradeWhy;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -126,7 +148,7 @@ namespace SkiResortMod.Systems
         private string m_ParkName = "";
         private Entity m_PickedNameOf = Entity.Null;   // the same for the picked trail
         private string m_PickedName = "";
-        private int m_PickedNameVersion = -1, m_PickedKind;
+        private int m_PickedNameVersion = -1, m_PickedKind, m_PickedRefund;
         private TrailStrokeToolSystem m_TrailTool;
         private TrailSystem m_TrailSystem;
 
@@ -208,8 +230,12 @@ namespace SkiResortMod.Systems
                 m_PickedNameOf = picked;
                 m_PickedNameVersion = Trails != null ? m_TrailSystem.Version : -1;
                 m_PickedName = picked == Entity.Null ? "" : RunName(picked);
-                m_PickedKind = picked != Entity.Null && Trails != null && m_TrailSystem.IsLiveTrail(picked) ? EntityManager.GetComponentData<SkiTrail>(picked).m_Kind : 0;
+                SkiTrail trail = picked != Entity.Null && Trails != null && m_TrailSystem.IsLiveTrail(picked) ? EntityManager.GetComponentData<SkiTrail>(picked) : default;
+                m_PickedKind = trail.m_Kind;
+                m_PickedRefund = TrailRules.Refund(trail.m_Paid);
             }
+            RegradeStage regrade = picked != Entity.Null ? m_TrailTool.Regrading : RegradeStage.None;
+            bool regraded = regrade == RegradeStage.Open;
             bool feeds = active && m_TrailTool.GunsFeedKnown;
             SkiOperationsSystem.PumpFeed feed = feeds ? m_TrailTool.GunsFeed : default;
             m_DrawRunBinding?.Update(new HubDrawRun
@@ -242,8 +268,16 @@ namespace SkiResortMod.Systems
                 Picked = picked,
                 PickedName = m_PickedName,
                 PickedKind = m_PickedKind,
+                PickedRefund = m_PickedRefund,
                 Op = active ? (int)m_TrailTool.Op : 0,
                 Target = (int)(TrailTool?.TargetBand ?? SlopeBand.Flat),
+                RegradeTo = picked != Entity.Null ? (int)m_TrailTool.RegradeTo : 0,
+                Regrade = (int)regrade,
+                RegradeEarth = regraded ? Unity.Mathematics.math.round(m_TrailTool.Regrade.EarthM3) : 0f,
+                RegradeDepth = (regraded || regrade == RegradeStage.Refused) && m_TrailTool.Regrade != null ? (regraded ? OperationsRowRules.Tenth(m_TrailTool.Regrade.DepthM) : Unity.Mathematics.math.ceil(m_TrailTool.Regrade.DepthM)) : 0f,
+                RegradeCost = regraded ? m_TrailTool.RegradeCost : 0,
+                RegradeWhy = regraded && Trails != null && !TrailRules.CanPay(m_TrailSystem.CityMoney, m_TrailTool.RegradeCost) ? "MONEY"
+                    : regrade == RegradeStage.Refused ? m_TrailTool.RegradeWhy : "",
             });
         }
 
@@ -251,7 +285,7 @@ namespace SkiResortMod.Systems
         /// and "ground" (a TrailGround of new trails; both switch the open tool's mode), "evenSlope" and "smoothRolls" (a graded road's checks, saved; one turns the other off), "trackGuns"
         /// (snowmaking on new graded roads), "snap" (the tool's snapping), "park" (1 = the picked trail's park features; 0 = back to it),
         /// "direct" (build on release), "target" (Keep to: 0 any, else a SlopeBand 1..3), "create" / "cancel" (the pending trail; the value is ignored), "op" (a TrailOp on the picked trail,
-        /// the same again = off) and "deletePicked".</summary>
+        /// the same again = off), "deletePicked" and "regrade" (1 = show the plan, 2 = build it, 0 = back).</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
             bool on = value != 0;
@@ -363,6 +397,11 @@ namespace SkiResortMod.Systems
                     TrailTool?.SetTarget(value, "hub row" + SourceSuffix(source));
                     LastTriggerText = $"setDrawRun {key} {value}";
                     PushDrawRun();
+                    return;
+                case "regrade":   // the tool takes it in its own update (this phase is before it)
+                    if (TrailToolActive)
+                        m_TrailTool.ClickRegrade(value);
+                    LastTriggerText = $"setDrawRun {key} {value}";
                     return;
                 case "op":
                 case "deletePicked":

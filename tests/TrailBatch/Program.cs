@@ -31,7 +31,7 @@
 // - r29 (Closed.cs, TB-CL1..TB-CL5): the hub's Closed check: FlagClosed set and clear, no other bit, the save round trip, the readers' bit
 // - SkierRibbon.cs (SR-1..SR-4): the skiers stand on the drawn ribbon (SkierRibbonRules vs TrailRibbonRules.Lay), the ramps, and
 //   SC-12R / SC-16R: the ski and board edges measured against the ribbon (LiftBatch SC-12 / SC-16 measure them against the terrain)
-// - Pending.cs, TB-PD1..8 + StrokeJoin.cs, TB-SJ1..10 + StepBack.cs, TB-RC1..7 + Press.cs, TB-PR1..6: pending trail, joins, undo, blocker, both buttons
+// - Regrade.cs, TB-RG1..8; Pending.cs, TB-PD1..8 + StrokeJoin.cs, TB-SJ1..10 + StepBack.cs, TB-RC1..7 + Press.cs, TB-PR1..6: pending trail, joins, undo, blocker, both buttons
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -55,6 +55,11 @@ namespace TrailBatch
                 SkierClearTests();
                 SkiRestTests();
                 return 0;
+            }
+            if (Environment.GetEnvironmentVariable("TB_ONLY") == "RG")   // the regrade alone, with its table
+            {
+                RegradeTests();
+                return s_Failures;
             }
             if (Environment.GetEnvironmentVariable("TB_ONLY") == "RS")   // the breaks alone
             {
@@ -86,6 +91,7 @@ namespace TrailBatch
             ProfilePitch();
             RealTrailTests();
             GuideTests();
+            RegradeTests();
             Money();
             Capacity();
             Snow();

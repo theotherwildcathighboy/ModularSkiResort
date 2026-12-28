@@ -107,7 +107,7 @@ export const HUB_LOC = {
   // The Safety family's Signs tile
   liftPartsFact: ["SkiResort.Hub.LIFT_PARTS[Fact]", "A single base or top station."],
   signsTool: ["SkiResort.Hub.SIGNS_TILE[Name]", "Hand-placed signs"],
-  signsTileFact: ["SkiResort.Hub.SIGNS_TILE[Fact]", "They stay when a trail's own signs are off. Trail signs keep clear of them."],
+  signsTileFact: ["SkiResort.Hub.SIGNS_TILE[Fact]", "They stay when a trail's signs are off. Trail signs keep clear of them."],
   mergeLegendFits: ["SkiResort.Hub.MERGE_LEGEND[Fits]", "Fits"],
   mergeLegendHotel: ["SkiResort.Hub.MERGE_LEGEND[Hotel]", "Hotel"],
   mergeLegendTooSmall: ["SkiResort.Hub.MERGE_LEGEND[TooSmall]", "Too small"],
@@ -391,7 +391,7 @@ export const HUB_LOC = {
   treeTool: ["SkiResort.Hub.TREE_TOOL", "Tree tool"],
   treeToolTip: ["SkiResort.Hub.TREE_TOOL_TIP", "Plans trees on and around trails."],
   treesApplyTo: ["SkiResort.Hub.TREES_APPLY_TO", "Apply to"],
-  treesUnavailable: ["SkiResort.Hub.TREES_UNAVAILABLE", "The tree tool is not available right now."],
+  treesUnavailable: ["SkiResort.Hub.TREES_UNAVAILABLE", "The tree tool is not available."],
   gladeLevel: ["SkiResort.GladeTooltip.LEVEL", "Tree density (1-8)"],
   gladeTargetInterior: ["SkiResort.GladeTooltip.TARGET[Interior]", "Trail interior"],
   gladeTargetTreeLine: ["SkiResort.GladeTooltip.TARGET[TreeLine]", "Tree line"],
@@ -743,7 +743,7 @@ export const HUB_LOC = {
   guestsTipLessons: ["SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson. Residents who take lessons learn to ski harder trails."],
   unlinkedMoney: ["SkiResort.Hub.UNLINKED_MONEY", "Unlinked trails and lifts earn nothing but still cost upkeep."],
 
-  buildEmpty: ["SkiResort.Hub.BUILD_EMPTY", "No building tools found. See SkiResortMod.Mod.log."],
+  buildEmpty: ["SkiResort.Hub.BUILD_EMPTY", "No building tools. See SkiResortMod.Mod.log."],
   buildActive: ["SkiResort.Hub.BUILD_ACTIVE", "In use"],
   locked: ["SkiResort.Hub.LOCKED", "Not available yet"],
   buildHintSign: ["SkiResort.Hub.BUILD_HINT_SIGN", "Starts a ski area. Lifts and trails in range join it."],
@@ -752,11 +752,11 @@ export const HUB_LOC = {
   buildHintFence: ["SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only."],
   buildShortShed: ["SkiResort.Hub.BUILD_SHORT[Shed]", "Keeps avalanche debris off the road, track or path under it. Debris halves car and train speed. On a ski area's road it stops new ski days."],
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
-  buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
+  buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
   buildShortCannon: ["SkiResort.Hub.BUILD_SHORT[Cannon]", "Clears start zones after snowfall. Their trails open on time."],
-  buildShortTBar: ["SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Keeps running in storms. Adds to a terrain park it serves."],
-  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for the city's bus lines. Guests ride a line that stops at a lodge. It adds no score."],
+  buildShortTBar: ["SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Works in storms. Adds to a terrain park it serves."],
+  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for bus lines. Guests ride a line that stops at a lodge. No score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
   buildTipOnce: ["SkiResort.Hub.BUILD_TIP_ONCE", "One-time"],
@@ -1103,7 +1103,7 @@ export const HUB_LOC = {
   catTrackEvenSlopeTip: ["SkiResort.Hub.CAT_TRACK_EVEN_SLOPE_TIP", "One slope from end to end."],
   /* the Runs tab's Slope colors chip; the tip follows the run grading */
   slopeOverlay: ["SkiResort.Hub.SLOPE_OVERLAY", "Slope colors"],
-  quickUnavailable: ["SkiResort.Hub.QUICK_UNAVAILABLE", "The Resort Planner is not available right now."],
+  quickUnavailable: ["SkiResort.Hub.QUICK_UNAVAILABLE", "The Resort Planner is not available."],
   quickScan: ["SkiResort.Hub.QUICK_SCAN", "Scan"],
   quickBuild: ["SkiResort.Hub.QUICK_BUILD", "Build"],
   quickBuildTip: ["SkiResort.Hub.QUICK_BUILD_TIP", "The city must be able to pay for the trails and lifts together."],
@@ -1221,6 +1221,17 @@ export const HUB_LOC = {
   dockCut: ["SkiResort.Hub.DOCK[Cut]", "Cut"],
   dockPoint: ["SkiResort.Hub.DOCK[Point]", "Add point"],
   dockDelete: ["SkiResort.Hub.DOCK[DeletePicked]", "Delete"],
+  dockRegrade: ["SkiResort.Hub.DOCK[Regrade]", "Regrade"],
+  dockRegradeTip: ["SkiResort.Hub.DOCK[RegradeTip]", "Cuts and fills the steep parts."],
+  /* why a picked trail cannot be regraded (REGRADE_WHY) */
+  regradeEnds: ["SkiResort.Hub.REGRADE_WHY[Ends]", "Too steep from top to bottom. It needs a longer line."],
+  regradeClose: ["SkiResort.Hub.REGRADE_WHY[Close]", "Too close to the limit from top to bottom. It needs a longer line."],
+  regradeBuilding: ["SkiResort.Hub.REGRADE_WHY[Building]", "A building is in the way."],
+  regradeWay: ["SkiResort.Hub.REGRADE_WHY[Way]", "A road, path, track or another trail is in the way."],
+  regradeWater: ["SkiResort.Hub.REGRADE_WHY[Water]", "Water is in the way."],
+  regradeLand: ["SkiResort.Hub.REGRADE_WHY[Land]", "The earthworks would leave the city limits."],
+  regradeLift: ["SkiResort.Hub.REGRADE_WHY[Lift]", "A lift is in the way."],
+  regradeGround: ["SkiResort.Hub.REGRADE_WHY[Ground]", "No regrade possible here now."],
   dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "New trails get signs at junctions."],
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
@@ -1245,14 +1256,13 @@ export const HUB_LOC = {
   whyHigh: ["SkiResort.Hub.TOOL_WHY[High]", "A part runs too high"],
   whyTBar: ["SkiResort.Hub.TOOL_WHY[TBar]", "This ground does not suit a T-bar"],
   whyTower: ["SkiResort.Hub.TOOL_WHY[Tower]", "A tower is past its limit. The lift still runs"],
-  dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
+  dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build here yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */
   buildLead: ["SkiResort.Hub.BUILD_LEAD", "Build"],
   drawShapeTrail: ["SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail"],
   drawShapeBowl: ["SkiResort.Hub.DRAW_SHAPE[Bowl]", "Bowl"],
   drawShapeTrailTip: ["SkiResort.Hub.DRAW_SHAPE[TrailTip]", "A trail follows a center line at a set width."],
   trailBowlNote: ["SkiResort.Hub.TRAIL_PROPS[BowlNote]", "A bowl has no grooming, snow guns or lights."],
-  trailPropsGroomedTip: ["SkiResort.Hub.TRAIL_PROPS[GroomedTip]", "A natural trail carries no snow guns or lights."],
   trailPropsNeedsGroomed: ["SkiResort.Hub.TRAIL_PROPS[NeedsGroomed]", "Snow guns and lights need a groomed trail."],
   trailRowGroomedCatTrack: ["SkiResort.Hub.TRAIL_ROW[GroomedCatTrack]", "A cat track is groomed while its snow guns run."],   // the row's Groomed toggle on a cat track
   trailSigns: ["SkiResort.Hub.TRAIL_SIGNS", "Signs"],
@@ -1299,7 +1309,6 @@ export const HUB_LOC = {
   joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The ground could not be graded. Try again."],
   trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
-  trailDeleteTip: ["SkiResort.Hub.TRAIL_DELETE_TIP", "Refunded in full."],
   trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete."],
   /* a groomed trail's terrain park rows and the park mode's palette (RunPropControls ParkRows / ParkPalette) */
   trailPark: ["SkiResort.Hub.TRAIL_PARK", "Terrain park"],
@@ -1309,11 +1318,11 @@ export const HUB_LOC = {
   trailParkUncountedClosed: ["SkiResort.Hub.TRAIL_PARK_UNCOUNTED[Closed]", "Not counted: the trail is closed"],
   trailParkTip: ["SkiResort.Hub.TRAIL_PARK_TIP", "Features stand while the trail has snow. They are kept while the park is off."],
   trailParkFeatures: ["SkiResort.Hub.TRAIL_PARK_FEATURES", "Features"],
-  trailParkEditTip: ["SkiResort.Hub.TRAIL_PARK_EDIT_TIP", "Removed features are refunded in full."],
+  trailParkEditTip: ["SkiResort.Hub.TRAIL_PARK_EDIT_TIP", "Removed features are refunded without earthworks."],
   trailParkAuto: ["SkiResort.Hub.TRAIL_PARK_AUTO", "Auto line"],
   trailParkAutoTip: ["SkiResort.Hub.TRAIL_PARK_AUTO_TIP", "Builds a line of features that fit the slope and difficulty."],
   trailParkClear: ["SkiResort.Hub.TRAIL_PARK_CLEAR", "Remove all"],
-  trailParkClearTip: ["SkiResort.Hub.TRAIL_PARK_CLEAR_TIP", "Refunded in full."],
+  trailParkClearTip: ["SkiResort.Hub.TRAIL_PARK_CLEAR_TIP", "Refunded without earthworks."],
   parkFeatureKickerS: ["SkiResort.Hub.PARK_FEATURE[KICKER_S]", "Small kicker"],
   parkFeatureKickerM: ["SkiResort.Hub.PARK_FEATURE[KICKER_M]", "Medium kicker"],
   parkFeatureKickerL: ["SkiResort.Hub.PARK_FEATURE[KICKER_L]", "Large kicker"],
@@ -1918,7 +1927,7 @@ export const HUB_FMT = {
   moneyPassTipSeasonWorth: ["SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "A pass for these season months is worth {PCT} of one for the map's own season."],
   moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season. Fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
-  buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Skiers come in full numbers at ticket prices up to {FULL}."],
+  buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Skiers come in full numbers at ticket prices up to {FULL}."],
   moneyRowNatural: ["SkiResort.Hub.MONEY_ROW[Natural]", "Natural trails · {HA}"],
   moneyRowGrooming: ["SkiResort.Hub.MONEY_ROW[Grooming]", "Grooming · {HA} with snow"],
   moneyRowSnowmaking: ["SkiResort.Hub.MONEY_ROW[Snowmaking]", "Snowmaking · {HA} where the guns run"],
@@ -1948,6 +1957,10 @@ export const HUB_FMT = {
   buildNetUpkeep: ["SkiResort.Hub.BUILD_NET_UPKEEP", "{PERKM} per km a month"],
   follow: ["SkiResort.Hub.FOLLOW", "Now showing {NAME}."],
   dockMore: ["SkiResort.Hub.DOCK_FMT[More]", "More options ({N})"],
+  /* {DEPTH} what the rating would need, {MAX} TrailRegrade.MaxDepthM */
+  trailRefund: ["SkiResort.Hub.TRAIL_DELETE_TIP", "{MONEY} comes back."],   // of a deleted trail: earthworks stay spent
+  regradeDeep: ["SkiResort.Hub.REGRADE_WHY[Deep]", "Needs {DEPTH} of cut or fill, {MAX} at most."],
+  dockRegradePlan: ["SkiResort.Hub.DOCK_FMT[Regrade]", "{MONEY}: {VOL} of earth, up to {DEPTH} of cut or fill"],
   dockKey: ["SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}"],
   // {MONTH} = monthName, {YEAR} = the game year as plain digits, {FROM}/{TO} = a season's years
   historyMonthYear: ["SkiResort.Hub.HISTORY_MONTH", "{MONTH} {YEAR}"],
@@ -2238,7 +2251,7 @@ export const HUB_FMT = {
   mountainPatrolSize: ["SkiResort.Hub.MOUNTAIN_FMT[PatrolSize]", "A patrol hut covers {AREA} of trails, an HQ twice as much."],
   mountainPatrolLever: ["SkiResort.Hub.MOUNTAIN_FMT[PatrolLever]", "To cover more trails, build a patrol hut or HQ within {DIST} of their tops."],
   /* the status line's lodge step (NEXT_LINE1 holds the others); {DIST} = hubRules.SLOPESIDE_M in the player's length unit */
-  nextLodge: ["SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within {DIST} of the trails."],
+  nextLodge: ["SkiResort.Hub.NEXT[Lodge]", "Ski-day guests need a lodge within {DIST} of the trails."],
   /* a merged building out of its area's reach (buildingRules.buildingStateTip "tooFar"); {DIST} = hubRules.SLOPESIDE_M in the player's unit */
   buildingsTipTooFar: ["SkiResort.Hub.BUILDINGS_TIP[TooFar]", "More than {DIST} from the trails and lifts."],
   /* the grooming shed and pump house folds; the notice at the top of the panel ({MONTH} = monthName(operations.startMonth)) */
@@ -2272,8 +2285,8 @@ export const HUB_FMT = {
   skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "To bring more guests by car, add parking within {DIST} of a road lodge."],
   problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score, end a running lift within {LIFT} of them, or serve a trail within {TRAIL}."],
   buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests."],
-  buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%."],
-  buildTipCannon: ["SkiResort.Hub.BUILD_TIP_CANNON", "It reaches {DIST} and needs a patrol building in the ski area. Gas costs {COST} a trail, each morning it fires."],
+  buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Those without a lift still score at least 70%."],
+  buildTipCannon: ["SkiResort.Hub.BUILD_TIP_CANNON", "Reaches {DIST}. Needs a patrol building in the ski area. Gas costs {COST} a trail, each morning it fires."],
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above."],
   slopeOverlayTipEu: ["SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15%, blue to 25%, red to 40%, black to 60%, ski route above."],
   /* a C#-sent status (quickRuns.status) with a rule distance: {DIST} = RULE_DIST_M.plannerScanSide (C# PlanGeometry.MaxScanSideM). Moved
@@ -3007,6 +3020,12 @@ export const JOIN_WHY: Readonly<Record<string, LocEntry>> = {
   JOIN_NONE: HUB_LOC.joinWhyJoinNone,
   NO_MONEY: HUB_LOC.joinWhyNoMoney,
   WRITE_FAILED: HUB_LOC.joinWhyWriteFailed,
+};
+
+/** DrawRun.regradeWhy -> its line (C# TrailStrokeToolSystem.WhyKey). DEEP carries lengths: HUB_FMT.regradeDeep. */
+export const REGRADE_WHY: Readonly<Record<string, LocEntry>> = {
+  ENDS: HUB_LOC.regradeEnds, CLOSE: HUB_LOC.regradeClose, BUILDING: HUB_LOC.regradeBuilding, WAY: HUB_LOC.regradeWay,
+  WATER: HUB_LOC.regradeWater, LAND: HUB_LOC.regradeLand, LIFT: HUB_LOC.regradeLift, GROUND: HUB_LOC.regradeGround,
 };
 
 /** The reasons that read differently on a trail that is no cat track; the others are JOIN_WHY's. */

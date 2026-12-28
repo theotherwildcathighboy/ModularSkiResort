@@ -1260,6 +1260,14 @@ for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="slope"] button' })]);
 }
+// The picked trail's regrade: the offer, its plan (also one the city cannot pay) and an offer that is off, with their tooltips. `--list=regrade`.
+const REGRADE_SHOTS = [];
+for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
+  const at = (name, o) => Object.assign({ scenario: `r410 dock: regrade ${name}`, view: 1, tab: "trails", fs }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
+  const chip = { hoverSel: '.h-panel [data-cell="name"] [class*="dockChipKeep"]' };
+  REGRADE_SHOTS.push([`regrade-01-offer-${ft}`, h, at("offer", chip)], [`regrade-02-plan-${ft}`, h, at("plan", {})], [`regrade-03-no-money-${ft}`, h, at("plan, no money", {})],
+    [`regrade-04-too-deep-${ft}`, h, at("too deep", chip)], [`regrade-05-too-steep-${ft}`, h, at("too steep", chip)]);
+}
 // Every view, dock, overlay and card at the largest text, and at 1.3 (the legacy interface's own step). `--list=largest [--only=<regex>]
 // [--probe]` (the probe prints the faults).
 const LARGEST = [], LARGEST_SIZES = [[1080, 1.5], [720, 1.5], [2160, 1.5], [1080, 1.3], [1080, 1]];
@@ -1880,6 +1888,26 @@ const R163 = [];
 
 // r151 (E2): the band's +N popover rows carry the Show me marker like the band rows. `--list=r151` picks this list.
 const R151 = [["r151-01-popover-marker-1440", 1440, { scenario: BIG, view: 8, problems: 1 }], ["r151-02-popover-marker-fs125-1080", 1080, { scenario: BIG, view: 8, problems: 1, fs: 1.25 }]];
+/** A double click on Regrade pays nothing: once the plan is open, Build touches no part of the old chip. There stand Back and, left of it, the
+ *  trail's name, which takes no click. */
+async function regradeClicks(b, base) {
+  let bad = 0;
+  for (const [h, fs_] of [[720, 1], [1080, 1], [1080, 1.25], [2160, 1]]) {
+    const at = {};
+    for (const what of ["offer", "plan"]) {
+      await open(b, base, Math.round(h * 16 / 9), h);
+      at[what] = await evalAsync(b, `(async () => { const p = new URLSearchParams(${JSON.stringify(new URLSearchParams({ clean: 1, scenario: "r410 dock: regrade " + what, view: 1, tab: "trails", fs: fs_ }).toString())});
+        await window.SkiLayout.shot(p);
+        return Array.from(document.querySelectorAll('.h-panel [data-cell="name"] [class*="dockChipKeep"]')).map((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent.trim(), l: r.left, r: r.right }; }); })()`, 60000);
+    }
+    const chip = at.offer.find((e) => e.text === "Regrade"), back = at.plan.find((e) => e.text === "Back"), build = at.plan.find((e) => e.text === "Build");
+    const ok = chip && back && build && build.l >= chip.r && back.l < chip.r && back.r > chip.l;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "FAIL"} regrade double click ${h} x${fs_}: ${JSON.stringify({ chip, back, build })}`);
+  }
+  return bad;
+}
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
@@ -2215,6 +2243,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
+    if (shotsArg && process.argv.includes("--list=regrade")) { await shots(b, base, path.resolve(shotsArg), REGRADE_SHOTS); return await regradeClicks(b, base); }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }

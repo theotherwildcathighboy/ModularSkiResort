@@ -377,6 +377,7 @@ namespace SkiResortMod.Systems
                 UpdateInput();
                 UpdateGuns();             // the snow gun switch of the ski area the trail lies in (TrailStrokeToolSystem.Guns.cs)
                 UpdateGrade();            // Cat track mode: one width, the pieces' grade preview (TrailStrokeToolSystem.Grade.cs)
+                UpdateRegrade();          // the picked trail's regrade (TrailStrokeToolSystem.Regrade.cs)
                 UpdateDirect();           // Build on release: the released stroke is built or dropped (TrailStrokeToolSystem.Direct.cs)
                 UpdatePendingReadout();   // TrailStrokeToolSystem.Pending.cs
                 UpdateGuide();            // the suggested line of Keep to (TrailStrokeToolSystem.Guide.cs)
@@ -403,6 +404,7 @@ namespace SkiResortMod.Systems
             if (!keepPending)
                 Picked = Entity.Null;
             Op = TrailOp.None;
+            DropRegrade();
             if (m_ZoomBarrier != null)
                 m_ZoomBarrier.blocked = false;
             m_Mode = Mode.Idle;
@@ -1224,6 +1226,7 @@ namespace SkiResortMod.Systems
                 TrailShape hs = HoverShapeOf(Hover);
                 DrawSteepest(buffer, ref hd, hs, HoverProfile);
             }
+            DrawRegrade(buffer, ref hd);
             if (Picked != Entity.Null && m_Mode == Mode.Idle && !PickedIsBowl && m_Trails.IsLiveTrail(Picked))
                 DrawHandles(buffer, ref hd, PickedShape(), Hover == Picked, true);
             if (m_Mode == Mode.DragNode || m_Mode == Mode.DragEdge)

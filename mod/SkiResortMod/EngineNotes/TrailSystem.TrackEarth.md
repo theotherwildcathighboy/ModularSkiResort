@@ -106,3 +106,7 @@ The four frames after it (52, 44, 41 and 36 ms) each log one `Catalog [rate]` bi
 Unverified: `HeightmapWriter` calls `TriggerAsyncChange` after each write. Our write does not set `m_LastWrite`, so
 `OnHeightsChanged` asks for a readback of the whole cascade (`TerrainSystem.cs:3844-3853` in 1.7.0f1). The cascade re-render of the
 next frame asks for its own readback of the changed rect (:4681-4695).
+
+## A regrade (`RegradeInputOf`, `WriteRegrade`)
+
+The regrade of a built trail to an easier rating uses the same door, writer and undo patches (EngineNotes/TrailRegrade.md).

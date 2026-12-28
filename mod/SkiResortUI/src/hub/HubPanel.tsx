@@ -34,6 +34,7 @@ import { LiftsView } from "./LiftsView";
 import { MoneyView } from "./MoneyView";
 import { OverviewPage } from "./OverviewPage";
 import { LocText, cx } from "./parts";
+import { usePanelDrag } from "./panelDrag";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
 import { hubClosed } from "./seenRules";
@@ -140,6 +141,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const facts = tool === "planner" || tool === "trail" || tool === "catTrack" || tool === "liftLine";
   const cardMay = (hasSign || facts) && !convertShown && !editing;
   const card = cardMay && tool !== "" && !cardOff && !areasOpen;
+  usePanelDrag(headerRef, card);
   const fixed = hasSign || (runs?.length ?? 0) > 0 || (lifts?.length ?? 0) > 0;
   const rows = view === "runs" ? runsOf(runs, shownSign).length : view === "lifts" ? liftsOf(lifts, shownSign).length : 0;
   useLayoutReport({
@@ -276,7 +278,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       }
       onClose={onClose}
       initialPosition={HUB_PANEL_INITIAL_POSITION}
-      className={cx(styles.panel, motion && styles.motion, fixed && styles.panelFixed, card && styles.panelCard)}
+      className={cx(styles.panel, motion && styles.motion, (fixed || card) && styles.panelFixed, card && styles.panelCard)}
       contentClassName={cx(styles.panelContent, card && styles.panelContentCard)}
     >
       <FitContext.Provider value={contentRef}>

@@ -160,6 +160,29 @@ namespace SkiResortMod.Systems
         /// <summary>The queue is on: a lift in flight, or keys waiting for their turn (a lift may have just finished).</summary>
         internal bool QueueRunning => m_Running;
 
+        /// <summary>The planner comes back after this run of the queue, and the tool in hand is one the queue uses (or none). The hub keeps
+        /// the planner's card then: each lift passes through the placer, the lift tool and the default tool, and a card for each of them
+        /// flickers. False once a line waits in the lift tool for the player's hand fit (that card has its facts).</summary>
+        internal bool HoldsPlanner
+        {
+            get
+            {
+                if (!m_ReturnToPlanner)
+                    return false;
+                Game.Tools.ToolBaseSystem active = World.GetExistingSystemManaged<Game.Tools.ToolSystem>()?.activeTool;
+                return active == World.GetExistingSystemManaged<Game.Tools.DefaultToolSystem>() || active == m_Placer || active == m_Planner ||
+                       (m_Running && active == m_LiftTool);
+            }
+        }
+
+        /// <summary>The player closed the planner's card while the queue runs: the lifts go on, the planner stays closed after them.</summary>
+        internal void DropPlannerReturn()
+        {
+            m_ReturnToPlanner = false;
+            m_Planner.DropKeptRegion("closed in the hub");
+            Mod.Log.Info("ResortLifts [queue]: the Resort Planner stays closed after this run (closed in the hub)");
+        }
+
         /// <summary>Stop was asked while a lift was in flight: it finishes, nothing starts after it.</summary>
         internal bool QueueStopping => m_Running && m_StopAsked;
 

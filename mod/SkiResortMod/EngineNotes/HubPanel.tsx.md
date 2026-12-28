@@ -41,6 +41,9 @@ start card and the mismatch state are short panels, and their one change of heig
 ## The small card while a tool runs
 
 - `BuildStrip` sets `toolOn$` to the tool that runs. Then `OkPanel` hides the body (`display: none`, still mounted) and draws `ToolCard`.
+- The card stands at the foot of the panel's box, so the top of the box is above the title bar.
+- The game's drag moves the top of the panel to the top of the title bar (`index.js@752891`). So each click on the title bar moved the card down.
+  `panelDrag.ts` reports the place of the box for the title bar.
 - The body stays mounted for two reasons. An unmount of the Lifts view drops the picked lift. The mounted views notice the end of a tool
   (`useFalling`). The pager is off meanwhile, and its settle key names the card, so the view comes back paged.
 - The panel's box keeps `.panelFixed` and the parts stand at its foot. A shorter box would move: top = y * (viewport - panel height).

@@ -4,7 +4,7 @@
 //  P2 visitor icons: VisitorNotifications is removed from our buildings (the game re-adds it at every load, so the pass repeats).
 //  P3 capacity: the VisitLocationData of our prefab entities is removed (lodges get their lunch seats as capacity instead).
 //  P4 bus depot leisure: the depot's LeisureProvider data and instance tag are removed, so leisure seekers skip it.
-//  P5 running costs: the lodge prefabs' upkeep and workplaces, the school's workplaces and the bus depot's upkeep = SkiCatalog, at every Game load.
+//  P5 running costs: the lodge prefabs' upkeep and workplaces, the school's workplaces and the bus depot's upkeep = SkiCatalog, at every Game load (m_KeepJobs).
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
@@ -46,6 +46,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_OurPrefabs = new HashSet<Entity>();
         private readonly HashSet<Entity> m_DepotPrefabs = new HashSet<Entity>();
         private bool m_Armed, m_Disabled, m_FirstPassDone, m_FirstPassLinePending;
+        private bool m_KeepJobs;   // Realistic Workplaces And Households sets the workplaces: the catalog's jobs are not written
         private ErrorLatch m_Error;
 
         // Counts for the DUMP / the first-pass line (this load).
@@ -213,6 +214,8 @@ namespace SkiResortMod.Systems
         /// <summary>Every SkiCatalog building row with ParkData: lodges get VisitLocationData = their seats, the others lose it (P3).</summary>
         private void ResolvePrefabs()
         {
+            SkiOtherMods.Refresh();
+            m_KeepJobs = SkiOtherMods.RealisticWorkplacesDetected;
             var names = new List<string>(16);
             for (int i = 0; i < SkiCatalog.Signs.Count; i++) names.Add(SkiCatalog.Signs[i].Prefab);
             for (int i = 0; i < SkiCatalog.Lodges.Count; i++) names.Add(SkiCatalog.Lodges[i].Prefab);
@@ -273,6 +276,8 @@ namespace SkiResortMod.Systems
         /// <summary>P5 for the ski school: its prefab's workplaces become its catalog row (SchoolDef.Jobs). Its upkeep is the file's.</summary>
         private string WriteSchoolJobs(System.Text.StringBuilder changes)
         {
+            if (m_KeepJobs)
+                return " school jobs by Realistic Workplaces;";
             var line = new System.Text.StringBuilder();
             for (int i = 0; i < SkiCatalog.Schools.Count; i++)
             {
@@ -304,7 +309,7 @@ namespace SkiResortMod.Systems
                 if (prefab == Entity.Null)
                     continue;
                 int upkeepWas = WriteUpkeep(prefab, d.Upkeep), jobsWas = -1;
-                if (d.Jobs > 0 && EntityManager.TryGetComponent(prefab, out WorkplaceData workplace))
+                if (d.Jobs > 0 && !m_KeepJobs && EntityManager.TryGetComponent(prefab, out WorkplaceData workplace))
                 {
                     jobsWas = workplace.m_MaxWorkers;
                     workplace.m_MaxWorkers = d.Jobs;
@@ -314,7 +319,7 @@ namespace SkiResortMod.Systems
                     continue;
                 m_CostsSet++;
                 line.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas < 0 ? "none" : d.Upkeep.ToString())
-                    .Append(", jobs ").Append(jobsWas < 0 ? "on the sign" : d.Jobs.ToString()).Append(';');
+                    .Append(", jobs ").Append(m_KeepJobs ? "by Realistic Workplaces" : jobsWas < 0 ? "on the sign" : d.Jobs.ToString()).Append(';');
                 if (upkeepWas >= 0 && upkeepWas != d.Upkeep)
                     changes.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas).Append(" -> ").Append(d.Upkeep).Append(';');
                 if (jobsWas >= 0 && jobsWas != d.Jobs)

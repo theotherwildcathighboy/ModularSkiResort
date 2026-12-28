@@ -313,6 +313,8 @@ namespace SkiResortMod.Systems
         /// <summary>Ratings done this load (all reasons) and the current terrain epoch (dev tab)</summary>
         public long Ratings;
         public int TerrainEpoch => m_TerrainEpoch;
+        /// <summary>A terrain change waits for its epoch.</summary>
+        internal bool TerrainEpochPending => m_TerrainEpochDueFrame >= 0;
 
         public bool IsArmed => m_Armed;
         public bool IsDisabled => m_Disabled;

@@ -400,17 +400,16 @@ namespace SkiResortMod.Systems
                 : "season passes: off (SeasonPassShare 0; holders keep what they bought)";
         }
 
-        /// <summary>One WARN per load when Realistic Workplaces And Households (assembly "RWH", by name only,
-        /// SkiOtherMods) is loaded (income is always booked as fees). RWH replaces BudgetApplySystem with its own copy, so
-        /// whether fee income reaches the treasury there is UNVERIFIED. The behavior does not depend on it.</summary>
+        /// <summary>One line per load when Realistic Workplaces And Households (assembly "RWH", by name only,
+        /// SkiOtherMods) is loaded (income is always booked as fees). RWH replaces BudgetApplySystem with its own copy.
+        /// Read in its code (87755): the copy covers the same income sources, so fees arrive; the city pays 30 % of service upkeep.</summary>
         private void WarnRwhOnce()
         {
             if (m_RwhWarned || !SkiOtherMods.RealisticWorkplacesDetected)
                 return;
             m_RwhWarned = true;
-            Mod.Log.Warn("Tickets: Realistic Workplaces And Households (assembly RWH) is loaded and resort income is booked as " +
-                         "public transportation fees: it replaces BudgetApplySystem with its own copy, so whether fee income " +
-                         "reaches the treasury there is UNVERIFIED (warned once per load)");
+            Mod.Log.Info("Tickets: Realistic Workplaces And Households (assembly RWH) is loaded: its own budget step books our fees, and the " +
+                         "city pays a part of the building upkeep and wages that the hub shows in full (once per load)");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
