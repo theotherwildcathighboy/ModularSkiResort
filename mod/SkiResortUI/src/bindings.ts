@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 174;
+export const HUB_CONTRACT = 175;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -484,10 +484,23 @@ export interface DrawRun {
   op: number;
   /** Keep to: the hardest rating a new trail may get, a BAND (Green, Blue, Black), 0 = any. Kept for the session. */
   target: number;
+  /** The BAND (Green, Blue, Black) that a regrade of the picked trail can bring it to, 0 = no offer. */
+  regradeTo: number;
+  /** Where the player is with it (REGRADE). */
+  regrade: number;
+  /** Open: the earth it moves (m3), its deepest cut or fill (m) and its price. Refused: regradeDepth = what it would need. */
+  regradeEarth: number;
+  regradeDepth: number;
+  regradeCost: number;
+  /** Refused: why (hubText REGRADE_WHY). Open: "MONEY" when the city cannot pay. Else "". */
+  regradeWhy: string;
 }
 
 /** DrawRun.op and setDrawRun("op", ...) (C# TrailOp). */
 export const TRAIL_OP = { None: 0, Split: 1, Cut: 2, Point: 3 } as const;
+
+/** DrawRun.regrade (C# RegradeStage). */
+export const REGRADE = { None: 0, Working: 1, Ready: 2, Refused: 3, Open: 4 } as const;
 
 /** The Ground option: setTrailGround on a built trail, setDrawRun("ground") for new ones (C# TrailGround). */
 export const TRAIL_GROUND = { AsIs: 0, Graded: 1, DigOnly: 2 } as const;
@@ -2897,7 +2910,7 @@ export const FALLBACK = {
   joinRefused: { trail: NULL_ENTITY, partly: false, ground: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY, top: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0 } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, smoothRolls: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false, direct: true, picked: NULL_ENTITY, pickedName: "", pickedKind: 0, op: 0, target: 0, regradeTo: 0, regrade: 0, regradeEarth: 0, regradeDepth: 0, regradeCost: 0, regradeWhy: "" } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "", hub: "" } as KeyHints,
   buildingCard: { kind: 0, building: NULL_ENTITY, area: "", item: "", action: 0, payable: true, lines: [] } as BuildingCardState,
   hotels: EMPTY_HOTELS,
@@ -3093,7 +3106,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "target" | "op" | "deletePicked" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "ground" | "evenSlope" | "smoothRolls" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "direct" | "target" | "op" | "deletePicked" | "regrade" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */

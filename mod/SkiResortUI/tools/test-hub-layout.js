@@ -1260,6 +1260,14 @@ for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="slope"] button' })]);
 }
+// The picked trail's regrade: the offer, its plan (also one the city cannot pay) and an offer that is off, with their tooltips. `--list=regrade`.
+const REGRADE_SHOTS = [];
+for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
+  const at = (name, o) => Object.assign({ scenario: `r410 dock: regrade ${name}`, view: 1, tab: "trails", fs }, o), ft = `${h}${fs > 1 ? "-largest" : ""}`;
+  const chip = { hoverSel: '.h-panel [data-cell="name"] [class*="dockChipKeep"]' };
+  REGRADE_SHOTS.push([`regrade-01-offer-${ft}`, h, at("offer", chip)], [`regrade-02-plan-${ft}`, h, at("plan", {})], [`regrade-03-no-money-${ft}`, h, at("plan, no money", {})],
+    [`regrade-04-too-deep-${ft}`, h, at("too deep", chip)], [`regrade-05-too-steep-${ft}`, h, at("too steep", chip)]);
+}
 // Every view, dock, overlay and card at the largest text, and at 1.3 (the legacy interface's own step). `--list=largest [--only=<regex>]
 // [--probe]` (the probe prints the faults).
 const LARGEST = [], LARGEST_SIZES = [[1080, 1.5], [720, 1.5], [2160, 1.5], [1080, 1.3], [1080, 1]];
@@ -2207,6 +2215,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
+    if (shotsArg && process.argv.includes("--list=regrade")) { await shots(b, base, path.resolve(shotsArg), REGRADE_SHOTS); return 0; }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
     if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r375")) { await shots(b, base, path.resolve(shotsArg), R375); return 0; }

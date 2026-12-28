@@ -18,7 +18,7 @@ It is locked while a line is drawn.
 The first row of the trail tool (`headCells`) shows Create and Cancel while a trail waits. Else it shows the Shape chips: Trail, Graded road, Dig only
 and Bowl. A trail's second row is Keep to: Any, or a rating symbol of the player's run grading. The page behind the fold holds what the
 trail gets. Groomed and Snowmaking share one cell there, and so do Night lights and Signs: a lit chip is on. The two pages hold eight
-single cells. A picked trail takes the whole dock (`pickedCells`): its name with Delete, then Split, Cut, Add point, Park and Trees. The options of new
+single cells. A picked trail takes the whole dock (`pickedCells`): its name with Delete, then Split, Cut, Add point, Park and Trees. A trail that can be brought to an easier rating also has Regrade beside Delete. It is off when that cannot be done, and its tooltip says why. After a click on it, the second row holds the plan with Build and Back (EngineNotes/TrailRegrade.md). The options of new
 trails are back after a click on the ground. Park opens the park features of a groomed trail. That page starts with the trail's name and Done. The acts of the bar have no tooltip: the lit act says beside the cursor what to click.
 
 ## Key hints and the view toggle

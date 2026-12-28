@@ -23,6 +23,7 @@ import { GLYPH_INFO, columnLength, moneyShort, moneySign, percentTight, unitNbsp
 import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
+import { snowVolume } from "./recordRules";
 import { IconKey, iconKeyOf } from "./iconKey";
 import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
@@ -424,6 +425,12 @@ export function BandMarker({ band, gradePct, euClass, catTrack }: {
 export function numArg(value: number, unit: Unit, signed?: boolean, minusIsUnknown = true): JSX.Element | string {
   if (typeof value !== "number" || !Number.isFinite(value) || (minusIsUnknown && value < 0 && !signed)) return "–";
   return <UnitNumber value={value} unit={unit} signed={!!signed && value !== 0} />;
+}
+
+/** Moved earth as a <LocText> argument, m³ or yd³ with three digits that count. The game's own volume unit reads gallons. `feet`: useUnits().lengthImperial. */
+export function volumeArg(m3: number, feet: boolean): JSX.Element {
+  const N = numArg(snowVolume(m3, feet), Unit.Integer);
+  return feet ? <LocText entry={HUB_FMT.cubicYards} args={{ N }} /> : <LocText entry={HUB_FMT.cubicMeters} args={{ N }} />;
 }
 
 /** A planner length or height in meters as a <LocText> argument, rounded as the planner's map labels round it (units.ts labelMeters):

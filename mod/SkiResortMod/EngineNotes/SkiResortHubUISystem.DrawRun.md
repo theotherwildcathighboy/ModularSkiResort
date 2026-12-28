@@ -39,6 +39,8 @@ carry no features (`TrailRules.FeaturesOf`).
 
 ## The picked trail
 
+Its regrade (`regradeTo` to `regradeWhy`, key `regrade`) is in EngineNotes/TrailRegrade.md. The tool takes the click in its next update.
+
 `picked`, `pickedName` and `pickedKind` are the trail the player clicked in the tool. The dock then shows that trail and its acts only. `op` is the
 act that waits for a press on it (`TrailOp`). `setDrawRun "op"` with the act's number arms it, and the same number again takes it off.
 `setDrawRun "deletePicked"` deletes the trail (refunded, undoable).
