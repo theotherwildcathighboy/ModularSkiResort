@@ -24,7 +24,7 @@ import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, bandEntries, gladeL
 import { BandMarker, CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import type { TipLine } from "./parts";
 import { IconText } from "./iconText";
-import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH } from "./hubIcons";
+import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH, TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PumpFeedLine } from "./Operations";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
@@ -45,6 +45,8 @@ export interface DockCell {
   info?: boolean;
   /** A long name beside a check box: the cell gets more of the row as the text grows. */
   room?: boolean;
+  /** The cell is as wide as its control; the others share the rest of the row. */
+  fit?: boolean;
   control: JSX.Element;
 }
 
@@ -215,7 +217,7 @@ function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[]
 /** Keep to: the hardest rating a new trail may get, in the symbols of the run grading. An offer: it blocks no stroke. */
 function keepCell(draw: DrawRun, t: Translate, eu: boolean): DockCell {
   return {
-    key: "keep", label: t(HUB_LOC.dockKeepTo), wide: true,
+    key: "keep", label: t(HUB_LOC.dockKeepTo),
     control: (
       <>
         <Seg items={[{ key: "any", label: t(HUB_LOC.dockKeepAny), on: draw.target === 0, onSelect: () => hubTriggers.setDrawRun("target", 0) }]} />
@@ -223,7 +225,7 @@ function keepCell(draw: DrawRun, t: Translate, eu: boolean): DockCell {
           const on = draw.target === band;
           return (
             <Tip key={band} tip={<TipLines lines={bandEntries(band, eu).map((e) => t(e))} />}>
-              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, styles.dockChipNext, on && styles.dockGlyphButtonOn) }}
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, styles.dockChipNext, on && styles.dockRatingOn) }}
                 selected={on} onSelect={() => hubTriggers.setDrawRun("target", band)}>
                 <BandMarker band={band} />
               </Button>
@@ -261,21 +263,30 @@ function gunsLines(draw: DrawRun, t: Translate): TipLine[] {
   ];
 }
 
-/** A trail: its shape and its hardest rating; behind the fold what it gets. Two options share a cell there, or the dock's two pages would
- *  not hold them all. */
+/** A trail: its shape, its hardest rating, grooming and snowmaking; the rest is behind the fold. Two options share a cell, or the dock's
+ *  two pages would not hold them all. */
 function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null, eu: boolean): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
-  const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
-  const toggle = (key: "groomed" | "guns" | "lights" | "signs", text: LocEntry, on: boolean, tipOf: ReactNode, disabled?: boolean) =>
+  const tip = (what: "guns" | "lights"): JSX.Element => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
+  const toggle = (key: "lights" | "signs", text: LocEntry, on: boolean, tipOf: ReactNode, disabled?: boolean) =>
     ({ key, label: t(text), on, tip: tipOf, disabled, onSelect: () => hubTriggers.setDrawRun(key, on ? 0 : 1) });
+  // the signs of the trail list's toggles: two words would not fit beside Keep to
+  const glyph = (key: "groomed" | "guns", text: LocEntry, on: boolean, disabled: boolean, more: TipLine): JSX.Element => (
+    <Tip tip={<TipLines lines={[t(text), more]} />}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, styles.dockChipNext, on && styles.dockGlyphButtonOn) }}
+        selected={on} disabled={disabled} onSelect={() => hubTriggers.setDrawRun(key, on ? 0 : 1)}>
+        <Glyph src={TRAIL_TOGGLE_GLYPH[key]} className={cx(styles.dockToggleGlyph, disabled && styles.dockToggleGlyphOff)} />
+      </Button>
+    </Tip>
+  );
   return [
     ...headCells(draw, t, buildKey),
     keepCell(draw, t, eu),
-    { key: "care", label: "", room: true, control: (
-      <Seg items={[
-        toggle("groomed", HUB_LOC.runPropsGroomed, draw.groomed, t(HUB_LOC.trailPropsGroomedTip)),
-        toggle("guns", HUB_LOC.runPropsGuns, draw.groomed && draw.guns, draw.groomed ? tip("guns") : needs, !draw.groomed),
-      ]} />
+    { key: "care", label: "", fit: true, control: (
+      <>
+        {glyph("groomed", HUB_LOC.runPropsGroomed, draw.groomed, false, t(HUB_LOC.trailPropsGroomedTip))}
+        {glyph("guns", HUB_LOC.runPropsGuns, draw.groomed && draw.guns, !draw.groomed, draw.groomed ? tip("guns") : needs)}
+      </>
     ) },
     { key: "extras", label: "", control: (
       <Seg items={[
@@ -517,7 +528,7 @@ export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: r
             {row.map((ci, k) => {
               const c = cells[ci];
               return (
-                <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, c.room && styles.dockCellRoom, k > 0 && styles.dockCellNext)} data-cell={c.key}>
+                <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, c.room && styles.dockCellRoom, c.fit && styles.dockCellFit, k > 0 && styles.dockCellNext)} data-cell={c.key}>
                   {c.label !== "" && <div className={styles.dockLabel}>{c.label}</div>}
                   <div className={cx(styles.dockControl, c.fact && styles.dockControlFact)}>{c.control}</div>
                 </div>

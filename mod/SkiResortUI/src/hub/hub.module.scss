@@ -1719,6 +1719,12 @@ $tabH: calc(24rem * var(--fontScale));
   flex-basis: calc(14rem + 60rem * var(--fontScaleChange));
 }
 
+.dockCellFit {
+  flex-grow: 0;
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
 .dockCellNext {
   margin-left: 10rem;
 }
@@ -1857,6 +1863,11 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hoverColorNormal);
 }
 
+// The Keep to row: the symbol sits in the middle of its button
+.dockGlyphButton .bandMarker {
+  margin-right: 0rem;
+}
+
 .dockGlyphButtonOn,
 .dockGlyphButtonOn:hover {
   background-color: rgba(0, 0, 0, 0);
@@ -1867,6 +1878,29 @@ $tabH: calc(24rem * var(--fontScale));
   width: calc(18rem * var(--fontScale));
   height: calc(18rem * var(--fontScale));
   background-color: var(--normalTextColor);
+}
+
+// The lit rating of Keep to: a light outline, no blue fill (a blue square would be lost on it)
+.dockRatingOn,
+.dockRatingOn:hover {
+  background-color: var(--activeColorNormal);
+  border-width: 1.5rem;
+  border-style: solid;
+  border-top-color: var(--normalTextColor);
+  border-right-color: var(--normalTextColor);
+  border-bottom-color: var(--normalTextColor);
+  border-left-color: var(--normalTextColor);
+}
+
+// The Groomed and Snowmaking toggles, with the signs of the trail list
+.dockToggleGlyph {
+  width: calc(14rem * var(--fontScale));
+  height: calc(14rem * var(--fontScale));
+  background-color: var(--normalTextColor);
+}
+
+.dockToggleGlyphOff {
+  opacity: 0.3;
 }
 
 // r114 (contract 100): the Signs dock's difficulty markers keep their rating colors: the hub's own icons as images (16 x 16, the double

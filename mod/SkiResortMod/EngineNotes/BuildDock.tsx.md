@@ -16,9 +16,10 @@ The merge overlay has no cell builder. A lift station or a lift line adds the Ty
 It is locked while a line is drawn.
 
 The first row of the trail tool (`headCells`) shows Create and Cancel while a trail waits. Else it shows the Shape chips: Trail, Graded road, Dig only
-and Bowl. A trail's second row is Keep to: Any, or a rating symbol of the player's run grading. The page behind the fold holds what the
-trail gets. Groomed and Snowmaking share one cell there, and so do Night lights and Signs: a lit chip is on. The two pages hold eight
-single cells. A picked trail takes the whole dock (`pickedCells`): its name with Delete, then Split, Cut, Add point, Park and Trees. The options of new
+and Bowl. A trail's second row holds Keep to (Any, or a rating symbol of the player's run grading) and the Groomed and Snowmaking
+toggles. These two carry the signs of the trail list: the two words would need 60 rem more than the row has at text size 1.0.
+Night lights and Signs share a cell behind the fold. A lit chip is on. A lit rating symbol has a light outline, so a blue square keeps
+its contrast. The two pages hold eight single cells. A picked trail takes the whole dock (`pickedCells`): its name with Delete, then Split, Cut, Add point, Park and Trees. The options of new
 trails are back after a click on the ground. Park opens the park features of a groomed trail. That page starts with the trail's name and Done. The acts of the bar have no tooltip: the lit act says beside the cursor what to click.
 
 ## Key hints and the view toggle

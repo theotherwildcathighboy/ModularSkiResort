@@ -1320,6 +1320,14 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080], [1, 2160], [1.5, 21
     [`r401-7-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs }], [`r401-8-from-news-${tag}`, h, { scenario: "Overview, records", view: 9, fs, steps: ["New record: Most skiers"] }]);
 }
 
+// The trail dock with Keep to, both rating schemes and both pages. `--list=r410`.
+const R410 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080]]) {
+  const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
+  for (const [name, scenario] of [["1-na", "r410 dock: trail kept to blue"], ["2-eu", "r410 dock: trail kept to blue, European"], ["3-natural", "r410 dock: natural trail"]])
+    R410.push([`r410-${name}-${tag}`, h, { scenario, view: 1, tab: "runs", fs }], [`r410-${name}-more-${tag}`, h, { scenario, view: 1, tab: "runs", fs, steps: ["More options"] }]);
+}
+
 // Trails counted without the cat tracks (tiles, list, area card), and the plan sheet after the build. `--list=r396`.
 const R396 = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080]]) {
@@ -2217,6 +2225,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r396")) { await shots(b, base, path.resolve(shotsArg), R396); return 0; }
+    if (shotsArg && process.argv.includes("--list=r410")) { await shots(b, base, path.resolve(shotsArg), R410); return 0; }
     if (shotsArg && process.argv.includes("--list=r401")) { await shots(b, base, path.resolve(shotsArg), R401); return 0; }
     if (shotsArg && process.argv.includes("--list=r393")) { await shots(b, base, path.resolve(shotsArg), R393); return 0; }
     if (shotsArg && process.argv.includes("--list=r392")) { await shots(b, base, path.resolve(shotsArg), R392); return 0; }
