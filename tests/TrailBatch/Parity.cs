@@ -44,6 +44,9 @@ namespace TrailBatch
         /// <summary>Share of converted runs whose rated band may change: the rater reads the steepest connected pitch of the outline, and
         /// the fitted outline differs from the drawn one at the edges by up to the T0 Hausdorff limit (max(20 m, 1 x width)).</summary>
         private const double BandChangeTol = 0.10;
+        /// <summary>A converted run has a center line that its area had not, and P over 30 m along it: many cat tracks on a slope rate a band
+        /// easier (32 of 313). Harder is only noise.</summary>
+        private const double BandHarderTol = 0.02, BandEasierTol = 0.15;
 
         /// <summary>Share of the polygon's ground (a tree inside the run, the glade trait) that a trail of the run must cover: 1 - the T0
         /// XOR limit (S1Fit.CorridorXorTol = 25 %), summed per resort.</summary>
@@ -210,7 +213,7 @@ namespace TrailBatch
             Check(corwen.Shapes.Count == 11, "TB-P2a", $"Corwen 1.0.5 has 11 runs (read {corwen.Shapes.Count})");
             Check(resorts.Count >= 6, "TB-P2a", $"corpus resorts {resorts.Count}");
 
-            int varietyFlips = 0, convTotal = 0, bandSame = 0, windowSame = 0, windowRated = 0, nameSame = 0, formSame = 0, servedLost = 0, servedPoly = 0;
+            int varietyFlips = 0, convTotal = 0, bandSame = 0, bandHarder = 0, windowSame = 0, windowRated = 0, nameSame = 0, formSame = 0, servedLost = 0, servedPoly = 0;
             Console.WriteLine("INFO  TB-P2 parity per resort: runs (corridor / network / bowl / lost), trails; score S, run value, capacity; area by kind; glade cover; served");
             foreach (ParityResort r in resorts)
             {
@@ -267,6 +270,7 @@ namespace TrailBatch
                             {
                                 if (t.Band == p.Band) bandSame++;
                                 else if (p.Features.IsPiste) pisteBandChanges++;
+                                if (t.Band > p.Band) bandHarder++;
                                 if (t.Band != p.Band) Console.WriteLine($"INFO  TB-P2 band change {r.Name} {s.Id} ({s.Kind}, {fit.Class}): {(SlopeBand)p.Band} {p.Grade:P1} -> {(SlopeBand)t.Band} {t.Grade:P1}, area err {fit.AreaErr:+0.0%;-0.0%}, haus {fit.Haus:F0} m");
                                 windowRated++;
                                 if ((byte)prof.Band == p.Band) windowSame++;
@@ -353,7 +357,9 @@ namespace TrailBatch
                               $"variety flips {varietyFlips} / {resorts.Count} resorts");
             Console.WriteLine($"INFO  TB-P3 steepest-window band (TrailRules.Profile) == area rater band on {windowSame} / {windowRated} converted runs " +
                               $"({Share(windowSame, windowRated):P1}): the reason the catalog rates trails with the area rater (T2c call 1)");
-            Check(bandShare <= BandChangeTol, "TB-P2h", $"{bandShare:P1} of converted runs change band, beyond {BandChangeTol:P0}");
+            double harder = convTotal > 0 ? (double)bandHarder / convTotal : 0.0;
+            Check(harder <= BandHarderTol && bandShare - harder <= BandEasierTol, "TB-P2h",
+                  $"of the converted runs {harder:P1} rate harder (at most {BandHarderTol:P0}), {bandShare - harder:P1} easier (at most {BandEasierTol:P0})");
             Check(convTotal - nameSame <= Math.Ceiling(BandChangeTol * convTotal), "TB-P2i", $"name traits differ on {convTotal - nameSame} of {convTotal}");
             Check(servedLost <= ServedLossTol * Math.Max(1, servedPoly), "TB-P2j", $"{servedLost} converted run(s) lose the lift service");
         }

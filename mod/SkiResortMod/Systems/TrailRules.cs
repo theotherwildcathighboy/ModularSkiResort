@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
         public const float SmoothStepM = 2f;         // the resample step before the moving average
         public const float PointStepM = 10f;         // the saved point spacing (about; the points split the length evenly)
         public const float ControlEveryM = 50f;      // a control node about every 50 m, plus both ends
-        public const float GradeWindowM = 30f;       // the rating window (the steepest 30 m)
+        public const float GradeWindowM = RatingBandRules.PitchM;   // the rating window (the steepest 30 m)
         public const float ShowLeftM = 20f;          // TrailProfile.LeftM shows from this much drop on: 10 m of the 30 are used
         public const float LeftEndM = 20f;           // "this steep": the last part of the stroke
         public const float MinWidthM = 6f, MaxWidthM = 400f;   // the width range of the trail tool
@@ -765,12 +765,13 @@ namespace SkiResortMod.Systems
             p.MaxGrade = RatingBandRules.SteepestWindow(h, at, m, GradeWindowM, out int from, out int to);
             p.SteepFromM = at[from];
             p.SteepToM = at[to];
-            p.DropGrade = RatingBandRules.DropGrade(h, at, m, new int[m], out p.DropFromM, out p.DropToM);
+            var open = new int[m];
+            p.DropGrade = RatingBandRules.DropGrade(h, at, m, open, out p.DropFromM, out p.DropToM);
             p.Band = RatingBandRules.BandOf(p.DropGrade, p.MaxGrade);
             if (count && total >= GradeWindowM && (keep == SlopeBand.Flat || keep >= p.Band))
             {
                 p.LeftBand = (SlopeBand)math.max((int)SlopeBand.Green, math.max((int)keep, (int)p.Band));
-                float left = RatingBandRules.Budget(h, at, m, p.LeftBand, GradeWindowM, LeftEndM);
+                float left = RatingBandRules.Budget(h, at, m, p.LeftBand, GradeWindowM, LeftEndM, open);
                 p.LeftM = left <= ShowLeftM ? left : 0f;
             }
             return p;

@@ -4777,7 +4777,7 @@ namespace SlopeBatch
             float Left(double[] lens, double[] grades, bool up, SlopeBand keep)
             {
                 Pieces(lens, grades, up, out float[] h, out float[] d, out int n);
-                return RatingBandRules.Budget(h, d, n, keep, window, end);
+                return RatingBandRules.Budget(h, d, n, keep, window, end, open);
             }
             bool Near(float a, double b) => Math.Abs(a - b) <= 0.05;
 
@@ -4797,11 +4797,18 @@ namespace SlopeBatch
                 Check(Left(Way(200, 20), Way(0.20, 0.70), up, SlopeBand.Blue) < 6f, w, "a 70 % pitch: " + Left(Way(200, 20), Way(0.20, 0.70), up, SlopeBand.Blue) + way);
                 Check(float.IsInfinity(Left(Way(200, 40), Way(0.20, 0.90), up, SlopeBand.DoubleBlack)), w, "nothing is harder than double black" + way);
             }
-            Check(float.IsInfinity(RatingBandRules.Budget(null, null, 0, SlopeBand.Blue, window, end)) && float.IsInfinity(RatingBandRules.Budget(new float[1], new float[1], 1, SlopeBand.Blue, window, end)), w, "no line");
+            Check(float.IsInfinity(RatingBandRules.Budget(null, null, 0, SlopeBand.Blue, window, end, open)) && float.IsInfinity(RatingBandRules.Budget(new float[1], new float[1], 1, SlopeBand.Blue, window, end, open)), w, "no line");
+
+            // 100 m up at 25 %, then down at 55 %: skied from its start only once it is 25 m down, and black after 30 m from the highest point
+            foreach (double down in new[] { 20.0, 30.0, 40.0 })
+                Check(Near(Left(new[] { 100.0, down }, new[] { -0.25, 0.55 }, false, SlopeBand.Blue), 30 - 0.55 * down), w,
+                      "over a rise, " + down + " m on: " + Left(new[] { 100.0, down }, new[] { -0.25, 0.55 }, false, SlopeBand.Blue));
+            // a rise of 40 m: black already on the far side, but skied that way only below the start
+            Check(Near(Left(new[] { 160.0, 60.0 }, new[] { -0.25, 0.55 }, false, SlopeBand.Blue), 40 - 33), w, "over a high rise: " + Left(new[] { 160.0, 60.0 }, new[] { -0.25, 0.55 }, false, SlopeBand.Blue));
 
             // random lines, both ways, every rating to keep that they still have
             var rnd = new System.Random(410);
-            int counted = 0, silent = 0, bad = 0, shown = 0;
+            int counted = 0, over = 0, silent = 0, bad = 0, shown = 0;
             double worst = 0;
             string worstAt = "";
             for (int c = 0; c < 15000; c++)
@@ -4814,6 +4821,12 @@ namespace SlopeBatch
                     lens[k] = 12 + rnd.NextDouble() * 70;
                     grades[k] = rnd.NextDouble() * 0.85 - (rnd.Next(6) == 0 ? 0.3 : 0.0);
                 }
+                if (c % 5 == 0)
+                {
+                    // over a rise first: skied from the start only when the end lies lower
+                    lens[0] = 30 + rnd.NextDouble() * 130;
+                    grades[0] = -0.1 - rnd.NextDouble() * 0.2;
+                }
                 bool up = c % 2 == 1;
                 Pieces(lens, grades, up, out float[] h, out float[] d, out int n);
                 if (d[n - 1] < window)
@@ -4821,13 +4834,13 @@ namespace SlopeBatch
                 SlopeBand now = Rate(h, d, n), keep = (SlopeBand)Math.Max(1, Math.Min(3, (int)now + rnd.Next(2)));
                 if (now > keep)
                     continue;
-                float left = RatingBandRules.Budget(h, d, n, keep, window, end);
+                float left = RatingBandRules.Budget(h, d, n, keep, window, end, open);
                 // walk on, 0.25 m of drop at a time
                 int b = n - 2;
                 while (b > 0 && d[n - 1] - d[b] < end)
                     b--;
                 double run = d[n - 1] - d[b], g = Math.Abs(h[b] - h[n - 1]) / run, sign = h[n - 1] <= h[b] ? -1 : 1;
-                bool onward = (h[0] >= h[n - 1]) == (sign < 0) && g > 0.01;
+                bool onward = g > 0.01, back = (h[0] >= h[n - 1]) != (sign < 0);
                 double turned = double.PositiveInfinity;
                 for (double drop = 0.25; onward && drop <= 32; drop += 0.25)
                 {
@@ -4852,17 +4865,21 @@ namespace SlopeBatch
                     continue;
                 }
                 counted++;
+                over += back ? 1 : 0;
                 shown += says ? 1 : 0;
                 double off = Math.Abs(Math.Min(left, 40) - Math.Min(turned, 40));
                 if (off > 1.5)
+                {
                     bad++;
+                    Console.WriteLine("INFO  budget off: #" + c + (up ? " up " : " down ") + string.Join(" ", lens.Zip(grades, (l, q) => l.ToString("0.0") + "@" + q.ToString("0.000"))) + ": " + now + ", keep " + keep + ", said " + left + ", turned " + turned + ", end " + g.ToString("0.0000") + (back ? ", over a rise" : ""));
+                }
                 if (off > worst)
                 {
                     worst = off;
                     worstAt = "#" + c + (up ? " up " : " down ") + string.Join(" ", lens.Zip(grades, (l, q) => l.ToString("0") + "@" + q.ToString("0.00"))) + ": " + now + ", keep " + keep + ", said " + left + ", turned " + turned;
                 }
             }
-            Console.WriteLine("INFO  budget: " + counted + " counted, " + silent + " silent, " + shown + " shown, " + bad + " over 1.5 m off, worst " + worst.ToString("0.00") + " m at " + worstAt);
+            Console.WriteLine("INFO  budget: " + counted + " counted (" + over + " over a rise), " + silent + " silent, " + shown + " shown, " + bad + " over 1.5 m off, worst " + worst.ToString("0.00") + " m at " + worstAt);
             Check(counted > 500 && silent > 500 && bad <= counted / 200, w, bad + " of " + counted + " more than 1.5 m off; worst " + worst.ToString("0.00") + " " + worstAt);
         }
 

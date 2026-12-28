@@ -1554,7 +1554,7 @@ namespace SkiResortMod.Systems
                 if (!SkiMath.IsFinite(h[k]))
                     return;
             }
-            float p = RatingBandRules.SteepestWindow(h, spine.D, n, WindowLength, out int _, out int _);
+            float p = RatingBandRules.SteepestWindow(h, spine.D, n, RatingBandRules.PitchM, out int _, out int _);
             p = math.min(result.RatingGrade, math.max(p, GradeGreen));
             result.RatingGrade = p;
             result.DropGrade = math.min(p, math.min(result.DropGrade, RatingBandRules.DropGrade(h, spine.D, n, new int[n])));
