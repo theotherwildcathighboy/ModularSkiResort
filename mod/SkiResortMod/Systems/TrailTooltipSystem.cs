@@ -216,7 +216,7 @@ namespace SkiResortMod.Systems
             }
             if (m_Tool.GuideNoWay)
             {
-                m_NoWay.value = LocalizedString.Id(Prefix + "KEEP_NONE", ("BAND", ColorWord(m_Tool.TargetBand)));
+                m_NoWay.value = LocalizedString.Id(Prefix + "KEEP_NONE", ("BAND", ColorWord(m_Tool.TargetBand)), ("WIN", DisplayText.Length(TrailGuideRules.RadiusM)));
                 AddMouseTooltip(m_NoWay);
             }
             if (drawing || dragging)

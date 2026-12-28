@@ -1,13 +1,9 @@
-// The suggested line of the trail tool: from a start down to the rim of a circle, no steeper along the line than a rating allows. Pure:
-// a shortest path over a height lattice, with the direction as part of the state, so a turn has a price and never folds back sharply.
-//   * An edge counts when its grade ALONG the line stays under a share of the rating's S limit, and it climbs no more than a skier
-//     coasts. Later passes (Passes) take short steeper pitches up to the P limit at a high price. The side slope is free:
-//     the rating takes a trail's own center line when that is easier (SkiSlopeClassifier.AddSpine).
-//   * The goal is the rim point with the most drop per cost. Cost = length, climbs, turns, and leaving the present direction.
-//   * The path is smoothed like a stroke (TrailRules.Smooth) and rated by TrailRules.Profile. A line that rates too hard is searched again
-//     in the next pass, and dropped in the end.
-//   * A line up from the start (a stroke drawn uphill) is the same search on the heights turned over.
-// One solver per worker: it keeps its arrays. No Unity engine calls. Tests: tests/TrailBatch/TrailGuide.cs.
+// The suggested line of the trail tool: from a start down to the rim of a circle, no steeper along the line than a rating allows. Pure: a
+// shortest path over a height lattice with the direction in the state, so a turn has a price. The found path is smoothed like a stroke
+// (TrailRules.Smooth) and rated together with the stroke before it (TrailRules.Profile). One that rates too hard is searched again in the
+// next pass (Passes). A line up from the start is the same search on the heights turned over.
+// One solver per worker: it keeps its arrays. No Unity engine calls.
+// Engine notes: EngineNotes/TrailStrokeToolSystem.Guide.md. Tests: tests/TrailBatch/TrailGuide.cs (TB-GL*).
 
 using System;
 using System.Collections.Generic;
@@ -25,7 +21,8 @@ namespace SkiResortMod.Systems
         public float[] H;
         /// <summary>The ground between the nodes for the rating of the found line; null: the lattice.</summary>
         public Func<float2, float> Ground;
-        /// <summary>TrailGuideRules.Free, Closed (water, the land outside the city, a major road) or Lot (free close to the start).</summary>
+        /// <summary>TrailGuideRules.Free, Closed (water, the land outside the city, a major road), Lot and Beside (the trail's half width around
+        /// a lot), or Station (a lift station's lot, free close to the start).</summary>
         public byte[] Flags;
         public float2 Start;
         /// <summary>The direction the stroke has at its end (unit), or zero: no stroke yet.</summary>
@@ -34,6 +31,8 @@ namespace SkiResortMod.Systems
         public float2 Shown;
         /// <summary>The line goes up from the start.</summary>
         public bool Up;
+        /// <summary>The stroke before the start (TrailGuideRules.Tail), or null: the line is rated together with it.</summary>
+        public float2[] Stroke;
         public float RadiusM = TrailGuideRules.RadiusM, WidthM = 30f;
         public SlopeBand Target;
     }
@@ -42,8 +41,10 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The line from the start, or null.</summary>
         public float2[] Pos;
-        /// <summary>No line, and there is ground to go to: the player should know.</summary>
+        /// <summary>The search found no way of that rating inside the circle, and the ground does go down (up): the player should know.</summary>
         public bool NoWay;
+        /// <summary>No line, because the stroke is past the rating already.</summary>
+        public bool Past;
         public SlopeBand Band;
         public float LengthM, DropM;
         /// <summary>Searches it took, and the states they looked at.</summary>
@@ -52,7 +53,7 @@ namespace SkiResortMod.Systems
 
     public static class TrailGuideRules
     {
-        public const byte Free = 0, Closed = 1, Lot = 2;
+        public const byte Free = 0, Closed = 1, Lot = 2, Station = 3, Beside = 4;
         public const float StepM = 7f;
         /// <summary>The circle of the Slope colors (SkiSlopeOverlaySystem.Tuning.RadiusM).</summary>
         public const float RadiusM = 300f;
@@ -64,8 +65,9 @@ namespace SkiResortMod.Systems
         public const float SteepCost = 6f;
         /// <summary>Real ground is rough: a part of an edge (about 7 m) may be this much steeper than the P limit, which counts over 30 m.</summary>
         public const float RoughShare = 1.5f;
-        /// <summary>Ground steeper than this under the trail's width is a cliff: no trail across it.</summary>
-        public const float CliffGrade = 1f;
+        /// <summary>Ground steeper than this over 14 m is a cliff, and so is a step of CliffStepM from a node to the next (rough ground on a
+        /// black face has steps of 7 m): no trail across it.</summary>
+        public const float CliffGrade = 1f, CliffStepM = 9f;
         /// <summary>An edge climbs at most at this grade, and a meter up costs as much as this many meters of way.</summary>
         public const float ClimbGrade = 0.08f, ClimbCost = 30f;
         /// <summary>The price of one direction step (about 11 degrees) in a turn (m). It grows with the square of the steps. No turn is
@@ -74,7 +76,7 @@ namespace SkiResortMod.Systems
         public const int MaxTurnSteps = 3;
         /// <summary>The price per direction step between the stroke's direction and the line's first one (m), up to a right angle.</summary>
         public const float LeaveCost = 4f;
-        /// <summary>A lot this near to the start is no obstacle: lines start at lift stations.</summary>
+        /// <summary>A lift station's lot this near to the start is no obstacle: lines start there.</summary>
         public const float LotFreeM = 35f;
         /// <summary>A line gains at least this much height (m); ground this far below makes "no line" worth a word.</summary>
         public const float MinDropM = 8f, NoWayDropM = 20f;
@@ -82,6 +84,26 @@ namespace SkiResortMod.Systems
         public const float KeepShare = 1.1f;
         /// <summary>Longer than this many radii is no suggestion.</summary>
         public const float MaxCostRadii = 5f;
+
+        /// <summary>The end of a way that counts for a line after it: back until the way was RatingBandRules.DropM higher (going up: lower), and
+        /// at least two lengths of P. No stretch that rates the way and the line together begins before that.</summary>
+        public static float2[] Tail(float2[] way, Func<float2, float> ground, bool up)
+        {
+            if (way == null || way.Length < 2)
+                return way;
+            int from = way.Length - 1;
+            float end = ground(way[from]), len = 0f;
+            for (; from > 0; from--)
+            {
+                float higher = (ground(way[from]) - end) * (up ? -1f : 1f);
+                if (higher >= RatingBandRules.DropM && len >= 2f * RatingBandRules.PitchM)
+                    break;
+                len += math.distance(way[from], way[from - 1]);
+            }
+            var tail = new float2[way.Length - from];
+            Array.Copy(way, from, tail, 0, tail.Length);
+            return tail;
+        }
 
         /// <summary>Nodes per side of the lattice around a start.</summary>
         public static int WindowNodes(float radiusM) => 2 * ((int)math.ceil(radiusM / StepM) + PadNodes) + 1;
@@ -93,7 +115,7 @@ namespace SkiResortMod.Systems
             q.Origin = (math.round(q.Start / StepM) - (q.Nx - 1) / 2) * StepM;
         }
 
-        /// <summary>Marks lots (the trail's edge keeps off them), major roads and the land outside the city in the flags.</summary>
+        /// <summary>Marks lots with the trail's half width around them, major roads and the land outside the city in the flags.</summary>
         public static void Mark(TrailGuideInput q, IReadOnlyList<TrailLot> lots, IReadOnlyList<float2[]> roads, CityLand land)
         {
             float half = 0.5f * q.WidthM;
@@ -105,8 +127,15 @@ namespace SkiResortMod.Systems
                 Cells(q, lot.Center - box, lot.Center + box, (node, p) =>
                 {
                     float2 d = p - lot.Center;
-                    if (q.Flags[node] == Free && math.abs(math.dot(d, lot.Right)) <= reach.x && math.abs(math.dot(d, lot.Forward)) <= reach.y)
+                    float2 at = math.abs(new float2(math.dot(d, lot.Right), math.dot(d, lot.Forward)));
+                    if (math.any(at > reach) || q.Flags[node] == Closed || q.Flags[node] == Lot)
+                        return;
+                    if (!lot.Station && math.all(at <= lot.Half))
                         q.Flags[node] = Lot;
+                    else if (!lot.Station)
+                        q.Flags[node] = Beside;
+                    else if (q.Flags[node] == Free)
+                        q.Flags[node] = Station;
                 });
             }
             for (int r = 0; roads != null && r < roads.Count; r++)
@@ -201,20 +230,24 @@ namespace SkiResortMod.Systems
                 return line;
             int start = s.y * q.Nx + s.x;
             Close(q, s);
-            if (float.IsNaN(m_H[start]) || (q.Flags != null && q.Flags[start] == TrailGuideRules.Closed))
+            if (float.IsNaN(m_H[start]) || (q.Flags != null && (q.Flags[start] == TrailGuideRules.Closed || q.Flags[start] == TrailGuideRules.Lot)))
+                return line;
+            Func<float2, float> ground = q.Ground ?? (p => HeightAt(q, p));
+            line.Past = RatesPast(q.Stroke, null, q, ground, true);
+            if (line.Past)
                 return line;
             foreach ((float share, bool steep) in TrailGuideRules.Passes)
             {
                 line.Tries++;
                 int goal = Search(q, s, start, share, steep, line);
-                if (goal >= 0 && Take(q, goal, line))
+                if (goal >= 0 && Take(q, s, goal, ground, line))
                     return line;
             }
             line.NoWay = LowestNear(q, s) <= m_H[start] - TrailGuideRules.NoWayDropM;
             return line;
         }
 
-        /// <summary>m_Closed: closed ground and cliffs, widened by half the trail but not right at the start, and the lots.</summary>
+        /// <summary>m_Closed: 2 = closed ground, cliffs and lots, 1 = half the trail's width around them, but not right at the start.</summary>
         private void Close(TrailGuideInput q, int2 s)
         {
             int nx = q.Nx, nz = q.Nz;
@@ -222,13 +255,8 @@ namespace SkiResortMod.Systems
             {
                 byte f = q.Flags == null ? TrailGuideRules.Free : q.Flags[k];
                 m_Closed[k] = (byte)(float.IsNaN(m_H[k]) || f == TrailGuideRules.Closed || Cliff(nx, nz, k) ? 2 : 0);
-                if (f == TrailGuideRules.Lot && m_Closed[k] == 0)
-                {
-                    float2 d = new float2(k % nx - s.x, k / nx - s.y) * TrailGuideRules.StepM;
-                    m_Closed[k] = (byte)(math.lengthsq(d) > TrailGuideRules.LotFreeM * TrailGuideRules.LotFreeM ? 1 : 0);
-                }
             }
-            int r = (int)math.round(math.min(q.WidthM, 60f) * 0.5f / TrailGuideRules.StepM);
+            int r = Beside(q);
             for (int j = 0; j < nz; j++)
                 for (int i = 0; i < nx; i++)
                     if (m_Closed[j * nx + i] == 2)
@@ -237,8 +265,24 @@ namespace SkiResortMod.Systems
                                 if ((x - i) * (x - i) + (z - j) * (z - j) <= r * r && (x - s.x) * (x - s.x) + (z - s.y) * (z - s.y) > (r + 1) * (r + 1) &&
                                     m_Closed[z * nx + x] == 0)
                                     m_Closed[z * nx + x] = 1;
+            // the lots have their own margin: the rectangles do not follow the lattice
+            for (int k = 0; q.Flags != null && k < nx * nz; k++)
+            {
+                byte f = q.Flags[k];
+                if (f < TrailGuideRules.Lot || m_Closed[k] == 2)
+                    continue;
+                int2 d = new int2(k % nx, k / nx) - s;
+                float free = f == TrailGuideRules.Station ? TrailGuideRules.LotFreeM : (r + 1) * TrailGuideRules.StepM;
+                if (f == TrailGuideRules.Lot)
+                    m_Closed[k] = 2;
+                else if (math.lengthsq(d) * TrailGuideRules.StepM * TrailGuideRules.StepM > free * free)
+                    m_Closed[k] = 1;
+            }
             m_Closed[s.y * nx + s.x] = 0;
         }
+
+        /// <summary>Half the trail's width in nodes.</summary>
+        private static int Beside(TrailGuideInput q) => (int)math.round(math.min(q.WidthM, 60f) * 0.5f / TrailGuideRules.StepM);
 
         private bool Cliff(int nx, int nz, int k)
         {
@@ -246,7 +290,9 @@ namespace SkiResortMod.Systems
             if (i < 1 || j < 1 || i >= nx - 1 || j >= nz - 1)
                 return false;
             float gx = m_H[k + 1] - m_H[k - 1], gz = m_H[k + nx] - m_H[k - nx], over = 2f * TrailGuideRules.StepM * TrailGuideRules.CliffGrade;
-            return gx * gx + gz * gz > over * over;
+            float step = math.max(math.max(math.abs(m_H[k + 1] - m_H[k]), math.abs(m_H[k - 1] - m_H[k])),
+                                  math.max(math.abs(m_H[k + nx] - m_H[k]), math.abs(m_H[k - nx] - m_H[k])));
+            return gx * gx + gz * gz > over * over || step > TrailGuideRules.CliffStepM;
         }
 
         /// <summary>The cost of the edge from a node along a heading, negative when there is no way. The heights between its ends are read
@@ -312,9 +358,10 @@ namespace SkiResortMod.Systems
                 {
                     float2 dir = math.normalize((float2)s_Off[h]);
                     float dot = math.clamp(math.dot(dir, math.normalize(q.Ahead)), -1f, 1f);
+                    float turn = math.degrees(math.acos(dot)) / (360f / Headings);
                     if (dot < 0f)
                         continue;
-                    cost = TrailGuideRules.LeaveCost * math.degrees(math.acos(dot)) / (360f / Headings);
+                    cost = TrailGuideRules.LeaveCost * turn;
                 }
                 Push(start * Headings + h, cost, -1, buckets);
             }
@@ -404,8 +451,9 @@ namespace SkiResortMod.Systems
             return low;
         }
 
-        /// <summary>The path to a goal as a line: smoothed like a stroke, and only when it rates at most the target.</summary>
-        private bool Take(TrailGuideInput q, int goal, TrailGuideLine line)
+        /// <summary>The path to a goal as a line: smoothed like a stroke, only when it still keeps off closed ground, and only when it rates at
+        /// most the target, alone and as the way on of the stroke.</summary>
+        private bool Take(TrailGuideInput q, int2 s, int goal, Func<float2, float> ground, TrailGuideLine line)
         {
             var raw = new List<float3>();
             for (int state = goal; state >= 0; state = m_From[state])
@@ -416,24 +464,55 @@ namespace SkiResortMod.Systems
             }
             raw.Reverse();
             TrailShape shape = TrailRules.Smooth(raw);
-            if (shape == null)
+            if (shape == null || Touches(q, s, shape.Pos))
                 return false;
-            Func<float2, float> ground = q.Ground ?? (p => HeightAt(q, p));
             TrailProfile p1 = TrailRules.Profile(shape, ground);
             if (float.IsNaN(p1.DropM) || p1.Band > q.Target)
                 return false;
-            // a stroke along the line is smoothed once more, which cuts its bends a little: that trail has to keep the rating, too
-            raw.Clear();
-            foreach (float2 p in shape.Pos)
-                raw.Add(new float3(p.x, p.y, q.WidthM));
-            TrailShape along = TrailRules.Smooth(raw);
-            if (along == null || !(TrailRules.Profile(along, ground).Band <= q.Target))
+            if (RatesPast(q.Stroke, shape.Pos, q, ground, false))
                 return false;
             line.Pos = shape.Pos;
             line.Band = p1.Band;
             line.LengthM = p1.LengthM;
             line.DropM = p1.SkiedDropM;
             return true;
+        }
+
+        /// <summary>A stroke and the line after it, drawn as one trail, rate harder than the target. A stroke along the line is smoothed once
+        /// more, which cuts its bends a little. <paramref name="whole"/>: a way under the length of P has no rating yet.</summary>
+        private static bool RatesPast(float2[] stroke, float2[] line, TrailGuideInput q, Func<float2, float> ground, bool whole)
+        {
+            var raw = new List<float3>();
+            foreach (float2 p in stroke ?? new float2[0])
+                raw.Add(new float3(p.x, p.y, q.WidthM));
+            foreach (float2 p in line ?? new float2[0])
+                TrailRules.AddRaw(raw, p.x, p.y, q.WidthM);
+            TrailShape shape = TrailRules.Smooth(raw);
+            if (shape == null)
+                return line != null;
+            TrailProfile p1 = TrailRules.Profile(shape, ground);
+            return p1.Band > q.Target && !(whole && p1.LengthM < RatingBandRules.PitchM);
+        }
+
+        /// <summary>The smoothed line cuts bends: its middle or an edge of the trail lies on closed ground.</summary>
+        private bool Touches(TrailGuideInput q, int2 s, float2[] pos)
+        {
+            // one node less than half the width: closed nodes stand for 7 m of ground
+            float half = math.max(0f, 0.5f * math.min(q.WidthM, 60f) - TrailGuideRules.StepM), free = (Beside(q) + 1) * TrailGuideRules.StepM;
+            for (int i = 1; i < pos.Length; i++)
+            {
+                float2 ab = pos[i] - pos[i - 1], side = math.normalizesafe(new float2(-ab.y, ab.x)) * half;
+                int n = math.max(1, (int)math.ceil(math.length(ab) / (0.5f * TrailGuideRules.StepM)));
+                for (int k = 1; k <= n; k++)
+                    for (int e = -1; e <= 1; e++)
+                    {
+                        float2 p = pos[i - 1] + ab * ((float)k / n) + side * e;
+                        int2 c = (int2)math.round((p - q.Origin) / TrailGuideRules.StepM);
+                        if (math.any(c < 0) || c.x >= q.Nx || c.y >= q.Nz || (math.distancesq(p, q.Start) > free * free && m_Closed[c.y * q.Nx + c.x] == 2))
+                            return true;
+                    }
+            }
+            return false;
         }
 
         /// <summary>The lattice's ground between its nodes.</summary>

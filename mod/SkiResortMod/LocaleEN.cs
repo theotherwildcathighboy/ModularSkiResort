@@ -481,7 +481,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.RATING_ABOUT", "About {BAND}: steepest {SD} over {WIN}" },
                 { "SkiResort.Trail.KEEP_LEFT", "{DROP} more drop this steep turns it {BAND}" },   // TrailTooltipSystem.KeepLine
                 { "SkiResort.Trail.KEEP_PAST", "The marked stretch makes it {BAND}" },
-                { "SkiResort.Trail.KEEP_NONE", "No {BAND} line from here" },
+                { "SkiResort.Trail.KEEP_NONE", "No {BAND} line within {WIN}" },
                 { "SkiResort.Trail.RATED_ON_RELEASE", "Rated on release" },   // a stroke over TrailRules.RateLiveMaxM (TrailTooltipSystem.Grade.cs)
                 { "SkiResort.Trail.SIZE_WIDTH", "Length {L} · drop {D} · width {W}" },
                 { "SkiResort.Trail.SNAPS", "{A} · {B}" },

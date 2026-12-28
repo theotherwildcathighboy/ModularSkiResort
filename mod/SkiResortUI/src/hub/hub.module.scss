@@ -1863,6 +1863,11 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hoverColorNormal);
 }
 
+// It does not apply: no light under the cursor, the tooltip says why
+.dockGlyphButtonOff:hover {
+  background-color: var(--sectionBackgroundColor);
+}
+
 // The Keep to row: the symbol sits in the middle of its button
 .dockGlyphButton .bandMarker {
   margin-right: 0rem;

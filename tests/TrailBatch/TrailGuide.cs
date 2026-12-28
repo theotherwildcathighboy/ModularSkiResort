@@ -166,36 +166,6 @@ namespace TrailBatch
                         Console.WriteLine($"  {what}{a.LengthM:F0} m, drop {a.DropM:F0} m, {a.Band}, turn {TightestM(a.Pos):F0} m, tries {a.Tries}, states {a.States}");
                 }
 
-            if (Environment.GetEnvironmentVariable("TB_GUIDE") != null)
-                foreach (KeyValuePair<string, Func<float2, float>> g in real)
-                    for (SlopeBand band = SlopeBand.Green; band <= SlopeBand.Black; band++)
-                    {
-                        int found = 0, no = 0, one = 0, off = 0, offAll = 0;
-                        var rnd = new System.Random(7);
-                        for (int c = 0; c < 60; c++)
-                        {
-                            var at = new float2((float)rnd.NextDouble() * 60f - 30f, (float)rnd.NextDouble() * 60f - 30f);
-                            a = s_Guide.Solve(GuideOn(g.Value, band, at));
-                            found += a.Pos != null ? 1 : 0;
-                            no += a.NoWay ? 1 : 0;
-                            one += a.Tries == 1 ? 1 : 0;
-                            if (a.Pos == null)
-                                continue;
-                            // a hand that misses the line by some meters
-                            float wave = (float)rnd.NextDouble() * 6f, amp = 5f;
-                            var hand = new List<float3>();
-                            for (int k = 0; k < a.Pos.Length; k++)
-                            {
-                                float2 t = math.normalizesafe(a.Pos[Math.Min(k + 1, a.Pos.Length - 1)] - a.Pos[Math.Max(k - 1, 0)]);
-                                float2 p = a.Pos[k] + new float2(-t.y, t.x) * amp * math.sin(wave + k * 10f / 25f);
-                                hand.Add(new float3(p.x, p.y, 30f));
-                            }
-                            offAll++;
-                            off += RateTrail(TrailRules.Smooth(hand), g.Value).Band > band ? 1 : 0;
-                        }
-                        Console.WriteLine($"  ground {g.Key}, {band}: {found} of 60 starts, {no} no way, {one} in the first pass; by hand (5 m off) {off} of {offAll} rate harder");
-                    }
-
             // GL10: a small move keeps the line (the lattice stands still)
             if (real.TryGetValue("A", out Func<float2, float> ground))
             {
@@ -205,6 +175,66 @@ namespace TrailBatch
                 q2.Shown = math.normalizesafe(EndOf(a) - q2.Start);
                 b = s_Guide.Solve(q2);
                 Check(b.Pos != null && math.distance(EndOf(a), EndOf(b)) < 60f, "TB-GL10", "the line jumps after a move of 3 m");
+            }
+
+            // GL12: the stroke counts. 25 m of way at 20 %, 50 m at 50 %, then ground of 36 %: the stroke is blue, both together are black
+            Func<float2, float> bend = p => p.x < -50f ? 25f - 0.2f * (p.x + 50f) : p.x < 0f ? -0.5f * p.x : -0.36f * p.x;
+            q = GuideOn(bend, SlopeBand.Blue);
+            q.Ahead = new float2(1f, 0f);
+            a = s_Guide.Solve(q);
+            q.Stroke = new[] { new float2(-75f, 0f), new float2(-50f, 0f), new float2(-25f, 0f), new float2(0f, 0f) };
+            b = s_Guide.Solve(q);
+            Check(a.Pos != null && !b.Past, "TB-GL12", "the stroke alone is blue");
+            foreach ((string what, TrailGuideLine l, bool want) in new[] { ("alone", a, false), ("with the stroke", b, true) })
+            {
+                if (l.Pos == null)
+                    continue;
+                var both = new List<float3>();
+                foreach (float2 p in q.Stroke)
+                    both.Add(new float3(p.x, p.y, 30f));
+                foreach (float2 p in l.Pos)
+                    TrailRules.AddRaw(both, p.x, p.y, 30f);
+                SlopeBand band = TrailRules.Profile(TrailRules.Smooth(both), bend).Band;
+                Check((band <= SlopeBand.Blue) == want, "TB-GL12", $"the line searched {what}: stroke and line rate {band}");
+            }
+            q.Stroke = new[] { new float2(-120f, 0f), new float2(0f, 0f) };
+            q.Target = SlopeBand.Green;
+            b = s_Guide.Solve(q);
+            Check(b.Pos == null && b.Past && !b.NoWay, "TB-GL12", "a line after a stroke that is past the rating");
+
+            // GL15: the tail: back until 30 m of drop, all of a flat stroke, and the same going up
+            var way = new float2[101];
+            for (int k = 0; k < way.Length; k++)
+                way[k] = new float2(10f * k, 0f);
+            Check(math.abs(TrailGuideRules.Tail(way, p => -0.2f * p.x, false).Length - 16) <= 1, "TB-GL15", "a tail on 20 %");
+            Check(TrailGuideRules.Tail(way, p => -p.x, false).Length == 7, "TB-GL15", "a tail on a wall is under two lengths of P");
+            Check(TrailGuideRules.Tail(way, p => -0.01f * p.x, false).Length == way.Length, "TB-GL15", "a tail on the flat");
+            Check(math.abs(TrailGuideRules.Tail(way, p => 0.2f * p.x, true).Length - 16) <= 1, "TB-GL15", "a tail uphill");
+
+            // GL13: only a lift station's lot is free near the start; the trail may begin beside another one
+            foreach (bool station in new[] { true, false })
+            {
+                var lot = new float2(station ? 10f : 20f, 0f);
+                q = GuideOn(p => -0.2f * p.x, SlopeBand.Green);
+                TrailGuideRules.Mark(q, new[] { TrailLot.Of(lot, new float2(1f, 0f), new float2(0f, 1f), new int2(2, 4), station) }, null, null);
+                a = s_Guide.Solve(q);
+                bool through = false;
+                for (float d = 0f; a.Pos != null && d < 60f; d += 1f)
+                {
+                    float2 p = math.abs(GuideAt(a.Pos, d) - lot);
+                    through |= p.x < 8f && p.y < 16f;
+                }
+                Check(a.Pos != null && through == station, "TB-GL13", station ? "the line does not leave through the station" : "the line crosses a lodge beside the start");
+            }
+
+            // GL14: a step of 10 m in the ground is a cliff, whatever the slope around it
+            for (float at = 100f; at < 107f; at += 2f)
+            {
+                float edge = at;
+                a = s_Guide.Solve(GuideOn(p => -0.2f * p.x - (p.x > edge && math.abs(p.y) < 80f ? 10f : p.x > edge ? 10f * math.saturate((p.x - edge) / 60f) : 0f), SlopeBand.Black));
+                Check(a.Pos != null, "TB-GL14", "no line around the step");
+                foreach (float2 p in a.Pos ?? new float2[0])
+                    Check(!(math.abs(p.x - edge) < 6f && math.abs(p.y) < 85f), "TB-GL14", "the line crosses the step at " + p);
             }
 
             // GL11: the time of a search on a worker (40 ms wanted; the check leaves room for a busy machine)
@@ -224,6 +254,18 @@ namespace TrailBatch
                 }
             Console.WriteLine($"  the suggested line: {worst:F1} ms for the slowest search");
             Check(worst < 80.0, "TB-GL11", $"{worst:F0} ms for a search");
+        }
+
+        private static float2 GuideAt(float2[] line, float at)
+        {
+            for (int i = 1; i < line.Length; i++)
+            {
+                float len = math.distance(line[i - 1], line[i]);
+                if (at <= len)
+                    return math.lerp(line[i - 1], line[i], at / math.max(len, 1e-4f));
+                at -= len;
+            }
+            return line[line.Length - 1];
         }
 
         private static Dictionary<string, Func<float2, float>> GuideGround()

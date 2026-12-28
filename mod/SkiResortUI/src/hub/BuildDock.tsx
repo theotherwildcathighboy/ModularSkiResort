@@ -273,10 +273,15 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: Order
   // the signs of the trail list's toggles: two words would not fit beside Keep to
   const glyph = (key: "groomed" | "guns", text: LocEntry, on: boolean, disabled: boolean, more: TipLine): JSX.Element => (
     <Tip tip={<TipLines lines={[t(text), more]} />}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, styles.dockChipNext, on && styles.dockGlyphButtonOn) }}
-        selected={on} disabled={disabled} onSelect={() => hubTriggers.setDrawRun(key, on ? 0 : 1)}>
-        <Glyph src={TRAIL_TOGGLE_GLYPH[key]} className={cx(styles.dockToggleGlyph, disabled && styles.dockToggleGlyphOff)} />
-      </Button>
+      {disabled ? (
+        // not a button: a disabled button takes no hover, so the reason would never show
+        <div className={cx(styles.dockGlyphButton, styles.dockGlyphButtonOff, styles.dockChipNext)}>
+          <Glyph src={TRAIL_TOGGLE_GLYPH[key]} className={cx(styles.dockToggleGlyph, styles.dockToggleGlyphOff)} />
+        </div>
+      ) : <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockGlyphButton, styles.dockChipNext, on && styles.dockGlyphButtonOn) }}
+        selected={on} onSelect={() => hubTriggers.setDrawRun(key, on ? 0 : 1)}>
+        <Glyph src={TRAIL_TOGGLE_GLYPH[key]} className={styles.dockToggleGlyph} />
+      </Button>}
     </Tip>
   );
   return [
