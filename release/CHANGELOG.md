@@ -113,6 +113,7 @@ Notes...
 - A trail that cannot be built is dropped, and nothing is charged. The text at the cursor says why.
 - To draw one trail in several strokes, turn off "Build on release".
 - Click a trail to change it. The dock then shows Split, Cut, Add point, Park, Trees and Delete.
+- Regrade brings a built trail to an easier rating, for example a black trail to blue. You see the cut, the fill and the price first, and Undo takes it all back.
 - One tool draws trails, graded roads and bowls. A graded road is the cat track of before, and the cat tracks in your saves stay as they are.
 - A trail you built can become a graded road later, and go back.
 - The tool warns when skiers must climb 10 m or more on foot. The new option "Smooth rolls" cuts a cat track through humps and fills dips.

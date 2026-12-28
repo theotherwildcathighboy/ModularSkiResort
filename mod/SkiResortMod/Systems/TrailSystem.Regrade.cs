@@ -42,10 +42,11 @@ namespace SkiResortMod.Systems
             }
             var step = new UndoStep { What = "regrade", Charged = TrailRules.ChargedForCost(cost) };
             Snapshot snap = Take(e);
-            GradeMsg why = WriteRegrade(e, solved.Raster, step, out string line);
+            GradeMsg why = WriteRegrade(e, solved.Raster, step, out string line, out bool blocked);
             if (!why.IsEmpty)
             {
-                SayGrade(why);
+                if (!blocked)
+                    SayGrade(why);   // blocked: the plan is closed, and the new solve gives the reason on the chip
                 Mod.Log.Info($"{Tag} [regrade] NOT DONE {SkiLog.Ent(e)}: {line} ({source})");
                 return;
             }

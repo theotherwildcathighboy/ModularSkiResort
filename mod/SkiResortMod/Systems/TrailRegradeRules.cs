@@ -478,6 +478,7 @@ namespace SkiResortMod.Systems
         /// <summary>The rolls beside the middle are evened out over this length along the trail, where the trail is regraded.</summary>
         private const float EvenM = 40f;
         private const float BankM = 0.7f;         // the steepest change beside the trail, m per m
+        private const float EndRise = 0.3f;       // the same from an end on: no hump at a joined trail or a station
         private const float JumpCells = 4f;
         private const float PadM = 4f;            // the changed cells and one more round them
         private const float FadeM = 20f;
@@ -776,7 +777,7 @@ namespace SkiResortMod.Systems
                                  out float _) != RateStatus.Rated)
                 return;
             SkiSlopeClassifier.AddSpine(rated, res.Spine, at);
-            res.Band = rated.Band;
+            res.Band = (SlopeBand)math.max((int)res.Band, (int)rated.Band);   // the live estimate must agree
             res.S = rated.DropGrade;
             res.P = rated.RatingGrade;
         }
@@ -792,7 +793,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The new ground, one height per cell of the heightmap in its own steps. The middle follows <paramref name="y"/>. Across the
         /// width every place moves by as much as the middle, so the side slope stays, and the rolls beside the middle are evened out. Beyond the
-        /// edges the change runs out over SideRunM. Between two legs of a zigzag the ground takes a share of both. The cells round both ends stay.
+        /// edges the change runs out over SideRunM. Between two legs of a zigzag the ground takes a share of both. The cells round both ends stay,
+        /// from there on a change grows by EndRise.
         /// Null: too large, or with <paramref name="unknown"/> a height at <paramref name="where"/> is no number.</summary>
         private static GradeRaster Ground(RegradeInput inp, SpineLine spine, float[] g, float[] y, float[] half, RegradeLimits limits, out bool unknown, out float2 where)
         {
@@ -856,7 +858,7 @@ namespace SkiResortMod.Systems
                     return null;
                 }
                 float end = math.sqrt(math.min(math.distancesq(c, spine.At[0]), math.distancesq(c, spine.At[n - 1])));
-                float room = math.min(limits.At(c, math.abs(m), out bool _), math.max(0f, end - math.length(map.Cell)));
+                float room = math.min(limits.At(c, math.abs(m), out bool _), EndRise * math.max(0f, end - math.length(map.Cell)));
                 float after = map.ToHeight(map.ToU16(before + math.clamp(m, -room, room))), change = after - before;
                 if (math.abs(change) < 0.75f * map.StepM)
                     continue;

@@ -95,6 +95,46 @@ namespace TrailBatch
             Check(math.abs(after(a) - ground(a)) < 1e-3f && math.abs(after(b) - ground(b)) < 1e-3f, where, $"an end moved: {after(a) - ground(a):F2}, {after(b) - ground(b):F2} m");
             Check(r.DepthM <= TrailRegrade.MaxDepthM + 0.1f, where, $"{r.DepthM:F1} m deep");
             Check(Wall(r.Raster) <= 1.25f, where, $"a bank gets {Wall(r.Raster):F2} m per m steeper");
+            float2 bank = EndBank(r.Raster, a, b);
+            s_EndBank = math.max(s_EndBank, new float3(bank, EndRise(r, ground, after)));
+            Check(bank.x <= 0.75f && bank.y <= 0.3f, where, $"within 20 m of an end the change grows by {bank.x:F2} m per m, from the end on by {bank.y:F2}");
+        }
+
+        private static float3 s_EndBank;          // the most of all cases: any two cells, from the end on, along the middle
+
+        /// <summary>The steepest bank the work adds along the middle within 20 m of both ends. (A filled hole counts too.)</summary>
+        private static float EndRise(RegradeResult r, Func<float2, float> ground, Func<float2, float> after)
+        {
+            float[] d = r.Spine.D;
+            int n = d.Length;
+            float worst = 0f;
+            float M(int k) => after(r.Spine.At[k]) - ground(r.Spine.At[k]);
+            for (int k = 0; k + 1 < n; k++)
+                if (d[k + 1] - d[0] <= 20f || d[n - 1] - d[k] <= 20f)
+                    worst = math.max(worst, math.abs(M(k + 1) - M(k)) / (d[k + 1] - d[k]));
+            return worst;
+        }
+
+        /// <summary>The steepest bank the work adds within 20 m of both ends, m per m: how much more one cell moves than the next, and how
+        /// much a cell moves for its distance from the end.</summary>
+        private static float2 EndBank(GradeRaster r, float2 a, float2 b)
+        {
+            GradeMap map = RegradeMap();
+            float worst = 0f, share = 0f;
+            float M(int t) => r.After[t] - r.Before[t];
+            for (int t = 0; t < r.Zone.Length; t++)
+            {
+                float2 c = map.TexelCenter(r.X0 + t % r.W, r.Z0 + t / r.W);
+                float d = math.min(math.distance(a, c), math.distance(b, c));
+                if (d > 20f)
+                    continue;
+                share = math.max(share, math.abs(M(t)) / math.max(1f, d));
+                if (t % r.W + 1 < r.W)
+                    worst = math.max(worst, math.abs(M(t) - M(t + 1)));
+                if (t + r.W < r.Zone.Length)
+                    worst = math.max(worst, math.abs(M(t) - M(t + r.W)));
+            }
+            return new float2(worst / 3.5f, share);
         }
 
         /// <summary>The most that the ground between two cells side by side gets steeper, m per m. (A cliff that is dug away gets no steeper.)</summary>
@@ -167,6 +207,15 @@ namespace TrailBatch
             Down("TB-RG2 a cliff of 40 m", Corners((0f, 1000f), (200f, 980f), (210f, 940f), (400f, 920f)), 400f, Blue, RegradeRefusal.TooDeep);
             Down("TB-RG2 a pitch at the very top", Corners((0f, 1000f), (200f, 934f), (600f, 900f)), 600f, Green, RegradeRefusal.TooDeep);
             Down("TB-RG2 a pitch at the very top that just fits", Corners((0f, 1000f), (200f, 940f), (600f, 900f)), 600f, Green, RegradeRefusal.None);
+            // it starts at 50 % and its mean is close under 25 %: the fill grows gently from the end on, so there is no hump
+            foreach (float m in new[] { 20f, 30f, 40f })
+            {
+                Func<float, float> fast = Corners((0f, 1000f), (m, 1000f - 0.5f * m), (300f, 1000f - 0.236f * 300f));
+                RegradeResult r = Down($"TB-RG2 the first {m:F0} m at 50 %", fast, 300f, Green, RegradeRefusal.None);
+                Func<float2, float> old = Along(fast), now = After(r, old);
+                float at10 = now(new float2(10f, 0f)) - old(new float2(10f, 0f));
+                Check(at10 > 0.5f && EndRise(r, old, now) <= 0.32f, "TB-RG2 a steep start", $"{m:F0} m at 50 %: the fill is {at10:F2} m at 10 m and grows by {EndRise(r, old, now):F2} m per m");
+            }
             Down("TB-RG2 a hump", Corners((0f, 1000f), (150f, 980f), (190f, 962f), (230f, 978f), (400f, 940f)), 400f, Green, RegradeRefusal.None);
             // the ground outside the stretch and its run-in and run-out stays
             Check(even.Ok && math.abs(even.Y[10] - even.Ground[10]) < 0.01f && even.LengthM < 250f, "TB-RG2 the rest stays", $"{even.LengthM:F0} m change of 400");
@@ -374,6 +423,10 @@ namespace TrailBatch
             Check(At(bed, "trails.FeaturesOf(v.Run).Length > 0", held) > 0 && At(bed, "HasComponent<PathwayData>(prefab)", way) > 0, "TB-RG engine", "trails with park features and paths keep their ground");
             int plan = At(bed, "public Plan PlanOf("), again = At(bed, "TrailRegrade.StillFree(", plan);
             Check(again > plan && At(bed, "CheckGuards(map, r, now", plan) > again && At(bed, "plan.Pre = m_Writer.Read(", plan) > again, "TB-RG engine", "Build reads the obstacles again before it writes");
+            // something new in the way at Build: no "Try again". The click drops the plan, so the next update solves again and the chip says why.
+            int ask = At(tool, "RequestRegrade("), drop = At(tool, "private void DropRegrade()");
+            Check(At(sys, "if (!blocked)", write) > 0 && At(CtSrc("TrailSystem.TrackEarth.cs"), "blocked = plan.Guard != GradeGuardKind.None;") > 0 &&
+                  At(tool, "DropRegrade();", ask) - ask < 120 && At(tool, "m_RegradeVersion = -1;", drop) > drop, "TB-RG engine", "a new obstacle at Build closes the plan without a notice");
             Check(tool.Contains("if (task.IsFaulted)") && !tool.Contains(".GetResult()"), "TB-RG engine", "a failed solve refuses, the tool stays on");
 
             // RG8
@@ -409,7 +462,10 @@ namespace TrailBatch
             }
             Check(wound > 25, "TB-RG8", $"{wound} of {tried} winding trails got an easier rating");
             if (alone)
+            {
                 Console.WriteLine($"  winding: {wound} of {tried} solved");
+                Console.WriteLine($"  the steepest added bank within 20 m of an end: {s_EndBank.x:F2}, from the end on {s_EndBank.y:F2}, along the middle {s_EndBank.z:F2}");
+            }
         }
 
         /// <summary>The rating of an outline without a center line, as a bowl is rated.</summary>

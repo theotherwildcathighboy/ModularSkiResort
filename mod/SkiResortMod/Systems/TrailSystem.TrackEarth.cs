@@ -453,9 +453,11 @@ namespace SkiResortMod.Systems
             return Bed.TryRegrade(map, ShapeOf(e), target, this, e, out input, out probe);
         }
 
-        /// <summary>Writes a solved regrade of <paramref name="e"/>: its ground goes on <paramref name="step"/>. Empty when written, else why not (nothing is written then).</summary>
-        private GradeMsg WriteRegrade(Entity e, GradeRaster solved, UndoStep step, out string line)
+        /// <summary>Writes a solved regrade of <paramref name="e"/>: its ground goes on <paramref name="step"/>. Empty when written, else why not (nothing is written then).
+        /// <paramref name="blocked"/>: something was built there since the solve.</summary>
+        private GradeMsg WriteRegrade(Entity e, GradeRaster solved, UndoStep step, out string line, out bool blocked)
         {
+            blocked = false;
             if (!Bed.TryMap(out GradeMap map, out string gate))
             {
                 line = "heightmap gate: " + gate;
@@ -463,6 +465,7 @@ namespace SkiResortMod.Systems
             }
             TrackBed.Plan plan = Bed.PlanOf(map, solved, this, e, "regrade");
             line = plan.Line;
+            blocked = plan.Guard != GradeGuardKind.None;
             if (!plan.Refusal.IsEmpty)
                 return plan.Refusal;
             if (!Bed.Write(map, plan, "regrade"))

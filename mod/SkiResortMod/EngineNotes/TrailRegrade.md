@@ -29,13 +29,14 @@ The live estimate and the finished rating read the same window, so the solve doe
 
 Both ends keep their height, so a joined trail, a cat track or a lift station at an end needs nothing. The game reads the height at a point from the
 cells round it. So no cell within a cell's diagonal of an end moves. The line itself stays for these meters too. If it then finds no answer, it may move
-there and only the cells stay.
+there and only the cells stay. From there on a cell moves at most 0.3 m per meter of distance (`EndRise`). So a trail that starts at 50 % gets no hump
+at the trail or the station it joins.
 
 A mean slope close under the limit leaves no room for 92 %, or the work is deeper than 12 m. Then the solve aims at 96.5 %. A mean at the limit or over it is EndToEnd. One from 90 % of it
 on without an answer is TooClose.
 
 The rating of a trail is the smaller of two measures: its easiest line and its center line. So the center line in the band is enough, also where the
-easiest line reads harder. The finished ground is rated the way the game does it, in the heightmap's own steps. If it misses the
+easiest line reads harder. The live estimate reads the center line alone, so both must be in the band. The finished ground is rated the way the game does it, in the heightmap's own steps. If it misses the
 rating, the solve tries twice more with a gentler aim, then refuses.
 
 ## The ground
@@ -78,7 +79,8 @@ gets none either: its features stand on the ground they were built for.
 ## Build
 
 The write is the ground the player saw. Something may have been built there while the plan was open. So `PlanOf` reads the lots, the ways, the lifts and the
-water again and refuses when a changed cell is too near (`StillFree`, `GradeGuards.Check`). Then the offer is solved again. `PlanOf` reads the base map and moves each cell by what the solve moved it. The solve read the
+water again and refuses when a changed cell is too near (`StillFree`, `GradeGuards.Check`). No notice says so: the plan closes and the offer is solved
+again with what stands there now. It avoids the new thing, or the chip is off and its tooltip gives the reason. `PlanOf` reads the base map and moves each cell by what the solve moved it. The solve read the
 heights with the ground that roads and lots lay over the map, so the change is carried over, not the height. If more than a quarter of the changed
 cells are not at the height that was solved, nothing is written.
 
@@ -93,13 +95,13 @@ signature, the signs by their height check (`Drifted`).
 
 ## Measured
 
-Five test cities have 89 trails harder than green. On their real heights 51 of them reach the next easier rating:
+Five test cities have 89 trails harder than green. On their real heights 49 of them reach the next easier rating:
 
-- 29 of 35 black trails reach blue.
+- 28 of 35 black trails reach blue.
 - 12 of 13 double black trails reach black.
-- 10 of 41 blue trails reach green.
+- 9 of 41 blue trails reach green.
 
-The others are too steep from end to end, too close to the limit, or need more than 12 m. None gets two ratings easier. All 51 rate as promised on
-the finished ground. The earth is 3,000 to 220,000 m3. A solve takes 1 to 29 ms on the worker.
+The others are too steep from end to end, too close to the limit, or need more than 12 m. None gets two ratings easier. All 49 rate as promised on
+the finished ground. Without the gentle start at the ends it would be 51. The earth is 3,000 to 220,000 m3. A solve takes 1 to 30 ms on the worker.
 
 Tests: tests/TrailBatch, `TB-RG`. `TB_ONLY=RG` runs these alone and prints a table.
