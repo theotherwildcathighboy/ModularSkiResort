@@ -51,4 +51,7 @@ whose prefab has ParkData. Game 1.7.0 gave every Park three rules that 1.6.4 did
 - OffSeasonStaffSystem takes a lodge's full staff from WorkplaceData.m_MaxWorkers on every poll. MountainJobs reads it for an off-road
   lodge. So placed lodges follow, and the game's tick lays the surplus off.
 - A new lodge starts at the row (CityServiceWorkplaceInitializeSystem.cs:98-102).
+- Another mod can write the same values in its own load step. Realistic Workplaces And Households sets the jobs of park buildings
+  from the floor area. The load order of the mods decides which value is last.
+- So the first pass after the load compares seats, jobs and upkeep again. It writes only a value that changed.
 - The shipped prefab files keep their numbers (LodgeDef.PrefabUpkeep / PrefabJobs).

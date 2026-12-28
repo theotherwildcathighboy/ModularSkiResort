@@ -4,7 +4,8 @@
 //  P2 visitor icons: VisitorNotifications is removed from our buildings (the game re-adds it at every load, so the pass repeats).
 //  P3 capacity: the VisitLocationData of our prefab entities is removed (lodges get their lunch seats as capacity instead).
 //  P4 bus depot leisure: the depot's LeisureProvider data and instance tag are removed, so leisure seekers skip it.
-//  P5 running costs: the lodge prefabs' upkeep and workplaces, the school's workplaces and the bus depot's upkeep = SkiCatalog, at every Game load.
+//  P5 running costs: the lodge prefabs' upkeep and workplaces, the school's workplaces and the bus depot's upkeep = SkiCatalog, at every
+//     Game load and once more at the first pass (KeepCatalogValues), with P3's seats: a mod that loads after ours can write them last.
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
@@ -46,6 +47,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_OurPrefabs = new HashSet<Entity>();
         private readonly HashSet<Entity> m_DepotPrefabs = new HashSet<Entity>();
         private bool m_Armed, m_Disabled, m_FirstPassDone, m_FirstPassLinePending;
+        private readonly Dictionary<Entity, int> m_SeatsByPrefab = new Dictionary<Entity, int>();   // lodge prefab -> its catalog seats
         private ErrorLatch m_Error;
 
         // Counts for the DUMP / the first-pass line (this load).
@@ -191,6 +193,7 @@ namespace SkiResortMod.Systems
             m_Disabled = m_FirstPassDone = m_FirstPassLinePending = false;
             m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = m_SeatsSet = 0;
             m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = m_CostsSet = 0;
+            m_SeatsByPrefab.Clear();
             m_OurPrefabs.Clear();
             m_DepotPrefabs.Clear();
             m_DroppedLastPass.Clear();
@@ -236,6 +239,7 @@ namespace SkiResortMod.Systems
                         EntityManager.SetComponentData(prefab, new VisitLocationData { m_Capacity = seats });
                     else
                         EntityManager.AddComponentData(prefab, new VisitLocationData { m_Capacity = seats });
+                    m_SeatsByPrefab[prefab] = seats;
                     m_SeatsSet++;
                     seatsLine.Append(' ').Append(names[i]).Append(' ').Append(seats).Append(';');
                     if (before != seats)
@@ -281,8 +285,11 @@ namespace SkiResortMod.Systems
                 if (prefab == Entity.Null || !EntityManager.TryGetComponent(prefab, out WorkplaceData workplace))
                     continue;
                 int was = workplace.m_MaxWorkers;
-                workplace.m_MaxWorkers = d.Jobs;
-                EntityManager.SetComponentData(prefab, workplace);   // perf-sync-ok: once per load
+                if (was != d.Jobs)
+                {
+                    workplace.m_MaxWorkers = d.Jobs;
+                    EntityManager.SetComponentData(prefab, workplace);   // perf-sync-ok: at the load and its first pass, only a changed value
+                }
                 m_CostsSet++;
                 line.Append(' ').Append(d.Prefab).Append(" jobs ").Append(d.Jobs).Append(';');
                 if (was != d.Jobs)
@@ -307,8 +314,11 @@ namespace SkiResortMod.Systems
                 if (d.Jobs > 0 && EntityManager.TryGetComponent(prefab, out WorkplaceData workplace))
                 {
                     jobsWas = workplace.m_MaxWorkers;
-                    workplace.m_MaxWorkers = d.Jobs;
-                    EntityManager.SetComponentData(prefab, workplace);
+                    if (jobsWas != d.Jobs)
+                    {
+                        workplace.m_MaxWorkers = d.Jobs;
+                        EntityManager.SetComponentData(prefab, workplace);
+                    }
                 }
                 if (upkeepWas < 0 && jobsWas < 0)
                     continue;
@@ -349,7 +359,7 @@ namespace SkiResortMod.Systems
         private int WriteUpkeep(Entity prefab, int upkeep)
         {
             int was = -1;
-            if (EntityManager.TryGetBuffer(prefab, isReadOnly: false, out DynamicBuffer<ServiceUpkeepData> upkeeps))
+            if (EntityManager.TryGetBuffer(prefab, isReadOnly: true, out DynamicBuffer<ServiceUpkeepData> upkeeps))
             {
                 for (int k = 0; k < upkeeps.Length; k++)
                 {
@@ -357,17 +367,42 @@ namespace SkiResortMod.Systems
                     if (u.m_Upkeep.m_Resource != Game.Economy.Resource.Money)
                         continue;
                     was = u.m_Upkeep.m_Amount;
-                    u.m_Upkeep.m_Amount = upkeep;
-                    upkeeps[k] = u;
+                    if (was != upkeep)
+                    {
+                        u.m_Upkeep.m_Amount = upkeep;
+                        DynamicBuffer<ServiceUpkeepData> writable = EntityManager.GetBuffer<ServiceUpkeepData>(prefab);
+                        writable[k] = u;
+                    }
                     break;
                 }
             }
-            if (was >= 0 && EntityManager.TryGetComponent(prefab, out ConsumptionData consumption))
+            if (was >= 0 && EntityManager.TryGetComponent(prefab, out ConsumptionData consumption) && consumption.m_Upkeep != upkeep)
             {
                 consumption.m_Upkeep = upkeep;   // the editor's and the dev panel's readers
-                EntityManager.SetComponentData(prefab, consumption);   // perf-sync-ok: once per load
+                EntityManager.SetComponentData(prefab, consumption);   // perf-sync-ok: at the load and its first pass, only a changed value
             }
             return was;
+        }
+
+        /// <summary>P3 and P5 again at the first pass: another mod can write the jobs, the upkeep or the seats of our prefabs in its own load step,
+        /// after ours (the order is the mods' load order). Only a value that changed is written, one line per load when there was one.</summary>
+        private void KeepCatalogValues()
+        {
+            var changes = new System.Text.StringBuilder();
+            int costs = m_CostsSet;
+            foreach (KeyValuePair<Entity, int> s in m_SeatsByPrefab)
+            {
+                if (!EntityManager.TryGetComponent(s.Key, out VisitLocationData v) || v.m_Capacity == s.Value)
+                    continue;
+                EntityManager.SetComponentData(s.Key, new VisitLocationData { m_Capacity = s.Value });   // perf-sync-ok: the load's first pass, only a changed value
+                changes.Append(" seats ").Append(v.m_Capacity).Append(" -> ").Append(s.Value).Append(';');
+            }
+            WriteRunningCosts(changes);
+            WriteSchoolJobs(changes);
+            WriteDepotCosts(changes);
+            m_CostsSet = costs;
+            if (changes.Length > 0)
+                Mod.Log.Info($"ParkRules [prefabs]: another mod changed our buildings during the load, the catalog's values are back:{changes}");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -399,6 +434,8 @@ namespace SkiResortMod.Systems
         {
             m_Passes++;
             HarvestFix();
+            if (!m_FirstPassDone)
+                KeepCatalogValues();
             if (m_FirstPassLinePending)
             {
                 // The first pass's counts: its job and its buffer finished long ago (one pass is 1024 frames), so this waits for nothing.
