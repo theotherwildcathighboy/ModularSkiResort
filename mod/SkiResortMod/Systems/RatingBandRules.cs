@@ -29,8 +29,12 @@ namespace SkiResortMod.Systems
         /// <paramref name="n"/> points, skied from its higher end. For each point, the distance to the first place DropM lower
         /// (between two points by proportion); S = DropM / the shortest of them. A line that never drops DropM: its whole drop over its
         /// whole length. <paramref name="open"/>: scratch of at least n ints. O(n).</summary>
-        public static float DropGrade(float[] h, float[] d, int n, int[] open)
+        public static float DropGrade(float[] h, float[] d, int n, int[] open) => DropGrade(h, d, n, open, out float _, out float _);
+
+        /// <summary>The same with the place of that stretch: <paramref name="fromD"/> and <paramref name="toD"/> are distances along the line.</summary>
+        public static float DropGrade(float[] h, float[] d, int n, int[] open, out float fromD, out float toD)
         {
+            fromD = toD = 0f;
             if (h == null || d == null || open == null || n < 2 || n > h.Length || n > d.Length || n > open.Length)
                 return 0f;
             bool down = h[0] >= h[n - 1];
@@ -47,9 +51,14 @@ namespace SkiResortMod.Systems
                 {
                     int from = open[head++], before = i - step;
                     float t = (h[before] - (h[from] - DropM)) / (h[before] - hi);
-                    float run = System.Math.Abs(d[before] + (d[i] - d[before]) * t - d[from]);
+                    float place = d[before] + (d[i] - d[before]) * t;
+                    float run = System.Math.Abs(place - d[from]);
                     if (run < shortest)
+                    {
                         shortest = run;
+                        fromD = System.Math.Min(place, d[from]);
+                        toD = System.Math.Max(place, d[from]);
+                    }
                 }
                 while (head < tail && h[open[tail - 1]] <= hi)
                     tail--;
@@ -60,6 +69,8 @@ namespace SkiResortMod.Systems
             {
                 drop = System.Math.Abs(h[0] - h[n - 1]);
                 over = d[n - 1] - d[0];
+                fromD = d[0];
+                toD = d[n - 1];
             }
             return over > 0f ? drop / over : 0f;
         }
@@ -90,6 +101,91 @@ namespace SkiResortMod.Systems
                 }
             }
             return steepest;
+        }
+
+        /// <summary>The first limits past <paramref name="band"/>: a trail turns harder than it when S or P reaches one. Infinite past
+        /// DoubleBlack; Flat counts as Green.</summary>
+        public static void LimitsPast(SlopeBand band, out float s, out float p)
+        {
+            s = band <= SlopeBand.Green ? BlueS : band == SlopeBand.Blue ? BlackS : band == SlopeBand.Black ? DoubleBlackS : float.PositiveInfinity;
+            p = band <= SlopeBand.Green ? BlueP : band == SlopeBand.Blue ? BlackP : band == SlopeBand.Black ? DoubleBlackP : float.PositiveInfinity;
+        }
+
+        /// <summary>The rating comes from S, a long stretch, and not from the steepest pitch: P alone would rate easier.</summary>
+        public static bool DropDecides(float s, float p) => BandOf(s, p) > BandOf(0f, p);
+
+        /// <summary>How much more drop a line takes before it rates harder than <paramref name="keep"/>, when it goes on from its last point as
+        /// steep as its last <paramref name="endM"/> m (<paramref name="window"/> = the length of P). A line that goes up from its first point
+        /// goes on upward: skied down, that is ground above its start. Infinite when going on like that never turns it. The line must
+        /// not rate harder than <paramref name="keep"/> yet. The same S and P as the rating, solved for the added length. O(n), no allocation.</summary>
+        public static float Budget(float[] h, float[] d, int n, SlopeBand keep, float window, float endM)
+        {
+            if (h == null || d == null || n < 2 || n > h.Length || n > d.Length)
+                return float.PositiveInfinity;
+            int e = n - 1;
+            float sign = h[0] >= h[e] ? 1f : -1f;   // Fall(i) = how far point i lies above the last one on a way down, below it on a way up
+            float Fall(int i) => sign * (h[i] - h[e]);
+            float Run(int i) => d[e] - d[i];
+            int back = e - 1;
+            while (back > 0 && Run(back) < endM)
+                back--;
+            float g = Run(back) > 0.5f ? Fall(back) / Run(back) : 0f;
+            LimitsPast(keep, out float sLimit, out float pLimit);
+            if (!(g > 0f) || float.IsInfinity(sLimit))
+                return float.PositiveInfinity;
+            float left = float.PositiveInfinity, total = Fall(0), length = Run(0);
+
+            // S: a point that lies f above the end reaches DropM after (DropM - f) more drop; it counts when that whole way is steep enough.
+            float highest = float.NegativeInfinity;
+            bool dropped = false;
+            for (int i = 0; i < n; i++)
+            {
+                highest = System.Math.Max(highest, Fall(i));
+                dropped |= highest - Fall(i) >= DropM;
+                float more = DropM - Fall(i);
+                if (more > 0f && more < left && Run(i) + more / g <= DropM / sLimit)
+                    left = more;
+            }
+            // Without DropM of drop anywhere the whole line is S.
+            if (!dropped && total >= sLimit * length)
+                return 0f;
+            if (!dropped && g > sLimit)
+            {
+                float more = (sLimit * length - total) / (1f - sLimit / g);
+                if (total + more <= DropM && more < left)
+                    left = more;
+            }
+
+            // P: over a line shorter than the window it is the whole line, then the last window of it. y = the added length.
+            float first = System.Math.Max(0f, window - length);
+            if (length < window)
+            {
+                if (total >= pLimit * length)
+                    return 0f;
+                if (g > pLimit)
+                {
+                    float y = (pLimit * length - total) / (g - pLimit);
+                    if (y <= first)
+                        left = System.Math.Min(left, y * g);
+                }
+            }
+            float before = float.NaN, beforeY = 0f;   // the fall of the last window over its limit, at the added length before
+            for (int i = 0; i < n; i++)
+            {
+                float y = window - Run(i);   // the window that starts at point i ends y past the end
+                if (y < 0f && i < e && window - Run(i + 1) <= 0f)
+                    continue;
+                float over = g * y + Fall(i) - pLimit * window;
+                if (y >= first && over >= 0f)
+                {
+                    float at = float.IsNaN(before) ? y : before >= 0f ? beforeY : beforeY + (y - beforeY) * before / (before - over);
+                    left = System.Math.Min(left, System.Math.Max(0f, at) * g);
+                    break;
+                }
+                before = over;
+                beforeY = y;
+            }
+            return left;
         }
 
         /// <summary>The trail rates easier than its steepest pitch reads as ground: the texts that show the pitch say why.</summary>

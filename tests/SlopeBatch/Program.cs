@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -4551,6 +4552,7 @@ namespace SlopeBatch
             ProfileSweep(1, 0.03, 0.97, 0.10);
             ProfileSweep(2, 0.05, 0.96, 0.20);
             RuleUnits();
+            BudgetTests();
         }
 
         private static void PlaceCase(string name, double len, double width, double at, double pitchM, double pitch, double rest, double wantS, SlopeBand want)
@@ -4734,9 +4736,135 @@ namespace SlopeBatch
             Check(Math.Abs(RatingBandRules.DropGrade(new[] { 24f, 4f, 0f }, new[] { 0f, 50f, 200f }, 3, open) - 0.12f) < 1e-5, u, "under 30 m: the whole line");
             Check(Math.Abs(RatingBandRules.DropGrade(new[] { 30f, 0f }, new[] { 0f, 100f }, 2, open) - 0.30f) < 1e-5, u, "exactly 30 m");
             Check(RatingBandRules.DropGrade(new[] { 10f }, new[] { 0f }, 1, open) == 0f && RatingBandRules.DropGrade(null, null, 0, open) == 0f, u, "no line");
+            RatingBandRules.DropGrade(h, d, 4, open, out float dropFrom, out float dropTo);
+            Check(Math.Abs(dropFrom - 100f) < 1e-3 && Math.Abs(dropTo - 137.5f) < 1e-3, u, "the place of S " + dropFrom + " to " + dropTo);
+            RatingBandRules.DropGrade(up, ud, 4, open, out dropFrom, out dropTo);
+            Check(Math.Abs(dropFrom - 112.5f) < 1e-3 && Math.Abs(dropTo - 150f) < 1e-3, u, "the place of S on the line reversed " + dropFrom + " to " + dropTo);
+            Check(RatingBandRules.DropDecides(0.46f, 0.55f) && !RatingBandRules.DropDecides(0.46f, 0.62f) && !RatingBandRules.DropDecides(0.2f, 0.3f), u, "S or P decides");
             Check(RatingBandRules.Easier(SlopeBand.Blue, 0.53f) && !RatingBandRules.Easier(SlopeBand.Black, 0.53f) && !RatingBandRules.Easier(SlopeBand.Black, 0.30f), u, "easier");
         }
 
+
+        // A line of straight pieces (length, grade) in 2 m steps, from its top. up = drawn from its lower end.
+        private static void Pieces(double[] lens, double[] grades, bool up, out float[] h, out float[] d, out int n)
+        {
+            double total = lens.Sum();
+            n = Math.Max(2, (int)Math.Ceiling(total / 2) + 1);
+            h = new float[n + 200];
+            d = new float[n + 200];
+            for (int i = 0; i < n; i++)
+            {
+                double at = Math.Min(total, i * total / (n - 1)), y = 0, left = up ? total - at : at;
+                for (int k = 0; k < lens.Length && left > 0; k++)
+                {
+                    y -= grades[k] * Math.Min(left, lens[k]);
+                    left -= lens[k];
+                }
+                h[i] = (float)y;
+                d[i] = (float)at;
+            }
+        }
+
+        /// <summary>RatingBandRules.Budget against the rating itself: the line goes on at the grade of its last 20 m, and the drop at which
+        /// BandOf first passes the rating to keep is what Budget promised.</summary>
+        private static void BudgetTests()
+        {
+            const string w = "difficulty/budget";
+            const float window = 30f, end = 20f;
+            var open = new int[1000];
+            SlopeBand Rate(float[] h, float[] d, int n) =>
+                RatingBandRules.BandOf(RatingBandRules.DropGrade(h, d, n, open), RatingBandRules.SteepestWindow(h, d, n, window, out int _, out int _));
+            float Left(double[] lens, double[] grades, bool up, SlopeBand keep)
+            {
+                Pieces(lens, grades, up, out float[] h, out float[] d, out int n);
+                return RatingBandRules.Budget(h, d, n, keep, window, end);
+            }
+            bool Near(float a, double b) => Math.Abs(a - b) <= 0.05;
+
+            foreach (bool up in new[] { false, true })
+            {
+                string way = up ? " (drawn uphill)" : "";
+                double[] Way(params double[] a) => up ? a.Reverse().ToArray() : a;
+                // 100 m at 10 %, then 40 m at 50 %: with x m more, S = 30 / (40 + 2x + 10 (10 - x)) = 45 % at x = 9.2
+                Check(Near(Left(Way(100, 40), Way(0.10, 0.50), up, SlopeBand.Blue), 9.17), w, "step 50 %: " + Left(Way(100, 40), Way(0.10, 0.50), up, SlopeBand.Blue) + way);
+                // a steep start with a flat end: silence
+                Check(float.IsInfinity(Left(Way(40, 60), Way(0.50, 0.0), up, SlopeBand.Blue)), w, "a flat end" + way);
+                Check(float.IsInfinity(Left(Way(40, 60), Way(0.50, 0.40), up, SlopeBand.Blue)) || Left(Way(40, 60), Way(0.50, 0.40), up, SlopeBand.Blue) >= 0f, w, "a gentler end" + way);
+                // the limits themselves: a plane just under never turns, a pitch on the limit does
+                Check(float.IsInfinity(Left(Way(200), Way(0.4499), up, SlopeBand.Blue)), w, "a plane under 45 %" + way);
+                Check(!float.IsInfinity(Left(Way(200, 20), Way(0.10, 0.4501), up, SlopeBand.Blue)), w, "a pitch on 45 %" + way);
+                // the pitch limit comes first: 70 % ground after a plane of 20 %
+                Check(Left(Way(200, 20), Way(0.20, 0.70), up, SlopeBand.Blue) < 6f, w, "a 70 % pitch: " + Left(Way(200, 20), Way(0.20, 0.70), up, SlopeBand.Blue) + way);
+                Check(float.IsInfinity(Left(Way(200, 40), Way(0.20, 0.90), up, SlopeBand.DoubleBlack)), w, "nothing is harder than double black" + way);
+            }
+            Check(float.IsInfinity(RatingBandRules.Budget(null, null, 0, SlopeBand.Blue, window, end)) && float.IsInfinity(RatingBandRules.Budget(new float[1], new float[1], 1, SlopeBand.Blue, window, end)), w, "no line");
+
+            // random lines, both ways, every rating to keep that they still have
+            var rnd = new System.Random(410);
+            int counted = 0, silent = 0, bad = 0, shown = 0;
+            double worst = 0;
+            string worstAt = "";
+            for (int c = 0; c < 15000; c++)
+            {
+                int parts = 1 + rnd.Next(4);
+                var lens = new double[parts];
+                var grades = new double[parts];
+                for (int k = 0; k < parts; k++)
+                {
+                    lens[k] = 12 + rnd.NextDouble() * 70;
+                    grades[k] = rnd.NextDouble() * 0.85 - (rnd.Next(6) == 0 ? 0.3 : 0.0);
+                }
+                bool up = c % 2 == 1;
+                Pieces(lens, grades, up, out float[] h, out float[] d, out int n);
+                if (d[n - 1] < window)
+                    continue;
+                SlopeBand now = Rate(h, d, n), keep = (SlopeBand)Math.Max(1, Math.Min(3, (int)now + rnd.Next(2)));
+                if (now > keep)
+                    continue;
+                float left = RatingBandRules.Budget(h, d, n, keep, window, end);
+                // walk on, 0.25 m of drop at a time
+                int b = n - 2;
+                while (b > 0 && d[n - 1] - d[b] < end)
+                    b--;
+                double run = d[n - 1] - d[b], g = Math.Abs(h[b] - h[n - 1]) / run, sign = h[n - 1] <= h[b] ? -1 : 1;
+                bool onward = (h[0] >= h[n - 1]) == (sign < 0) && g > 0.01;
+                double turned = double.PositiveInfinity;
+                for (double drop = 0.25; onward && drop <= 32; drop += 0.25)
+                {
+                    int more = Math.Max(1, (int)Math.Ceiling(drop / g / 2));
+                    if (n + more > h.Length)
+                        break;
+                    for (int k = 1; k <= more; k++)
+                    {
+                        h[n - 1 + k] = (float)(h[n - 1] + sign * drop * k / more);
+                        d[n - 1 + k] = (float)(d[n - 1] + drop / g * k / more);
+                    }
+                    if (Rate(h, d, n + more) > keep)
+                    {
+                        turned = drop;
+                        break;
+                    }
+                }
+                bool says = left <= 20f, turns = turned <= 20;
+                if (!says && !turns)
+                {
+                    silent++;
+                    continue;
+                }
+                counted++;
+                shown += says ? 1 : 0;
+                double off = Math.Abs(Math.Min(left, 40) - Math.Min(turned, 40));
+                if (off > 1.5)
+                    bad++;
+                if (off > worst)
+                {
+                    worst = off;
+                    worstAt = "#" + c + (up ? " up " : " down ") + string.Join(" ", lens.Zip(grades, (l, q) => l.ToString("0") + "@" + q.ToString("0.00"))) + ": " + now + ", keep " + keep + ", said " + left + ", turned " + turned;
+                }
+            }
+            Console.WriteLine("INFO  budget: " + counted + " counted, " + silent + " silent, " + shown + " shown, " + bad + " over 1.5 m off, worst " + worst.ToString("0.00") + " m at " + worstAt);
+            Check(counted > 500 && silent > 500 && bad <= counted / 200, w, bad + " of " + counted + " more than 1.5 m off; worst " + worst.ToString("0.00") + " " + worstAt);
+        }
 
         /// <summary>SkiSlopeClassifier.SteepestPatchShown.
         /// (a) unit cases.

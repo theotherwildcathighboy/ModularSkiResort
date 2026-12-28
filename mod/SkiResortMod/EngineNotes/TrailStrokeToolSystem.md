@@ -49,7 +49,7 @@ tool opens and when a trail changed, because the simulation may be paused.
 
 ## Readout and overlay
 
-- **Readout** (`TrailTooltipSystem`). While drawing, it shows the live shape every `LiveEveryFrames`. It covers the steepest window and where it lies. It also covers the length, the drop, the width, the fee, the skiers a day, the winter snow shares, a missing sign and the snaps. On a hovered trail it shows the rating from the ring rater (the hub's band), the refund and the name. While a handle is dragged, it shows the new width and the fee delta.
+- **Readout** (`TrailTooltipSystem`). While drawing, it shows the live shape every `LiveEveryFrames`. It covers the stretch that decides the rating and where it lies. It also covers the length, the drop, the width, the fee, the skiers a day, the winter snow shares, a missing sign and the snaps. On a hovered trail it shows the rating from the ring rater (the hub's band), the refund and the name. While a handle is dragged, it shows the new width and the fee delta.
 - **Overlay.** The pending trail shows the vanilla preview tint (`RenderingSettingsData.m_HoveredColor`, the color of a Temp area border) as a translucent corridor with dashed walls. While Create is off it shows `m_ErrorColor`. Its spine shows the grade band colors. A built trail has solid white walls and no fill. The cursor ring shows the width. Every trail shows its spine colored by the local grade band, with two edge lines. The hovered trail is brighter. The picked trail shows its handles. The overlay also shows the junctions, the stroke or the dragged preview, the snap target and the steepest window.
 - **Overlay cost (r245).** Each overlay line costs about 1.65 us of the main thread (2.6 us with two terrain samples). So the overlay draws as few lines as show the same picture (`TrailOverlayRules`):
   - The raw stroke draws only past the live shape. The live shape ends on the raw sample the raw line goes on from (`TrailRules.Smooth` keeps the ends).
@@ -63,7 +63,7 @@ tool opens and when a trail changed, because the simulation may be paused.
   - The built trails come from flat NativeArrays (`TrailOverlayFlat`, copied when `BuildDrawn` runs). `TrailOverlayKernel.DrawBuilt` draws them,
     with the hovered trail brighter and the dragged trail left out (TrailBatch TB-OV7: its lines equal the managed loop's).
   - Every other overlay call of the tool goes into a queue on the main thread (`TrailOverlayQueue`, the Buffer's own signatures). These are the
-    junctions, bowls, the cursor ring, pending pieces, the stroke, the live shape, handles, snaps and the steepest window. The job replays the queue
+    junctions, bowls, the cursor ring, pending pieces, the stroke, the live shape, handles, snaps and the stretch that decides the rating. The job replays the queue
     after the built trails. A translucent line blends in buffer order, so the order stays the one the main thread drew. No draw code of the tool writes the
     buffer itself (TB-OV7 source guard).
   - `Draw` completes last frame's job before it clears the queue or rebuilds the arrays. Nothing allocates per frame.

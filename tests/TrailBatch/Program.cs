@@ -351,6 +351,16 @@ namespace TrailBatch
             // the pitch drops 24 m; 60 m more at 10 % make the 30 m: S = 30 / 100. P = 60 % alone makes it black.
             Check(Near(p.DropGrade, 0.3f, 0.01f) && p.Band == RatingBandRules.BandOf(p.DropGrade, p.MaxGrade) && p.Band > SkiSlopeClassifier.BandOf(p.MeanGrade), "TB-8c",
                   $"the pitch rates the trail ({p.Band}, S {p.DropGrade}) above its mean ({SkiSlopeClassifier.BandOf(p.MeanGrade)})");
+
+            // the drop that is left: 40 m at 50 % after a gentle way, blue so far. With x m more the steepest 30 m are
+            // 20 + x of the pitch and 10 - x of the 10 % above it: 45 % at x = 9.2
+            h = q => 2000f - 0.1f * q.y - 0.4f * math.max(0f, q.y - 360f);
+            p = TrailRules.Profile(s, h, true);
+            Check(p.Band == SlopeBand.Blue && p.LeftBand == SlopeBand.Blue && Near(p.LeftM, 9.17f, 0.1f), "TB-8e", $"{p.LeftM} m left before {p.LeftBand + 1}, want 9.2 before Black");
+            p = TrailRules.Profile(s, h, true, SlopeBand.Black);
+            Check(p.LeftM == 0f && p.LeftBand == SlopeBand.Black, "TB-8f", $"kept to black: {p.LeftM} m left, want no count");
+            p = TrailRules.Profile(s, h, true, SlopeBand.Green);
+            Check(p.LeftM == 0f && TrailRules.Profile(s, h).LeftM == 0f, "TB-8g", "a trail past its rating, and a caller that does not ask, get no count");
         }
 
         // TB-9..12: money

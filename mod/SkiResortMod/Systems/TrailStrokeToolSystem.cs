@@ -62,6 +62,8 @@ namespace SkiResortMod.Systems
             /// drawing recomputes it (LiveStale).</summary>
             public byte Kind;
             public int Flags;
+            /// <summary>The dock's Keep to rating this readout counted to (TrailProfile.LeftM), Flat = any.</summary>
+            public SlopeBand Target;
             /// <summary>The band and grade are the spine profile's estimate (the tooltip says "about"): the ring rater runs only once the
             /// stroke has held still RingSettleFrames, and on the release (TrailRules.RingDue).</summary>
             public bool Estimate;
@@ -776,7 +778,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
-        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != StrokeFlags);
+        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != StrokeFlags || Current.Target != TargetBand);
 
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn). <paramref name="rate"/>: with the
         /// ring rater, else the profile's estimate.</summary>
@@ -793,9 +795,9 @@ namespace SkiResortMod.Systems
         /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
         private Live Readout(TrailShape shape, int flags, bool rate)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = flags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = flags, Target = TargetBand };
             Func<float2, float> height = Height();
-            live.Profile = TrailRules.Profile(shape, height);
+            live.Profile = TrailRules.Profile(shape, height, m_Mode == Mode.Drawing && !CatTrackMode, TargetBand);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use
             SlopeBand ringBand = SlopeBand.Flat;
             float ringGrade = 0f;
@@ -1456,15 +1458,18 @@ namespace SkiResortMod.Systems
 
         private static readonly List<float3> s_SteepPts = new List<float3>();   // DrawSteepest's points (main thread only)
 
-        /// <summary>The steepest window as a thick bar in the color of its ground (SteepBand) with a white rim between its two ends on the spine. Every
+        /// <summary>The stretch that makes the rating as a thick bar with a white rim: a long one in the color of the rating, else the steepest
+        /// window in the color of its ground (SteepBand). Every
         /// rim step first, then every color step: a rim drawn after a color step would cover its round cap (stacked arcs at close zoom).</summary>
         private static void DrawSteepest(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, TrailProfile p)
         {
-            if (s == null || s.Count < 2 || !(p.SteepToM > p.SteepFromM))
+            bool drop = p.DropDecides;
+            float from = drop ? p.DropFromM : p.SteepFromM, to = drop ? p.DropToM : p.SteepToM;
+            if (s == null || s.Count < 2 || !(to > from))
                 return;
-            UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)p.SteepBand, p.MaxGrade, SlopeBandColors.EuNow);
+            UnityEngine.Color c = SlopeBandColors.SchemeColor((byte)(drop ? p.Band : p.SteepBand), drop ? p.DropGrade : p.MaxGrade, SlopeBandColors.EuNow);
             c.a = 1f;
-            DrawBar(buffer, ref hd, s, TrailRules.Arc(s.Pos), p.SteepFromM, p.SteepToM, c);
+            DrawBar(buffer, ref hd, s, TrailRules.Arc(s.Pos), from, to, c);
         }
 
         private static void DrawBar(TrailOverlayQueue buffer, ref TerrainHeightData hd, TrailShape s, float[] arc, float fromM, float toM, UnityEngine.Color c)
