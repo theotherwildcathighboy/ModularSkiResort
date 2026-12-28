@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
                 RegradeTo = picked != Entity.Null ? (int)m_TrailTool.RegradeTo : 0,
                 Regrade = (int)regrade,
                 RegradeEarth = regraded ? Unity.Mathematics.math.round(m_TrailTool.Regrade.EarthM3) : 0f,
-                RegradeDepth = (regraded || regrade == RegradeStage.Refused) && m_TrailTool.Regrade != null ? OperationsRowRules.Tenth(m_TrailTool.Regrade.DepthM) : 0f,
+                RegradeDepth = (regraded || regrade == RegradeStage.Refused) && m_TrailTool.Regrade != null ? (regraded ? OperationsRowRules.Tenth(m_TrailTool.Regrade.DepthM) : Unity.Mathematics.math.ceil(m_TrailTool.Regrade.DepthM)) : 0f,
                 RegradeCost = regraded ? m_TrailTool.RegradeCost : 0,
                 RegradeWhy = regraded && Trails != null && !TrailRules.CanPay(m_TrailSystem.CityMoney, m_TrailTool.RegradeCost) ? "MONEY"
                     : regrade == RegradeStage.Refused ? m_TrailTool.RegradeWhy : "",

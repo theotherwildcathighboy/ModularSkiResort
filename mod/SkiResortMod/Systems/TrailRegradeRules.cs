@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         StillHard,   // the new ground does not get the rating
     }
 
-    /// <summary>The two limits of a line: S (a stretch that drops RatingBandRules.DropM) and P (a stretch of SkiSlopeClassifier.WindowLength).</summary>
+    /// <summary>The two limits of a line: S (a stretch that drops RatingBandRules.DropM) and P (a stretch of RatingBandRules.PitchM).</summary>
     public struct RegradeLimit
     {
         public float S, P;
@@ -116,11 +116,11 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The stretches it touches come out at this share of the limit, so the heightmap's steps and the next snow keep the rating.</summary>
         public const float Aim = 0.92f;
-        /// <summary>The aim when the trail's mean leaves no room for Aim. Just under Trip.</summary>
+        /// <summary>The aim when Aim finds no line or one that is too deep. Just under Trip.</summary>
         private const float NearAim = 0.965f;
         /// <summary>From this share of the limit on, a mean without an answer is TooClose.</summary>
         private const float CloseMean = 0.9f;
-        /// <summary>A stretch counts as too steep from this share of the limit on. P is read over the finished rating's 20 m, not the estimate's 30 m.</summary>
+        /// <summary>A stretch counts as too steep from this share of the limit on.</summary>
         private const float Trip = 0.97f;
         private const int MaxPasses = 40;
 
@@ -140,12 +140,20 @@ namespace SkiResortMod.Systems
         public static RegradeLine Solve(float[] g, float[] d, RegradeLimit limit, float maxDepthM, float[] room = null, bool[] heldByRun = null, float ease = 1f, float endM = 0f)
         {
             RegradeLine line = Pass(g, d, limit, maxDepthM, room, heldByRun, ease, endM);
-            if (line.Refusal == RegradeRefusal.EndToEnd)
-                line = Pass(g, d, limit, maxDepthM, room, heldByRun, NearAim / Aim, endM);
+            if (line.Refusal == RegradeRefusal.EndToEnd || line.Refusal == RegradeRefusal.TooDeep)
+            {
+                RegradeLine near = Pass(g, d, limit, maxDepthM, room, heldByRun, NearAim / Aim, endM);
+                if (near.Refusal == RegradeRefusal.None || line.Refusal == RegradeRefusal.EndToEnd)
+                    line = near;
+            }
             if (line.Refusal == RegradeRefusal.EndToEnd || line.Refusal == RegradeRefusal.StillHard)
                 line.Refusal = NoAnswer(g, d, limit);
             return line;
         }
+
+        /// <summary>The least cut or fill that gets the rating with no depth limit and nothing in the way.</summary>
+        public static float NeedM(float[] g, float[] d, RegradeLimit limit, float endM) =>
+            Pass(g, d, limit, float.PositiveInfinity, null, null, NearAim / Aim, endM).DepthM;
 
         /// <summary>Why no line gets the rating, from the trail's mean: over the limit, close under it, or neither.</summary>
         public static RegradeRefusal NoAnswer(float[] g, float[] d, RegradeLimit limit)
@@ -246,7 +254,7 @@ namespace SkiResortMod.Systems
         private static bool Mark(float[] y, float[] d, int n, RegradeLimit limit, float aimS, float aimP, float[] cap, int[] open, ref bool more)
         {
             bool any = false;
-            float window = math.min(SkiSlopeClassifier.WindowLength, d[n - 1] - d[0]);
+            float window = math.min(RatingBandRules.PitchM, d[n - 1] - d[0]);
             int j = 0;
             for (int i = 0; i < n; i++)
             {
@@ -507,8 +515,8 @@ namespace SkiResortMod.Systems
             return math.all(b >= a);
         }
 
-        /// <summary>The whole regrade. When the finished ground misses the rating (its cells round a tight bend), it is tried twice more, a
-        /// little gentler.</summary>
+        /// <summary>The whole regrade. The line first stays for some meters at both ends. If that finds nothing, only the cells round the ends stay
+        /// (Ground): a trail that starts steep needs those meters.</summary>
         public static RegradeResult Solve(RegradeInput inp)
         {
             var sw = Stopwatch.StartNew();
@@ -516,14 +524,27 @@ namespace SkiResortMod.Systems
             RegradeResult res;
             for (int round = 0; ; round++)
             {
-                float ease = 1f;
-                res = Try(inp, held, ease);
-                for (int k = 0; k < 2 && !res.Canceled && res.Refusal == RegradeRefusal.StillHard; k++)
-                    res = Try(inp, held, ease -= 0.05f);
+                res = Eased(inp, held, true);
+                if (!res.Canceled && (res.Refusal == RegradeRefusal.TooDeep || res.Refusal == RegradeRefusal.TooClose || res.Refusal == RegradeRefusal.StillHard))
+                {
+                    RegradeResult free = Eased(inp, held, false);
+                    if (free.Canceled || free.Ok || (free.Refusal == RegradeRefusal.TooDeep && res.Refusal == RegradeRefusal.TooDeep && free.DepthM < res.DepthM))
+                        res = free;
+                }
                 if (!res.Ok || !HoldRerated(inp, res, held, round >= MaxRounds))
                     break;
             }
             res.TotalMs = sw.Elapsed.TotalMilliseconds;
+            return res;
+        }
+
+        /// <summary>One solve. When the finished ground misses the rating (its cells round a tight bend), it is tried twice more, a little gentler.</summary>
+        private static RegradeResult Eased(RegradeInput inp, List<float2[]> held, bool endsStay)
+        {
+            float ease = 1f;
+            RegradeResult res = Try(inp, held, ease, endsStay);
+            for (int k = 0; k < 2 && !res.Canceled && res.Refusal == RegradeRefusal.StillHard; k++)
+                res = Try(inp, held, ease -= 0.05f, endsStay);
             return res;
         }
 
@@ -649,7 +670,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        private static RegradeResult Try(RegradeInput inp, List<float2[]> held, float ease)
+        private static RegradeResult Try(RegradeInput inp, List<float2[]> held, float ease, bool endsStay)
         {
             var res = new RegradeResult { Band = SlopeBand.DoubleBlack };
             var sw = Stopwatch.StartNew();
@@ -676,7 +697,7 @@ namespace SkiResortMod.Systems
             res.Ground = g;
             res.Half = HalfWidths(inp.Shape, spine);
             // the ground at an end is read from the cells round it: none of them may move
-            float endM = math.length(inp.Map.Cell) + spine.D[n - 1] / (n - 1);
+            float endM = !endsStay ? 0f : math.length(inp.Map.Cell) + spine.D[n - 1] / (n - 1);
             RegradeLine line = RegradeLine.Solve(g, spine.D, limit, MaxDepthM, room, byRun, ease, endM);
             res.Y = line.Y;
             res.DepthM = line.DepthM;
@@ -684,7 +705,7 @@ namespace SkiResortMod.Systems
             if (line.Refusal != RegradeRefusal.None)
             {
                 if (line.Refusal == RegradeRefusal.TooDeep)
-                    res.DepthM = math.max(line.DepthM, RegradeLine.Solve(g, spine.D, limit, float.PositiveInfinity, null, null, ease, endM).DepthM);   // all it would need
+                    res.DepthM = math.max(line.DepthM, RegradeLine.NeedM(g, spine.D, limit, endM));   // all it would need
                 if (line.At >= 0)
                     res.At = spine.At[line.At];
                 return Refused(res, line.Refusal);

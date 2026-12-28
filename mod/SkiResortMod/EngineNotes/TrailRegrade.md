@@ -18,8 +18,8 @@ CPU heights are still the old ones (`TerrainEpochPending`).
 
 ## The line
 
-`RatingBandRules` reads two values. S is the steepest stretch that drops 30 m, P is the steepest 20 m (`SkiSlopeClassifier.WindowLength`).
-The live estimate (`TrailRules.Profile`) reads P over 30 m. The solve takes the 20 m, because the finished rating does.
+`RatingBandRules` reads two values. S is the steepest stretch that drops 30 m, P is the steepest 30 m (`RatingBandRules.PitchM`).
+The live estimate and the finished rating read the same window, so the solve does too.
 
 1. Each window at 97 % of a limit or over it gives its steps a cap of 92 % of that limit. All other steps may be as steep as the ground is.
    So a short steep roll that the rating accepts stays.
@@ -28,9 +28,10 @@ The live estimate (`TrailRules.Profile`) reads P over 30 m. The solve takes the 
 3. Its corners are rounded and the windows are read again, until none is over.
 
 Both ends keep their height, so a joined trail, a cat track or a lift station at an end needs nothing. The game reads the height at a point from the
-cells round it. So the line stays for a cell's diagonal and one point at each end, and no cell within a diagonal of an end moves.
+cells round it. So no cell within a cell's diagonal of an end moves. The line itself stays for these meters too. If it then finds no answer, it may move
+there and only the cells stay.
 
-A mean slope close under the limit leaves no room for 92 %. Then the solve aims at 96.5 %. A mean at the limit or over it is EndToEnd. One from 90 % of it
+A mean slope close under the limit leaves no room for 92 %, or the work is deeper than 12 m. Then the solve aims at 96.5 %. A mean at the limit or over it is EndToEnd. One from 90 % of it
 on without an answer is TooClose.
 
 The rating of a trail is the smaller of two measures: its easiest line and its center line. So the center line in the band is enough, also where the
@@ -92,13 +93,13 @@ signature, the signs by their height check (`Drifted`).
 
 ## Measured
 
-Five test cities have 89 trails harder than green. On their real heights 44 of them reach the next easier rating:
+Five test cities have 89 trails harder than green. On their real heights 51 of them reach the next easier rating:
 
-- 25 of 35 black trails reach blue.
-- 11 of 13 double black trails reach black.
-- 8 of 41 blue trails reach green.
+- 29 of 35 black trails reach blue.
+- 12 of 13 double black trails reach black.
+- 10 of 41 blue trails reach green.
 
-The others are too steep from end to end, or need more than 12 m. None gets two ratings easier. All 44 rate as promised on the finished
-ground. The earth is 3,000 to 220,000 m3. A solve takes 1 to 25 ms on the worker.
+The others are too steep from end to end, too close to the limit, or need more than 12 m. None gets two ratings easier. All 51 rate as promised on
+the finished ground. The earth is 3,000 to 220,000 m3. A solve takes 1 to 29 ms on the worker.
 
 Tests: tests/TrailBatch, `TB-RG`. `TB_ONLY=RG` runs these alone and prints a table.

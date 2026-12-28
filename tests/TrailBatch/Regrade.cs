@@ -144,7 +144,7 @@ namespace TrailBatch
                 if (want == RegradeRefusal.None)
                     CheckRegrade(where, s, ground, target, r);
                 else
-                    Check(r.Refusal == want, where, $"{r.Refusal}, want {want}");
+                    Check(r.Refusal == want && (want != RegradeRefusal.TooDeep || r.DepthM > TrailRegrade.MaxDepthM), where, $"{r.Refusal} at {r.DepthM:F1} m, want {want}");
                 if (alone)
                     Console.WriteLine($"  {where}: {r.Refusal} S {r.S:P1} P {r.P:P1} length {r.LengthM:F0} m depth {r.DepthM:F1} m earth {r.EarthM3:F0} m3 (cut {r.Raster?.CutM3:F0}, fill {r.Raster?.FillM3:F0}) {r.TotalMs:F1} ms");
                 return r;
@@ -165,7 +165,8 @@ namespace TrailBatch
             Down("TB-RG2 a 50 % pitch to green", pit50, 500f, Green, RegradeRefusal.None);
             Down("TB-RG2 a step of 8 m", Corners((0f, 1000f), (200f, 970f), (205f, 962f), (400f, 935f)), 400f, Green, RegradeRefusal.None);
             Down("TB-RG2 a cliff of 40 m", Corners((0f, 1000f), (200f, 980f), (210f, 940f), (400f, 920f)), 400f, Blue, RegradeRefusal.TooDeep);
-            Down("TB-RG2 a pitch at the very top", Corners((0f, 1000f), (200f, 940f), (600f, 900f)), 600f, Green, RegradeRefusal.TooDeep);
+            Down("TB-RG2 a pitch at the very top", Corners((0f, 1000f), (200f, 934f), (600f, 900f)), 600f, Green, RegradeRefusal.TooDeep);
+            Down("TB-RG2 a pitch at the very top that just fits", Corners((0f, 1000f), (200f, 940f), (600f, 900f)), 600f, Green, RegradeRefusal.None);
             Down("TB-RG2 a hump", Corners((0f, 1000f), (150f, 980f), (190f, 962f), (230f, 978f), (400f, 940f)), 400f, Green, RegradeRefusal.None);
             // the ground outside the stretch and its run-in and run-out stays
             Check(even.Ok && math.abs(even.Y[10] - even.Ground[10]) < 0.01f && even.LengthM < 250f, "TB-RG2 the rest stays", $"{even.LengthM:F0} m change of 400");
@@ -206,9 +207,8 @@ namespace TrailBatch
                     continue;
                 }
                 solved++;
-                float s = RatingBandRules.DropGrade(line.Y, d, n, new int[n]), p = RatingBandRules.SteepestWindow(line.Y, d, n, 20f, out _, out _);
-                float p30 = RatingBandRules.SteepestWindow(line.Y, d, n, 30f, out _, out _);
-                Check(s < lim.S && p < lim.P && p30 < lim.P, "TB-RG2 random", $"case {c} to {target}: S {s:P1}, P {p:P1}, {p30:P1}");
+                float s = RatingBandRules.DropGrade(line.Y, d, n, new int[n]), p = RatingBandRules.SteepestWindow(line.Y, d, n, RatingBandRules.PitchM, out _, out _);
+                Check(s < lim.S && p < lim.P, "TB-RG2 random", $"case {c} to {target}: S {s:P1}, P {p:P1}");
                 Check(line.Y[0] == g[0] && line.Y[n - 1] == g[n - 1], "TB-RG2 random", $"case {c}: an end moved");
             }
             Check(solved > 150 && hard == 0, "TB-RG2 random", $"{solved} solved, {deep} too deep, {steep} end to end, {close} too close, {hard} without an answer");
