@@ -86,6 +86,7 @@ namespace SkiResortMod.Systems
                 br.NotConnected++;
                 return SlopeBand.DoubleBlack;
             }
+            SkiSlopeClassifier.AddSpine(br.Res, TrailRules.SpineOf(path.Xz), p => snap.Sample(new float3(p.x, 0f, p.y)));
             return br.Res.Band == SlopeBand.Flat ? SlopeBand.Green : br.Res.Band;
         }
 

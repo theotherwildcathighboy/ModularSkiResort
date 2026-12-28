@@ -130,6 +130,7 @@ namespace SkiResortMod.Systems
             internal ulong Key, YKey;
             internal float3 NodeTopPos;   // the lift-served test point x/y/z: a trail's top end (RunSourceRules.EndTop), an area's highest outline node (first one on a tie)
             internal float2[] OutlineXZ;  // every outline node (x, z), one array per run, reused across rebuilds while Key is unchanged
+            internal SpineLine Spine;     // a trail's center line for the rating (RunSourceView.Spine)
             internal float[] OutlineY;    // every outline node's y, same order, reused while Key and YKey are unchanged (the downhill links)
         }
 
@@ -1228,6 +1229,7 @@ namespace SkiResortMod.Systems
                     Open = v.Open,
                     OutlineXZ = v.Outline,
                     OutlineY = v.OutlineY,
+                    Spine = v.Spine,
                 };
                 RunSourceRules.RingFacts(v.Outline, v.OutlineY, out row.NodeLengthM, out row.NodeDropM, out row.NodeTopM,
                     out row.NodeBottomM, out row.Key, out row.YKey, out float3 _);
@@ -1482,7 +1484,7 @@ namespace SkiResortMod.Systems
             int n = 0;
             if (row.IsTrail)
             {
-                // A trail rates on its outline ring (the area rater, so a converted run keeps its band). The ring heights are
+                // A trail rates on its outline ring (the area rater) and its center line (AddSpine below). The ring heights are
                 // the terrain now (an area ring carries its nodes' snapped heights).
                 float2[] ring = row.OutlineXZ;
                 n = ring == null ? 0 : ring.Length;
@@ -1527,6 +1529,7 @@ namespace SkiResortMod.Systems
             switch (status)
             {
                 case RateStatus.Rated:
+                    SkiSlopeClassifier.AddSpine(res, row.Spine, p => { TerrainHeightData h = hd; return TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y)); });
                     rating.State = RateRated;
                     rating.Band = (sbyte)res.Band;
                     rating.Easier = res.Note == SlopeNote.Capped;

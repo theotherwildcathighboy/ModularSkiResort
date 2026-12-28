@@ -184,6 +184,8 @@ namespace AutoGenBatch
                     for (int k = 0; k < ring.Length; k++)
                         nodes[k] = new float3(ring[k].x, snap.Sample(new float3(ring[k].x, 0f, ring[k].y)), ring[k].y);
                     RateStatus rs = SkiRunRater.Rate(nodes, nodes.Length, snap.Origin, ref sampler, snap.TexelM, 0, grid, null, rr, out int _, out float _, out float _);
+                    if (rs == RateStatus.Rated)
+                        SkiSlopeClassifier.AddSpine(rr, RealizerHost.SpineOf(r), p => snap.Sample(new float3(p.x, 0f, p.y)));
                     Check(rs == RateStatus.Rated && (rr.Status == SlopeStatus.Ok || (r.Graded && rr.Status == SlopeStatus.ShortRun)) && rr.Band == r.Band, w, $"band {r.Band}, a fresh rate gives {rs} {rr.Status} {rr.Band}");
                 }
             }

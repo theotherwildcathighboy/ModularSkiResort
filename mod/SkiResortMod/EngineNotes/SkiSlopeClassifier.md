@@ -97,6 +97,19 @@ steps. It also starts and stops at the edge of the end zones, about 20 m inside 
 No allocation after the first rating. Cost: at most about 0.4 ms of 1.5 ms per classification on the largest real trail (4,220 cells).
 S is held to P, so the ease of the limit never makes a trail rate harder than the ground of its steepest pitch.
 
+A trail also has a center line, and that line is a way down too. `AddSpine` reads the same two numbers along it, on the heights the ring was rated on
+(a graded trail: the graded ground). S and P each become the smaller of the two lines, and `SetBand` gives the band again.
+
+* The line is `TrailRules.SpineOf`, a point about every 2 m, the one `TrailRules.Profile` reads. Each branch is a trail with its own line.
+* Its P is the steepest `WindowLength` (20 m) along the line, as long as the windows of the crux. The 30 m window of the live estimate reads a
+  short pitch too mild.
+* Why S: `PullLine` cuts a wide bend straight down the slope. A 40 m wide zigzag (120 m legs) on a 50 % face read S 49 % (black). Its legs fall 30 % (blue).
+* Why P too: the crux is the grade of the ground, not of the way. Legs that fall 15 % across a 40 % face still read P 40 % (blue), at any width.
+* P is held to at least 6 %, so a trail along a slope is Green and never Flat.
+* `RatingGrade` becomes the smaller P, so the hub and the tooltips name the pitch of the easier line. `SteepestGrade` and the crux cell stay the ring's.
+* A bowl and a run area of the 1.0 and 1.1 releases keep the ring's numbers. The saved line of a bowl is only its main fall line.
+* Every caller that rates a trail does this: the catalog, `TrailSystem.RateRing`, the crossed trails of a cat track and the planner.
+
 `Note` is `Capped` when the band is easier than `BandOf(P)`: the tooltips and the hub then say why. The steepest bar on a drawn trail keeps the ground
 color of the pitch (`TrailProfile.SteepBand`). Polyline mode and a broken Mask have no easiest line: `Band` = `BandOf(RatingGrade)` and `DropGrade` = -1.
 A stroke that is still a line thus reads its steepest pitch, and the ribbon on release gets the rule.
@@ -109,8 +122,9 @@ Limits:
 * The rare larger misses (to 8 % at 3.5 m, 16 % at 7 m) are pitches that drop just about 30 m. The lattice rounds the foot of such a pitch off.
 * P still skips the end zones. A pitch shorter than about 30 m that lies wholly at an end, or one steeper than P + `LineEase` there, does not count.
 * A trail whose last leg turns across the mean fall line ends for the rating where the bottom zone starts, up to 30 m further at most.
-* In a wide hairpin the line may drop straight down the slope for some meters, which reads steeper than the legs.
-* The live estimate follows the spine, not the easiest line. On 85 real trails it gives the band of the rating on 76, and is one band off on 9.
+* A run without a center line: in a wide hairpin the easiest line may drop straight down the slope for some meters, which reads steeper than the legs.
+* S and P can come from different lines, so a trail can rate a band easier than either line alone. None of 85 real trails does.
+* The live estimate follows the center line only. On 85 real trails it gives the band of the rating on 82, and is one band off on 3.
 
 ## Known and deliberate
 
@@ -119,7 +133,7 @@ Limits:
   end.
 * (b) Not monotone under supersets: widening a run can add an easier line (and it moves the mean fall line, hence the zones).
   `SteepestGrade` is still monotone.
-* (c) A narrow traverse is still rated by its sidehill (no run-axis input).
+* (c) A narrow traverse without a center line is still rated by its sidehill (no run-axis input). A trail has one: see "Trail rule", `AddSpine`.
 * (d) Among equal-valued cells the crux follows scan order (deterministic).
 * (e) A run that curves strongly around convex terrain (fall line turning with the run): position along the MEAN fall line is not
   position along the run. On a C-run the arms' along-run fall lines cancel in the mean. So the fall-line key puts both arms' far ends

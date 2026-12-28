@@ -157,6 +157,10 @@ namespace AutoGenBatch
         /// connectors, the planner's lifts (the realizer never moves one).</summary>
         public static ScorePlan ScoreOfRealized(AutoPlanResult res, RunsFirstResult plan) => ScoreOfRealized(res, plan, false);
 
+        /// <summary>The center line of the trail a realized run is built as.</summary>
+        internal static SpineLine SpineOf(AutoRun r) =>
+            TrailRules.SpineOf(PlannerTrailRules.ShapeOf(r.Centerline, r.HalfLeft, r.HalfRight, r.AreaM2, r.LengthM)?.Pos);
+
         /// <summary>skied = the "as skied" feed: consecutive segments of one source run (a piste or a graded piste, never a track) are
         /// joined back into one polyline when the next segment starts within SkiedJoinM of the previous end, because a skier skis through
         /// the run that cut them. Nothing else is rejoined or restored.</summary>
@@ -191,6 +195,12 @@ namespace AutoGenBatch
                 // scorecard v7: the built outline(s) are rated, no ribbon (a joined run takes its hardest piece's band). A track's outline
                 // is read only when its own grade makes it a graded diagonal (its ground band, grade mix)
                 sp.Rings[pts] = rings.ToArray();
+            }
+            foreach (AutoRun r in res.Runs)
+            {
+                SpineLine line = SpineOf(r);
+                if (line != null)
+                    sp.Spines[r.Ring] = line;
             }
             foreach (RunsFirstResult.Lift l in plan.Lifts)
                 sp.Lifts.Add((l.Type, l.Bottom.xz, l.Top.xz));
@@ -407,7 +417,12 @@ namespace AutoGenBatch
         {
             var grid = new SlopeGrid();
             var rr = new SlopeResult();
-            byte Rate(float2[] ring) => RunsFirstScore.RateRing(snap, ring, grid, rr, out SlopeBand b) ? (byte)b : NotRated;
+            byte RateBuilt(float2[] ring, SpineLine spine) => RunsFirstScore.RateRing(snap, ring, grid, rr, out SlopeBand b, spine) ? (byte)b : NotRated;
+            byte Rate(IList<float2> line, float halfWidth)
+            {
+                float2[] ring = RunsFirstScore.RibbonOf(line, halfWidth);
+                return RateBuilt(ring, ring == null ? null : TrailRules.SpineOf(GradePath.Build(line, RunsFirstScore.RibbonStepM).Xz));
+            }
             byte Shown(SlopeBand b) => (byte)(b == SlopeBand.Flat ? SlopeBand.Green : b);
             int nw = CmpHalfWidths.Length, nc = 3 + nw;   // planner, v6, widths..., target width
             var names = new List<string> { "planner", "v6" };
@@ -442,23 +457,23 @@ namespace AutoGenBatch
                 RunsFirstResult.Run src = plan.Runs[a.Source];
                 byte shown = Shown(a.Band);
                 rerated++;
-                if (Rate(a.Ring) != shown)
+                if (RateBuilt(a.Ring, SpineOf(a)) != shown)
                     rerateDiffers++;
                 double k = a.LengthM / 1000.0;
                 if (!memo.TryGetValue(a.Source, out byte[] bands))
                 {
                     byte v6 = Shown(RunsFirstScore.GroundBandV6(snap, RunsFirstScore.SamplesOf(snap, src.Pts)));
                     if (a.Graded)
-                        bands = new[] { v6, Rate(RunsFirstScore.RibbonOf(src.Pts, RunsFirstScore.GradedHalfWidthM)) };
+                        bands = new[] { v6, Rate(src.Pts, RunsFirstScore.GradedHalfWidthM) };
                     else
                     {
                         bands = new byte[nc];
                         bands[0] = Shown(src.Band);
                         bands[1] = v6;
                         for (int w = 0; w < nw; w++)
-                            bands[2 + w] = Rate(RunsFirstScore.RibbonOf(src.Pts, CmpHalfWidths[w]));
+                            bands[2 + w] = Rate(src.Pts, CmpHalfWidths[w]);
                         int tb = Math.Max(0, Math.Min(3, (int)src.Band - 1));
-                        bands[nc - 1] = Rate(RunsFirstScore.RibbonOf(src.Pts, 0.5f * PlanGeometry.TargetWidthM[tb]));
+                        bands[nc - 1] = Rate(src.Pts, 0.5f * PlanGeometry.TargetWidthM[tb]);
                     }
                     memo[a.Source] = bands;
                 }
@@ -467,14 +482,14 @@ namespace AutoGenBatch
                     gkm += k;
                     Count(g0, bands[0], shown, k);
                     Count(g0 + 1, bands[1], shown, k);
-                    Count(g0 + 2, Rate(RunsFirstScore.RibbonOf(a.Centerline, RunsFirstScore.GradedHalfWidthM)), shown, k);
+                    Count(g0 + 2, Rate(a.Centerline, RunsFirstScore.GradedHalfWidthM), shown, k);
                     continue;
                 }
                 km += k;
                 for (int c = 0; c < nc; c++)
                     Count(c, bands[c], shown, k);
                 for (int w = 0; w < nw; w++)
-                    Count(nc + w, Rate(RunsFirstScore.RibbonOf(a.Centerline, CmpHalfWidths[w])), shown, k);
+                    Count(nc + w, Rate(a.Centerline, CmpHalfWidths[w]), shown, k);
             }
             string F(double v) => v.ToString("F3", CultureInfo.InvariantCulture);
             var parts = new List<string>();

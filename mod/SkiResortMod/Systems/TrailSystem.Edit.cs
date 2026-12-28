@@ -831,13 +831,13 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The area rater on the trail's outline ring (RunSourceRules.TrailRing at today's terrain): the catalog's and the hub's
-        /// band. About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
+        /// <summary>The area rater on the trail's outline ring (RunSourceRules.TrailRing at today's terrain) and its center line: the catalog's
+        /// and the hub's band. About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
         internal bool RateRing(TrailShape shape, out SlopeBand band, out float ratingGrade) =>
-            RateRing(RunSourceRules.TrailRing(shape), out band, out ratingGrade);
+            RateRing(RunSourceRules.TrailRing(shape), out band, out ratingGrade, TrailRules.SpineOf(shape?.Pos));
 
-        /// <summary>The area rater on any plan ring (a bowl's outline).</summary>
-        internal bool RateRing(float2[] ring, out SlopeBand band, out float ratingGrade)
+        /// <summary>The area rater on any plan ring (a bowl's outline: no <paramref name="spine"/>, its fall line is not its only way).</summary>
+        internal bool RateRing(float2[] ring, out SlopeBand band, out float ratingGrade, SpineLine spine = null)
         {
             band = SlopeBand.Flat;
             ratingGrade = 0f;
@@ -856,6 +856,7 @@ namespace SkiResortMod.Systems
                 out int _, out float _, out float _);
             if (status != RateStatus.Rated)
                 return false;
+            SkiSlopeClassifier.AddSpine(m_RateResult, spine, p => { TerrainHeightData h = hd; return TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y)); });
             band = m_RateResult.Band;
             ratingGrade = m_RateResult.RatingGrade;
             return true;

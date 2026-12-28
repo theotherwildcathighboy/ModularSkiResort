@@ -1143,6 +1143,9 @@ namespace SkiResortMod.Systems
         public readonly HashSet<int2> WetTexels = new HashSet<int2>();
         /// <summary>The outlines (xz) of the other runs in the rect: crossings keep their ground (GradeRaster.Build keep).</summary>
         public readonly List<float2[]> Runs = new List<float2[]>();
+        /// <summary>The center lines of those outlines that have one (a trail's; none for an area or a bowl): the bands of GradeSolver.RateCrossed
+        /// read them.</summary>
+        public readonly Dictionary<float2[], SpineLine> Spines = new Dictionary<float2[], SpineLine>();
         /// <summary>True for a point on land outside the city (CityLand.Outside). Null: none in the rect. A worker calls it.</summary>
         public Func<float2, bool> Outside;
 
@@ -1154,6 +1157,7 @@ namespace SkiResortMod.Systems
             Towers.Clear();
             WetTexels.Clear();
             Runs.Clear();
+            Spines.Clear();
         }
     }
 
