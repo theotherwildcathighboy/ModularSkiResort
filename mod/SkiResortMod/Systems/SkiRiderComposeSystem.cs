@@ -127,9 +127,10 @@ namespace SkiResortMod.Systems
                         }
                         if (look.T > 0f)
                         {
-                            a.m_MovementSpeed.x = 1f;
-                            a.m_Time.x = look.T;
                             short other = look.Clip == SkiPoseRules.ClipIdle ? sc.Idle : look.Clip == SkiPoseRules.ClipSit ? sc.Sit : look.Clip == SkiPoseRules.ClipCheer ? sc.Cheer : (short)-1;
+                            a.m_MovementSpeed.x = 1f;
+                            // without the second clip its time would play the squat
+                            a.m_Time.x = look.W > 0f && other < 0 ? SkiPoseRules.StandFrame / SkiPoseRules.Fps : look.T;
                             a.m_ClipIndexBody0I = look.W > 0f ? other : (short)-1;
                             a.m_Interpolation = look.W > 0f && other >= 0 ? look.W : 0f;
                         }

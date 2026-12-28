@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
         internal const float BoardT0 = 0.5f;
         /// <summary>The boarders' look: the blend clip and weight. w 1 = that whole clip.</summary>
         internal const string BoardMixClip = "Vehicle_Scooter01Stopped";
-        internal const string IdleClip = "ale_Idle";   // Male_Idle, Female_Idle: with "ale" no other idle fits
+        internal const string IdleClip = "Idle";   // the whole name: the game knows the clips without Male_ or Female_, and many names hold "Idle"
         internal const string SitClip = "Ground_SitDown", CheerClip = "Mood_Celebration";
         internal const float BoardMixW0 = 1f;
 
@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The first Body clip whose name contains token (case-insensitive), -1 if none.</summary>
-        internal static int FindByName(EntityManager em, PrefabSystem prefabs, Entity style, string token)
+        internal static int FindByName(EntityManager em, PrefabSystem prefabs, Entity style, string token, bool whole = false)
         {
             if (string.IsNullOrEmpty(token))
                 return -1;
@@ -147,7 +147,7 @@ namespace SkiResortMod.Systems
                 if (clips[i].m_Layer != AnimationLayer.Body)
                     continue;
                 string n = ClipName(prefabs, style, i);
-                if (n != null && n.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (n != null && (whole ? n.Equals(token, StringComparison.OrdinalIgnoreCase) : n.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0))
                     return i;
             }
             return -1;
@@ -277,9 +277,11 @@ namespace SkiResortMod.Systems
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(s, true);
                 float len = clip >= 0 ? clips[clip].m_AnimationLength : 0f;
                 float blen = board >= 0 ? clips[board].m_AnimationLength : 0f;
+                int idle = FindByName(em, prefabs, s, IdleClip, true), sit = FindByName(em, prefabs, s, SitClip), cheer = FindByName(em, prefabs, s, CheerClip);
+                if (idle < 0 || sit < 0 || cheer < 0)
+                    Mod.Log.Warn($"Skiers [stance]: {prefabs.GetPrefabName(s)} lacks a clip ({IdleClip} {idle}, {SitClip} {sit}, {CheerClip} {cheer}): a skier at the side stands in its ski stance");
                 map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix, Board = (short)board, BoardLength = blen,
-                    BoardMix = (short)bmix, Idle = (short)FindByName(em, prefabs, s, IdleClip), Sit = (short)FindByName(em, prefabs, s, SitClip),
-                    Cheer = (short)FindByName(em, prefabs, s, CheerClip) });
+                    BoardMix = (short)bmix, Idle = (short)idle, Sit = (short)sit, Cheer = (short)cheer });
                 if (report != null)
                 {
                     report.Append(first ? "" : ",").Append("{\"style\":\"").Append(prefabs.GetPrefabName(s)).Append("\",\"clip\":").Append(clip)
@@ -287,6 +289,7 @@ namespace SkiResortMod.Systems
                           .Append(",\"length\":").Append(len.ToString("F3", CultureInfo.InvariantCulture))
                           .Append(",\"mix\":").Append(mix).Append(",\"mixName\":\"").Append(mix >= 0 ? ClipName(prefabs, s, mix) : "-").Append('"')
                           .Append(",\"board\":").Append(board).Append(",\"boardName\":\"").Append(board >= 0 ? ClipName(prefabs, s, board) : "-").Append('"')
+                          .Append(",\"idle\":").Append(idle).Append(",\"sit\":").Append(sit).Append(",\"cheer\":").Append(cheer)
                           .Append(",\"boardMix\":").Append(bmix).Append(",\"boardMixName\":\"").Append(bmix >= 0 ? ClipName(prefabs, s, bmix) : "-").Append("\"}");
                     first = false;
                 }

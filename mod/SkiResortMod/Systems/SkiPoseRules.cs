@@ -104,7 +104,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Standing at the side: the squat's frame while it stands (upright), how much deeper it goes while it brakes, and how far it
         /// plays into Idle and back. Idle's first two seconds: the arms hang, from frame 68 a hand comes up and would leave the pole.</summary>
-        private const float StandFrame = 36f, BrakeFrames = 5f, IdleS = 0.85f;
+        public const float StandFrame = 36f;
+        private const float BrakeFrames = 5f, IdleS = 0.85f;
 
         /// <summary>The middle of the hands in Idle, frames 36 to 62, body frame, m.</summary>
         private static readonly float3 IdleHand = new float3(-0.02f, 0.96f, 0.01f);

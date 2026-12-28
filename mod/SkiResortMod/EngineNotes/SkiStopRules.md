@@ -44,8 +44,8 @@ makes nobody wait. A cheer needs two who stand there.
 
 ## Who
 
-- 25 of 100 skiers who start a trail with a free place open a group. 60 of 100 join a group on their way.
-- A party stops as a whole in 35 of 100 cases. Its first member decides, and the others read the answer (`m_PartyRests`). A member
+- 35 of 100 skiers who start a trail with a free place open a group. 70 of 100 join a group on their way.
+- A party stops as a whole in 45 of 100 cases. Its first member decides, and the others read the answer (`m_PartyRests`). A member
   who would come too late for the others does not join. A member who starts after the others opens no group. The group waits for its last member as long as the first one may stand (40 s).
 - A group stands 14 to 22 s of movement, about 5 to 7 game minutes. Then the place is empty for 30 s.
 - No break: a patroller at work, less than 20 game minutes before the end of the ski day, a trail that is closed or dark.

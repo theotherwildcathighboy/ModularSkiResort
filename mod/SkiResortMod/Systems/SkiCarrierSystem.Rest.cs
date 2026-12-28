@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Of the skiers who start a trail with a free place: this many stop and open a group, and this many join a group on their
         /// way. A party opens one this often.</summary>
-        private const float RestOpenShare = 0.25f, RestJoinShare = 0.6f, RestPartyShare = 0.35f;
+        private const float RestOpenShare = 0.35f, RestJoinShare = 0.7f, RestPartyShare = 0.45f;
 
         /// <summary>A group stands 14 to 22 s of movement (about 5 to 7 game minutes) after its first skier came. A place rests after a group. The
         /// skiers of a group leave one after another (s). A party waits for its last member as long as the first one may stand

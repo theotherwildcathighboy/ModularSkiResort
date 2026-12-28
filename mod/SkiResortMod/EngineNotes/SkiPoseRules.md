@@ -28,6 +28,11 @@ The poles take it, so the grips never leave the hands.
 A boarder shows `Vehicle_Scooter01Stopped`, the only clip with the feet as wide as the bindings. It has no deeper knee. Its time runs, so
 the hips and the head move a little. The loop closes: frame 121 equals frame 0.
 
+## The clips' names
+
+The game knows a clip by its short name: `Idle`, not `Male_Idle` as the file is called. `SkiStance.FindByName` looks for the whole name
+`Idle`, because many names hold that word. Without the second clip a skier who rests keeps the squat's standing frame.
+
 ## The way to the renderer
 
 `MoveJob` writes `CarrierState.Look` (time, weight, clip). `SkiCarrierSystem.CopySeated` copies the looks beside the bodies, and
