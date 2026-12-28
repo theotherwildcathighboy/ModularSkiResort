@@ -70,8 +70,8 @@ Rating the steepest ~86 m² instead read a corner touching a bank as Double blac
 `RatingBandRules`, which `TrailRules.Profile` (the live estimate) also calls. Two numbers of the easiest line decide:
 
 * P = `RatingGrade`, the crux: the steepest short pitch (a window of about 20 m).
-* S = `DropGrade`, the steepest stretch that drops `DropM` (30 m): 30 m / the shortest distance to a place 30 m lower, over all cells of the
-  line, by proportion between two cells. A line that drops less: its whole drop / its whole length.
+* S = `DropGrade`, the steepest stretch that drops `DropM` (30 m) = 30 m / the shortest distance to a place 30 m lower. It looks at all points
+  of the line, by proportion between two points. A line that drops less: its whole drop / its whole length.
 
 | Band | S under | P under |
 |---|---|---|
@@ -82,22 +82,35 @@ Rating the steepest ~86 m² instead read a corner touching a bank as Double blac
 
 The harder of the two decides. P under 6 % is Flat. The band is never harder than `BandOf(P)`, the ground color of the steepest pitch.
 
-The distance is measured in chords of about `ChordM` (20 m, 6 cells at 3.5 m), shared evenly between the cells of a chord. A lattice line has
-only steps of 45 degrees, so its cell steps read up to 8 % too long. The heights are those of the cells, not of the 20 m box. O(cells) by a queue
-of falling heights, no allocation after the first rating (`LineH`, `LineD`, `Queue` grow and stay).
+The recorded cells (`Path`) are a shortest path in cell steps. On even ground it slants and winds, because all such paths have the same count of
+steps. It also starts and stops at the edge of the end zones, about 20 m inside the trail. So `LineDropGrade` measures a line made from it:
 
-`Note` is `Capped` when the band is easier than `BandOf(P)`: the tooltips and the hub then say why. `BandGrade` is P held inside the ground range
-of the band. Polyline mode and a broken Mask have no easiest line: `Band` = `BandOf(RatingGrade)` and `DropGrade` = -1. A stroke that is still a
-line thus reads its steepest pitch, and the ribbon on release gets the rule.
+1. `PullLine` pulls it straight: from each corner to the farthest point in sight (found by doubling and halving). It runs once from each end. "In sight" = the
+   straight way stays on inside cells with o <= P + `LineEase` (5 points of grade). Under `DiagonalRule` it does not slip between two closed cells.
+   With a limit of P itself, small bumps (0.1 m) leave holes and the line winds around them. The way around a steeper place is a real detour and counts.
+2. `SlideEnds` moves each end across the slope to the point straight above (below) the next corner. All cells of a zone at the same place along the
+   fall line are equally good ends, so an even slope reads its own grade at every angle.
+3. `DrawOn` draws both ends on along the last leg to the outline (`WayToEdge`), over ground with the same limit, at most `LineEndM` (30 m). It
+   follows the leg and not the fall line: on a trail across a slope the fall line runs out over the side.
+4. The heights are read bilinearly, `LineSamplesPerCell` (4) per cell, into `LineH` / `LineD`. The queue of falling heights then gives S in O(points).
+
+No allocation after the first rating. Cost: at most about 0.4 ms of 1.5 ms per classification on the largest real trail (4,220 cells).
+S is held to P, so the ease of the limit never makes a trail rate harder than the ground of its steepest pitch.
+
+`Note` is `Capped` when the band is easier than `BandOf(P)`: the tooltips and the hub then say why. The steepest bar on a drawn trail keeps the ground
+color of the pitch (`TrailProfile.SteepBand`). Polyline mode and a broken Mask have no easiest line: `Band` = `BandOf(RatingGrade)` and `DropGrade` = -1.
+A stroke that is still a line thus reads its steepest pitch, and the ribbon on release gets the rule.
+
+Measured on random straight trails with a known grade profile (SlopeBatch `ProfileSweep`). With 3.5 m cells S is within 3 % of the exact value on
+98 % of them. With 7 m cells it is within 5 % on 97 %. A pitch reads the same at the top, in the middle and at the bottom.
 
 Limits:
 
-* The easiest line starts and ends at the edge of the end zones, about 20 m inside the trail. A pitch in the last 20 m counts in part: a 100 m
-  pitch of 30 % at the very top, over a long runout, rates green.
-* S is held to P. Inside a bent chord the even sharing can read S up to 17 % over an even slope.
-* The easiest line may slant or wind on even ground. Then S reads up to 11 % low at 3.5 m, and up to 25 % low at 7 m (very large trails).
-  A chord across a hairpin reads a little short, so steeper.
-* The live estimate follows the spine, not the easiest line. On 85 real trails it gives the band of the rating on 75, and is one band off on 10.
+* The rare larger misses (to 8 % at 3.5 m, 16 % at 7 m) are pitches that drop just about 30 m. The lattice rounds the foot of such a pitch off.
+* P still skips the end zones. A pitch shorter than about 30 m that lies wholly at an end, or one steeper than P + `LineEase` there, does not count.
+* A trail whose last leg turns across the mean fall line ends for the rating where the bottom zone starts, up to 30 m further at most.
+* In a wide hairpin the line may drop straight down the slope for some meters, which reads steeper than the legs.
+* The live estimate follows the spine, not the easiest line. On 85 real trails it gives the band of the rating on 76, and is one band off on 9.
 
 ## Known and deliberate
 
@@ -357,7 +370,7 @@ union-find used (no key recomputation here).
 
 ## Near FinishBand
 
-`FinishBand` sets `Band` / `CruxBand` / `DropGrade` / `BandGrade` / `Note` from the finished crux pass. It is pure: it reads only the result
+`FinishBand` sets `Band` / `CruxBand` / `DropGrade` / `Note` from the finished crux pass. It is pure: it reads only the result
 (the recorded easiest line `Path`, `RatingGrade`) and the grid's heights. It does no terrain sampling. See "Trail rule". Polyline mode, a broken Mask
 (the rating is the P90 fallback, no easiest line) and `ShortRun` results with no valid crux keep `Band` = `BandOf(RatingGrade)`.
 

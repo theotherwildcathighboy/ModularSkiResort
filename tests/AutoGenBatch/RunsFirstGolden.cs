@@ -17,8 +17,8 @@ namespace AutoGenBatch
     {
         private static readonly (string Id, ulong Hash)[] RfGolden =
         {
-            ("Alpine1 full", 0xc005d415ddd560c6UL),   // the trail rule rates easier: double black runs 7 to 2, blue 6 to 12, two lifts fewer
-            ("Benched1 full", 0xa4936b92cd3d668fUL),  // the trail rule rates easier: double black runs 9 to 6, blue 4 to 6, the same lifts
+            ("Alpine1 full", 0xe881a69d02a733c4UL),   // the steepest 30 m of drop on a straightened line up to the trail's ends: blue runs 12 to 9, black 17 to 19
+            ("Benched1 full", 0xde2966d788c0069fUL),  // the same: blue runs 6 to 4, black 18 to 20
             ("Steep1 full", 0xf973138ce7c18364UL),    // the trail rule rates easier: double black runs 13 to 10, black 0 to 3, the same lifts and connectors
         };
 

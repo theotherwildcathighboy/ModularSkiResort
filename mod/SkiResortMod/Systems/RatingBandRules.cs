@@ -8,7 +8,6 @@ namespace SkiResortMod.Systems
     public static class RatingBandRules
     {
         public const float DropM = 30f;      // S is measured over this much drop
-        public const float ChordM = 20f;     // a lattice line is measured in chords of about this length (8-neighbor steps read up to 8 % long)
 
         // Lower limits, half-open like the ground bands. A trail with P under SkiSlopeClassifier.GradeGreen is Flat.
         public const float BlueS = 0.25f, BlackS = 0.45f, DoubleBlackS = 0.65f;
@@ -67,18 +66,5 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trail rates easier than its steepest pitch reads as ground: the texts that show the pitch say why.</summary>
         public static bool Easier(SlopeBand band, float p) => band < SkiSlopeClassifier.BandOf(p);
-
-        /// <summary>P held inside the range that the ground bands give to <paramref name="band"/> (a P above it: two display hystereses
-        /// under the next band; the classifier's P is never below it), so a name or a sign read from this grade names the trail's band.</summary>
-        public static float GradeInBand(SlopeBand band, float p)
-        {
-            if (SkiSlopeClassifier.BandOf(p) == band)
-                return p;
-            float next = SkiSlopeClassifier.FloorOf(band + 1) - 2f * SkiSlopeClassifier.DisplayHysteresis;
-            if (band < SlopeBand.DoubleBlack && p > next)
-                return next;
-            float floor = SkiSlopeClassifier.FloorOf(band);
-            return p < floor ? floor : p;
-        }
     }
 }

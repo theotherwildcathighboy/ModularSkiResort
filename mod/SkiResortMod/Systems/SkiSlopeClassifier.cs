@@ -125,17 +125,17 @@ namespace SkiResortMod.Systems
         // The trail's band
         // on top of the crux. RatingGrade stays the raw crux (the oracle, "Steepest pitch").
         // Band = the band the run is RATED (the catalog, the hub and the economy read it). Polyline mode,
-        // a broken Mask (!Connected) and cleared results: CruxBand == Band, BandGrade == RatingGrade,
-        // Note None, DropGrade -1.
+        // a broken Mask (!Connected) and cleared results: CruxBand == Band, Note None, DropGrade -1.
         public SlopeBand CruxBand;              // BandOf(RatingGrade): the crux's own band as ground
         public float DropGrade;                 // the steepest stretch of the easiest line that drops 30 m (RatingBandRules.DropGrade). -1 = no easiest line
-        public float BandGrade;                 // RatingGrade held inside Band's own ground range (RatingBandRules.GradeInBand)
         public SlopeNote Note;                  // why Band is easier than CruxBand (SlopeNote)
 
         // Classifier-private: the easiest line (cell indices, bottom zone -> top zone) the crux pass walked. Grown, never shrunk.
         internal int[] Path;
         internal int PathLen;
-        internal float[] LineH, LineD;          // its heights and distances, top end first (LineDropGrade)
+        internal float[] LineH, LineD;          // the line FinishBand measured: heights and distances, top end first (LineDropGrade)
+        internal int LineLen, LineCorners;
+        internal float2[] LineA, LineB;         // its points while it is pulled straight, in cells. LineB ends as its LineCorners corners, bottom first
 
         // Classifier-private: |Σg| / n, the mean box gradient's magnitude (ring mode) — the
         // end-zone key gate's input, kept so CruxForTest re-decides the key exactly as Classify.
@@ -158,10 +158,11 @@ namespace SkiResortMod.Systems
             Status = SlopeStatus.NoCells;
             Band = SlopeBand.Flat;
             CruxBand = SlopeBand.Flat;
-            BandGrade = 0f;
             Note = SlopeNote.None;
             DropGrade = -1f;
             PathLen = 0;
+            LineLen = 0;
+            LineCorners = 0;
             RatingGrade = 0f;
             SteepestGrade = 0f;
             P90Grade = 0f;
@@ -831,7 +832,6 @@ namespace SkiResortMod.Systems
                 result.P90Grade = result.RatingGrade;
                 result.Connected = true;
                 result.CruxBand = result.Band;  // no lattice, no easiest line
-                result.BandGrade = result.RatingGrade;
             }
             result.Status = status;
             return status;
@@ -1509,7 +1509,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Sets Band / CruxBand / DropGrade / BandGrade / Note from the finished crux pass. Pure: reads only the result (RatingGrade,
+        /// <summary>Sets Band / CruxBand / DropGrade / Note from the finished crux pass. Pure: reads only the result (RatingGrade,
         /// the recorded easiest line Path) and the grid's Heights, with no terrain sampling. The rule is RatingBandRules.BandOf of DropGrade
         /// and RatingGrade. Polyline mode, a broken Mask (the rating is the P90 fallback, no easiest line) and results with no valid crux keep
         /// Band = BandOf(RatingGrade).</summary>
@@ -1519,48 +1519,217 @@ namespace SkiResortMod.Systems
             SlopeBand crux = BandOf(rating);
             result.CruxBand = crux;
             result.Band = crux;
-            result.BandGrade = rating;
             result.Note = SlopeNote.None;
             result.DropGrade = -1f;
             if (!result.Connected || !result.CruxValid || result.PathLen < 1 || !SkiMath.IsFinite(rating))
                 return;
-            // No stretch of the line is steeper than its steepest pitch: the even sharing inside a bent chord can read a tenth more than an
-            // even slope has. So a trail never rates harder than the ground of its steepest pitch.
+            // The line may run over ground up to LineEase steeper than P. Held to P, a trail never rates harder than the ground of its
+            // steepest pitch.
             result.DropGrade = math.min(LineDropGrade(grid, result), rating);
             result.Band = RatingBandRules.BandOf(result.DropGrade, rating);
-            result.BandGrade = RatingBandRules.GradeInBand(result.Band, rating);
             if (result.Band < crux)
                 result.Note = SlopeNote.Capped;
         }
 
-        /// <summary>S of the easiest line (RatingBandRules.DropGrade): the node heights of its cells, top end first, and the distance along it
-        /// in chords of about ChordM, shared out evenly between the cells of a chord.</summary>
-        private static float LineDropGrade(SlopeGrid grid, SlopeResult result)
+        // The easiest line is measured as a skier would ski it: pulled straight over ground no steeper than P + LineEase, its ends moved
+        // straight up / down the fall line and drawn on to the trail's edges, at most LineEndM (EngineNotes/SkiSlopeClassifier.md, "Trail rule").
+        // LineEase: on ground with small bumps, a limit of P itself leaves holes and the line winds around them.
+        private const float LineEase = 0.05f, LineEndM = 30f;
+        private const int LineSamplesPerCell = 4;             // the heights are read this densely, so the foot of a pitch is not cut off
+
+        /// <summary>S of the easiest line (RatingBandRules.DropGrade): the recorded cells pulled straight (PullLine, once from each end),
+        /// the ends slid along the fall line and drawn on to the trail's edges, then the heights read every step along it.</summary>
+        internal static float LineDropGrade(SlopeGrid grid, SlopeResult result)
         {
             int n = result.PathLen, nx = grid.Nx;
-            if (n < 2)
-                return result.RatingGrade;                     // a line of one cell: its own pitch is all there is
-            float s = grid.Step;
-            Grow(ref result.LineH, n);
-            Grow(ref result.LineD, n);
-            Grow(ref result.Queue, n);
-            float[] lineH = result.LineH, lineD = result.LineD, h = grid.Heights;
-            int[] path = result.Path;
+            float s = grid.Step, limit = result.RatingGrade + LineEase;
+            Grow(ref result.LineA, 2 * n + 4);
+            float2[] a = result.LineA;
             for (int k = 0; k < n; k++)
-                lineH[k] = h[path[n - 1 - k]];                 // the path is recorded bottom -> top
-            int per = math.max(1, (int)math.round(RatingBandRules.ChordM / s));
-            double along = 0.0;
-            lineD[0] = 0f;
-            for (int a = 0; a < n - 1; a += per)
             {
-                int b = math.min(n - 1, a + per), p = path[n - 1 - a], q = path[n - 1 - b];
-                double di = p % nx - q % nx, dj = p / nx - q / nx;
-                double chord = s * math.sqrt(di * di + dj * dj);
-                for (int k = a + 1; k <= b; k++)
-                    lineD[k] = (float)(along + chord * (k - a) / (b - a));
-                along += chord;
+                int q = result.Path[n - 1 - k];                // the path is recorded bottom -> top
+                a[k] = new float2(q % nx, q / nx);
             }
-            return RatingBandRules.DropGrade(lineH, lineD, n, result.Queue);
+            Grow(ref result.LineB, 2 * n + 4);
+            float2[] b = result.LineB;
+            int m = PullLine(grid, result, limit, a, n, b);
+            SlideEnds(grid, result, limit, b, m);
+            // The second pull runs the other way over points about a cell apart: it cuts the corners that the first one left.
+            n = 0;
+            Grow(ref result.LineA, LineSamples(b, m) + 2);
+            a = result.LineA;
+            for (int k = m - 1; k > 0; k--)
+            {
+                int parts = math.max(1, (int)math.ceil(math.distance(b[k], b[k - 1])));
+                for (int e = 0; e < parts; e++)
+                    a[n++] = math.lerp(b[k], b[k - 1], (float)e / parts);
+            }
+            a[n++] = b[0];
+            Grow(ref result.LineB, n + 4);
+            b = result.LineB;
+            m = PullLine(grid, result, limit, a, n, b, 1);     // b[1 .. m]: bottom -> top, one slot free at each end
+            SlideEnds(grid, result, limit, b, m, 1);
+            float2 low = b[1], high = b[m];
+            b[0] = DrawOn(grid, result, limit, low, m > 1 ? low - b[2] : new float2(0f, 0f), 1f);
+            b[m + 1] = DrawOn(grid, result, limit, high, m > 1 ? high - b[m - 1] : new float2(0f, 0f), -1f);
+            m += 2;
+            result.LineCorners = m;
+
+            n = 0;
+            int need = LineSamplesPerCell * LineSamples(b, m) + 2;
+            Grow(ref result.LineH, need);
+            Grow(ref result.LineD, need);
+            Grow(ref result.Queue, need);
+            float[] lineH = result.LineH, lineD = result.LineD;
+            double along = 0.0;
+            for (int k = m - 1; k > 0; k--)
+            {
+                double len = math.distance(b[k], b[k - 1]);
+                int parts = math.max(1, (int)math.ceil(LineSamplesPerCell * len));
+                for (int e = 0; e < parts; e++)
+                {
+                    lineH[n] = NodeHeight(grid, math.lerp(b[k], b[k - 1], (float)e / parts));
+                    lineD[n++] = (float)(along + len * s * e / parts);
+                }
+                along += len * s;
+            }
+            lineH[n] = NodeHeight(grid, b[0]);
+            lineD[n++] = (float)along;
+            result.LineLen = n;
+            return along > 0.0 ? RatingBandRules.DropGrade(lineH, lineD, n, result.Queue) : result.RatingGrade;
+        }
+
+        private static int LineSamples(float2[] p, int m)
+        {
+            int n = m;
+            for (int k = 1; k < m; k++)
+                n += (int)math.ceil(math.distance(p[k], p[k - 1]));
+            return n;
+        }
+
+        private static float NodeHeight(SlopeGrid grid, float2 p) =>
+            BilinearAt(grid.Heights, grid.Nx, 0, 0, math.clamp(p.x, 0f, grid.Nx - 1.001f), math.clamp(p.y, 0f, grid.Nz - 1.001f));
+
+        /// <summary>The corners of the straightened line: from each corner to the farthest point of <paramref name="p"/> in sight, found by
+        /// doubling and halving. Neighbors in p are always in sight of each other.</summary>
+        private static int PullLine(SlopeGrid grid, SlopeResult result, float limit, float2[] p, int n, float2[] corners, int at = 0)
+        {
+            int m = 0, from = 0;
+            corners[at + m++] = p[0];
+            while (from < n - 1)
+            {
+                int seen = from + 1, hidden = n;
+                for (int step = 2; seen < n - 1; step *= 2)
+                {
+                    int to = math.min(n - 1, from + step);
+                    if (!InSight(grid, result, limit, p[from], p[to]))
+                    {
+                        hidden = to;
+                        break;
+                    }
+                    seen = to;
+                }
+                while (hidden - seen > 1 && hidden < n)
+                {
+                    int mid = (seen + hidden) / 2;
+                    if (InSight(grid, result, limit, p[from], p[mid]))
+                        seen = mid;
+                    else
+                        hidden = mid;
+                }
+                corners[at + m++] = p[seen];
+                from = seen;
+            }
+            return m;
+        }
+
+        /// <summary>Every end-zone cell at the same place along the fall line is as good a start or finish. So each end moves across the slope
+        /// to the point straight above (below) the line's next corner, as far as that stays in sight: a line over even ground does not slant.</summary>
+        private static void SlideEnds(SlopeGrid grid, SlopeResult result, float limit, float2[] c, int m, int at = 0)
+        {
+            if (!result.ZoneByFallLine || m < 2)
+                return;
+            for (int side = 0; side < 2; side++)
+            {
+                float2 end = c[side == 0 ? at : at + m - 1], next = c[side == 0 ? at + 1 : at + m - 2];
+                float2 over = next + result.FallLine * math.dot(end - next, result.FallLine);
+                for (float t = 1f; t > 0.1f; t -= 0.25f)
+                {
+                    float2 q = math.lerp(end, over, t);
+                    if (!InSight(grid, result, limit, next, q))
+                        continue;
+                    c[side == 0 ? at : at + m - 1] = q;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>The line's end drawn on to the trail's edge over ground no steeper than <paramref name="limit"/>, at most LineEndM: straight
+        /// on along its last leg. A line of one point: along the fall line (sign 1 = down, -1 = up). The fall line of a trail that crosses a
+        /// slope runs out over its side, so it is not used for a line with a leg.</summary>
+        private static float2 DrawOn(SlopeGrid grid, SlopeResult result, float limit, float2 p, float2 leg, float sign)
+        {
+            float2 dir = math.normalizesafe(leg, sign * result.FallLine);
+            if (math.lengthsq(dir) < 0.5f)
+                return p;
+            float edge = math.min(LineEndM / grid.Step, WayToEdge(grid, p, dir)), t = 0f;
+            while (t < edge)
+            {
+                float next = math.min(edge, t + 0.25f);
+                int q = CellAt(grid, p + dir * next);
+                // a cell with its center outside the outline has no value: the way itself is still inside
+                if (q >= 0 && q < grid.Nx * grid.Nz && result.CellBand[q] != BandOutside && !(result.CellGrade[q] <= limit))
+                    break;
+                t = next;
+            }
+            return p + dir * t;
+        }
+
+        /// <summary>The way (cells) from p along the unit vector dir to the outline: its first crossing ahead, 0 when there is none.</summary>
+        private static float WayToEdge(SlopeGrid grid, float2 p, float2 dir)
+        {
+            double best = double.PositiveInfinity;
+            for (int k = 0, l = grid.PointCount - 1; k < grid.PointCount; l = k++)
+            {
+                double ax = grid.LocalU[l] - p.x, ay = grid.LocalV[l] - p.y, bx = grid.LocalU[k] - p.x, by = grid.LocalV[k] - p.y;
+                double sa = dir.x * ay - dir.y * ax, sb = dir.x * by - dir.y * bx;      // the side of the way that each corner lies on
+                if (sa >= 0.0 == sb >= 0.0)
+                    continue;
+                double f = sa / (sa - sb), at = dir.x * (ax + (bx - ax) * f) + dir.y * (ay + (by - ay) * f);
+                if (at >= 0.0 && at < best)
+                    best = at;
+            }
+            return double.IsInfinity(best) ? 0f : (float)best;
+        }
+
+        private static int CellAt(SlopeGrid grid, float2 p) =>
+            (int)math.floor(p.y + 0.5f) * grid.Nx + (int)math.floor(p.x + 0.5f);
+
+        private static bool Passable(SlopeGrid grid, SlopeResult result, float limit, int q) =>
+            q >= 0 && q < grid.Nx * grid.Nz && result.CellBand[q] != BandOutside && result.CellGrade[q] <= limit;
+
+        /// <summary>The straight way from a to b runs over passable cells only. Under the diagonal rule it does not slip between two cells
+        /// that are both closed, unless both lie outside the trail.</summary>
+        private static bool InSight(SlopeGrid grid, SlopeResult result, float limit, float2 a, float2 b)
+        {
+            int nx = grid.Nx, steps = math.max(1, (int)math.ceil(2f * math.cmax(math.abs(b - a)))), last = CellAt(grid, a);
+            for (int k = 1; k <= steps; k++)
+            {
+                int q = CellAt(grid, math.lerp(a, b, (float)k / steps));
+                if (q == last)
+                    continue;
+                if (!Passable(grid, result, limit, q))
+                    return false;
+                if (result.DiagonalRule && q % nx != last % nx && q / nx != last / nx)
+                {
+                    int e = last / nx * nx + q % nx, f = q / nx * nx + last % nx;
+                    if ((result.CellBand[e] != BandOutside || result.CellBand[f] != BandOutside) &&
+                        !Passable(grid, result, limit, e) && !Passable(grid, result, limit, f))
+                        return false;
+                }
+                last = q;
+            }
+            return true;
         }
 
         /// <summary>z = clamp(round(share·n), 1, max(1, cap)), never above n. Round half up, in
@@ -2063,6 +2232,12 @@ namespace SkiResortMod.Systems
         {
             if (a == null || a.Length < n)
                 a = new float3[Capacity(a == null ? 0 : a.Length, n)];
+        }
+
+        private static void Grow(ref float2[] a, int n)
+        {
+            if (a == null || a.Length < n)
+                a = new float2[Capacity(a == null ? 0 : a.Length, n)];
         }
 
         private static void Grow(ref double[] a, int n)
