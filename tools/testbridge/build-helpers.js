@@ -66,7 +66,7 @@ window.__ofPrefab = async (prefab, comp) => JSON.parse(await __cmd({ op: "dump",
 // yaw: degrees; the tool keeps the last rotation, so without yaw the object comes as the last one stood. turn: true tries four rotations
 // at each spot. A spot by a road can still turn or move the object: `x`, `z` and `yaw` of the reply are what stands there. `warned`: what the
 // tooltip said beside the hints; the game takes a click in spite of a warning ("Not on shoreline", "Wind speed too low").
-window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = false, start = null } = {}) => {
+window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = false, start = null, strict = false } = {}) => {
   let locked = null;
   const refused = await __heldRefusal("__place"); if (refused) return { ok: false, prefab, refused };
   const spots = [[x, z]];
@@ -98,6 +98,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
       }
       for (let k = 0; ; k++) {
         tried++;
+        if (v.ok && strict && v.words.some(w => /not on shoreline/i.test(w))) v = { ok: false, words: v.words };   // the game only warns and takes the money
         if (v.ok) {
           const c = JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 20 }] }));
           if (!c.error) { clicked = true; warned = v.words.concat(locked || []).filter(w => /[a-z]{3}/.test(w) && !/^(Place|Rotate|Shift|Precise Rotation|Snapping|Overlays|Anarchy|\+|¢)/.test(w)); break search; }
