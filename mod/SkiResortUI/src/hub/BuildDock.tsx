@@ -272,7 +272,7 @@ function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[]
 /** Keep to: the hardest rating a new trail may get, in the symbols of the run grading. An offer: it blocks no stroke. */
 function keepCell(draw: DrawRun, t: Translate, eu: boolean): DockCell {
   return {
-    key: "keep", label: t(HUB_LOC.dockKeepTo),
+    key: "keep", label: t(HUB_LOC.dockKeepTo), fit: true,
     control: (
       <>
         <Seg items={[{ key: "any", label: t(HUB_LOC.dockKeepAny), on: draw.target === 0, onSelect: () => hubTriggers.setDrawRun("target", 0) }]} />
@@ -594,6 +594,7 @@ export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: r
                 </div>
               );
             })}
+            {row.length > 0 && row.every((ci) => cells[ci].fit) && <div className={styles.dockCell} />}
             {layout.fold && ri === last && (
               <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.dockMore, more && styles.dockMoreOn) }} selected={more}
                 onSelect={() => dockMore$.update(!more)}>

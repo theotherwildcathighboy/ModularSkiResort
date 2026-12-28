@@ -1956,7 +1956,7 @@ export const HUB_FMT = {
   buildNetCost: ["SkiResort.Hub.BUILD_NET_COST", "{PERKM} per km"],
   buildNetUpkeep: ["SkiResort.Hub.BUILD_NET_UPKEEP", "{PERKM} per km a month"],
   follow: ["SkiResort.Hub.FOLLOW", "Now showing {NAME}."],
-  dockMore: ["SkiResort.Hub.DOCK_FMT[More]", "More options ({N})"],
+  dockMore: ["SkiResort.Hub.DOCK_FMT[More]", "More ({N})"],
   /* {DEPTH} what the rating would need, {MAX} TrailRegrade.MaxDepthM */
   trailRefund: ["SkiResort.Hub.TRAIL_DELETE_TIP", "{MONEY} comes back."],   // of a deleted trail: earthworks stay spent
   regradeDeep: ["SkiResort.Hub.REGRADE_WHY[Deep]", "Needs {DEPTH} of cut or fill, {MAX} at most."],
