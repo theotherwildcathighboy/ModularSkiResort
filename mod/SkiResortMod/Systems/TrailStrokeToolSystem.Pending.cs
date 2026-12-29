@@ -359,7 +359,7 @@ namespace SkiResortMod.Systems
             float bestD = float.MaxValue;
             for (int i = 0; i < m_Pending.Count; i++)
             {
-                if (TrailRules.Hits(m_Pending[i], m_Cursor, math.max(HoverMarginM, TrailEditRules.HandlePickM), out float d) && d < bestD)
+                if (TrailRules.Hits(m_Pending[i], m_Cursor, math.max(HoverMarginM, TrailEditRules.HandleReachM(m_HandleScale)), out float d) && d < bestD)
                 {
                     bestD = d;
                     best = i;

@@ -685,22 +685,19 @@ export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => str
   return { renaming, onPen, onRename, onRenameClose };
 }
 
-/** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (deleteTrail).
- *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
- *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
-export function TrashButton({ lines, armed, setArmed, onDelete }: {
-  lines: readonly [string, string | JSX.Element, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
+/** A picked trail's Delete (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (deleteTrail).
+ *  The first click arms (red, the label asks again). The second click calls onDelete. 4 s disarm. A plain two-click confirm: the hub
+ *  has no modal confirm. `lines` = title, the fact line. `labels` = the button's word, the armed one. Always visible, never .rowPen. */
+export function DeleteButton({ labels, lines, armed, setArmed, onDelete }: {
+  labels: readonly [string, string]; lines: readonly [string, string | JSX.Element]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
 }): JSX.Element {
   useResetAfter(armed, () => setArmed(false), 4000);
   return (
-    <Tip tip={<TipLines lines={[lines[0], armed ? lines[2] : lines[1]]} />}>
+    <Tip tip={<TipLines lines={[...lines]} />}>
       <Button
         focusKey={FOCUS_DISABLED}
-        variant="icon"
-        src="Media/Glyphs/Trash.svg"
-        tinted
-        className={cx(styles.rowPen, armed && styles.rowTrashArmed)}
-        onMouseDown={keepFocus}
+        variant="flat"
+        className={cx(styles.segButton, armed && styles.deleteArmed)}
         onSelect={() => {
           if (!armed) {
             setArmed(true);
@@ -709,7 +706,9 @@ export function TrashButton({ lines, armed, setArmed, onDelete }: {
           setArmed(false);
           onDelete();
         }}
-      />
+      >
+        {armed ? labels[1] : labels[0]}
+      </Button>
     </Tip>
   );
 }

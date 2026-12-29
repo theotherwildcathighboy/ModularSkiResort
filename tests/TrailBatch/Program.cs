@@ -102,6 +102,7 @@ namespace TrailBatch
             EditControls();
             EditWidth();
             EditLocality();
+            HandleSizes();
             EditSnap();
             EditJunctions();
             EditSections();

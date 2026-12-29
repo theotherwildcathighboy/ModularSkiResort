@@ -17,7 +17,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
 import { HUB_FMT, HUB_LOC, JOIN_WHY, TRAIL_JOIN_WHY } from "./hubText";
-import { Act, BandMarker, Caption, Glyph, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
+import { Act, BandMarker, Caption, DeleteButton, Glyph, LocText, Tip, TipLines, ToggleAct, cx, depthValue, numArg, useUnits } from "./parts";
 import type { TipLine } from "./parts";
 import { Slider } from "./Slider";
 import { CLICK_SOUND } from "./sounds";
@@ -200,9 +200,6 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
   const bowl = kind === TRAIL_KIND.Bowl;
   const catTrack = kind === TRAIL_KIND.CatTrack;
   const back = <LocText entry={HUB_FMT.trailRefund} args={{ MONEY: numArg(row.refund, Unit.Money) }} />;
-  const del: readonly [string, JSX.Element, string] = catTrack
-    ? [t(HUB_LOC.runDelete), back, t(HUB_LOC.runDeleteConfirm)]
-    : [t(HUB_LOC.trailDelete), back, t(HUB_LOC.trailDeleteConfirm)];
   return (
     <>
       <DetailTitle row={row}>
@@ -223,7 +220,8 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
             ]} />} />
         )}
         {row.undo && <Act label={t(HUB_LOC.trailUndo)} next onSelect={() => hubTriggers.undoTrail(row.entity)} />}
-        <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
+        <DeleteButton labels={[t(HUB_LOC.dockDelete), t(HUB_LOC.deleteAgain)]} lines={[t(catTrack ? HUB_LOC.runDelete : HUB_LOC.trailDelete), back]}
+          armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
       </DetailTitle>
       {joins.refused && (joins.refused.ground || joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
       <div className={styles.quickRow}>
@@ -240,7 +238,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
   );
 }
 
-/* A picked 1.0.x run area's rows: its stats and the spacing sliders (Groomed is the row's toggle). An old cat track keeps its trash. No Reshape. */
+/* A picked 1.0.x run area's rows: its stats and the spacing sliders (Groomed is the row's toggle). An old cat track has its Delete. No Reshape. */
 function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.Element {
   const t = useT();
   const [armed, setArmed] = useState(false);
@@ -251,8 +249,8 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
     <>
       <DetailTitle row={row}>
         {catTrack && (
-          <TrashButton lines={[t(HUB_LOC.runDelete), t(HUB_LOC.runDeleteTip), t(HUB_LOC.runDeleteConfirm)]} armed={armed} setArmed={setArmed}
-            onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
+          <DeleteButton labels={[t(HUB_LOC.dockDelete), t(HUB_LOC.deleteAgain)]} lines={[t(HUB_LOC.runDelete), t(HUB_LOC.runDeleteTip)]}
+            armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
         )}
       </DetailTitle>
       <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />

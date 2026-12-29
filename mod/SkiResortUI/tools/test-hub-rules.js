@@ -1407,22 +1407,26 @@ function run(srcDir) {
       [/\{city\.snowVisualsOff && \(/.test(rv), /HUB_LOC\.runsNoteSnowVisuals/.test(rv), /"Ash Flat, snow visuals off"[\s\S]{0,400}snowVisualsOff: true/.test(sc)],
       [true, true, true]);
   }
-  // T31 (DECISIONS 423b) the cat track delete: a trash only on a cat track row (other rows keep an empty slot), armed by the first click
+  // T31 (DECISIONS 423b) the cat track delete: only for a picked cat track or trail, armed by the first click
   // and sent by the second. The trigger is the deleteCatTrack one (C# queues it and applies it in OnUpdate).
   const runList = read(path.join("hub", "RunList.tsx"));
-  // Since the 2026-11-07 redesign the trash sits on the picked cat track's name line in the Runs view's context area (RunPropRows), so
+  // Since the 2026-11-07 redesign the Delete button sits on the picked cat track's name line in the Runs view's context area (RunPropRows), so
   // every list row keeps the same columns without an empty slot.
   const propRowsSrc = read(path.join("hub", "RunPropControls.tsx"));
-  // 1.1 T6: a picked trail's name line carries a trash too (deleteTrail, refunded); an old cat track keeps deleteCatTrack.
-  eq("T31.1 the trash is the picked cat track's or trail's only (RunPropRows), no list row draws one",
-    [/\{catTrack && \(\s*<TrashButton [^]*?onDelete=\{\(\) => hubTriggers\.deleteCatTrack\(row\.entity\)\} \/>/.test(propRowsSrc),
-      propRowsSrc.includes("onDelete={() => hubTriggers.deleteTrail(row.entity)}"), runList.includes("<TrashButton")], [true, true, false]);
-  // r99: TrashButton lives in parts.tsx (the shared widgets)
+  // 1.1 T6: a picked trail's name line carries it too (deleteTrail, refunded); an old cat track keeps deleteCatTrack.
+  eq("T31.1 Delete is the picked cat track's or trail's only (RunPropRows), no list row draws one",
+    [/\{catTrack && \(\s*<DeleteButton [^]*?onDelete=\{\(\) => hubTriggers\.deleteCatTrack\(row\.entity\)\} \/>/.test(propRowsSrc),
+      propRowsSrc.includes("onDelete={() => hubTriggers.deleteTrail(row.entity)}"), runList.includes("<DeleteButton")], [true, true, false]);
+  // r99: DeleteButton lives in parts.tsx (the shared widgets)
   const partsTsx = read(path.join("hub", "parts.tsx"));
-  const trashAt = partsTsx.indexOf("export function TrashButton(");
+  const trashAt = partsTsx.indexOf("export function DeleteButton(");
   const trashSrc = trashAt < 0 ? "" : partsTsx.slice(trashAt, partsTsx.indexOf("\n}\n", trashAt));
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
+  // .rowPen is invisible outside a list row (opacity 0 until its row is hovered or picked): the released trash in the details was never seen
+  const srcHub = path.join(srcDir, "hub");
+  eq("T31.2b Delete is a word in a visible button; only the list rows' pen has .rowPen", [trashSrc.includes("styles.rowPen"), /\{armed \? labels\[1\] : labels\[0\]\}/.test(trashSrc),
+    fs.readdirSync(srcHub).filter((f) => f.endsWith(".tsx") && fs.readFileSync(path.join(srcHub, f), "utf8").includes("styles.rowPen"))], [false, true, ["parts.tsx"]]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
     [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} />")], [true, true]);
   // T32 one trail tile: a graded road (the cat track kind) and one that only digs are chips of the Shape row (setDrawRun("ground")), read from
@@ -2013,7 +2017,7 @@ function run(srcDir) {
     const NO_OWN_HEIGHT = new Set([
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
-      "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
+      "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "deleteArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "pagerKeepTail", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockRatingOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
@@ -2754,13 +2758,15 @@ function run(srcDir) {
         words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), words(R.toolKeyHints("vanilla", K)), R.toolKeyHints(null, K)],
       [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
         ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], ["Esc back"], []]);
+    eq("T246.17a key hints: a picked trail shows the Delete key in place of the width", [words(R.toolKeyHints("trail", K, { picked: true })), words(R.toolKeyHints("park", K, { picked: true }))],
+      [["LMB draw", "Del delete", "RMB stepBack", "Ctrl+Z undo"], ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
     eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
     const UNBOUND = { build: "", gladeDensity: "", gladeTarget: "" };
     eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("planner", UNBOUND)),
       R.KEY_HINTS_MAX], [["LMB apply"], ["LMB corner", "RMB back"], 4]);
     // every hint word has its hubText entry (one word after its key cap)
     const allWords = new Set();
-    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs", "vanilla"]) for (const o of [{}, { liftStep: "Edit" }])
+    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs", "vanilla"]) for (const o of [{}, { liftStep: "Edit" }, { picked: true }])
       for (const h of R.toolKeyHints(tool, K, o)) allWords.add(h.word);
     const kwSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
     eq("T246.19 every key hint word is a KEY_WORD entry", [...allWords].filter((w) => !kwSrc.includes(`  ${w}: ["SkiResort.Hub.KEY_WORD[`)), []);

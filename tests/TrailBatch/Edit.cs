@@ -214,6 +214,27 @@ namespace TrailBatch
             Check(wrong == 0 && found > 1000, "TB-22e", $"box test against the plain scan: {wrong} of {nets} networks differ, {found} junctions");
         }
 
+        /// <summary>TB-20h: the handles grow with the camera's zoom, within their limits, and the dots across a trail stay apart.</summary>
+        private static void HandleSizes()
+        {
+            Check(TrailEditRules.HandleScale(0f) == 1f && TrailEditRules.HandleScale(TrailEditRules.HandleZoomM) == 1f && TrailEditRules.HandleScale(float.NaN) == 1f,
+                  "TB-20h", "plain size near the ground and at an unknown zoom");
+            Check(math.abs(TrailEditRules.HandleScale(900f) - 2f) < 1e-4f && TrailEditRules.HandleScale(1e6f) == TrailEditRules.HandleMaxScale, "TB-20h", "twice the size at zoom 900, then a limit");
+            bool grows = true, apart = true, seen = true;
+            for (float zoom = 50f; zoom < 4000f; zoom += 50f)
+            {
+                float k = TrailEditRules.HandleScale(zoom);
+                grows &= k >= TrailEditRules.HandleScale(zoom - 50f) && TrailEditRules.HandleReachM(k) >= TrailEditRules.HandlePickM && TrailEditRules.HandleReachM(k) <= 2f * TrailEditRules.HandlePickM;
+                for (float w = TrailRules.MinWidthM; w <= TrailRules.MaxWidthM; w += 1f)
+                {
+                    float node = TrailEditRules.HandleDotM(TrailEditRules.NodeDotM, k, w), wall = TrailEditRules.HandleDotM(TrailEditRules.WallDotM, k, w);
+                    seen &= node >= TrailEditRules.NodeDotM && wall >= TrailEditRules.WallDotM;
+                    apart &= node + wall <= math.max(w, TrailEditRules.NodeDotM + TrailEditRules.WallDotM) + 1e-3f;
+                }
+            }
+            Check(grows && apart && seen, "TB-20h", $"over zoom and width: grows {grows}, dots apart {apart}, never under the plain size {seen}");
+        }
+
         /// <summary>FindJunctions without the box test (TB-22e).</summary>
         private static void PlainJunctions(List<TrailShape> shapes, List<TrailJunction> into)
         {

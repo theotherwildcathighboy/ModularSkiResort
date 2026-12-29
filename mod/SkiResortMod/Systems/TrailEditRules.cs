@@ -104,8 +104,23 @@ namespace SkiResortMod.Systems
         public const float JoinM = 15f;
         /// <summary>An inserted node reuses an existing point within this of arc instead of adding one.</summary>
         public const float MinNodeGapM = 2f;
-        /// <summary>The tool picks a node or an edge handle within this (plan, m).</summary>
+        /// <summary>The tool picks a node or an edge handle within this (plan, m), seen from up to HandleZoomM away; farther away: HandleReachM.</summary>
         public const float HandlePickM = 8f;
+        /// <summary>Up to this camera zoom (m) the handles have their plain size. Beyond it they grow with the zoom, so they keep their size on
+        /// the screen, at most HandleMaxScale times.</summary>
+        public const float HandleZoomM = 450f, HandleMaxScale = 3f;
+        /// <summary>The dots of a node and of a wall point (diameter, m) at plain size.</summary>
+        public const float NodeDotM = 5f, WallDotM = 3.5f;
+
+        /// <summary>How much larger the handles are at this camera zoom: 1 to HandleMaxScale (an unknown zoom: 1).</summary>
+        public static float HandleScale(float zoom) => zoom > HandleZoomM ? math.min(zoom / HandleZoomM, HandleMaxScale) : 1f;
+
+        /// <summary>The pick reach of a handle. It grows to twice the plain reach: a press farther off is meant for the ground.</summary>
+        public static float HandleReachM(float scale) => HandlePickM * math.clamp(scale, 1f, 2f);
+
+        /// <summary>A dot's diameter on a trail of this width: grown by the scale, but the three dots across a trail never touch.</summary>
+        public static float HandleDotM(float plainM, float scale, float widthM) =>
+            math.max(plainM, math.min(plainM * scale, plainM / (NodeDotM + WallDotM) * 0.8f * widthM));
 
         /// <summary>A plain press on a node handle: an end draws on from it (a new stroke starts there), an inner node is dragged. Alt + press
         /// drags an end too. The same for a pending piece and a built trail, so going on from an end never bends the trail.</summary>

@@ -130,7 +130,6 @@ export const HUB_LOC = {
   renameTip: ["SkiResort.Hub.RENAME_TIP", "An empty name restores the default."],
   runDelete: ["SkiResort.Hub.RUN_DELETE", "Delete this cat track"],
   runDeleteTip: ["SkiResort.Hub.RUN_DELETE_TIP", "The ground stays graded. No refund."],
-  runDeleteConfirm: ["SkiResort.Hub.RUN_DELETE_CONFIRM", "Click again to delete."],
 
   startTitle: ["SkiResort.Hub.START_TITLE", "Start a ski area"],
   placeSign: ["SkiResort.Hub.PLACE_SIGN", "Place Welcome Sign"],
@@ -1316,7 +1315,7 @@ export const HUB_LOC = {
   joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The ground could not be graded. Try again."],
   trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
-  trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete."],
+  deleteAgain: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again"],
   /* a groomed trail's terrain park rows and the park mode's palette (RunPropControls ParkRows / ParkPalette) */
   trailPark: ["SkiResort.Hub.TRAIL_PARK", "Terrain park"],
   trailParkKeptOne: ["SkiResort.Hub.TRAIL_PARK_KEPT_ONE", "1 feature kept, no upkeep while off"],
@@ -2617,6 +2616,7 @@ export const KEY_WORD: Readonly<Record<string, LocEntry>> = {
   width: ["SkiResort.Hub.KEY_WORD[Width]", "Width"],
   stepBack: ["SkiResort.Hub.KEY_WORD[StepBack]", "Step back"],
   undo: ["SkiResort.Hub.KEY_WORD[Undo]", "Undo"],
+  delete: ["SkiResort.Hub.KEY_WORD[Delete]", "Delete"],
   paint: ["SkiResort.Hub.KEY_WORD[Paint]", "Paint"],
   cut: ["SkiResort.Hub.KEY_WORD[Cut]", "Cut"],
   size: ["SkiResort.Hub.KEY_WORD[Size]", "Size"],

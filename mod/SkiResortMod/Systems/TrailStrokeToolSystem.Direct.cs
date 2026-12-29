@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
             if (Picked == Entity.Null || PickedIsBowl)
                 return false;
             TrailShape s = PickedShape();
-            if (!TrailRules.Hits(s, m_Cursor, TrailEditRules.HandlePickM, out float _))
+            if (!TrailRules.Hits(s, m_Cursor, TrailEditRules.HandleReachM(m_HandleScale), out float _))
                 return false;
             PickHandle(s, true);
             if (HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge && Op == TrailOp.None)

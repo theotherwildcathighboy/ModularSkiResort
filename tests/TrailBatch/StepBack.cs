@@ -5,7 +5,7 @@
 // - TB-RC4 a partly built graded create takes the steps: no step back may discard the rest at once
 // - TB-RC5 a cat track end takes either station, the nearest of both; a trail end keeps its own role
 // - TB-RC6 a new cat track's snowmaking plans guns (one width of the wheel, the Ski way), costs no more to build, and none without the flag
-// - TB-RC7 the tool's sources: no delete request, every snap goes through SnapFor, Create's joins follow Snapping
+// - TB-RC7 the tool's sources: one delete request (the Delete key, the picked trail), every snap goes through SnapFor, Create's joins follow Snapping
 
 using System;
 using System.Collections.Generic;
@@ -131,8 +131,12 @@ namespace TrailBatch
         {
             const string W = "TB-RC7";
             string[] files = { "TrailStrokeToolSystem.cs", "TrailStrokeToolSystem.Pending.cs", "TrailStrokeToolSystem.Area.cs", "TrailStrokeToolSystem.Grade.cs" };
-            Check(files.All(f => !CtSrc(f).Contains("RequestDelete")), W, "the trail tool and the bowl brush never request a delete");
             string tool = CtSrc("TrailStrokeToolSystem.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
+            Check(files.Skip(1).Append("TrailStrokeToolSystem.Direct.cs").All(f => !CtSrc(f).Contains("RequestDelete")), W, "a stroke, a click and the bowl brush never request a delete");
+            string[] deletes = tool.Split(new[] { "RequestDelete(" }, StringSplitOptions.None);
+            int key = deletes[0].LastIndexOf("keyboard.deleteKey.wasPressedThisFrame", StringComparison.Ordinal);
+            Check(deletes.Length == 2 && key >= 0 && deletes[0].IndexOf(';', key) < 0 && deletes[1].StartsWith("Picked, ") && deletes[0].Substring(key).Contains("Mode.Idle"), W,
+                  "the tool requests one delete: of the picked trail, by the Delete key, while nothing is drawn");
             Check(tool.Split(new[] { "TrailEndRules.Snap(" }, StringSplitOptions.None).Length == 2 && !pend.Contains("TrailEndRules.Snap("), W,
                   "one place snaps a start or an end (SnapFor, behind the Snapping check)");
             Check(!new[] { tool, pend }.Any(s => s.Contains("TrailEditRules.SnapStart(") || s.Contains("TrailEditRules.SnapEnd(") || s.Contains("TrailEditRules.Held(")), W,

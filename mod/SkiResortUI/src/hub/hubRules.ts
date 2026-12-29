@@ -889,14 +889,14 @@ export interface KeyChords {
 export type LiftStep = "PickBase" | "PickTop" | "Edit" | string;
 
 /** A tool's key hints, at most KEY_HINTS_MAX: the tool's own mouse and keys. A hint whose action the player unbound is left out (it never
- *  prints a default: keys can be rebound). Fixed keys (the mouse, Ctrl + wheel, Ctrl+Z, Esc, 1-8) are the tools' own raw input. */
+ *  prints a default: keys can be rebound). `picked`: a built trail is picked in the trail tool. Fixed keys (the mouse, Ctrl + wheel, Ctrl+Z, Del, Esc, 1-8) are the tools' own raw input. */
 export const KEY_HINTS_MAX = 4;
-export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep } = {}): KeyHint[] {
+export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep; picked?: boolean } = {}): KeyHint[] {
   const k = (cap: string, mouse: KeyHint["mouse"], word: string): KeyHint => ({ cap, mouse, word });
   let out: KeyHint[];
   switch (tool) {
     case "trail":
-    case "catTrack": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "stepBack"), k("Ctrl+Z", "", "undo")]; break;
+    case "catTrack": out = [k("", "LMB", "draw"), opts.picked ? k("Del", "", "delete") : k("Ctrl", "wheel", "width"), k("", "RMB", "stepBack"), k("Ctrl+Z", "", "undo")]; break;
     case "bowl": out = [k("", "LMB", "paint"), k("Shift", "LMB", "cut"), k("Ctrl", "wheel", "size"), k("Ctrl+Z", "", "undo")]; break;
     case "park": out = [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")]; break;
     case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;

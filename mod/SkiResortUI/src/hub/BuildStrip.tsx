@@ -14,7 +14,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  GRADE_SCHEME, LIFT_TYPE_IDS, NULL_ENTITY, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, keyHints$, liftLine$,
+  GRADE_SCHEME, LIFT_TYPE_IDS, NULL_ENTITY, build$, drawRun$, follow$, glade$, gradeScheme$, hubTriggers, isNullEntity, keyHints$, liftLine$,
   mergeOverlay$, problems$, quickRuns$, resortLive$, resorts$, selectedResort$, signTool$, slopeOverlay$,
 } from "../bindings";
 import type { BuildItemId } from "../bindings";
@@ -368,7 +368,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   // The status row
   const hints = d && tool && OUR_TOOLS.indexOf(tool) >= 0
-    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state }) : [];
+    ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, picked: !isNullEntity(d.draw.picked) }) : [];
   const backHint = d && tool === "vanilla" ? toolKeyHints(tool, d.keys) : [];
   let sideHints: readonly KeyHint[] = [];
   let line: JSX.Element | null = null;

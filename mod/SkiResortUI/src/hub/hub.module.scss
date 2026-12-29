@@ -4212,7 +4212,7 @@ $tabH: calc(24rem * var(--fontScale));
   --iconColor: var(--accentColorNormal);
 }
 
-// hubui round 2 (critique item 14): the pen and the trash show on the hovered row and the picked row only (a column of five faint pens
+// hubui round 2 (critique item 14): the pen shows on the hovered row and the picked row only (a column of five faint pens
 // read as noise). The slot keeps its width, so nothing moves.
 .runRow:hover .rowPen,
 .liftLine1:hover .rowPen,
@@ -4301,9 +4301,9 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // The cat track row's trash after its first click: fully visible and tinted red until the second click, 4 s or leaving the row.
-.rowTrashArmed {
-  opacity: 1;
-  background-color: var(--hubBad);
+.deleteArmed,
+.deleteArmed:hover {
+  background-image: linear-gradient(var(--hubBad), var(--hubBad));   // over the flat button's own color, as .buttonOn does
 }
 
 // -- lifts view (design 5.2) --------------------------------------------------------------------------

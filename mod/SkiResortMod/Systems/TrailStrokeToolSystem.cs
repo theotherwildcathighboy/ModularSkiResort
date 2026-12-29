@@ -136,6 +136,8 @@ namespace SkiResortMod.Systems
         private Entity m_ProfiledHover = Entity.Null;
         private Entity m_HoverShapeOf = Entity.Null;
         private int m_HoverShapeVersion = -1;
+        private CameraUpdateSystem m_Camera;
+        private float m_HandleScale = 1f;   // the handles grow with the camera's zoom (TrailEditRules.HandleScale), read once per update
         private TrailShape m_HoverShape, m_ControlsOf;
         private int[] m_Controls;
         private int m_ProfiledVersion = -1;
@@ -220,6 +222,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             TakeLotsTypes();   // FIRSTSYNC: TrailStrokeToolSystem.Lots.cs
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
+            m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
@@ -259,7 +262,7 @@ namespace SkiResortMod.Systems
                              $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); snaps: lift stations within " +
                              $"{TrailEditRules.SnapLiftM:F0} m, trails where the corridors touch (both half widths + {TrailEditRules.TouchMarginM:F0} m); " +
                              $"a stroke that meets a pending piece's end joins it; handles within " +
-                             $"{TrailEditRules.HandlePickM:F0} m; the tool never writes the terrain (own tool, raycast only)");
+                             $"{TrailEditRules.HandlePickM:F0} to {TrailEditRules.HandleReachM(TrailEditRules.HandleMaxScale):F0} m; the tool never writes the terrain (own tool, raycast only)");
         }
 
         protected override void OnDestroy()
@@ -481,6 +484,9 @@ namespace SkiResortMod.Systems
             if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
                 !PendingUndo("Ctrl+Z"))   // the pending trail's steps first (TrailStrokeToolSystem.Pending.cs), then the built trails'
                 m_Trails.RequestUndo("Ctrl+Z");
+            if (keyboard != null && keyboard.deleteKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle &&
+                !ParkMode && Picked != Entity.Null)   // as the dock's Delete (in park mode the player means a feature)
+                m_Trails.RequestDelete(Picked, "Delete key");
 
             float2 last = m_Cursor;
             bool hadCursor = m_HasCursor;
@@ -631,6 +637,7 @@ namespace SkiResortMod.Systems
         /// the UI): no cursor ring and no sample; the next hit continues the stroke from its last sample.</summary>
         private void ReadCursor()
         {
+            m_HandleScale = TrailEditRules.HandleScale(m_Camera.activeCameraController != null ? m_Camera.activeCameraController.zoom : 0f);
             if (GetRaycastResult(out Entity _, out RaycastHit hit) && math.all(math.isfinite(hit.m_HitPosition)))
             {
                 m_Hit = hit.m_HitPosition;
@@ -1099,7 +1106,7 @@ namespace SkiResortMod.Systems
         {
             HoverHandle = HandleKind.None;
             HoverNode = -1;
-            float best = TrailEditRules.HandlePickM;
+            float best = TrailEditRules.HandleReachM(m_HandleScale);
             int[] nodes = ControlsOf(s);
             foreach (int k in nodes)
             {
@@ -1319,14 +1326,15 @@ namespace SkiResortMod.Systems
             {
                 bool hotNode = hovered && HoverHandle == HandleKind.Node && HoverNode == k;
                 UnityEngine.Color c = hotNode ? hot : node;
-                buffer.DrawCircle(c, c, 0f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, s.Pos[k]), hotNode ? 7f : 5f);
+                buffer.DrawCircle(c, c, 0f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, s.Pos[k]), 
+                                  TrailEditRules.HandleDotM(TrailEditRules.NodeDotM, m_HandleScale, s.Width[k]) * (hotNode ? 1.4f : 1f));
                 for (int side = 0; side < (edges ? 2 : 0); side++)
                 {
                     bool left = side == 0;
                     bool hotEdge = hovered && HoverHandle == HandleKind.Edge && HoverNode == k && HoverLeft == left;
                     UnityEngine.Color w = hotEdge ? hot : wall;
                     buffer.DrawCircle(w, w, 0f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, TrailEditRules.EdgePoint(s, k, left)),
-                                      hotEdge ? 5f : 3.5f);
+                                      TrailEditRules.HandleDotM(TrailEditRules.WallDotM, m_HandleScale, s.Width[k]) * (hotEdge ? 1.4f : 1f));
                 }
             }
         }
