@@ -30,6 +30,8 @@ namespace SkiTestBridge
         [DllImport("kernel32")] private static extern bool ReadProcessMemory(IntPtr process, IntPtr at, byte* to, UIntPtr size, out UIntPtr read);
         [DllImport("kernel32")] private static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32")] private static extern IntPtr GetProcessHeap();
+        [DllImport("kernel32")] private static extern uint GetProcessHeaps(uint room, IntPtr* heaps);
+        [DllImport("kernel32")] private static extern bool HeapValidate(IntPtr heap, uint flags, IntPtr block);
         [DllImport("kernel32")] private static extern IntPtr HeapAlloc(IntPtr heap, uint flags, UIntPtr size);
         [DllImport("kernel32")] private static extern bool HeapFree(IntPtr heap, uint flags, IntPtr block);
 
@@ -40,7 +42,7 @@ namespace SkiTestBridge
         internal static volatile bool s_On;
         internal static readonly object s_Lock = new object();
         internal static readonly JArray s_Found = new JArray();
-        internal static int s_Scans, s_Blocks;
+        internal static int s_Scans, s_Blocks, s_Stale;
         internal static long s_LastMs, s_MaxMs, s_LastBytes;
         internal static string s_Error;
         private static Thread s_Thread;
@@ -161,6 +163,11 @@ namespace SkiTestBridge
             if (!ReadProcessMemory(GetCurrentProcess(), (IntPtr)(long)(at - Before), now, (UIntPtr)All, out _) || (now[Before + 15] & 0xc0) == 0x80)
                 return;
             s_Known.Add(at);
+            if (!LiveBlock(at - (ulong)size) && !LiveBlock(at + (ulong)size) && !LiveBlock(at - 2 * (ulong)size))
+            {
+                s_Stale++;
+                return;
+            }
             var lines = new JArray();
             for (int i = 0; i < All; i += 16)
             {
@@ -174,6 +181,20 @@ namespace SkiTestBridge
                 if (s_Found.Count < MaxFound)
                     s_Found.Add(row);
             Mod.Log.Error("HeapWatch: the header of a memory block was overwritten: " + row.ToString(Newtonsoft.Json.Formatting.None));
+        }
+
+        /// <summary>Is the header at this place one of a block in use? Memory that became part of a larger block still shows its old headers.</summary>
+        private static bool LiveBlock(ulong header)
+        {
+            byte* h = stackalloc byte[16];
+            if (!ReadProcessMemory(GetCurrentProcess(), (IntPtr)(long)header, h, (UIntPtr)16, out _) || !Good(h) || h[15] == 0x80)
+                return false;
+            IntPtr* heaps = stackalloc IntPtr[64];
+            uint count = Math.Min(64, GetProcessHeaps(64, heaps));
+            for (uint i = 0; i < count; i++)
+                if (HeapValidate(heaps[i], 0, (IntPtr)(long)(header + 16)))
+                    return true;
+            return false;
         }
 
         /// <summary>Blocks of an own, so far unused size: they stand in a row. The header is whole again before the blocks are freed.</summary>
@@ -227,7 +248,7 @@ namespace SkiTestBridge
                 found = HeapWatch.s_Found.DeepClone();
             return new JObject
             {
-                ["on"] = HeapWatch.s_On, ["scans"] = HeapWatch.s_Scans, ["blocks"] = HeapWatch.s_Blocks, ["megabytes"] = HeapWatch.s_LastBytes >> 20,
+                ["on"] = HeapWatch.s_On, ["scans"] = HeapWatch.s_Scans, ["blocks"] = HeapWatch.s_Blocks, ["stale"] = HeapWatch.s_Stale, ["megabytes"] = HeapWatch.s_LastBytes >> 20,
                 ["lastMs"] = HeapWatch.s_LastMs, ["maxMs"] = HeapWatch.s_MaxMs, ["error"] = HeapWatch.s_Error, ["test"] = test, ["found"] = found,
             };
         }
