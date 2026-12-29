@@ -157,6 +157,7 @@ namespace SkiTestBridge
                 case "overlay": return OverlayCommand(args);
                 case "pointer": return PointerCommand(args);
                 case "guard": return GuardCommand(args);     // writes to a component the entity lacks (TestBridgeSystem.Guard.cs)
+                case "heapwatch": return HeapWatchCommand(args);   // overwritten headers of small memory blocks (TestBridgeSystem.HeapWatch.cs)
                 case "census": return CensusCommand(args);   // what differs between two loads (TestBridgeSystem.Census.cs)
                 case "prefabalias": return PrefabAliasCommand(args);
                 case "playset": return PlaysetCommand(args);
