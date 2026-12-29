@@ -7164,6 +7164,12 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
 }
 
+// Delete lift stands apart from the button beside it (Follow a skier, Edit).
+.liftDelete {
+  flex-shrink: 0;
+  margin-left: 6rem;
+}
+
 // 1.1 T6: the trail map (TrailMap.tsx), a second draggable panel. The map is a fixed square: trailMapRules.LABEL_CHAR_U / LABEL_LINE_U
 // assume MAP_SIDE (520 rem) and the label font below. The SVG takes no CSS variables, so its colors are the MAP_COLOR literals
 // (test-hub-rules T-map checks them against the tokens). Labels are HTML over the SVG, black on a light chip, readable on any rating.

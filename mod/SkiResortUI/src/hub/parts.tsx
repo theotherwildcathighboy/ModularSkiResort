@@ -685,7 +685,7 @@ export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => str
   return { renaming, onPen, onRename, onRenameClose };
 }
 
-/** A picked trail's Delete (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (deleteTrail).
+/** Delete of a picked trail (deleteTrail), an old cat track (deleteCatTrack) or a lift (deleteLift).
  *  The first click arms (red, the label asks again). The second click calls onDelete. 4 s disarm. A plain two-click confirm: the hub
  *  has no modal confirm. `lines` = title, the fact line. `labels` = the button's word, the armed one. Always visible, never .rowPen. */
 export function DeleteButton({ labels, lines, armed, setArmed, onDelete }: {

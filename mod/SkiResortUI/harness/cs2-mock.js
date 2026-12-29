@@ -129,6 +129,7 @@
     liftMidStation: (way) => { const g = get("liftLine"); if (g && g.midStation) set("liftLine", Object.assign({}, g, { midStation: way })); },
     liftLineToggle: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: !g.active, state: "PickBase", type: "" })); },
     // contract 94 (r29): a lift's Edit opens the lift tool (its first step, PickBase: the section redo); C# also flies the camera there
+    deleteLift: (lift) => { set("lifts", (get("lifts") || []).filter((l) => !(l.entity.index === lift.index && l.entity.version === lift.version))); },
     editLift: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: true, state: "PickBase", type: "" })); },
     // contract 94 (r29): a trail's Closed check (C# pushes RunRow.closed; its map line draws closed, as C# sends openState 0)
     setTrailClosed: (run, closed) => {

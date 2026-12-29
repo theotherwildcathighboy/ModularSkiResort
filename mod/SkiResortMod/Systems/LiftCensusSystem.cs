@@ -625,6 +625,41 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>Every section and station of the row (id, top), a line with a gap included: what the hub's Delete lift takes away. A station that
+        /// another row uses too is left out. False when no such row exists; <paramref name="pending"/>: a rebuild is due, so ask again in a later
+        /// frame.</summary>
+        internal bool TryCopyLift(Entity id, Entity top, List<Entity> edges, List<Entity> stations, out bool pending)
+        {
+            edges.Clear();
+            stations.Clear();
+            pending = m_CoalescePending || m_RequestedWhy != null;
+            if (!IsArmed || Builds == 0 || pending)
+                return false;
+            EntityRef i = Ref(id), t = Ref(top);
+            for (int r = 0; r < m_Census.Rows.Count; r++)
+            {
+                LiftCensus.Row row = m_Census.Rows[r];
+                if (row.Id != i || row.Top != t)
+                    continue;
+                for (int k = 0; k < m_Edges.Count; k++)
+                    if (m_Census.TryGetRowOfEdge(m_Edges[k].Id, out int of) && of == r)
+                        edges.Add(Ent(m_Edges[k].Id));
+                AddOwnStation(row.Base, stations);
+                AddOwnStation(row.Top, stations);
+                return true;
+            }
+            return false;
+        }
+
+        private readonly List<int> m_StationRows = new List<int>();
+
+        private void AddOwnStation(EntityRef station, List<Entity> stations)
+        {
+            m_StationRows.Clear();
+            if (m_Census.TryGetRowsOfStation(station, m_StationRows) && m_StationRows.Count == 1)
+                stations.Add(Ent(station));
+        }
+
         /// <summary>The first row (row order) whose lowest span is <paramref name="edge"/> (LiftCensus.Row.LowEdge): the hub's LiftLowSpan
         /// row sends that edge to focusLift.</summary>
         internal bool TryGetRowOfLowEdge(Entity edge, out LiftCensus.Row row)

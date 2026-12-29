@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 175;
+export const HUB_CONTRACT = 176;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2820,6 +2820,7 @@ export const TRIGGER = {
   trailMapAreaLift: "trailMapAreaLift",  // put a lift and its trails into an area (lift, id)
   trailMapAreaReset: "trailMapAreaReset",  // undo every change of the areas
   trailMapStyle: "trailMapStyle",  // paint the ski area's map in another art style (TrailMapState.panoStyle)
+  deleteLift: "deleteLift",  // a lift's Delete lift (lift, top): the whole line and its stations, paid back as by the bulldozer
   editLift: "editLift",  // a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
   setTrailClosed: "setTrailClosed",  // a trail row's Closed check (trail, closed)
   setTrailGround: "setTrailGround",  // a trail row's Ground option (trail, TRAIL_GROUND)
@@ -3220,6 +3221,8 @@ export const hubTriggers = {
   deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
   /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */
   editTrail: (trail: Entity): void => fire(TRIGGER.editTrail, wire(trail)),
+  /** A lift's Delete lift (after the second click). C# queues SkiLiftDeleteSystem.Request: the line and its stations, refunded, no undo. */
+  deleteLift: (lift: Entity, top: Entity): void => fire(TRIGGER.deleteLift, wire(lift), wire(top)),
   /** A lift's Edit. C# opens THE lift tool for the row's lift type (the lift-line tile's entry: its first step
    *  is the section redo) and flies to the lift as focusLift. Closing it again is liftLineToggle. */
   editLift: (lift: Entity, top: Entity): void => fire(TRIGGER.editLift, wire(lift), wire(top)),

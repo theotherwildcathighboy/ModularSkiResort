@@ -595,6 +595,7 @@ Appended fields and bindings by contract:
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 175 (regrade): `DrawRun` ends with `regradeTo` (the band the picked trail can be regraded to, 0 no offer), `regrade` (`RegradeStage`),
   `regradeEarth`, `regradeDepth`, `regradeCost` and `regradeWhy`. `pickedRefund` and a trail row's `refund` = what its delete gives back. `setDrawRun "regrade"` writes 1 = show the plan, 2 = build it, 0 = back.
+- 176 (delete a lift): the trigger `deleteLift` (lift, top): the whole line and its stations (`SkiLiftDeleteSystem`).
 - 174 (Keep to): `DrawRun` ends with `target`, the hardest band a new trail may get (`TrailStrokeToolSystem.TargetBand`: 0 any, 1 Green,
   2 Blue, 3 Black). `setDrawRun "target"` writes it. It is kept for the session and never saved.
 - 173 (trail rating): `RunRow` has `easier` after `steepestPct`. The band is easier than the ground of the steepest pitch

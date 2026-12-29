@@ -1,5 +1,5 @@
 /*
- * src/hub/LiftRiders.tsx - the picked lift's rows in the Lifts view (LiftRiderRows): Close lift, Edit, the day counts, the rider names
+ * src/hub/LiftRiders.tsx - the picked lift's rows in the Lifts view (LiftRiderRows): Close lift, Edit, Delete lift, the day counts, the rider names
  * and the foot row. Real citizens ride our lifts in custody (C# SkiRiderSystem).
  * C# owns every value (Close lift is the saved SkiLiftService choice): a click sends a trigger, and C# answers by pushing the new value.
  * The name slots and the foot row keep their height when riders come and go, so the lift list below never moves.
@@ -7,7 +7,7 @@
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  * Engine notes: EngineNotes/LiftRiders.tsx.md
  */
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -18,7 +18,7 @@ import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
 import { LIFT_WHY_WORDS, liftLineRowOn, liftRidersSightseeing, liftStillOnWay, liftStillRiding, liftWhyIndex, summerPairCost } from "./hubRules";
-import { Act, BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
+import { Act, BandMarker, DeleteButton, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
 /** The count row of a lift (LiftRow.entity = its base station), or undefined while C# lists none for it. */
@@ -74,12 +74,27 @@ function EditAct({ edit, next }: { edit: LiftEdit; next: boolean }): JSX.Element
   return <Act label={t(HUB_LOC.liftEdit)} on={edit.on} next={next} onSelect={edit.onSelect} />;
 }
 
-/** A picked lift that C# lists no rider count for: its Edit alone, in the Close row's place. */
-export function LiftEditRow({ edit }: { edit: LiftEdit }): JSX.Element {
+/** The whole lift with its stations; the second click within 4 s does it. One section goes with Edit or the bulldozer. */
+function DeleteAct({ row }: { row: LiftRow }): JSX.Element {
+  const t = useT();
+  const [armed, setArmed] = useState(false);
+  return (
+    <div className={styles.liftDelete}>
+      <DeleteButton labels={[t(HUB_LOC.liftDelete), t(HUB_LOC.deleteAgain)]} lines={[t(HUB_LOC.liftDeleteTip), t(HUB_LOC.liftDeleteTipLine)]}
+        armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteLift(row.entity, row.top)} />
+    </div>
+  );
+}
+
+/** A picked lift that C# lists no rider count for: its Edit and Delete lift alone, in the Close row's place. */
+export function LiftEditRow({ row, edit }: { row: LiftRow; edit: LiftEdit }): JSX.Element {
   return (
     <div className={cx(styles.quickRow, styles.liftCloseRow)}>
       <div />
-      <EditAct edit={edit} next={false} />
+      <div className={styles.liftActEnd}>
+        <EditAct edit={edit} next={false} />
+        <DeleteAct row={row} />
+      </div>
     </div>
   );
 }
@@ -119,7 +134,8 @@ export function LiftRiderRows({ row, riders, edit, summer, pairCost }: {
   for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);
   return (
     <>
-      {/* The Close row: the check box (a complete lift), the service word (a closed or ruined one), Edit (every lift) */}
+      {/* The Close row: the check box (a complete lift), the service word (a closed or ruined one), Edit (every lift). Delete lift stands in the last row:
+          beside the longest service word it would run out of the panel */}
       <div className={cx(styles.quickRow, styles.liftCloseRow)}>
         {complete ? (
           <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
@@ -191,6 +207,7 @@ export function LiftRiderRows({ row, riders, edit, summer, pairCost }: {
             </Button>
           </Tip>
         )}
+        <DeleteAct row={row} />
       </div>
     </>
   );

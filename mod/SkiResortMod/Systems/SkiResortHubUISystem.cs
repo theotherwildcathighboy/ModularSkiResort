@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 175;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 176;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -549,6 +549,7 @@ namespace SkiResortMod.Systems
             TrailMapArea, TrailMapAreaName, TrailMapAreaPoster, TrailMapAreaTurn, TrailMapAreaLift, TrailMapAreaReset, TrailMapStyle,   // SkiResortHubUISystem.TrailMapAreas.cs (Int = area, style)
             TrailMapExport,                  // save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
+            DeleteLift,                      // the lift row's Delete lift (Entity2 = the top, may be Null)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             LiftMidStation,                  // the angle of the next mid station (Text = left, straight, right)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
@@ -1024,6 +1025,7 @@ namespace SkiResortMod.Systems
             // The lift row's Edit (the lift tool on that lift, the camera flies there) and the
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
+            AddBinding(new TriggerBinding<Entity, Entity>(Group, "deleteLift", OnDeleteLift));   // the whole lift with its stations (SkiLiftDeleteSystem)
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
             // The trail row's Connect button: its loose ends bend onto the trails they stop short of, one undo step.
             AddBinding(new TriggerBinding<Entity>(Group, "joinLooseEnd", OnJoinLooseEnd));
@@ -1482,6 +1484,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
+                case RequestKind.DeleteLift:
                 case RequestKind.EditLift:        // the row id (its second argument may be Null, checked in Apply)
                 case RequestKind.SetTrailClosed:
                 case RequestKind.SetTrailGround:
@@ -1721,6 +1724,12 @@ namespace SkiResortMod.Systems
                 case RequestKind.EditLift:
                     ApplyEditLift(r.Entity, r.Entity2, r.Source);
                     break;
+                case RequestKind.DeleteLift:
+                {
+                    bool taken = World.GetOrCreateSystemManaged<SkiLiftDeleteSystem>().Request(r.Entity, r.Entity2, "hub" + SourceSuffix(r.Source));
+                    LastTriggerText = $"deleteLift {SkiLog.Ent(r.Entity)}{(taken ? "" : ": refused")}";
+                    break;
+                }
                 case RequestKind.TrailMapOpen:
                     ApplyTrailMapOpen(r.Bool, "hub" + SourceSuffix(r.Source));
                     break;

@@ -22,6 +22,7 @@ window.__TRIG_TABLE = {
   "skiResort.convertRun": [],
   "skiResort.convertUndo": [],
   "skiResort.deleteCatTrack": ["Entity"],
+  "skiResort.deleteLift": ["Entity","Entity"],
   "skiResort.deleteTrail": ["Entity"],
   "skiResort.dumpHub": [],
   "skiResort.editLift": ["Entity","Entity"],

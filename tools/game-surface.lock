@@ -1078,6 +1078,7 @@ anchor SkiDepotPartsSystem after Game.Serialization.RequiredComponentSystem Dese
 anchor SkiGladeTagSystem before Game.Tools.ApplyObjectsSystem ApplyTool
 anchor SkiGladeTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor SkiGuestCounterSystem after Game.Simulation.MeetingSystem GameSimulation interval{return 16;}
+anchor SkiLiftDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiLiftTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor SkiMergeOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiNewbornSystem before Game.Citizens.CitizenInitializeSystem Modification5

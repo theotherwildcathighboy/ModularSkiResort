@@ -64,6 +64,9 @@ namespace SkiResortMod.Systems
         private void OnEditLift(Entity lift, Entity top) =>
             Trigger("editLift", new Request { Kind = RequestKind.EditLift, Entity = lift, Entity2 = top });
 
+        private void OnDeleteLift(Entity lift, Entity top) =>
+            Trigger("deleteLift", new Request { Kind = RequestKind.DeleteLift, Entity = lift, Entity2 = top });
+
         /// <summary>editLift: the lift tool on the row's lift type (null for an untyped or mixed row: any type), as the lift-line
         /// tile opens it (ApplyLaunch), then the camera as focusLift. A tool that is already open keeps its line when the type matches
         /// (TryActivate). The row is the census row (id, top), a stale top falls back to the id alone (as ApplyFocusLift).</summary>

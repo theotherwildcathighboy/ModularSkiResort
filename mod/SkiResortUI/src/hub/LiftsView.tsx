@@ -147,8 +147,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     },
   } : null;
   const detail = !focusedRow || !edit ? null
-    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} summer={summer} pairCost={summerPairCost(focusedRow, lifts)} />
-    : <LiftEditRow edit={edit} />;
+    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={focusedId} row={focusedRow} riders={riders} edit={edit} summer={summer} pairCost={summerPairCost(focusedRow, lifts)} />
+    : <LiftEditRow key={focusedId} row={focusedRow} edit={edit} />;
 
   const sections = liftSections(lifts);
   const foldView = lifts.filter((l) => l && l.status !== LIFT_STATUS.Unfinished).length >= LIFTS_FOLDED_FROM ? "liftsMany" : "lifts";
