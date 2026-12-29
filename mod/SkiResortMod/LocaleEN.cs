@@ -3080,7 +3080,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STARS[Guest]", "First guest" },
                 { "SkiResort.Hub.STARS[Green]", "Green trail" },
                 { "SkiResort.Hub.STARS[Blue]", "Blue trail" },
-                { "SkiResort.Hub.STARS[Black]", "Black trail" },
+                { "SkiResort.Hub.STARS[Black]", "Black trail or park" },
                 { "SkiResort.Hub.STARS[School]", "Ski school" },
                 { "SkiResort.Hub.STARS[Patrol]", "Ski patrol" },
                 { "SkiResort.Hub.STARS[Mountain]", "Lodge without a road" },

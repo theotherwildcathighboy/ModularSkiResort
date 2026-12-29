@@ -884,7 +884,7 @@ export const HUB_LOC = {
   starGuest: ["SkiResort.Hub.STARS[Guest]", "First guest"],
   starGreen: ["SkiResort.Hub.STARS[Green]", "Green trail"],
   starBlue: ["SkiResort.Hub.STARS[Blue]", "Blue trail"],
-  starBlack: ["SkiResort.Hub.STARS[Black]", "Black trail"],
+  starBlack: ["SkiResort.Hub.STARS[Black]", "Black trail or park"],
   starSchool: ["SkiResort.Hub.STARS[School]", "Ski school"],
   starPatrol: ["SkiResort.Hub.STARS[Patrol]", "Ski patrol"],
   starMountain: ["SkiResort.Hub.STARS[Mountain]", "Lodge without a road"],

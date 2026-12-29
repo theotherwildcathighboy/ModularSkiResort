@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
         GoodMonths = 15,
         Green = 16,          // a trail of the color, one row each: the hub names the one that is missing
         Blue = 17,
-        Black = 18,          // black or harder
+        Black = 18,          // black or harder, or a terrain park: a flat map has no ground for a black trail
     }
 
     internal struct StarNeed : IEquatable<StarNeed>
@@ -217,7 +217,7 @@ namespace SkiResortMod.Systems
             {
                 Has(into, StarNeedKind.Green, (f.Bands & SkiResortScore.VarietyGreen) != 0);
                 Has(into, StarNeedKind.Blue, (f.Bands & SkiResortScore.VarietyBlue) != 0);
-                Has(into, StarNeedKind.Black, (f.Bands & SkiResortScore.VarietyBlack) != 0);
+                Has(into, StarNeedKind.Black, (f.Bands & SkiResortScore.VarietyBlack) != 0 || f.Parks > 0);
                 Has(into, StarNeedKind.School, f.School);
                 Has(into, StarNeedKind.Patrol, f.Patrol);
             }

@@ -120,7 +120,13 @@ namespace ResortBatch
 
             const string W2 = "stars RS-2 the goals";
             C(Stars(Facts(49, 100)) == 1 && Stars(Facts(50, 99)) == 1 && Stars(Facts(50, 100)) == 2, W2, "star 2: attraction 50, 100 guests in one month");
-            C(Stars(Facts(100, 249)) == 2 && Stars(Facts(99, 250)) == 2 && Stars(Facts(100, 250, 3)) == 2 && Stars(Facts(100, 250)) == 3, W2, "star 3: 100, 250, three trail colors");
+            C(Stars(Facts(100, 249)) == 2 && Stars(Facts(99, 250)) == 2 && Stars(Facts(100, 250, 1)) == 2 && Stars(Facts(100, 250)) == 3, W2, "star 3: 100, 250, green and blue");
+            StarFacts flat = Facts(100, 250, 3);
+            C(Stars(flat) == 3, W2, "no black trail: a terrain park counts in its place");
+            flat.Parks = 0;
+            C(Stars(flat) == 2 && Shown(3, flat) == "Black 0/1", W2, "neither a black trail nor a park");
+            flat.Bands = 7;
+            C(Stars(flat) == 3, W2, "a black trail without a park");
             C(Stars(Facts(150, 500, good: 4)) == 3 && Stars(Facts(150, 500, profit: true, good: 3)) == 3 && Stars(Facts(149, 500, profit: true, good: 4)) == 3 &&
               Stars(Facts(150, 500, profit: true, good: 4)) == 4, W2, "star 4: 150, 500, a year with a profit, four good months");
             C(Stars(Facts(200, 1000, profit: true, good: 4, great: 7)) == 4 && Stars(Facts(200, 999, profit: true, good: 4, great: 8)) == 4 &&

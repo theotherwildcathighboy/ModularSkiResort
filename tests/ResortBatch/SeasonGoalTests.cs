@@ -108,6 +108,10 @@ namespace ResortBatch
             // What the next star misses comes first, one thing in turn; three more trails a season at most
             List<StarNeed> star = Star(new StarFacts { Attraction = 208, BestMonth = 1133, Trails = 17, Lifts = 9, Lodges = 5, Bands = 6, School = true, Patrol = true }, 3);
             C(Is(R.BuildGoal(new GoalFacts { Pump = true, NoGuns = 9, Blue = 7, Black = 12, School = true, Lifts = 9 }, K.None, star), K.Green, 1), "SG-3", "a large hill without a green trail: that one, before nine trails without guns");
+            // a flat hill has no ground for a black trail: the park is the other way to the third star
+            star = Star(new StarFacts { Attraction = 120, BestMonth = 300, Trails = 10, Lifts = 3, Lodges = 2, Bands = 3, School = true, Patrol = true }, 3);
+            f = new GoalFacts { Green = 6, Blue = 4, School = true, Trails = 10, Lifts = 3, Lodges = 2 };
+            C(Is(R.BuildGoal(f, K.None, star), K.Black, 1) && Is(R.BuildGoal(f, K.Black, star), K.Park, 1), "SG-3", "no black trail and no park: a black trail, a season later a park");
             star = Star(new StarFacts { Attraction = 159, BestMonth = 921, Trails = 10, Lifts = 4, Lodges = 6, Parks = 0 }, 4);
             f = new GoalFacts { Green = 1, Blue = 2, Black = 4, School = true, Trails = 10, Lifts = 4, Lodges = 6 };
             C(Is(R.BuildGoal(f, K.None, star), K.Trails, 13) && Is(R.BuildGoal(f, K.Trails, star), K.Lifts, 5) && Is(R.BuildGoal(f, K.Lifts, star), K.Trails, 13), "SG-3", "10 of 18 trails and 4 of 5 lifts: three trails, a lift, three trails");

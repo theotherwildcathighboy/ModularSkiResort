@@ -286,6 +286,7 @@ namespace SkiResortMod.Systems
             Take(ref g, before, SeasonGoalKind.Green, Misses(StarNeedKind.Green), 1);
             Take(ref g, before, SeasonGoalKind.Blue, Misses(StarNeedKind.Blue), 1);
             Take(ref g, before, SeasonGoalKind.Black, Misses(StarNeedKind.Black), 1);
+            Take(ref g, before, SeasonGoalKind.Park, Misses(StarNeedKind.Black), 1);   // the other way to it, a season later
             Take(ref g, before, SeasonGoalKind.School, Misses(StarNeedKind.School), 1);
             Take(ref g, before, SeasonGoalKind.Patrol, Misses(StarNeedKind.Patrol), 1);
             if (Misses(StarNeedKind.Trail))
