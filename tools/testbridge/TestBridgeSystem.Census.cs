@@ -2,6 +2,7 @@
 //   {op:"census", action:"mark"}   remember the counts and the prefab fingerprints now
 //   {op:"census", action:"diff"}   what differs from the mark: city entities per component type and per prefab, buffer elements per type, and
 //                                  prefab entities whose component bytes changed. `limit` rows per list (default 40).
+//   {op:"census", action:"types", of:"451,247"}   the component type of each number (a crash dump shows types as numbers; flag bits are ignored)
 // Run it paused, at the same point after each load. Read-only. The marks live in memory until the game quits.
 
 using System;
@@ -27,9 +28,28 @@ namespace SkiTestBridge
 
         private CensusMark m_CensusMark;
 
+        /// <summary>The names of component type numbers. The numbers belong to this playset: another set of mods shifts them.</summary>
+        private static JObject CensusTypes(string of)
+        {
+            var result = new JObject { ["count"] = TypeManager.GetTypeCount() };
+            foreach (string part in (of ?? "").Split(','))
+            {
+                if (!int.TryParse(part.Trim(), out int raw))
+                    continue;
+                int index = raw & TypeManager.ClearFlagsMask;
+                if (index <= 0 || index >= TypeManager.GetTypeCount())
+                    continue;
+                TypeManager.TypeInfo info = TypeManager.GetTypeInfo(new TypeIndex { Value = index });
+                result[part.Trim()] = $"{info.Type?.FullName} (0x{info.TypeIndex.Value:x8}, {info.TypeSize} bytes)";
+            }
+            return result;
+        }
+
         private JObject CensusCommand(JObject args)
         {
             string action = (string)args["action"] ?? "diff";
+            if (action == "types")
+                return CensusTypes((string)args["of"]);
             CensusMark now = TakeCensus();
             var result = new JObject { ["cityEntities"] = now.City, ["prefabEntities"] = now.PrefabEntities };
             if (action == "diff")
@@ -59,7 +79,7 @@ namespace SkiTestBridge
             else if (action == "mark")
                 m_CensusMark = now;
             else
-                throw new ArgumentException("action must be mark or diff");
+                throw new ArgumentException("action must be mark, diff or types");
             return result;
         }
 
