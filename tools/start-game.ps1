@@ -25,6 +25,7 @@ param(
     [switch]$Editor,
     [string]$Playset,
     [switch]$AfterSwitch,   # internal: the restart after a playset switch (no second switch)
+    [string]$ExtraArgs = '',   # more engine arguments, space-separated (for example -diag-job-temp-memory-leak-validation: call stacks of leaked temp memory)
     [switch]$LiveReload,    # keep FallbackSettings.coc as it is (default: live reload OFF before the start, r58)
     [int]$Keep = 40
 )
@@ -88,6 +89,7 @@ if ($Editor) {
 $env:SteamAppId = '949230'; $env:SteamGameId = '949230'; $env:SteamOverlayGameId = '949230'
 $g = 'C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II'
 $gameArgs = @('--developerMode', '--uiDeveloperMode')
+if ($ExtraArgs) { $gameArgs += $ExtraArgs -split ' ' }
 if ($Editor) { $gameArgs += '--startEditor' }
 Start-Process -FilePath "$g\Cities2.exe" -WorkingDirectory $g -ArgumentList $gameArgs | Out-Null
 if ($Editor) { Write-Output 'start-game: Cities2 started in the Editor (wait for "Workspace" in the UI; the first 9444 reply comes earlier)' }
