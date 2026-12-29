@@ -184,6 +184,7 @@ namespace SkiResortMod.Systems
                     City = m_City,
                     Surfaces = GetComponentLookup<Surface>(false),
                 }.Schedule(Dependency);
+                Dependency = m_Jobs = write;   // known at once: a fault in Scan must not leave a writer that nobody waits for
                 Scan(write);
                 Dependency = m_Jobs;
                 Cost(SkiPerfMeter.TicksMs(Stopwatch.GetTimestamp() - t0));

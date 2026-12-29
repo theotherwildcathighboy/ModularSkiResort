@@ -197,12 +197,14 @@ namespace SkiResortMod.Systems
                     if (main)
                     {
                         M[r * g.Cols + c] = h;
-                        WM[r * g.Cols + c] = code;
+                        if (HasWater != 0)   // without water the two code maps have no cells
+                            WM[r * g.Cols + c] = code;
                     }
                     else
                     {
                         B[r * g.Cols + c] = h;
-                        WB[r * g.Cols + c] = code;
+                        if (HasWater != 0)
+                            WB[r * g.Cols + c] = code;
                     }
                 }
                 int k = row * PanoField<PanoLF>.WaterStatStride;

@@ -594,7 +594,7 @@ namespace SkiResortMod.Systems
                 em.SetComponentData(r.Vehicle, new InterpolatedTransform(anchor));
             quaternion inv = math.inverse(anchor.m_Rotation);
             var rel = new Relative { m_Position = math.mul(inv, s.Pos - anchor.m_Position), m_Rotation = math.mul(inv, s.Rot), m_BoneIndex = new int3(0, -1, -1) };
-            em.SetComponentData(r.Body, rel);
+            Place(em, r.Body, rel);
             Transform world = ObjectUtils.LocalToWorld(anchor, rel.ToTransform());
             em.SetComponentData(r.Body, world);
             if (em.HasComponent<InterpolatedTransform>(r.Body))

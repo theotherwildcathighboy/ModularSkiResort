@@ -1778,7 +1778,7 @@ namespace SkiResortMod.Systems
             r.Sideways = false;
             r.Leg = LegOnly;
             em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand between our vehicles (seated by Board)
-            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = turn, m_BoneIndex = new int3(0, -1, -1) });
+            Place(em, c, new Relative { m_Position = offset, m_Rotation = turn, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(c))
                 em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
             Unload(r.Vehicle);
@@ -2205,7 +2205,7 @@ namespace SkiResortMod.Systems
                 LeaveParty(c);
                 return false;
             }
-            if (!em.HasComponent<CurrentVehicle>(c) || em.GetComponentData<CurrentVehicle>(c).m_Vehicle != r.Vehicle)
+            if (!em.HasComponent<CurrentVehicle>(c) || em.GetComponentData<CurrentVehicle>(c).m_Vehicle != r.Vehicle || !em.HasComponent<Relative>(c))
             {
                 m_Lost++;   // released or moved by someone else (the heal, vanilla): not ours any more
                 Forget(r);
@@ -2213,6 +2213,14 @@ namespace SkiResortMod.Systems
                 return false;
             }
             return true;
+        }
+
+        /// <summary>Every write of a seat's place after Board. The player build does not check a write to a missing component: it goes to a wrong
+        /// address and the game dies later. Vanilla takes Relative away some frames before CurrentVehicle (ResidentAISystem.ExitVehicle).</summary>
+        internal static void Place(EntityManager em, Entity body, in Relative place)
+        {
+            if (em.HasComponent<Relative>(body))
+                em.SetComponentData(body, place);
         }
 
         private void Forget(Rider r)

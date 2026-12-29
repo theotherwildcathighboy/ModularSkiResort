@@ -1010,7 +1010,7 @@ namespace SkiResortMod.Systems
                     local.y = TerrainUtils.SampleHeight(ref heights, world) - pose.m_Position.y;
                 }
                 quaternion look = quaternion.LookRotationSafe(new float3(face.x, 0f, face.y), math.up());
-                em.SetComponentData(r.Body, new Relative { m_Position = local, m_Rotation = look, m_BoneIndex = new int3(0, -1, -1) });
+                Place(em, r.Body, new Relative { m_Position = local, m_Rotation = look, m_BoneIndex = new int3(0, -1, -1) });
                 if (em.HasComponent<RidePassengerAnimation>(r.Body))
                     em.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
                 Show(r);

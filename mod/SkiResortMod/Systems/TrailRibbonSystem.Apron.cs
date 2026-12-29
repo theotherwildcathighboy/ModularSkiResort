@@ -472,11 +472,12 @@ namespace SkiResortMod.Systems
                 Seg = BaseApronRules.SegmentOf(seg), Show = ShowOf(cand.Trail), Melt = rib.Melt, T0 = t0,
             };
             m_Aprons.TryGetValue(cand.Id, out w.A);
-            w.GXz = new NativeArray<float2>(w.SigXz, Allocator.TempJob);
-            w.GY = new NativeArray<float>(w.SigXz.Length, Allocator.TempJob);
-            w.Boxes = new NativeList<float4>(64, Allocator.TempJob);
-            w.Axes = new NativeList<float2>(64, Allocator.TempJob);
-            w.Circles = new NativeList<float4>(256, Allocator.TempJob);
+            // Persistent: an apron waits several frames for its turn, longer than TempJob memory may live
+            w.GXz = new NativeArray<float2>(w.SigXz, Allocator.Persistent);
+            w.GY = new NativeArray<float>(w.SigXz.Length, Allocator.Persistent);
+            w.Boxes = new NativeList<float4>(64, Allocator.Persistent);
+            w.Axes = new NativeList<float2>(64, Allocator.Persistent);
+            w.Circles = new NativeList<float4>(256, Allocator.Persistent);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> objects = m_ApronObjects.GetStaticSearchTree(readOnly: true, out JobHandle objDeps);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> nets = m_ApronNets.GetNetSearchTree(readOnly: true, out JobHandle netDeps);
             WaterSurfaceData<SurfaceWater> water = m_ApronWater.GetSurfaceData(out JobHandle waterDeps);

@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
                     }
                     float span = math.max(1f, (float)(s.End - s.Start));
                     float t = math.saturate((int)(now - s.Start) / span);
-                    em.SetComponentData(r.Body, new Relative { m_Position = math.lerp(s.From, s.To, t), m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+                    Place(em, r.Body, new Relative { m_Position = math.lerp(s.From, s.To, t), m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
                     if (t >= 1f)
                         m_Shuffles.RemoveAt(i);
                 }

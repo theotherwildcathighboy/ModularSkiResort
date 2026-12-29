@@ -1099,7 +1099,7 @@ namespace SkiResortMod.Systems
             if (heights.isCreated)
                 p.y = TerrainUtils.SampleHeight(ref heights, p);
             float3 local = math.mul(math.inverse(seat.m_Rotation), p - seat.m_Position);
-            em.SetComponentData(r.Body, new Relative { m_Position = local, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            Place(em, r.Body, new Relative { m_Position = local, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
         }
 
         /// <summary>The lunch seat's pose: the lodge's position on the terrain. a seated luncher's Relative is its deck seat in this frame
