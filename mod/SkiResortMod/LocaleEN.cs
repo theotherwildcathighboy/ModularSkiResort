@@ -512,6 +512,10 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_BUILT", "{BAND} trail built for {MONEY}" },
                 { "SkiResort.Trail.NOTICE_BUILT_TRACK", "Cat track built for {MONEY}" },
                 { "SkiResort.Trail.NOTICE_DELETED", "Trail deleted, {MONEY} refunded" },
+                { "SkiResort.Trail.BULLDOZE", "Deletes this trail and refunds {MONEY}" },
+                { "SkiResort.Trail.BULLDOZE_TRACK", "Deletes this cat track and refunds {MONEY}" },
+                { "SkiResort.Trail.BULLDOZE_FREE", "Deletes this trail. No refund." },
+                { "SkiResort.Trail.BULLDOZE_BACK", "Ctrl+Z undoes this" },
                 { "SkiResort.Trail.NOTICE_UNDONE", "Undone, {MONEY} charged back" },
                 { "SkiResort.Trail.NOTICE_UNDONE_REFUND", "Undone, {MONEY} refunded" },
                 { "SkiResort.Trail.NOTICE_UNDONE_FREE", "Undone" },
@@ -3434,6 +3438,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]", "The base station faces away from this one. Turn the base station around." },
                 { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]", "The top station faces away from this one. Turn the top station around." },
                 { "SkiResort.LiftTooltip.BULLDOZE_SECTION", "Removes 1 lift section. The lift stops until you redraw it." },
+                { "SkiResort.LiftTooltip.BULLDOZE_DRAG", "Hold and drag along the line to remove more." },
                 { "SkiResort.LiftTooltip.BULLDOZE_TOWER", "Removes every section attached to this tower." },
                 // A bulldozer drag over several cables is not "a tower".
                 { "SkiResort.LiftTooltip.BULLDOZE_SECTIONS", "Removes these lift sections. The lift stops until you redraw them." },

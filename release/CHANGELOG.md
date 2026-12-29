@@ -111,8 +111,10 @@ Notes...
 **Trail tool:**
 - A trail is built and paid when you let go of the mouse button. The price stands at the cursor while you draw, and Esc or a right click cancels the stroke.
 - A trail that cannot be built is dropped, and nothing is charged. The text at the cursor says why.
-- Deleting a trail is easier: click it and press the Delete key, or use the Delete button in the dock or in the hub. The hub's old trash icon was invisible until you clicked it.
-- The dots that change a trail are easier to see and to grab when you look from far away.
+- The game's bulldozer deletes trails and cat tracks. The trail under the cursor shows in red with its refund, and Ctrl+Z brings it back.
+- You can also delete a trail in the trail tool, with the Delete key or the Delete button, and in the hub. The hub's old trash icon was invisible until you clicked it.
+- The bulldozer now says that you can hold and drag it along a lift to remove the whole line.
+- The dots that change a trail are easier to see and to grab when you look from far away. A click on a dot no longer moves it. The trail under the cursor lights up in blue instead of red.
 - To draw one trail in several strokes, turn off "Build on release".
 - Click a trail to change it. The dock then shows Split, Cut, Add point, Park, Trees and Delete.
 - "Keep to" sets the hardest rating a new trail may get: green, blue or black. The text at the cursor says how much steep drop is left before the trail turns harder.

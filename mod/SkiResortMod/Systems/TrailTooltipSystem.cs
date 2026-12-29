@@ -104,6 +104,7 @@ namespace SkiResortMod.Systems
                 label = m_FeeLabel,
                 unit = "money",
             };
+            CreateBulldozeLines();   // TrailTooltipSystem.Bulldoze.cs
             Mod.Log.Info($"{nameof(TrailTooltipSystem)} created");
         }
 
@@ -118,12 +119,15 @@ namespace SkiResortMod.Systems
 
         private void OnUpdateBody()
         {
-            if (m_Error.Tripped || !m_Tool.Active)
+            if (m_Error.Tripped || !(m_Tool.Active || m_Bulldoze.Active))
                 return;
             try
             {
                 m_Lines.Clear();
-                Lines();
+                if (m_Tool.Active)
+                    Lines();
+                else
+                    BulldozeLines();
                 Emit();
             }
             catch (Exception ex)
@@ -343,7 +347,7 @@ namespace SkiResortMod.Systems
             NoticeLine();
         }
 
-        /// <summary>A hovered trail or bowl: its name and rating. No refund: the tool cannot delete a whole trail, the hub's row does.</summary>
+        /// <summary>A hovered trail or bowl: its name and rating.</summary>
         private void HoverLines()
         {
             m_HoverName.value = m_Tool.HoverPinned
@@ -473,12 +477,13 @@ namespace SkiResortMod.Systems
         private static LocalizedString Band(SlopeBand band, float grade) =>
             LocalizedString.Id(DisplayUnits.RatingNameKey((int)band, grade, DisplayState.Scheme == GradeScheme.European));
 
-        private LocalizedString Name()
+        private LocalizedString Name() => NameOf(m_Tool.HoverCustomName, m_Tool.HoverHasName, m_Tool.HoverName);
+
+        private static LocalizedString NameOf(string custom, bool named, SkiRunName n)
         {
-            if (!string.IsNullOrEmpty(m_Tool.HoverCustomName))
-                return LocalizedString.Value(m_Tool.HoverCustomName);
-            SkiRunName n = m_Tool.HoverName;
-            string key = m_Tool.HoverHasName ? SkiRunNameRules.Key(n.m_Index) : null;
+            if (!string.IsNullOrEmpty(custom))
+                return LocalizedString.Value(custom);
+            string key = named ? SkiRunNameRules.Key(n.m_Index) : null;
             if (key == null)
                 return LocalizedString.Id(Prefix + "UNNAMED");
             if (n.m_Form == SkiRunNameRules.FormUpper || n.m_Form == SkiRunNameRules.FormLower)

@@ -115,12 +115,12 @@ namespace SkiResortMod.Systems
         /// <summary>The built trails' line widths (TrailOverlayRules.SpineWidthM / WallWidthM) and the hovered trail's.</summary>
         public const float HoverSpineWidthM = 3.5f, HoverWallWidthM = 1.4f;
 
-        /// <summary>The walls: white, and a warm red on the hovered trail.</summary>
+        /// <summary>The walls: white, and light blue on the hovered trail (red means refused).</summary>
         public static float4 Edge => new float4(1f, 1f, 1f, 0.45f);
-        public static float4 EdgeHover => new float4(1f, 0.35f, 0.25f, 0.95f);
+        public static float4 EdgeHover => new float4(0.35f, 0.75f, 1f, 0.95f);
 
         /// <summary>Every built trail but <paramref name="skip"/> (the dragged one: its preview stands for it), in order: the spine in its
-        /// grade-band colors, then the left and the right wall, round caps; <paramref name="hover"/> wider, with red walls. The spine and the
+        /// grade-band colors, then the left and the right wall, round caps; <paramref name="hover"/> wider, with light blue walls. The spine and the
         /// walls never overlap (at the 6 m minimum width a hovered wall reaches in to 2.3 m from the center, a hovered spine out to 1.75 m),
         /// so their order shows nothing. Returns the lines drawn.</summary>
         public static int DrawBuilt<TData, TSink>(ref TData d, ref TSink sink, int hover, int skip)

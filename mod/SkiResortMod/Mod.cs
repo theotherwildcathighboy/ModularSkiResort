@@ -809,6 +809,8 @@ namespace SkiResortMod
             // never ticks). Its tooltip after TempCostTooltipSystem (load-bearing: TooltipUISystem clears the mouse group each frame,
             // TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with the PostTool deletes below.
             updateSystem.UpdateAt<TrailStrokeToolSystem>(SystemUpdatePhase.ToolUpdate);
+            // The game's bulldozer on trails. ToolUpdate is load-bearing: the tool raycast of this frame is in, the overlay buffer is still open.
+            updateSystem.UpdateAt<TrailBulldozeSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<TrailHotkeySystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<HubHotkeySystem>(SystemUpdatePhase.UIUpdate);   // the hub's own key
             updateSystem.UpdateAfter<TrailTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);

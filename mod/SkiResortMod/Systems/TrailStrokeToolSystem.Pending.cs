@@ -396,6 +396,8 @@ namespace SkiResortMod.Systems
                 BeginPendingDrag(Mode.DragNode, p, k, false);
                 m_DragBase = withNode;
                 DragWidthM = withNode.Width[k];
+                Grab();
+                DragPreview = withNode;
                 return true;
             }
             if (HoverPendingEnd)
@@ -427,6 +429,7 @@ namespace SkiResortMod.Systems
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];
             DragCharge = 0;
+            Grab();
             m_FocusPiece = piece;
             ClearHover();
         }

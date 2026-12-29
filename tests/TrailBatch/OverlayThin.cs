@@ -260,7 +260,7 @@ namespace TrailBatch
         {
             var o = new List<TrailOverlayCmd>();
             var edge = new float4(1f, 1f, 1f, 0.45f);
-            var edgeHover = new float4(1f, 0.35f, 0.25f, 0.95f);
+            var edgeHover = new float4(0.35f, 0.75f, 1f, 0.95f);
             void Line(float4 c, float3 a, float3 b, float w) =>
                 o.Add(new TrailOverlayCmd { Kind = 0, Style = 2, Outline = c, Fill = c, OutlineWidth = 0f, A = a, B = b, Width = w, Round = new float2(1f, 1f) });
             for (int t = 0; t < trails.Count; t++)

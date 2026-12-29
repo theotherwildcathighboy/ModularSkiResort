@@ -41,6 +41,7 @@ namespace SkiResortMod.Systems
         public const string KeyAwayOtherBase = "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]";
         public const string KeyAwayOtherTop = "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]";
         public const string KeyBulldozeSection = "SkiResort.LiftTooltip.BULLDOZE_SECTION";
+        public const string KeyBulldozeDrag = "SkiResort.LiftTooltip.BULLDOZE_DRAG";
         public const string KeyBulldozeTower = "SkiResort.LiftTooltip.BULLDOZE_TOWER";
         public const string KeyBulldozeSections = "SkiResort.LiftTooltip.BULLDOZE_SECTIONS";
         public const string KeyBulldozeStub = "SkiResort.LiftTooltip.BULLDOZE_STUB";
@@ -65,7 +66,7 @@ namespace SkiResortMod.Systems
         private StringTooltip m_NoPartner;
 
         // Bulldozer (mouse).
-        private StringTooltip m_SectionWarn, m_TowerWarn, m_SectionsWarn, m_Stub;
+        private StringTooltip m_SectionWarn, m_Drag, m_TowerWarn, m_SectionsWarn, m_Stub;
         private readonly List<Entity> m_DeletedOriginals = new List<Entity>(8);   // reused, never shrunk
         private IntTooltip m_Count;
         private FloatTooltip m_Length;
@@ -159,6 +160,12 @@ namespace SkiResortMod.Systems
                 path = "skiLiftBulldozeSection",
                 value = LocalizedString.Id(KeyBulldozeSection),
                 color = TooltipColor.Warning,
+            };
+            m_Drag = new StringTooltip
+            {
+                path = "skiLiftBulldozeDrag",
+                value = LocalizedString.Id(KeyBulldozeDrag),
+                color = TooltipColor.Info,
             };
             m_TowerWarn = new StringTooltip
             {
@@ -407,6 +414,8 @@ namespace SkiResortMod.Systems
             if (sections == 1)
             {
                 AddMouseTooltip(m_SectionWarn);
+                if (HasNeighbor(lines, m_DeletedOriginals[0]))
+                    AddMouseTooltip(m_Drag);
             }
             else if (sections >= 2)
             {
@@ -424,6 +433,22 @@ namespace SkiResortMod.Systems
             if (stub)
                 AddMouseTooltip(m_Stub);
             BulldozeFramesShown++;
+        }
+
+        /// <summary>Another lift section meets this one: a drag along the line has more to remove.</summary>
+        private bool HasNeighbor(HashSet<Entity> liftPrefabs, Entity section)
+        {
+            if (!EntityManager.TryGetComponent(section, out Game.Net.Edge edge))
+                return false;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (!EntityManager.TryGetBuffer(pass == 0 ? edge.m_Start : edge.m_End, true, out DynamicBuffer<ConnectedEdge> connected))
+                    continue;
+                for (int c = 0; c < connected.Length; c++)
+                    if (connected[c].m_Edge != section && EntityManager.TryGetComponent(connected[c].m_Edge, out PrefabRef pr) && liftPrefabs.Contains(pr.m_Prefab))
+                        return true;
+            }
+            return false;
         }
 
         /// <summary>The deleted lift sections (their ORIGINAL edges, Temp.m_Original of the preview's Delete copies,

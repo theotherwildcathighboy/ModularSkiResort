@@ -1597,7 +1597,8 @@ function run(srcDir) {
     // page 6590 -> 6735: an avalanche that nobody prevents and that can hit a building or a lift (two forms, one shows), one row for several large blasts, and what a trail
     // that stays closed costs: its snow stays.
     // page 6830 -> 7170: four more things a ski area can be known for (names of two to five words, one or two show) and what they need, in the tip.
-    const HUB_TEXT_BUDGET = { page: 7170, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2840, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14750 };
+    // tools 14750 -> 14890: the game's bulldozer says what a click on a trail does and how to take it back, and that a drag removes a whole lift line.
+    const HUB_TEXT_BUDGET = { page: 7170, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2840, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14890 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],

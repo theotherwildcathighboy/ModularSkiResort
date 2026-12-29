@@ -21,6 +21,27 @@ namespace SkiResortMod.Systems
     /// <summary>What a released stroke does while the tool builds on release.</summary>
     public enum DirectBuild : byte { Wait, Build, Drop }
 
+    /// <summary>A click of the game's bulldozer on a trail (TrailBulldozeSystem): the button went down and came up on the same trail, and the
+    /// mouse stayed on its spot. A press on anything else, or a drag over trees that ends on a trail, never deletes one.</summary>
+    public struct TrailBulldozeClick
+    {
+        private long m_Held;   // the trail's id, 0 = none
+
+        /// <summary>One frame. True: the held trail is to be deleted.</summary>
+        public bool Step(long hover, bool pressed, bool held, float movedPx)
+        {
+            if (pressed)
+                m_Held = hover;
+            else if (hover != m_Held || movedPx > TrailRightClick.ClickPixels)
+                m_Held = 0;
+            if (held)
+                return false;
+            bool click = m_Held != 0;
+            m_Held = 0;
+            return click;
+        }
+    }
+
     public static class TrailPressRules
     {
         public static bool OnPicked(TrailPressOn on) => on >= TrailPressOn.PickedBody;

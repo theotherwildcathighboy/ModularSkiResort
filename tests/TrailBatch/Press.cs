@@ -1,10 +1,11 @@
-// The trail tool's left button, the picked trail and build on release (TrailPressRules). Cases TB-PR1..TB-PR7:
+// The trail tool's left button, the picked trail and build on release (TrailPressRules). Cases TB-PR1..TB-PR8:
 // - TB-PR1 a press: a handle of the picked trail edits, a press on any other ground or trail starts a stroke
 // - TB-PR2 the bar's acts and the short ways (Shift, Alt) work on the picked trail only; on another trail they pick it
 // - TB-PR3 a click picks, unpicks, or says a trail needs a length; it never builds
 // - TB-PR4 a released stroke is built once or dropped with its reason, never kept and never tried twice
 // - TB-PR5 a felled tree does not stand up on a trail that lies there now
 // - TB-PR6 the tool's sources: one shape for the price and the build, undo by serial, trees and ground on the undo step; TB-PR7 the Ground option
+// - TB-PR8 the game's bulldozer: only a click that starts and ends on one trail deletes it
 
 using System;
 using System.Linq;
@@ -15,8 +16,33 @@ namespace TrailBatch
 {
     internal static partial class Program
     {
+        private static void BulldozeClicks()
+        {
+            const string D = "TB-PR8";
+            const long none = 0, a = 5, b = 6;
+            // each step: the trail under the cursor, pressed this frame, held, moved px
+            bool Run(params (long Hover, bool Pressed, bool Held, float Px)[] steps)
+            {
+                var click = new TrailBulldozeClick();
+                bool deleted = false;
+                foreach (var s in steps)
+                    deleted |= click.Step(s.Hover, s.Pressed, s.Held, s.Px);
+                return deleted;
+            }
+            Check(Run((a, true, true, 0f), (a, false, true, 2f), (a, false, false, 2f)), D, "a click on a trail deletes it");
+            Check(Run((a, true, false, 0f)), D, "so does a click within one frame");
+            Check(!Run((a, false, false, 0f), (a, false, false, 0f)), D, "a trail under the cursor without a click stays");
+            Check(!Run((none, true, true, 0f), (a, false, true, 90f), (a, false, false, 90f)), D, "a drag over trees that ends on a trail");
+            Check(!Run((none, true, true, 0f), (a, false, true, 1f), (a, false, false, 1f)), D, "a tree was hit, and the trail shows under it");
+            Check(!Run((a, true, true, 0f), (a, false, true, 20f), (a, false, false, 0f)), D, "a drag on one trail, back to its start");
+            Check(!Run((a, true, true, 0f), (b, false, true, 3f), (b, false, false, 3f)), D, "down on one trail, up on another");
+            Check(!Run((a, true, true, 0f), (none, false, true, 1f), (a, false, true, 1f), (a, false, false, 1f)), D, "the trail was lost for a moment");
+            Check(!Run((none, true, false, 0f), (a, false, false, 0f)), D, "a press on nothing that comes up over a trail");
+        }
+
         private static void PressTests()
         {
+            BulldozeClicks();
             var all = (TrailPressOn[])Enum.GetValues(typeof(TrailPressOn));
             var ops = (TrailOp[])Enum.GetValues(typeof(TrailOp));
             bool[] bits = { false, true };

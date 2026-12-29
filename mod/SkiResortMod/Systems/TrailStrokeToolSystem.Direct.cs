@@ -137,9 +137,7 @@ namespace SkiResortMod.Systems
         {
             m_PressOn = PressOn();
             m_PressTrail = Hover;
-            m_PressAt = mouse.position.ReadValue();
-            m_PressPx = 0f;
-            m_PressTime = UnityEngine.Time.unscaledTime;
+            StartPress(mouse);
             switch (TrailPressRules.Press(m_PressOn, Op, shift, alt && !HoverIsBowl))
             {
                 case TrailPressAct.Stroke:
@@ -173,7 +171,14 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The farthest the mouse went from the press (a stroke in progress).</summary>
+        private void StartPress(UnityEngine.InputSystem.Mouse mouse)
+        {
+            m_PressAt = mouse.position.ReadValue();
+            m_PressPx = 0f;
+            m_PressTime = UnityEngine.Time.unscaledTime;
+        }
+
+        /// <summary>The farthest the mouse went from the press (a stroke or a drag in progress).</summary>
         private void TrackPress(UnityEngine.InputSystem.Mouse mouse) =>
             m_PressPx = math.max(m_PressPx, (mouse.position.ReadValue() - m_PressAt).magnitude);
 

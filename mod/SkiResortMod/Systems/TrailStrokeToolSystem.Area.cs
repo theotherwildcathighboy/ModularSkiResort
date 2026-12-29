@@ -313,7 +313,7 @@ namespace SkiResortMod.Systems
         {
             var rim = new UnityEngine.Color(0.75f, 0.9f, 1f, AreaMode ? 0.85f : 0.6f);
             var hatch = new UnityEngine.Color(0.85f, 0.95f, 1f, AreaMode ? 0.35f : 0.22f);
-            var hot = new UnityEngine.Color(1f, 0.35f, 0.25f, 0.95f);
+            var hot = new UnityEngine.Color(0.35f, 0.75f, 1f, 0.95f);
             for (int t = 0; t < m_DrawnBowls.Count; t++)
             {
                 DrawnBowl d = m_DrawnBowls[t];

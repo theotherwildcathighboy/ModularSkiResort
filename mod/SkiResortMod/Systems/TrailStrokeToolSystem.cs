@@ -864,8 +864,19 @@ namespace SkiResortMod.Systems
             DragWidthM = m_DragBase.Width[node];
             DragCharge = 0;
             DragRefusal = null;
+            Grab();
             ClearHover();
         }
+
+        /// <summary>The press took hold of a handle, somewhere within its reach. The handle keeps its distance from the cursor (m_DragGrab), so
+        /// it never jumps, and it moves only once the mouse has moved: a click on a handle changes nothing.</summary>
+        private void Grab()
+        {
+            m_DragGrab = (m_Mode == Mode.DragNode ? m_DragBase.Pos[m_DragNode] : TrailEditRules.EdgePoint(m_DragBase, m_DragNode, m_DragLeft)) - m_Cursor;
+            StartPress(UnityEngine.InputSystem.Mouse.current);
+        }
+
+        private float2 m_DragGrab;
 
         /// <summary>The dragged trail is a cat track: the mode's for a pending piece, its own kind for a built trail.</summary>
         private bool DragIsCatTrack => m_DragPiece >= 0 ? CatTrackMode
@@ -893,14 +904,20 @@ namespace SkiResortMod.Systems
             BeginDrag(Mode.DragNode, trail, k, false);
             m_DragBase = withNode;
             DragWidthM = withNode.Width[k];
+            Grab();
+            DragPreview = withNode;   // a click without a move adds the point where it is
         }
 
         private void UpdateDrag()
         {
+            TrackPress(UnityEngine.InputSystem.Mouse.current);
+            if (m_PressPx <= TrailRightClick.ClickPixels)
+                return;
             TrailShape preview;
+            float2 cursor = m_Cursor + m_DragGrab;
             if (m_Mode == Mode.DragNode)
             {
-                float2 to = m_Cursor;
+                float2 to = cursor;
                 int last = m_DragBase.Count - 1;
                 if (m_DragNode == 0 || m_DragNode == last)
                 {
@@ -915,7 +932,7 @@ namespace SkiResortMod.Systems
             }
             else
             {
-                float drag = TrailEditRules.EdgeDragOf(m_DragBase, m_DragNode, m_DragLeft, m_Cursor);
+                float drag = TrailEditRules.EdgeDragOf(m_DragBase, m_DragNode, m_DragLeft, cursor);
                 preview = TrailEditRules.EdgeDrag(m_DragBase, m_DragNode, m_DragLeft, drag, m_DragHeld, out int k, out float _);
                 DragWidthM = preview != null ? preview.Width[k] : DragWidthM;
             }
@@ -1241,13 +1258,14 @@ namespace SkiResortMod.Systems
                 DrawHandles(buffer, ref hd, PickedShape(), Hover == Picked, true);
             if (m_Mode == Mode.DragNode || m_Mode == Mode.DragEdge)
             {
-                if (DragPreview != null)
+                TrailShape shown = DragPreview ?? m_DragBase;   // pressed, not moved yet: the trail as it is
+                if (shown != null)
                 {
-                    if (m_DragPiece >= 0)
-                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview), PieceTint(m_DragPiece));   // a pending piece keeps its pending look while dragged
-                    else
-                        DrawShape(buffer, Lines(ref m_DragLines, ref hd, DragPreview), 0.95f, DragRefusal != null);
-                    DrawHandles(buffer, ref hd, DragPreview, true, m_DragPiece < 0 || !CatTrackMode);
+                    if (m_DragPiece < 0)
+                        DrawShape(buffer, Lines(ref m_DragLines, ref hd, shown), 0.95f, DragRefusal != null);
+                    else if (DragPreview != null)   // else DrawPending drew it
+                        DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, shown), PieceTint(m_DragPiece));   // a pending piece keeps its pending look while dragged
+                    DrawHandles(buffer, ref hd, shown, true, m_DragPiece < 0 || !CatTrackMode);
                 }
                 DrawSnap(buffer, ref hd, EndSnap);
                 return;
