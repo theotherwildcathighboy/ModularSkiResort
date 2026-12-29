@@ -1598,8 +1598,8 @@ function run(srcDir) {
     // that stays closed costs: its snow stays.
     // page 6830 -> 7170: four more things a ski area can be known for (names of two to five words, one or two show) and what they need, in the tip.
     // tools 14750 -> 14890: the game's bulldozer says what a click on a trail does and how to take it back, and that a drag removes a whole lift line.
-    // lifts 2840 -> 2942: the Delete lift button, with what goes, what comes back and that nothing brings the lift back in its tooltip.
-    const HUB_TEXT_BUDGET = { page: 7170, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2942, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14890 };
+    // lifts 2840 -> 2945: the Delete lift button, with what goes, what comes back and that nothing brings the lift back in its tooltip.
+    const HUB_TEXT_BUDGET = { page: 7170, news: 595, records: 500, overview: 17250, card: 980, trails: 10150, lifts: 2945, guests: 4800, buildings: 1670, money: 6160, history: 1110, season: 1800, build: 4098, tools: 14890 };
     const VIEW_FILES = {
       page: ["OverviewPage", "FirstSteps", "OverviewReason", "WorthALook", "MorningRow", "SeasonNet", "ResortStars", "SeasonGoals"],
       news: ["NewsView"],

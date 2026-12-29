@@ -1360,7 +1360,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_JOIN_REFUSED[Shape]", "The trail cannot be extended there." },
                 { "SkiResort.Hub.TRAIL_DELETE", "Delete this trail" },
                 { "SkiResort.Hub.TRAIL_DELETE_TIP", "{MONEY} comes back." },
-                { "SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again" },
+                { "SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Confirm delete" },
                 { "SkiResort.Hub.TRAIL_PARK", "Terrain park" },
                 { "SkiResort.Hub.TRAIL_PARK_TIP", "Features stand while the trail has snow. They are kept while the park is off." },
                 { "SkiResort.Hub.TRAIL_PARK_FEATURES", "Features" },

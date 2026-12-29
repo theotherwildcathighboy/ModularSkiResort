@@ -1318,7 +1318,7 @@ export const HUB_LOC = {
   joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The ground could not be graded. Try again."],
   trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
-  deleteAgain: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again"],
+  deleteAgain: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Confirm delete"],
   /* a groomed trail's terrain park rows and the park mode's palette (RunPropControls ParkRows / ParkPalette) */
   trailPark: ["SkiResort.Hub.TRAIL_PARK", "Terrain park"],
   trailParkKeptOne: ["SkiResort.Hub.TRAIL_PARK_KEPT_ONE", "1 feature kept, no upkeep while off"],

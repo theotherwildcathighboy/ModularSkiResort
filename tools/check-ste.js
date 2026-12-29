@@ -74,6 +74,10 @@ function listTargets() {
   return t;
 }
 
+// Button labels with a word that the linter replaces and that a button needs: "Check delete" would be wrong. Exact key and text only: a changed
+// label is linted again.
+const BUTTON_LABELS = { 'SkiResort.Hub.TRAIL_DELETE_CONFIRM': 'Confirm delete' };
+
 function playerTextFile(tmpDir) {
   const j = JSON.parse(fs.readFileSync(path.join(repo, 'locale', 'en-US.json'), 'utf8'));
   const all = j.entries || j;
@@ -86,6 +90,7 @@ function playerTextFile(tmpDir) {
   const lines = [];
   const keyAt = new Map();
   for (const [k, v] of entries) {
+    if (BUTTON_LABELS[k] === v) continue;
     keyAt.set(lines.length + 1, k);
     lines.push(wordForm(v).replace(/\s*\n\s*/g, ' '), '');
   }
