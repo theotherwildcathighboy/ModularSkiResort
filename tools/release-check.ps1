@@ -18,7 +18,7 @@
 #               Integrations/WriteEverywhereIntegration.cs registers), and none of them in K45_WE\layouts (WE would load them twice)
 #   dll         SkiResortMod.dll and SkiResortMod_win_x86_64.dll (the Burst library the game loads)
 #   devsurface  SkiResortMod.dll is a Release build: none of the dev-only names (SKI_DEV, mod/SkiResortMod/SkiResortMod.csproj) is in its
-#               metadata. A Debug DLL here means the publish profile lost its <Configuration>Release</Configuration>
+#               metadata, nor SkiBounds (the checked list accesses and counters of a diagnostic build). A Debug DLL here means the publish profile lost its <Configuration>Release</Configuration>
 #   bundle      SkiResortMod.mjs + .css, and the bundle's build stamp equals the DLL's (a mismatched pair blanks the hub)
 #   profile     no file holds the Windows profile folder name or its 8.3 short form, as UTF-8 or UTF-16 bytes, any case. The check
 #               reads a .cok entry by entry (names and inflated contents). It prints file names only, never the name.
@@ -126,7 +126,7 @@ if ($dllMissing.Count -eq 0) { Add-Result "dll" "PASS" "SkiResortMod.dll and Ski
 else { Add-Result "dll" "FAIL" ("missing: {0}" -f ($dllMissing -join ", ")) }
 
 # devsurface: member and type names live in the metadata string heap as UTF-8, so a Latin-1 read finds them as plain text
-$devNames = @("QuickRunsDevUISystem", "BuildSkiResortDebugUI", "BuildSkiResortHubDebugUI", "DevRequest", "OnProbePlaceStation", "TBarLookSystem")
+$devNames = @("QuickRunsDevUISystem", "BuildSkiResortDebugUI", "BuildSkiResortHubDebugUI", "DevRequest", "OnProbePlaceStation", "TBarLookSystem", "SkiBounds")
 $dllPath = Join-Path $DeployDir "SkiResortMod.dll"
 if (-not (Test-Path -LiteralPath $dllPath)) {
     Add-Result "devsurface" "FAIL" "no SkiResortMod.dll to check"
@@ -134,7 +134,7 @@ if (-not (Test-Path -LiteralPath $dllPath)) {
     $dllText = [System.Text.Encoding]::GetEncoding(28591).GetString([System.IO.File]::ReadAllBytes($dllPath))
     $devFound = @($devNames | Where-Object { $dllText.Contains($_) })
     if ($devFound.Count -eq 0) { Add-Result "devsurface" "PASS" ("none of the {0} dev-only names in SkiResortMod.dll (a Release build)" -f $devNames.Count) }
-    else { Add-Result "devsurface" "FAIL" ("SkiResortMod.dll holds dev-only name(s) {0}: a Debug build. Publish with -c Release (the .pubxml Configuration)" -f ($devFound -join ", ")) }
+    else { Add-Result "devsurface" "FAIL" ("SkiResortMod.dll holds dev-only name(s) {0}: a Debug or diagnostic build. Publish with -c Release (the .pubxml Configuration) and without CustomAfterMicrosoftCommonTargets set" -f ($devFound -join ", ")) }
 }
 
 # bundle: the build stamp in the DLL (a UTF-16 const string, at either byte alignment) vs the one in SkiResortMod.mjs
