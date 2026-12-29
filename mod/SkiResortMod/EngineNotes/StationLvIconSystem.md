@@ -28,6 +28,12 @@ buffer (the icon query's own filter, through a read-only BufferLookup). Before r
 every 64 frames (`ToEntityArray` + a PrefabRef copy). While the census is not current (not armed, not built this load, a build
 pending), StationArrays reads the icon query instead, as before. A lift with no supply still shows one icon.
 
+## No icon, no supply read
+
+Most stations carry no such icon, and then there is nothing to remove. The poll leaves such a station before it reads the supply.
+That read goes through the EntityManager and can wait for the game's Building jobs. In a city with 1.57 M entities the poll was one of
+our three most expensive systems per frame.
+
 ## Phase
 
 GameSimulation. The phase is not load-bearing, because `IconCommandSystem` consumes the commands at ModificationEnd

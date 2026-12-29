@@ -689,11 +689,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every junction between the shapes (file header). An end that lies on another trail's spine within HoldM: Chain when it
         /// meets the other's start / end in the right order, Shared for two starts or two ends (recorded once, From &lt; To), else Split
-        /// (a start on the spine) or Merge (an end on the spine). <paramref name="into"/> is cleared first. Deterministic order.</summary>
+        /// (a start on the spine) or Merge (an end on the spine). <paramref name="into"/> is cleared first. Deterministic order.
+        /// A trail whose box is out of reach is skipped: same list, few spine scans. The boxes are local (the sign planner calls from a worker).</summary>
         public static void FindJunctions(IReadOnlyList<TrailShape> shapes, List<TrailJunction> into)
         {
             into.Clear();
             int n = shapes == null ? 0 : shapes.Count;
+            List<TrailBox> boxes = TrailBox.Of(shapes);
             for (int i = 0; i < n; i++)
             {
                 TrailShape a = shapes[i];
@@ -706,7 +708,7 @@ namespace SkiResortMod.Systems
                     for (int j = 0; j < n; j++)
                     {
                         TrailShape b = shapes[j];
-                        if (j == i || b == null || b.Count < 2)
+                        if (j == i || b == null || b.Count < 2 || OutOfReach(boxes[j], p, true, HoldM, 0f))
                             continue;
                         float ds = math.distance(p, b.Pos[0]), de = math.distance(p, b.Pos[b.Count - 1]);
                         if (ds <= HoldM || de <= HoldM)

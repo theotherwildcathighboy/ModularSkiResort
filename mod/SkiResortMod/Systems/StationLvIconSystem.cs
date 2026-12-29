@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         private int m_Frame, m_Removed;
         private readonly Dictionary<Entity, StationSupply> m_Logged = new Dictionary<Entity, StationSupply>();
         private readonly Dictionary<Entity, string> m_LastState = new Dictionary<Entity, string>();
+        private const string NoIconState = "no low voltage icon";
 
         protected override void OnCreate()
         {
@@ -133,6 +134,11 @@ namespace SkiResortMod.Systems
                         if (EntityManager.TryGetComponent(icons[k].m_Icon, out PrefabRef ip) && ip.m_Prefab == lvIcon &&
                             !EntityManager.HasComponent<Deleted>(icons[k].m_Icon))
                             lvIcons++;
+                    }
+                    if (lvIcons == 0)   // nothing to remove (IconsKept(0) is 0): the supply is not read, that can wait for the game's jobs
+                    {
+                        m_LastState[station] = NoIconState;
+                        continue;
                     }
                     StationLvStubProbe.TrySupply(EntityManager, station, out _, out StationSupply supply, out LvStubWire wire, out int atNode, out int mid);
                     m_LastState[station] = $"{StationLvRule.Describe(supply)}; {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}), vanilla LV icon(s) {lvIcons}";

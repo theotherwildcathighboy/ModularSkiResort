@@ -174,6 +174,75 @@ namespace TrailBatch
             moved[3] = TrailRules.Line(new float2(-300f, 100f), new float2(-20f, 200f), 30f);
             TrailEditRules.FindJunctions(moved, again);
             Check(again.Count == js.Count - 2, "TB-22d", $"an end moved 20 m off the trunk drops its merge and chain ({again.Count})");
+
+            // TB-22e: the box test leaves the list as the plain scan gives it: same junctions, same order, same numbers
+            var rnd = new System.Random(2212);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            float[] gaps = { 0f, 0.5f, 0.9f, 1f, 1.1f, 1.9f, 2f, 2.1f, 15f };
+            int nets = 400, found = 0, wrong = 0;
+            var plain = new List<TrailJunction>();
+            for (int k = 0; k < nets; k++)
+            {
+                var shift = new float2(R(-7000f, 7000f), R(-7000f, 7000f));
+                var shapes = new List<TrailShape>();
+                int count = 3 + rnd.Next(12);
+                for (int i = 0; i < count; i++)
+                {
+                    float2 from = shift + new float2(R(-600f, 600f), R(-600f, 600f)), to = shift + new float2(R(-600f, 600f), R(-600f, 600f));
+                    float2 Near()
+                    {
+                        TrailShape o = shapes[rnd.Next(shapes.Count)];
+                        int at = rnd.Next(4) == 0 ? 0 : rnd.Next(4) == 0 ? o.Count - 1 : rnd.Next(o.Count);
+                        float angle = rnd.Next(2) == 0 ? rnd.Next(4) * math.PI * 0.5f : R(0f, 2f * math.PI);
+                        return o.Pos[at] + gaps[rnd.Next(gaps.Length)] * new float2(math.cos(angle), math.sin(angle));
+                    }
+                    if (i > 0 && rnd.Next(3) > 0) from = Near();
+                    if (i > 0 && rnd.Next(3) > 0) to = Near();
+                    if (rnd.Next(6) == 0) to.x = from.x;   // a box without a width
+                    shapes.Add(TrailRules.Line(from, to, R(8f, 60f)));
+                }
+                if (k % 7 == 0) shapes.Insert(rnd.Next(shapes.Count), null);
+                TrailEditRules.FindJunctions(shapes, again);
+                PlainJunctions(shapes, plain);
+                found += plain.Count;
+                bool equal = plain.Count == again.Count;
+                for (int i = 0; equal && i < plain.Count; i++)
+                    equal = plain[i].Kind == again[i].Kind && plain[i].From == again[i].From && plain[i].To == again[i].To &&
+                            plain[i].FromStart == again[i].FromStart && plain[i].AtM == again[i].AtM && math.all(plain[i].Pos == again[i].Pos);
+                if (!equal) wrong++;
+            }
+            Check(wrong == 0 && found > 1000, "TB-22e", $"box test against the plain scan: {wrong} of {nets} networks differ, {found} junctions");
+        }
+
+        /// <summary>FindJunctions without the box test (TB-22e).</summary>
+        private static void PlainJunctions(List<TrailShape> shapes, List<TrailJunction> into)
+        {
+            const float hold = TrailEditRules.HoldM;
+            into.Clear();
+            for (int i = 0; i < shapes.Count; i++)
+                for (int e = 0; e < 2 && shapes[i] != null; e++)
+                    for (int j = 0; j < shapes.Count; j++)
+                    {
+                        TrailShape a = shapes[i], b = shapes[j];
+                        if (j == i || b == null)
+                            continue;
+                        bool start = e == 0;
+                        float2 p = start ? a.Pos[0] : a.Pos[a.Count - 1];
+                        float ds = math.distance(p, b.Pos[0]), de = math.distance(p, b.Pos[b.Count - 1]);
+                        if (ds <= hold || de <= hold)
+                        {
+                            bool onStart = ds <= de;
+                            if (!start && onStart)
+                                into.Add(new TrailJunction { Kind = JunctionKind.Chain, From = i, To = j, FromStart = false, AtM = 0f, Pos = p });
+                            else if (start == onStart && i < j)
+                                into.Add(new TrailJunction { Kind = start ? JunctionKind.SharedStart : JunctionKind.SharedEnd, From = i, To = j,
+                                                             FromStart = start, AtM = onStart ? 0f : TrailRules.LengthM(b), Pos = p });
+                            continue;
+                        }
+                        float d = TrailRules.DistanceToSpine(b, p, out float at, out _);
+                        if (d <= hold)
+                            into.Add(new TrailJunction { Kind = start ? JunctionKind.Split : JunctionKind.Merge, From = i, To = j, FromStart = start, AtM = at, Pos = p });
+                    }
         }
 
         // TB-23: split, join, cut, paid split
