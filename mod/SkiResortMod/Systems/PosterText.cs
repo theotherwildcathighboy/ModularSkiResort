@@ -1208,7 +1208,7 @@ namespace SkiResortMod.Systems
             float dxdy = (p1.x - p0.x) / (p1.y - p0.y);
             float x = p0.x;
             if (p0.y < 0f)
-                x -= p0.y * dxdy;
+                x = math.clamp(x - p0.y * dxdy, 0f, xmax);   // rounding can end just below 0: cell -1, a write before the bitmap
             int yStart = math.max(0, (int)math.floor(p0.y)), yEnd = math.min(h, (int)math.ceil(p1.y));
             for (int y = yStart; y < yEnd; y++)
             {

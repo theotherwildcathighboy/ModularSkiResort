@@ -1997,6 +1997,30 @@ namespace PanoramaBatch
                 info($"FT-3 'H' at 100 px: ink rows {top}..{bottom} (cap {cap:F1} px over the baseline 120), coverage sum {sum:F0}");
                 check(bottom >= 118 && bottom <= 120 && math.abs((bottom + 1 - top) - cap) <= 1.5f, "FT-3", $"the H's ink spans the cap height ({bottom + 1 - top} vs {cap:F1})");
             }
+            // FT-3b: an outline that crosses the top left corner. Rounding once gave cell -1, a write before the bitmap (HFloats throws on it).
+            {
+                var segs = HFloats.New();
+                var cov = HFloats.New();
+                var rnd = new Unity.Mathematics.Random(7);
+                int outside = 0;
+                for (int i = 0; i < 40000; i++)
+                {
+                    segs.Clear();
+                    segs.Add(rnd.NextFloat(0f, 8f));
+                    segs.Add(rnd.NextFloat(-9f, -0.01f));
+                    segs.Add(0f);
+                    segs.Add(rnd.NextFloat(6e-8f, 2.4e-7f));
+                    try
+                    {
+                        PosterText.Fill(ref segs, ref cov, 8, 2);
+                    }
+                    catch (IndexOutOfRangeException)
+                    {
+                        outside++;
+                    }
+                }
+                check(outside == 0, "FT-3b", $"no outline over the top left corner writes outside the bitmap ({outside} of 40000 did)");
+            }
             // FT-4: a specimen sheet (names at the export's sizes, with halos, flat and turned) for the eye
             {
                 int cw = 1400, ch = 900;

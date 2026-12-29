@@ -412,6 +412,8 @@ namespace SkiResortMod.Systems
                     gi = bi;
                     gj = bj;
                 }
+                if (gi < 0)
+                    break;   // no pair with a loss that is a number
                 Into(ref b.Group, gi, ref b.Group, gj);
                 for (int e = 0; e < n; e++)
                     if ((int)b.Own.Get(e) == gj)
