@@ -436,7 +436,7 @@ namespace SkiResortMod.Systems
                     coach.LeftMarker = Entity.Null;
                     coach.Stops++;
                     m_PeopleRead = false;
-                    SetOff(coach, frame, hour);
+                    SetOff(coach, coach.Calls, frame, hour);
                     m_JobAgain.Add(coach.Vehicle);
                 }
             }
@@ -573,13 +573,14 @@ namespace SkiResortMod.Systems
             places.Held = 0;
         }
 
-        /// <summary>How many places at this building the buses need: as many at a stop as it owns, and at a lodge as the stops own that go there. None for a
-        /// stop that does not work or whose area is closed.</summary>
+        /// <summary>How many places at this building the buses need: as many at a stop as it owns, one at a stop that rides along, and at a lodge as the stops own
+        /// that go there. None for a stop that does not work or whose area is closed.</summary>
         private int BusesAt(EndPlaces places)
         {
             int buses = 0;
             foreach (Stop stop in m_Stops.Values)
-                buses += stop.Working && (stop.AreaOpen || !stop.Known) && (stop.Entity == places.Building || stop.End == places.Building) ? stop.Buses : 0;
+                buses += stop.Working && (stop.AreaOpen || !stop.Known) && (stop.Entity == places.Building || stop.End == places.Building)
+                    ? stop.Home != null && stop.Entity == places.Building ? 1 : stop.Buses : 0;
             return buses;
         }
 

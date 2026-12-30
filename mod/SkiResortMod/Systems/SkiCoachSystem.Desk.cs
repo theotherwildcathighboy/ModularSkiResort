@@ -1,14 +1,18 @@
 // SkiCoachSystem.Desk: the hub's side of the Ski Bus (ISkiBusDesk): what is known of a stop, and one bus more or less.
 // Facts come from the last ski-day pass (m_Views), the stop's day and its coaches. What is not known stays below 0 (SkiBusCard.Unknown).
+// Whose buses serve a stop is saved on it (SkiBusRoute). Those that a stop owns stay its own while it shares the buses of another one.
 // The number of buses is saved (SkiSetting.BusCount). The road follows it: a bought bus is made when one is needed (IsDue), a sold one leaves
 // when it stands empty (SendSold). Main thread only.
 
 using System;
+using System.Collections.Generic;
 using Colossal.Entities;
 using Game.City;
 using Game.Prefabs;
 using Game.Simulation;
 using Unity.Entities;
+using Unity.Mathematics;
+using Routes = SkiResortMod.Systems.SkiBusRouteRules;
 
 namespace SkiResortMod.Systems
 {
@@ -46,29 +50,95 @@ namespace SkiResortMod.Systems
             card.Known = true;
             if (view.DropOff)
                 return true;   // it owns no buses
-            card.Buses = OwnedBy(EntityManager, stop);
-            card.MaxBuses = MostBuses(stop, card.Buses);
+            int owned = OwnedBy(EntityManager, stop);
+            bool shares = its != null && its.Home != null;
+            if (shares)
+                card.KeptBuses = owned;
+            else
+            {
+                card.Buses = owned;
+                card.MaxBuses = MostBuses(stop, owned);
+            }
+            if (its != null)
+                CardRoute(its, ref card);
             card.Seats = m_Seats > 0 ? m_Seats : -1;
             card.BuyPrice = OperationsPrices.BusBuy;
             card.SellPrice = OperationsPrices.BusSell;
             card.Why = WhyNot(view, its);
-            card.OnBoard = 0;
+            card.OnBoard = shares ? -1 : 0;   // the home's card counts them
             foreach (Coach coach in m_Coaches.Values)
-                if (coach.Stop == stop && !coach.Removed)
+                if (!shares && coach.Stop == stop && !coach.Removed)
                     card.OnBoard += m_Riders.BusLoad(coach.Vehicle);
             m_SkiDays.BusToday(stop, out card.BroughtToday, out card.LeftToday);
             if (view.HillLodge != Entity.Null)
             {
                 float one = SkiBusRules.MonthlyBill(view.DistanceM);
                 card.OneBusMonthly = (int)Math.Round(one);
-                card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) ? (int)Math.Round(one * SkiBusStationPlan.Billed(card.Buses, view.Station, view.DropOff)) : 0;
+                card.BusesMonthly = SkiBusRules.IsBilled(view.Verdict) && !shares ? (int)Math.Round(one * SkiBusStationPlan.Billed(owned, view.Station, view.DropOff)) : 0;
             }
-            if (its != null && its.Working && its.Known && its.Times.Known && its.Day.Runs)
+            Stop home = its?.Home ?? its;
+            if (its != null && its.Working && its.Known && home.Times.Known && its.Day.Runs)
             {
-                card.NextUpHour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave;
-                card.PowderRun = its.Offer.Runs && its.Offer.Ready < its.Day.FirstLeave;
+                card.NextUpHour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave + (home.Route == null ? 0.0 : (1.0 - home.Route.Share(home.Route.CallOf(stop))) * home.Times.UpMorning);
+                card.PowderRun = !shares && its.Offer.Runs && its.Offer.Ready < its.Day.FirstLeave;
                 card.LastHomeHour = its.Day.LastBus;
             }
+            return true;
+        }
+
+        /// <summary>Whose buses serve it, its ride to the hill, and what each other choice would add to a ride. While somebody looks, the roads for that are
+        /// searched (NeedsLeg).</summary>
+        private void CardRoute(Stop its, ref SkiBusCard card)
+        {
+            its.LegsAsked = math.max(1u, m_SimulationSystem.frameIndex);
+            Stop home = its.Home ?? its;
+            Route route = home.Route;
+            card.Home = its.Home == null ? default : LiftCensusSystem.Ref(its.Home.Entity);
+            card.RouteStops = its.Home == null && route != null ? route.Calls.Count - 1 : 0;
+            if (home.Times.Known)
+                card.RideHours = home.Times.UpMorning * (route == null ? 1.0 : route.Share(route.CallOf(its.Entity)));
+            if (!its.Working || its.Route != null)
+                return;   // others ride along with it: they choose, it does not
+            card.Choices = new List<BusChoice>(2);
+            foreach (Stop other in m_Stops.Values)
+            {
+                if (!IsChoice(its, other))
+                    continue;
+                Routes.Joining may = MayJoin(its, other, true, out double grows, out bool known);
+                double learned = other.WayH > 0.0 && other.Times.Known ? other.Times.UpMorning / other.WayH : 1.0;
+                bool way = known && !double.IsInfinity(grows) && !double.IsNaN(grows);
+                card.Choices.Add(new BusChoice
+                {
+                    Home = LiftCensusSystem.Ref(other.Entity), AddHours = way ? Math.Max(0.0, grows * learned) : -1.0,
+                    Can = may == Routes.Joining.Full ? BusJoin.Full : !known ? BusJoin.Unknown : may == Routes.Joining.Joins ? BusJoin.Can : BusJoin.NoDay,
+                });
+            }
+            card.Choices.Sort((a, b) => a.Home.Index.CompareTo(b.Home.Index));
+        }
+
+        /// <inheritdoc/>
+        public bool ChooseRoute(Entity stop, Entity home, string source)
+        {
+            string why = null;
+            Stop to = null;
+            if (!IsStop(stop) || IsDropOff(stop) || !m_Stops.TryGetValue(stop, out Stop its))
+                why = "it is no stop that works";
+            else if (home != Entity.Null && its.Route != null)
+                why = "other stops ride along with it";
+            else if (home != Entity.Null && (!m_Stops.TryGetValue(home, out to) || !IsChoice(its, to)))
+                why = "that stop has no buses of its own in this ski area";
+            else if (to != null && MayJoin(its, to, true, out _, out _) is Routes.Joining may && may != Routes.Joining.Joins)
+                why = may == Routes.Joining.Full ? "that route is full" : "the ride would leave no time to ski";
+            if (why != null)
+            {
+                Mod.Log.Info($"SkiBus [refused] stop {SkiLog.Ent(stop)} shares the buses of {SkiLog.Ent(home)}: {why} ({source})");
+                return false;
+            }
+            if (LinkOf(stop, out SkiBusRoute link))
+                EntityManager.SetComponentData(stop, link.With(home, SkiBusRoute.FlagChosen));   // perf-sync-ok: once per click
+            else
+                EntityManager.AddComponentData(stop, SkiBusRoute.New(home, SkiBusRoute.FlagChosen));   // SPARE-OK: it has none. perf-sync-ok: once per stop
+            Mod.Log.Info($"SkiBus [route] the player: stop {SkiLog.Ent(stop)} {(home == Entity.Null ? "has its own buses" : $"shares the buses of stop {SkiLog.Ent(home)}")} ({source})");
             return true;
         }
 
@@ -95,7 +165,7 @@ namespace SkiResortMod.Systems
         /// <inheritdoc/>
         public bool ChangeBuses(Entity stop, bool buy, string source)
         {
-            if (!IsStop(stop) || m_Views.Exists(v => v.Depot == stop && v.DropOff))
+            if (!IsStop(stop) || IsDropOff(stop) || RidesAlong(stop))
                 return false;
             int owned = OwnedBy(EntityManager, stop), count = owned + (buy ? 1 : -1);
             bool fits = count >= 1 && count <= MostBuses(stop, owned);

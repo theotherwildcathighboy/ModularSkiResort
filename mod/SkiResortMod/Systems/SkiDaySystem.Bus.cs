@@ -33,10 +33,17 @@ namespace SkiResortMod.Systems
         internal struct BusStop
         {
             public Entity Stop, Sign;
+            public Entity Home;        // the stop whose buses serve it, itself with its own. Their seats are one pool
             public float2 Xz, EndXz;   // EndXz: where the coach stops at the hill
-            public Offer Offer;
+            public Offer Offer;        // the next run
+            public Offer Passing;      // a bus that left the home before and still comes by. Runs false: none
             public double Closes;      // the lifts, hours on the clock
             public int Asking;         // out: people who want to go, but later
+
+            public readonly bool Runs => Offer.Runs || Passing.Runs;
+
+            /// <summary>The run for this many people who walk so long: the bus that comes by when they can catch it, else the next one.</summary>
+            public readonly Offer For(int people, double hour, double walk) => Passing.Runs && Passing.Seats >= people && hour + walk <= Passing.Latest ? Passing : Offer;
         }
 
         /// <summary>A building with people within the walk of its nearest working stop.</summary>
@@ -227,7 +234,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_BusOffers.Count; i++)
             {
                 BusMorning m = MorningOf(m_BusOffers[i].Stop);
-                if (m.Said || m_BusOffers[i].Offer.Runs || hour < SkiBusRideRules.MorningEnds || IsBusy(m_BusOffers[i].Stop))
+                if (m.Said || m_BusOffers[i].Runs || hour < SkiBusRideRules.MorningEnds || IsBusy(m_BusOffers[i].Stop))
                     continue;
                 m.Said = true;
                 SayMorning(m_BusOffers[i].Stop, m);
@@ -467,7 +474,11 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_BusOffers.Count; i++)
                 {
                     BusStop stop = m_BusOffers[i];
-                    stop.Offer.Seats = math.max(0, stop.Offer.Seats - m_BusNew.At(stop.Stop));
+                    int planned = 0;
+                    foreach (BusStop other in m_BusOffers)
+                        planned += other.Home == stop.Home ? m_BusNew.At(other.Stop) : 0;
+                    stop.Offer.Seats = math.max(0, stop.Offer.Seats - planned);
+                    stop.Passing.Seats = math.max(0, stop.Passing.Seats - planned);
                     m_BusStops.Add(stop);
                 }
             if (m_BusStops.Length == 0)
@@ -555,7 +566,10 @@ namespace SkiResortMod.Systems
                 if (BusStops.Length == 0 || !PropertyRenters.TryGetComponent(hh, out PropertyRenter rent) || !BusHomeStop.TryGetValue(rent.m_Property, out Entity stop))
                     return false;
                 int s = BusStopOf(stop);
-                return s >= 0 && Transforms.TryGetComponent(rent.m_Property, out Game.Objects.Transform home) && SkiBusPlanRules.AsksHome(BusStops[s].Offer, NearLodge(home.m_Position.xz));
+                if (s < 0 || !Transforms.TryGetComponent(rent.m_Property, out Game.Objects.Transform home))
+                    return false;
+                bool nearLodge = NearLodge(home.m_Position.xz);
+                return SkiBusPlanRules.AsksHome(BusStops[s].Offer, nearLodge) || SkiBusPlanRules.AsksHome(BusStops[s].Passing, nearLodge);
             }
 
             private int BusStopOf(Entity stop)
@@ -575,7 +589,7 @@ namespace SkiResortMod.Systems
                 {
                     BusHome home = BusHomes[i];
                     int s = BusStopOf(home.Stop);
-                    if (s < 0 || !BusStops[s].Offer.Runs || !Renters.TryGetBuffer(home.Building, out DynamicBuffer<Renter> renters))
+                    if (s < 0 || !BusStops[s].Runs || !Renters.TryGetBuffer(home.Building, out DynamicBuffer<Renter> renters))
                         continue;
                     int a = -1;
                     for (int k = 0; k < areaCount && a < 0; k++)
@@ -615,6 +629,7 @@ namespace SkiResortMod.Systems
                 AreaJob aj = Areas[a];
                 ClaimOut co = Out[a];
                 double hour = TimeOfDay * 24.0, walk = SkiBusPlanRules.WalkHours(home.WalkM);
+                Offer offer = stop.For(people.Length, hour, walk);
                 bool tourist = TouristHouseholds.TryGetComponent(hh, out TouristHousehold th);
                 var party = new FixedList512Bytes<BusPerson>();
                 double most = 0.0;   // the longest day of the party's free people, in hours of skiing
@@ -635,9 +650,9 @@ namespace SkiResortMod.Systems
                     p.Answer = nearLodge ? BusAnswer.NearLodge : BusFree(hh, e, citizen, at, home.Building, tourist, th, out homeBy);
                     if (p.Answer == BusAnswer.Planned)
                     {
-                        p.Answer = SkiBusPlanRules.Judge(stop.Offer, hour, walk, homeBy, stop.Closes);
-                        p.Arrives = SkiBusPlanRules.Arrives(stop.Offer, hour, walk);
-                        p.Until = math.min(stop.Closes, SkiBusPlanRules.SkiUntil(stop.Offer, walk, homeBy));
+                        p.Answer = SkiBusPlanRules.Judge(offer, hour, walk, homeBy, stop.Closes);
+                        p.Arrives = SkiBusPlanRules.Arrives(offer, hour, walk);
+                        p.Until = math.min(stop.Closes, SkiBusPlanRules.SkiUntil(offer, walk, homeBy));
                         if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= Now + (uint)((homeBy - hour) * SkiDayRules.FramesPerHour))
                             p.Answer = BusAnswer.NoTimeHome;   // a Tourism Overhaul stay that ends today
                         most = math.max(most, p.Until - p.Arrives);
@@ -654,8 +669,8 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < party.Length && !wants; i++)
                     wants = party[i].Answer > BusAnswer.NotToday;
                 if (wants)
-                    wants = open && SkiBusPlanRules.DayRoll(key, DayKey) < BusChance(aj, co, hh, tourist, most, walk, stop.Offer);
-                int going = 0, adults = 0;
+                    wants = open && SkiBusPlanRules.DayRoll(key, DayKey) < BusChance(aj, co, hh, tourist, most, walk, offer);
+                int going = 0, adults = 0, planned = 0;
                 bool sleepingChild = false;
                 for (int i = 0; i < party.Length; i++)
                 {
@@ -668,8 +683,8 @@ namespace SkiResortMod.Systems
                     party[i] = p;
                 }
                 double next = hour + 2.0 * SkiBusPlanRules.Turns * LeisureInterval / SkiDayRules.FramesPerHour;
-                bool waits = sleepingChild && adults > 0 && next + walk <= stop.Offer.Latest;
-                BusAnswer all = going == 0 ? BusAnswer.Planned : waits ? BusAnswer.Early : stop.Offer.Seats < going ? stop.Offer.MoreSeats >= going ? BusAnswer.Early : BusAnswer.NoSeat
+                bool waits = sleepingChild && adults > 0 && next + walk <= offer.Latest;
+                BusAnswer all = going == 0 ? BusAnswer.Planned : waits ? BusAnswer.Early : offer.Seats < going ? offer.MoreSeats >= going ? BusAnswer.Early : BusAnswer.NoSeat
                     : !SkiDayRules.HasRoom(active[a] + aj.BeforeLoad + going - 1, co.CapacityCarless) || Claims.Length + Plans.Length + going > Tuning.ClaimsCap ? BusAnswer.NoRoom : BusAnswer.Planned;
                 for (int i = 0; i < party.Length; i++)
                 {
@@ -686,12 +701,20 @@ namespace SkiResortMod.Systems
                         Plans.Add(new HolderPlan { Household = hh, SkippingWork = until, Claim = claim });
                         HolderSent.Add(p.Citizen);
                         active[a]++;
-                        stop.Offer.Seats--;
+                        planned++;
                     }
                     if (!BusSeen.TryGetValue(p.Citizen, out BusSeen seen) || SkiBusPlanRules.Replaces(p.Answer, seen.Answer))
                         BusSeen[p.Citizen] = new BusSeen { Stop = stop.Stop, Answer = p.Answer };
                 }
                 BusStops[s] = stop;
+                for (int k = 0; k < BusStops.Length && planned > 0; k++)
+                    if (BusStops[k].Home == stop.Home)
+                    {
+                        BusStop its = BusStops[k];
+                        its.Offer.Seats = math.max(0, its.Offer.Seats - planned);
+                        its.Passing.Seats = math.max(0, its.Passing.Seats - planned);
+                        BusStops[k] = its;
+                    }
             }
 
             private ulong FirstKey(DynamicBuffer<HouseholdCitizen> people, ulong otherwise)

@@ -285,6 +285,7 @@ namespace SkiResortMod.Systems
             m_Search = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_DeletedCarts = GetEntityQuery(ComponentType.ReadOnly<AmusementRideCart>(), ComponentType.ReadOnly<Deleted>());
+            m_BusLinks = GetEntityQuery(ComponentType.ReadOnly<SkiBusRoute>(), ComponentType.Exclude<Deleted>());
             m_DestroyedBuildings = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<Destroyed>(),
                 ComponentType.Exclude<Deleted>());
             m_Seated = GetEntityQuery(new EntityQueryDesc

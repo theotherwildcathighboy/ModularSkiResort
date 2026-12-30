@@ -80,6 +80,8 @@ namespace SkiResortMod.Systems
         BusMonthly = 47,     // A: money a month for all its buses
         NeedsBus = 48,       // people found no seat, and the stop has room for a bus
         NoBusWhy = 49,       // A: BusWhyNot, B: the month (0..11) the ski area opens in, -1 = not known
+        BusShared = 50,      // another stop's buses serve this one
+        BusRouteStops = 51,  // A: stops that ride along with its buses
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>

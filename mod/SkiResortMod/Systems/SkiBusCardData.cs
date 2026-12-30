@@ -23,6 +23,23 @@ namespace SkiResortMod.Systems
         TooLong = 7,       // the ride takes so long that no ski day is left
     }
 
+    /// <summary>bindings.ts BUS_JOIN: may this stop share the buses of another one? APPEND ONLY.</summary>
+    public enum BusJoin : byte
+    {
+        Can = 0,
+        Unknown = 1,   // the roads are still measured
+        Full = 2,      // that bus calls at as many stops as it can
+        NoDay = 3,     // the longer ride leaves no time to ski, or no road leads there
+    }
+
+    /// <summary>Another stop whose buses could serve this one. AddHours: what that adds to the ride from there, below 0 = not known.</summary>
+    public struct BusChoice
+    {
+        public EntityRef Home;
+        public double AddHours;
+        public BusJoin Can;
+    }
+
     /// <summary>One Ski Bus Stop as the bus system knows it. Start from <see cref="Unknown"/>, set <see cref="Known"/> and what is known.</summary>
     public struct SkiBusCard
     {
@@ -45,12 +62,22 @@ namespace SkiResortMod.Systems
         /// <summary>Money a month: the building's upkeep, all its buses together, and one bus.</summary>
         public int StopMonthly, BusesMonthly, OneBusMonthly;
         public BusWhyNot Why;
+        /// <summary>The stop whose buses serve this one, default = its own. Then Buses is not known, and KeptBuses are those it owns and does not use.</summary>
+        public EntityRef Home;
+        public int KeptBuses;
+        /// <summary>Other stops that ride along with the buses of this one.</summary>
+        public int RouteStops;
+        /// <summary>The ride to the hill in the morning.</summary>
+        public double RideHours;
+        /// <summary>The other stops with their own buses in the ski area. Null: this one cannot choose.</summary>
+        public List<BusChoice> Choices;
 
         /// <summary>Nothing known: every number is below 0.</summary>
         public static SkiBusCard Unknown => new SkiBusCard
         {
             Buses = -1, MaxBuses = -1, Seats = -1, BuyPrice = -1, SellPrice = -1, NextUpHour = -1.0, LastHomeHour = -1.0, OnBoard = -1, BroughtToday = -1,
             LeftToday = -1, StopMonthly = -1, BusesMonthly = -1, OneBusMonthly = -1,
+            KeptBuses = -1, RouteStops = -1, RideHours = -1.0,
         };
     }
 
@@ -78,14 +105,37 @@ namespace SkiResortMod.Systems
             public BusWhyNot Why;
             /// <summary>AreaClosed: the month (0..11) the ski area opens in, -1 = not known.</summary>
             public int OpenMonth;
+            /// <summary>The stop whose buses serve it, default = its own.</summary>
+            public EntityRef Home;
+            /// <summary>The buses it owns and does not use, the stops that ride along with it, and the ride to the hill in minutes.</summary>
+            public int Kept, RouteStops, RideMin;
+            /// <summary>Never null.</summary>
+            public Choice[] Choices;
 
             public bool Equals(Row o) =>
                 Stop.Equals(o.Stop) && Buses == o.Buses && MaxBuses == o.MaxBuses && Seats == o.Seats && BuyPrice == o.BuyPrice && SellPrice == o.SellPrice &&
                 CanBuy == o.CanBuy && CanSell == o.CanSell && NextMin == o.NextMin && LastMin == o.LastMin && NextDay == o.NextDay && OnBoard == o.OnBoard &&
                 AllSeats == o.AllSeats && Brought == o.Brought && Left == o.Left && StopMonthly == o.StopMonthly && BusesMonthly == o.BusesMonthly &&
-                OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth;
+                OneBusMonthly == o.OneBusMonthly && Why == o.Why && OpenMonth == o.OpenMonth &&
+                Home.Equals(o.Home) && Kept == o.Kept && RouteStops == o.RouteStops && RideMin == o.RideMin && Same(Choices, o.Choices);
             public override bool Equals(object obj) => obj is Row o && Equals(o);
             public override int GetHashCode() => Stop.GetHashCode();
+
+            private static bool Same(Choice[] a, Choice[] b)
+            {
+                bool same = a.Length == b.Length;
+                for (int i = 0; same && i < a.Length; i++)
+                    same = a[i].Home.Equals(b[i].Home) && a[i].AddMin == b[i].AddMin && a[i].Can == b[i].Can;
+                return same;
+            }
+        }
+
+        /// <summary>A BusChoice as it shows. AddMin -1 = not known.</summary>
+        public struct Choice
+        {
+            public EntityRef Home;
+            public int AddMin;
+            public BusJoin Can;
         }
 
         /// <summary>What shows of a stop that is switched on. False: nothing is known.
@@ -119,6 +169,11 @@ namespace SkiResortMod.Systems
                 OneBusMonthly = Shown(card.OneBusMonthly),
                 Why = card.Why,
                 OpenMonth = card.Why == BusWhyNot.AreaClosed && openMonth >= 0 && openMonth < 12 ? openMonth : -1,
+                Home = card.Home,
+                Kept = card.KeptBuses > 1 ? card.KeptBuses : -1,
+                RouteStops = card.RouteStops > 0 ? card.RouteStops : -1,
+                RideMin = Minutes(card.RideHours),
+                Choices = Shown(card.Choices),
             };
             row.AllSeats = row.OnBoard >= 0 ? card.Buses * card.Seats : -1;
             row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : card.PowderRun ? BusDay.Powder : BusDay.Today;
@@ -126,6 +181,19 @@ namespace SkiResortMod.Systems
         }
 
         private static int Shown(int n) => Math.Max(-1, n);
+
+        private static Choice[] Shown(List<BusChoice> choices)
+        {
+            if (choices == null || choices.Count == 0)
+                return Array.Empty<Choice>();
+            var shown = new Choice[choices.Count];
+            for (int i = 0; i < shown.Length; i++)
+                shown[i] = new Choice { Home = choices[i].Home, AddMin = Minutes(choices[i].AddHours), Can = choices[i].Can };
+            return shown;
+        }
+
+        /// <summary>A length of time in minutes, rounded to StepMin. -1 = not known.</summary>
+        private static int Minutes(double hours) => hours >= 0.0 && hours <= 72.0 ? (int)Math.Round(hours * 60.0 / StepMin, MidpointRounding.AwayFromZero) * StepMin : -1;
 
         /// <summary>A clock hour as minutes since midnight, rounded to StepMin. -1 = not known.</summary>
         public static int MinuteOf(double hour) =>
@@ -138,6 +206,10 @@ namespace SkiResortMod.Systems
                 card.Add(CardSlot.Now, CardFact.NoBusWhy, (int)r.Why, r.OpenMonth);
             if (r.Buses >= 0)
                 card.Add(CardSlot.Now, CardFact.BusCount, r.Buses, r.MaxBuses);
+            if (!r.Home.Equals(default(EntityRef)))
+                card.Add(CardSlot.Now, CardFact.BusShared);
+            if (r.RouteStops > 0)
+                card.Add(CardSlot.Now, CardFact.BusRouteStops, r.RouteStops);
             if (r.NextMin >= 0)
                 card.Add(CardSlot.Now, CardFact.BusNext, r.NextMin, (int)r.NextDay);
             if (r.LastMin >= 0)
@@ -202,6 +274,28 @@ namespace SkiResortMod.Systems
                 writer.Write((int)r.Why);
                 writer.PropertyName("openMonth");
                 writer.Write(r.OpenMonth);
+                writer.PropertyName("home");
+                entity(writer, r.Home);
+                writer.PropertyName("kept");
+                writer.Write(r.Kept);
+                writer.PropertyName("routeStops");
+                writer.Write(r.RouteStops);
+                writer.PropertyName("rideMin");
+                writer.Write(r.RideMin);
+                writer.PropertyName("choices");
+                writer.ArrayBegin((uint)r.Choices.Length);
+                foreach (Choice c in r.Choices)
+                {
+                    writer.TypeBegin("SkiResortMod.BusChoice");
+                    writer.PropertyName("home");
+                    entity(writer, c.Home);
+                    writer.PropertyName("addMin");
+                    writer.Write(c.AddMin);
+                    writer.PropertyName("can");
+                    writer.Write((int)c.Can);
+                    writer.TypeEnd();
+                }
+                writer.ArrayEnd();
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

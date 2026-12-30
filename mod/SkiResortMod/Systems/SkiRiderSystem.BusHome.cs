@@ -309,14 +309,14 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- waiting at the lodge
 
-        private readonly Dictionary<Entity, int> m_BusHomeWalks = new Dictionary<Entity, int>();   // stop -> its guests on the way from the lodge to the coach
+        private readonly Dictionary<Entity, int> m_BusHomeWalks = new Dictionary<Entity, int>();   // the stop that owns the buses -> the guests on the way from the lodge to its coach
 
         private void CountHomeWalks()
         {
             m_BusHomeWalks.Clear();
             foreach (Rider r in m_BusRiders.Values)
                 if (r.WalksTo != Entity.Null)
-                    CountHomeWalk(r.Host, 1);
+                    CountHomeWalk(ViewOf(r.Host).Home, 1);
         }
 
         private void CountHomeWalk(Entity stop, int more)
@@ -338,15 +338,15 @@ namespace SkiResortMod.Systems
             {
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ThereAt))
                     return false;
-                CountHomeWalk(r.Host, -1);
+                CountHomeWalk(view.Home, -1);
                 return true;
             }
-            m_BusHomeWalks.TryGetValue(r.Host, out int walks);
+            m_BusHomeWalks.TryGetValue(view.Home, out int walks);
             if (!view.HomeBoards || BusLoad(view.HomeCoach) + walks >= view.Seats)
                 return false;
             r.WalksTo = view.HomeStation;
             r.ThereAt = now + (uint)(view.WalkH * SkiDayRules.FramesPerHour);
-            CountHomeWalk(r.Host, 1);
+            CountHomeWalk(view.Home, 1);
             return false;
         }
 
@@ -381,10 +381,19 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- after a load
 
-        /// <summary>He waited at the lodge when the game was saved, and the stops are not known yet.</summary>
-        private bool SeeksStop(Rider r) => r.Home && !r.Riding && r.Host == Entity.Null && m_Simulation.frameIndex - r.HeldSince < 2u * BusOverFrames;
+        /// <summary>He waited at the lodge when the game was saved, or rode home in the coach of a route, and the stops are not known yet.</summary>
+        private bool SeeksStop(Rider r) => r.Home && r.Host == Entity.Null && m_Simulation.frameIndex - r.HeldSince < 2u * BusOverFrames;
 
-        /// <summary>His stop is the one nearest his home, when all of them are known.</summary>
+        /// <summary>He rides home and no stop of the route could be found for him: he gets off where the coach sleeps.</summary>
+        private bool TakesOwner(Rider r)
+        {
+            if (r.Host != Entity.Null || !r.Home || !r.Riding || !EntityManager.TryGetComponent(AnchorHost(r), out Owner owner) || !IsUp(owner.m_Owner))
+                return false;
+            r.Host = owner.m_Owner;
+            return true;
+        }
+
+        /// <summary>His stop is the one nearest his home, when all of them are known. In a coach it is one of its route.</summary>
         private bool FindHisStop(Rider r)
         {
             EntityManager em = EntityManager;
@@ -392,9 +401,10 @@ namespace SkiResortMod.Systems
             if (home == Entity.Null || !em.TryGetComponent(home, out Transform at))
                 return false;
             float best = float.MaxValue;
+            Entity route = r.Riding && em.TryGetComponent(AnchorHost(r), out Owner owner) ? owner.m_Owner : Entity.Null;
             foreach (BusView view in m_Coaches.Views)
             {
-                if (!Live(view.Stop) || !em.TryGetComponent(view.Stop, out Transform stop))
+                if (route != Entity.Null && view.Home != route || !Live(view.Stop) || !em.TryGetComponent(view.Stop, out Transform stop))
                     continue;
                 float d = math.distance(at.m_Position.xz, stop.m_Position.xz);
                 if (d >= best)
