@@ -34,7 +34,7 @@ import styles from "./hub.module.scss";
 const VIEW = "buildings";
 const DASH = "–";
 
-/** The short word of an own school, patrol, depot, grooming shed, pump house or avalanche cannon (the build tiles' labels). Lodges use LODGE_BUILDING. */
+/** The short word of an own school, patrol, bus stop, grooming shed, pump house or avalanche cannon (the build tiles' labels). Lodges use LODGE_BUILDING. */
 const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   school: BUILD_LABEL.school,
   patrolHut: BUILD_LABEL.patrolHut,

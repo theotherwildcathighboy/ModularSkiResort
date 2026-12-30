@@ -155,7 +155,7 @@ export const PROBLEM = {
   SchoolsNotLinked: 26,  // top-level ski schools on no sign, Not linked entry (sev 1). Uses `count`. `subject` = the first
   SkiDaysNoGuestsNear: 27,  // an open hill with almost no homes or hotels within a ski day's drive (sev 2). `detail` = the nearest in tenths of a km
   DepotNoHillLodge: 28,  // no row uses it: the number stays taken
-  DepotNoRoad: 29,  // a bus depot has no road (sev 2). Uses `count`. `subject` = the first such depot
+  DepotNoRoad: 29,  // a Ski Bus Stop has no road (sev 2). Uses `count`. `subject` = the first such stop
   LiftBend: 30,  // a complete or open lift's sharpest tower bend in plan is over 5 deg (sev 1). `count` = the tower number. `detail` = tenths of a degree. `subject` = the tower's net node, `subjectTop` null
   LiftTrainLimit: 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (sev 1). `count` = the tower number. `subject` = the tower's net node, `subjectTop` null
   LiftLowSpan: 32,  // a complete or open lift has a span whose carriers pass under the floor (sev 1). `count` / `more` = the tower numbers at its ends (0 = a station). `detail` = their height above the ground in tenths (0 = at or below it). `pct` = 1 cabins / 0 chairs. `subject` = the span's net edge, `subjectTop` null
@@ -165,7 +165,7 @@ export const PROBLEM = {
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
   TrailLooseEnd: 37,  // trail ends that stop short of another trail and that skiers do not pass (sev 1), one row per area. `count` = how many, `subject` = the first trail, `subjectTop` = the trail beside it, `detail` 0 = its top, 1 = its bottom
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
-  DepotNoLine: 39,  // a bus depot with a road stands and no line serves a lodge of any ski area (sev 1). `subject` = the first such depot
+  DepotNoLine: 39,  // no row uses it: the number stays taken
   SkiingOff: 40,  // guests do not ski after an error of the mod. `detail` = SKIING_OFF. sev 3 (all) or 2 (the way down only). `subject` = the sign
   LiftRuin: 42,  // a lift whose base or top station is destroyed (sev 2). `subject` = its base station. It stands for the LiftNoPower row
   LiftOut: 41,  // a lift takes no guests until the next load after an error of its own (sev 2). `subject` = its base station
@@ -759,7 +759,7 @@ export const CARD_KIND = { None: 0, Hotel: 1, CanBeLodge: 2, UsedAsLodge: 3, Can
 export const CARD_SLOT = { Does: 0, Now: 1, Costs: 2, Helps: 3 } as const;
 /** BuildingCardState.action. C# CardAction. */
 export const CARD_ACTION = { None: 0, Use: 1, Stop: 2 } as const;
-/** BuildingCardLine.fact. C# CardFact says what a, b and c are. */
+/** BuildingCardLine.fact. C# CardFact says what a, b and c are. No card uses BusLodges and NeedsBusLine: the numbers stay taken. */
 export const CARD_FACT = {
   HotelWalk: 0, HotelNoWalk: 1, HotelRooms: 2, HotelSkiing: 3, HotelFree: 4, HotelFull: 5, HotelRoomsFree: 6, LodgeSize: 7, GuestsElsewhere: 8,
   AttractionThen: 9, LodgeState: 10, SizeLowered: 11, OncePrice: 12, MonthlyFee: 13, NoFeeNow: 14, NoMoney: 15, Restart: 16, CannotWhy: 17,
@@ -1416,9 +1416,9 @@ export interface ResortLive {
   wagesSoFar: number;
   /** The share of the month simulated, 0..1. -1 unknown (Not linked, counter not armed). */
   monthShare: number;
-  /** The bus depots' coach bill booked this month (the Net's ninth row). busBillMonth is the rate now. */
+  /** The bill of the ski buses booked this month (the Net's ninth row). busBillMonth is the rate now. */
   busChargedMonth: number;
-  /** Active bus depots linked to this area. */
+  /** Active Ski Bus Stops linked to this area. */
   depots: number;
   /** Ski days that arrived at a depot this month. -1 while ski days are off. */
   busGuestsMonth: number;
@@ -2365,7 +2365,7 @@ export interface HistoryArea {
   snowDepthCm: number[];
 }
 
-/** SeasonFinding.kind (C# SeasonFindingKind). */
+/** SeasonFinding.kind (C# SeasonFindingKind). No finding uses DepotNoLine: the number stays taken. */
 export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4, LiftNoPower: 5 } as const;
 
 /** What cost money without need in the last season that is over. Money in whole credits. */
@@ -2377,7 +2377,7 @@ export interface SeasonFinding {
   month: number;
   /** Guests of those months. */
   guests: number;
-  /** What those months, that lift or that depot cost. */
+  /** What those months or that lift cost. */
   cost: number;
   /** EndEarlier, OpenLater: what the change saves in a year, less the pass income it costs. 0 for the others: their change costs money too. */
   worth: number;

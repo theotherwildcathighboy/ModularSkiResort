@@ -204,10 +204,11 @@
   // wagesMonth 31200 x monthShare 0.45 = 4410 / 14040, historyOf's rounding). netMonth = sum of income rows - sum of cost rows.
   function moneyFrom(l, h) {
     const i = h.flags.length - 1;
+    // The first area has a Ski Bus Stop 5.1 km from its lodge. The bus runs from November to May, and History has its bill in the lift cost (C# m_LiftCost).
+    const stop = h.sign === SIGN, m = (h.firstMonthKey + i) % 12, bus = stop && (m >= 10 || m <= 4) ? Math.min(h.liftCost[i], 1364) : 0;
     const rows = { ticketsThisMonth: h.ticketIncome[i], lodgeIncomeMonth: h.lodgeIncome[i], lessonIncomeMonth: h.lessonIncome[i],
-      passIncomeMonth: h.passIncome[i], passesSoldMonth: Math.round(h.passIncome[i] / 1100), passIncomePreMonth: 0, liftChargedMonth: h.liftCost[i], runCostMonth: h.runCost[i],
-      // One bus depot on the live area. It has no coach bill, so the Ski bus row is hidden.
-      busChargedMonth: 0, depots: 1, busGuestsMonth: 0, busBillMonth: 0,
+      passIncomeMonth: h.passIncome[i], passesSoldMonth: Math.round(h.passIncome[i] / 1100), passIncomePreMonth: 0, liftChargedMonth: h.liftCost[i] - bus, runCostMonth: h.runCost[i],
+      busChargedMonth: bus, depots: stop ? 1 : 0, busGuestsMonth: bus > 0 ? 684 : 0, busBillMonth: bus > 0 ? 3030 : 0,
       buildingsSoFar: h.buildingsCost[i], wagesSoFar: h.wagesCost[i], monthShare: 0.45 };
     // contract 38: the two sides C# sends with it (HubRules.IncomeMonth / CostsMonth)
     rows.incomeMonth = rows.ticketsThisMonth + rows.lodgeIncomeMonth + rows.lessonIncomeMonth + rows.passIncomeMonth;
@@ -666,7 +667,7 @@
     "Ash Flat, building card, avalanche cannon": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 2], [1, 36, 6], [2, 37, 150]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, avalanche cannon, no start zone": Object.assign({}, base, { displayUnits: 23, buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 38, 150]], { item: "avalancheCannon" }) }),
     "Ash Flat, building card, avalanche cannon too low": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 35, 0], [1, 36, 0], [2, 37, 150], [3, 39]], { item: "avalancheCannon" }) }),
-    "Ash Flat, building card, bus depot": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 31, 0, 3], [2, 20, 4000], [3, 32]], { area: "", item: "busDepot" }) }),
+    "Ash Flat, building card, bus stop": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [2, 20, 2000]], { item: "busDepot" }) }),
     "Ash Flat, building card, closed school": Object.assign({}, base, { buildingCard: cardOf(5, [[0, 18], [1, 19, 1], [2, 20, 600]], { item: "school" }) }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { buildingCard: cardHidden, skierCard: skierCard({}) }),
     "Ash Flat, skier card on a lift": Object.assign({}, base, { buildingCard: cardHidden,
@@ -928,11 +929,11 @@
       { sign: SIGN, code: 38, severity: 2, subject: SIGN, subjectTop: NULL, name: "", count: -1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
       problems[2],
     ] });
-  // Code 39 DepotNoLine: a bus depot with a road stands and no line serves a lodge of any ski area. The click flies to the depot.
-  window.SkiScenarios["Ash Flat (runs, lifts, problems), a bus depot without a line"] = Object.assign({}, base, { hubOpen: true, resorts,
+  // Code 29 DepotNoRoad: a Ski Bus Stop without a road. The click flies to the stop.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), a bus stop without a road"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders,
     problems: [
-      { sign: SIGN, code: 39, severity: 1, subject: E(445), subjectTop: NULL, name: "", count: -1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
+      { sign: SIGN, code: 29, severity: 2, subject: E(445), subjectTop: NULL, name: "", count: 1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
     ] });
   // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band
   // row (a geometry fact); Meadow Quad's row tooltip in the Lifts view lists it. subject = the span's net edge, no top (focusLift flies to the low point).
@@ -1623,7 +1624,7 @@
   }
 
   // seasonReport (contract 134): one row per `history` row. The newest month is February 2027, so season 2026/27 runs and the last one over is
-  // 2025/26: its findings show on that season's page. "season over" is June 2027 with every finding kind but one (at most three show).
+  // 2025/26: its findings show on that season's page. "season over" is June 2027 with three findings.
   {
     const S = window.SkiScenarios;
     const first = (h) => h.seasonFirstMonth0;
@@ -1661,7 +1662,7 @@
     S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { hiddenHints: [{ sign: SIGN, ids: ["seasoncard"], until: [24400], counts: [-1] }], history: [h, S["Ash Flat, closed for the summer"].history[1]],
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
-      seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
+      seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(3, [10, 2, 3, 4], -1, 0, 36000, 0, E(302)), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
         .sort((a, b) => b.worth - a.worth), [finding(5, [0, 1], -1, 0, 0, 0, E(302))]), report(S["Ash Flat, closed for the summer"].history[1], false, [])] });
     // One young ski area in April of its second season: the pass sale of August stands far over the winter, last season cost more than it earned
     const y = historyOf(SIGN, 2027 * 12 + 3 - 21, 22, 1, {});

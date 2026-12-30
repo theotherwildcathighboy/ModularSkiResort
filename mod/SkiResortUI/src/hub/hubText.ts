@@ -73,7 +73,6 @@ export const HUB_LOC = {
   cardLessons: ["SkiResort.Hub.CARD_ROW[Lessons]", "Lessons this month"],
   cardInUse: ["SkiResort.Hub.CARD_ROW[InUse]", "In use"],
   cardMissed: ["SkiResort.Hub.CARD_ROW[Missed]", "Trails missed"],
-  cardBus: ["SkiResort.Hub.CARD_ROW[Bus]", "Lodges by bus"],
   cardCannonTrails: ["SkiResort.Hub.CARD_ROW[CannonTrails]", "Trails covered"],
   cardCannonShots: ["SkiResort.Hub.CARD_ROW[CannonShots]", "Shots this season"],
   cannonNoPatrol: ["SkiResort.Hub.CANNON[NoPatrol]", "Needs a patrol building."],
@@ -84,7 +83,6 @@ export const HUB_LOC = {
   cardAddPatrol: ["SkiResort.Hub.CARD_LINE[AddPatrol]", "Add a patrol building."],
   cardAddGroomer: ["SkiResort.Hub.CARD_LINE[AddGroomer]", "Add a groomer."],
   cardAddPump: ["SkiResort.Hub.CARD_LINE[AddPump]", "Add a pump."],
-  cardAddLine: ["SkiResort.Hub.CARD_LINE[AddLine]", "Add a bus line."],
   cardGuestsElsewhere: ["SkiResort.Hub.CARD_LINE[GuestsElsewhere]", "Guests still arrive at the lodges with a road."],
   cardSizeLowered: ["SkiResort.Hub.CARD_LINE[SizeLowered]", "The lot got smaller, so the lodge size went down."],
   cardWhyKind: ["SkiResort.Hub.CARD_WHY[Kind]", "Cannot be a lodge."],
@@ -156,11 +154,9 @@ export const HUB_LOC = {
   problemSignNoRoad: ["SkiResort.Hub.PROBLEM[SignNoRoad]", "Welcome Sign: no road"],
   problemLodgeNoRoad: ["SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school not connected"],
   problemSkiDaysCannotReach: ["SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Guest cars not arriving"],
-  problemDepotNoRoad: ["SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: no road"],
-  problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "The bus depot needs a road."],
-  problemDepotNoLine: ["SkiResort.Hub.PROBLEM[DepotNoLine]", "Bus depot: no line to a lodge"],
-  problemTipDepotNoLine: ["SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "The bus depot needs a complete bus line that has buses, operates by day and stops near a lodge."],
-  problemTipLodgeNoRoad: ["SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a lodge or bus depot with a road."],
+  problemDepotNoRoad: ["SkiResort.Hub.PROBLEM[DepotNoRoad]", "Ski Bus Stop: no road"],
+  problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "The Ski Bus Stop needs a road."],
+  problemTipLodgeNoRoad: ["SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a lodge or Ski Bus Stop with a road."],
   /* the row shows only while the sign carries jobs (MountainJobsRules.SignNoRoadRow): no active road lodge in the area */
   problemTipSignNoRoad: ["SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge has a road, so staff of the lifts, the patrol and lodges without a road have to drive to the Welcome Sign."],
   problemNoParkingNearLodge: ["SkiResort.Hub.PROBLEM[NoParkingNearLodge]", "Lodge without parking"],
@@ -207,7 +203,7 @@ export const HUB_LOC = {
   problemTipSkiDaysCannotReachStuck: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck."],
   problemTipSkiDaysCannotReachNeverLeft: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home."],
   problemTipSkiDaysCannotReachOutOfTime: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips did not arrive before the ski day ended."],
-  problemTipSkiDaysNoGuestsNear: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Guests do not travel farther than the longest ski-day trip set in Options."],
+  problemTipSkiDaysNoGuestsNear: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Guests do not travel farther than the longest ski-day trip set in Options. To bring guests from a neighborhood farther away, build a Ski Bus Stop there."],
   problemTipMixedLiftTypes: ["SkiResort.Hub.PROBLEM_TIP[MixedLiftTypes]", "A line and its stations must be one lift type."],
   /* C# HubProblemCode LiftTrainLimit (LiftAlignMath.PoseTrain, relative to the mast). Conditions: a half past its 30 deg pitch
      limit (headed DQ / GD: head 20 + half 20), the halves past the 40 deg break, or a rope half past the carrier world-half
@@ -716,7 +712,7 @@ export const HUB_LOC = {
   sectionPass: ["SkiResort.Hub.SECTION[Pass]", "Season pass"],
   moneyRowRuns: ["SkiResort.Hub.MONEY_ROW[Runs]", "Trails"],
   moneyRowBus: ["SkiResort.Hub.MONEY_ROW[Bus]", "Ski bus"],
-  moneyTipBusBooked: ["SkiResort.Hub.MONEY_TIP[BusBooked]", "The ski bus of each stop costs 1,500 per month, plus 300 per km (straight line) to the nearest hill lodge."],
+  moneyTipBusBooked: ["SkiResort.Hub.MONEY_TIP[BusBooked]", "Each ski bus costs 1,500 per month, plus 300 per km (straight line) from its stop to the nearest hill lodge."],
   moneyTipRunsBooked: ["SkiResort.Hub.MONEY_TIP[RunsBooked]", "Today's rate per month, by kind:"],
   moneyRowBuildings: ["SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep"],
   moneyRowWages: ["SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages"],
@@ -751,7 +747,7 @@ export const HUB_LOC = {
   locked: ["SkiResort.Hub.LOCKED", "Not available yet"],
   buildHintSign: ["SkiResort.Hub.BUILD_HINT_SIGN", "Starts a ski area. Lifts and trails in range join it."],
   buildShortSchool: ["SkiResort.Hub.BUILD_SHORT[School]", "Teaches on green trails and cat tracks."],
-  buildShortDepot: ["SkiResort.Hub.BUILD_SHORT[Depot]", "A bus from town to the lodge."],
+  buildShortDepot: ["SkiResort.Hub.BUILD_SHORT[Depot]", "Brings people from a neighborhood to the hill by bus, and home again."],
   buildHintFence: ["SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only."],
   buildShortShed: ["SkiResort.Hub.BUILD_SHORT[Shed]", "Keeps avalanche debris off the road, track or path under it. Debris halves car and train speed. On a ski area's road, it keeps new skiers away."],
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
@@ -759,7 +755,7 @@ export const HUB_LOC = {
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
   buildShortCannon: ["SkiResort.Hub.BUILD_SHORT[Cannon]", "Clears avalanche start zones after snowfall, so the trails below open on time."],
   buildShortTBar: ["SkiResort.Hub.BUILD_SHORT[TBar]", "A low-cost lift that keeps running in storms. A terrain park scores more with a T-bar."],
-  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "A ski bus brings guests from this stop to the nearest hill lodge and home again. The bus costs 1,500 per month, plus 300 per km (straight line)."],
+  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "The ski bus picks up people who live near the stop. The bus seats 80, and riding is free. A bus costs 1,500 per month, plus 300 per km (straight line) to the nearest hill lodge."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "Adds 12 points while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
   buildTipOnce: ["SkiResort.Hub.BUILD_TIP_ONCE", "One-time"],
@@ -867,7 +863,6 @@ export const HUB_LOC = {
   seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "Idle lifts, idle buses and slow months."],
   seasonFindGuns: ["SkiResort.Hub.SEASON_PAGE[FindGuns]", "To keep this lift open, add snow guns to one of its trails."],
   seasonFindPower: ["SkiResort.Hub.SEASON_PAGE[FindPower]", "To open this lift, connect its base station to power."],
-  seasonFindBus: ["SkiResort.Hub.SEASON_PAGE[FindBus]", "To bring guests, add a bus line."],
   // The Overview (OverviewPage.tsx) and its list Worth a look (WorthALook.tsx). LOOK = what a row costs, in one short sentence
   tileOverview: ["SkiResort.Hub.TILE[Overview]", "Overview"],
   /* the resort stars and the season card (ResortStars.tsx, SeasonCard.tsx) */
@@ -1030,8 +1025,7 @@ export const HUB_LOC = {
   lookReach: ["SkiResort.Hub.LOOK[Reach]", "Guests on a ski day do not use this lodge."],
   lookNoRoad: ["SkiResort.Hub.LOOK[NoRoad]", "Staff and guests cannot reach the building."],
   lookSignRoad: ["SkiResort.Hub.LOOK[SignRoad]", "Staff cannot drive to work."],
-  lookDepotRoad: ["SkiResort.Hub.LOOK[DepotRoad]", "The buses cannot leave the depot."],
-  lookDepotLine: ["SkiResort.Hub.LOOK[DepotLine]", "The depot costs upkeep and brings no guests."],
+  lookDepotRoad: ["SkiResort.Hub.LOOK[DepotRoad]", "The ski bus cannot reach the stop."],
   lookDanger: ["SkiResort.Hub.LOOK[Danger]", "The danger closes trails that no ski patrol covers."],
   // the avalanche morning (MorningRow.tsx)
   mornBlast: ["SkiResort.Hub.MORNING[Blast]", "Send the patrol to blast"],
@@ -1875,7 +1869,7 @@ export const HUB_FMT = {
   /* {N} = the pre-season sale's passes (Integer) / the lessons taken this month (Integer) */
   moneyRowPassesPre: ["SkiResort.Hub.MONEY_ROW[PassesPre]", "Passes bought from home · {N}"],
   moneyRowLessons: ["SkiResort.Hub.MONEY_ROW[Lessons]", "Lessons · {N}"],
-  moneyFactBus: ["SkiResort.Hub.MONEY_FACT[Bus]", "Depots {N} · guests by bus {GUESTS} · bill {RATE}"],
+  moneyFactBus: ["SkiResort.Hub.MONEY_FACT[Bus]", "Ski Bus Stops {N} · guests by bus {GUESTS} · bill {RATE}"],
   moneyTicketsPrice: ["SkiResort.Hub.MONEY_TICKETS_PRICE", "Lift ticket price now: {PRICE}"],
   /* {NAME} = moneyTicketName or moneyTicketNameAuto, {PRICE} = the slider price (Money), {WORD} = the plain demand words (GUESTS_WORD / BUYERS_WORD) */
   moneyPriceLine: ["SkiResort.Hub.MONEY_PRICE_LINE", "{NAME} {PRICE} · {WORD}"],
@@ -1995,7 +1989,6 @@ export const HUB_FMT = {
   seasonFindOpen: ["SkiResort.Hub.SEASON_PAGE[FindOpen]", "To save about {MONEY}, open the season in {MONTH}."],
   seasonFindLift: ["SkiResort.Hub.SEASON_PAGE[FindLift]", "{LIFT}: no open trail in {MONTHS}"],
   seasonFindNoPower: ["SkiResort.Hub.SEASON_PAGE[FindNoPower]", "{LIFT}: no power in {MONTHS}"],
-  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Bus depot: no line to a lodge in {MONTHS}"],
   /* the Overview. {NAME} = a cost row's label */
   moneyPassNotGood: ["SkiResort.Hub.MONEY_PASS_ELSEWHERE", "Not valid at {AREA}: a pass costs {PRICE} there."],
   starNow: ["SkiResort.Hub.STARS_FMT[Now]", "{N} of {GOAL}"],
@@ -2297,7 +2290,7 @@ export const HUB_FMT = {
   guestsTipCarSpacesAll: ["SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "Street, lot and garage spaces within {DIST} of the active lodges with a road. A space that two lodges share counts once here."],
   skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "To bring more guests by car, add parking within {DIST} of a lodge with a road."],
   problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise the score of these lodges, end a running lift within {LIFT} of them or build a lift to a trail within {TRAIL}."],
-  buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} that links to a lodge or bus depot with a road. A cat track brings utilities but no guests."],
+  buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} that links to a lodge or Ski Bus Stop with a road. A cat track brings utilities but no guests."],
   buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Raises the score of <icon:black> and <icon:dblack> trails within {DIST} by 15%. Those without a lift still score at least 70%."],
   buildTipCannon: ["SkiResort.Hub.BUILD_TIP_CANNON", "Reaches {DIST} and needs a patrol building in the ski area. Gas costs {COST} per trail on each morning the cannon fires."],
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above."],
@@ -2537,7 +2530,7 @@ export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   lodgeMid: ["Assets.NAME[SkiLodgeMid]", "Chalet Lodge"],
   lodgeSummit: ["Assets.NAME[SkiLodgeSummit]", "Swanky Summit Lodge"],
   lodgeGrand: ["Assets.NAME[SkiLodgeGrand]", "Swanky Grand Lodge"],
-  busDepot: ["Assets.NAME[SkiBusDepot]", "Ski Bus Depot"],
+  busDepot: ["Assets.NAME[SkiBusDepot]", "Ski Bus Stop"],
   school: ["Assets.NAME[SkiSchool]", "Ski School"],
   patrolHut: ["Assets.NAME[SkiPatrolHut]", "Ski Patrol Hut"],
   patrolHQ: ["Assets.NAME[SkiPatrolHQ]", "Ski Patrol HQ"],
@@ -2654,7 +2647,7 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   safetyFence: ["SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net"],   // the dock's Type chips of the fence
   ropeLine: ["SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line"],
   lodge: ["SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge"],
-  depot: ["SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot"],
+  depot: ["SkiResort.Hub.BUILD_LABEL[Depot]", "Bus stop"],
   school: ["SkiResort.Hub.BUILD_LABEL[School]", "School"],
   patrolHut: ["SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut"],
   patrolHQ: ["SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ"],

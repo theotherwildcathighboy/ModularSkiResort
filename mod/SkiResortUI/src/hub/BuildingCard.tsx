@@ -98,7 +98,7 @@ const lodgeSize: Line = (l, t, card, imperial) => (
   </>
 );
 
-/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
+/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line, and no card has BusLodges or NeedsBusLine. */
 const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.HotelWalk]: row(HUB_LOC.cardHotelWalk, (l) => meters(l.a)),
   [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
@@ -128,8 +128,6 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.NeedsPatrol]: plain(HUB_LOC.cardAddPatrol),
   [CARD_FACT.NeedsGroomer]: plain(HUB_LOC.cardAddGroomer),
   [CARD_FACT.NeedsPump]: plain(HUB_LOC.cardAddPump),
-  [CARD_FACT.BusLodges]: row(HUB_LOC.cardBus, aOfB),
-  [CARD_FACT.NeedsBusLine]: plain(HUB_LOC.cardAddLine),
   [CARD_FACT.TrailsMissed]: row(HUB_LOC.cardMissed, count),
   [CARD_FACT.CannonTrails]: row(HUB_LOC.cardCannonTrails, count),
   [CARD_FACT.CannonShots]: row(HUB_LOC.cardCannonShots, count),
