@@ -699,7 +699,7 @@ namespace SkiResortMod.Systems
                     m_TransferReplanned++;
                     return true;
                 }
-                m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.From) ? c.From : Entity.Null);
+                m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.From) ? c.From : Entity.Null, runEnds: !deleteAll);
                 m_TransferReleased++;
                 m_Home++;
                 return false;
@@ -903,7 +903,7 @@ namespace SkiResortMod.Systems
                 m_Home++;
                 return false;   // from its base's corral it walks the route home (the next line pass), else released there
             }
-            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
+            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base, runEnds: true);
             m_Home++;
             return false;
         }

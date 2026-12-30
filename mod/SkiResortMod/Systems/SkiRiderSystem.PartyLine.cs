@@ -645,9 +645,8 @@ namespace SkiResortMod.Systems
                 m_ReleaseBudget--;
             if (practice)
                 HomePractice?.Invoke(r.Body);
-            bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
             bool day = r.Day;
-            ReleaseRider(r, null, r.Host, endVisit: endVisit);
+            EndDay(r, now, spotStation: r.Host);
             if (day)
             {
                 m_Leaving++;

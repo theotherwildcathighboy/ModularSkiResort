@@ -167,6 +167,7 @@ namespace SkiResortMod.Systems
             public bool WalkRetry;
             public int WalkRetryMember = -1, WalkTries;
             public bool Riding;        // CustodyState.Bus: in the coach (Host is its stop either way)
+            public bool Home;          // CustodyState.Bus: his ski day is over, ReadyAt = since when. Memory only: a load reads it from the anchor
             public bool Through;       // it stays seated at the mid station ahead (SkiRiderSystem.Through.cs)
             public byte Leg;           // LegOnly, LegCounted, LegSecond
             public uint RunDownTo;     // = ReadyAt while its hidden way is a run down from the top (the skier card). Memory only

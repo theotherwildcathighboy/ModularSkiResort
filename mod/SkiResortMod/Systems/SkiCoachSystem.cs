@@ -48,8 +48,8 @@ namespace SkiResortMod.Systems
         /// <summary>A new coach is in the vehicle query one tick later. Until then no second one is made.</summary>
         private const uint SpawnGuardFrames = 64;
 
-        /// <summary>Ticks a coach stays without a working stop before it goes: the list of stops is empty after a load until the first
-        /// ski-day pass, and a road that is being rebuilt cuts the stop off for a moment.</summary>
+        /// <summary>Ticks a coach stays without a working stop before it goes, once nobody sits in it: the list of stops is empty after a load until
+        /// the first ski-day pass, and a road that is being rebuilt cuts the stop off for a moment.</summary>
         private const int NoStopTicks = 64;
 
         /// <summary>Ticks in the one `Coach [cost]` line of a load.</summary>
@@ -58,6 +58,9 @@ namespace SkiResortMod.Systems
         /// <summary>Elapsed frames before a stop's road end is searched again (a new road may be nearer). A dead end edge, a new hill
         /// lodge or a new fallback lodge searches at once.</summary>
         private const uint RoadEndRefreshFrames = 16384;
+
+        /// <summary>A new coach takes the people who wait at the hill during this time after it was made: it drives off at once.</summary>
+        private const uint NewCoachFrames = 512;
 
         /// <summary>The game counts a chain of blocked vehicles up to this length (StuckMovingObjectSystem.IsBlocked).</summary>
         private const int MaxChain = 100;
@@ -88,7 +91,13 @@ namespace SkiResortMod.Systems
             public float2 LodgeXz;
             public bool Open;          // a run up is still to come today, or loads now
             public bool Late;          // its coach is on the way, but not in time
-            public bool AtStop, AtHill, LodgeHasRoad;
+            public bool AtStop, LodgeHasRoad;
+            public bool Loads;         // the coach is at the hill and takes people home
+            public bool Calls;         // it goes home with everybody: the day of the others ends now
+            public bool Drives;        // a coach comes for the people at the hill, now or later
+            public bool Closed;        // no skiing: the area is closed, or the stop has not worked for a while
+            public bool Settled;       // Closed and Closes are known (not yet after a load)
+            public double Closes;      // the lifts, hours on the clock
             public int Seats;
         }
 
@@ -107,7 +116,9 @@ namespace SkiResortMod.Systems
             public uint ProbeFrame, RetryFrame, SpawnFrame;
             public double SpawnHour;
             public float RoadM;      // the way down by the last road search
-            public bool Spawned, NoRoadLogged, HasCoach;
+            public bool Spawned, NoRoad, HasCoach;
+            public int Idle;         // ticks without working
+            public bool AreaOpen;
             public bool RanUp;       // today's first run has left the stop
             public Entity Sign;
             public double Closes;    // the lifts of its area
@@ -123,8 +134,7 @@ namespace SkiResortMod.Systems
             public bool AtEnd, Removed;
             public uint Since;                    // the frame it left, or the frame it arrived
             public double LeftHour = double.NaN;  // NaN: it left before the load
-            public bool LastToCome;               // it drove by day, and not yet the day's last ride home
-            public int NoStop;                    // ticks without a working stop
+            public bool New;                      // made at the hill, and that ride has not ended
             public uint Seen;
             public CoachRow Row;                  // the last thing the job saw
             public float StillFromM, JamFromM;    // odometer: where it stands, and where its last jam line was
@@ -394,8 +404,11 @@ namespace SkiResortMod.Systems
             // first tick on). A city without a stop schedules nothing over its public transport.
             if (!PerfScaleRules.CoachJobRuns(working, m_Coaches.Count, m_CleanupLeft, out m_CleanupLeft))
             {
-                if (Views.Count > 0)
-                    TellPeople(frame, 0.0);
+                if (m_Stops.Count > 0)
+                {
+                    TendIdle();
+                    TellPeople(frame, SkiDayRules.HourOf(m_Time.normalizedTime));
+                }
                 return false;
             }
 
@@ -403,6 +416,7 @@ namespace SkiResortMod.Systems
             m_JobOut.Clear();
             m_JobAgain.Clear();
             m_JobFresh.Clear();
+            TendIdle();
             if (haveRows)
             {
                 double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
@@ -434,7 +448,7 @@ namespace SkiResortMod.Systems
                 if (!SkiBusRules.IsBilled(view.Verdict) || !Alive(view.Depot))
                     continue;
                 if (!m_Stops.TryGetValue(view.Depot, out Stop stop))
-                    m_Stops[view.Depot] = stop = new Stop { Entity = view.Depot, RanUp = SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiBusRideRules.MorningEnds };
+                    m_Stops[view.Depot] = stop = NewStop(view.Depot);
                 Entity end = EndOf(stop, view, frame);
                 if (end != stop.End && end != Entity.Null)
                 {
@@ -446,9 +460,10 @@ namespace SkiResortMod.Systems
                 stop.End = end;
                 stop.Working = end != Entity.Null;
                 stop.Known = view.ScoreKnown;
+                stop.AreaOpen = view.AreaOpen;
                 stop.Sign = view.Sign;
                 stop.Closes = SkiDayRules.CloseHourOf(view.NightRunOpen, dayClose);
-                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times);
+                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach);
                 stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
                 if (!stop.Working)
                     continue;
@@ -456,6 +471,14 @@ namespace SkiResortMod.Systems
                 SayState(stop, view.AreaOpen);
             }
             return working;
+        }
+
+        private Stop NewStop(Entity stop) => new Stop { Entity = stop, RanUp = SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiBusRideRules.MorningEnds };
+
+        private void TendIdle()
+        {
+            foreach (Stop stop in m_Stops.Values)
+                stop.Idle = stop.Working ? 0 : stop.Idle + 1;
         }
 
         /// <summary>At midnight. A stop whose rides are too long for a day goes back toward the road search's guess.</summary>
@@ -473,21 +496,34 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private SkiBusRideRules.People PeopleOf(Stop stop)
+        /// <summary><paramref name="homeRiding"/>: guests on the road home, or getting off at the stop.</summary>
+        private void PeopleOf(Stop stop, out SkiBusRideRules.People up, out SkiBusRideRules.Home home, out int homeRiding)
         {
-            m_Riders.BusPeople(stop.Entity, out int waiting, out int coming, out int aboard);
-            return new SkiBusRideRules.People { Waiting = waiting, Coming = coming, Aboard = aboard, Seats = m_Seats, Asking = m_SkiDays.BusAsking(stop.Entity) };
+            SkiRiderSystem.BusCount count = m_Riders.CountBus(stop.Entity);
+            up = new SkiBusRideRules.People
+            {
+                Waiting = count.Waiting, Coming = count.Coming, Aboard = count.Aboard, Seats = m_Seats, Asking = m_SkiDays.BusAsking(stop.Entity), Fetch = count.HomeWaiting,
+                Up = count.HomeWaiting + count.HomeLoaded + count.Skiing,
+            };
+            home = new SkiBusRideRules.Home
+            {
+                Ready = count.HomeWaiting + count.HomeLoaded, Waiting = count.HomeWaiting, Skiing = count.Skiing, Seats = m_Seats, Longest = count.Longest,
+            };
+            homeRiding = count.HomeRiding;
         }
 
-        /// <summary>After the orders: each stop's next run for the planning, and where its coach is for the people who wait or ride.</summary>
+        /// <summary>After the orders: each stop's next run for the planning, and where its coach is for the people who wait or ride. A stop that does
+        /// not work any more is told too, while people of it are on the way.</summary>
         private void TellPeople(uint frame, double hour)
         {
             Views.Clear();
             m_Offers.Clear();
             foreach (Stop stop in m_Stops.Values)
             {
-                if (!stop.Working || !stop.Known || !stop.Times.Known)
+                if (!Alive(stop.Entity))
                     continue;
+                bool closed = stop.Idle >= NoStopTicks || stop.Working && stop.Known && !stop.AreaOpen;
+                bool planned = stop.Working && stop.Known && stop.Times.Known;
                 Coach its = null;
                 foreach (Coach coach in m_Coaches.Values)
                     if (coach.Stop == stop.Entity && !coach.Removed && (its == null || coach.Vehicle.Index < its.Vehicle.Index))
@@ -495,30 +531,50 @@ namespace SkiResortMod.Systems
                 bool toStop = its != null && its.Target == its.Stop;
                 SkiBusPlanRules.At at = its == null ? SkiBusPlanRules.At.None
                     : its.AtEnd ? toStop ? SkiBusPlanRules.At.Stop : SkiBusPlanRules.At.Hill : toStop ? SkiBusPlanRules.At.Down : SkiBusPlanRules.At.Up;
-                double since = its == null ? hour : hour - (frame - its.Since) / SkiDayRules.FramesPerHour;
-                SkiBusRideRules.People people = PeopleOf(stop);
-                int seats = m_Seats - people.Waiting - people.Coming - (at == SkiBusPlanRules.At.Stop ? people.Aboard : 0);
-                double rest = 0.0, pace = 0.0;
-                if (at == SkiBusPlanRules.At.Down)
-                {
-                    rest = SkiBusPlanRules.RestHours(its.RestM, stop.RoadM, stop.Times.Down(since));
-                    pace = !its.CanDrive ? double.PositiveInfinity
-                        : SkiBusPlanRules.PaceHours(its.RestM, its.Row.DrivenM - its.PaceM, (frame - its.PaceAt) / SkiDayRules.FramesPerHour);
-                }
-                SkiBusPlanRules.Offer offer = SkiBusPlanRules.OfferOf(stop.Day, stop.Times, hour, at, since, rest, pace, seats);
+                PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home, out _);
+                SkiBusPlanRules.Offer offer = default;
                 Entity lodge = stop.HillEnd.Kind == SkiBusRules.CoachEndKind.OtherLodge ? stop.HillEnd.Fallback : stop.HillEnd.Hill;
-                m_Offers.Add(new SkiDaySystem.BusStop
+                lodge = Alive(lodge) ? lodge : Entity.Null;
+                if (planned)
                 {
-                    Stop = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = offer, Closes = stop.Closes,
-                });
+                    double since = its == null ? hour : hour - (frame - its.Since) / SkiDayRules.FramesPerHour;
+                    int coming = people.Waiting + people.Coming, seats = m_Seats - coming - (at == SkiBusPlanRules.At.Stop ? people.Aboard : 0);
+                    seats = math.min(seats, SkiBusRideRules.EveningSeats(stop.Times, m_Seats) - coming - people.Aboard - home.Ready - home.Skiing);
+                    double rest = 0.0, pace = 0.0;
+                    if (at == SkiBusPlanRules.At.Down)
+                    {
+                        rest = SkiBusPlanRules.RestHours(its.RestM, stop.RoadM, stop.Times.Down(since));
+                        pace = !its.CanDrive ? double.PositiveInfinity
+                            : SkiBusPlanRules.PaceHours(its.RestM, its.Row.DrivenM - its.PaceM, (frame - its.PaceAt) / SkiDayRules.FramesPerHour);
+                    }
+                    offer = SkiBusPlanRules.OfferOf(stop.Day, stop.Times, hour, at, since, rest, pace, seats);
+                    m_Offers.Add(new SkiDaySystem.BusStop
+                    {
+                        Stop = stop.Entity, Sign = stop.Sign, Xz = Place(stop.Entity).m_Position.xz, EndXz = stop.EndXz, Offer = offer, Closes = stop.Closes,
+                    });
+                }
+                bool atHill = at == SkiBusPlanRules.At.Hill && people.Aboard == 0 && planned &&
+                              (EntityManager.HasComponent<Transform>(its.Target) || SkiBusRideRules.GoesHome(stop.Day, stop.Times, hour, home));
                 Views.Add(new BusView
                 {
-                    Stop = stop.Entity, Coach = its?.Vehicle ?? Entity.Null, Sign = stop.Sign, Lodge = lodge, LodgeXz = Place(lodge).m_Position.xz, Open = offer.Runs, Late = at == SkiBusPlanRules.At.Down && !offer.Sure,
-                    AtStop = at == SkiBusPlanRules.At.Stop, AtHill = at == SkiBusPlanRules.At.Hill, LodgeHasRoad = stop.HillEnd.Kind != SkiBusRules.CoachEndKind.RoadNearHill,
-                    Seats = m_Seats,
+                    Stop = stop.Entity, Coach = its?.Vehicle ?? Entity.Null, Sign = stop.Sign, Lodge = lodge, LodgeXz = lodge == Entity.Null ? default : Place(lodge).m_Position.xz,
+                    Open = offer.Runs, Late = planned && at == SkiBusPlanRules.At.Down && !offer.Sure,
+                    AtStop = at == SkiBusPlanRules.At.Stop, LodgeHasRoad = stop.HillEnd.Kind != SkiBusRules.CoachEndKind.RoadNearHill,
+                    Loads = atHill || its != null && its.New && frame - its.Since < NewCoachFrames,
+                    Calls = planned && (at == SkiBusPlanRules.At.Hill || its == null) && SkiBusRideRules.CallsAll(stop.Day, stop.Times, hour, home),
+                    Drives = lodge != Entity.Null && !(stop.NoRoad && its == null) && stop.Idle < NoStopTicks,
+                    Closed = closed, Settled = closed || stop.Working && stop.Known, Closes = stop.Closes, Seats = m_Seats,
                 });
             }
             m_SkiDays.SetBusOffers(m_Offers);
+        }
+
+        /// <summary>Where a coach with people in it is now. Both false: on the road, or gone.</summary>
+        internal void CoachAt(Entity vehicle, out bool atStop, out bool atHill)
+        {
+            bool atEnd = m_Coaches.TryGetValue(vehicle, out Coach coach) && coach.AtEnd && !coach.Removed;
+            atStop = atEnd && coach.Target == coach.Stop;
+            atHill = atEnd && !atStop;
         }
 
         /// <summary>One line when a stop's day changes: it runs, or why not.</summary>
@@ -537,7 +593,7 @@ namespace SkiResortMod.Systems
         private static string PlanText(Stop stop)
         {
             SkiBusRideRules.RideTimes t = stop.Times;
-            return $"first coach from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}, last coach from the hill " +
+            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
                    $"{SkiBusRideRules.Clock(stop.Day.LastBus)}; ride up {t.UpMorning:F1} h (later {t.UpLater:F1} h), down {t.DownMorning:F1} h (later {t.DownLater:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.HomeFrom)} home {t.Home:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.NightFrom)} {t.Night:F1} h)";
         }
 
@@ -785,7 +841,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_JobRows.Length; i++)
             {
                 CoachRow row = m_JobRows[i];
-                m_Stops.TryGetValue(row.Stop, out Stop stop);
+                if (!m_Stops.TryGetValue(row.Stop, out Stop stop) && Alive(row.Stop))
+                    m_Stops[row.Stop] = stop = NewStop(row.Stop);   // a coach of the save whose stop does not work now
                 if (!m_Coaches.TryGetValue(row.Vehicle, out Coach coach))
                 {
                     m_Coaches[row.Vehicle] = coach = new Coach { Vehicle = row.Vehicle, Stop = row.Stop, Target = row.Target, Since = frame };
@@ -794,7 +851,7 @@ namespace SkiResortMod.Systems
                         stop.Spawned = false;
                         coach.Since = stop.SpawnFrame;
                         coach.LeftHour = stop.SpawnHour;
-                        coach.LastToCome = IsByDay(stop, stop.SpawnHour);
+                        coach.New = true;
                     }
                     else
                         coach.AtEnd = row.AtEnd;   // a load: it came before that, no ride of this session
@@ -897,8 +954,8 @@ namespace SkiResortMod.Systems
 
         private string AboardText(Coach coach)
         {
-            m_Riders.BusPeople(coach.Stop, out _, out _, out int aboard);
-            return coach.Target == coach.Stop ? "nobody aboard" : $"{aboard} people";
+            int people = m_Riders.BusLoad(coach.Vehicle);
+            return people == 0 ? "nobody aboard" : $"{people} people";
         }
 
         /// <summary>The replacement: a whole coach at the place of the wreck, on the same ride with the same people. The game knows it as the same
@@ -1025,6 +1082,7 @@ namespace SkiResortMod.Systems
         private void Arrived(Coach coach, Stop stop, uint frame)
         {
             coach.AtEnd = true;
+            coach.New = false;
             double hours = (frame - coach.Since) / SkiDayRules.FramesPerHour, hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             bool up = coach.Target != coach.Stop, known = !double.IsNaN(coach.LeftHour);
             coach.Since = frame;
@@ -1039,16 +1097,8 @@ namespace SkiResortMod.Systems
             }
             Mod.Log.Info($"SkiBus [run] stop {SkiLog.Ent(coach.Stop)}, bus {SkiLog.Ent(coach.Vehicle)}: {(up ? "up to" : "down from the hill to")} {SkiLog.Ent(coach.Target)}, " +
                          (known ? $"left {SkiBusRideRules.Clock(coach.LeftHour)}, arrived {SkiBusRideRules.Clock(hour)}, {hours:F1} h{expected}" : $"left before the load, arrived {SkiBusRideRules.Clock(hour)}") +
-                         (coach.Jams > 0 ? $", {coach.Jams} jam(s)" : "") + (coach.Stops > 0 ? $", {coach.Stops} accident(s) or missing road(s), no lesson for the timetable" : "") + PeopleText(coach, up));
+                         (coach.Jams > 0 ? $", {coach.Jams} jam(s)" : "") + (coach.Stops > 0 ? $", {coach.Stops} accident(s) or missing road(s), no lesson for the timetable" : "") + m_Riders.BusRunText(coach.Vehicle));
             coach.Jams = coach.Stops = 0;
-        }
-
-        private string PeopleText(Coach coach, bool up)
-        {
-            if (!up)
-                return ", empty";
-            m_Riders.BusPeople(coach.Stop, out _, out _, out int aboard);
-            return $", {aboard} people" + (aboard > 0 ? $", the longest wait at the stop {m_Riders.TakeBusWait(coach.Stop):F1} h" : "");
         }
 
         /// <summary>What each coach does next (SkiBusRideRules.AtStop / AtHill). A coach on the road drives on.</summary>
@@ -1061,16 +1111,23 @@ namespace SkiResortMod.Systems
                 if (coach.MissingSince != 0)
                     continue;
                 m_Stops.TryGetValue(coach.Stop, out Stop stop);
-                if (stop == null || !stop.Working)
+                if (stop == null)
+                    continue;   // its building is gone: the job removes it
+                int load = m_Riders.BusLoad(coach.Vehicle);
+                if (load == 0 && stop.Idle >= NoStopTicks)
                 {
-                    if (++coach.NoStop >= NoStopTicks)
-                        Remove(coach, "its stop does not work");
+                    Remove(coach, "its stop does not work");
                     continue;
                 }
-                coach.NoStop = 0;
-                if (IsTwin(coach))
+                if (load == 0 && IsTwin(coach))
                 {
                     Remove(coach, "the stop has another one");
+                    continue;
+                }
+                if (!Alive(coach.Target))
+                {
+                    // its lodge or road end was removed: on to the new one, else back to the stop. In this tick, or the game removes the coach.
+                    Drive(coach, Alive(stop.End) ? stop.End : coach.Stop, frame, hour, "its end at the hill is gone");
                     continue;
                 }
                 if (coach.Crashed)
@@ -1081,29 +1138,47 @@ namespace SkiResortMod.Systems
                 if (coach.NoRoadSince != 0 && TendRoad(coach, frame))
                     continue;
                 if (!coach.AtEnd)
+                {
                     TendJam(coach, frame);
-                if (!coach.AtEnd || !stop.Known || !stop.Times.Known)
                     continue;
-                double stood = (frame - coach.Since) / SkiDayRules.FramesPerHour;
+                }
                 bool atStop = coach.Target == coach.Stop;
-                SkiBusRideRules.People people = PeopleOf(stop);
-                if (!atStop && people.Aboard > 0)
+                PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home, out int homeRiding);
+                if (load > 0 && (atStop ? homeRiding : people.Aboard) > 0)
                     continue;   // they are getting off
+                if (!stop.Working || !stop.Known || !stop.Times.Known)
+                {
+                    if (!atStop && load > 0 && stop.Idle >= NoStopTicks)
+                        Drive(coach, coach.Stop, frame, hour, "its stop does not work any more, it takes its people home");
+                    continue;
+                }
+                if (atStop && SkiBusRideRules.Parks(stop.Day, stop.Times, hour, stop.RanUp, people))
+                {
+                    coach.Since = frame;
+                    continue;
+                }
+                double stood = (frame - coach.Since) / SkiDayRules.FramesPerHour;
                 Order order = atStop
                     ? SkiBusRideRules.AtStop(stop.Day, stop.Times, hour, stood, people)
-                    : SkiBusRideRules.AtHill(stop.Day, stop.Times, hour, stood, EntityManager.HasComponent<Transform>(coach.Target), coach.LastToCome, people.Any);
-                if (order == Order.Remove)
+                    : SkiBusRideRules.AtHill(stop.Day, stop.Times, hour, stood, EntityManager.HasComponent<Transform>(coach.Target), people.Any || !stop.RanUp && IsByDay(stop, hour), home);
+                if (order == Order.Remove && load == 0)
                     Remove(coach, stop.Day.Open ? "no more rides now, it leaves the hill" : "its ski area is closed, it leaves the hill");
                 if (order != Order.Go)
                     continue;
                 stop.RanUp |= atStop && IsByDay(stop, hour);
-                coach.Target = atStop ? stop.End : coach.Stop;
-                coach.AtEnd = false;
-                coach.Since = frame;
-                coach.LeftHour = hour;
-                coach.LastToCome = IsByDay(stop, hour) || atStop && coach.LastToCome;   // late from the stop: still the last coach
-                Give(coach.Vehicle, coach.Target);
+                Drive(coach, atStop ? stop.End : coach.Stop, frame, hour, null);
             }
+        }
+
+        private void Drive(Coach coach, Entity to, uint frame, double hour, string why)
+        {
+            if (why != null)
+                Mod.Log.Info($"SkiBus [turn] {Who(coach)}: {why}, now to {SkiLog.Ent(to)}");
+            coach.Target = to;
+            coach.AtEnd = coach.New = false;
+            coach.Since = frame;
+            coach.LeftHour = hour;
+            Give(coach.Vehicle, to);
         }
 
         private static bool IsByDay(Stop stop, double hour) => stop.Day.Runs && hour >= stop.Day.Start && hour < stop.Day.LastBus;
@@ -1165,7 +1240,13 @@ namespace SkiResortMod.Systems
                 m_Stops.Remove(gone);
         }
 
-        private bool IsDue(Stop stop, double hour) => !stop.HasCoach && stop.Known && SkiBusRideRules.Due(stop.Day, stop.Times, hour, stop.RanUp, PeopleOf(stop).Any);
+        private bool IsDue(Stop stop, double hour)
+        {
+            if (stop.HasCoach || !stop.Known)
+                return false;
+            PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home, out _);
+            return SkiBusRideRules.Due(stop.Day, stop.Times, hour, stop.RanUp, people.Any, home);
+        }
 
         private void StartProbe(Stop stop, uint frame)
         {
@@ -1209,7 +1290,7 @@ namespace SkiResortMod.Systems
             }
             else if (info.m_Origin != Entity.Null)
             {
-                stop.NoRoadLogged = false;
+                stop.NoRoad = false;
                 stop.RoadM = info.m_Distance;
                 if (!stop.Times.Known)
                 {
@@ -1224,9 +1305,9 @@ namespace SkiResortMod.Systems
             else
             {
                 stop.RetryFrame = frame + NoRoadRetryFrames;
-                if (!stop.NoRoadLogged)
+                if (!stop.NoRoad)
                     Mod.Log.Info($"Coach [no road] stop {SkiLog.Ent(stop.Entity)}: no road from {SkiLog.Ent(stop.ProbeEnd)} to it, no coach; retries every {NoRoadRetryFrames} frames");
-                stop.NoRoadLogged = true;
+                stop.NoRoad = true;
             }
             DropProbe(stop);
         }

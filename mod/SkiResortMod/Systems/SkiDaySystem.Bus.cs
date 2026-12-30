@@ -78,7 +78,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, BusMorning> m_BusMornings = new Dictionary<Entity, BusMorning>(2);
         private readonly List<KeyValuePair<Entity, Entity>> m_BusGuests = new List<KeyValuePair<Entity, Entity>>(64);
         private int m_BusDay = SkiDayRules.NoMonth, m_BusHomesAge = BusHomePasses, m_BusClaims, m_BusTurn;
-        private bool m_BusSinceLoad, m_BusLoadDue;
+        private bool m_BusSinceLoad, m_BusLoadDue, m_BusUpDue;
+        private readonly List<Entity> m_BusUpScratch = new List<Entity>();
         private Game.Objects.SearchSystem m_BusObjects;
         private NativeList<BusStop> m_BusStops;
         private NativeList<BusHome> m_BusHomes;
@@ -123,7 +124,7 @@ namespace SkiResortMod.Systems
             m_BusDay = SkiDayRules.NoMonth;
             m_BusHomesAge = BusHomePasses;
             m_BusClaims = 0;
-            m_BusSinceLoad = m_BusLoadDue = true;
+            m_BusSinceLoad = m_BusLoadDue = m_BusUpDue = true;
             BusGuestsRevision++;
         }
 
@@ -174,6 +175,8 @@ namespace SkiResortMod.Systems
         {
             if (m_BusLoadDue && !m_BeforeLoadDue && m_BusOffers.Count > 0)
                 FindBusGuests();
+            if (m_BusUpDue && !m_BusLoadDue && m_BusHomesAge < BusHomePasses && m_RiderSys != null && !m_RiderSys.IsAdopting)
+                FindBusUp();
             if (m_BusClaims > 0 || m_BusArrivals.Count > 0 || m_BusGuests.Count > 0)
                 ReadBusClaims();
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
@@ -278,6 +281,54 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Once per load, when the homes are known: who is at the hill, lives within the walk of a stop and has no car with him goes home by coach.
+        /// Not all of them came by coach. A wrong guess costs one ride to the stop next to their home. Tourists inside the lodge are not found.</summary>
+        private void FindBusUp()
+        {
+            m_BusUpDue = false;
+            m_BusUpScratch.Clear();
+            for (int i = 0; i < m_BeforeLoadGuests.Length; i++)
+                m_BusUpScratch.Add(m_BeforeLoadGuests[i]);
+            m_RiderSys.CopyDayGuests(m_BusUpScratch);
+            int found = 0;
+            foreach (Entity citizen in m_BusUpScratch)
+            {
+                Entity home = BusHomeOf(citizen);
+                if (home == Entity.Null || !m_BusHomeStop.TryGetValue(home, out Entity stop) || !EntityManager.TryGetComponent(citizen, out Leisure leisure) || HasCarWithHim(citizen))
+                    continue;
+                int s = m_BusOffers.FindIndex(o => o.Stop == stop);
+                if (s < 0 || leisure.m_TargetAgent == stop || !EntityManager.TryGetComponent(home, out Game.Objects.Transform at) ||
+                    SkiDayRules.DistanceXZ(at.m_Position.xz, m_BusOffers[s].EndXz) <= SkiDayRules.WalkMaxM)
+                    continue;
+                m_RiderSys.BusBack(citizen, stop, leisure.m_TargetAgent);
+                found++;
+            }
+            if (found > 0)
+                Mod.Log.Info($"SkiBus [load] {found} guests of the save are at the hill and go home by coach");
+        }
+
+        /// <summary>The building he goes home to: his home, or his hotel.</summary>
+        internal Entity BusHomeOf(Entity citizen)
+        {
+            if (!EntityManager.TryGetComponent(citizen, out HouseholdMember member))
+                return Entity.Null;
+            if (EntityManager.TryGetComponent(member.m_Household, out PropertyRenter rent))
+                return rent.m_Property;
+            return EntityManager.TryGetComponent(member.m_Household, out TouristHousehold tourist) && EntityManager.TryGetComponent(tourist.m_Hotel, out PropertyRenter hotel)
+                ? hotel.m_Property : Entity.Null;
+        }
+
+        /// <summary>Someone of his household drives a car now: it must come home too.</summary>
+        private bool HasCarWithHim(Entity citizen)
+        {
+            if (!EntityManager.TryGetBuffer(EntityManager.GetComponentData<HouseholdMember>(citizen).m_Household, true, out DynamicBuffer<HouseholdCitizen> people))
+                return false;
+            for (int i = 0; i < people.Length; i++)
+                if (EntityManager.HasComponent<CarKeeper>(people[i].m_Citizen) && EntityManager.IsComponentEnabled<CarKeeper>(people[i].m_Citizen))
+                    return true;
+            return false;
+        }
+
         private bool TakeArrival(Entity citizen, out BusArrival at)
         {
             for (int i = 0; i < m_BusArrivals.Count; i++)
@@ -346,7 +397,7 @@ namespace SkiResortMod.Systems
         private static readonly string[] s_BusWhy =
         {
             "not at home", "a lodge is nearer", "asleep all morning", "work or school", "busy", "no wish to ski today", "too late for the coach",
-            "not home in time for bed or work", "no seat", "no room at the ski area", "a child without an adult", "wanted a later run", "planned",
+            "not home in time for bed or work", "no seat up or home", "no room at the ski area", "a child without an adult", "wanted a later run", "planned",
         };
 
         /// <summary>One line per stop and morning that says what limits the number. Each person counts once, at how far he got.</summary>

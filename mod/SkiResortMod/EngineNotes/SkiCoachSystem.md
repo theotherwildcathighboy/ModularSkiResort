@@ -13,20 +13,30 @@ learned rides of the stop:
 
 | Step | When |
 | --- | --- |
-| Made at the hill, drives empty to the stop | `Day.Start` = the first leave less half an hour less the ride down |
+| A stop without a coach: made at the hill, drives empty to the stop | `Day.Start` = the first leave less half an hour less the ride down |
 | Leaves the stop with the first ride up | From `Day.FirstLeave` on = half an hour before the lifts open, less the ride up, never before 05:15 |
 | Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
-| Stands at the lodge | Until a ride home is due. A home ride before the last one leaves from 14:00 on, while the coach can be back for the last one |
-| Last ride home | `Day.LastBus` = one hour after the lifts close |
-| Drives up empty and goes | After half an hour at the stop. It stays at the stop when it would not be back before the next `Day.Start` |
+| Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
+| Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour and the coach can be back before `Day.LastBus`. When the first guest has waited 6 hours (`MostHomeHold`) |
+| Last call (`CallsAll`) | The first guest has waited 3 hours and the coach cannot be back in time. The day of the others ends, and all go home together |
+| Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on it leaves with the first guest who is ready. Also when the area closes early |
+| Parks by day (`Parks`) | After the first run it stays at the stop while nobody is at the hill and nobody wants a ride. The same when the first run comes too late. Its stand counts from the next guest on |
+| Drives up again in the evening | After a quarter of an hour when people wait at the lodge |
+| The night | At the stop, from the last ride home until the first ride up |
 
 - A day has no coach when the area has no open trail, or when the first ride would come too late (`Worth` at `Day.Start`).
-- `SkiBusRideRules.NightAtStop` says where the coach spends the night. It is false: the coach drives back to the hill.
-- When one ride took so long that no more run is worth it (`Day.Open` without `Day.Runs`), the last ride home is still driven.
-- A coach at the hill waits until everybody is off.
-- A coach that is late is still the last coach (`Coach.LastToCome`), also after midnight. After a load this memory is gone. So a coach that comes up more than half an
-  hour after the last coach's time then goes.
+- `SkiBusRideRules.NightAtStop` says where the coach spends the night. It is true: at the stop. So a village has its coach in the morning without an empty ride down. The first
+  coach of a new stop comes from the hill. When the learned ride down is too long for a day, only a stop with a coach still has runs (`DayOf`, `hasCoach`).
+- With nobody up there is no ride home. At `Day.LastBus` the coach drives down to its stop for the night.
+- In a closed area the coach drives to the hill and goes. The next open day gets a new one.
+- A missing coach is made for people who wait at the lodge at any hour (`Due`), also when the area is closed. They have 512 frames to get
+  on, because a new coach drives off at once.
+- At a road end the coach never stands in the lane. It takes the people who wait there in a quarter of an hour. Else it goes, and a new one comes.
+- A coach waits until everybody is off, at both ends.
+- The timetable never removes a coach with people in it. When its stop does not work any more, it takes its people home first.
+- The lodge or the road end can be removed while the coach drives there. In the same tick it turns to the new end or back to the stop (`SkiBus [turn]`). The game removes a
+  dummy without a target.
 - With an unknown area score (after a load) every standing coach waits.
 - Without a working stop a coach goes after 64 ticks. When the stop's entity is gone, the job removes the coach at once.
 
@@ -38,7 +48,7 @@ learned rides of the stop:
 - The first real ride replaces the guess, and each later one moves the number halfway (`Learn`). There are six numbers: up before 10:00 and later, down before
   10:00 and later, home from 14:00 on, and home from 20:00 on. So a ride at 23:00 says nothing about one at 16:00.
 - One ride moves a number to at most twice its value (`MostLesson`). A ride with an accident or a missing road teaches nothing, and a lost coach teaches nothing.
-- A ride up before 05:15 teaches nothing. It is the empty coach after the last ride, in the late evening's traffic.
+- A ride up before 05:15 teaches nothing. It is for guests who are still at the hill, in the night's traffic.
 - Memory only. A load starts with the guess again.
 
 ## The people
@@ -63,7 +73,27 @@ The way from home to the hill:
 - **In time.** The job adds up the road that is left: the lane, the `CarNavigationLane` buffer and the `PathElement` buffer. `RestHours` takes the usual
   length of the ride for that part of the road. `PaceHours` takes the pace of the last 0.5 to 1 hour. The later of the two counts. A coach that cannot
   drive now is not in time. Before this rule, 82 people set out for a coach that did 300 m in 3 hours in a jam.
+
+The way home:
+
+1. **The day ends.** `Leisure.m_LastPossibleFrame` is the earlier of the lifts' closing and bedtime less the way home (`SkiUntil`). A guest in custody whose day has less
+   than 1 hour left goes to the lodge and waits. A guest in the lodge is led out by the game, and there custody takes him.
+2. **Wait.** Hidden, on a holding anchor of the lodge. Nobody waits longer than 8 hours (`MostHomeWait`).
+3. **Ride.** The same coach, up to its number of seats. The rest waits for the next one.
+4. **Off.** At the stop, 4 people per step. They have no `Target`, so the game sends them home (`ResidentAISystem.ReturnHome`).
+
+- **No more guests up than seats home** (`EveningSeats`). All guests can be ready at the same hour. The second load then waits for a round trip. So a stop takes
+  one load of guests up, and one more for each round trip that fits into 4 hours (`MostEveningWait`). The offer's seats go down by all who are at the hill
+  or on the way there. Until a real ride home taught its time, it is one load.
+- **Last call** (`SkiRiderSystem.CallGuests`). A coach that goes home with the first guests of a far village would come back too late for the others. So their
+  day ends after 3 hours of waiting: `Leisure` and the custody deadline move to now. Each guest finishes the run or the lunch and goes to the coach.
+  Nobody is called before 2 hours at the hill.
+- With less than 1 hour of skiing left, or in a closed area, the people keep their seats for the ride back. They pay nothing.
+- No road or no working stop for 2048 frames: the people at the lodge go home by the ways of the city. After 8 hours they do so too.
 - A guest whom custody cannot take (the group cannot be split) walks into the stop. The game then finds something else for this guest.
+- After a load, a guest on an anchor of a lodge waits for the coach home, and his stop is the one nearest his home. A guest in the coach is on the way up when his
+  `Leisure` aims at the stop. Who skis or sits in the lodge is found once by his home (`FindBusUp`). It is within the walk of a stop and more than 900 m from
+  the hill end, and the household has no car with it. Tourists inside the lodge are not found. They go home by the ways of the city.
 - After a load, the residents on the way to a stop get their claims back once (`FindBusGuests`). A tourist who still walks at that time does not.
 - The lodge of a stop is the hill lodge, or the lodge with a road that the coach drives to.
 
@@ -157,7 +187,7 @@ missing for a short time: a vehicle that stands still blocks its lane for the pa
 only road to the village, no path is left.
 
 - The job takes `Failed` away and sets `Pending`. So the coach waits as during any search. A save turns `Pending` into a new search.
-- It looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the system removes it, and its people wait at their stop.
+- It looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the system removes it. Its people wait at their stop, or get off there when they ride home.
 
 ## A coach without its parts
 
@@ -214,9 +244,12 @@ system removes a dummy bus whose owner no longer exists.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
   It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
-- `SkiBus [people]`: a coach or a stop is gone, or no coach comes, and what the people do.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
 - `SkiBus [stopped]`: the coach is there without the parts it drives with.
+- `SkiBus [day]`: one per stop, at 06:00. How many got off at the hill, stayed 2 hours and waited for the coach home. How many came home with it and without it.
+- `SkiBus [people]`: a coach, a stop or a lodge is gone, or no coach comes, and what its people do.
+- `SkiBus [last call]`: how many guests end their day for the coach home.
+- `SkiBus [turn]`: a coach with a new target, and why.
 - `SkiBus [jam]`: the clock, the place, the blocked vehicles ahead and whether there is a ring. There are three lines. The game wants to remove
   the coach (again only after 100 m). It leaves the traffic. It is back on the road.
 - `Coach [off]`: prefab missing. This session has no coach.

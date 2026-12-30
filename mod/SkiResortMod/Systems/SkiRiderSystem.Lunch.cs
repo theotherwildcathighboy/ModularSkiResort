@@ -1036,8 +1036,7 @@ namespace SkiResortMod.Systems
                 NoteExit(HomeExit.Lunch, false);   // from a lunch seat (hidden way home or released here)
             if (line == null || !r.Day)
             {
-                bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
-                ReleaseRider(r, null, spotHost: r.Day && Live(r.Lodge) ? r.Lodge : Entity.Null, endVisit: endVisit);
+                EndDay(r, now, spotHost: r.Day && Live(r.Lodge) ? r.Lodge : Entity.Null);
                 if (r.Day)
                     m_LeftDay++;
                 return;

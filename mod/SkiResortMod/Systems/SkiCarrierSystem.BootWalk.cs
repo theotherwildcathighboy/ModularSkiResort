@@ -1164,7 +1164,7 @@ namespace SkiResortMod.Systems
                 // at the door, or its lodge or its lift is gone: seated, or on as after a lunch (SkiRiderSystem.LunchWalk.cs)
                 if (deleteAll || !m_Riders.LunchWalkDone(c.Body, c.Carrier, c.Base, c.From))
                 {
-                    m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.Base) ? c.Base : Entity.Null);
+                    m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.Base) ? c.Base : Entity.Null, runEnds: !deleteAll);
                     m_WalkReleased++;
                 }
                 return false;
@@ -1174,7 +1174,7 @@ namespace SkiResortMod.Systems
             {
                 if (!Live(c.Base) || deleteAll)
                 {
-                    m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.From) ? c.From : Entity.Null);
+                    m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.From) ? c.From : Entity.Null, runEnds: !deleteAll);
                     m_WalkReleased++;
                     return false;
                 }
@@ -1185,7 +1185,7 @@ namespace SkiResortMod.Systems
                     m_WalkLine++;
                     return false;
                 }
-                m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
+                m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base, runEnds: true);
                 m_WalkReleased++;
                 return false;
             }

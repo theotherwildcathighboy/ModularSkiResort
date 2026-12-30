@@ -188,8 +188,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The Ski Bus row (SkiRiderSystem.Bus.cs): a guest waits at the stop or rides in the coach. The host is the stop. Hold: he waits at the
-        /// stop (again). Release: he walks home from there. Lifts, power and trails do not reach him before the hill.</summary>
+        /// <summary>The Ski Bus row (SkiRiderSystem.Bus.cs, BusHome.cs): a guest waits at the stop, rides in the coach, or waits at the lodge for the ride
+        /// home. The host is the stop. Hold: on the way up he waits at the stop (again), on the way home he gets off there. Release: he goes home
+        /// from where he is. Lifts, power and trails do not reach him.</summary>
         private static CustodyOutcome DecideBus(CustodyEvent ev, bool hostStands, bool deleteAll)
         {
             switch (ev)
