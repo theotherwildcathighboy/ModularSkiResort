@@ -260,7 +260,7 @@
       await settle();
       const row = scoreRow();
       if (row && !/foldRowOpen/.test(row.className)) { foldsTouched.add(0); row.click(); await settle(); }
-      return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "Breakdown") || null;
+      return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "Attraction") || null;
     }
     if (t[v].news) {
       t[0].click();
@@ -300,7 +300,7 @@
     return viewFault(v, b);
   }
   const viewFault = (v, button) => tiles()[v] && tiles()[v].news ? (newsShown() ? "" : button ? "the News link did not open the News page" : "the Overview has no News link")
-    : tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) && !newsShown() ? "" : button ? "Breakdown did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
+    : tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) && !newsShown() ? "" : button ? "the Attraction button did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
     : tiles()[v] && tiles()[v].history ? (button && !q(cls("seasonHead"), panel()) ? "" : "no row opened the History view")
     : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) || q(cls("cardTop"), panel()) ? ""
     : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");

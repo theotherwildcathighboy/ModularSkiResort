@@ -3933,7 +3933,7 @@ function run(srcDir) {
         eq("T-r122.2 TodayCard words every todayLifts kind (closedStopped, night with stopped, closed with stopped); r191 H5: a mix names each reason",
           [tc.includes("case \"closedStopped\":"), tc.includes("HUB_FMT.todayNightStopped"), tc.includes("HUB_FMT.todayAllClosedStopped"),
             textOf("todayNightStopped"), textOf("todayLiftsRunningTwo"), textOf("statusLineNight")],
-          [true, true, true, "Closed for the night · {N} stopped", "{RUN} of {ALL} running · {A} · {B}", "Closed for the night · opens {TIME}"]);
+          [true, true, true, "Closed for the night · {N} stopped", "{RUN} of {ALL} open · {A} · {B}", "Closed for the night · opens {TIME}"]);
         // the clocks (item 4): a running lift says when it closes, a night-closed one its last ride after rides today, else when it opens
         const row = (status, m) => ({ entity: E(1), status, lastRideMin: m });
         const W = BIND.LIFT_CLOSED_WHY;
@@ -4952,7 +4952,7 @@ function run(srcDir) {
     eq("T-r191.9 texts: the reasons row, Limited, the neutral empty line, the easing storm, the evacuation, the sweep start, Open until",
       [txt("todayLiftsRunningTwo"), txt("statusLimited"), txt("todayNoEventsYet"), txt("todayEventStormEasing"), txt("todayEventRidersReleased"),
         txt("todayEventSweepStart"), txt("liftRunsUntil"), txt("todayReasonStorm")],
-      ["{RUN} of {ALL} running · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
+      ["{RUN} of {ALL} open · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
         "Evening sweep started: {N} trails", "Open until {TIME}", "{N} closed by a storm"]);
     const read = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const today = read("TodayCard.tsx"), skier = read("SkierFolds.tsx"), lt = read("LiftTable.tsx"), sb = read("StatusBlock.tsx"), hv = read("HistoryView.tsx");
@@ -5323,7 +5323,7 @@ function run(srcDir) {
       [[...cs.matchAll(/^\s+(\w+) = (\d+),\s+\/\//gm)].map((m) => [m[1], Number(m[2])]), num("MorePct"), num("ExpertVerticalM"), num("BigVerticalM"), num("SmallVerticalM")]);
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8"), has = (s) => text.includes(s);
     eq("T-known.2 the tips name what each needs", [has(`a ski school, ${num("FamilyGreens")} green trails and ${num("FamilyLodges")} lodges`), has(`${num("ExpertBlacks")} black trails, a third`), num("ExpertPart"), has(`${num("NightLit")} lit trails, or half`), num("NightPart"), has(`${num("BigLifts")} lifts at least {LENGTH} long`),
-      has(`${num("ParkParks")} terrain parks`), has(`${num("LunchLodges")} lodges, ${num("LunchNoRoad")} of them without a road`), has(`${num("SmallTrails")} trails, ${num("SmallLifts")} lifts, and at most`), has(`${num("ApresByRoad")} lodges by a road`)],
+      has(`${num("ParkParks")} terrain parks`), has(`${num("LunchLodges")} lodges, ${num("LunchNoRoad")} of them without a road`), has(`${num("SmallTrails")} trails, ${num("SmallLifts")} lifts, and at most`), has(`${num("ApresByRoad")} lodges with a road`)],
       [true, true, 3, true, 2, true, true, true, true, true]);
     const stars = fs.readFileSync(path.join(srcDir, "hub", "ResortStars.tsx"), "utf8");
     eq("T-known.3 every specialty has a name, and an area without one says so, with a line of its own before the first star",
