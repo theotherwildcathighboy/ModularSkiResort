@@ -16,7 +16,7 @@ import { NULL_ENTITY, SEASON_FINDING, hiddenHints$, history$, hubTriggers, lifts
 import type { LiftRow, SeasonFinding } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BarChart, HISTORY_COLOR, HISTORY_RGB, Legend } from "./HistoryChart";
+import { BarChart, HISTORY_COLOR, Legend } from "./HistoryChart";
 import type { ChartBehind, ChartSeries } from "./HistoryChart";
 import { Segment, axisLabels, bucketTitle, pad2, slotsOf, stateLine } from "./HistoryView";
 import {
@@ -24,12 +24,12 @@ import {
   setSeasonFirstMonth0, sumAreas, yearChartHeight, yearOfKey,
 } from "./historyRules";
 import type { HistoryBucket, SeasonTotals } from "./historyRules";
-import { HUB_ICON } from "./hubIcons";
+import { BUILD_ITEM_ICON } from "./buildItems";
 import { ICON_NO_POWER } from "./hubRules";
 import { textScale } from "./iconKey";
 import { historyBack$, historyToday$, seasonCard$, seasonPick$, view$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
+import { AssetIcon, Glyph, InfoLine, LocText, NetNum, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { RevenueChart } from "./RevenueChart";
@@ -47,7 +47,7 @@ export const seasonShort = (season: number): string => (seasonIsOneYear() ? Stri
 export const FINDING_ICON: Readonly<Record<number, string>> = {
   [SEASON_FINDING.EndEarlier]: "Media/Game/Icons/Calendar.svg",
   [SEASON_FINDING.OpenLater]: "Media/Game/Icons/Calendar.svg",
-  [SEASON_FINDING.LiftNoTrail]: HUB_ICON.lift.src,
+  [SEASON_FINDING.LiftNoTrail]: BUILD_ITEM_ICON.lift,
   [SEASON_FINDING.DepotNoLine]: "Media/Game/Icons/BusLine.svg",
   [SEASON_FINDING.LiftNoPower]: ICON_NO_POWER,
 };
@@ -71,7 +71,7 @@ function SeasonHead({ season, first, last, net, onPick, t }: {
       {arrow(1)}
       {net !== null && (
         <Tip tip={t(HUB_LOC.historyNet)}>
-          <div className={styles.seasonHeadNet} style={{ color: `rgb(${net < 0 ? HISTORY_RGB.costs : HISTORY_RGB.income})` }}><SignedNum value={round(net)} unit={Unit.Money} /></div>
+          <div className={styles.seasonHeadNet}><NetNum value={net} /></div>
         </Tip>
       )}
     </div>
@@ -164,7 +164,7 @@ function Totals({ s, samples, t }: { s: SeasonTotals; samples: NumberSamples; t:
           cmp && whole ? <LocText key="c" entry={HUB_FMT.historySeasonCompared} args={{ FROM: name(whole.firstKey), TO: name(whole.lastKey) }} /> : t(HUB_LOC.historySeasonNoCompare),
         ]} />}
       />
-      <TotalRow label={t(HUB_LOC.historyNet)} wideChange={samples.money} wide={samples.money} value={<SignedNum value={round(now.net)} unit={Unit.Money} />}
+      <TotalRow label={t(HUB_LOC.historyNet)} wideChange={samples.money} wide={samples.money} value={<NetNum value={now.net} />}
         change={netDiff === null ? DASH : <SignedNum value={round(netDiff)} unit={Unit.Money} />}
         tip={tipOf(HUB_LOC.historyNet, before ? before.net : null, Unit.Money)} />
       <TotalRow label={t(HUB_LOC.historyGuests)} wideChange={samples.money} wide={samples.count} value={<Num value={round(now.guests)} unit={Unit.Integer} />}

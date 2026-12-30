@@ -169,7 +169,6 @@ function GuestsHeader({ l, city, note, t }: { l: ResortLive | null; city: CitySt
   return (
     <InfoLine
       header
-      info
       label={t(HUB_LOC.sectionGuests)}
       tip={<TipLines lines={[
         t(HUB_LOC.guestsNoteWhere),

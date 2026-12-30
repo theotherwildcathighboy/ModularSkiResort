@@ -39,13 +39,14 @@ import {
   bareLoads, firstSteps, largestCost, liftDone, loadsOf, lookRows, monthKnown, morningsOf, offSeasonNow, otherAreaFaults, scoreWhy, skierWait, stepProblem, stepsMissing, stepsShown,
 } from "./overviewRules";
 import {
-  Act, AssetIcon, FlexBar, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
+  Act, AssetIcon, FlexBar, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples,
 } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import { NewsView } from "./NewsView";
 import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
 import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
+import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { ResortStars } from "./ResortStars";
 import { SeasonGoals } from "./SeasonGoals";
 import { cardSeason } from "./starRules";
@@ -84,6 +85,7 @@ function MonthRow({ id, area, month, name, why, now, unit, signed, good, unknown
       <Tip tip={tip}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.scoreRow, styles.foldRow, open && styles.foldRowOpen, touched && styles.foldRowLast) }}
           selectSound={CLICK_SOUND.fold} onSelect={() => toggleFold("overview", id)}>
+          <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
           <div className={styles.lookText}>
             <div className={cx(styles.lookTitle, styles.scoreTitle)}>
               <div className={styles.scoreName}>{name}</div>
@@ -95,7 +97,6 @@ function MonthRow({ id, area, month, name, why, now, unit, signed, good, unknown
             {now === null ? unknown ?? DASH : <SeenValue from={from} value={now} unit={unit} signed={signed} />}
           </StableWidth>
           <StableWidth samples={samples} align="end" className={styles.scoreLast}>{last}</StableWidth>
-          <Glyph src={open ? GLYPH_LESS : GLYPH_MORE} className={styles.foldEnd} />
         </Button>
       </Tip>
       {open && children}
@@ -166,7 +167,6 @@ function Month({ row, l, city, last, loss, t }: {
         <div className={styles.infoLabel}>{t(HUB_LOC.ovThisMonth)}</div>
         <StableWidth samples={samples} align="end" className={cx(styles.scoreNow, styles.scoreMonth)}>{monthName(city.month, t)}</StableWidth>
         <StableWidth samples={samples} align="end" className={cx(styles.scoreLast, styles.scoreMonth)}>{last ? monthName(city.month, t, 1) : ""}</StableWidth>
-        <div className={styles.scoreMonthEnd} />
       </div>
       {summer ? (
         <>

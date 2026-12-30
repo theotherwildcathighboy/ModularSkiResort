@@ -25,7 +25,7 @@ import {
 import type { HistoryBucket, HistoryRange } from "./historyRules";
 import { historyRange$, historyScope$, historyToday$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
-import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
+import { Divider, InfoLine, LocText, NetNum, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { Records } from "./Records";
 import { currentResort, resortEntries } from "./resortData";
@@ -90,6 +90,10 @@ function perMonthLine(b: HistoryBucket): TipLine {
 
 function moneyCell(v: number, samples: NumberSamples, signed = true): JSX.Element {
   return <StableWidth samples={samples.money} align="end">{signed ? <SignedNum value={v} unit={Unit.Money} /> : <Num value={v} unit={Unit.Money} />}</StableWidth>;
+}
+
+function netCell(v: number, samples: NumberSamples): JSX.Element {
+  return <StableWidth samples={samples.money} align="end"><NetNum value={v} /></StableWidth>;
 }
 
 /** One segmented control (the Trees tool's idiom): a flat Button per option, the chosen one `buttonOn`. */
@@ -347,7 +351,7 @@ export function HistoryView(): JSX.Element {
         label={yoy.now ? t(HUB_LOC.historyHeadNet) : t(HUB_LOC.historyNet)}
         value={yoy.now ? (
           <div className={styles.histHeadValue}>
-            {moneyCell(yoy.now.net, samples)}
+            {netCell(yoy.now.net, samples)}
             {yoy.before && changeCell(netChange(yoy))}
             {vsCell}
           </div>

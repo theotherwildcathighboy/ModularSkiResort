@@ -21,10 +21,11 @@ import { lastKeyOf, lengthOf, monthOfKey, seasonOf, seasonTotals, sumAreas, year
 import { folds$, historyToday$, isFoldOpen, openFold, openServices, seasonPick$, toggleFold, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthShortName } from "./hubText";
+import { ICON_NO_POWER } from "./hubRules";
 import { newsFold, newsSeasons, withFreshFolds } from "./newsRules";
 import { lookLayout } from "./overviewRules";
 import type { LookRow } from "./overviewRules";
-import { AssetIcon, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg, useUnits } from "./parts";
+import { AssetIcon, Glyph, GoMark, InfoLine, LocText, NetNum, PagePart, Tip, cx, numArg, useUnits } from "./parts";
 import { recordName, recordValue } from "./Records";
 import { ofAvalanches, recordOfNews, skierOfNews } from "./recordRules";
 import { STAR_GLYPH } from "./ResortStars";
@@ -41,7 +42,7 @@ function openFor(c: City, sign: Entity, view: HubView): void {
   view$.update(view);
 }
 
-interface Parts { icon: JSX.Element; title: JSX.Element | string; detail?: JSX.Element; worth?: JSX.Element; open?: () => void }
+interface Parts { icon: JSX.Element; title: JSX.Element | string; detail?: JSX.Element; worth?: JSX.Element; open?: () => void; map?: boolean }
 
 function newsParts(n: NewsRow, c: City): Parts {
   const { t } = c, here = c.areas.some((a) => sameEntity(a.sign, n.sign));
@@ -56,7 +57,7 @@ function newsParts(n: NewsRow, c: City): Parts {
       return {
         icon: <AssetIcon src="Media/Game/Icons/Calendar.svg" className={styles.lookIcon} />, open: seasonPage,
         title: sum ? <LocText entry={HUB_FMT.newsResult} args={{ N: numArg(sum.now.guests, Unit.Integer) }} /> : t(HUB_LOC.seasonTotals),
-        worth: sum ? <SignedNum value={Math.round(sum.now.net)} unit={Unit.Money} /> : undefined,
+        worth: sum ? <NetNum value={sum.now.net} /> : undefined,
       };
     }
     case NEWS.Star:
@@ -67,16 +68,16 @@ function newsParts(n: NewsRow, c: City): Parts {
     case NEWS.Goals: {
       const running = c.history.some((h) => lengthOf(h) > 0 && seasonOf(lastKeyOf(h)) === n.key);
       return {
-        icon: <Glyph src={STAR_GLYPH} className={cx(styles.lookIcon, styles.starMarkOn)} />, title: <LocText entry={HUB_FMT.newsGoals} args={{ N: count, GOAL: numArg(n.total, Unit.Integer) }} />,
+        icon: <Glyph src="Media/Glyphs/Checkmark.svg" className={cx(styles.lookIcon, styles.lookNoneGlyph)} />, title: <LocText entry={HUB_FMT.newsGoals} args={{ N: count, GOAL: numArg(n.total, Unit.Integer) }} />,
         open: running && here ? () => { if (!isFoldOpen(folds$.value, "overview", "goals")) toggleFold("overview", "goals"); openFor(c, n.sign, "overview"); } : seasonPage,
       };
     }
     case NEWS.FirstRide:
-      return { icon: <AssetIcon src={BUILD_ITEM_ICON.lift} className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsFirstRide} args={{ NAME: lift ? lift.name : t(HUB_LOC.newsSomeLift) }} />, open: toLift };
+      return { icon: <AssetIcon src={BUILD_ITEM_ICON.lift} className={styles.lookIcon} />, title: <LocText entry={HUB_FMT.newsFirstRide} args={{ NAME: lift ? lift.name : t(HUB_LOC.newsSomeLift) }} />, open: toLift, map: true };
     case NEWS.Avalanche: {
       const name = trail ? trail.name : t(HUB_LOC.newsSomeTrail);
       return {
-        icon: warn(n.count > 0), open: trail ? () => hubTriggers.focusRun(trail.entity) : undefined,
+        icon: warn(n.count > 0), open: trail ? () => hubTriggers.focusRun(trail.entity) : undefined, map: true,
         title: n.count > 1 ? <LocText entry={HUB_FMT.todayEventAvalancheHurt} args={{ NAME: name, N: count }} />
           : n.count === 1 ? <LocText entry={HUB_FMT.todayEventAvalancheHurtOne} args={{ NAME: name }} /> : <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: name }} />,
       };
@@ -91,7 +92,7 @@ function newsParts(n: NewsRow, c: City): Parts {
       };
     case NEWS.NoPower:
       return {
-        icon: <AssetIcon src={BUILD_ITEM_ICON.lift} className={styles.lookIcon} />, open: toLift,
+        icon: <AssetIcon src={ICON_NO_POWER} className={styles.lookIcon} />, open: toLift, map: true,
         title: n.count > 1 ? <LocText entry={HUB_FMT.newsPower} args={{ NAME: liftName, N: count }} /> : <LocText entry={HUB_FMT.newsPowerOne} args={{ NAME: liftName }} />,
         detail: n.total > 1 ? <LocText entry={HUB_FMT.newsPowerMonths} args={{ N: numArg(n.total, Unit.Integer) }} /> : undefined,
       };
@@ -114,7 +115,7 @@ function newsParts(n: NewsRow, c: City): Parts {
 }
 
 function NewsLine({ n, c }: { n: NewsRow; c: City }): JSX.Element {
-  const { icon, title, detail, worth, open } = newsParts(n, c);
+  const { icon, title, detail, worth, open, map } = newsParts(n, c);
   const signs = c.areas.filter((a) => a.kind === 0);   // without the Not linked row, which is always there
   const area = signs.length > 1 ? signs.find((a) => sameEntity(a.sign, n.sign)) : undefined;   // with one ski area its name says nothing
   const inner = (
@@ -127,7 +128,7 @@ function NewsLine({ n, c }: { n: NewsRow; c: City }): JSX.Element {
       </div>
       {worth && <div className={styles.lookWorth}><div className={styles.lookValue}>{worth}</div></div>}
       <div className={styles.newsMonth}>{monthShortName(monthOfKey(n.month), c.t)}</div>
-      <div className={styles.lookGo}>{open && <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.lookGoGlyph} />}</div>
+      <GoMark open={!!open} map={!!map} />
     </>
   );
   return (
@@ -177,7 +178,7 @@ export function NewsView({ look }: { look: { rows: { faults: readonly LookRow[];
           <Fold key={s.season} view="news" id={newsFold(s.season, i === 0)} label={<SeasonName season={s.season} />} value={sum ? (
             <>
               <div className={styles.newsGuests}><LocText entry={HUB_FMT.cardGuests} args={{ N: numArg(sum.now.guests, Unit.Integer) }} /></div>
-              <SignedNum value={Math.round(sum.now.net)} unit={Unit.Money} />
+              <NetNum value={sum.now.net} />
             </>
           ) : undefined}>
             {s.rows.map((n, k) => <NewsLine key={`${n.kind} ${n.key} ${n.sign.index} ${n.month} ${k}`} n={n} c={c} />)}

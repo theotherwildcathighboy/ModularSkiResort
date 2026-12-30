@@ -2036,7 +2036,7 @@ function run(srcDir) {
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "pagerKeepTail", "dockChipOn", "dockChipNext", "dockChipKeep", "dockGlyphButtonOn", "dockRatingOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
-      "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "loadLink", "scoreRow", "passRow",
+      "lookRow", "lookMain", "lookClose", "lookBring", "loadLink", "scoreRow", "passRow",
       // the list of ski areas: a row whose sentence wraps to a second line
       "areaMain",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
