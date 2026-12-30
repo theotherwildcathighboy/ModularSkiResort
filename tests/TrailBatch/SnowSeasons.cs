@@ -10,6 +10,7 @@
 //   TB-R125-3      the header in the summer mode reads Closed (never "Open · Thawing" beside "Only trams are open in summer")
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -104,6 +105,32 @@ namespace TrailBatch
                   !TrailSnowRules.GunWeatherOk(2.5f, 0f, true, false) && TrailSnowRules.GunWeatherOk(-1f, 0f, true, false) &&
                   !TrailSnowRules.GunWeatherOk(1f, 0f, false, true) && TrailSnowRules.GunWeatherOk(-1f, 0f, false, true), "TB-R125-1c",
                   "GunWeatherOk: night up to the margin, day only at freezing, never in rain above freezing (snowing is fine)");
+            // the hub's reason: guns that the weather holds are not "deep enough"
+            TrailSnowModel held0 = SnowLine(400f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1000f, 60f);
+            TrailSnowEnv wet = SnowEnv(2f, 1000f, false, true, 1000u);
+            wet.Seasons = wet.Raining = true;
+            TrailSnowRules.Step(held0, wet, Fill(held0.Count, 0.1f), null);
+            bool rainHolds = held0.ColdAreaM2 > 0f && !TrailSnowRules.AnyMaking(held0) && !TrailSnowRules.GunsFilled(held0);
+            TrailSnowEnv cold = SnowEnv(-6f, 1000f, false, true, 2000u);
+            cold.Seasons = true;
+            TrailSnowModel full = SnowLine(400f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1000f, 60f);
+            for (int i = 0; i < full.Count; i++)
+                full.Made[i] = 2.2f;
+            TrailSnowRules.Step(full, cold, Fill(full.Count, 2.2f), null);
+            // a tall trail, its top in the frost under a full pack and its foot bare in mild air
+            TrailSnowModel tall = SnowLine(400f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1900f, 900f);
+            TrailSnowEnv split = SnowEnv(6f, 1000f, false, true, 3000u);
+            split.Seasons = true;
+            var foot = Fill(tall.Count, 0f);
+            for (int i = 0; i < tall.Count; i++)
+                if (TrailSnowRules.AirAt(tall, i, split) <= RunSnowRules.DefaultSnowmakingMarginC)
+                    tall.Made[i] = foot[i] = 2.2f;
+            TrailSnowRules.Step(tall, split, foot, null);
+            bool footShort = tall.ColdAreaM2 > 0f && foot.Any(x => x == 0f) && !TrailSnowRules.AnyMaking(tall) && !TrailSnowRules.GunsFilled(tall);
+            Check(footShort, "TB-R125-1f", $"a full top over a bare warm foot is not deep enough ({tall.ColdAreaM2:F0} m2 cold, short {tall.WarmShort})");
+            bool warmNever = !TrailSnowRules.GunsFilled(new TrailSnowModel(1));
+            Check(rainHolds && TrailSnowRules.GunsFilled(full) && !TrailSnowRules.AnyMaking(full) && warmNever, "TB-R125-1f",
+                  $"GunsFilled: false on 10 cm in the rain at +2 C ({held0.ColdAreaM2:F0} m2 cold), true on a full pack in the frost");
             Check(TrailSnowRules.CrossedMorningCheck(6.9, 7.0, 0.1f) && TrailSnowRules.CrossedMorningCheck(23.5, 7.5, 8f) &&
                   !TrailSnowRules.CrossedMorningCheck(7.0, 7.4, 0.4f) && !TrailSnowRules.CrossedMorningCheck(6.0, 6.9, 0.9f) &&
                   !TrailSnowRules.CrossedMorningCheck(double.NaN, 7.5, 0f) && !TrailSnowRules.CrossedMorningCheck(6.0, 8.0, 26f) &&

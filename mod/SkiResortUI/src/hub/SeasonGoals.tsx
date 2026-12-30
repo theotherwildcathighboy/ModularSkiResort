@@ -1,19 +1,20 @@
 /*
  * src/hub/SeasonGoals.tsx - the three goals of a ski area's season: one line on the Overview with a bar for each behind it, and their result on the
- * season card. Panel file (gate R11): subscribes seasonGoals$.
+ * season card. Panel file (gate R11): subscribes seasonGoals$, seasonReport$.
  */
 import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
-import { SEASON_GOAL, seasonGoals$ } from "../bindings";
-import type { SeasonGoalRow, SeasonWatchMonth } from "../bindings";
+import { SEASON_GOAL, seasonGoals$, seasonReport$ } from "../bindings";
+import type { SeasonGoalRow, SeasonGoalsArea, SeasonWatchMonth } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { Fold } from "./fit";
-import { GOAL_PCT, buildsNow, cardGoals, goalShare, goalsOf, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
+import { GOAL_PCT, buildsNow, cardGoals, goalShare, goalsOf, goalsWithNet, knownGoals, reachedCount, snowShortMonth } from "./goalRules";
 import { monthOfKey } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { LengthTip } from "./ResortStars";
+import { seasonReportOf } from "./SeasonLink";
 import { FlexBar, Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
@@ -67,9 +68,16 @@ function GoalLine({ g, from, t }: { g: SeasonGoalRow; from: number; t: Translate
   );
 }
 
+/** The goals of the ski area, its money goals with the season's result so far (goalsWithNet), as the season page shows it. */
+function useGoals(sign: Entity): SeasonGoalsArea | null {
+  const area = goalsOf(useValue(seasonGoals$), sign), report = seasonReportOf(useValue(seasonReport$), sign);
+  const net = area && report && report.season === area.season && report.months > 0 ? Math.round(report.net) : null;
+  return area && { ...area, goals: goalsWithNet(area.goals, net) };
+}
+
 /** The line on the Overview. Nothing while the area has no goals yet. */
 export function SeasonGoals({ sign, t }: { sign: Entity; t: Translate }): JSX.Element {
-  const area = goalsOf(useValue(seasonGoals$), sign), goals = area ? knownGoals(area.goals) : [];
+  const area = useGoals(sign), goals = area ? knownGoals(area.goals) : [];
   if (!area || goals.length === 0) return <></>;
   const now = GOAL_PCT * reachedCount(area.last);
   return (
@@ -85,7 +93,7 @@ export function SeasonGoals({ sign, t }: { sign: Entity; t: Translate }): JSX.El
 
 /** The result on the season card: a mark for each goal, their names and what they bring. */
 export function CardGoals({ sign, season, watch, t }: { sign: Entity; season: number; watch: readonly SeasonWatchMonth[]; t: Translate }): JSX.Element {
-  const r = cardGoals(goalsOf(useValue(seasonGoals$), sign), season);
+  const r = cardGoals(useGoals(sign), season);
   if (!r) return <></>;
   const missedGuests = r.goals.some((g, i) => !r.done[i] && (g.kind === SEASON_GOAL.Guests || g.kind === SEASON_GOAL.MonthGuests || g.kind === SEASON_GOAL.Rides));
   const short = missedGuests ? snowShortMonth(watch, season) : -1;

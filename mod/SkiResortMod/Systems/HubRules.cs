@@ -487,12 +487,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>A trail's snow-gun line from its own snow model (TrailSnowModel); the polygon runs' per-run gun state never covers a trail.
         /// <paramref name="gunRun"/> = bound and the trail has snow guns. <paramref name="naturalKnown"/> = the model has read the natural snow
-        /// once this load (else Waiting). <paramref name="makingNow"/> = some segment's guns made snow in the last pass. <paramref name="coldNow"/> =
-        /// some segment is cold enough for the guns in season. Order: None, out of season, Waiting, Making, DepthReached (cold, but every
-        /// segment is at the stop depth or its state is stopped), TooWarm. <paramref name="pumps"/>: without a working pump house that comes
+        /// once this load (else Waiting). <paramref name="makingNow"/> = some segment's guns made snow in the last pass. <paramref name="filled"/> =
+        /// it is cold enough and no segment wants more snow (TrailSnowRules.GunsFilled). Order: None, out of season, Waiting, Making, DepthReached (filled),
+        /// TooWarm (also rain and a mild day). <paramref name="pumps"/>: without a working pump house that comes
         /// before the weather, because no cold night helps; a trail that waits for a pump says so instead of DepthReached. One whose pump
         /// house the resort is about to open reads Waiting.</summary>
-        internal static RunGunWhy TrailGunWhyOf(bool gunRun, bool gating, bool inSeason, bool naturalKnown, bool makingNow, bool coldNow,
+        internal static RunGunWhy TrailGunWhyOf(bool gunRun, bool gating, bool inSeason, bool naturalKnown, bool makingNow, bool filled,
                                                 PumpSupply pumps = PumpSupply.Enough)
         {
             if (!gunRun || !gating)
@@ -511,7 +511,7 @@ namespace SkiResortMod.Systems
                 return RunGunWhy.Making;
             if (pumps == PumpSupply.Short)
                 return RunGunWhy.NoPump;
-            return coldNow ? RunGunWhy.DepthReached : RunGunWhy.TooWarm;
+            return filled ? RunGunWhy.DepthReached : RunGunWhy.TooWarm;
         }
 
         /// <summary>A trail's guns and the pump houses (working, switched off, closed by the resort until the guns need them) of its ski

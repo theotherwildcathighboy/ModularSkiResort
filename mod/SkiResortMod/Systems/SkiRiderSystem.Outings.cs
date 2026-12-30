@@ -485,14 +485,19 @@ namespace SkiResortMod.Systems
         /// <summary>The claimed ski days taken in this load (the lunch window tally's input: outing skiers never lunch).</summary>
         private int ClaimedIntercepted => m_Intercepted - m_OutingIntercepted;
 
-        /// <summary>An outing skier on a ski carrier: its day note's deadline (stay / closing) stands in for the citizen's Leisure (a
-        /// sightseeing tourist's Leisure, if any, runs until sleep). False for every other skier: SkiCarrierSystem reads the Leisure as
-        /// before.</summary>
+        /// <summary>An outing skier, on its skis (the day note) or still on the lift (its rider: the choice at a lift's top comes before the
+        /// note): the deadline of its stay stands in for the citizen's Leisure. A sightseeing tourist has none, or one that runs until sleep.
+        /// False for every other skier: SkiCarrierSystem reads the Leisure.</summary>
         internal bool OutingSkierDeadline(Entity creature, out uint deadline)
         {
             if (m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day && d.Outing)
             {
                 deadline = d.Deadline;
+                return true;
+            }
+            if (m_Riders.TryGetValue(creature, out Rider r) && r.Day && r.Outing)
+            {
+                deadline = r.Deadline;
                 return true;
             }
             deadline = 0u;

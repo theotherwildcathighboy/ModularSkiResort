@@ -4925,6 +4925,10 @@ function run(srcDir) {
       [R.bandRowsShown([NP(6), NP(7)], idleNight).map((p) => p.subject.index), R.bandRowsShown([NP(6), NP(7)], idleSummer).map((p) => p.subject.index),
         R.bandRowsShown([NP(6)], new Set()).length],
       [[7], [7], 1]);
+    eq("T-r191.5b bandRowsListed: the panel keeps the row of an idle lift as a hint, a lift that should run stays a fault, other rows stay",
+      [R.bandRowsListed([NP(6), { ...NP(7), code: BIND.PROBLEM.LiftUnfinished }, { ...NP(7), code: BIND.PROBLEM.LiftNoRiders, severity: 1 }], idleNight).map((p) => [p.code, p.severity]), R.bandRowsListed([NP(6), NP(7)], idleNight).map((p) => p.severity), R.bandRowsListed([{ ...NP(6), code: BIND.PROBLEM.LiftUnfinished }], idleNight)[0].severity,
+        ["StatusBlock", "OverviewPage"].every((f) => /foldBandRows\(bandRowsListed\(/.test(fs.readFileSync(path.join(srcDir, "hub", f + ".tsx"), "utf8")))],
+      [[[BIND.PROBLEM.LiftUnfinished, 2], [BIND.PROBLEM.LiftNoPower, 1], [BIND.PROBLEM.LiftNoRiders, 1]], [2], 2, true]);
     eq("T-r191.6 liftNameList joins whole names ('Lift 6, Lift 7', never 'Lift 6, 7')", R.liftNameList(["Lift 6", "Lift 7"]), "Lift 6, Lift 7");
     eq("T-r191.7 DAY_SAMPLE_MIN_RIDES: Busiest lift / Longest line wait for a sample", R.DAY_SAMPLE_MIN_RIDES >= 5, true);
     eq("T-r191.8 buildingsTileShown: null before C#'s first rows, the tile's numbers after",
@@ -4941,7 +4945,7 @@ function run(srcDir) {
     eq("T-r191.10 sources: TodayCard words the two new events and gates the busiest lift; SkierFolds splits the summer; LiftTable says Open until; StatusBlock filters idle lifts and says Limited; History keeps its headers with the charts and explains the hatch",
       [/SKI_DAY_EVENT\.RidersReleased/.test(today), /SKI_DAY_EVENT\.PatrolSweepStart/.test(today), /DAY_SAMPLE_MIN_RIDES/.test(today),
         /todaySummer\(l\)/.test(skier) && /WinterFolds/.test(skier), /HUB_FMT\.liftRunsUntil/.test(lt),
-        /bandRowsShown\(/.test(sb) && /HUB_LOC\.statusLimited/.test(sb), (hv.match(/styles\.pagerKeepTail/g) || []).length >= 2, /historyGap\), hatch: true/.test(hv)],
+        /bandRowsListed\(/.test(sb) && /HUB_LOC\.statusLimited/.test(sb), (hv.match(/styles\.pagerKeepTail/g) || []).length >= 2, /historyGap\), hatch: true/.test(hv)],
       [true, true, true, true, true, true, true, true]);
     eq("T-r191.11 SKI_DAY_EVENT appends RidersReleased 22 and PatrolSweepStart 23 (C# SkiDayEventKind, append-only)",
       [BIND.SKI_DAY_EVENT.RidersReleased, BIND.SKI_DAY_EVENT.PatrolSweepStart], [22, 23]);
@@ -5323,6 +5327,12 @@ function run(srcDir) {
     eq("T-goal.2 the bar: a part of the number; a profit or a season without a loss is there or not; not known is empty; never outside 0 to 1",
       [g(K.Guns, 2, 5), g(K.Guests, 0, 800), g(K.Rides, -1, 900), g(K.Profit, -5, 0), g(K.Profit, 5, 0, { holds: true }), g(K.NoLoss, 1, 0), g(K.NoLoss, 0, 0, { holds: true }), g(K.Net, 900, 600), g(K.Lifts, 6, 7, { reached: true })].map(GO.goalShare),
       [0.4, 0, 0, 0, 1, 0, 1, 1, 1]);
+    eq("T-goal.2b the money goals show the season's result so far, the running month too, as the season page does; the others and an unknown result stay",
+      [GO.goalsWithNet([g(K.Profit, -24321, 0), g(K.Net, 100, 900), g(K.Guests, 106, 200)], -16985).map((x) => [x.now, x.holds]), GO.goalsWithNet([g(K.Net, 100, 900)], 950).map((x) => [x.now, x.holds]),
+        GO.goalsWithNet([g(K.Profit, 5, 0, { holds: true })], null).map((x) => [x.now, x.holds])],
+      [[[-16985, false], [-16985, false], [106, false]], [[950, true]], [[5, true]]]);
+    eq("T-pass the row's number is of the passes its money is from (sold), the heading's of the valid ones",
+      [/HUB_FMT\.moneyRowPasses\} args=\{\{ N: numArg\(paid >= 0 \? sold : held, /.test(read(path.join("hub", "MoneyView.tsx"))), /"\{N\} valid"/.test(read(path.join("hub", "hubText.ts")))], [true, true]);
     const area = { sign: A, season: 2027, crowdDue: false, goals: [g(K.Guns, 5, 5, { holds: true, reached: true }), g(K.Guests, 700, 800), g(K.Profit, 9, 0, { holds: true })], last: [g(K.Lifts, 0, 7, { reached: true }), g(K.Guests, 0, 700), g(K.Net, 0, 900)] };
     const brief = (r) => r && [r.done, r.pct, r.final];
     eq("T-goal.3 the card: a season that is not over counts as things stand, the last one is final; any other has none, nor a first season's",

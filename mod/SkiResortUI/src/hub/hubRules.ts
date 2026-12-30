@@ -290,11 +290,21 @@ export function liftNameList(names: readonly string[]): string {
 }
 
 /** The band rows the band shows: a LiftNoPower row of a lift that would not run now anyway is left out (`idleIds`, entityId of its
- *  base station: closed for the night, or every lift but a tram in the closed season, liftsIdleNow). Power matters when it opens; until
- *  then the row stood on every page all summer. Every other row stays. */
+ *  base station: closed for the night, or every lift but a tram in the closed season, liftsIdleNow). Every other row stays. */
 export function bandRowsShown(rows: readonly ProblemRow[], idleIds: ReadonlySet<string>): ProblemRow[] {
   if (idleIds.size === 0) return rows.slice();
   return rows.filter((p) => !(p.code === PROBLEM.LiftNoPower && idleIds.has(entityId(p.subject))));
+}
+
+/** The rows the panel lists: bandRowsShown, but the power row of an idle lift stays as a hint (severity 1). Without it a lift that was never
+ *  connected read "No problems" until the season opened, and only "Trails without a lift" showed. The hints stand behind the faults, and beside a
+ *  running lift without power they are left out: the rows of one code fold into one, which has one severity. */
+export function bandRowsListed(rows: readonly ProblemRow[], idleIds: ReadonlySet<string>): ProblemRow[] {
+  const rest = bandRowsShown(rows, idleIds);
+  if (rest.length === rows.length || rest.some((p) => p.code === PROBLEM.LiftNoPower)) return rest;
+  const idle = rows.filter((p) => p.code === PROBLEM.LiftNoPower).map((p) => ({ ...p, severity: 1 }));
+  const at = rest.findIndex((p) => p.severity < 2);
+  return at < 0 ? [...rest, ...idle] : [...rest.slice(0, at), ...idle, ...rest.slice(at)];
 }
 
 /** The lift runs for sightseers while its area is closed for the season: a tram, or a gondola with a mid station (LiftRow.sights). */

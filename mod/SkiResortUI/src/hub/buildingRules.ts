@@ -110,6 +110,8 @@ export const PUMP_TEMP_C = -4;
 /** A pump feeds its least at PUMP_WARM and warmer, its most at PUMP_COLD and colder. */
 export const PUMP_WARM = 0;
 export const PUMP_COLD = -8;
+/** About where the snow guns stop at night with the default option (RunSnowRules.DefaultSnowmakingMarginC, 3.3). Only for the words. */
+export const PUMP_STOP_C = 3;
 
 /** What one pump feeds in this air, hectares (SnowCapacityRules.ColdFactor). */
 export function pumpHaAt(airC: number): number {

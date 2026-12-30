@@ -544,6 +544,11 @@ namespace ResortBatch
                   "the release and the lunch use the rules");
             string rest = File.ReadAllText(Path.Combine(SystemsDir, "SkiCarrierSystem.Rest.cs"));   // DeadlineOf
             Check(Count(g, "m_Riders.OutingSkierDeadline(") == 1 && Count(g, "DeadlineOf(c.Body, out uint deadline)") == 1 && Count(rest, "m_Riders.OutingSkierDeadline(") == 1, "OT-SRC", "both carrier deadline reads take the outing stay");
+            int od = o.IndexOf("internal bool OutingSkierDeadline(", StringComparison.Ordinal);
+            string odBody = od < 0 ? "" : o.Substring(od, 700);
+            Check(odBody.Contains("m_OnCarrier.TryGetValue(creature") && odBody.Contains("m_Riders.TryGetValue(creature, out Rider r) && r.Day && r.Outing") &&
+                  odBody.Contains("deadline = r.Deadline;"), "OT-SRC",
+                  "the stay is known on the chair too: the top's choice (GatherTransfers) runs before the skier has its day note, else no visitor ever changes lifts");
             Check(d.Contains("SkiOutingRules.AdoptsAsOuting") == false && o.Contains("SkiOutingRules.AdoptsAsOuting(false, has,") &&
                   d.Contains("if (!AdoptsOuting(r.Citizen, r.Lodge))"), "OT-SRC", "AdoptDay falls back to the outing adoption");
             Check(o.Contains("CitizenFlags.Tourist) != 0 && ArrivedAt(citizen, lodge)") && o.Contains("&& ours, inLodge)"), "OT-SRC",

@@ -2558,7 +2558,7 @@ namespace SkiResortMod.Systems
         {
             PumpSupply pumps = m_Operations.PumpSupplyOf(trail, model, out place);
             RunGunWhy why = HubRules.TrailGunWhyOf(gunRun, m_SnowLine.IsSnowGatingEnabled(), m_Seasons.GunsMayRun(m_Seasons.AreaOf(trail)), model.NaturalKnown,
-                                                   TrailSnowRules.AnyMaking(model), model.ColdAreaM2 > 0f, pumps);
+                                                   TrailSnowRules.AnyMaking(model), TrailSnowRules.GunsFilled(model), pumps);
             if (why != RunGunWhy.NoPump)
                 place = 0;
             pct = why == RunGunWhy.Making ? math.clamp((int)math.round(model.GunShare * 100f), 1, 100) : 0;

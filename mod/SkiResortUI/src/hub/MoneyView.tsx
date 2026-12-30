@@ -243,7 +243,7 @@ function PassesMonthRow({ l, city, samples, t }: { l: ResortLive | null; city: C
   );
 }
 
-/** The Season pass fold's last rows: the valid passes (the number of the fold's heading) with what this season's sales paid, the part of them
+/** The Season pass fold's last rows: the passes sold this season with what they paid, the part of them
  *  sold before the season, and the pass holders who came this month. */
 function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: string; samples: NumberSamples; t: Translate }): JSX.Element {
   const sold = l ? l.passesSoldSeason : -1, held = l ? l.passesInForce : -1;
@@ -252,7 +252,7 @@ function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: strin
   return (
     <>
       <InfoLine
-        label={<LocText entry={HUB_FMT.moneyRowPasses} args={{ N: numArg(held, Unit.Integer) }} />}
+        label={<LocText entry={HUB_FMT.moneyRowPasses} args={{ N: numArg(paid >= 0 ? sold : held, Unit.Integer) }} />}
         value={<Cell samples={samples}>{incomeValue(paid)}</Cell>}
         tip={<TipLines lines={[
           t(HUB_LOC.moneyTipPasses),

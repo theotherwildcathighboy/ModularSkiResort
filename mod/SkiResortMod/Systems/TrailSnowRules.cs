@@ -68,6 +68,9 @@ namespace SkiResortMod.Systems
         public float Share, OpenShare = float.NaN, WorstBand = float.NaN, MeanDepthM, Published = float.NaN;
         public bool WorstIsBottom;
         public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
+
+        /// <summary>Some segment is too warm for its guns and has less snow than they start at (the hub's reason, GunsFilled).</summary>
+        public bool WarmShort;
         public bool MadeShows;         // runtime only: made snow lies where the game's own snow is gone (TrailSnowRules.MadeShowsNext)
         public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
@@ -522,6 +525,7 @@ namespace SkiResortMod.Systems
             int lookBefore = LookKey(m);
             m.MakingAreaM2 = 0f;
             m.ColdAreaM2 = 0f;
+            m.WarmShort = false;
             m.WantAreaM2 = 0f;
             // Pass 1: the made pack melts at each segment's air, the natural read lands; the trail's gun state steps on the mean pack of
             // its cold segments (min(max(made, natural), stop), area weighted), as a 1.0.x run's does (one state per run). Per-segment restarts kept
@@ -602,6 +606,7 @@ namespace SkiResortMod.Systems
                     ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
                 if (coldSeason && cold)
                     m.ColdAreaM2 += m.AreaM2[i];
+                m.WarmShort |= gunKind && !cold && math.max(made, m.GunNatural(i)) < p.StopDepthM - p.RestartBandM;
                 if (RunSnowRules.PackGunsMaking(p, m.Gun[i], air, available) && (!e.Seasons || GunWeatherOk(air, p.FreezingC, e.Day, e.Raining)))
                 {
                     if (gunKind)
@@ -1217,6 +1222,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>Whether any segment's guns made snow in the last pass (plumes, the hub's gun line).</summary>
         public static bool AnyMaking(TrailSnowModel m) => m.MakingAreaM2 > 0f;
+
+        /// <summary>The guns rest because the snow is deep enough: the air at some segment is cold enough for them, and no segment is short
+        /// of the stop depth. False while one still wants snow: then the weather holds them (GunWeatherOk: rain, a mild day), or it lies too low
+        /// on the mountain (WarmShort). Both read as too warm.</summary>
+        public static bool GunsFilled(TrailSnowModel m)
+        {
+            if (!(m.ColdAreaM2 > 0f) || m.WarmShort)
+                return false;
+            for (int i = 0; i < m.Count; i++)
+                if (m.Gun[i] == RunSnowRules.PackGun.Running)
+                    return false;
+            return true;
+        }
 
         /// <summary>A gun makes snow only for the trail it stands beside: past this beyond the trail's half width (guns stand
         /// TrailPropRules.EdgeOutsideM outside the wall; the slack covers the half segment past the end centers), it is not its gun.</summary>

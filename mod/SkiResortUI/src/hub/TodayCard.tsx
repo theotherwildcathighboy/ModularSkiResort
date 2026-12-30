@@ -283,7 +283,7 @@ export function TodayCard(): JSX.Element {
   const noRiders = liftsNow.kind === "all" ? liftsWithoutRiders(riders && riders.ready ? riders.lifts : null, runningLiftIds(lifts, closedIds)) : 0;
   // some run, some do not: "2 of 7 running · 3 storm hold · 2 no power", each reason named (never "3 closed · no power: 2", which read as nested)
   const reasons = liftReasons(lifts, riders && riders.ready ? riders.lifts : null);
-  // the band's rows as StatusBlock shows them (a lift idle for the night or the season does not list its power): the empty Events line is
+  // the band's faults (the missing power of a lift idle for the night or the season is only a hint there): the empty Events line is
   // calm only while the band and the lifts show nothing wrong
   const bandNow = bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(lifts, nightIds, summer));
   const emptyWord = noEventsWord(reasons, bandNow.length > 0);

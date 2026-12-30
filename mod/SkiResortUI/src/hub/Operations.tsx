@@ -17,7 +17,7 @@ import type { BuildingRow, OperationsArea, OperationsState, RunLive, RunRow } fr
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  GROOMER_HA, LOSS_NAMES_MAX, ORDER_WORDS, PUMP_COLD, PUMP_HA, PUMP_TEMP_C, PUMP_WARM, OPS_UNITS_MAX, orderWord, pumpHaAt,
+  GROOMER_HA, LOSS_NAMES_MAX, ORDER_WORDS, PUMP_COLD, PUMP_HA, PUMP_STOP_C, PUMP_TEMP_C, PUMP_WARM, OPS_UNITS_MAX, orderWord, pumpHaAt,
 } from "./buildingRules";
 import type { OrderWord } from "./buildingRules";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
@@ -55,6 +55,8 @@ export function OperationsFold({ r, state, area, t }: { r: BuildingRow; state: O
   const n = (v: number): JSX.Element | string => numArg(v, Unit.Integer);
   const money = (v: number): JSX.Element | string => numArg(v, Unit.Money);
   const temp = (c: number): JSX.Element | string => numArg(c, Unit.Temperature, false, false);
+  const [armed, setArmed] = useState(false);
+  useResetAfter(armed, () => setArmed(false), 4000);
   const canBuy = shed ? state.canBuyGroomer : state.canBuyPump;
   const works = r.state === BUILDING_STATE.Open && !!area;
   const upkeepOfOne = numArg(shed ? state.groomerUpkeep : state.pumpUpkeep, Unit.MoneyPerMonth);
@@ -66,9 +68,13 @@ export function OperationsFold({ r, state, area, t }: { r: BuildingRow; state: O
           ? <LocText entry={HUB_FMT.opsGroomerTip} args={{ AREA: areaArg(GROOMER_HA, imperial), COST: upkeepOfOne }} />
           : <LocText entry={HUB_FMT.opsPumpTip} args={{ AREA: areaArg(PUMP_HA, imperial), TEMP: temp(PUMP_TEMP_C), COST: upkeepOfOne }} />} />
       <div className={styles.opsActions}>
-        <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={r.units >= OPS_UNITS_MAX || !canBuy}
-          onSelect={() => hubTriggers.operationsUnits(r.building, true)}>
-          <LocText entry={HUB_FMT.opsBuy} args={{ COST: money(shed ? state.groomerBuy : state.pumpBuy) }} />
+        <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, armed && styles.buttonOn)} disabled={r.units >= OPS_UNITS_MAX || !canBuy}
+          onSelect={() => {
+            setArmed(!armed);
+            if (armed) hubTriggers.operationsUnits(r.building, true);
+          }}>
+          {armed ? <LocText entry={HUB_FMT.opsConfirm} args={{ COST: money(shed ? state.groomerBuy : state.pumpBuy) }} />
+            : <LocText entry={HUB_FMT.opsBuy} args={{ COST: money(shed ? state.groomerBuy : state.pumpBuy) }} />}
         </Button>
         <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.segButtonNext)} disabled={r.units <= 1}
           onSelect={() => hubTriggers.operationsUnits(r.building, false)}>
@@ -101,7 +107,7 @@ function ShedWork({ area, open, units, t }: { area: OperationsArea; open: boolea
 function PumpWork({ area, season, units, t }: { area: OperationsArea; season: boolean; units: number; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial;
   const temp = (c: number): JSX.Element | string => numArg(c, Unit.Temperature, false, false);
-  const known = season && area.pumpEachHa > 0;   // C# read the air at the pump house; out of season the line names the reference
+  const known = season && area.pumpEachHa > 0 && area.airC <= PUMP_STOP_C;   // C# read the air at the pump house; out of season and too warm the line names the reference
   return (
     <>
       {area.order.length === 0 && area.gunsCost < 0 && <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>}
@@ -147,10 +153,12 @@ export function GunlessLine({ area, offer, t }: { area: OperationsArea; offer: {
         ]} />}>
           <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, armed && styles.buttonOn)} disabled={!area.canBuyGuns}
             onSelect={() => {
-              setArmed(!armed);
-              if (armed) hubTriggers.addAreaGuns(area.sign);
+              const buys = armed || area.gunsCost === 0;   // nothing to confirm when it is free
+              setArmed(!buys);
+              if (buys) hubTriggers.addAreaGuns(area.sign);
             }}>
-            {armed ? t(HUB_LOC.opsAddGunsAgain) : area.gunsCost === 0 ? t(HUB_LOC.opsAddGunsFree)
+            {armed ? <LocText entry={HUB_FMT.opsConfirm} args={{ COST: numArg(area.gunsCost, Unit.Money) }} />
+              : area.gunsCost === 0 ? t(HUB_LOC.opsAddGunsFree)
               : <LocText entry={HUB_FMT.opsAddGuns} args={{ COST: numArg(area.gunsCost, Unit.Money) }} />}
           </Button>
         </Tip>

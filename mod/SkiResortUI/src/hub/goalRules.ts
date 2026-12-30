@@ -30,6 +30,12 @@ export function buildsNow(g: SeasonGoalRow): boolean {
   return g.kind <= SEASON_GOAL.Lifts || g.kind >= SEASON_GOAL.Trails;
 }
 
+/** The goals with the season's result so far for its money goals. C# counts their finished months only, because a month that runs has no result
+ *  yet, and the season page beside them counts it. `net`: SeasonReportArea.net, null = not known or another season's. */
+export function goalsWithNet(goals: readonly SeasonGoalRow[], net: number | null): SeasonGoalRow[] {
+  return goals.map((g) => (net !== null && (g.kind === SEASON_GOAL.Profit || g.kind === SEASON_GOAL.Net) ? { ...g, now: net, holds: g.kind === SEASON_GOAL.Profit ? net > 0 : net >= g.goal } : g));
+}
+
 /** The filled part of a goal's bar, 0 to 1. A profit or a season without a loss is either there or not. */
 export function goalShare(g: SeasonGoalRow): number {
   if (g.holds || g.reached) return 1;

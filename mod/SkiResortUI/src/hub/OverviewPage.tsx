@@ -28,7 +28,7 @@ import { FirstSteps } from "./FirstSteps";
 import { compareSeason, lastKeyOf, monthBuckets, seasonFirstKey, setSeasonFirstMonth0 } from "./historyRules";
 import type { HistoryBucket } from "./historyRules";
 import {
-  bandRowsOf, bandRowsShown, dangerShown, factorRowsOf, foldBandRows, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, passFold,
+  bandRowsOf, bandRowsListed, dangerShown, factorRowsOf, foldBandRows, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, passFold,
   passesShown, planOf, planWindow, priceTurnedShown, todaySummer, trailsBySnow, trailsOf,
 } from "./hubRules";
 import type { NetRowId } from "./hubRules";
@@ -300,7 +300,7 @@ export function OverviewPage({ news }: { news?: boolean }): JSX.Element {
   const factors: readonly ProblemRow[] = factorRowsOf(problems, sign);
   const morning = morningsOf(mornings, resorts, sign), bare = !!morning.own && morning.own.choice === AVALANCHE_MORNING.NoPatrol;
   const rows = lookRows({
-    band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
+    band: foldBandRows(bandRowsListed(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l))).filter((p) => !bare || p.code !== PROBLEM.HazardClosed)),   // the morning row says it, with the way out
     findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: morning.own && !morning.own.quiet ? -1 : dangerShown(l),
     bare: bareLoads(loads, sign), firstSteps: steps, liftStep: steps && !liftDone(areaLifts), card, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });

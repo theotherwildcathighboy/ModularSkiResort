@@ -925,7 +925,7 @@ a10-finances-1080 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finance
 a10-finances-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "PricesTicket ¢65" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
 a10-finances-1080 | control | sliderHit #2 | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
-a10-finances-1080 | control | infoLine.foldRow.infoHeader "Season pass420 of 430 sold" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Season pass420 of 430 valid" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | infoLine.foldRow.infoHeader "Income+¢207,393-¢000,000+¢00" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | infoLine.foldRow.infoHeader "Running costs-¢34,155-¢000,0" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | infoLine.foldRow.seasonLink "Ski season 2026/27+¢1,492,97" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -968,7 +968,7 @@ a10-finances-2160 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finance
 a10-finances-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "PricesTicket ¢65" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
 a10-finances-2160 | control | sliderHit #2 | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
-a10-finances-2160 | control | infoLine.foldRow.infoHeader "Season pass420 of 430 sold" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Season pass420 of 430 valid" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | infoLine.foldRow.infoHeader "Income+¢207,393-¢000,000+¢00" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | infoLine.foldRow.infoHeader "Running costs-¢34,155-¢000,0" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | infoLine.foldRow.seasonLink "Ski season 2026/27+¢1,492,97" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-

@@ -20,7 +20,7 @@ import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, nextLooseTrail, noLiftRuns,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsListed, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, nextLooseTrail, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOverNight, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer, trailListOrder, trailsNightClosed, trailsOpenNow, trailsBySnow, trailsOf,
 } from "./hubRules";
@@ -548,8 +548,8 @@ export function StatusBlock({ statusRef, problemsRef, card }: {
   const liftState: TodayLifts = !sign ? { kind: "none" } : areaLifts(areaLiftRows, counts);
   const liftsOff = noLiftRuns(liftState);
   const limited = !!sign && !!l && l.runsOpen >= 0 && !todaySummer(l) && liftsLimited(liftReasons(areaLiftRows, counts), liftState);
-  // per-lift rows of one code fold into one; a lift idle for the night or the season does not list its power (hubRules.bandRowsShown)
-  const band = foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
+  // per-lift rows of one code fold into one; the power of a lift idle for the night or the season is a hint (hubRules.bandRowsListed)
+  const band = foldBandRows(bandRowsListed(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
   const reason = useValue(view$) === "overview" && !!sign;   // the Overview's own list has the problems

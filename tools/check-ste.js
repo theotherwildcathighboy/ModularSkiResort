@@ -76,7 +76,7 @@ function listTargets() {
 
 // Button labels with a word that the linter replaces and that a button needs: "Check delete" would be wrong. Exact key and text only: a changed
 // label is linted again.
-const BUTTON_LABELS = { 'SkiResort.Hub.TRAIL_DELETE_CONFIRM': 'Confirm delete' };
+const BUTTON_LABELS = { 'SkiResort.Hub.TRAIL_DELETE_CONFIRM': 'Confirm delete', 'SkiResort.Hub.OPERATIONS_FMT[Confirm]': 'Confirm: {COST}' };
 
 function playerTextFile(tmpDir) {
   const j = JSON.parse(fs.readFileSync(path.join(repo, 'locale', 'en-US.json'), 'utf8'));
