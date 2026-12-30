@@ -193,7 +193,14 @@ namespace SkiResortMod.Systems
             EndPlaces from = coach.AtEnd && coach.Place >= 0 ? PlacesOf(coach.Target, frame) : null;
             coach.LeftMarker = from != null && from.Lane != Entity.Null && coach.Place < from.Count ? MarkerOf(from, coach.Place) : Entity.Null;
             coach.Target = to;
-            coach.Place = FreePlace(to, coach, frame);
+            SetOff(coach, frame, hour);
+            Give(coach.Vehicle, to);
+        }
+
+        /// <summary>A ride to its target begins.</summary>
+        private void SetOff(Coach coach, uint frame, double hour)
+        {
+            coach.Place = FreePlace(coach.Target, coach, frame);
             coach.AtEnd = coach.New = false;
             m_PeopleRead = false;
             coach.Since = frame;
@@ -201,7 +208,6 @@ namespace SkiResortMod.Systems
             coach.LeftHour = hour;
             ForgetRoad(coach);
             coach.RestM = float.NaN;   // the last road's 0 m would call it near the stop until the game has found the new road
-            Give(coach.Vehicle, to);
         }
 
         private static bool IsByDay(Stop stop, double hour) => stop.Day.Runs && hour >= stop.Day.Start && hour < stop.Day.LastBus;

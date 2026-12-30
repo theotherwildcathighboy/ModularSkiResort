@@ -51,6 +51,13 @@ That middle is on the sidewalk, and a vehicle stops there with the heading it co
 - **Parked cars.** The game keeps a parking lane free where it has a `LaneOverlap` (a driveway). `TendCurbs` adds one per place that the stop's buses need,
   and `PathfindUpdated` for the free space. The game makes the overlaps new with the lanes and after each load, so nothing stays in a save. A car that is
   already there gets `FixParkingLocation`: the game moves it to the next free space, as after work on a road.
+- The curb is kept free for a stop that works and whose area is open. The same holds under a coach that is there or on its way. All other curbs go back to
+  the parked cars. The job runs until that is done, also when no stop works (`HoldsCurbs`).
+- **Two buildings on one curb.** A place is not free while a coach of another building has its place within one coach length on the same lane (`Holds`).
+  The number on the card leaves out the places that the other stop's coaches need (`PlacesFor`).
+- **A place that moves** (the building moved, or a new crossing split the road). A coach that stands takes the nearest free place within 20 m, and moves over
+  along the curb. With a longer way it drives there: `Again` tells the navigation to look for its lane. When no place is free, it stays where it is
+  until it leaves (`Stay`). The game would drive it onto the sidewalk.
 - A lodge with a car entrance (a `Road` spawn location) has the game's own place only: the game leads the coach to that entrance.
 
 ## The day of a coach
@@ -254,7 +261,10 @@ search for its bus lines ignores this rule (`RoutePathSystem`), the search of a 
 - During that wait the coach is not in time for anybody (`CanDrive`), and the jam rule leaves it on the road.
 - When this search has no answer either, the coach stands on a lane that leads nowhere. After an accident the game takes the nearest lane within 100 m, and
   that can be a parking lot or another private net. So `TendRoad` searches from the 6 nearest road pieces within 100 m, nearest first. With an answer
-  the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride.
+  the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride. A piece on a bridge above it, or below it, does not count (`IsLevel`).
+- **A new lane never by an empty `CarCurrentLane`.** The navigation takes a vehicle off a lane's `LaneObject` list only when it sees the old lane there. With an
+  empty one the list kept the coach, and cars waited for a coach that was gone. The job keeps the lanes and sets `Obsolete` (`Again`).
+- A stop whose curb lane has no road to it gets each ride by the second search, to the other side of the street. Such a ride teaches the timetable.
 - Without an answer from those pieces too, the road is really missing. The coach looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the
   system removes it. Its people wait at their stop, or get off there when they ride home.
 - An accident during `Pending` clears the mark (nobody would search after it).
