@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace SkiTestBridge
 {
-    /// <summary>One half of a pair: the ski mod's systems on or off for a fixed number of simulation steps.</summary>
+    /// <summary>One half of a pair: the mod's systems on or off for a fixed number of simulation steps.</summary>
     public sealed class PerfAbHalf
     {
         public int Index;

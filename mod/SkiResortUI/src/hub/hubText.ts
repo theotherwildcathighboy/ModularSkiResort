@@ -545,7 +545,7 @@ export const HUB_LOC = {
   liftRuns: ["SkiResort.Hub.LIFT_RUNS", "Trails served"],
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
   // hubRules.liftCostReason picks the key. A lift without power pays a quarter, or a tenth with no open trail: its line names no share.
-  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "A quarter of the upkeep: no power"],
+  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Reduced upkeep: no power"],
   liftCostReducedDestroyed: ["SkiResort.Hub.LIFT_COST_REDUCED[Destroyed]", "Reduced upkeep: destroyed"],
   liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "A quarter of the upkeep while the lift is unfinished"],
   liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "A quarter of the upkeep while a section is missing"],

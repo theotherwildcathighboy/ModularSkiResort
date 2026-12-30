@@ -1,4 +1,4 @@
-// `perf abStart | abRead | abStop`: switches the ski mod's systems on and off every few hundred simulation steps, inside the game loop, and
+// `perf abStart | abRead | abStop`: switches the mod's systems on and off every few hundred simulation steps, inside the game loop, and
 // times every frame (tools/perf-budget.ps1; ref/measuring.md "Perf budget gate"). A throwaway copy of a save only. The rule is PerfAbRules.cs.
 
 using System;

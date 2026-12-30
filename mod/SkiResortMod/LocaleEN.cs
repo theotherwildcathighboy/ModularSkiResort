@@ -2095,7 +2095,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_COST", "Upkeep" },
                 // A lift without power pays a quarter, or a tenth while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf):
                 // the line names no share.
-                { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "A quarter of the upkeep: no power" },
+                { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Reduced upkeep: no power" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[Destroyed]", "Reduced upkeep: destroyed" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "A quarter of the upkeep while the lift is unfinished" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "A quarter of the upkeep while a section is missing" },
