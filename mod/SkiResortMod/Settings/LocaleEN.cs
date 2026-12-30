@@ -525,7 +525,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSkiAreaRadius)),
                     "A ring shows how far a ski area reaches. You see it around a sign you place or select, and around every sign " +
                     "while you place a trail, lift or resort building. A blue ring shows the parking radius of an A-frame, Chalet or " +
-                    "Grand lodge you place or select. Default on."
+                    "Grand lodge you place or select. A turquoise circle shows the homes within a walk of a Ski Bus Stop you place. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftBuildAids)),

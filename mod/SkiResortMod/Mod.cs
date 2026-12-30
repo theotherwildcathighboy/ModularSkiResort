@@ -872,6 +872,9 @@ namespace SkiResortMod
             // Ski area ring (the radius option on the ground). Before OverlayRenderSystem (same reason as the snow line). ONE anchor only.
             // Gated by ShowSkiAreaRadius inside. Game mode only.
             updateSystem.UpdateBefore<SkiAreaRingOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // Who lives near a Ski Bus Stop on the cursor. Before OverlayRenderSystem (same reason). ONE anchor only. It reads the area ring's
+            // Depot: a frame of lag at most. Game mode only. Writes nothing.
+            updateSystem.UpdateBefore<SkiBusWalkOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
             // Base area outlines and names while the hub is open. Before OverlayRenderSystem (same reason). ONE anchor only.
             updateSystem.UpdateBefore<SkiBaseAreaOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
