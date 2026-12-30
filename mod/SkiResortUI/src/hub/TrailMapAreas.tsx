@@ -125,7 +125,7 @@ export function AreaCard({ t, map, area, heightRem, rows, sbs, onDone }: { t: Tr
       <Button key={key} focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapAreaLine, styles.mapAreaPick) }} disabled={!can} onSelect={() => show(key)}>
         <div className={cx(styles.mapAreaText, styles.mapAreaLift)}>{x.name}</div>
         <div className={cx(styles.mapAreaText, styles.mapAreaWhere)}>{where}</div>
-        <Glyph src="Media/Glyphs/StrokeArrowDown.svg" className={styles.mapAreaDown} />
+        <Glyph src="Media/Glyphs/ThickStrokeArrowDown.svg" className={styles.mapAreaDown} />
       </Button>
     );
   };

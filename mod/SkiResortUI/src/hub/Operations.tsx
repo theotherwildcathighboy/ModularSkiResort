@@ -189,7 +189,7 @@ const ORDER_WORD: Readonly<Record<OrderWord, LocEntry>> = {
 
 function MoveButton({ step, off, trail, t }: { step: number; off: boolean; trail: Entity; t: Translate }): JSX.Element {
   const first = step === SNOW_ORDER_STEP.First;
-  const glyph = <Glyph src={step === SNOW_ORDER_STEP.Later ? "Media/Glyphs/StrokeArrowDown.svg" : "Media/Glyphs/StrokeArrowUp.svg"} className={styles.rowToggleGlyph} />;
+  const glyph = <Glyph src={step === SNOW_ORDER_STEP.Later ? "Media/Glyphs/ThickStrokeArrowDown.svg" : "Media/Glyphs/ThickStrokeArrowUp.svg"} className={styles.rowToggleGlyph} />;
   const face = first ? <div className={styles.orderFirst}><div className={styles.orderFirstBar} />{glyph}</div> : glyph;   // the arrow under a bar
   if (off) return <div className={cx(styles.rowToggle, styles.rowToggleOff)}>{face}</div>;
   return (

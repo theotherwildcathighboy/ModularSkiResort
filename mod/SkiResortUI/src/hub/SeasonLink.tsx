@@ -6,7 +6,6 @@
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
 import { sameEntity, seasonReport$ } from "../bindings";
 import type { SeasonReportArea } from "../bindings";
@@ -14,7 +13,7 @@ import type { Translate } from "../l10n";
 import { seasonIsOneYear } from "./historyRules";
 import { seasonPick$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { Glyph, LocText, SignedNum, Tip, cx } from "./parts";
+import { Glyph, LocText, NetNum, Tip, cx } from "./parts";
 import styles from "./hub.module.scss";
 
 const pad2 = (n: number): string => String(((n % 100) + 100) % 100).padStart(2, "0");
@@ -38,7 +37,7 @@ export function SeasonLink({ sign, t, header }: { sign: Entity; t: Translate; he
       <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink, header && styles.infoHeader, header && styles.pagerKeepTail) }}
         onSelect={() => { seasonPick$.update(-1); view$.update("season"); }}>
         <div className={styles.infoLabel}><SeasonName season={r.season} /></div>
-        <div className={styles.infoValue}><SignedNum value={r.net} unit={Unit.Money} /></div>
+        <div className={styles.infoValue}><NetNum value={r.net} /></div>
         <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.seasonLinkMark} />
       </Button>
     </Tip>

@@ -142,7 +142,7 @@ function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX
   const again = card.lines.find((l) => l.fact === CARD_FACT.Restart);
   const never = card.lines.some((l) => l.fact === CARD_FACT.NoRestart);
   const button = (
-    <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, armed && styles.buttonOn)} disabled={!stop && !card.payable}
+    <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, armed && styles.deleteArmed)} disabled={!stop && !card.payable}
       onSelect={() => {
         if (!stop) hubTriggers.makeLodge(card.building);
         else if (armed) hubTriggers.stopLodge(card.building);

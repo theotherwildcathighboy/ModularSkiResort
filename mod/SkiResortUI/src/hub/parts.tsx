@@ -492,6 +492,12 @@ export function SignedNum({ value, unit }: { value: number; unit: Unit }): JSX.E
   return <NumText value={value} unit={unit} signed={value !== 0} />;
 }
 
+/** A net result that stands as a headline: green for a profit, red for a loss, on every page. Tooltips and change columns use SignedNum. */
+export function NetNum({ value }: { value: number }): JSX.Element {
+  const n = Math.round(value);
+  return <span className={n > 0 ? styles.scoreGood : n < 0 ? styles.scoreBad : undefined}><SignedNum value={n} unit={Unit.Money} /></span>;
+}
+
 /** The "≈" / "…" slot before a value (fixed width, and an empty slot keeps its width) */
 export function MarkSlot({ mark }: { mark: "≈" | "…" | null }): JSX.Element {
   return <div className={styles.markSlot}>{mark ?? ""}</div>;
@@ -575,6 +581,7 @@ export function SubLine({ children, tip }: { children: string | JSX.Element; tip
 }
 
 /** A row that opens in place has its arrow at the end, down or up. A row that goes to a page has one to the right. */
+export const GLYPH_MAP = "Media/Game/Icons/MapMarker.svg";
 export const GLYPH_MORE = "Media/Glyphs/ThickStrokeArrowDown.svg";
 export const GLYPH_LESS = "Media/Glyphs/ThickStrokeArrowUp.svg";
 
@@ -710,6 +717,15 @@ export function DeleteButton({ labels, lines, armed, setArmed, onDelete }: {
         {armed ? labels[1] : labels[0]}
       </Button>
     </Tip>
+  );
+}
+
+/** The mark at the end of a row that opens something: the map pin flies the camera to a place, the arrow opens a hub page. */
+export function GoMark({ open, map }: { open: boolean; map: boolean }): JSX.Element {
+  return (
+    <div className={styles.lookGo}>
+      {open && <Glyph src={map ? GLYPH_MAP : "Media/Glyphs/ThickStrokeArrowRight.svg"} className={map ? styles.lookPin : styles.lookGoGlyph} />}
+    </div>
   );
 }
 

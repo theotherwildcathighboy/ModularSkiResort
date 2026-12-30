@@ -56,19 +56,6 @@ function spacingTip(t: Translate, what: "guns" | "lights", catTrack: boolean, pa
   return <TipLines lines={[...lines, fee]} />;
 }
 
-/* An On / Off row. `on` null = the feature is not carried: both disabled, the tip says why. */
-function OnOffRow({ caption, tip, on, onSet }: { caption: string; tip: string; on: boolean | null; onSet: (on: boolean) => void }): JSX.Element {
-  const t = useT();
-  const carried = on !== null;
-  return (
-    <div className={styles.quickRow}>
-      <Caption text={caption} />
-      <Act label={t(HUB_LOC.runPropsOn)} tip={tip} on={on === true} disabled={!carried} onSelect={() => onSet(true)} />
-      <Act label={t(HUB_LOC.runPropsOff)} tip={tip} next on={on === false} disabled={!carried} onSelect={() => onSet(false)} />
-    </div>
-  );
-}
-
 /** The terrain park features' tooltips, by PARK_PICKS name (the build dock's palette, BuildDock.tsx). */
 export const PARK_FEATURE_TEXT: Readonly<Record<(typeof PARK_PICKS)[number], LocEntry>> = {
   KICKER_S: HUB_LOC.parkFeatureKickerS, KICKER_M: HUB_LOC.parkFeatureKickerM, KICKER_L: HUB_LOC.parkFeatureKickerL, RAIL: HUB_LOC.parkFeatureRail,
@@ -95,8 +82,9 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
     : null;
   return (
     <>
-      <OnOffRow caption={t(HUB_LOC.trailPark)} tip={t(HUB_LOC.trailParkTip)} on={row.park}
-        onSet={(on) => hubTriggers.setTrailPark(row.entity, on)} />
+      <div className={styles.quickRow}>
+        <ToggleAct label={t(HUB_LOC.trailPark)} tip={t(HUB_LOC.trailParkTip)} on={row.park} onSelect={() => hubTriggers.setTrailPark(row.entity, !row.park)} />
+      </div>
       {/* Off keeps the layout (saved and paid, not built, not billed) */}
       {!row.park && n > 0 && (
         <div className={styles.dimLine}>
@@ -231,8 +219,10 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
       {/* The stats; Groomed / Snowmaking / Night lights are the row's toggles (RunList rowToggles) */}
       <TrailStats row={row} live={stats.live} liftName={stats.liftName} gating={stats.gating} night={stats.night} closedSeason={stats.closedSeason} />
       {!bowl && <GroundRow row={row} />}
-      <OnOffRow caption={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)}
-        on={bowl ? null : !row.signsOff} onSet={(on) => hubTriggers.setTrailSigns(row.entity, on)} />
+      <div className={styles.quickRow}>
+        <ToggleAct label={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)} on={!bowl && !row.signsOff} disabled={bowl}
+          onSelect={() => hubTriggers.setTrailSigns(row.entity, row.signsOff)} />
+      </div>
       {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} why={parkWhy} />}
     </>
   );

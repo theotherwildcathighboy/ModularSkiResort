@@ -16,9 +16,9 @@ import { BarChart, HISTORY_COLOR } from "./HistoryChart";
 import { axisLabels, bucketTitle, slotsOf } from "./HistoryView";
 import { monthOfKey, niceMax } from "./historyRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Act, Glyph, LocText, Num, PagePart, SignedNum, TipLines, cx, numArg } from "./parts";
+import { Act, AssetIcon, LocText, NetNum, Num, PagePart, SignedNum, TipLines, cx, numArg } from "./parts";
 import { SeasonName } from "./SeasonLink";
-import { STAR_GLYPH, StarMarks } from "./ResortStars";
+import { StarMarks } from "./ResortStars";
 import { CardGoals } from "./SeasonGoals";
 import { starsOf } from "./starRules";
 import type { SeasonCard as Card } from "./starRules";
@@ -59,7 +59,7 @@ export function SeasonCard({ sign, name, card, watch, onClose, t }: { sign: Enti
         </div>
         {card.record > 0 && (
           <div className={styles.cardStamp}>
-            <Glyph src={STAR_GLYPH} className={styles.cardStampGlyph} />
+            <AssetIcon src="Media/Game/Icons/Trophy.svg" className={styles.cardStampGlyph} />
             <div>
               <div className={styles.cardStampTitle}>{t(HUB_LOC.cardRecord)}</div>
               <div className={styles.cardStampText}><LocText entry={HUB_FMT.cardMore} args={{ N: numArg(round(card.record), Unit.Integer) }} /></div>
@@ -68,7 +68,7 @@ export function SeasonCard({ sign, name, card, watch, onClose, t }: { sign: Enti
         )}
       </div>
       <CardRow name={t(HUB_LOC.historyGuests)} value={<Num value={round(card.guests)} unit={Unit.Integer} />} before={b && before(b.guests, Unit.Integer)} />
-      <CardRow name={t(HUB_LOC.historyNet)} value={<SignedNum value={round(card.net)} unit={Unit.Money} />} before={b && before(b.net, Unit.Money)} />
+      <CardRow name={t(HUB_LOC.historyNet)} value={<NetNum value={card.net} />} before={b && before(b.net, Unit.Money)} />
       {card.rides >= 0 && <CardRow name={t(HUB_LOC.cardRides)} value={<Num value={card.rides} unit={Unit.Integer} />} before={b && b.rides >= 0 && before(b.rides, Unit.Integer)} />}
       {card.best && <CardRow name={t(HUB_LOC.historyBestMonth)} value={monthName(monthOfKey(card.best.key), t)}
           before={<LocText entry={HUB_FMT.cardGuests} args={{ N: numArg(round(card.best.guests), Unit.Integer) }} />} />}

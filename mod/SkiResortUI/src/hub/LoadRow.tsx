@@ -17,7 +17,7 @@ import { avalancheWord } from "./AvalancheSize";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { openTrail, view$ } from "./hubState";
 import { Option } from "./MorningRow";
-import { Glyph, InfoLine, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
+import { GLYPH_MAP, Glyph, InfoLine, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
 /** LoadsRow names this many trails. */
@@ -80,7 +80,7 @@ export function LoadsRow({ of, t }: { of: readonly SnowLoad[]; t: Translate }): 
   const link = (key: string, name: JSX.Element | string, onSelect: () => void): JSX.Element => (
     <Button key={key} focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.headLink, styles.loadLink) }} onSelect={onSelect}>
       <div className={styles.loadLinkName}>{name}</div>
-      <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.headLinkGlyph} />
+      <Glyph src={GLYPH_MAP} className={styles.headLinkPin} />
     </Button>
   );
   const rest = of.length - MOST_LINKS;

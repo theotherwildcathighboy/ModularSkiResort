@@ -29,7 +29,7 @@ import {
 } from "./hubRules";
 import type { Budgets, ClosedWhy, PassPlan, PlanWindow, SchoolState } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, demandWordEntry, monthName, monthShortName } from "./hubText";
-import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, SubLine, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits } from "./parts";
+import { Divider, InfoLine, LocText, NetNum, Num, PagePart, SignedNum, StableWidth, SubLine, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples } from "./parts";
 import { currentResort, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
@@ -92,7 +92,6 @@ function MoneyHeader({ l, month, samples, t }: { l: ResortLive | null; month: st
   return (
     <InfoLine
       header
-      info
       label={t(HUB_LOC.sectionMoney)}
       value={<Cell samples={samples}>
         <LocText entry={HUB_FMT.moneyColMonth} args={{ MONTH: month }} />
@@ -304,7 +303,7 @@ function NetRow({ l, samples, t }: { l: ResortLive | null; samples: NumberSample
     <InfoLine
       label={t(HUB_LOC.moneyNet)}
       mark={l && l.netEstimated ? "≈" : null}
-      value={<Cell samples={samples}>{l ? <SignedNum value={l.netMonth} unit={Unit.Money} /> : DASH}</Cell>}
+      value={<Cell samples={samples}>{l ? <NetNum value={l.netMonth} /> : DASH}</Cell>}
       tip={t(HUB_LOC.moneyTipNet)}
     />
   );

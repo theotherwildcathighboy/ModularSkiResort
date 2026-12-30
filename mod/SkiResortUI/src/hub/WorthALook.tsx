@@ -15,6 +15,7 @@ import { Unit } from "cs2/l10n";
 import { SEASON_FINDING, hiddenHints$, hubTriggers, news$, resorts$, sameEntity } from "../bindings";
 import type { AvalancheMorning, LiftRow, ProblemRow, ResortLive, ResortRow, SnowLoad } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
+import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { DANGER_WORDS, dangerShown, problemVariant } from "./hubRules";
 import type { ProblemVariant } from "./hubRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
@@ -26,8 +27,7 @@ import { LoadRow, LoadsRow } from "./LoadRow";
 import { MorningAway, MorningRow } from "./MorningRow";
 import { forToday, hintCount, lookLayout, putAside } from "./overviewRules";
 import type { LookRow, LookWorth, PutAside } from "./overviewRules";
-import { AssetIcon, GLYPH_LESS, GLYPH_MORE, Glyph, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg } from "./parts";
-import { STAR_GLYPH } from "./ResortStars";
+import { AssetIcon, Glyph, GoMark, InfoLine, LocText, PagePart, SignedNum, Tip, cx, numArg } from "./parts";
 import { FINDING_ICON, findingFact, findingLever } from "./SeasonView";
 import { BandText, ProblemIconEl, ProblemText, bandClick, bandTip, runClick } from "./StatusBlock";
 import styles from "./hub.module.scss";
@@ -97,7 +97,7 @@ function WorthCell({ worth, t }: { worth: LookWorth; t: Translate }): JSX.Elemen
   );
 }
 
-interface RowParts { icon: JSX.Element; title: JSX.Element | string; detail: JSX.Element | string | null; tip: JSX.Element | null; open: (() => void) | null }
+interface RowParts { icon: JSX.Element; title: JSX.Element | string; detail: JSX.Element | string | null; tip: JSX.Element | null; open: (() => void) | null; map?: boolean }
 
 export interface LookContext { live: ResortLive | null; lifts: readonly LiftRow[]; factors: readonly ProblemRow[]; sign: ResortRow["sign"]; t: Translate }
 
@@ -108,7 +108,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
       const p = r.band.row, click = bandClick(r.band);
       return {
         icon: <ProblemIconEl p={p} className={styles.lookIcon} />, title: <BandText b={r.band} t={t} />, detail: costText(p, t), tip: bandTip(r.band, c.factors, live, t),
-        open: click ? () => runClick(click, p) : null,
+        open: click ? () => runClick(click, p) : null, map: click === "lift" || click === "sign",
       };
     }
     case "finding":
@@ -119,7 +119,7 @@ function rowParts(r: LookRow, c: LookContext): RowParts {
       };
     case "card":
       return {
-        icon: <Glyph src={STAR_GLYPH} className={cx(styles.lookIcon, styles.starMarkOn)} />,
+        icon: <AssetIcon src="Media/Game/Icons/Calendar.svg" className={styles.lookIcon} />,
         title: t(r.running ? HUB_LOC.cardLast : HUB_LOC.cardOver), detail: <LocText entry={HUB_FMT.cardHint} args={{ N: numArg(r.guests, Unit.Integer) }} />, tip: null,
         open: () => { seasonPick$.update(r.season); seasonCard$.update(r.season); view$.update("season"); },
       };
@@ -163,7 +163,7 @@ function AsideText({ r, a, t }: { r: LookRow; a: PutAside; t: Translate }): JSX.
 /** `aside`: the row is put aside. It says until when and has the button that brings it back, as Undo with `fresh` (its height at the click). */
 function Row({ r, c, aside, fresh, onHide }: { r: LookRow; c: LookContext; aside: PutAside | null; fresh: string | null; onHide: (id: string, height: string) => void }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
-  const { icon, title, detail, tip, open } = rowParts(r, c), hidden = aside !== null;
+  const { icon, title, detail, tip, open, map } = rowParts(r, c), hidden = aside !== null;
   const inner = (
     <>
       {icon}
@@ -172,7 +172,7 @@ function Row({ r, c, aside, fresh, onHide }: { r: LookRow; c: LookContext; aside
         {aside ? <div className={styles.lookDetail}><AsideText r={r} a={aside} t={c.t} /></div> : detail !== null && <div className={styles.lookDetail}>{detail}</div>}
       </div>
       {!hidden && r.worth && <WorthCell worth={r.worth} t={c.t} />}
-      {!hidden && <div className={styles.lookGo}>{open && <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.lookGoGlyph} />}</div>}
+      {!hidden && <GoMark open={open !== null} map={!!map} />}
     </>
   );
   return (
@@ -251,9 +251,9 @@ export function WorthALook({ rows, morning, c }: { rows: { faults: readonly Look
       )}
       {top.map(row)}
       {more.length > 0 && (
-        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, moreOpen && styles.foldRowOpen, styles.lookMore) }} onSelect={() => toggleFold("overview", "more")}>
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, moreOpen && styles.foldRowOpen) }} onSelect={() => toggleFold("overview", "more")}>
+          <Glyph src={moreOpen ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
           <div className={styles.infoLabel}><LocText entry={HUB_FMT.ovMore} args={{ N: numArg(more.length, Unit.Integer) }} /></div>
-          <Glyph src={moreOpen ? GLYPH_LESS : GLYPH_MORE} className={styles.foldEnd} />
         </Button>
       )}
       {moreOpen && more.map(row)}

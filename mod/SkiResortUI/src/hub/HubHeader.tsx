@@ -73,7 +73,7 @@ function AreaNameButton({ name, sign, unlinked, t }: { name: string; sign: Entit
       >
         <div className={cx(styles.areaNameText, unlinked && styles.warnText)}>{name}</div>
         {!unlinked && <StarCount sign={sign} />}
-        <Glyph src={open ? "Media/Glyphs/StrokeArrowUp.svg" : "Media/Glyphs/StrokeArrowDown.svg"} className={styles.areaChevron} />
+        <Glyph src={open ? "Media/Glyphs/ThickStrokeArrowUp.svg" : "Media/Glyphs/ThickStrokeArrowDown.svg"} className={styles.areaChevron} />
       </Button>
     </Tip>
   );
