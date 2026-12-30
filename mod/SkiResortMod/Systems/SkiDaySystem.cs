@@ -340,7 +340,7 @@ namespace SkiResortMod.Systems
         private long m_LoadSent, m_LoadCars, m_LoadArrived, m_LoadGone, m_LoadRetargeted, m_LoadRetargetedAtOrigin,
                      m_LoadExpired, m_LoadLeft, m_LoadArrivedNoLeisure, m_LoadOrphaned;
         private int m_CostPasses, m_CostWait, m_CostMeasurements, m_CostArmDay = int.MinValue;
-        private double m_CostSumMs, m_CostMaxMs, m_RebuildSumMs, m_RebuildMaxMs, m_CostWaitMs;
+        private double m_CostSumMs, m_CostMaxMs, m_RebuildSumMs, m_RebuildMaxMs, m_CostWaitMs, m_OwnWaitMs;
         // the step clock of the pass under way (after apply, month, census and scan, climate, snapshot, schedule) and the steps of the
         // slowest measured pass (ms)
         private readonly long[] m_StepAt = new long[6];
@@ -1548,6 +1548,7 @@ namespace SkiResortMod.Systems
                 long t0 = Stopwatch.GetTimestamp();
 
                 m_PassHandle.Complete();            // 1. scheduled one interval ago: already done
+                m_OwnWaitMs = SkiFrameCost.Ms(t0);
                 HandPlans();                        // 1b. the pass holders' plans of that pass (SkiDaySystem.Holders.cs)
                 if (m_PassInFlight)
                     ApplyPass();                    // 2.
@@ -2462,7 +2463,7 @@ namespace SkiResortMod.Systems
         private static string CityCostText(in SkiDayCityMonth city)
         {
             return city.CostPasses > 0
-                ? Invariant($"pass cost mean {city.CostSumMs / city.CostPasses:F3} ms, max {city.CostMaxMs:F3} ms at {ClockText(city.CostMaxMinute)} over ") +
+                ? Invariant($"pass cost mean {city.CostSumMs / city.CostPasses:F3} ms, max {city.CostMaxMs:F3} ms at {ClockText(city.CostMaxMinute)} (of it {city.CostMaxWaitMs:F3} ms waiting for the pass before) over ") +
                   Invariant($"{city.CostPasses} passes with work")
                 : "pass cost: no pass with work";
         }
@@ -4723,6 +4724,7 @@ namespace SkiResortMod.Systems
                 if (ms > m_CityThis.CostMaxMs)
                 {
                     m_CityThis.CostMaxMs = ms;
+                    m_CityThis.CostMaxWaitMs = m_OwnWaitMs;
                     m_CityThis.CostMaxMinute = SkiDayTiming.MinuteOfDay(m_Time.normalizedTime); // the clock of the maximum
                 }
             }
@@ -5796,6 +5798,7 @@ namespace SkiResortMod.Systems
         {
             public int WalkPasses, Walked, FreshLocals, FreshTourists, FreshWithCar, ShoppingNeed;
             public double CostSumMs, CostMaxMs;
+            public double CostMaxWaitMs;   // of CostMaxMs: the wait for the job of the pass before
             public int CostPasses;
             public int CostMaxMinute; // the clock of CostMaxMs
         }
