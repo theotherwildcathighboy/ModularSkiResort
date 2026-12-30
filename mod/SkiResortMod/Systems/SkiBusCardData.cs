@@ -36,6 +36,8 @@ namespace SkiResortMod.Systems
         /// <summary>When the next bus leaves the stop for the hill, and when the last bus of the day leaves the hill lodge. Hours on the clock,
         /// counted from the midnight that today began with: 8.5 = today 08:30, 32.5 = tomorrow 08:30, 24.25 = 00:15 in the coming night.</summary>
         public double NextUpHour, LastHomeHour;
+        /// <summary>The next bus is the early one of a powder day.</summary>
+        public bool PowderRun;
         /// <summary>People on this stop's buses now, both ways together.</summary>
         public int OnBoard;
         /// <summary>Since midnight: people its buses took to the hill, and people who wanted to go and found no seat all day.</summary>
@@ -53,7 +55,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>bindings.ts BUS_DAY: how the time of the next bus reads. APPEND ONLY.</summary>
-    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2 }
+    public enum BusDay : byte { Today = 0, Tomorrow = 1, Now = 2, Powder = 3 }
 
     public static class SkiBusCardRules
     {
@@ -119,7 +121,7 @@ namespace SkiResortMod.Systems
                 OpenMonth = card.Why == BusWhyNot.AreaClosed && openMonth >= 0 && openMonth < 12 ? openMonth : -1,
             };
             row.AllSeats = row.OnBoard >= 0 ? card.Buses * card.Seats : -1;
-            row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : BusDay.Today;
+            row.NextDay = row.NextMin < 0 ? BusDay.Today : card.NextUpHour >= 24.0 ? BusDay.Tomorrow : card.NextUpHour <= hour ? BusDay.Now : card.PowderRun ? BusDay.Powder : BusDay.Today;
             return true;
         }
 

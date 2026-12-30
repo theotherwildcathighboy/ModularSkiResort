@@ -21,6 +21,7 @@ namespace SkiResortMod.Systems
         public const string KeyDepotOne = "SkiResort.Tooltip.DEPOT_PEOPLE_ONE";
         public const string KeyDepotNobody = "SkiResort.Tooltip.DEPOT_PEOPLE_NONE";
         public const string KeyDepotNoLodge = "SkiResort.Tooltip.DEPOT_NO_LODGE";
+        public const string KeyDepotDropOff = "SkiResort.Tooltip.DEPOT_DROP_OFF";
 
         public const string KeyCannon = "SkiResort.Tooltip.CANNON_COVERS";
         public const string KeyCannonOne = "SkiResort.Tooltip.CANNON_COVERS_ONE";
@@ -32,7 +33,7 @@ namespace SkiResortMod.Systems
 
         private SkiAreaRingOverlaySystem m_Rings;
         private SkiCoverageOverlaySystem m_Coverage;
-        private StringTooltip m_Cannon, m_CannonPatrol, m_CannonBehind;
+        private StringTooltip m_Cannon, m_CannonPatrol, m_CannonBehind, m_DropOff;
         private int m_CannonUnits = -1;
         private SkiCoverageOverlaySystem.CannonGhost m_CannonShown;
         private StringTooltip m_Line;
@@ -54,6 +55,7 @@ namespace SkiResortMod.Systems
             m_Cannon = new StringTooltip { path = "skiCannon" };
             m_CannonPatrol = new StringTooltip { path = "skiCannonPatrol", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonPatrol) };
             m_CannonBehind = new StringTooltip { path = "skiCannonBehind", color = TooltipColor.Warning, value = LocalizedString.Id(KeyCannonBehind) };
+            m_DropOff = new StringTooltip { path = "skiDepotDropOff", color = TooltipColor.Info, value = LocalizedString.Id(KeyDepotDropOff) };
             m_Line = new StringTooltip
             {
                 path = "skiParkingRing",
@@ -87,6 +89,11 @@ namespace SkiResortMod.Systems
                 if (cannon.Shown)
                 {
                     ShowCannon(cannon);
+                    return;
+                }
+                if (spot == SkiDayRules.DepotSpot.DropOff)
+                {
+                    AddMouseTooltip(m_DropOff);   // nobody gets on there in the morning: no line about the people nearby
                     return;
                 }
                 if (spot != SkiDayRules.DepotSpot.None)

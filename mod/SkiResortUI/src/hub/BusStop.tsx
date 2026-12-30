@@ -43,6 +43,7 @@ export function NextBus({ min, day }: { min: number; day: number }): JSX.Element
   const t = useT();
   const TIME = clockText(min, useTwelveHour()) ?? "";
   if (day === BUS_DAY.Now) return <>{t(HUB_LOC.busNow)}</>;
+  if (day === BUS_DAY.Powder) return <LocText entry={HUB_FMT.busPowder} args={{ TIME }} />;
   return day === BUS_DAY.Tomorrow ? <LocText entry={HUB_FMT.busTomorrow} args={{ TIME }} /> : <LocText entry={HUB_FMT.busToday} args={{ TIME }} />;
 }
 
@@ -93,7 +94,7 @@ export function BusStopFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Elem
           )}
         </div>
       )}
-      {s.nextMin >= 0 && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(HUB_LOC.busNextTip)} />}
+      {s.nextMin >= 0 && <InfoLine sub label={t(HUB_LOC.busNext)} value={<NextBus min={s.nextMin} day={s.nextDay} />} tip={t(s.nextDay === BUS_DAY.Powder ? HUB_LOC.busPowderTip : HUB_LOC.busNextTip)} />}
       {s.lastMin >= 0 && <InfoLine sub label={t(HUB_LOC.busLast)} value={<BusClock min={s.lastMin} />} tip={t(HUB_LOC.busLastTip)} />}
       {s.onBoard >= 0 && <InfoLine sub label={t(HUB_LOC.busOnBoard)} value={ofMax(s.onBoard, s.allSeats)} />}
       {s.brought >= 0 && <InfoLine sub label={t(HUB_LOC.busBrought)} value={n(s.brought)} tip={t(HUB_LOC.busBroughtTip)} />}

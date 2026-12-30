@@ -1616,6 +1616,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUS_STOP[Monthly]", "Ski buses" },
                 { "SkiResort.Hub.BUS_STOP_TIP[Night]", "The buses stay at the stop overnight." },
                 { "SkiResort.Hub.BUS_STOP_TIP[Next]", "The first bus arrives about when the lifts open. On a slow road, the bus leaves earlier." },
+                { "SkiResort.Hub.BUS_STOP_TIP[Powder]", "On a powder day, the first of two or more buses leaves up to an hour earlier." },
                 { "SkiResort.Hub.BUS_STOP_TIP[Last]", "The last bus leaves the hill lodge about an hour after the lifts close." },
                 { "SkiResort.Hub.BUS_STOP_TIP[Brought]", "People this stop's buses took to the hill since midnight." },
                 { "SkiResort.Hub.BUS_STOP_TIP[NoSeat]", "To take everyone, add a bus." },
@@ -3009,6 +3010,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS_FMT[GuestLossMore]", "{N} more trails" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}" },
                 { "SkiResort.Hub.BUS_STOP_FMT[Today]", "Leaves at {TIME}" },
+                { "SkiResort.Hub.BUS_STOP_FMT[Powder]", "Powder day: leaves at {TIME}" },
                 { "SkiResort.Hub.BUS_STOP_FMT[Tomorrow]", "Leaves tomorrow at {TIME}" },
                 { "SkiResort.Hub.BUS_STOP_FMT[SeatsTip]", "A ski bus seats {SEATS}." },
                 { "SkiResort.Hub.BUS_STOP_FMT[RoomTip]", "The stop can have {N} at most, because its curb has no room for another bus." },
@@ -3672,6 +3674,8 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.DEPOT_PEOPLE_ONE", "1 person lives within a walk of {DIST}." },
                 { "SkiResort.Tooltip.DEPOT_PEOPLE_NONE", "Nobody lives within a walk of {DIST}." },
                 { "SkiResort.Tooltip.DEPOT_NO_LODGE", "This ski area has no lodge, so no ski bus comes to this stop." },
+                // A Ski Bus Station within SkiBusStationPlan.DropOffM of a lodge of its ski area.
+                { "SkiResort.Tooltip.DEPOT_DROP_OFF", "This station will be the drop-off at the hill. All ski buses of this ski area end here, and people walk to the lodge." },
                 // The same system while an avalanche cannon is placed: the trails that no other cannon covers. {DIST} = AvalancheCannonRules.ReachM.
                 { "SkiResort.Tooltip.CANNON_COVERS", "This cannon covers {N} trails." },
                 { "SkiResort.Tooltip.CANNON_COVERS_ONE", "This cannon covers 1 trail." },

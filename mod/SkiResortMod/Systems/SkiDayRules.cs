@@ -430,15 +430,18 @@ namespace SkiResortMod.Systems
         public static bool ParksGuests(bool passes, bool noRoadNeeded, bool isDepot) => passes && !noRoadNeeded && !isDepot;
 
         /// <summary>Where a bus depot being placed stands (the mouse line).</summary>
-        public enum DepotSpot : byte { None = 0, NearLodge = 1, InTown = 2, NoLodge = 3 }
+        public enum DepotSpot : byte { None = 0, NearLodge = 1, InTown = 2, NoLodge = 3, DropOff = 4 }
 
         /// <summary><paramref name="areaLodges"/>: the lodges of the depot's ski area that can serve it (a mountain lodge counts).
         /// <paramref name="nearestRoadLodgeM"/>: the straight line to the nearest road lodge of any area. Within WalkMaxM (inclusive) is
-        /// too near: those guests walk to the lodge. NaN and +inf (no road lodge) are not near.</summary>
-        public static DepotSpot DepotSpotOf(double nearestRoadLodgeM, int areaLodges)
+        /// too near: those guests walk to the lodge. NaN and +inf (no road lodge) are not near. <paramref name="dropOff"/>: a station next
+        /// to a lodge of its ski area (SkiBusStationPlan.IsDropOff).</summary>
+        public static DepotSpot DepotSpotOf(double nearestRoadLodgeM, int areaLodges, bool dropOff = false)
         {
             if (areaLodges <= 0)
                 return DepotSpot.NoLodge;
+            if (dropOff)
+                return DepotSpot.DropOff;
             return nearestRoadLodgeM <= WalkMaxM ? DepotSpot.NearLodge : DepotSpot.InTown;
         }
 

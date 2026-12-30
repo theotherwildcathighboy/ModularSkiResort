@@ -103,6 +103,11 @@ namespace SkiResortMod.Systems
                    !ranUp && byDay && down + Others(buses, its, At.Stop) == 0;
         }
 
+        /// <summary>The bus <paramref name="its"/> takes the early run of a powder day: it loads for the first run, and another bus stands there for the people
+        /// who get up later.</summary>
+        public static bool IsEarly(in Day day, bool ranUp, IReadOnlyList<Bus> buses, int its) =>
+            day.EarlyLeave < day.FirstLeave && !ranUp && its >= 0 && buses[its].Loads && buses[its].Where == At.Stop && Others(buses, its, At.Stop) > 0;
+
         private static bool ByDay(in Day day, double hour) => day.Runs && hour >= day.Start && hour < day.LastBus;
 
         /// <summary>What the bus <paramref name="its"/>, which stands at an end, does now. <paramref name="people"/> and <paramref name="home"/> are those of
@@ -124,7 +129,8 @@ namespace SkiResortMod.Systems
                 if (!bus.Loads)
                     its1.Waiting = its1.Coming = its1.OnWay = 0;
                 parks = SkiBusRideRules.Parks(day, times, hour, ranUp || !bus.Loads, its1);
-                return parks ? Order.Hold : SkiBusRideRules.AtStop(day, times, hour, bus.Stood, its1);
+                bool early = bus.Up + its1.OnWay > 0 && IsEarly(day, ranUp, buses, its);   // empty it waits for the usual hour
+                return parks ? Order.Hold : SkiBusRideRules.AtStop(early ? SkiBusRideRules.Early(day) : day, times, hour, bus.Stood, its1);
             }
             Day tonight = day;
             tonight.NightAtStop &= freePlace;

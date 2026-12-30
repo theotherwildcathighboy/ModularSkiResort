@@ -43,6 +43,10 @@ That middle is on the sidewalk, and a vehicle stops there with the heading it co
   `AccessLane`: `PathfindTargetSeeker.FindTargets` takes exactly that lane and curve position. The job makes the marker the `Target` in the tick in which the AI
   searches (`RequireNewPath`), and the building again in the next tick. The search keeps the entity that it was given. A coach that leaves has the marker as
   its lane, so its road starts beside it. A save in that one tick has no target: the job then sends the coach to its stop.
+- **The aim of the last tick.** The navigation takes a new `m_TargetPosition` only near the last one (`CarNavigationSystem.UpdateNavigationTarget`, `num6 < num8`).
+  While a coach stands, its aim is the front of the building until `Pose` writes over it. In the tick of an order no pose runs. So the coach drove to the
+  front first, came back to its place, and only then took its road. In a station this went through the platforms and the building. The job
+  now holds the coach in that tick (`Stay`), so the next aim is its own place.
 - When no road leads to that lane, the coach's own search takes the building, so either side. Such a coach stands parallel to the curb too, against the traffic.
 - **The pose.** `PullOver` ends the last lane 14 m before the place. From there `Pose` writes `CarNavigation` each tick, after the navigation and before
   `CarMoveSystem`. With a `m_TargetRotation` that system takes the rotation as it is and moves straight to `m_TargetPosition` at `m_MaxSpeed`. The game parks
@@ -69,6 +73,7 @@ learned rides of the stop:
 | --- | --- |
 | A stop without a coach: made at the hill, drives empty to the stop | `Day.Start` = the first leave less half an hour less the ride down |
 | Leaves the stop with the first ride up | From `Day.FirstLeave` on = half an hour before the lifts open, less the ride up, never before 05:15 |
+| Leaves early on a powder day | The first of two or more buses, from `Day.EarlyLeave` on: 1.5 hours before the lifts open, less the ride up, never before 05:15 (`SkiBusFleetRules.IsEarly`). It waits for people until `Day.FirstLeave` at most. An empty bus waits for the usual hour |
 | Waits for people on the way | At most 1.5 hours (`MaxHold`). It leaves when it is full, or when nobody waits and nobody is on the way |
 | Another run | When somebody waits, walks to the stop or wants a later run. The coach is back at the hill 2 hours before the lifts close, and by 14:00 (`HomeFrom`) |
 | Stands at the lodge | While a guest of the stop is up, or until `Day.LastBus` |
@@ -245,7 +250,8 @@ In the second game test, three coaches went this way, each about 1.3 h after its
 ## The Ski Bus Station
 
 The station (`SkiBusStation`, `SkiBusStationPlan`) is a stop with four bays on its own lanes. Its catalog name is pending, so the hub shows no tile until the
-prefab is there. Without the prefab `m_StationPrefab` is Null and nothing of this part runs. Not seen in the game yet.
+prefab is there. Without the prefab `m_StationPrefab` is Null and nothing of this part runs. The first test in the game (block model): buses find their bays,
+stand in them and leave by the side lane.
 
 - **Bays.** `FindBays` looks through the lanes of the building's own nets (`SubNet`, `SubLane`). A bay's lane passes the point of the table within 0.5 m and
   5 degrees. So the order of the nets in the prefab is free. A bay is a place like one at the curb, but with a lane of its own.
@@ -258,6 +264,8 @@ prefab is there. Without the prefab `m_StationPrefab` is Null and nothing of thi
 - **The hill end.** A drop-off with a road comes before the hill lodge (`CoachEndKind.Station`). All stops of the ski area end there: at the one next to their own
   hill lodge, else at the nearest one. With every bay taken, a bus goes to the curb of the lodge (`HillPlace`).
 - **Order.** In town bay 1 fills first, next to the street. At the hill bay 4 fills first, next to the way to the lodge.
+- **A new bus at the drop-off** starts in a free bay (`SearchStartOf`). The game places it at the start of its path (`InitializeSystem.CalculatePathTransform`).
+  With no free bay, or no road out of the bays, it starts on the street in front.
 - **The walk.** The distance to the lodge counts in the plan, both ways (`Offer.Walk`). A guest who gets off walks to the lodge like any guest. For the way home, see
   EngineNotes/SkiRiderSystem.md.
 - The upkeep of a station pays its first bus. The bus bill counts from the second one (`SkiBusStationPlan.Billed`).

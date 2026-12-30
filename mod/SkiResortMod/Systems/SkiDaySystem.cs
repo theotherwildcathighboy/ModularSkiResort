@@ -3770,6 +3770,8 @@ namespace SkiResortMod.Systems
             public SkiDayRules.LodgeReject Verdict;
             /// <summary>ScoreKnown: the area's score is known and released. AreaOpen: trails count this season. NightRunOpen: a lit one is open.</summary>
             public bool ScoreKnown, AreaOpen, NightRunOpen;
+            /// <summary>A powder day, with the powder-day rush on in Options.</summary>
+            public bool Powder;
             /// <summary>Station: a Ski Bus Station. DropOff: it stands at a hill lodge, so it owns no buses and the area's buses end there.</summary>
             public bool Station, DropOff;
         }
@@ -3833,6 +3835,7 @@ namespace SkiResortMod.Systems
                     ScoreKnown = area.ScoreKnown != 0 && area.WriteHeld == 0,
                     AreaOpen = area.RunsCounted > 0,
                     NightRunOpen = area.NightRunOpen != 0,
+                    Powder = SkiDayRules.PowderMark(area.Powder) && SkiResortSettings.PowderRushOn,
                     Station = station,
                     DropOff = station && SkiBusStationPlan.IsDropOff(nearest >= 0, distance) && SkiBusRules.IsBilled((SkiDayRules.LodgeReject)depot.Reject),
                 });

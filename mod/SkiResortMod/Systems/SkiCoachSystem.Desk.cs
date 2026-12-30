@@ -66,6 +66,7 @@ namespace SkiResortMod.Systems
             if (its != null && its.Working && its.Known && its.Times.Known && its.Day.Runs)
             {
                 card.NextUpHour = its.Offer.Runs ? its.Offer.Ready : 24.0 + its.Day.FirstLeave;
+                card.PowderRun = its.Offer.Runs && its.Offer.Ready < its.Day.FirstLeave;
                 card.LastHomeHour = its.Day.LastBus;
             }
             return true;

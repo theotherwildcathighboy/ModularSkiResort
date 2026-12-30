@@ -125,10 +125,12 @@ namespace SkiResortMod.Systems
             public double SpawnHour;
             public float RoadM;      // the way down by the last road search
             public bool AnySide;     // no road leads to the lane at its curb: the search takes the other side of the street too
+            public bool FromStreet;  // no road leads out of the bays of its drop-off: a new bus starts on the street in front
             public bool Spawned, NoRoad, HasCoach;
             public int Idle;         // ticks without working
             public bool AreaOpen;
             public bool RanUp;       // today's first run has left the stop
+            public bool Powder;      // this morning is a powder day's: kept until midnight, so the first bus does not change its hour again
             public Entity Sign;
             public double Closes;    // the lifts of its area
             public bool TooFar;      // its area is open, but a first ride would come too late
@@ -502,7 +504,7 @@ namespace SkiResortMod.Systems
                 return 0;
             int working = 0;
             Daylight today = m_Daylight.Today;
-            double dayClose = m_Daylight.DayClose, opens = dayClose > 0.0 ? DaylightRules.DayOpenHour(today) : SkiDayRules.LiftsOpenHour;
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose, opens = dayClose > 0.0 ? DaylightRules.DayOpenHour(today) : SkiDayRules.LiftsOpenHour;
             for (int i = 0; i < m_Views.Count; i++)
             {
                 SkiDaySystem.DepotView view = m_Views[i];
@@ -518,6 +520,7 @@ namespace SkiResortMod.Systems
                     if (stop.End != Entity.Null && SkiDayRules.DistanceXZ(xz, stop.EndXz) > SameEndM)
                         stop.Times = default;
                     stop.EndXz = xz;
+                    stop.FromStreet = false;
                 }
                 stop.End = end;
                 stop.Working = end != Entity.Null;
@@ -525,7 +528,8 @@ namespace SkiResortMod.Systems
                 stop.AreaOpen = view.AreaOpen;
                 stop.Sign = view.Sign;
                 stop.Closes = SkiDayRules.CloseHourOf(view.NightRunOpen, dayClose);
-                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach);
+                stop.Powder |= view.Powder && !stop.RanUp && hour >= SkiBusPlanRules.FromHour && hour < SkiBusRideRules.MorningEnds;
+                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach, powder: stop.Powder);
                 stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
                 if (!stop.Working)
                     continue;
@@ -550,7 +554,7 @@ namespace SkiResortMod.Systems
             {
                 if (hour < stop.LastHour)
                 {
-                    stop.RanUp = false;
+                    stop.RanUp = stop.Powder = false;
                     if (stop.TooFar)
                         stop.Times = SkiBusRideRules.Relax(stop.Times, stop.FirstTimes);
                 }
@@ -563,7 +567,7 @@ namespace SkiResortMod.Systems
         {
             if (!stop.Known || !stop.Times.Known)
                 return;
-            string state = stop.Day.Runs ? "runs" : !areaOpen ? "no coach: no trail of its ski area is open"
+            string state = stop.Day.Runs ? stop.Powder ? "runs, a powder day" : "runs" : !areaOpen ? "no coach: no trail of its ski area is open"
                 : "no coach today: a first ride would not reach the hill 2 hours before the lifts close";
             if (state == stop.State)
                 return;
@@ -574,7 +578,7 @@ namespace SkiResortMod.Systems
         private static string PlanText(Stop stop)
         {
             SkiBusRideRules.RideTimes t = stop.Times;
-            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
+            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}{(stop.Powder ? $" (powder day: the first of two at {SkiBusRideRules.Clock(stop.Day.EarlyLeave)})" : "")}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
                    $"{SkiBusRideRules.Clock(stop.Day.LastBus)}; ride up {t.UpMorning:F1} h (later {t.UpLater:F1} h), down {t.DownMorning:F1} h (later {t.DownLater:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.HomeFrom)} home {t.Home:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.NightFrom)} {t.Night:F1} h)";
         }
 
@@ -785,7 +789,12 @@ namespace SkiResortMod.Systems
                     VehicleUtils.SetTarget(ref path, ref target, to);
                     lane.m_LaneFlags &= ~(Game.Vehicles.CarLaneFlags.EndOfPath | Game.Vehicles.CarLaneFlags.EndReached);
                     if (place.LeftMarker != Entity.Null && (lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0)
+                    {
                         lane.m_Lane = place.LeftMarker;   // its road starts in the lane beside it, not in front of the building
+                        // This frame's navigation has aimed at the front of the building already, and it takes a new aim only near the last one
+                        // (CarNavigationSystem.UpdateNavigationTarget). Without this the bus would drive to the front first, and back
+                        Stay(vehicle);
+                    }
                     Paths[vehicle] = path;
                     Targets[vehicle] = target;
                     Lanes[vehicle] = lane;
@@ -1400,7 +1409,7 @@ namespace SkiResortMod.Systems
         {
             stop.ProbeFrame = frame;
             stop.ProbeEnd = stop.End;
-            stop.Probe = SearchRoad(stop.End, stop.AnySide ? stop.Entity : SearchEndOf(stop.Entity, frame));
+            stop.Probe = SearchRoad(stop.FromStreet ? stop.End : SearchStartOf(stop.End, frame), stop.AnySide ? stop.Entity : SearchEndOf(stop.Entity, frame));
         }
 
         /// <summary>A road search that no wreck stops. Its answer is on the entity (ReadSearch). With <paramref name="lane"/> it starts there, and the entity
@@ -1478,9 +1487,13 @@ namespace SkiResortMod.Systems
             {
                 stop.AnySide = true;   // a new search in the next tick
             }
+            else if (!stop.FromStreet && SearchStartOf(stop.End, frame) != stop.End)
+            {
+                stop.FromStreet = true;
+            }
             else
             {
-                stop.AnySide = false;
+                stop.AnySide = stop.FromStreet = false;
                 stop.RetryFrame = frame + NoRoadRetryFrames;
                 if (!stop.NoRoad)
                     Mod.Log.Info($"Coach [no road] stop {SkiLog.Ent(stop.Entity)}: no road from {SkiLog.Ent(stop.ProbeEnd)} to it, no coach; retries every {NoRoadRetryFrames} frames");
