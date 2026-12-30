@@ -137,11 +137,17 @@ namespace SkiResortMod.Systems
         /// would leave no time to ski.</summary>
         public static Joining MayJoin(int stops, double was, double grown, in RideTimes times, double opens, double closes)
         {
+            return stops < MostStops && !(grown - was <= MostGrowth) ? Joining.Detour : MayChoose(stops, was, grown, times, opens, closes);
+        }
+
+        /// <summary>May the player let a stop join this route? A longer detour is his choice. A route that is full, and a ride that leaves no time to ski, are
+        /// not.</summary>
+        public static Joining MayChoose(int stops, double was, double grown, in RideTimes times, double opens, double closes)
+        {
             if (stops >= MostStops)
                 return Joining.Full;
-            if (!(grown - was <= MostGrowth))
-                return Joining.Detour;
-            return SkiBusRideRules.DayOf(true, opens, closes, Scaled(times, was > 0.0 ? grown / was : 1.0), true).Runs ? Joining.Joins : Joining.NoDay;
+            bool way = grown > 0.0 && !double.IsInfinity(grown);
+            return way && SkiBusRideRules.DayOf(true, opens, closes, Scaled(times, was > 0.0 ? grown / was : 1.0), true).Runs ? Joining.Joins : Joining.NoDay;
         }
 
         /// <summary>The route that a new stop joins: the one that grows least. <paramref name="growth"/>: the hours by route, NaN or above MostGrowth = it cannot
@@ -179,18 +185,40 @@ namespace SkiResortMod.Systems
             return left;
         }
 
+        /// <summary>The people at the other stops who want a later run, less those whom a bus on the way up can take: they set out when it comes near.</summary>
+        private static int StillAsking(IReadOnlyList<People> byCall, IReadOnlyList<OnRoad> up)
+        {
+            int seats = Uncovered(byCall, up), first = byCall.Count, left = 0;
+            for (int k = 0; k < up.Count; k++)
+                if (up[k].Next < byCall.Count && up[k].Free > 0)
+                {
+                    seats += up[k].Free;
+                    first = Math.Min(first, up[k].Next);
+                }
+            for (int i = 1; i < byCall.Count; i++)
+                seats -= byCall[i].Waiting + byCall[i].Coming;
+            for (int i = 1; i < byCall.Count; i++)
+            {
+                int taken = i >= first ? Math.Max(0, Math.Min(seats, byCall[i].Asking)) : 0;
+                seats -= taken;
+                left += byCall[i].Asking - taken;
+            }
+            return left;
+        }
+
         /// <summary>The people of a route as its fleet needs them: at the home's stop those of the home, all others in OnWay.</summary>
         public static People Combine(IReadOnlyList<People> byCall, IReadOnlyList<OnRoad> up)
         {
             People all = byCall[0];
             for (int i = 1; i < byCall.Count; i++)
             {
-                all.Asking += byCall[i].Asking;
                 all.Aboard += byCall[i].Aboard;
                 all.Fetch += byCall[i].Fetch;
                 all.Up += byCall[i].Up;
             }
             all.OnWay = Uncovered(byCall, up);
+            all.Far = StillAsking(byCall, up);
+            all.Asking += all.Far;
             return all;
         }
 
@@ -244,12 +272,12 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- the calls
 
-        /// <summary>The next call on the way up after <paramref name="call"/>: a stop where somebody waits or comes, while a seat is free. The number of calls
-        /// = the hill.</summary>
+        /// <summary>The next call on the way up after <paramref name="call"/>: a stop where somebody waits, comes or wants to go, while a seat is free. Far from
+        /// the home nobody sets out before the bus has left there. The number of calls = the hill.</summary>
         public static int NextUp(int call, IReadOnlyList<People> byCall, int free)
         {
             for (int i = call + 1; i < byCall.Count && free > 0; i++)
-                if (byCall[i].Waiting + byCall[i].Coming > 0)
+                if (byCall[i].Waiting + byCall[i].Coming + byCall[i].Asking > 0)
                     return i;
             return byCall.Count;
         }

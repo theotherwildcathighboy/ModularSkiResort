@@ -214,6 +214,8 @@ namespace ResortBatch
             Rides.RideTimes slow = t;
             slow.UpMorning = 8.6;
             s_Check(Rides.DayOf(true, 9.0, 16.5, slow, true).Runs && Routes.MayJoin(1, 1.5, 1.9, slow, 9.0, 16.5) == Routes.Joining.NoDay, w, "not when the first bus would come too late to ski");
+            s_Check(Routes.MayChoose(1, 1.5, 2.4, t, 9.0, 16.5) == Routes.Joining.Joins && Routes.MayChoose(4, 1.5, 1.6, t, 9.0, 16.5) == Routes.Joining.Full && Routes.MayChoose(1, 1.5, 1.9, slow, 9.0, 16.5) == Routes.Joining.NoDay &&
+                    Routes.MayChoose(1, 1.5, double.PositiveInfinity, t, 9.0, 16.5) == Routes.Joining.NoDay, w, "the player may pick a longer detour, but no full route, no day without skiing and no stop without a road");
             s_Check(Routes.Pick(new[] { 0.4, 0.25, 0.3 }) == 1 && Routes.Pick(new[] { double.NaN, 0.6 }) == -1 && Routes.Pick(new double[0]) == -1 && Routes.Pick(new[] { double.NaN, 0.5 }) == 1, w,
                     "of more routes the one that grows least, of none its own bus");
         }
@@ -233,6 +235,9 @@ namespace ResortBatch
             var ask = new[] { Asks(20, 500), Asks(10, 100), Asks(0, 5), Asks(0, 0) };
             s_Check(Routes.SeatsAt(50, ask, 0) == 35 && Routes.SeatsAt(50, ask, 1) == 45 && Routes.SeatsAt(50, ask, 2) == 40 && Routes.SeatsAt(50, ask, 3) == 35 && Routes.SeatsAt(3, ask, 3) == 0, w,
                     "each stop keeps 20 of 80 seats while people ask there, and what nobody asks for goes to the others");
+            s_Check(Routes.Combine(ask, new Routes.OnRoad[0]).Asking == 605 && Routes.Combine(ask, new[] { B(1, 80) }).Asking == 535 && Routes.Combine(ask, new[] { B(2, 80) }).Asking == 600 &&
+                    Routes.Combine(ask, new[] { B(4, 80) }).Asking == 605, w, "people who want to go and can still catch a bus on the road ask for no other one");
+            s_Check(Routes.NextUp(0, new[] { Asks(0, 0), Asks(0, 0), Asks(0, 3) }, 5) == 2, w, "up: it calls where people want to go, who set out only when it comes near");
             s_Check(Routes.NextUp(0, stops, 5) == 1 && Routes.NextUp(1, stops, 5) == 3 && Routes.NextUp(1, stops, 0) == 4 && Routes.NextUp(3, stops, 5) == 4, w, "up: it calls where people are, and drives past when it is full");
             s_Check(Routes.NextDown(4, new[] { 9, 3, 0, 1 }) == 3 && Routes.NextDown(3, new[] { 9, 3, 0, 1 }) == 1 && Routes.NextDown(1, new[] { 9, 3, 0, 1 }) == 0 && Routes.NextDown(4, new[] { 0, 0, 0, 0 }) == 0, w,
                     "home: it calls where somebody gets off, and ends at the home");

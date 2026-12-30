@@ -218,6 +218,7 @@ namespace SkiResortMod.Systems
             public int Fetch;     // at the hill, waiting for a coach home
             public int Up;        // at the hill, waiting or skiing
             public int OnWay;     // at the other stops of the route, waiting or coming, and no bus on the road has a seat for them (SkiBusRouteRules)
+            public int Far;       // at the other stops of the route, they want a later run and set out only when a bus has left here
             public bool Full => Seats > 0 && Aboard + OnWay >= Seats;
             public bool Any => Waiting + Coming + Asking + OnWay > 0;
         }
@@ -245,7 +246,7 @@ namespace SkiResortMod.Systems
         /// <summary>A coach parked at the stop by day: nobody wants a ride and nobody is at the hill. Its stand begins with the next guest. So the first run of
         /// a day never leaves empty while people still wake up: for guests who are still skiing at the hill it leaves at the first run's latest hour.</summary>
         public static bool Parks(in Day day, in RideTimes times, double hour, bool ranUp, in People people) =>
-            day.NightAtStop && day.Runs && !IsNight(day, hour) && people.Waiting + people.Coming + people.OnWay + people.Aboard == 0 &&
+            day.NightAtStop && day.Runs && !IsNight(day, hour) && people.Waiting + people.Coming + people.OnWay + people.Far + people.Aboard == 0 &&
             (people.Up == 0 || !ranUp && people.Fetch == 0 && hour < LatestLeave(day, times, day.FirstLeave));
 
         /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first. By
