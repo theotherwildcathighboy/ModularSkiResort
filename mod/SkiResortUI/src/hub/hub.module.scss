@@ -2842,19 +2842,19 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: normal;
 }
 
-.cardRow {
+.cardFact {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;   // a long value goes under its name at large text
   justify-content: space-between;
 }
 
-.cardRowName {
+.cardFactName {
   flex-shrink: 1;
   padding-right: 10rem;
 }
 
-.cardRowValue {
+.cardFactValue {
   flex-shrink: 1;
 }
 

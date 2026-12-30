@@ -37,22 +37,26 @@ const TITLE: Readonly<Record<number, LocEntry>> = {
   [CARD_KIND.CannotBeLodge]: HUB_LOC.mergeOverlay,
 };
 
-/** The four headings, in the order they stand. */
+/** The four headings, in the order they stand. The two cards of "Use as lodge" draw none: each of their lines names itself. */
 const SLOTS: readonly (readonly [number, LocEntry])[] = [
   [CARD_SLOT.Does, HUB_LOC.cardSlotDoes], [CARD_SLOT.Now, HUB_LOC.cardSlotNow], [CARD_SLOT.Costs, HUB_LOC.cardSlotCosts], [CARD_SLOT.Helps, HUB_LOC.cardSlotHelps],
 ];
+
+const noHeadings = (kind: number): boolean => kind === CARD_KIND.CanBeLodge || kind === CARD_KIND.UsedAsLodge;
 
 type Line = (l: BuildingCardLine, t: Translate, card: BuildingCardState, imperial: boolean) => JSX.Element | string | null;
 const plain = (entry: LocEntry): Line => (_l, t) => t(entry);
 const int = (n: number): JSX.Element | string => numArg(n, Unit.Integer);
 const meters = (n: number): JSX.Element | string => numArg(n, Unit.Length);
-/** A name with its value at the right end. */
-const row = (name: LocEntry, value: (l: BuildingCardLine, imperial: boolean) => JSX.Element | string): Line => function CardRow(l, t, _card, imperial) {
+/** A name with its value at the right end, and what a player needs only once in its tooltip. */
+const row = (name: LocEntry, value: (l: BuildingCardLine, imperial: boolean) => JSX.Element | string, tip?: LocEntry): Line => function CardRow(l, t, _card, imperial) {
   return (
-    <div className={styles.cardRow}>
-      <div className={styles.cardRowName}>{t(name)}</div>
-      <div className={styles.cardRowValue}>{value(l, imperial)}</div>
-    </div>
+    <Tip tip={tip && t(tip)}>
+      <div className={styles.cardFact}>
+        <div className={styles.cardFactName}>{t(name)}</div>
+        <div className={styles.cardFactValue}>{value(l, imperial)}</div>
+      </div>
+    </Tip>
   );
 };
 const count = (l: BuildingCardLine): JSX.Element | string => int(l.a);
@@ -86,22 +90,29 @@ const why: Line = (l, t) => {
   return WHY[l.a] ? t(WHY[l.a]) : null;
 };
 
-/** CARD_FACT -> its line. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
+/** Two rows: the size word and the skiers a day. A building used as a lodge says in the tooltip that nobody arrives there. */
+const lodgeSize: Line = (l, t, card, imperial) => (
+  <>
+    {row(HUB_LOC.mergeCardTier, () => tierName(l.a, t))(l, t, card, imperial)}
+    {row(HUB_LOC.cardCapacity, () => int(l.b), card.lines.some((x) => x.fact === CARD_FACT.GuestsElsewhere) ? HUB_LOC.cardGuestsElsewhere : undefined)(l, t, card, imperial)}
+  </>
+);
+
+/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
 const CARD_LINE: Readonly<Record<number, Line>> = {
-  [CARD_FACT.HotelWalk]: (l) => <LocText entry={HUB_FMT.cardHotelWalk} args={{ M: meters(l.a) }} />,
+  [CARD_FACT.HotelWalk]: row(HUB_LOC.cardHotelWalk, (l) => meters(l.a)),
   [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
   [CARD_FACT.HotelSkiing]: row(HUB_LOC.cardGuestsSkiing, aOfB),
   [CARD_FACT.HotelFree]: plain(HUB_LOC.cardHotelFree),
   [CARD_FACT.HotelFull]: plain(HUB_LOC.cardHotelFull),
   [CARD_FACT.HotelRoomsFree]: plain(HUB_LOC.cardHotelRoomsFree),
-  [CARD_FACT.LodgeSize]: (l, t) => <LocText entry={HUB_FMT.cardLodgeSize} args={{ TIER: tierName(l.a, t), N: int(l.b) }} />,
-  [CARD_FACT.GuestsElsewhere]: plain(HUB_LOC.cardGuestsElsewhere),
-  [CARD_FACT.AttractionThen]: (l) => <LocText entry={HUB_FMT.cardAttractionThen} args={{ A: int(l.a), B: int(l.b) }} />,
-  [CARD_FACT.LodgeState]: (l, t) => (MERGE_STATE[l.a] ? t(MERGE_STATE[l.a]) : null),
+  [CARD_FACT.LodgeSize]: lodgeSize,
+  [CARD_FACT.AttractionThen]: row(HUB_LOC.cardAttraction, (l) => <LocText entry={HUB_FMT.cardAttractionThen} args={{ A: int(l.a), B: int(l.b) }} />),
+  [CARD_FACT.LodgeState]: (l, t) => (l.a > 0 && MERGE_STATE[l.a] ? t(MERGE_STATE[l.a]) : null),   // 0 = it counts: the title says so
   [CARD_FACT.SizeLowered]: plain(HUB_LOC.cardSizeLowered),
-  [CARD_FACT.OncePrice]: (l) => <LocText entry={HUB_FMT.cardOncePrice} args={{ COST: numArg(l.a, Unit.Money) }} />,
-  [CARD_FACT.MonthlyFee]: (l) => <LocText entry={HUB_FMT.cardMonthlyFee} args={{ COST: numArg(l.a, Unit.MoneyPerMonth) }} />,
-  [CARD_FACT.NoFeeNow]: plain(HUB_LOC.cardNoFeeNow),
+  [CARD_FACT.OncePrice]: row(HUB_LOC.cardPrice, (l) => numArg(l.a, Unit.Money)),
+  [CARD_FACT.MonthlyFee]: row(HUB_LOC.mergeCardMonthly, (l) => numArg(l.a, Unit.MoneyPerMonth), HUB_LOC.cardFeeTip),
+  [CARD_FACT.NoFeeNow]: row(HUB_LOC.mergeCardMonthly, () => numArg(0, Unit.MoneyPerMonth), HUB_LOC.cardFeeTip),
   [CARD_FACT.NoMoney]: plain(HUB_LOC.mergeCardNoMoney),
   [CARD_FACT.CannotWhy]: why,
   [CARD_FACT.Purpose]: purpose,
@@ -155,7 +166,7 @@ function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX
     <div className={styles.mergeActions}>
       {!stop ? button : (
         <Tip tip={<TipLines lines={[t(HUB_LOC.cardStopTip),
-          again && <LocText key="again" entry={HUB_FMT.cardRestart} args={{ COST: numArg(again.a, Unit.Money), TIER: tierName(again.b, t) }} />,
+          again && <LocText key="again" entry={HUB_FMT.cardRestart} args={{ COST: numArg(again.a, Unit.Money) }} />,
           never && t(HUB_LOC.cardNoRestart)]} />}>
           {button}
         </Tip>
@@ -178,7 +189,7 @@ export function BuildingCard(): JSX.Element | null {
         const lines = card.lines.map((l) => ({ l, text: l.slot === slot ? CARD_LINE[l.fact]?.(l, t, card, imperial) ?? null : null })).filter((x) => x.text !== null);
         return lines.length === 0 ? null : (
           <div key={slot} className={styles.cardSlot}>
-            <div className={styles.cardSlotName}>{t(heading)}</div>
+            {!noHeadings(card.kind) && <div className={styles.cardSlotName}>{t(heading)}</div>}
             <div className={styles.cardSlotLines}>
               {lines.map(({ l, text }) => <div key={l.fact} className={cx(styles.cardLine, isWarning(l) && styles.cardLineWarn)}>{text}</div>)}
             </div>

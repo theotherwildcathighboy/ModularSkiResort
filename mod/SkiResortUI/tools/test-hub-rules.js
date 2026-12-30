@@ -1967,6 +1967,10 @@ function run(srcDir) {
   // Caution). The tokens sit on the panel, the cards and the tooltip body.
   {
     const scss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8");
+    // Two rules of one name with their own "display" are two elements that share a style by accident (the building card got the season card's padding).
+    // legendItem: two legends, both looks are approved.
+    const own = [...scss.matchAll(/^\.(\w+) \{\n  display:/gm)].map((m) => m[1]);
+    eq("T46.9 no class name stands for two elements", [...new Set(own.filter((n, k) => own.indexOf(n) !== k))], ["legendItem"]);
     const end = scss.indexOf("// ---- end of tokens");
     const rest = end < 0 ? scss : scss.slice(end).replace(/\/\/[^\n]*/g, "");
     const literals = rest.match(/rgba?\((?!0, 0, 0, 0\))[^)]*\)|#[0-9a-fA-F]{3,8}\b/g) || [];
@@ -4633,11 +4637,11 @@ function run(srcDir) {
       [false, true]);
     // the building card: a line for every fact, a reason for every CARD_WHY, a title for every kind, and only the fields of the binding
     const card = rd("BuildingCard.tsx"), names = (o) => Object.keys(o);
-    eq("TB.13 the building card draws every CARD_FACT (Restart and NoRestart in the Stop tooltip), every CARD_WHY, every kind (one of our buildings has its own name), every slot",
+    eq("TB.13 the building card draws every CARD_FACT (GuestsElsewhere in the tooltip of the size, Restart and NoRestart in the Stop tooltip), every CARD_WHY, every kind (one of our buildings has its own name), every slot",
       [names(BIND.CARD_FACT).filter((n) => !card.includes("[CARD_FACT." + n + "]:")), names(BIND.CARD_WHY).filter((n) => !card.includes("CARD_WHY." + n)),
         names(BIND.CARD_KIND).filter((n) => !card.includes("[CARD_KIND." + n + "]:")), names(BIND.CARD_SLOT).filter((n) => !card.includes("[CARD_SLOT." + n + ",")),
         card.includes("l.fact === CARD_FACT.Restart") && card.includes("l.fact === CARD_FACT.NoRestart"), card.includes("card.kind === CARD_KIND.Own && card.item !== \"\" ? nameEntry(card.item)")],
-      [["HotelNoWalk", "Restart", "NoRestart"], [], ["None", "Own"], [], true, true]);
+      [["HotelNoWalk", "GuestsElsewhere", "Restart", "NoRestart"], [], ["None", "Own"], [], true, true]);
     const cards = Object.values(sc).map((x) => x.buildingCard).filter(Boolean);
     eq("TB.14 harness: one shape for every building card, its lines and the hotels",
       [[...new Set(cards.map((c) => Object.keys(c).join(",")))], [...new Set(cards.flatMap((c) => c.lines.map((l) => Object.keys(l).join(","))))],
