@@ -766,37 +766,6 @@ def crowd(look, pr, at=(0, 0), hill=False):
         person(look, pr, ox + y, oy + d - 20, yaw, i, z, bool(s))
 
 
-def roof_mark(look, size=5.4, at=(-3.3, 7.4)):
-    """Variant: the resort mark of the coach roofs, large, painted on the main roof."""
-    import ski_bus_roof_decal as RD
-    cov, _hx, _hz = RD.mark_cov()
-    h, w = cov.shape
-    im = bpy.data.images.new("mark", w, h, alpha=True)
-    a = np.empty((h, w, 4), np.float32)
-    a[..., :3], a[..., 3] = (0.93, 0.90, 0.82), cov
-    im.pixels.foreach_set(a.ravel())
-    im.update()
-    im.pack()
-    m, nt, b = AV._mat("mark")
-    n = nt.nodes.new("ShaderNodeTexImage")
-    n.image = im
-    nt.links.new(n.outputs[0], b.inputs["Base Color"])
-    nt.links.new(n.outputs[1], b.inputs["Alpha"])
-    b.inputs["Roughness"].default_value = 0.7
-    (y, d), r = at, size / 2
-    z = lambda dd: 3.95 + (4.4 - dd) * S.SLOPE + S.ROOF_UP - 0.20 + 0.24 + 0.05
-    card([(y - r, d - r - 20, z(d - r)), (y + r, d - r - 20, z(d - r)), (y + r, d + r - 20, z(d + r)), (y - r, d + r - 20, z(d + r))], (0, 0, 1, 1), m)
-
-
-def crossed(look):
-    """Variant: a pair of large crossed skis on the front edge of the main roof."""
-    m = Matrix(((0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
-    for o, key in S.crossed_skis():
-        o.data.materials.clear()
-        o.data.materials.append(look.kit(key, "day"))
-        o.matrix_world = m
-
-
 def scene(a, light, ground="grass"):
     AV.clear()
     st = AV.Stage(light="snow" if light == "snow" else light, samples=a.samples, ground=ground, sun_rot=a.sun)
@@ -920,16 +889,6 @@ def job(a):
         pr.vehicle("Car03", ((0.62, 0.64, 0.66), (0.5,) * 3, (0.2,) * 3), -32, -29.5, -90)
         shoot(st, P("01-street"), (-27, -39, 5.0), (0.5, -8, 2.4), 54)
         shoot(st, P("02-birds-eye"), (-34, -44, 36), (0, -2.0, 0), 47)
-        extra = set(bpy.data.objects)
-        roof_mark(look)
-        shoot(st, P("02b-variant-roof-mark"), (-34, -44, 36), (0, -2.0, 0), 47)
-        for o in set(bpy.data.objects) - extra:
-            o.hide_render = True
-        crossed(look)
-        shoot(st, P("02c-variant-crossed-skis"), (-34, -44, 36), (0, -2.0, 0), 47)
-        shoot(st, P("01c-variant-crossed-skis"), (-27, -39, 5.0), (0.5, -8, 2.4), 54)
-        for o in set(bpy.data.objects) - extra:
-            o.hide_render = True
         shoot(st, P("03-waiting"), (5.3, -14.4, 1.72), (-4.0, -10.9, 1.95), 72)
         shoot(st, P("03b-platform"), (-5.4, -1.9, 1.75), (6.5, -2.0, 1.9), 66)
         shoot(st, P("03c-walk"), (9.6, -21.5, 1.75), (9.55, 6, 1.75), 58)

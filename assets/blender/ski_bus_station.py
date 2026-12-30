@@ -518,36 +518,6 @@ def pylon():
     return P
 
 
-def crossed_skis(length=5.2, y=-3.4, d=4.1, lean=24.0):
-    """VARIANT, not in build(): two large skis, crossed, on the front edge of the main roof, leaning back on two struts."""
-    P = []
-    z0 = 3.95 + (4.4 - d) * SLOPE + ROOF_UP + 0.10
-    up = Vector((-math.sin(math.radians(lean)), 0, math.cos(math.radians(lean))))
-    out = Vector((up.z, 0, -up.x))
-    side = Vector((0, 1, 0))
-    o = Vector((xd(d), y, z0))
-    for i, (turn, mat) in enumerate(((27.0, "ski_red"), (-27.0, "ski_cream"))):
-        t = math.radians(turn)
-        along, across = up * math.cos(t) + side * math.sin(t), side * math.cos(t) - up * math.sin(t)
-        foot = o - side * math.sin(t) * length * 0.42 + out * (0.12 * i)
-        rail = [(0.0, 0.0, 0.19), (0.45, 0.0, 0.165), (0.86, 0.0, 0.215), (0.95, 0.12, 0.17), (1.0, 0.30, 0.07)]
-        ring = lambda q: [foot + along * (q[0] * length) + out * (q[1] + h) + across * (s * q[2]) for s, h in ((-1, 0), (1, 0), (1, 0.08), (-1, 0.08))]
-        quads = []
-        for a, b in zip(rail, rail[1:]):
-            A, B = ring(a), ring(b)
-            for j, n in ((0, -out), (1, across), (2, out), (3, -across)):
-                k = (j + 1) % 4
-                quads.append(([A[j][:], A[k][:], B[k][:], B[j][:]], n[:]))
-        quads.append(([p[:] for p in ring(rail[0])], (-along)[:]))
-        quads.append(([p[:] for p in ring(rail[-1])], along[:]))
-        P += C.quads_part(f"bigski_{i}", quads, mat)
-    c = o + up * (length * 0.40)
-    for i, s in enumerate((-0.5, 0.5)):
-        e = Vector((xd(d) - 2.4, y + s, z0 - 2.4 * SLOPE - 0.05))
-        P += bar(f"bigstrut_{i}", (c + side * (s * 0.3))[:], e[:], 0.09, 0.09, "steel_ox", chamfer=0.0)
-    return P
-
-
 def live_faces():
     """Every face that shows the departure board: (name, corners lower left, lower right, upper right, upper left as read)."""
     F = []
