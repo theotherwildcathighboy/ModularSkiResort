@@ -130,7 +130,7 @@ namespace SkiResortMod.Settings
                 // No claim that a lower price brings more guests: at or below 40 plus the best lodge's tolerance the price factor is 1 (SkiDayRules)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
-                    "Locals who ski"
+                    "Residents who ski"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
@@ -260,8 +260,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SeasonPassShare)),
-                    "The share of resident households that buy a season pass before the winter. Holders ski without a day ticket and " +
-                    "come more often. The same share sets how many tourist groups come on a multi-day pass. 0 turns passes off. " +
+                    "The share of resident households that buy a season pass before the winter. Holders ski without a lift ticket and " +
+                    "come more often. The same share sets how many tourist groups come on a destination pass. 0 turns passes off. " +
                     "Default 50%."
                 },
                 // The early price of every area on the default plan (+15 % from October, on sale August to November on a December winter). A change applies

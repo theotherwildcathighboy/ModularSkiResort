@@ -4020,7 +4020,7 @@ function run(srcDir) {
       eq("T-r117.3 source facts: an on toggle off-season is on-but-idle with its why (guns: the out-of-season gun word; lights, groomed: their own)",
         [runListSrc.includes("g.idle ? styles.rowToggleIdle : styles.rowToggleOn"), runListSrc.includes("gunWhy === RUN_GUN_WHY.OutOfSeason"),
           runListSrc.includes("t(HUB_LOC.runLightsSeason)"), runListSrc.includes("t(HUB_LOC.runGroomedSeason)"), textOf("runLightsSeason"), textOf("runGroomedSeason")],
-        [true, true, true, true, "Lights off: out of season", "No grooming: out of season"]);
+        [true, true, true, true, "Lights off: off-season", "Not groomed: off-season"]);
       const tilesTsx = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
       const tableTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
       const liftsViewTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
@@ -4953,7 +4953,7 @@ function run(srcDir) {
       [txt("todayLiftsRunningTwo"), txt("statusLimited"), txt("todayNoEventsYet"), txt("todayEventStormEasing"), txt("todayEventRidersReleased"),
         txt("todayEventSweepStart"), txt("liftRunsUntil"), txt("todayReasonStorm")],
       ["{RUN} of {ALL} running · {A} · {B}", "Limited", "No events yet today.", "{NAME} open again: storm easing", "{NAME}: {N} riders evacuated",
-        "Evening sweep started: {N} trails", "Open until {TIME}", "{N} stopped by a storm"]);
+        "Evening sweep started: {N} trails", "Open until {TIME}", "{N} closed by a storm"]);
     const read = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const today = read("TodayCard.tsx"), skier = read("SkierFolds.tsx"), lt = read("LiftTable.tsx"), sb = read("StatusBlock.tsx"), hv = read("HistoryView.tsx");
     eq("T-r191.10 sources: TodayCard words the two new events and gates the busiest lift; SkierFolds splits the summer; LiftTable says Open until; StatusBlock filters idle lifts and says Limited; History keeps its headers with the charts and explains the hatch",
