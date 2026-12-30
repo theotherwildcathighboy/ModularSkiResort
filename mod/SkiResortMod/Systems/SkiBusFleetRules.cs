@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
             public double Rest;    // Down: the hours it still needs
         }
 
-        /// <summary>The bus at this end that takes people: one that has begun, then one that is empty, then the lowest <paramref name="order"/>. -1: none.</summary>
+        /// <summary>The bus at this end that takes people: one that has begun, then one that is empty, then the lowest <paramref name="order"/>. One that cannot
+        /// drive comes last. -1: none.</summary>
         public static int Loader(IReadOnlyList<Bus> buses, IReadOnlyList<int> order, At end)
         {
             int best = -1, bestRank = 0;
@@ -46,7 +47,7 @@ namespace SkiResortMod.Systems
                 if (b.Where != end)
                     continue;
                 int begun = end == At.Stop ? b.Up : b.Home, leaving = end == At.Stop ? b.Home : b.Up;
-                int rank = begun > 0 && leaving == 0 ? 0 : leaving > 0 ? 3 : b.HasPlace ? 1 : 2;
+                int rank = !b.Able ? 4 : begun > 0 && leaving == 0 ? 0 : leaving > 0 ? 3 : b.HasPlace ? 1 : 2;
                 if (best < 0 || rank < bestRank || rank == bestRank && order[i] < order[best])
                 {
                     best = i;
@@ -172,13 +173,13 @@ namespace SkiResortMod.Systems
                 IsMorningTurn(day, hour, ranUp, home, buses, Math.Min(owned - buses.Count, freePlaces)))
                 return true;
             bool freePlace = freePlaces > 0;
-            int able = 0;
+            int left = 0;   // seats for those who wait at the lodge: none in a bus that drives down
             for (int i = 0; i < buses.Count; i++)
-                able += buses[i].Able ? 1 : 0;
+                left += !buses[i].Able || buses[i].Where == At.Down ? 0 : Math.Max(0, people.Seats - (buses[i].Where == At.Hill ? buses[i].Home : 0));
             bool asked = people.Waiting + people.Coming + people.Asking > FreeAtStop(buses, -1, people.Seats) + Others(buses, -1, At.Down) * people.Seats;
             Home h = home;
-            h.Ready = Math.Max(0, home.Waiting - able * people.Seats);
-            h.Covered = able > 0;
+            h.Ready = Math.Max(0, home.Waiting - left);
+            h.Covered = left > 0;
             return SkiBusRideRules.Due(day, times, hour, ranUp || buses.Count > 0 || !freePlace, asked && freePlace, h);
         }
 
@@ -247,14 +248,17 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A sold bus leaves empty and at an end only. Of the buses that can go, one that takes no people goes first, and one at the hill before
-        /// one at the stop. -1: none can go yet, or the stop owns them all.</summary>
-        public static int Leaves(IReadOnlyList<Bus> buses, int owned)
+        /// one at the stop. The one that takes people stays while somebody is on the way to it (<paramref name="toStop"/>, <paramref name="toHill"/>) or another
+        /// bus is on the road. -1: none can go yet, or the stop owns them all.</summary>
+        public static int Leaves(IReadOnlyList<Bus> buses, int owned, int toStop, int toHill)
         {
-            int best = -1, bestRank = 0;
+            int best = -1, bestRank = 0, onRoad = 0;
+            for (int i = 0; i < buses.Count; i++)
+                onRoad += buses[i].Where == At.Up || buses[i].Where == At.Down ? 1 : 0;
             for (int i = 0; i < buses.Count && buses.Count > owned; i++)
             {
                 Bus b = buses[i];
-                if (b.Up + b.Home > 0 || b.Where != At.Stop && b.Where != At.Hill)
+                if (b.Up + b.Home > 0 || b.Where != At.Stop && b.Where != At.Hill || b.Loads && (onRoad > 0 || (b.Where == At.Stop ? toStop : toHill) > 0))
                     continue;
                 int rank = (b.Loads ? 2 : 0) + (b.Where == At.Stop ? 1 : 0);
                 if (best < 0 || rank <= bestRank)

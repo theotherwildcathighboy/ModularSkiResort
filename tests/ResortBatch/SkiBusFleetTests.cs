@@ -150,16 +150,32 @@ namespace ResortBatch
             const string w = "bus fleet";
             s_Check(Fleet.Owned(0) == 1 && Fleet.Owned(-7) == 1 && Fleet.Owned(1) == 1 && Fleet.Owned(4) == 4 && Fleet.Owned(99) == 4, w, "1 to 4 buses, whatever the save says");
             var full = new List<Fleet.Bus> { At(Plan.At.Hill, 0, 12, true), At(Plan.At.Down, 0, 40), At(Plan.At.Up) };
-            s_Check(Fleet.Leaves(full, 1) == -1, w, "a sold bus with people in it, or on the road, stays");
+            s_Check(Fleet.Leaves(full, 1, 0, 0) == -1, w, "a sold bus with people in it, or on the road, stays");
             var ends = new List<Fleet.Bus> { At(Plan.At.Stop, 0, 0, true), At(Plan.At.Stop), At(Plan.At.Hill, 0, 0, true), At(Plan.At.Hill) };
-            s_Check(Fleet.Leaves(ends, 4) == -1 && Fleet.Leaves(ends, 3) == 3, w, "the empty one at the hill that takes nobody goes first");
+            s_Check(Fleet.Leaves(ends, 4, 0, 0) == -1 && Fleet.Leaves(ends, 3, 0, 0) == 3, w, "the empty one at the hill that takes nobody goes first");
             ends.RemoveAt(3);
-            s_Check(Fleet.Leaves(ends, 2) == 1, w, "then the one that waits behind another at the stop");
+            s_Check(Fleet.Leaves(ends, 2, 0, 0) == 1, w, "then the one that waits behind another at the stop");
+            var loaders = new List<Fleet.Bus> { At(Plan.At.Stop, 0, 0, true), At(Plan.At.Hill, 0, 0, true) };
+            s_Check(Fleet.Leaves(loaders, 1, 3, 0) == 1 && Fleet.Leaves(loaders, 1, 0, 3) == 0 && Fleet.Leaves(loaders, 1, 3, 3) == -1 && Fleet.Leaves(loaders, 1, 0, 0) == 1, w,
+                    "a bus that people are on the way to stays, the other one goes");
+            loaders[0] = At(Plan.At.Down, 0, 40);
+            s_Check(Fleet.Leaves(loaders, 1, 0, 0) == -1, w, "the bus that takes people stays while the other one is on the road");
             var order = new List<int> { 1, 0, 2 };
             var stop = new List<Fleet.Bus> { At(Plan.At.Stop), At(Plan.At.Stop, 0, 30), At(Plan.At.Stop) };
             s_Check(Fleet.Loader(stop, order, Plan.At.Stop) == 0 && Fleet.Loader(stop, order, Plan.At.Hill) == -1, w, "people still get off the first one: the next one loads");
             stop[2] = At(Plan.At.Stop, 5);
             s_Check(Fleet.Loader(stop, order, Plan.At.Stop) == 2, w, "a bus that has begun to load goes on");
+            Fleet.Bus broken = stop[2];
+            broken.Able = false;
+            stop[2] = broken;
+            s_Check(Fleet.Loader(stop, order, Plan.At.Stop) == 0 && Fleet.Loader(new List<Fleet.Bus> { broken }, new List<int> { 0 }, Plan.At.Stop) == 0, w, "a bus that cannot drive takes people only when it is alone");
+            Rides.RideTimes t = Rides.FromRoad(182.0);
+            Rides.Day day = Rides.DayOf(true, 9.0, 16.5, t, true);
+            var none = new Rides.People { Seats = 80 };
+            var ready = new Rides.Home { Ready = 25, Waiting = 25, Seats = 80, Longest = 0.1 };
+            bool Due(params Fleet.Bus[] on) => Fleet.Due(day, t, 16.0, true, none, ready, on, 3, 1);
+            s_Check(Due(At(Plan.At.Down, 0, 80)) && Due(At(Plan.At.Down)), w, "25 people left at the lodge and the only bus drives down: a second one comes");
+            s_Check(!Due(At(Plan.At.Up)) && !Due(At(Plan.At.Stop)) && !Due(At(Plan.At.Hill, 0, 50)) && Due(At(Plan.At.Hill, 0, 60)), w, "seats that they can still get: on the way up, at the stop, 30 of 80 at the lodge. Not 20");
         }
 
         private static void Leads()

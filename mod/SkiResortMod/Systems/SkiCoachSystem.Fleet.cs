@@ -172,7 +172,10 @@ namespace SkiResortMod.Systems
             if (!Alive(stop.Entity))
                 return;
             ReadFleet(stop, frame);
-            int i = SkiBusFleetRules.Leaves(m_Fleet, stop.Buses);
+            if (m_Fleet.Count <= stop.Buses)
+                return;
+            PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
+            int i = SkiBusFleetRules.Leaves(m_Fleet, stop.Buses, people.Waiting + people.Coming, home.Waiting + home.Skiing);
             if (i >= 0 && m_FleetOf[i].MissingSince == 0 && m_Riders.BusLoad(m_FleetOf[i].Vehicle) == 0)
                 Remove(m_FleetOf[i], $"the stop owns {stop.Buses}");
         }
@@ -296,9 +299,9 @@ namespace SkiResortMod.Systems
             if (planned && m_HillLoader >= 0 && m_Fleet[m_HillLoader].Up == 0 &&
                 (m_Fleet[m_HillLoader].CanStand || SkiBusRideRules.GoesHome(stop.Day, stop.Times, hour, home)))
                 return m_FleetOf[m_HillLoader].Vehicle;
-            foreach (Coach coach in m_FleetOf)
-                if (coach.New && frame - coach.Since < NewCoachFrames)
-                    return coach.Vehicle;
+            for (int i = 0; i < m_FleetOf.Count; i++)
+                if (m_FleetOf[i].New && frame - m_FleetOf[i].Since < NewCoachFrames && m_Fleet[i].Home < m_Seats)
+                    return m_FleetOf[i].Vehicle;
             return Entity.Null;
         }
 
