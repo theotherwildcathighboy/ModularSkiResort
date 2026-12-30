@@ -137,7 +137,8 @@ export class FakeGame {
     }
 
     tick() {
-        const now = Date.now(), dt = (now - this.at) / 1000; this.at = now;
+        // A stalled test machine must not skip game hours: one answer moves the clock by 0.35 s at most
+        const now = Date.now(), dt = Math.min((now - this.at) / 1000, 0.35); this.at = now;
         if (this.speed > 0 && !this.popup && !this.frozen) {
             let h = this.hours + dt * this.rate * this.speed / 8;
             const hook = this.hooks.find((x) => !x.done && x.at <= h);
