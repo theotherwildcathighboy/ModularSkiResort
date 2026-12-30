@@ -529,7 +529,8 @@ namespace SkiResortMod.Systems
                 stop.Sign = view.Sign;
                 stop.Closes = SkiDayRules.CloseHourOf(view.NightRunOpen, dayClose);
                 stop.Powder |= view.Powder && !stop.RanUp && hour >= SkiBusPlanRules.FromHour && hour < SkiBusRideRules.MorningEnds;
-                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach, powder: stop.Powder);
+                stop.Day = SkiBusRideRules.DayOf(view.AreaOpen, opens, stop.Closes, stop.Times, stop.HasCoach,
+                    powder: stop.Powder && stop.Buses > 1 && SkiBusFleetRules.HasEarlyRun(stop.Buses, PlacesFor(stop.Entity, frame)), ranUp: stop.RanUp);
                 stop.TooFar = view.AreaOpen && !stop.Day.Runs && stop.Times.Known && dayClose > 0.0;
                 if (!stop.Working)
                     continue;
@@ -578,7 +579,7 @@ namespace SkiResortMod.Systems
         private static string PlanText(Stop stop)
         {
             SkiBusRideRules.RideTimes t = stop.Times;
-            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}{(stop.Powder ? $" (powder day: the first of two at {SkiBusRideRules.Clock(stop.Day.EarlyLeave)})" : "")}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
+            return $"first coach from the stop {SkiBusRideRules.Clock(stop.Day.FirstLeave)}{(stop.Day.EarlyLeave < stop.Day.FirstLeave ? $" (powder day: the first of two at {SkiBusRideRules.Clock(stop.Day.EarlyLeave)})" : "")}, a new one from the hill {SkiBusRideRules.Clock(stop.Day.Start)}, last coach from the hill " +
                    $"{SkiBusRideRules.Clock(stop.Day.LastBus)}; ride up {t.UpMorning:F1} h (later {t.UpLater:F1} h), down {t.DownMorning:F1} h (later {t.DownLater:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.HomeFrom)} home {t.Home:F1} h, from {SkiBusRideRules.Clock(SkiBusRideRules.NightFrom)} {t.Night:F1} h)";
         }
 

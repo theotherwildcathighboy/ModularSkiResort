@@ -165,8 +165,10 @@ namespace SkiResortMod.Systems
         public const bool NightAtStop = true;
 
         /// <summary><paramref name="opens"/> / <paramref name="closes"/>: the lifts' hours today, closes 0 = closed all day.
-        /// <paramref name="hasCoach"/>: the stop has a coach, so it needs no new one from the hill in the morning. <paramref name="powder"/>: a powder day.</summary>
-        public static Day DayOf(bool areaOpen, double opens, double closes, in RideTimes times, bool hasCoach = false, bool nightAtStop = NightAtStop, bool powder = false)
+        /// <paramref name="hasCoach"/>: the stop has a coach, so it needs no new one from the hill in the morning. <paramref name="powder"/>: a powder day at a stop where two of
+        /// its buses can stand (SkiBusFleetRules.HasEarlyRun). The early run needs a time for one more run of its bus, else it would only take that bus from the
+        /// people who get up later. After it (<paramref name="ranUp"/>) the others wait twice as long, or they leave half full.</summary>
+        public static Day DayOf(bool areaOpen, double opens, double closes, in RideTimes times, bool hasCoach = false, bool nightAtStop = NightAtStop, bool powder = false, bool ranUp = false)
         {
             var day = new Day
             {
@@ -176,13 +178,21 @@ namespace SkiResortMod.Systems
                 NightAtStop = nightAtStop,
                 Hold = MaxHold,
             };
-            day.EarlyLeave = powder ? Math.Max(EarliestLeave, opens - BeforePowder - times.UpMorning) : day.FirstLeave;
-            day.Start = Math.Max(EarliestStart, day.EarlyLeave - StandBefore - times.DownMorning);
+            day.EarlyLeave = day.FirstLeave;
+            day.Start = StartFor(day, times);
             day.Runs = day.Open = areaOpen && times.Known && closes > 0.0;
             // a coach that spent the night at the stop needs no ride down
             day.Runs = Worth(day, times, day.Start) || day.Runs && hasCoach && nightAtStop && day.FirstLeave + times.UpMorning <= day.LastArrive;
+            if (!powder || !Worth(day, times, day.FirstLeave + times.UpMorning + MinStand))
+                return day;
+            day.EarlyLeave = Math.Max(EarliestLeave, opens - BeforePowder - times.UpMorning);
+            day.Start = StartFor(day, times);
+            if (ranUp && day.EarlyLeave < day.FirstLeave)
+                day.Hold = 2.0 * MaxHold;
             return day;
         }
+
+        private static double StartFor(in Day day, in RideTimes times) => Math.Max(EarliestStart, day.EarlyLeave - StandBefore - times.DownMorning);
 
         /// <summary>The day as the early bus of a powder day has it: it waits for people no longer than until the others can leave.</summary>
         public static Day Early(Day day)
@@ -225,7 +235,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The longest a coach waits at the stop for people on the way: a walk of 500 m takes about 2 hours on the clock, and people wake up
-        /// between 04:12 and 09:00.</summary>
+        /// between 04:12 and 09:00. Twice as long after the early run of a powder day (DayOf).</summary>
         public const double MaxHold = 1.5;
 
         /// <summary>The latest hour at which a coach that was ready at <paramref name="ready"/> leaves with people.</summary>
