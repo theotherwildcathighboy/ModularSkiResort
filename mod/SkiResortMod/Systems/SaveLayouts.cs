@@ -210,6 +210,9 @@ namespace SkiResortMod.Systems
             // Spare rule: SkiTrailLoad.With.
             new Layout("SkiTrailLoad", "TrailLoad", KindComponent,
                 new LayoutVersion(1, 17, "m_LoadMm:i32 m_Hour:i32 m_Flags:i32 m_Spare:i32")),
+            // 1.2 (bus route): whose buses serve a Ski Bus Stop, on the stop, a NEW type. Absent = its own. Spare rule: SkiBusRoute.With.
+            new Layout("SkiBusRoute", "BusRoute", KindComponent,
+                new LayoutVersion(1, 13, "m_Home:entity m_Flags:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

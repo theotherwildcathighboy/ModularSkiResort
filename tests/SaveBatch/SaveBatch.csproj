@@ -31,6 +31,7 @@
     <Compile Include="CustodyVehicleTests.cs" />
     <Compile Include="LunchSaveTests.cs" />
     <Compile Include="TrailLoadLayoutTests.cs" />
+    <Compile Include="BusRouteLayoutTests.cs" />
     <Compile Include="LiftServiceTests.cs" />
     <Compile Include="TrailLayoutTests.cs" />
     <Compile Include="TrailNumberLayoutTests.cs" />
@@ -63,6 +64,7 @@
     <Compile Include="TrailSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSlide.cs" Link="SkiTrailSlide.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailLoad.cs" Link="SkiTrailLoad.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusRoute.cs" Link="SkiBusRoute.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGroomingShed.cs" Link="SkiGroomingShed.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPumpHouse.cs" Link="SkiPumpHouse.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSnowOrder.cs" Link="SkiSnowOrder.cs" />
