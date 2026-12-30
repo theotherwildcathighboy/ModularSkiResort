@@ -1,7 +1,7 @@
 // Tests for a Ski Bus Stop with one to four buses (SkiBusFleetRules) and for the places where they stand (SkiBusPlaceRules).
 //   bus fleet    one bus gets the answers of SkiBusRideRules, in every state; the numbers of a sale
 //   bus lead     the next run with seats, by hand
-//   bus places   four buses beside a road piece, never over its ends, never into each other
+//   bus places   four buses at the curb of a road piece, never over its ends, never into each other; the way from the lane to the curb
 //   bus village  weeks of a village with 1 to 4 buses: everybody comes home, no bus too many, and more buses bring more people
 
 using System;
@@ -25,7 +25,8 @@ namespace ResortBatch
             OneBus();
             Sale();
             Leads();
-            Beside();
+            AtTheCurb();
+            ToTheCurb();
             Village();
         }
 
@@ -112,12 +113,13 @@ namespace ResortBatch
             s_Check(l.Where == Plan.At.Hill && l.Bus == 1 && l.Seats == 30 && l.MoreSeats == 80, w, "the one at the hill is sooner back than the one on the way up");
         }
 
-        private static void Beside()
+        private static void AtTheCurb()
         {
             const string w = "bus places";
-            var at = new float[Fleet.MaxBuses - 1];
-            s_Check(Places.Along(40f, 80f, 12.3f, at) == 4 && at[0] == 25f && at[1] == 55f && at[2] == 10f, w, "80 m of road with the lot in the middle: all four, at 40, 25, 55 and 10 m");
+            var at = new float[Fleet.MaxBuses];
+            s_Check(Places.Along(40f, 80f, 12.3f, at) == 4 && at[0] == 40f && at[1] == 25f && at[2] == 10f && at[3] == 55f, w, "80 m of road with the lot in the middle: all four, at 40, 25, 10 and 55 m");
             s_Check(Places.Along(15f, 30f, 12.3f, at) == 1 && Places.Along(20f, 45f, 12.3f, at) == 2 && Places.Along(10f, 60f, 12.3f, at) == 3, w, "30 m: one bus. 45 m: two. A lot near a crossing: three on 60 m");
+            s_Check(Places.Along(1f, 60f, 12.3f, at) == 3 && Math.Abs(at[0] - 8.15f) < 0.01f && Places.Along(3f, 12f, 12.3f, at) == 1 && at[0] == 6f, w, "a lot at a crossing: the first bus keeps off it. A road shorter than a bus: its middle");
             var random = new Random(4202);
             int over = 0, close = 0;
             var count = new int[5];
@@ -126,20 +128,65 @@ namespace ResortBatch
                 float lane = 200f * (float)random.NextDouble(), front = lane * (float)random.NextDouble(), bus = 12.3f + 6f * (float)random.NextDouble();
                 int n = Places.Along(front, lane, bus, at);
                 count[n]++;
-                for (int a = 0; a < n - 1; a++)
+                for (int a = 0; a < n; a++)
                 {
-                    over += at[a] < Places.PullInM || lane - at[a] < Places.PullInM ? 1 : 0;   // room to pull in on this lane, in both directions
-                    over += at[a] - bus * 0.5f < Places.MarginM - 0.01f || at[a] + bus * 0.5f > lane - Places.MarginM + 0.01f ? 1 : 0;
-                    close += Math.Abs(at[a] - front) < bus + 2f ? 1 : 0;
+                    over += lane >= bus + 2f * Places.MarginM && (at[a] - bus * 0.5f < Places.MarginM - 0.01f || at[a] + bus * 0.5f > lane - Places.MarginM + 0.01f) ? 1 : 0;
                     for (int b = 0; b < a; b++)
                         close += Math.Abs(at[a] - at[b]) < bus + 2f ? 1 : 0;
                 }
             }
             s_Check(over == 0 && close == 0 && count[1] > 1000 && count[4] > 1000, w, $"100,000 road pieces up to 200 m: {over} buses over an end, {close} into each other (1 to 4 places: {count[1]}, {count[2]}, {count[3]}, {count[4]})");
-            s_Check(Places.Along(float.NaN, 50f, 12.3f, at) == 1 && Places.Along(20f, float.NaN, 12.3f, at) == 1 && Places.Along(20f, 50f, 0f, at) == 1, w, "a road or a bus that cannot be measured: place 0 only");
-            s_Check(Math.Abs(Places.Side(6f, 3.2f) - 4.2f) < 0.01f && Math.Abs(Places.Side(4f, 3.2f) - 3.2f) < 0.01f && Math.Abs(Places.Side(2f, 3.2f) - 2f) < 0.01f, w, "beside other lots: on the sidewalk, a bus's width from the middle of the lane");
-            s_Check(Math.Abs(Places.PullIn(0.5f, 0f, 1f, 80f) - 0.4f) < 0.001f && Math.Abs(Places.PullIn(0.5f, 1f, 0f, 80f) - 0.6f) < 0.001f &&
-                    Places.PullIn(0.5f, 0.7f, 1f, 80f) == 0.7f && Places.PullIn(0.05f, 0f, 1f, 80f) == 0f, w, "off the lane 8 m before the place, in both directions, never back");
+            s_Check(Places.Along(float.NaN, 50f, 12.3f, at) == 1 && Places.Along(20f, float.NaN, 12.3f, at) == 1 && Places.Along(20f, 50f, 0f, at) == 1, w, "a road or a bus that cannot be measured: one place");
+            s_Check(Math.Abs(Places.Side(3.4f, 2.6f) - 2f) < 0.01f && Math.Abs(Places.Side(1.5f, 2.6f) - 0.1f) < 0.01f, w, "beside a parking lane: 2 m out of the lane. Without one: in the lane, its side at the curb");
+            s_Check(Math.Abs(Places.PullIn(0.5f, 0f, 1f, 80f, 8f) - 0.4f) < 0.001f && Math.Abs(Places.PullIn(0.5f, 1f, 0f, 80f, 8f) - 0.6f) < 0.001f &&
+                    Places.PullIn(0.5f, 0.7f, 1f, 80f, 8f) == 0.7f && Places.PullIn(0.05f, 0f, 1f, 80f, 8f) == 0f, w, "off the lane 8 m before the place, in both directions, never back");
+            s_Check(Places.Covers(0.6f, 0.4f, 60f, 0.3f, out byte start, out byte end) && start == 102 && end == 153 && !Places.Covers(1f, 1f, 60f, 0.3f, out start, out end), w, "the part of a parking lane under a bus, in either direction of that lane");
+        }
+
+        /// <summary>From the lane to the curb, from every start: the bus ends in the exact pose, and no corner of it gets over the curb on a normal way.</summary>
+        private static void ToTheCurb()
+        {
+            const string w = "bus places";
+            const float bus = 12.3f, dt = 4f / 15f;
+            var random = new Random(4203);
+            int late = 0, over = 0, fast = 0, jumps = 0, slanted = 0, moved = 0;
+            double longest = 0.0, most = 0.0;
+            const int ways = 20000;
+            for (int i = 0; i < ways; i++)
+            {
+                bool normal = i % 4 != 0;   // else from anywhere: a save, a short way, past the place, across
+                float reach = 6f + 8f * (float)random.NextDouble();
+                var p = new Places.Pose
+                {
+                    AheadM = normal ? reach * (0.9f + 0.2f * (float)random.NextDouble()) : 40f * (float)random.NextDouble() - 20f,
+                    SideM = normal ? 0.1f + 3.4f * (float)random.NextDouble() : 16f * (float)random.NextDouble() - 8f,
+                    Turn = normal ? 0.1f * (float)random.NextDouble() - 0.05f : 3f * (float)random.NextDouble() - 1.5f,
+                    Speed = 12f * (float)random.NextDouble(),
+                };
+                float half = bus * 0.5f;
+                if (normal)
+                    p.Turn = Math.Min(p.Turn, p.SideM / half);
+                int steps = 0;
+                for (; steps < 400 && !p.There; steps++)
+                {
+                    Places.Pose next = Places.Next(p, reach, bus, 2f, 4f, dt);
+                    fast += next.Speed > Math.Max(Places.MostSpeed * 1.4f, 1f) ? 1 : 0;
+                    if (!next.There)
+                        jumps += Math.Abs(next.Turn - p.Turn) > Places.MostTurn * dt * 3f && normal ? 1 : 0;
+                    if (normal && !next.There)
+                    {
+                        over += next.SideM - half * Math.Sin(next.Turn) < -0.02 || next.SideM < -0.02f || next.SideM > p.SideM + 0.001f || next.AheadM > p.AheadM + 0.001f ? 1 : 0;
+                        most = Math.Max(most, next.Turn);
+                    }
+                    p = next;
+                }
+                late += p.There ? 0 : 1;
+                slanted += p.There && (p.Turn != 0f || p.SideM != 0f || p.AheadM != 0f) ? 1 : 0;
+                moved += Places.Next(new Places.Pose(), reach, bus, 2f, 4f, dt).Speed != 0f ? 1 : 0;
+                longest = Math.Max(longest, steps * dt);
+            }
+            s_Check(late == 0 && slanted == 0 && moved == 0, w, $"{ways} ways to a place: {late} never end, {slanted} end out of the pose, a bus in its pose stays; the longest takes {longest:F0} s");
+            s_Check(over == 0 && fast == 0 && jumps == 0 && most > 0.1 && most < 0.75, w, $"out of the lane: {over} steps over the curb or back, {fast} too fast, {jumps} jerks; the bus turns {most * 57.3:F0} degrees at most");
         }
 
         private sealed class Man

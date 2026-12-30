@@ -83,13 +83,18 @@ SkiCoachSystem.cs TendRoad 1 | a coach without a road: the path that its search 
 SkiCoachSystem.cs DropProbe 1 | after a probe's answer or before a load: one destroy
 SkiCoachSystem.cs Place 2 | a coach spawn or a new hill end: the place of one lodge or road edge
 SkiCoachSystem.cs Spawn 1 | a coach spawn: one vehicle (vanilla's own spawn path)
-SkiCoachSystem.cs NearestRoadEdge 4 | a coach spawn or route change: the road edges near one lodge
+SkiCoachSystem.cs NearestRoadEdge 3 | a coach spawn or route change: the road edges near one lodge
+SkiCoachSystem.cs CollectRoads 1 | a coach spawn, a route change or a coach on a lane that leads nowhere: the net search tree
+SkiCoachSystem.cs RoadsAround 1 | a coach on a lane that leads nowhere: the road edges within 100 m
+SkiCoachSystem.cs Seat 2 | a coach on a lane that leads nowhere: the path that its search found
 SkiCoachSystem.cs Drivable 2 | a coach spawn or route change: one road edge
 SkiCoachSystem.cs CarryBus 2 | a coach spawn, a route change or the places of one building: one car lane
-SkiCoachSystem.Places.cs PlacesOf 2 | one building when its road piece changes, else every 16384 frames
+SkiCoachSystem.Places.cs PlacesOf 1 | one building when its road piece changes, else every 16384 frames
 SkiCoachSystem.Places.cs HasRoadDoor 3 | one building, whenever PlacesOf measures it
-SkiCoachSystem.Places.cs Measure 2 | one building, whenever PlacesOf measures it
-SkiCoachSystem.Places.cs MarkerOf 4 | once per place and load, when the second bus of a stop drives there
+SkiCoachSystem.Places.cs Measure 3 | one building, whenever PlacesOf measures it
+SkiCoachSystem.Places.cs CurbOf 4 | one building, whenever PlacesOf measures it: its parking lanes
+SkiCoachSystem.Places.cs MarkerOf 3 | once per place and load
+SkiCoachSystem.Places.cs SetMarker 2 | once per place and load, and when its road piece changes
 SkiCoachSystem.Places.cs DropPlaces 1 | a building is gone, or before a load
 SkiCoachSystem.Desk.cs IsStop 1 | the hub asks for a shown stop, twice a second at most
 SkiCoachSystem.Desk.cs ChangeBuses 3 | a click: one bus more or less

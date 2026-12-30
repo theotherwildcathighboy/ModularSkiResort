@@ -25,14 +25,28 @@ Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spa
 The game knows one place at a building: the middle of the lot's front edge. Each vehicle that comes stands there, one inside the other. A
 `TransformTarget` lane blocks no traffic, so a standing coach never closes the road.
 
-- Place 0 is that place. The places 1 to 3 are entities of our own beside the same lane, one behind the other, 15 m apart (`SkiBusPlaceRules`).
+That middle is on the sidewalk, and a vehicle stops there with the heading it comes with. So the last meters are ours.
+
+- The places are at the curb of the building's side: parallel to it, in the direction of the lane there, 15 m apart (`SkiBusPlaceRules`). Place 0 is in
+  front of the building, the next ones behind it, then ahead of it. So a coach that comes passes few coaches that stand.
+- The curb is the far side of the parking lane (`ParkingLaneData.m_SlotSize`). On a road without parking lanes it is the side of the car lane: the
+  coach then stands in the lane.
 - A lane goes from crossing to crossing at most. A place needs the whole coach and 2 m within that lane. So no coach stands on a crossing. A
   road piece of 80 m has 4 places, one of 45 m has 2 and one of 30 m has 1.
 - A coach without a place at the stop does not drive down. It waits in the lodge: the system removes it there and makes a new one when a place is free.
-- The job exchanges the building for the place in the last `CarNavigationLane` (`PullOver`). It also ends the lane 8 m before the place. When the
-  coach leaves, its lane starts beside it (`PullOut`). Else it would turn back to the front of the building.
-- A lodge with a car entrance (a `Road` spawn location) has place 0 only: the game leads the coach to that entrance.
-- The places have `LivePath`, so no save has them. A coach that was saved on place 1 to 3 finds its lane after the load and drives to a place again.
+- **On the right side of the road.** A road search to a building ends on either side of the street. Each place has a marker entity with an
+  `AccessLane`: `PathfindTargetSeeker.FindTargets` takes exactly that lane and curve position. The job makes the marker the `Target` in the tick in which the AI
+  searches (`RequireNewPath`), and the building again in the next tick. The search keeps the entity that it was given. A coach that leaves has the marker as
+  its lane, so its road starts beside it. A save in that one tick has no target: the job then sends the coach to its stop.
+- When no road leads to that lane, the coach's own search takes the building, so either side. Such a coach stands parallel to the curb too, against the traffic.
+- **The pose.** `PullOver` ends the last lane 14 m before the place. From there `Pose` writes `CarNavigation` each tick, after the navigation and before
+  `CarMoveSystem`. With a `m_TargetRotation` that system takes the rotation as it is and moves straight to `m_TargetPosition` at `m_MaxSpeed`. The game parks
+  cars the same way. `SkiBusPlaceRules.Next` gives an S-curve to the curb. The coach has arrived (`EndReached`) when it stands in its pose.
+- `CarCurrentLane` stays on the building. So a save holds a standing coach as before, and after a load it stands on the same place.
+- **Parked cars.** The game keeps a parking lane free where it has a `LaneOverlap` (a driveway). `TendCurbs` adds one per place that the stop's buses need,
+  and `PathfindUpdated` for the free space. The game makes the overlaps new with the lanes and after each load, so nothing stays in a save. A car that is
+  already there gets `FixParkingLocation`: the game moves it to the next free space, as after work on a road.
+- A lodge with a car entrance (a `Road` spawn location) has the game's own place only: the game leads the coach to that entrance.
 
 ## The day of a coach
 
@@ -233,7 +247,10 @@ search for its bus lines ignores this rule (`RoutePathSystem`), the search of a 
   path and stands behind the wreck. With a free lane beside it the navigation changes lanes, as for each car. The game removes each wreck
   after 1.32 h at the latest, and the coach drives on.
 - During that wait the coach is not in time for anybody (`CanDrive`), and the jam rule leaves it on the road.
-- When this search has no answer either, the road is really missing. The coach looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the
+- When this search has no answer either, the coach stands on a lane that leads nowhere. After an accident the game takes the nearest lane within 100 m, and
+  that can be a parking lot or another private net. So `TendRoad` searches from the 6 nearest road pieces within 100 m, nearest first. With an answer
+  the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride.
+- Without an answer from those pieces too, the road is really missing. The coach looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the
   system removes it. Its people wait at their stop, or get off there when they ride home.
 - An accident during `Pending` clears the mark (nobody would search after it).
 - The road search of a new coach ignores wrecks too.

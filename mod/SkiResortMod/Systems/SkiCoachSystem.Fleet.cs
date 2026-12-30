@@ -181,10 +181,8 @@ namespace SkiResortMod.Systems
         {
             if (why != null)
                 Mod.Log.Info($"SkiBus [turn] {Who(coach)}: {why}, now to {SkiLog.Ent(to)}");
-            EndPlaces from = coach.AtEnd && coach.Place > 0 ? PlacesOf(coach.Target, frame) : null;
-            bool own = from != null && coach.Place < from.Count;
-            coach.LeftEdge = own ? from.Edge : Entity.Null;
-            coach.LeftAt = own ? from.At[coach.Place] : default;
+            EndPlaces from = coach.AtEnd && coach.Place >= 0 ? PlacesOf(coach.Target, frame) : null;
+            coach.LeftMarker = from != null && from.Lane != Entity.Null && coach.Place < from.Count ? MarkerOf(from, coach.Place) : Entity.Null;
             coach.Target = to;
             coach.Place = FreePlace(to, coach, frame);
             coach.AtEnd = coach.New = false;
