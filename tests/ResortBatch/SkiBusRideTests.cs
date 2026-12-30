@@ -118,7 +118,10 @@ namespace ResortBatch
                     "a jammed empty ride down does not count for a coach that spent the night at the stop. Without a coach the day has no run, and the times relax");
             s_Check(d.NightAtStop && Rides.AtStop(d, t, 22.0, 1.0, default) == Order.Hold && Rides.AtStop(d, t, 3.0, 6.0, default) == Order.Hold && Rides.AtStop(d, t, d.FirstLeave, 10.0, default) == Order.Go, w,
                     "the night at the stop, until the first run up");
-            s_Check(Rides.Parks(d, t, 12.0, true, default) && !Rides.Parks(d, t, 7.0, false, default) && Rides.Parks(d, t, 12.0, false, default) && !Rides.Parks(d, t, 12.0, true, Of(0, 1, 0)) && !Rides.Parks(d, t, 12.0, true, new Rides.People { Up = 1 }) &&
+            Rides.People skis = new Rides.People { Up = 1 }, fetched = new Rides.People { Up = 1, Fetch = 1 };
+            s_Check(Rides.Parks(d, t, 7.0, false, default) && Rides.Parks(d, t, 7.0, false, skis) && Rides.Parks(d, t, 8.4, false, skis) && !Rides.Parks(d, t, 8.5, false, skis) && !Rides.Parks(d, t, 7.0, false, fetched), w,
+                    "the first run never leaves empty at 07:00. It goes at 08:30 for a guest who still skis at the hill, and at once for one who waits there");
+            s_Check(Rides.Parks(d, t, 12.0, true, default) && Rides.Parks(d, t, 12.0, false, default) && !Rides.Parks(d, t, 12.0, true, Of(0, 1, 0)) && !Rides.Parks(d, t, 12.0, true, new Rides.People { Up = 1 }) &&
                     !Rides.Parks(d, t, 18.0, true, default) && !Rides.Parks(back, t, 12.0, true, default) && !Rides.Parks(off, t, 12.0, true, default), w, "nobody up and nobody waiting after the first run: it parks at the stop, and no empty ride up");
             s_Check(!Rides.Due(d, t, 4.9, false, true, none) && Rides.Due(d, t, 5.0, false, true, none) && Rides.Due(d, t, 7.0, false, true, none) && !Rides.Due(d, t, 10.0, false, true, none) && !Rides.Due(d, t, 17.5, false, true, none), w,
                     "a missing coach, nobody at the hill: only for a ride up that is worth it");
@@ -344,7 +347,7 @@ namespace ResortBatch
                         riding = 0;
                         continue;
                     }
-                    if (toStop && Rides.Parks(day, times, hour, ranUp, new Rides.People { Coming = asked ? 1 : 0, Up = up.Count }))
+                    if (toStop && Rides.Parks(day, times, hour, ranUp, new Rides.People { Coming = asked || !ranUp && hour + times.Up(hour) <= day.LastArrive ? 1 : 0, Up = up.Count }))
                     {
                         since = now;
                         parked++;

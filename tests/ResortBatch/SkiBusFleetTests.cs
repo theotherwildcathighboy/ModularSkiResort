@@ -59,7 +59,7 @@ namespace ResortBatch
             s_Check(At(usual, 6.5, nobody, two, 0) == Order.Hold && At(day, 6.5, nobody, one, 0) == Order.Hold && At(day, 6.5, nobody, two, 1) == Order.Hold, w, "not on another day, not a lone bus, not the second one");
             first.Up = 0;
             two[0] = first;
-            s_Check(At(day, 6.5, nobody, two, 0) == Order.Hold && At(day, 7.0, nobody, two, 0) == Order.Go, w, "an empty one waits for the usual hour");
+            s_Check(At(day, 6.5, nobody, two, 0) == Order.Hold && At(day, 7.0, nobody, two, 0) == Order.Hold && At(day, 7.0, new Rides.People { Seats = 80, Waiting = 1 }, two, 0) == Order.Hold, w, "an empty one does not leave early, and never without a guest");
         }
 
         private static void OneBus()

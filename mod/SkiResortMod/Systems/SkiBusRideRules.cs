@@ -232,11 +232,11 @@ namespace SkiResortMod.Systems
         public static double LatestLeave(in Day day, in RideTimes times, double ready) =>
             Math.Max(ready, Math.Min(ready + day.Hold, day.LastArrive - times.Up(ready + day.Hold)));
 
-        /// <summary>A coach parked at the stop by day: today's first run is over or comes too late, nobody wants a ride and nobody is at the hill. Its stand
-        /// begins with the next guest.</summary>
+        /// <summary>A coach parked at the stop by day: nobody wants a ride and nobody is at the hill. Its stand begins with the next guest. So the first run of
+        /// a day never leaves empty while people still wake up: for guests who are still skiing at the hill it leaves at the first run's latest hour.</summary>
         public static bool Parks(in Day day, in RideTimes times, double hour, bool ranUp, in People people) =>
-            day.NightAtStop && day.Runs && !IsNight(day, hour) && (ranUp || hour + times.Up(hour) > day.LastArrive) &&
-            people.Waiting + people.Coming + people.OnWay + people.Aboard + people.Up == 0;
+            day.NightAtStop && day.Runs && !IsNight(day, hour) && people.Waiting + people.Coming + people.OnWay + people.Aboard == 0 &&
+            (people.Up == 0 || !ranUp && people.Fetch == 0 && hour < LatestLeave(day, times, day.FirstLeave));
 
         /// <summary>A coach at the stop. <paramref name="stood"/>: the hours it has stood there. Guests who wait at the hill for the way home come first. By
         /// day it leaves when it is full, when nobody waits or is on the way, or at the latest hour. In the night it stays and takes the first ride. Without

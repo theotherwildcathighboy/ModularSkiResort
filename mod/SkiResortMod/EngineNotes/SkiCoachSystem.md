@@ -80,7 +80,8 @@ learned rides of the stop:
 | Rides home (`GoesHome`) | At once when every guest who is up is aboard, or when it is full. When the first guest has waited 1 hour and the coach can be back before `Day.LastBus`. When the first guest has waited 6 hours (`MostHomeHold`) |
 | Last call (`CallsAll`) | The first guest has waited 3 hours and the coach cannot be back in time. The day of the others ends, and all go home together |
 | Latest ride home | `Day.LastBus` = one hour after the lifts close. From then on it leaves with the first guest who is ready. Also when the area closes early |
-| Parks by day (`Parks`) | After the first run it stays at the stop while nobody is at the hill and nobody wants a ride. The same when the first run comes too late. Its stand counts from the next guest on |
+| Parks by day (`Parks`) | It stays at the stop while nobody is at the hill and nobody wants a ride, also before the first run. Its stand counts from the next guest on |
+| The first run, and nobody comes yet | It waits. For a guest who still skis at the hill it leaves at the first run's latest hour. For one who waits there it leaves at once |
 | Drives up again in the evening | After a quarter of an hour when people wait at the lodge |
 | The night | At the stop, from the last ride home until the first ride up |
 

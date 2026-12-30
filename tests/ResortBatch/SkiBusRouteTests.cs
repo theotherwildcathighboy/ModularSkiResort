@@ -32,8 +32,9 @@ namespace ResortBatch
             Weeks();
         }
 
-        /// <summary>The answers of 18e4feb72, the build before the routes, to the same 200,000 states with 0 to 4 buses.</summary>
-        private const ulong Before = 1230065837101321269;
+        /// <summary>The answers to the same 200,000 states with 0 to 4 buses, as the build before the routes gave them. Since then one rule changed on purpose:
+        /// Parks, no first run without a guest.</summary>
+        private const ulong Before = 7499076518401051701;
 
         private static void AsBefore()
         {
