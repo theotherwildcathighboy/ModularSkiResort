@@ -68,6 +68,12 @@ namespace SkiResortMod.Systems
         /// <summary>A load: who sits in which coach is not read yet.</summary>
         internal bool IsAdopting => m_InGame && !m_Disabled && m_AdoptPending;
 
+        /// <summary>Custody is off after an error: nobody is taken in at a stop.</summary>
+        internal bool CustodyOff => m_Disabled;
+
+        /// <summary>The SkiDaySystem.BusGuestsRevision that CountBus knows.</summary>
+        internal int BusGuestsRead => m_BusGuestsRevision;
+
         /// <summary>The table a rider is in.</summary>
         private Dictionary<Entity, Rider> TableOf(Rider r) => r.State == CustodyState.Bus ? m_BusRiders : m_Riders;
 
@@ -538,7 +544,10 @@ namespace SkiResortMod.Systems
             m_BusUp[citizen] = new BusWalker { Citizen = citizen, Stop = stop, Door = view.Lodge, Home = true, OffAt = math.max(1u, now), LookAt = now + BusLookFrames };
             DayOfStop(stop).Up++;
             if (view.LodgeHasRoad || !IntoLine(r, view.Lodge, DayDeadline(leisure.m_LastPossibleFrame), now))
+            {
+                r.Host = Entity.Null;   // as in SendHome: without a walk lane at the lodge the nearest lift's, never the stop's
                 ReleaseRider(r, null, spotHost: view.Lodge);
+            }
         }
 
         /// <summary>From the coach to the line of the lift nearest the lodge, hidden on the way, as TakeSolo takes a walker.</summary>

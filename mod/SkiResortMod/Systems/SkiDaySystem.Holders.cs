@@ -178,7 +178,11 @@ namespace SkiResortMod.Systems
                     m_TargetAgent = c.Lodge, m_LastPossibleFrame = c.Deadline, m_LastPossibleFrameSkippingWork = plan.SkippingWork,
                 });
                 commands.AppendToBuffer(c.Citizen, new TripNeeded { m_TargetAgent = c.Lodge, m_Purpose = Game.Citizens.Purpose.Leisure, m_Priority = 128 });
-                m_BusClaims += c.Bus != 0 ? 1 : 0;
+                if (c.Bus != 0)
+                {
+                    m_BusClaims++;
+                    m_BusNew.Add(c.Lodge, BusGuestsRevision + 1);   // the revision that ReadBusClaims raises after this
+                }
                 c.ClaimFrame = now;   // ResolveJob leaves a claim of its own frame alone: the buffer has not played back yet
                 m_Claims.Add(c);
                 if (c.CarEnqueued != 0)
@@ -368,7 +372,7 @@ namespace SkiResortMod.Systems
                         if (SkiMoneyRules.PassStandingOf(true, passes[i].m_SeasonKey, passes[i].m_Flags, SeasonKey) != SkiMoneyRules.PassStanding.Holder ||
                             !HouseholdCitizens.TryGetBuffer(hh, out DynamicBuffer<HouseholdCitizen> people))
                             continue;
-                        bool byBus = asks && TakesBus(hh);   // step D asks them
+                        bool byBus = asks && TakesBus(hh);   // step D asks them, but for those whom the bus cannot take
                         HeldPass held = PassOf(hh, passes[i]);
                         int good = 0;
                         for (int a = 0; a < areaCount; a++)
@@ -385,8 +389,10 @@ namespace SkiResortMod.Systems
                             Out[a] = co;
                         }
                         PassStats[Stat.HoldersLooked] += people.Length;
-                        for (int k = 0; asks && !byBus && k < people.Length; k++)
+                        for (int k = 0; asks && k < people.Length; k++)
                         {
+                            if (byBus && !(BusSeen.TryGetValue(people[k].m_Citizen, out BusSeen seen) && SkiBusPlanRules.CannotRide(seen.Answer)))
+                                continue;
                             if (Claims.Length + Plans.Length >= Tuning.ClaimsCap)
                             {
                                 PassStats[Stat.CapReached] = 1;

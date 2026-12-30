@@ -6,6 +6,7 @@
 // Engine notes: EngineNotes/SkiCoachSystem.md
 
 using System;
+using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
@@ -27,6 +28,28 @@ namespace SkiResortMod.Systems
         Early = 11,      // wants to go, the run is later
         Planned = 12,
         Count = 13,
+    }
+
+    /// <summary>The people who were planned for a stop after its free seats were counted. The count of the seats names the last list of guests that it
+    /// knows (a revision). Without this, two looks in a row give the same seats away twice.</summary>
+    public sealed class NewBusGuests<TStop>
+    {
+        private readonly List<KeyValuePair<TStop, int>> m_Guests = new List<KeyValuePair<TStop, int>>();
+
+        public void Add(TStop stop, int revision) => m_Guests.Add(new KeyValuePair<TStop, int>(stop, revision));
+
+        /// <summary>The seats are counted with every guest up to this revision.</summary>
+        public void Counted(int revision) => m_Guests.RemoveAll(g => g.Value <= revision);
+
+        public int At(TStop stop)
+        {
+            int people = 0;
+            foreach (KeyValuePair<TStop, int> g in m_Guests)
+                people += EqualityComparer<TStop>.Default.Equals(g.Key, stop) ? 1 : 0;
+            return people;
+        }
+
+        public void Clear() => m_Guests.Clear();
     }
 
     public static class SkiBusPlanRules
@@ -149,6 +172,13 @@ namespace SkiResortMod.Systems
                 return BusAnswer.NoTimeUp;
             return offer.Seats <= 0 ? BusAnswer.NoSeat : !offer.Sure || hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
         }
+
+        /// <summary>The morning's look at the homes within the walk of a stop is for these people. The others plan their day as if there were no stop.
+        /// <paramref name="nearLodge"/>: a lodge with a road is within a walk.</summary>
+        public static bool AsksHome(in Offer offer, bool nearLodge) => offer.Runs && offer.Seats > 0 && !nearLodge;
+
+        /// <summary>The bus cannot take this person today. A season pass holder may still drive.</summary>
+        public static bool CannotRide(BusAnswer answer) => answer == BusAnswer.NoTimeUp || answer == BusAnswer.NoTimeHome || answer == BusAnswer.NoSeat;
 
         /// <summary>The hour at the hill.</summary>
         public static double Arrives(in Offer offer, double hour, double walkHours) => Math.Max(offer.Ready, hour + walkHours) + offer.Up;

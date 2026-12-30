@@ -18,6 +18,7 @@ namespace ResortBatch
             s_Check = check;
             Offers();
             Paces();
+            Seats();
             Mornings();
             Wishes();
             Village();
@@ -74,6 +75,37 @@ namespace ResortBatch
                 sent += Plan.Judge(jam, hour, 0.5, 26.0, 22.0) == BusAnswer.Planned ? 1 : 0;
             }
             s_Check(sent == 0, w, $"the jam in front of the village: {sent} of 30 looks send somebody out");
+        }
+
+        /// <summary>The seats are counted by one system and given away by another, one look later. A look comes twice before the count does.</summary>
+        private static void Seats()
+        {
+            const string w = "bus seats";
+            var fresh = new NewBusGuests<int>();
+            int revision = 0, counted = 0, planned = 0, other = 0, offered = 80, lookers = 60, plans = 0;
+            for (int look = 0; look < 12; look++)
+            {
+                for (int i = 0; i < plans; i++)
+                    fresh.Add(1, revision + 1);   // the plans of the last look are handed over
+                planned += plans;
+                revision++;
+                plans = Math.Min(lookers, Math.Max(0, offered - fresh.At(1)));   // the next look, before the seats are counted again
+                other = Math.Max(other, fresh.At(2));
+                counted = revision - look % 2;   // the count knows this list, or only the one before
+                fresh.Counted(counted);
+                offered = 80 - (planned - fresh.At(1));
+            }
+            s_Check(planned == 80 && other == 0, w, $"{planned} people are planned for 80 seats");
+            Plan.Offer o = Offer(Rides.DayOf(true, 9.0, 16.5, s_Times), s_Times, 5.0, Plan.At.Stop, 4.5), full = o;
+            full.Seats = 0;
+            s_Check(Plan.AsksHome(o, false) && !Plan.AsksHome(o, true) && !Plan.AsksHome(full, false) && !Plan.AsksHome(default, false), w, "a home next to a lodge, or a full bus: its pass holders plan without the bus");
+            int free = 0;
+            for (int a = 0; a < (int)BusAnswer.Count; a++)
+                free += Plan.CannotRide((BusAnswer)a) ? 1 : 0;
+            s_Check(free == 3 && Plan.CannotRide(BusAnswer.NoSeat) && Plan.CannotRide(BusAnswer.NoTimeUp) && Plan.CannotRide(BusAnswer.NoTimeHome), w, "no seat, too late for it, or home too late with it: a holder may drive");
+            Rides.Day d = Rides.DayOf(true, 9.0, 16.5, s_Times);
+            Plan.Offer left = Offer(d, s_Times, 6.0, Plan.At.Down, 6.0, Plan.RestHours(double.NaN, 10000.0, 1.5), Plan.PaceHours(double.NaN, 0.0, 1.0));
+            s_Check(left.Sure && Near(left.Ready, 7.75, 0.01), w, "a coach that has just left the hill, its road not known yet: the whole ride is ahead of it");
         }
 
         private static void Mornings()

@@ -67,6 +67,11 @@ The way from home to the hill:
    ordinary guest from there: counted once and charged once. Two hours of skiing are left, however late the coach was. A lodge without a road has no
    way on foot from the coach, so this guest goes to the line of the nearest lift.
 
+- **Each seat once.** `TellPeople` counts the free seats, and the plans arrive after that. `NewBusGuests` keeps the plans that the count does not know yet, and
+  `ScheduleBus` takes them off the seats. Without it, two looks in a row gave the same seats away.
+- **Season pass holders.** `ClaimJob` step C asks them, and step D asks the homes near a stop. Step C leaves a home out only when the bus has a free seat and no lodge
+  is within a walk. A holder whom the bus cannot take (`CannotRide`) is asked by step C too, because he may drive.
+- With custody off after an error (`CustodyOff`) no stop offers a run.
 - The claim aims at the stop first (`BusLeg.ToStop`) and then at the lodge (`BusLeg.AtHill`). It teaches no trip times.
 - No more run today for 2048 frames, or the area closes: the waiting people walk home. The same after 2 hours (`MostStopWait`) when the coach on its way
   is not in time.
@@ -94,7 +99,9 @@ The way home:
 - After a load, a guest on an anchor of a lodge waits for the coach home, and his stop is the one nearest his home. A guest in the coach is on the way up when his
   `Leisure` aims at the stop. Who skis or sits in the lodge is found once by his home (`FindBusUp`). It is within the walk of a stop and more than 900 m from
   the hill end, and the household has no car with it. Tourists inside the lodge are not found. They go home by the ways of the city.
-- After a load, the residents on the way to a stop get their claims back once (`FindBusGuests`). A tourist who still walks at that time does not.
+- After a load, the residents on the way to a stop get their claims back with its first offer (`FindBusGuests`). A tourist who still walks at that time does not.
+- **All stops first.** Each stop waits for its own road search after a load. Nobody is told which stop is his before all of them have an answer
+  (`StopsKnown`, at the latest after 3072 frames). Else a guest rides to the stop that answers first.
 - The lodge of a stop is the hill lodge, or the lodge with a road that the coach drives to.
 
 ## The hill end

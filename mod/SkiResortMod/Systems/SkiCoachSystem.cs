@@ -62,6 +62,10 @@ namespace SkiResortMod.Systems
         /// <summary>A new coach takes the people who wait at the hill during this time after it was made: it drives off at once.</summary>
         private const uint NewCoachFrames = 512;
 
+        /// <summary>After a load, the stops without an answer by then are left out of StopsKnown. Longer than a road search, and shorter than the wait of
+        /// a guest at a lodge for his stop (SkiRiderSystem.SeeksStop).</summary>
+        private const uint StopsKnownFrames = 3072;
+
         /// <summary>The game counts a chain of blocked vehicles up to this length (StuckMovingObjectSystem.IsBlocked).</summary>
         private const int MaxChain = 100;
 
@@ -175,7 +179,7 @@ namespace SkiResortMod.Systems
         private Entity m_BusPrefab, m_StopPrefab;
         private bool m_Armed, m_Disabled, m_OffsetLogged, m_JobInFlight;
         private int m_Spawns, m_Rides, m_Lost, m_JamLines;
-        private uint m_Tick;
+        private uint m_Tick, m_FirstFrame;
         private int m_CleanupLeft;   // job ticks left after the last working stop / coach (PerfScaleRules.CoachJobRuns)
         private Unity.Mathematics.Random m_Random;
 
@@ -192,6 +196,9 @@ namespace SkiResortMod.Systems
         private bool m_CostLogged;
 
         internal List<BusView> Views { get; } = new List<BusView>(2);
+
+        /// <summary>Each stop of the save has its answer: its hours, or that it does not run. Until then nobody is told which stop is his.</summary>
+        internal bool StopsKnown { get; private set; }
 
         private struct CoachRow
         {
@@ -324,6 +331,8 @@ namespace SkiResortMod.Systems
             m_Lost = 0;
             m_JamLines = 0;
             m_Tick = 0;
+            m_FirstFrame = 0;
+            StopsKnown = false;
             m_Stops.Clear();
             m_Coaches.Clear();
             Views.Clear();
@@ -384,6 +393,8 @@ namespace SkiResortMod.Systems
         private bool Tick()
         {
             uint frame = m_SimulationSystem.frameIndex;
+            if (m_FirstFrame == 0)
+                m_FirstFrame = math.max(1u, frame);
             // Last tick's job: its wait on that tick's navigation ended long ago, so this does not wait.
             bool haveRows = m_JobInFlight;
             if (m_JobInFlight)
@@ -518,12 +529,14 @@ namespace SkiResortMod.Systems
         {
             Views.Clear();
             m_Offers.Clear();
+            bool known = m_Views.Count > 0;
             foreach (Stop stop in m_Stops.Values)
             {
                 if (!Alive(stop.Entity))
                     continue;
+                known &= !stop.Working || stop.Known && (stop.Times.Known || stop.NoRoad);
                 bool closed = stop.Idle >= NoStopTicks || stop.Working && stop.Known && !stop.AreaOpen;
-                bool planned = stop.Working && stop.Known && stop.Times.Known;
+                bool planned = stop.Working && stop.Known && stop.Times.Known && !m_Riders.CustodyOff;
                 Coach its = null;
                 foreach (Coach coach in m_Coaches.Values)
                     if (coach.Stop == stop.Entity && !coach.Removed && (its == null || coach.Vehicle.Index < its.Vehicle.Index))
@@ -566,7 +579,8 @@ namespace SkiResortMod.Systems
                     Closed = closed, Settled = closed || stop.Working && stop.Known, Closes = stop.Closes, Seats = m_Seats,
                 });
             }
-            m_SkiDays.SetBusOffers(m_Offers);
+            StopsKnown |= known || frame - m_FirstFrame >= StopsKnownFrames;
+            m_SkiDays.SetBusOffers(m_Offers, m_Riders.BusGuestsRead, StopsKnown);
         }
 
         /// <summary>Where a coach with people in it is now. Both false: on the road, or gone.</summary>
@@ -1178,6 +1192,7 @@ namespace SkiResortMod.Systems
             coach.AtEnd = coach.New = false;
             coach.Since = frame;
             coach.LeftHour = hour;
+            coach.RestM = float.NaN;   // the last road's 0 m would call it near the stop until the game has found the new road
             Give(coach.Vehicle, to);
         }
 

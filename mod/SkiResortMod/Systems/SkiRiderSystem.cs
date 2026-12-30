@@ -535,6 +535,7 @@ namespace SkiResortMod.Systems
                     TableOf(r).Remove(r.Body);   // the heal's pass releases it (its keep rule no longer holds our vehicles)
                 }
             }
+            ForgetBus();   // else the coach waits for guests whom nobody follows any more
             ForgetOccupied();   // no more counts this load: the lifts may stop and close (SkiRiderSystem.Down.cs)
             try
             {

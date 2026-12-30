@@ -74,11 +74,13 @@ namespace SkiResortMod.Systems
 
         private readonly List<BusStop> m_BusOffers = new List<BusStop>(2);
         private uint m_BusOffersFrame;
+        private readonly NewBusGuests<Entity> m_BusNew = new NewBusGuests<Entity>();
+        private readonly HashSet<Entity> m_BusFound = new HashSet<Entity>();   // the stops whose guests of the save have their claims back
         private readonly List<BusArrival> m_BusArrivals = new List<BusArrival>(16);
         private readonly Dictionary<Entity, BusMorning> m_BusMornings = new Dictionary<Entity, BusMorning>(2);
         private readonly List<KeyValuePair<Entity, Entity>> m_BusGuests = new List<KeyValuePair<Entity, Entity>>(64);
         private int m_BusDay = SkiDayRules.NoMonth, m_BusHomesAge = BusHomePasses, m_BusClaims, m_BusTurn;
-        private bool m_BusSinceLoad, m_BusLoadDue, m_BusUpDue;
+        private bool m_BusSinceLoad, m_BusUpDue, m_BusStopsKnown;
         private readonly List<Entity> m_BusUpScratch = new List<Entity>();
         private Game.Objects.SearchSystem m_BusObjects;
         private NativeList<BusStop> m_BusStops;
@@ -114,6 +116,8 @@ namespace SkiResortMod.Systems
         private void ResetBus()
         {
             m_BusOffers.Clear();
+            m_BusNew.Clear();
+            m_BusFound.Clear();
             m_BusArrivals.Clear();
             m_BusMornings.Clear();
             m_BusGuests.Clear();
@@ -124,13 +128,17 @@ namespace SkiResortMod.Systems
             m_BusDay = SkiDayRules.NoMonth;
             m_BusHomesAge = BusHomePasses;
             m_BusClaims = 0;
-            m_BusSinceLoad = m_BusLoadDue = m_BusUpDue = true;
+            m_BusSinceLoad = m_BusUpDue = true;
+            m_BusStopsKnown = false;
             BusGuestsRevision++;
         }
 
-        /// <summary>SkiCoachSystem, every tick with a working stop.</summary>
-        internal void SetBusOffers(List<BusStop> offers)
+        /// <summary>SkiCoachSystem, every tick with a working stop. <paramref name="counted"/>: the BusGuestsRevision that the free seats know.
+        /// <paramref name="allKnown"/>: SkiCoachSystem.StopsKnown.</summary>
+        internal void SetBusOffers(List<BusStop> offers, int counted, bool allKnown)
         {
+            m_BusNew.Counted(counted);
+            m_BusStopsKnown = allKnown;
             bool same = offers.Count == m_BusOffers.Count;
             for (int i = 0; same && i < offers.Count; i++)
                 same = offers[i].Stop == m_BusOffers[i].Stop;
@@ -173,9 +181,10 @@ namespace SkiResortMod.Systems
         /// day's change and its log line.</summary>
         private void TendBus()
         {
-            if (m_BusLoadDue && !m_BeforeLoadDue && m_BusOffers.Count > 0)
-                FindBusGuests();
-            if (m_BusUpDue && !m_BusLoadDue && m_BusHomesAge < BusHomePasses && m_RiderSys != null && !m_RiderSys.IsAdopting)
+            for (int i = 0; !m_BeforeLoadDue && i < m_BusOffers.Count; i++)
+                if (m_BusFound.Add(m_BusOffers[i].Stop))
+                    FindBusGuests(m_BusOffers[i]);
+            if (m_BusUpDue && m_BusStopsKnown && !m_BeforeLoadDue && m_BusHomesAge < BusHomePasses && m_RiderSys != null && !m_RiderSys.IsAdopting)
                 FindBusUp();
             if (m_BusClaims > 0 || m_BusArrivals.Count > 0 || m_BusGuests.Count > 0)
                 ReadBusClaims();
@@ -258,19 +267,16 @@ namespace SkiResortMod.Systems
             BusGuestsRevision++;
         }
 
-        /// <summary>Once per load: the residents on the way to a stop, waiting there or in a coach get their claims back.</summary>
-        private void FindBusGuests()
+        /// <summary>Once per stop and load, with its first offer: the residents on the way to it, waiting there or in its coach get their claims
+        /// back.</summary>
+        private void FindBusGuests(in BusStop stop)
         {
-            m_BusLoadDue = false;
             for (int g = m_BeforeLoadGuests.Length - 1; g >= 0; g--)
             {
                 Entity citizen = m_BeforeLoadGuests[g];
-                if (m_Claims.Length >= Tuning.ClaimsCap || !EntityManager.TryGetComponent(citizen, out Leisure leisure))
+                if (m_Claims.Length >= Tuning.ClaimsCap || !EntityManager.TryGetComponent(citizen, out Leisure leisure) || leisure.m_TargetAgent != stop.Stop ||
+                    HasClaim(citizen))
                     continue;
-                int s = m_BusOffers.FindIndex(o => o.Stop == leisure.m_TargetAgent);
-                if (s < 0 || HasClaim(citizen))
-                    continue;
-                BusStop stop = m_BusOffers[s];
                 SkiDayClaim c = BusClaim(citizen, stop.Stop, stop.Sign, Entity.Null, m_Simulation.frameIndex, leisure.m_LastPossibleFrame, stop.Xz, float.NaN,
                                          m_Time.normalizedTime, SkiDayRules.GuestKind.Resident);
                 c.BusOut = 1;
@@ -281,7 +287,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Once per load, when the homes are known: who is at the hill, lives within the walk of a stop and has no car with him goes home by coach.
+        /// <summary>Once per load, when all stops and their homes are known: who is at the hill, lives within the walk of a stop and has no car with him goes home by coach.
         /// Not all of them came by coach. A wrong guess costs one ride to the stop next to their home. Tourists inside the lodge are not found.</summary>
         private void FindBusUp()
         {
@@ -437,7 +443,11 @@ namespace SkiResortMod.Systems
             m_BusStops.Clear();
             if (m_Simulation.frameIndex - m_BusOffersFrame <= 2u * (uint)m_LeisureInterval)
                 for (int i = 0; i < m_BusOffers.Count; i++)
-                    m_BusStops.Add(m_BusOffers[i]);
+                {
+                    BusStop stop = m_BusOffers[i];
+                    stop.Offer.Seats = math.max(0, stop.Offer.Seats - m_BusNew.At(stop.Stop));
+                    m_BusStops.Add(stop);
+                }
             if (m_BusStops.Length == 0)
             {
                 m_BusHomesAge = BusHomePasses;
@@ -517,13 +527,13 @@ namespace SkiResortMod.Systems
                 public byte Child;
             }
 
-            /// <summary>The home has a stop with a run to come: its people plan with the bus.</summary>
+            /// <summary>The home has a stop with a run to come and free seats: its people plan with the bus.</summary>
             private bool TakesBus(Entity hh)
             {
                 if (BusStops.Length == 0 || !PropertyRenters.TryGetComponent(hh, out PropertyRenter rent) || !BusHomeStop.TryGetValue(rent.m_Property, out Entity stop))
                     return false;
                 int s = BusStopOf(stop);
-                return s >= 0 && BusStops[s].Offer.Runs;
+                return s >= 0 && Transforms.TryGetComponent(rent.m_Property, out Game.Objects.Transform home) && SkiBusPlanRules.AsksHome(BusStops[s].Offer, NearLodge(home.m_Position.xz));
             }
 
             private int BusStopOf(Entity stop)

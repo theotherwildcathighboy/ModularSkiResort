@@ -262,11 +262,11 @@ namespace SkiResortMod.Systems
         /// <summary>He waited at the lodge when the game was saved, and the stops are not known yet.</summary>
         private bool SeeksStop(Rider r) => r.Home && !r.Riding && r.Host == Entity.Null && m_Simulation.frameIndex - r.HeldSince < 2u * BusOverFrames;
 
-        /// <summary>His stop is the one nearest his home.</summary>
+        /// <summary>His stop is the one nearest his home, when all of them are known.</summary>
         private bool FindHisStop(Rider r)
         {
             EntityManager em = EntityManager;
-            Entity home = m_SkiDays.BusHomeOf(r.Citizen);
+            Entity home = m_Coaches.StopsKnown ? m_SkiDays.BusHomeOf(r.Citizen) : Entity.Null;
             if (home == Entity.Null || !em.TryGetComponent(home, out Transform at))
                 return false;
             float best = float.MaxValue;
