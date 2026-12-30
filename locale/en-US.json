@@ -2004,7 +2004,7 @@
   "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP": "Capacity of the lifts that take riders now. A lift without power adds nothing. Trams include the time at stations.",
   "SkiResort.Hub.LIFT_RUNS": "Trails served",
   "SkiResort.Hub.LIFT_COST": "Upkeep",
-  "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]": "A quarter of the upkeep: no power",
+  "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]": "Reduced upkeep: no power",
   "SkiResort.Hub.LIFT_COST_REDUCED[Destroyed]": "Reduced upkeep: destroyed",
   "SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]": "A quarter of the upkeep while the lift is unfinished",
   "SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]": "A quarter of the upkeep while a section is missing",
