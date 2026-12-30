@@ -57,10 +57,6 @@ namespace SkiResortMod.Systems
 
     public static class SkiBusCardRules
     {
-        /// <summary>People who live within this walk of a stop take the bus. hubRules.ts RULE_DIST_M.busWalk is its mirror (test-hub-rules
-        /// T-units.3): the build tile and the tooltip while placing name it.</summary>
-        public const float WalkM = 500f;
-
         /// <summary>The minutes a shown time is rounded to.</summary>
         public const int StepMin = 5;
 

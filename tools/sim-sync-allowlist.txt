@@ -77,13 +77,22 @@ SkiChirpSystem.cs Enqueue 1 | a chirp: completes the queue's reader job of the l
 SkiChirpSystem.cs FirstCitizen 1 | a chirp: one creature read
 SkiChirpSystem.cs HouseholdAdult 3 | a chirp: one household read
 SkiChirpSystem.cs FindDevCitizens 2 | dev only (a developer request): lists and scans the citizens
-SkiCoachSystem.cs StartProbe 2 | a stop without a coach that is due: one road probe entity
-SkiCoachSystem.cs FinishProbe 1 | the probe's answer: one read
+SkiCoachSystem.cs SearchRoad 2 | a stop that needs a coach, or a coach without a road: one road probe entity
+SkiCoachSystem.cs ReadSearch 1 | the probe's answer: one read per tick while a search runs
+SkiCoachSystem.cs TendRoad 1 | a coach without a road: the path that its search found
 SkiCoachSystem.cs DropProbe 1 | after a probe's answer or before a load: one destroy
 SkiCoachSystem.cs Place 2 | a coach spawn or a new hill end: the place of one lodge or road edge
 SkiCoachSystem.cs Spawn 1 | a coach spawn: one vehicle (vanilla's own spawn path)
 SkiCoachSystem.cs NearestRoadEdge 4 | a coach spawn or route change: the road edges near one lodge
-SkiCoachSystem.cs Drivable 4 | a coach spawn or route change: one edge's car lanes
+SkiCoachSystem.cs Drivable 2 | a coach spawn or route change: one road edge
+SkiCoachSystem.cs CarryBus 2 | a coach spawn, a route change or the places of one building: one car lane
+SkiCoachSystem.Places.cs PlacesOf 2 | one building when its road piece changes, else every 16384 frames
+SkiCoachSystem.Places.cs HasRoadDoor 3 | one building, whenever PlacesOf measures it
+SkiCoachSystem.Places.cs Measure 2 | one building, whenever PlacesOf measures it
+SkiCoachSystem.Places.cs MarkerOf 4 | once per place and load, when the second bus of a stop drives there
+SkiCoachSystem.Places.cs DropPlaces 1 | a building is gone, or before a load
+SkiCoachSystem.Desk.cs IsStop 1 | the hub asks for a shown stop, twice a second at most
+SkiCoachSystem.Desk.cs ChangeBuses 3 | a click: one bus more or less
 SkiLiftTicketSystem.Presale.cs ApplySale 1 | the season pass sale: once per season, sliced over ticks
 SkiLiftTicketSystem.Presale.cs ApplySaleSlice 5 | the season pass sale: once per season, SaleRowsPerTick rows per tick; one batched add per kind per slice (candidate: an EndFrameBarrier buffer)
 SkiLiftTicketSystem.cs FirstTicketLine 1 | the first paid ticket per ski area per load: one log line

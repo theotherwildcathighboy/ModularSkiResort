@@ -1716,7 +1716,7 @@ function run(srcDir) {
       ["cannon", /public const float ReachM = (\d+)f;/.exec(cs("AvalancheCannonRules.cs"))],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
       ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]
-      ["busWalk", /public const float WalkM = (\d+)f;/.exec(cs("SkiBusCardData.cs"))],
+      ["busWalk", /public const float WalkM = (\d+)f;/.exec(cs("SkiBusPlanRules.cs"))],
       ["regradeDepth", /public const float MaxDepthM = (\d+)f;/.exec(cs("TrailRegradeRules.cs"))],
     ];
     eq("T-units.3 every RULE_DIST_M copy equals its C# constant; every along-line lift row serves within liftServe and liftTopMargin (name: hub / C#)",

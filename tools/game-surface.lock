@@ -298,6 +298,8 @@ type Game.Net.LaneObject struct a939e531c6 burst:r:SkiLodgeParkingSystem m_LaneO
 type Game.Net.LaneSystem class e6b55be89d
 type Game.Net.Layer enum c1b20ca837 burst:r:SkiGroomerSystem Road=1 PowerlineLow=2 PowerlineHigh=4 WaterPipe=8 SewagePipe=16 StormwaterPipe=32 TrainTrack=64 Pathway=128 Waterway=256 Taxiway=512 TramTrack=1024 SubwayTrack=2048 Fence=4096 MarkerPathway=8192 MarkerTaxiway=16384 PublicTransportRoad=32768 LaneEditor=65536 ResourceLine=131072 NetFence=262144 None=0 All=uint.MaxValue
 type Game.Net.Marker struct b059276ae4
+type Game.Net.MasterLane struct 40022a441e burst:r:SkiCoachSystem m_Flags:MasterLaneFlags m_Group:uint m_MinIndex:ushort m_MaxIndex:ushort
+type Game.Net.MasterLaneFlags enum 0a78106ba6 burst:r:SkiCoachSystem HasBikeOnlyLane=1
 type Game.Net.NetUtils class 1c84d72904
 type Game.Net.Node struct 03ee534cde burst:r:SkiCarrierSystem m_Position:float3 m_Rotation:quaternion
 type Game.Net.NodeAlignSystem class 8b27389469
@@ -314,7 +316,9 @@ type Game.Net.RoadFlags enum 7cef591b74 burst:r:PanoramaSystem,SkiAvalancheMapSy
 type Game.Net.RoadTypes enum a912f39d2b burst:r:SkiLodgeParkingSystem None=0 Car=1 Watercraft=2 Helicopter=4 Airplane=8 Bicycle=16
 type Game.Net.SearchSystem class 68f9b71abf
 type Game.Net.Segment struct 010a8a3e13 m_Left:Bezier4x3 m_Right:Bezier4x3 m_Length:float2
-type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiLodgeParkingSystem,TrackSweepBurst m_SubLane:Entity m_PathMethods:PathMethod
+type Game.Net.SlaveLane struct 41d7dadb5f burst:r:SkiCoachSystem m_Flags:SlaveLaneFlags m_Group:uint m_MinIndex:ushort m_MaxIndex:ushort m_SubIndex:ushort m_MasterIndex:ushort
+type Game.Net.SlaveLaneFlags enum 5ef3062a7a burst:r:SkiCoachSystem AllowChange=1 StartingLane=2 EndingLane=4 MultipleLanes=8 MergingLane=16 OpenStartLeft=32 OpenStartRight=64 OpenEndLeft=128 OpenEndRight=256 SplitLeft=512 SplitRight=1024 MiddleStart=2048 MiddleEnd=4096 MergeLeft=8192 MergeRight=16384
+type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiCoachSystem,SkiLodgeParkingSystem,TrackSweepBurst m_SubLane:Entity m_PathMethods:PathMethod
 type Game.Net.SubNet struct 344f9bdc0b burst:r:SkiLodgeParkingSystem m_SubNet:Entity
 type Game.Net.SubNetReferencesSystem class bbb9425a59
 type Game.Net.SubReplacementType enum 253afc28b1 None=0 Tree=1
@@ -350,6 +354,7 @@ type Game.Objects.DestroySystem class 72d3323f63
 type Game.Objects.Elevation struct f5c16c458c m_Elevation:float m_Flags:ElevationFlags
 type Game.Objects.ElevationFlags enum 3d54325640 Stacked=1 OnGround=2 Lowered=4 OnAttachedParent=8
 type Game.Objects.GeometryFlags enum 32c0f0f832 burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,TrailRibbonSystem,TrailSignSystem None=0 Circular=1 Overridable=2 Marker=4 ExclusiveGround=8 DeleteOverridden=16 Physical=32 WalkThrough=64 Standing=128 CircularLeg=256 OverrideZone=512 OccupyZone=1024 CanSubmerge=2048 BaseCollision=4096 IgnoreSecondaryCollision=8192 OptionalAttach=16384 Brushable=32768 Stampable=65536 LowCollisionPriority=131072 IgnoreBottomCollision=262144 HasBase=524288 HasLot=1048576 IgnoreLegCollision=2097152 Builtin=4194304 ReadOnly=8388608 IgnoreElevatedGround=16777216 HasCollisionVolume=33554432
+type Game.Objects.Marker struct 55fd580cf9
 type Game.Objects.Moving struct 5f02afc874 burst:r:SkiCoachSystem m_Velocity:float3 m_AngularVelocity:float3
 type Game.Objects.Object struct 53a15dc08a burst:r:SkiGroomerSystem
 type Game.Objects.ObjectEmergeSystem class 18b4a0a868
@@ -1013,7 +1018,7 @@ type Game.Vehicles.Blocker struct 415b10adcd burst:r:SkiCoachSystem,SkiCustodyHe
 type Game.Vehicles.BlockerType enum 45e6b6bca8 burst:r:SkiCoachSystem None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
 type Game.Vehicles.CarCurrentLane struct 43b6e892b8 burst:w:SkiCoachSystem m_Lane:Entity m_ChangeLane:Entity m_CurvePosition:float3 m_LaneFlags:CarLaneFlags m_ChangeProgress:float m_Duration:float m_Distance:float m_LanePosition:float
 type Game.Vehicles.CarLaneFlags enum 437de119c6 burst:r:SkiCoachSystem EndOfPath=1 EndReached=2 UpdateOptimalLane=4 TransformTarget=8 ParkingSpace=16 EnteringRoad=32 Obsolete=64 Reserved=128 FixedLane=256 Waypoint=512 Checked=1024 GroupTarget=2048 Queue=4096 IgnoreBlocker=8192 IsBlocked=16384 QueueReached=32768 Validated=65536 Interruption=131072 TurnLeft=262144 TurnRight=524288 PushBlockers=1048576 HighBeams=2097152 RequestSpace=4194304 FixedStart=8388608 Connection=16777216 ResetSpeed=33554432 Area=67108864 Roundabout=134217728 CanReverse=268435456 ClearedForPathfind=536870912
-type Game.Vehicles.CarNavigationLane struct fc0af02d4a burst:r:SkiCoachSystem m_Lane:Entity m_CurvePosition:float2 m_Flags:CarLaneFlags
+type Game.Vehicles.CarNavigationLane struct fc0af02d4a burst:w:SkiCoachSystem m_Lane:Entity m_CurvePosition:float2 m_Flags:CarLaneFlags
 type Game.Vehicles.CarTypes enum 4f8c428622 None=0 PersonalCar=1 Taxi=2 PublicTransport=4 WorkCar=8 DeliveryTruck=16 Maintenance=32 Ambulance=64 Hearse=128 GarbageTruck=256 FireTruck=512 Police=1024 PostVan=2048
 type Game.Vehicles.Controller struct b6a63b64d4 burst:r:SkiCoachSystem,SkiDaySystem,SkiGroupCutBurst m_Controller:Entity
 type Game.Vehicles.EnergyTypes enum 6bf1d47c25 Fuel=1 Electricity=2 FuelAndElectricity=3 None=0

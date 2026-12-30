@@ -65,6 +65,7 @@ namespace SkiResortMod.Systems
         private sealed class BusMorning
         {
             public int SetOut, AtStop, Boarded, Left, Arrived;   // Left: waited at the stop and walked home
+            public int NoSeat;                                   // wanted to go, no bus has had a seat until now
             public readonly int[] Asking = new int[SkiBusPlanRules.Turns];   // per slice of homes, at its last look
             public bool Said;
         }
@@ -86,7 +87,7 @@ namespace SkiResortMod.Systems
         private NativeList<BusStop> m_BusStops;
         private NativeList<BusHome> m_BusHomes;
         private NativeParallelHashMap<Entity, Entity> m_BusHomeStop;   // building -> stop
-        private NativeParallelHashMap<Entity, BusSeen> m_BusSeen;      // everybody within the walk, at the highest answer of the day
+        private NativeParallelHashMap<Entity, BusSeen> m_BusSeen;      // everybody within the walk, at his answer of the day (SkiBusPlanRules.Replaces)
         private BufferLookup<Renter> m_RenterLookup;
 
         /// <summary>Raised when BusGuests changed.</summary>
@@ -159,6 +160,25 @@ namespace SkiResortMod.Systems
             return people;
         }
 
+        /// <summary>For the hub: people brought to the hill today, and people who wanted to go and found no seat.</summary>
+        internal void BusToday(Entity stop, out int arrived, out int noSeat)
+        {
+            arrived = noSeat = 0;
+            if (!m_BusMornings.TryGetValue(stop, out BusMorning m))
+                return;
+            arrived = m.Arrived;
+            noSeat = m.NoSeat;
+        }
+
+        private void CountNoSeat()
+        {
+            foreach (BusMorning m in m_BusMornings.Values)
+                m.NoSeat = 0;
+            foreach (var seen in m_BusSeen)
+                if (seen.Value.Answer == BusAnswer.NoSeat && m_BusMornings.TryGetValue(seen.Value.Stop, out BusMorning m))
+                    m.NoSeat++;
+        }
+
         internal void BusAtStop(Entity stop) => MorningOf(stop).AtStop++;
         internal void BusBoarded(Entity stop) => MorningOf(stop).Boarded++;
         internal void BusLeft(Entity stop) => MorningOf(stop).Left++;
@@ -202,6 +222,8 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < m_BusStops.Length; i++)
                 MorningOf(m_BusStops[i].Stop).Asking[m_BusTurn] = m_BusStops[i].Asking;
+            if (m_BusTurn == 0)
+                CountNoSeat();
             for (int i = 0; i < m_BusOffers.Count; i++)
             {
                 BusMorning m = MorningOf(m_BusOffers[i].Stop);
@@ -647,7 +669,7 @@ namespace SkiResortMod.Systems
                 }
                 double next = hour + 2.0 * SkiBusPlanRules.Turns * LeisureInterval / SkiDayRules.FramesPerHour;
                 bool waits = sleepingChild && adults > 0 && next + walk <= stop.Offer.Latest;
-                BusAnswer all = going == 0 ? BusAnswer.Planned : waits ? BusAnswer.Early : stop.Offer.Seats < going ? BusAnswer.NoSeat
+                BusAnswer all = going == 0 ? BusAnswer.Planned : waits ? BusAnswer.Early : stop.Offer.Seats < going ? stop.Offer.MoreSeats >= going ? BusAnswer.Early : BusAnswer.NoSeat
                     : !SkiDayRules.HasRoom(active[a] + aj.BeforeLoad + going - 1, co.CapacityCarless) || Claims.Length + Plans.Length + going > Tuning.ClaimsCap ? BusAnswer.NoRoom : BusAnswer.Planned;
                 for (int i = 0; i < party.Length; i++)
                 {
@@ -666,7 +688,7 @@ namespace SkiResortMod.Systems
                         active[a]++;
                         stop.Offer.Seats--;
                     }
-                    if (!BusSeen.TryGetValue(p.Citizen, out BusSeen seen) || p.Answer >= seen.Answer)
+                    if (!BusSeen.TryGetValue(p.Citizen, out BusSeen seen) || SkiBusPlanRules.Replaces(p.Answer, seen.Answer))
                         BusSeen[p.Citizen] = new BusSeen { Stop = stop.Stop, Answer = p.Answer };
                 }
                 BusStops[s] = stop;

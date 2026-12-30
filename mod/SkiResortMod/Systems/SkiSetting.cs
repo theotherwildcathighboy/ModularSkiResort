@@ -1,4 +1,4 @@
-// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a lift's on its base station, a trail's on the trail,
+// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a lift's on its base station, a trail's on the trail, a Ski Bus Stop's on the stop,
 // a city's on the CITY entity. A new setting is a new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a
 // new saved type. No row = the default, as in every older save. A key that this build does not know is kept as read; an older build skips the whole type.
 // Layout v1 (9 bytes): frozen once released. A key's meaning is frozen too: a new meaning is a new key.
@@ -55,6 +55,9 @@ namespace SkiResortMod.Systems
         /// <summary>Base station of the lower gondola of a mid station: 0 = its cabins turn there and the guests change. A save from before cabins ran
         /// through brought the pair. No row = they run through (MidStationSystem.RidesThrough).</summary>
         public const int RideThrough = 21;
+        /// <summary>Ski Bus Stop: how many buses it owns, 1 to 4 (SkiBusFleetRules.Owned). No row = the one it was built with, as in every save from
+        /// before they could be bought.</summary>
+        public const int BusCount = 22;
 
         /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
         public const int NoticeOperationsGrace = 1 << 0;

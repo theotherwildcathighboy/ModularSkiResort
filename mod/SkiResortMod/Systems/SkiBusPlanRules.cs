@@ -1,7 +1,7 @@
 // Who takes the Ski Bus in the morning: how far people walk to the stop, which run they can reach, whether the day is long enough, and how
 // many of them want to go. The coach's hours come from SkiBusRideRules, the chance of a ski day from SkiDayRules.
 // - Offer: the next run a stop can offer.
-// - Judge: one person's morning against that run. BusAnswer: what came of it. The highest answer of a day is the one the log counts.
+// - Judge: one person's morning against that run. BusAnswer: what came of it. Replaces: which answer of a day the log counts.
 // Pure file: System only, Burst-safe (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiCoachSystem.md
 
@@ -11,7 +11,7 @@ using System.Collections.Generic;
 namespace SkiResortMod.Systems
 {
     /// <summary>What came of one person within the walk of a stop today. In the order of how far he got: the log counts each person once, at
-    /// the highest value of the day.</summary>
+    /// his answer of the day (SkiBusPlanRules.Replaces).</summary>
     public enum BusAnswer : byte
     {
         Away = 0,        // not at home, or not a person who goes out by himself (moving away, ill)
@@ -54,7 +54,8 @@ namespace SkiResortMod.Systems
 
     public static class SkiBusPlanRules
     {
-        /// <summary>People within this straight distance (m) walk to the stop.</summary>
+        /// <summary>People within this straight distance (m) walk to the stop. hubRules.ts RULE_DIST_M.busWalk is its mirror (test-hub-rules T-units.3):
+        /// the build tile and the tooltip while placing name it.</summary>
         public const float WalkM = 500f;
 
         /// <summary>Meters a person walks in an hour on the clock, and the detour of streets against the straight line.</summary>
@@ -96,6 +97,7 @@ namespace SkiResortMod.Systems
             public double Home, Night;   // the way home a plan allows for, before and after SkiBusRideRules.NightFrom
             public bool NightRide;       // the last coach leaves the hill at night
             public int Seats;       // free, with everybody at the stop and on the way counted
+            public int MoreSeats;   // free on a later run of another bus
         }
 
         /// <summary>Where the coach is, for the next run.</summary>
@@ -170,12 +172,15 @@ namespace SkiResortMod.Systems
                 return BusAnswer.NoTimeHome;
             if (there + SkiDayRules.MinStayHours > closes)
                 return BusAnswer.NoTimeUp;
-            return offer.Seats <= 0 ? BusAnswer.NoSeat : !offer.Sure || hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
+            return offer.Seats <= 0 ? offer.MoreSeats > 0 ? BusAnswer.Early : BusAnswer.NoSeat : !offer.Sure || hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
         }
 
         /// <summary>The morning's look at the homes within the walk of a stop is for these people. The others plan their day as if there were no stop.
         /// <paramref name="nearLodge"/>: a lodge with a road is within a walk.</summary>
-        public static bool AsksHome(in Offer offer, bool nearLodge) => offer.Runs && offer.Seats > 0 && !nearLodge;
+        public static bool AsksHome(in Offer offer, bool nearLodge) => offer.Runs && offer.Seats + offer.MoreSeats > 0 && !nearLodge;
+
+        /// <summary>The log and the hub count each person once, at the last test that he reached. To want a later run is not an end: what came of it counts.</summary>
+        public static bool Replaces(BusAnswer now, BusAnswer before) => now >= before || before == BusAnswer.Early;
 
         /// <summary>The bus cannot take this person today. A season pass holder may still drive.</summary>
         public static bool CannotRide(BusAnswer answer) => answer == BusAnswer.NoTimeUp || answer == BusAnswer.NoTimeHome || answer == BusAnswer.NoSeat;

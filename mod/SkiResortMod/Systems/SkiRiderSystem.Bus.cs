@@ -44,6 +44,7 @@ namespace SkiResortMod.Systems
             public bool Called;    // Home: his day was ended for the coach
             public float2 Mark;
             public uint MarkAt, SeenAt, LookAt;   // SeenAt 0: not near the door yet
+            public string Way, Errand;            // Home, for the log: how he left without the coach, and what the game had planned for him
         }
 
         /// <summary>A stop's people, for its coach.</summary>
@@ -125,6 +126,18 @@ namespace SkiResortMod.Systems
             foreach (BusWalker w in m_BusUp.Values)
                 count.Skiing += w.Stop == stop ? 1 : 0;
             return count;
+        }
+
+        /// <summary>The people in each coach, by their direction: x up to the hill, y home.</summary>
+        internal void BusLoads(Dictionary<Entity, int2> into)
+        {
+            into.Clear();
+            foreach (Rider r in m_BusRiders.Values)
+                if (r.Riding && m_Anchors.TryGetValue(r.Vehicle, out Anchor a))
+                {
+                    into.TryGetValue(a.Host, out int2 load);
+                    into[a.Host] = load + (r.Home ? new int2(0, 1) : new int2(1, 0));
+                }
         }
 
         /// <summary>The people in this coach.</summary>
@@ -240,8 +253,8 @@ namespace SkiResortMod.Systems
                         RideStep(r, view, now, ref off, ref missed);
                     else if (r.Home)
                         missed += HomeStep(r, view, now) ? 1 : 0;
-                    else if (view.AtStop && view.Open)
-                        GetOn(r, view, now);
+                    else if (view.UpCoach != Entity.Null && view.Open)
+                        GetOn(r, view.UpCoach, view.Seats, now);
                     else if (IsOver(m_BusOver, r.Host, view.Open, now) || view.Late && now - r.HeldSince > (uint)(SkiBusPlanRules.MostStopWait * SkiDayRules.FramesPerHour))
                     {
                         SendHome(r, r.Host);
@@ -397,8 +410,8 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>At the door of the stop, or on the way home at the lodge. False: looked at again (his family's record is not whole yet). A guest
-        /// whom nobody takes in goes on as the game leads him: into the stop, where the game finds him something else to do, or home.</summary>
+        /// <summary>At the door of the stop, or on the way home on his first steps at the hill. False: looked at again (his family's record is not whole
+        /// yet). A guest whom nobody takes in goes on as the game leads him: into the stop, where the game finds him something else to do, or home.</summary>
         private bool TakeAtDoor(BusWalker w, uint now)
         {
             EntityManager em = EntityManager;
@@ -438,6 +451,8 @@ namespace SkiResortMod.Systems
                     // Arrived by the game's rule he is already "in" the stop: out of it again, as the game's own rides do (AmusementRideReleaseUtils)
                     if (em.Exists(r.Citizen) && em.HasComponent<CurrentBuilding>(r.Citizen))
                         em.RemoveComponent<CurrentBuilding>(r.Citizen);   // perf-sync-ok: right after Board, a structural change too
+                    if (w.Home && em.Exists(r.Citizen) && em.HasComponent<Leisure>(r.Citizen))
+                        em.RemoveComponent<Leisure>(r.Citizen);   // perf-sync-ok: the same. The game had found him something else to do: not now
                     Hide(r);
                 }
                 catch (Exception e)
@@ -468,7 +483,7 @@ namespace SkiResortMod.Systems
                 whole &= Live(m) && !em.HasComponent<TripSource>(m) && (m == leader || em.TryGetComponent(m, out GroupMember gm) && gm.m_Leader == leader);
                 if (skis)
                     whole &= em.HasComponent<HumanCurrentLane>(m) && !em.HasComponent<CurrentVehicle>(m) && !em.HasComponent<Unspawned>(m) &&
-                             math.distance(em.GetComponentData<Transform>(m).m_Position.xz, em.GetComponentData<Transform>(w.Door).m_Position.xz) <= (w.Home ? LodgeReachM : SkiLiftDayRules.InterceptRadiusM);
+                             math.distance(em.GetComponentData<Transform>(m).m_Position.xz, em.GetComponentData<Transform>(w.Home ? w.Creature : w.Door).m_Position.xz) <= SkiLiftDayRules.InterceptRadiusM;
                 m_SplitFacts.Add((pet, skis));
             }
             if (!whole)
@@ -497,17 +512,17 @@ namespace SkiResortMod.Systems
                    em.TryGetComponent(creature, out Target target) && target.m_Target == stop;
         }
 
-        private void GetOn(Rider r, in BusView view, uint now)
+        private void GetOn(Rider r, Entity bus, int seats, uint now)
         {
-            Anchor coach = Live(view.Coach) ? AnchorAt(view.Coach, SkiCustodyRules.KindHoldingAnchor) : null;
-            if (coach == null || LoadOf(coach.Entity) >= view.Seats)
+            Anchor coach = Live(bus) ? AnchorAt(bus, SkiCustodyRules.KindHoldingAnchor) : null;
+            if (coach == null || LoadOf(coach.Entity) >= seats)
                 return;
             Hand(r, coach.Entity, float3.zero, ActivityType.Standing);
             Hide(r);
             r.Riding = true;
             double waited = (now - r.HeldSince) / SkiDayRules.FramesPerHour;
-            m_BusWaited.TryGetValue(view.Coach, out double most);
-            m_BusWaited[view.Coach] = math.max(most, waited);
+            m_BusWaited.TryGetValue(bus, out double most);
+            m_BusWaited[bus] = math.max(most, waited);
             r.HeldSince = now;   // from here on: when he boarded
             if (!r.Home)
                 m_SkiDays.BusBoarded(r.Host);

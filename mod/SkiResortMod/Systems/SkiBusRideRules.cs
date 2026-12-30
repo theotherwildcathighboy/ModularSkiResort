@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         /// <summary>After an accident a replacement takes the ride over on the spot when this much time has passed. The game itself lets a damaged
         /// vehicle stand for 1.3 hours and then removes it.</summary>
         public const double AccidentStand = 0.5;
-        /// <summary>A coach without a road to its target looks for one again after RoadAgain, and goes after RoadGiveUp.</summary>
+        /// <summary>A coach that does not even find a road past the wrecks looks again after RoadAgain, and goes after RoadGiveUp.</summary>
         public const double RoadAgain = 0.25, RoadGiveUp = 3.0;
         /// <summary>A coach that is there but has lost the parts it drives with goes after this. Longer than any stand the game gives a wreck.</summary>
         public const double MostMissing = 1.5;
@@ -198,6 +198,7 @@ namespace SkiResortMod.Systems
             public int Skiing;      // their day goes on
             public int Seats;
             public double Longest;  // the hours the first one has been ready
+            public bool Covered;    // other buses of the stop take those who are not ready yet (SkiBusFleetRules)
             public bool Any => Ready + Skiing > 0;
         }
 
@@ -240,7 +241,7 @@ namespace SkiResortMod.Systems
             if (home.Ready == 0)
                 return false;
             return home.Skiing == 0 || home.Seats > 0 && home.Ready >= home.Seats || !day.Open || IsNight(day, hour) ||
-                   home.Longest >= (BackForLast(day, times, hour) ? HomeHold : MostHomeHold);
+                   home.Longest >= (home.Covered || BackForLast(day, times, hour) ? HomeHold : MostHomeHold);
         }
 
         /// <summary>A ride home that starts now is back at the hill before the last coach's hour, and soon enough for a guest who is ready right after it left.</summary>
@@ -252,7 +253,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The coach would leave the last guests behind for a whole round trip: their day ends now, and all go home together.</summary>
         public static bool CallsAll(in Day day, in RideTimes times, double hour, in Home home) =>
-            home.Ready > 0 && home.Skiing > 0 && home.Longest >= CallAfter && !BackForLast(day, times, hour);
+            !home.Covered && home.Ready > 0 && home.Skiing > 0 && home.Longest >= CallAfter && !BackForLast(day, times, hour);
 
         /// <summary>The guests that one coach takes home in an evening. Everybody can be ready at once, so the second load waits for a round trip, the
         /// third for two. The way back up counts like the way home. One load until a real ride home taught its time.</summary>
@@ -269,7 +270,8 @@ namespace SkiResortMod.Systems
         /// home. While a guest is up it stays. With nobody up its day ends with the last coach's hour.</summary>
         public static Order AtHill(in Day day, in RideTimes times, double hour, double stood, bool canStand, bool asked, in Home home)
         {
-            Order go = stood >= MinStand || !canStand && home.Waiting == 0 ? Order.Go : Order.Hold;
+            bool getOn = canStand && home.Waiting > 0 && home.Ready - home.Waiting < home.Seats;   // they are aboard with the next step. Else the last guest stays behind
+            Order go = !getOn && stood >= MinStand || !canStand && home.Waiting == 0 ? Order.Go : Order.Hold;
             if (GoesHome(day, times, hour, home) || asked && Worth(day, times, hour) || !canStand && home.Ready > home.Waiting)
                 return go;
             if (!home.Any)

@@ -12,7 +12,7 @@
 // Closing (setting SkiResortSettings.OffSeasonCloseLodges): when an area turns off-season, its seasonal buildings get vanilla's Inactive option
 // through the info panel's own policy event, marked as the mod's (OffSeasonRules.CloseMarker). In season, or with the setting off, the
 // marked ones are activated again. The player's own choices are never touched (OffSeasonRules.CloseActionOf).
-// The grooming sheds, the pump houses and the patrol buildings close the same way (ServiceActionOf, HasWork, PatrolWork); the bus depot stays open.
+// The grooming sheds, the pump houses and the patrol buildings close the same way (ServiceActionOf, HasWork, PatrolWork), and the Ski Bus Stop too.
 // Logs: "created", ARMED once per load, "OffSeason [area]", "[staff]", "[close]" per change, "!!!" once on a throw.
 // Engine notes: EngineNotes/OffSeasonStaffSystem.md
 
@@ -254,7 +254,7 @@ namespace SkiResortMod.Systems
                              "upkeep is not halved (vanilla's budget formula has no honest half for it; Inactive = upkeep x0.1, no wages); " +
                              "a carrier lodge's workplaces = its own plus what it carries; an off-road lodge on a cat track chain hands its own on; " +
                              $"closing {(m_LastCloseEnabled ? "on" : "off")}: lodges, school, grooming sheds, pump houses and patrols deactivated when the area " +
-                             "turns off-season (a pump house, a shed and a patrol not while they may have work), the bus depot never, the ones the mod deactivated activated in " +
+                             "turns off-season (a pump house, a shed and a patrol not while they may have work), the Ski Bus Stop not while a tram of its area runs, the ones the mod deactivated activated in " +
                              "season or when there is work, the player's own choices left alone");
         }
 

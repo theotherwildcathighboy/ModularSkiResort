@@ -108,6 +108,8 @@ namespace BindingBatch
             b.Why = BusWhyNot.NoOpenTrail;
             check(!Lines(b).Contains("BusNext") && Lines(b).Contains("BusLastHome(1080") && Lines(b).Contains("BusBrought(118"), W, "the trails closed at noon: the people on the hill still get home: " + Lines(b));
 
+            check(OperationsPrices.BusBuy == OperationsPrices.GroomerBuy && OperationsPrices.BusSell == 22500, W, "one more bus costs what a groomer costs, and half of it comes back");
+
             // one shape, every field
             var slot = new HubWriterSlot();
             var shapes = new Dictionary<string, ulong>();
