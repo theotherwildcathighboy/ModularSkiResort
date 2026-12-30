@@ -79,7 +79,6 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem RiderSystem => m_RiderSystem ?? (m_RiderSystem = World.GetExistingSystemManaged<SkiRiderSystem>());
 
         private SkiCarrierSystem m_CarrierSystem;
-        private SkiLiftChargeSystem m_ChargeSystem;   // a season-closed lift reads no feed
 
         /// <summary>LiftRiderCount.topEnd (1.1): SkiCarrierSystem.TopEndOf, Unknown without the skiers.</summary>
         private byte TopEndOf(Entity baseStation)
@@ -94,9 +93,8 @@ namespace SkiResortMod.Systems
         /// Closed, and the summer tram takes sightseers, not skiers).</summary>
         private byte FeedOf(Entity baseStation)
         {
-            if (m_ChargeSystem == null)
-                m_ChargeSystem = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
-            if (m_ChargeSystem != null && m_ChargeSystem.IsSeasonClosedStation(baseStation))
+            SkiRiderSystem riders = RiderSystem;
+            if (riders != null && riders.SeasonClosedStation(baseStation))
                 return (byte)LiftFeed.Unknown;
             if (m_CarrierSystem == null)
                 m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
