@@ -1211,7 +1211,7 @@ function run(srcDir) {
   // A player text that names our building says Ski Bus Stop or bus stop. "Bus depot" is the game's own building.
   const playerTexts = [localeCs, fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8")].flatMap((f) => f.split("\n").filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\{ "[^"]*",/, "")));
   eq("T22.1c the stop's texts name the bill of its bus and no bus depot of the city",
-    [bill, depotTexts.length, depotTexts.filter((l) => l.includes("1,500 per month, plus 300 per km")).length, depotTexts.filter((l) => /bus line|\d buses/i.test(l)).length,
+    [bill, depotTexts.length, depotTexts.filter((l) => l.includes("1,500 a month, plus 300 a month for each km")).length, depotTexts.filter((l) => /bus line|\d buses/i.test(l)).length,
       playerTexts.filter((l) => /"[^"]*\bdepots?\b/i.test(l))],
     [["1500", "300"], 5, 2, 0, []]);
   eq("T22.2 netRowsTotal: 4250 - 1400 = 2850; an unknown row (-1) reads 0; all unknown = 0",
