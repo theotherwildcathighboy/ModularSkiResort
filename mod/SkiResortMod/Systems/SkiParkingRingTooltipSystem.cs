@@ -17,7 +17,9 @@ namespace SkiResortMod.Systems
         public const string KeyOffRoad = "SkiResort.Tooltip.LODGE_OFF_ROAD";
         public const string KeySupplied = "SkiResort.Tooltip.LODGE_SUPPLIED";
         public const string KeyDepotNear = "SkiResort.Tooltip.DEPOT_NEAR_LODGE";
-        public const string KeyDepotTown = "SkiResort.Tooltip.DEPOT_IN_TOWN";
+        public const string KeyDepotPeople = "SkiResort.Tooltip.DEPOT_PEOPLE";
+        public const string KeyDepotOne = "SkiResort.Tooltip.DEPOT_PEOPLE_ONE";
+        public const string KeyDepotNobody = "SkiResort.Tooltip.DEPOT_PEOPLE_NONE";
         public const string KeyDepotNoLodge = "SkiResort.Tooltip.DEPOT_NO_LODGE";
 
         public const string KeyCannon = "SkiResort.Tooltip.CANNON_COVERS";
@@ -40,6 +42,9 @@ namespace SkiResortMod.Systems
         private StringTooltip m_Depot;
         private int m_DepotUnits = -1, m_DepotShownM;
         private SkiDayRules.DepotSpot m_DepotShown;
+        private SkiBusWalkOverlaySystem m_Walk;
+        private StringTooltip m_DepotPeople;
+        private int m_PeopleUnits = -1, m_PeopleShown = -1;
 
         protected override void OnCreate()
         {
@@ -54,7 +59,9 @@ namespace SkiResortMod.Systems
                 path = "skiParkingRing",
                 color = TooltipColor.Info,
             };
-            m_Depot = new StringTooltip { path = "skiDepot" };
+            m_Walk = World.GetOrCreateSystemManaged<SkiBusWalkOverlaySystem>();
+            m_Depot = new StringTooltip { path = "skiDepot", color = TooltipColor.Warning };
+            m_DepotPeople = new StringTooltip { path = "skiDepotPeople", color = TooltipColor.Info };
             Mod.Log.Info($"{nameof(SkiParkingRingTooltipSystem)} created");
         }
 
@@ -130,7 +137,33 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_CannonBehind);
         }
 
+        /// <summary>The lines at a Ski Bus Stop: what is wrong with the place, and who lives near it. The time of the ride belongs below them,
+        /// as a tooltip of its own.</summary>
         private void ShowDepot(SkiDayRules.DepotSpot spot, int nearM)
+        {
+            if (spot != SkiDayRules.DepotSpot.InTown)
+                ShowDepotSpot(spot, nearM);
+            ShowDepotPeople(SkiBusWalkRules.LineOf(spot, m_Walk.People), m_Walk.People);
+        }
+
+        private void ShowDepotPeople(SkiBusWalkRules.Line line, int people)
+        {
+            if (line == SkiBusWalkRules.Line.None)
+                return;
+            int units = DisplayState.Packed;
+            if (units != m_PeopleUnits || people != m_PeopleShown)
+            {
+                m_PeopleUnits = units;
+                m_PeopleShown = people;
+                ILocElement dist = DisplayText.Length(SkiBusPlanRules.WalkM);
+                m_DepotPeople.value = line == SkiBusWalkRules.Line.Nobody ? LocalizedString.Id(KeyDepotNobody, ("DIST", dist))
+                    : line == SkiBusWalkRules.Line.One ? LocalizedString.Id(KeyDepotOne, ("DIST", dist))
+                    : LocalizedString.Id(KeyDepotPeople, ("N", new LocalizedNumber<int>(people, "integer")), ("DIST", dist));
+            }
+            AddMouseTooltip(m_DepotPeople);
+        }
+
+        private void ShowDepotSpot(SkiDayRules.DepotSpot spot, int nearM)
         {
             int units = DisplayState.Packed;
             if (units != m_DepotUnits || spot != m_DepotShown || nearM != m_DepotShownM)
@@ -139,9 +172,7 @@ namespace SkiResortMod.Systems
                 m_DepotShown = spot;
                 m_DepotShownM = nearM;
                 m_Depot.value = spot == SkiDayRules.DepotSpot.NearLodge ? LocalizedString.Id(KeyDepotNear, ("DIST", DisplayText.Length(nearM)))
-                    : spot == SkiDayRules.DepotSpot.InTown ? LocalizedString.Id(KeyDepotTown, ("DIST", DisplayText.Length(SkiBusPlanRules.WalkM)))
                     : LocalizedString.Id(KeyDepotNoLodge);
-                m_Depot.color = spot == SkiDayRules.DepotSpot.InTown ? TooltipColor.Info : TooltipColor.Warning;
             }
             AddMouseTooltip(m_Depot);
         }

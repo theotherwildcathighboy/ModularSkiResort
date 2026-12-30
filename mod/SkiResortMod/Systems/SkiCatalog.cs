@@ -1789,6 +1789,22 @@ namespace SkiResortMod.Systems
             return LodgeByPrefab(name) != null;
         }
 
+        /// <summary>Our buildings whose placement view SkiPlacementInfoviewSystem closes: they carry Park, so the game opens the Happiness view for
+        /// them. BuildingBatch PV compares the list with the shipped prefabs.</summary>
+        public static List<(string Prefab, bool Expected)> ParkViewBuildings()
+        {
+            var list = new List<(string, bool)>(12);
+            foreach (LodgeDef d in Lodges)
+                list.Add((d.Prefab, d.Expected));
+            foreach (SchoolDef d in Schools)
+                list.Add((d.Prefab, d.Expected));
+            foreach (PatrolDef d in Patrols)
+                list.Add((d.Prefab, d.Expected));
+            foreach (DepotDef d in Depots)
+                list.Add((d.Prefab, d.Expected));
+            return list;
+        }
+
         public static DepotDef DepotByPrefab(string name)
         {
             return !string.IsNullOrEmpty(name) && s_Depots.TryGetValue(name, out DepotDef def) ? def : null;

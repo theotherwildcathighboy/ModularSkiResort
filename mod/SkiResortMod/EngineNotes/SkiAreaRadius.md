@@ -45,9 +45,22 @@ A selected lodge with a census row: bright around it (its Transform), faint arou
 per frame goes to the log. The ARMED line names both layers. Why 600 m: EngineNotes/SkiLodgeParkingSystem.md "The radius".
 
 **The Ski Bus Stop line** (`DecideDepot`, no ring, not gated by `ShowSkiAreaRadius`). While the object tool holds the depot prefab, one line at the
-cursor says what the depot is for, wherever it stands. The ghost is compared with the lodges of the attraction recompute (`CopySigns`, `CopyActiveLodgeInfo` and `CopyInactiveLodgeInfo`, so
-off-season closed lodges count). Near = a road lodge of any area within `SkiDayRules.WalkMaxM`. The need for a lodge reads the area of
-the ghost's nearest sign. It does not test slope-side (800 m of a trail or lift). Move and Upgrade give no prefab, so no line.
-`SkiParkingRingTooltipSystem` shows it.
+cursor warns of a wrong place. Wrong is: a lodge is near, or the ski area has no lodge. The ghost is compared with the lodges of the attraction recompute (`CopySigns`, `CopyActiveLodgeInfo`, `CopyInactiveLodgeInfo`).
+Lodges closed for the off-season count too. Near = a road lodge of any area within `SkiDayRules.WalkMaxM`. The need for a lodge reads the area of
+the ghost's nearest sign. It does not test slope-side (800 m of a trail or lift). In Move, `GetPrefab` is null, but the `prefab` property still
+holds the prefab of the building that moves. `SkiParkingRingTooltipSystem` shows it.
+
+**Who lives near the stop** (`SkiBusWalkOverlaySystem`). A turquoise circle of `SkiBusPlanRules.WalkM` (500 m, a straight line), a dot at each home
+that counts, and the line with the number of people. The ghost comes from `SkiAreaRingOverlaySystem.Depot`: any prefab of
+`SkiPrefabCatalogSystem.DepotPrefabSet`, so a new kind of stop needs only its catalog row. The option hides the circle and the dots, not the line.
+
+- A home counts when no other stop is nearer and no lodge with a road is within 900 m. `SkiBusHomes` holds the search, and `BusHomesJob` of
+  the ski days uses the same one. The count is the residents. Hotel guests may ride too, but they do not live there. The homeless do not count.
+- `CountJob` (Burst) starts when the ghost moved 8 m, at most 5 times a second, and never while one runs. A ghost that rests is counted every 3 s.
+  The job reads game data, so it runs under the system's `Dependency`, and a system that writes renters may wait for it.
+- The old number and the old dots stay until the new ones are ready, so nothing flickers.
+- A dot lies at the front of the lot, where the game connects a building to its road (`RoadConnectionSystem.cs:78`). A projected circle lies on
+  the ground, so a dot in the middle of the lot would be under the house. Far away it grows with the camera zoom, up to four times.
+- The time of the ride (R431) becomes the last line in `SkiParkingRingTooltipSystem.ShowDepot`.
 
 **The survey:** see EngineNotes/SkiSnowLineOverlaySystem.md, "The cursor lines and the site survey". Tests: ResortBatch AR-1..AR-3.

@@ -3664,7 +3664,9 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.LODGE_SUPPLIED", "No road here. The cat track supplies this lodge, and it needs no parking." },
                 // The same system while a Ski Bus Stop is placed. {DIST} is a length to the nearest road lodge (SkiDayRules.WalkMaxM).
                 { "SkiResort.Tooltip.DEPOT_NEAR_LODGE", "The nearest lodge with a road is only {DIST} from here. People can walk there and need no ski bus." },
-                { "SkiResort.Tooltip.DEPOT_IN_TOWN", "The ski bus picks up people who live within {DIST} of this stop and drives them to the hill lodge." },
+                { "SkiResort.Tooltip.DEPOT_PEOPLE", "{N} people live within a walk of {DIST}." },
+                { "SkiResort.Tooltip.DEPOT_PEOPLE_ONE", "1 person lives within a walk of {DIST}." },
+                { "SkiResort.Tooltip.DEPOT_PEOPLE_NONE", "Nobody lives within a walk of {DIST}." },
                 { "SkiResort.Tooltip.DEPOT_NO_LODGE", "This ski area has no lodge, so no ski bus comes to this stop." },
                 // The same system while an avalanche cannon is placed: the trails that no other cannon covers. {DIST} = AvalancheCannonRules.ReachM.
                 { "SkiResort.Tooltip.CANNON_COVERS", "This cannon covers {N} trails." },

@@ -96,6 +96,7 @@ namespace ResortBatch
             HistoryTests.Run(Check);
             DeleteAllTests.Run(Check);
             SkiBusTests.Run(Check);
+            SkiBusWalkTests.Run(Check);
             SkiBusRideTests.Run(Check);
             SkiBusPlanTests.Run(Check);
             SkiBusFleetTests.Run(Check);

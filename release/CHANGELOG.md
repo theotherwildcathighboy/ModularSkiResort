@@ -172,6 +172,7 @@ Notes...
 **Ski Bus Stop:**
 - The Ski Bus Depot is now the Ski Bus Stop. You build it in a neighborhood far from the hill. The depots in your saves become stops when you load the city.
 - People who live within about 500 m of the stop ride the ski bus to the nearest hill lodge. The bus picks them up early in the morning and brings them home in the afternoon or evening. Until now the bus drove empty.
+- While you place a stop, the map shows how far people walk to it and which homes count. A line at the cursor says how many people live there.
 - The bus drives on the roads of your city, so traffic slows it down. The ride is free.
 - Each stop has its own bus with 80 seats, and you can buy up to three more. The ski bus needs no bus depot and no bus line.
 - The prices stay: 60,000 to build the stop and 2,000 a month. Each bus costs 1,500 a month, plus 300 a month for each km to the lodge.
