@@ -2356,6 +2356,10 @@ $tabH: calc(24rem * var(--fontScale));
   opacity: 0.55;
 }
 
+.glyphGoodTone {
+  background-color: var(--hubGood);
+}
+
 .glyphWarnTone {
   background-color: var(--hubCaution);
 }

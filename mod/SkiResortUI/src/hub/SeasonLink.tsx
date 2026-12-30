@@ -6,7 +6,6 @@
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit } from "cs2/l10n";
 import type { Entity } from "cs2/utils";
 import { sameEntity, seasonReport$ } from "../bindings";
 import type { SeasonReportArea } from "../bindings";

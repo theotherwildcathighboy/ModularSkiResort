@@ -68,7 +68,7 @@ function newsParts(n: NewsRow, c: City): Parts {
     case NEWS.Goals: {
       const running = c.history.some((h) => lengthOf(h) > 0 && seasonOf(lastKeyOf(h)) === n.key);
       return {
-        icon: <Glyph src="Media/Glyphs/Checkmark.svg" className={cx(styles.lookIcon, styles.lookNoneGlyph)} />, title: <LocText entry={HUB_FMT.newsGoals} args={{ N: count, GOAL: numArg(n.total, Unit.Integer) }} />,
+        icon: <Glyph src="Media/Glyphs/Checkmark.svg" className={cx(styles.lookIcon, styles.glyphGoodTone)} />, title: <LocText entry={HUB_FMT.newsGoals} args={{ N: count, GOAL: numArg(n.total, Unit.Integer) }} />,
         open: running && here ? () => { if (!isFoldOpen(folds$.value, "overview", "goals")) toggleFold("overview", "goals"); openFor(c, n.sign, "overview"); } : seasonPage,
       };
     }
