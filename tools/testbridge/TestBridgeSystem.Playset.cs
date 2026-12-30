@@ -11,8 +11,10 @@
 //                            code mod's assembly loads once per run (the game re-reads the mod list at once, but treat the run as tainted).
 //   create / clone           only for a name that starts with "SRM Test ". An existing playset of that name is reused, nothing is created.
 //   enable                   enables or disables ONE mod (modId, enable) in the ACTIVE playset, only when its name starts with "SRM Test ".
+//   subscribe                adds ONE mod (modId) to the ACTIVE playset and downloads it, only when its name starts with "SRM Test ". Only a
+//                            mod the owner asked for: this is a download.
 //   There is no delete, no rename and no update.
-//   activate and enable are refused anywhere but the main menu.
+//   activate, enable and subscribe are refused anywhere but the main menu.
 //
 // The calls are async: an op starts the job and returns {state:"running"}; {op:"playset",action:"status"} returns the job's result.
 // bridge-call.mjs users: tools/playset.ps1 wraps both calls.
@@ -23,6 +25,7 @@
 //   {op:"playset", action:"clone", from:"Standard Mod Set", name:"SRM Test Asset"}
 //   {op:"playset", action:"create", name:"SRM Test Empty"}
 //   {op:"playset", action:"enable", modId:"167215", enable:false}
+//   {op:"playset", action:"subscribe", modId:"148970"}
 //   {op:"playset", action:"status"}
 
 using System;
@@ -72,14 +75,14 @@ namespace SkiTestBridge
             }
             if (m_PlaysetJob != null && m_PlaysetJob.state == "running" && Now - m_PlaysetJob.startedAt < 120)
                 throw new InvalidOperationException($"a playset job ({m_PlaysetJob.action}) is still running; read it with action:status");
-            string[] known = { "list", "active", "activate", "create", "clone", "enable" };
+            string[] known = { "list", "active", "activate", "create", "clone", "enable", "subscribe" };
             if (!known.Contains(action))
-                throw new ArgumentException($"unknown action '{action}' (list, active, activate, create, clone, enable, status)");
+                throw new ArgumentException($"unknown action '{action}' (list, active, activate, create, clone, enable, subscribe, status)");
             if ((action == "create" || action == "clone") && !(((string)args["name"]) ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal))
                 throw new ArgumentException($"only playsets named \"{kTestPlaysetPrefix}...\" may be created");
 
             // A switch with a city loaded deletes the leaving mods' prefabs under it (2026-11-20: silent game exit).
-            if ((action == "activate" || action == "enable") && GameManager.instance.gameMode != GameMode.MainMenu)
+            if ((action == "activate" || action == "enable" || action == "subscribe") && GameManager.instance.gameMode != GameMode.MainMenu)
                 throw new InvalidOperationException($"playset {action} only at the main menu (mode {GameManager.instance.gameMode}); a switch under a loaded city or map deletes its prefabs");
 
             var job = new PlaysetJob { action = action, startedAt = Now };
@@ -172,6 +175,17 @@ namespace SkiTestBridge
                         }
                         if (((IPartialResult)cr).Success == ResultStatus.Failure) throw new InvalidOperationException($"{job.action} failed: " + ResultError(cr));
                         res["created"] = new JObject { ["id"] = cr.Id, ["name"] = cr.Name };
+                        break;
+                    }
+                    case "subscribe":
+                    {
+                        if (!act.Success || !(activeName ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal))
+                            throw new InvalidOperationException($"the active playset is '{activeName}'; mods are added only to a playset named \"{kTestPlaysetPrefix}...\"");
+                        string subId = (string)args["modId"] ?? throw new ArgumentException("modId");
+                        IModManagementResult sr = await mods.Management.SubscribeBulk(new[] { subId }, activeId);
+                        if (sr.Success != ResultStatus.Success) throw new InvalidOperationException($"subscribe {subId} failed: " + (sr.Error?.ToString() ?? sr.Success.ToString()));
+                        res["mod"] = subId; res["subscribed"] = true; res["playset"] = activeName;
+                        res["note"] = "downloaded with the playset's sync; restart the game before any test";
                         break;
                     }
                     case "enable":
