@@ -124,9 +124,10 @@ export class MenuWorld {
 }
 
 export class FakeGame {
-    /** hoursPerSecond: game hours per real second at speed 8. opMs: how long an op takes to answer (a frame or two in the game). */
-    constructor(fx, { hoursPerSecond = 20, startHours, opMs = 16 } = {}) {
-        this.fx = fx; this.rate = hoursPerSecond; this.opMs = opMs;
+    /** hoursPerSecond: game hours per real second at speed 8. opMs: how long an op takes to answer (a frame or two in the game).
+     *  holdHours: the clock waits there, so a script that is slow to pause still ends at the hour it asked for. */
+    constructor(fx, { hoursPerSecond = 20, startHours, opMs = 16, holdHours = Infinity } = {}) {
+        this.fx = fx; this.rate = hoursPerSecond; this.opMs = opMs; this.holdHours = holdHours;
         this.hours = startHours; this.speed = 0; this.at = Date.now(); this.frame = 22000000;
         this.popup = null; this.frozen = false; this.mute = false;
         this.errors = Array.from({ length: 3 }, (_, i) => ({ serial: i + 1, time: '00:00:00.000', level: 'Error', log: 'FindIt', message: `old ${i}`, stack: '' }));
@@ -137,9 +138,10 @@ export class FakeGame {
     }
 
     tick() {
-        const now = Date.now(), dt = (now - this.at) / 1000; this.at = now;
+        // A stalled test machine must not skip game hours: one answer moves the clock by 0.35 s at most
+        const now = Date.now(), dt = Math.min((now - this.at) / 1000, 0.35); this.at = now;
         if (this.speed > 0 && !this.popup && !this.frozen) {
-            let h = this.hours + dt * this.rate * this.speed / 8;
+            let h = Math.min(this.hours + dt * this.rate * this.speed / 8, Math.max(this.hours, this.holdHours));
             const hook = this.hooks.find((x) => !x.done && x.at <= h);
             if (hook) { h = Math.max(this.hours, hook.at); hook.done = true; }
             this.frame += Math.round((h - this.hours) * FRAMES_PER_HOUR);

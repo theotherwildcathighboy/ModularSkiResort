@@ -360,7 +360,7 @@ test('popups: OK, Close and Continue are pressed, Exit is not', () => withGame({
 }));
 
 // ---- the soak ---------------------------------------------------------------------------------------------------------------------------
-test('soak: copy, start, load, November to December, CSV and summary; the save is untouched', () => withGame({ startHours: at('2028-01-11 17:00'), hoursPerSecond: 2.5, opMs: 3 }, async (g) => {
+test('soak: copy, start, load, November to December, CSV and summary; the save is untouched', () => withGame({ startHours: at('2028-01-11 17:00'), holdHours: at('2029-01-01 00:30'), hoursPerSecond: 2.5, opMs: 3 }, async (g) => {
     const w = world('full', g, { running: false }), src = path.join(w.saves, 'My City.cok'), before = fs.statSync(src);
     const r = await soak(w, ['--save', 'My City', '--through', 'December']);
     w.end();

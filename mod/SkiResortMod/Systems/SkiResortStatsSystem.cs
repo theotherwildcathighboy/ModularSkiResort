@@ -553,8 +553,9 @@ namespace SkiResortMod.Systems
         private byte FeedOf(Entity baseStation)
         {
             // a lift closed for the season has no rider problem (the lift row gate, SkiResortHubUISystem.Riders FeedOf): without it
-            // the band reads "reached only from lifts without riders" in July and October
-            if (m_LiftCharge != null && m_LiftCharge.IsSeasonClosedStation(baseStation))
+            // the band reads "reached only from lifts without riders" in July and October. SeasonClosedStation answers by the season
+            // dates until the charge system knows the area's state, so a paused summer load shows no such row either
+            if (Riders != null && Riders.SeasonClosedStation(baseStation))
                 return (byte)LiftFeed.Unknown;
             if (m_Carriers == null)
                 m_Carriers = World.GetExistingSystemManaged<SkiCarrierSystem>();
