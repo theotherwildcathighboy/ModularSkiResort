@@ -11,7 +11,7 @@
 // - BL: lit night windows (BuildingLightRules, LightTests.cs)
 // - RS: season ski racks (RackSeasonRules, RackSeasonTests.cs)
 // - SD, RW: the season dress and an old building's missing prefab rows (SeasonDressTests.cs), the snow on our roofs (RoofSnowTests.cs)
-// - CH: clock hands that follow the game clock (ClockHandRules, ClockHandTests.cs)
+// - CH: clock hands (ClockHandRules, ClockHandTests.cs). PV: every building with Park is in SkiCatalog.ParkViewBuildings
 // Oracles are literal values. The mirror gate reads the shipped prefab JSON, not the code under test.
 // Engine notes: EngineNotes/BuildingBatch.Program.md
 
@@ -62,6 +62,7 @@ namespace BuildingBatch
             SeasonDressTests.Run(Check);
             RoofSnowTests.Run(Check);
             ClockHandTests.Run(Check);
+            ParkViews();
             foreach (Gate g in Gates)
                 PrefabGate(g);
             Console.WriteLine($"BuildingBatch: {s_Pass} passed, {s_Fail} failed");
@@ -460,6 +461,28 @@ namespace BuildingBatch
             new Gate("SkiPatrolHut", 50, 0, true),
             new Gate("SkiPatrolHQ", 50, 0, true),
         };
+
+        /// <summary>The game opens the Happiness view while a building with Park is placed. The Welcome Sign keeps it.</summary>
+        private static void ParkViews()
+        {
+            const string sign = "SkiResortGate";
+            var closed = new HashSet<string>();
+            foreach ((string prefab, bool _) in SkiCatalog.ParkViewBuildings())
+                closed.Add(prefab);
+            var parks = new HashSet<string>();
+            foreach (string f in Directory.EnumerateFiles(Path.Combine("gamedata-mirror", "ImportedData"), "*.Prefab", SearchOption.AllDirectories))
+            {
+                string json = File.ReadAllText(f);
+                if (json.Contains("|Game.Prefabs.BuildingPrefab, Game\"") && json.Contains("|Game.Prefabs.Park, Game\""))
+                    parks.Add(Path.GetFileNameWithoutExtension(f));
+            }
+            var forgotten = new List<string>(parks);
+            forgotten.RemoveAll(p => p == sign || closed.Contains(p));
+            Check(parks.Count >= 10 && forgotten.Count == 0, "PV1", $"{parks.Count} shipped buildings carry Park; not in ParkViewBuildings: {(forgotten.Count == 0 ? "none" : string.Join(", ", forgotten))}");
+            var without = new List<string>(closed);
+            without.RemoveAll(parks.Contains);
+            Check(closed.Contains("SkiBusDepot") && without.Count == 0, "PV2", $"{closed.Count} in the list, without Park: {(without.Count == 0 ? "none" : string.Join(", ", without))}");
+        }
 
         private const string SpawnGuid = "c30226ded1fc8d64abee5d0bd2554bc4"; // Pedestrian Spawn Location
         private static HashSet<string> s_MeshCids;
