@@ -260,13 +260,18 @@ search for its bus lines ignores this rule (`RoutePathSystem`), the search of a 
   after 1.32 h at the latest, and the coach drives on.
 - During that wait the coach is not in time for anybody (`CanDrive`), and the jam rule leaves it on the road.
 - When this search has no answer either, the coach stands on a lane that leads nowhere. After an accident the game takes the nearest lane within 100 m, and
-  that can be a parking lot or another private net. So `TendRoad` searches from the 6 nearest road pieces within 100 m, nearest first. With an answer
-  the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride. A piece on a bridge above it, or below it, does not count (`IsLevel`).
+  that can be a parking lot or another private net. So `TendRoad` first searches from the last lane that the coach drove on (`Coach.Road`). The job writes that lane down
+  while the coach has a road ahead. It is the lane of the whole direction, since a search knows no other. The game empties the lane of a vehicle
+  out of control (`CarNavigationSystem.UpdateOutOfControl`). So after a load in the accident this lane is not known, and the next point holds.
+- After that the search starts from the 6 nearest road pieces within 100 m, nearest first, highways included. A piece on a bridge above the lane it drove
+  on, or below it, comes last (`IsLevel`). Before, highways and those pieces did not count. A coach that slid 35 m into a field then had no piece at all.
+- With an answer the coach goes on from the start of that road (`Seat`), with its people, at most 3 times in a ride. A new accident starts that count again.
 - **A new lane never by an empty `CarCurrentLane`.** The navigation takes a vehicle off a lane's `LaneObject` list only when it sees the old lane there. With an
   empty one the list kept the coach, and cars waited for a coach that was gone. The job keeps the lanes and sets `Obsolete` (`Again`).
 - A stop whose curb lane has no road to it gets each ride by the second search, to the other side of the street. Such a ride teaches the timetable.
 - Without an answer from those pieces too, the road is really missing. The coach looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the
-  system removes it. Its people wait at their stop, or get off there when they ride home.
+  system removes it. Its people wait at their stop, or get off there when they ride home. Nobody comes out where the coach stood. The next coach is a new one
+  from the hill, and it does not go to that place.
 - An accident during `Pending` clears the mark (nobody would search after it).
 - The road search of a new coach ignores wrecks too.
 
