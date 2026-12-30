@@ -508,30 +508,19 @@ namespace SkiResortMod.Systems
                 var found = new NativeList<Entity>(256, Allocator.Temp);
                 for (int s = 0; s < Stops.Length; s++)
                 {
-                    float2 at = Stops[s].Xz;
-                    found.Clear();
-                    var it = new XzBoxCollector(new Bounds2(at - SkiBusPlanRules.WalkM, at + SkiBusPlanRules.WalkM), found) { Only = Game.Common.BoundsMask.HasLot };
-                    Objects.Iterate(ref it);
+                    SkiBusHomes.Around(Objects, Stops[s].Xz, found);
                     for (int i = 0; i < found.Length; i++)
                     {
                         Entity e = found[i];
-                        if (HomeStop.ContainsKey(e) || !Buildings.HasComponent(e) || !Renters.TryGetBuffer(e, out DynamicBuffer<Renter> renters) || renters.Length == 0 ||
-                            !Transforms.TryGetComponent(e, out Game.Objects.Transform t))
+                        if (HomeStop.ContainsKey(e) || !SkiBusHomes.TryRented(e, Buildings, Transforms, Renters, out _, out float2 home))
                             continue;
                         int nearest = -1;
                         float best = SkiBusPlanRules.WalkM;
                         for (int k = 0; k < Stops.Length; k++)
-                        {
-                            float d = math.distance(t.m_Position.xz, Stops[k].Xz);
-                            if (d <= best)
-                            {
-                                best = d;
-                                nearest = k;
-                            }
-                        }
+                            SkiBusWalkRules.TakeStop(home, Stops[k].Xz, k, ref nearest, ref best);
                         if (nearest < 0)
                             continue;
-                        Homes.Add(new BusHome { Building = e, Stop = Stops[nearest].Stop, Xz = t.m_Position.xz, WalkM = best });
+                        Homes.Add(new BusHome { Building = e, Stop = Stops[nearest].Stop, Xz = home, WalkM = best });
                         HomeStop.Add(e, Stops[nearest].Stop);
                     }
                 }
