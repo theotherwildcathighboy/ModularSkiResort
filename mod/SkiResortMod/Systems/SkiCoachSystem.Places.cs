@@ -512,6 +512,14 @@ namespace SkiResortMod.Systems
             return places == null || !places.Own ? building : MarkerOf(places, 0);
         }
 
+        /// <summary>Where the road of a new bus starts: in a free bay of a station, else in front of the building.</summary>
+        private Entity SearchStartOf(Entity building, uint frame)
+        {
+            EndPlaces places = PlacesOf(building, frame);
+            int bay = places == null || !places.Bays ? -1 : FreePlace(building, null, frame);
+            return bay < 0 ? building : MarkerOf(places, bay);
+        }
+
         private Entity MarkerOf(EndPlaces places, int place)
         {
             if (places.Marker[place] != Entity.Null)

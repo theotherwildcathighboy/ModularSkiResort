@@ -125,6 +125,7 @@ namespace SkiResortMod.Systems
             public double SpawnHour;
             public float RoadM;      // the way down by the last road search
             public bool AnySide;     // no road leads to the lane at its curb: the search takes the other side of the street too
+            public bool FromStreet;  // no road leads out of the bays of its drop-off: a new bus starts on the street in front
             public bool Spawned, NoRoad, HasCoach;
             public int Idle;         // ticks without working
             public bool AreaOpen;
@@ -519,6 +520,7 @@ namespace SkiResortMod.Systems
                     if (stop.End != Entity.Null && SkiDayRules.DistanceXZ(xz, stop.EndXz) > SameEndM)
                         stop.Times = default;
                     stop.EndXz = xz;
+                    stop.FromStreet = false;
                 }
                 stop.End = end;
                 stop.Working = end != Entity.Null;
@@ -787,7 +789,12 @@ namespace SkiResortMod.Systems
                     VehicleUtils.SetTarget(ref path, ref target, to);
                     lane.m_LaneFlags &= ~(Game.Vehicles.CarLaneFlags.EndOfPath | Game.Vehicles.CarLaneFlags.EndReached);
                     if (place.LeftMarker != Entity.Null && (lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0)
+                    {
                         lane.m_Lane = place.LeftMarker;   // its road starts in the lane beside it, not in front of the building
+                        // This frame's navigation has aimed at the front of the building already, and it takes a new aim only near the last one
+                        // (CarNavigationSystem.UpdateNavigationTarget). Without this the bus would drive to the front first, and back
+                        Stay(vehicle);
+                    }
                     Paths[vehicle] = path;
                     Targets[vehicle] = target;
                     Lanes[vehicle] = lane;
@@ -1402,7 +1409,7 @@ namespace SkiResortMod.Systems
         {
             stop.ProbeFrame = frame;
             stop.ProbeEnd = stop.End;
-            stop.Probe = SearchRoad(stop.End, stop.AnySide ? stop.Entity : SearchEndOf(stop.Entity, frame));
+            stop.Probe = SearchRoad(stop.FromStreet ? stop.End : SearchStartOf(stop.End, frame), stop.AnySide ? stop.Entity : SearchEndOf(stop.Entity, frame));
         }
 
         /// <summary>A road search that no wreck stops. Its answer is on the entity (ReadSearch). With <paramref name="lane"/> it starts there, and the entity
@@ -1480,9 +1487,13 @@ namespace SkiResortMod.Systems
             {
                 stop.AnySide = true;   // a new search in the next tick
             }
+            else if (!stop.FromStreet && SearchStartOf(stop.End, frame) != stop.End)
+            {
+                stop.FromStreet = true;
+            }
             else
             {
-                stop.AnySide = false;
+                stop.AnySide = stop.FromStreet = false;
                 stop.RetryFrame = frame + NoRoadRetryFrames;
                 if (!stop.NoRoad)
                     Mod.Log.Info($"Coach [no road] stop {SkiLog.Ent(stop.Entity)}: no road from {SkiLog.Ent(stop.ProbeEnd)} to it, no coach; retries every {NoRoadRetryFrames} frames");
