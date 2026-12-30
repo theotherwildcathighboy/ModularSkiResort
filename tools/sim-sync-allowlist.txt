@@ -121,6 +121,8 @@ SkiDaySystem.cs TryCopyPresaleInputs 1 | the season sale and the reach census: c
 SkiDaySystem.cs Schedule 3 | Options > Diagnostics only (r240): the [cost] pass completes Dependency, our reserve job and the pass, timed
 SkiDaySystem.cs TripSystemsTick 1 | the leisure interval: completes our pass job (done one interval ago) before a trip-system change
 SkiDaySystem.cs PublishDepots 1 | a pass that changed the depots: one Building read per hill lodge (a handful)
+SkiDaySystem.Bus.cs ReadBusClaims 1 | a Ski Bus guest gets off whose claim a load forgot: one household read each
+SkiDaySystem.Bus.cs FindBusGuests 1 | once per load: the Leisure of the guests found on their ski day
 SkiDaySystem.cs ScheduleNear 1 | the leisure interval: our two walk jobs, scheduled in this pass (candidate)
 SkiGuestCounterSystem.cs OnUpdateBody 2 | interval 16: completes our scan job of the last tick
 SkiLiftTicketSystem.cs OnUpdateBody 1 | interval 16: completes our ticket job of the last tick

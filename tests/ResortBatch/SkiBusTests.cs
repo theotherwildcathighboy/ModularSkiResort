@@ -30,7 +30,7 @@ namespace ResortBatch
             Nearest();
             Verdicts();
             Depot();
-            Carless();
+            Placing();
             Ledger();
             CoachEnd();
             Stops();
@@ -63,20 +63,9 @@ namespace ResortBatch
             s_Check(SkiBusRules.CoachEnd(true, false, -1f, true) == Other, w, "a negative distance is no road");
         }
 
-        // SkiDayRules.PreferDepot: a guest without a car whose nearest lodge is beyond walking distance takes the depot in reach.
-        private static void Carless()
+        private static void Placing()
         {
-            const string w = "bus carless";
-            s_Check(Rules.PreferDepot(false, 3500.0, 6000.0, 7), w, "no car, lodge 3.5 km, depot 6 km in a 7 km reach: the depot");
-            s_Check(Rules.PreferDepot(false, 901.0, 2000.0, 7), w, "no car, lodge just past the walk (901 m): the depot");
-            s_Check(!Rules.PreferDepot(false, Rules.WalkMaxM, 2000.0, 7), w, "no car, lodge at the walk limit (900 m): walk to the lodge");
-            s_Check(!Rules.PreferDepot(true, 3500.0, 2000.0, 7), w, "with a car: the nearest target, never this rule");
-            s_Check(!Rules.PreferDepot(false, 3500.0, 7001.0, 7), w, "the depot out of reach (7.001 km of 7): keep the lodge");
-            s_Check(Rules.PreferDepot(false, 3500.0, 7000.0, 7), w, "the depot at the reach (7 km, inclusive): the depot");
-            s_Check(!Rules.PreferDepot(false, 3500.0, double.NaN, 7) && !Rules.PreferDepot(false, 3500.0, -1.0, 7), w,
-                    "no depot (NaN or negative): keep the lodge");
-            s_Check(Rules.PreferDepot(false, double.PositiveInfinity, 500.0, 7), w, "no road lodge at all: the depot");
-            s_Check(!Rules.PreferDepot(false, 3500.0, 13000.0, 50), w, "the reach is clamped to 12 km: a 13 km depot is out");
+            const string w = "bus placing";
             // The mouse line of a depot being placed (DepotSpotOf, DepotShownM).
             s_Check(Rules.DepotSpotOf(400.0, 1) == Rules.DepotSpot.NearLodge && Rules.DepotSpotOf(Rules.WalkMaxM, 1) == Rules.DepotSpot.NearLodge, w,
                     "placing: 400 m and exactly 900 m are too near");
@@ -86,10 +75,6 @@ namespace ResortBatch
                     "placing: no lodge in the depot's area wins");
             s_Check(Rules.DepotShownM(424.0) == 400 && Rules.DepotShownM(426.0) == 450 && Rules.DepotShownM(900.0) == 900 && Rules.DepotShownM(3.0) == 50 &&
                     Rules.DepotShownM(double.NaN) == 0 && Rules.DepotShownM(double.PositiveInfinity) == 0, w, "placing: the distance in 50 m steps");
-            // The trip to the depot is classed by its own distance: a depot 600 m from a carless home is a walk.
-            s_Check(Rules.ClassOf(600.0, false, false, false) == Rules.TravelClass.Walk &&
-                    Rules.ClassOf(3500.0, false, false, false) == Rules.TravelClass.NoCarFar, w,
-                    "class: the depot at 600 m is Walk, the lodge at 3.5 km was NoCarFar");
         }
 
         private static void Bill()
@@ -130,7 +115,6 @@ namespace ResortBatch
                     s_Check(!SkiBusRules.IsBilled(v), w, v + " bills nothing");
             }
             s_Check((int)LodgeReject.NoHillLodge == 8 && (int)LodgeReject.NoBusRun == 9, w, "LodgeReject.NoHillLodge = 8, NoBusRun = 9 (append only)");
-            s_Check(SkiDayTiming.FlagToDepot == 128, w, "the claim's depot flag = 128");
         }
 
         private static Rules.LodgeFacts GoodDepot()

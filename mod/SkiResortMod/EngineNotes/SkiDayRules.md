@@ -74,16 +74,6 @@ So a line drawn again gets no fresh trust. A day without such guests leaves them
   as trips teach (`LineStartShare`), so a learned long trip counts in full. With a closing before 15:00 the farthest homes still do not fit.
 - A claim remembers which of the two it was made with (`SkiDayClaim.Line`). Its outcome, its lesson and its expected hours all use that.
 
-`SkiDayTargets.Pick` compares the nearest road lodge with the nearest stop, for every guest with both in reach. No stop is a target now: the
-coach takes no people yet, and step A gives each working stop the verdict `NoBusRun`. So the nearest road lodge wins. With a stop as a target:
-- The number compared is the hours over the trust, so the hours for each guest who arrives. A quick way on which 1 in 10 guests arrives does not win.
-- The depot's hours are the way there, the wait, the coach ride up and the ride back (`CoachDayHours`).
-- Without a car and beyond 900 m, the longer of `TripHours` and `LineTripHours` counts. The plain start of 1.2 km per game hour is far too fast.
-- The fit check of a depot claim reads the way to the depot alone. No coach carries guests yet, and a guest at the depot skis at once.
-  `CoachRidesRun` adds the wait and both rides once it does (`CoachFitHours`).
-- When the winner does not fit into the day and the other does, the guest takes the other. Its honest hours have to fit, not the plain start.
-  A lodge by car then needs a parking space.
-
 The pass sale rates a home without a car by `LineConfidence` when its nearest lodge has a line stop (`SaleConfidence`). `LineStopJob` also
 looks at the lodges that are closed for the summer, because the sale runs then.
 

@@ -1,0 +1,158 @@
+// Who takes the Ski Bus in the morning: how far people walk to the stop, which run they can reach, whether the day is long enough, and how
+// many of them want to go. The coach's hours come from SkiBusRideRules, the chance of a ski day from SkiDayRules.
+// - Offer: the next run a stop can offer.
+// - Judge: one person's morning against that run. BusAnswer: what came of it. The highest answer of a day is the one the log counts.
+// Pure file: System only, Burst-safe (tests/ResortBatch links it).
+// Engine notes: EngineNotes/SkiCoachSystem.md
+
+using System;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>What came of one person within the walk of a stop today. In the order of how far he got: the log counts each person once, at
+    /// the highest value of the day.</summary>
+    public enum BusAnswer : byte
+    {
+        Away = 0,        // not at home, or not a person who goes out by himself (moving away, ill)
+        NearLodge = 1,   // a lodge with a road is within a walk
+        Asleep = 2,
+        Duty = 3,        // work or school
+        Busy = 4,        // another trip, a meeting, shopping
+        NotToday = 5,    // the household does not want to ski today
+        NoTimeUp = 6,    // reaches no run
+        NoTimeHome = 7,  // would not be home by bedtime or work
+        NoSeat = 8,
+        NoRoom = 9,      // the ski area is full
+        ChildAlone = 10, // a child without an adult of its household on the same run
+        Early = 11,      // wants to go, the run is later
+        Planned = 12,
+        Count = 13,
+    }
+
+    public static class SkiBusPlanRules
+    {
+        /// <summary>People within this straight distance (m) walk to the stop.</summary>
+        public const float WalkM = 500f;
+
+        /// <summary>Meters a person walks in an hour on the clock, and the detour of streets against the straight line.</summary>
+        public const double WalkMPerHour = SkiLiftWalkMps * SkiBusRideRules.DriveSecondsPerHour, Detour = 1.25;
+        private const double SkiLiftWalkMps = 1.67;   // SkiLiftDayRules.WalkMps, the vanilla pedestrian speed
+
+        /// <summary>People set out so that they are at the stop up to this long before the coach can leave.</summary>
+        public const double MaxWait = 0.5;
+
+        /// <summary>The way home that a plan allows for until a ride taught it: twice the ride up. Never more than MostHome: one evening's jam
+        /// would else end the service.</summary>
+        public const double HomeFactor = 2.0, MostHome = 8.0;
+
+        /// <summary>A resident gets several leisure decisions a day, each with the chance of a ski day (SkiDayRules.Chance). A bus guest is asked once a
+        /// day, so this many decisions count.</summary>
+        public const int Decisions = 2;
+
+        /// <summary>Nobody is asked before: the last people go to bed at 01:48, the first ones wake up at 04:12.</summary>
+        public const double FromHour = 4.0;
+
+        /// <summary>The homes are looked at in this many slices, one per pass. Odd, so no person always meets the pass at which the game handles
+        /// that person (SkiPassDayRules.Turns).</summary>
+        public const int Turns = 5;
+
+        /// <summary>The next run of a stop, hours on the clock.</summary>
+        public struct Offer
+        {
+            public bool Runs;
+            public double Ready;    // the coach can leave the stop
+            public double Latest;   // it leaves by then
+            public double Up;       // the ride
+            public double Home, Night;   // the way home a plan allows for, before and after SkiBusRideRules.NightFrom
+            public bool NightRide;       // the last coach leaves the hill at night
+            public int Seats;       // free, with everybody at the stop and on the way counted
+        }
+
+        /// <summary>Where the coach is, for the next run.</summary>
+        public enum At : byte { None = 0, Down = 1, Stop = 2, Up = 3, Hill = 4 }
+
+        /// <summary><paramref name="since"/>: the hour the coach left (Down, Up) or arrived (Stop, Hill), below 0 when that was yesterday.</summary>
+        public static Offer OfferOf(in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times, double hour, At at, double since, int seats)
+        {
+            var offer = new Offer { Seats = Math.Max(0, seats) };
+            if (!day.Runs)
+                return offer;
+            switch (at)
+            {
+                case At.Stop:
+                    offer.Ready = since + SkiBusRideRules.MinStand;
+                    break;
+                case At.Down:
+                    offer.Ready = Math.Max(hour, since + times.Down(since)) + SkiBusRideRules.MinStand;
+                    break;
+                default:
+                    double leave = at == At.None ? Math.Max(hour, day.Start)
+                        : (at == At.Up ? Math.Max(hour, since + times.Up(since)) : hour) + SkiBusRideRules.MinStand;
+                    offer.Ready = leave + times.Down(leave) + SkiBusRideRules.MinStand;
+                    break;
+            }
+            offer.Ready = Math.Max(offer.Ready, day.FirstLeave);
+            offer.Latest = SkiBusRideRules.LatestLeave(day, times, offer.Ready);
+            offer.Up = times.Up(offer.Latest);
+            offer.Runs = offer.Ready + times.Up(offer.Ready) <= day.LastArrive && hour <= offer.Latest;
+            offer.NightRide = day.LastBus >= SkiBusRideRules.NightFrom;
+            offer.Home = HomeOf(times, SkiBusRideRules.RideTimes.HomeBit);
+            offer.Night = HomeOf(times, SkiBusRideRules.RideTimes.NightBit);
+            return offer;
+        }
+
+        private static double HomeOf(in SkiBusRideRules.RideTimes times, byte bit)
+        {
+            double home = (times.Learned & bit) == 0 ? times.UpMorning * HomeFactor : bit == SkiBusRideRules.RideTimes.HomeBit ? times.Home : times.Night;
+            return Math.Min(home, MostHome);
+        }
+
+        public static double WalkHours(double meters) => Math.Max(0.0, meters) * Detour / WalkMPerHour;
+
+        /// <summary>The hour at which a guest must stop skiing to be home by <paramref name="homeBy"/> (hours, over 24 after midnight). A ride at night
+        /// is shorter, so a guest who can wait for it skis longer.</summary>
+        public static double SkiUntil(in Offer offer, double walkHours, double homeBy)
+        {
+            double night = homeBy - walkHours - offer.Night;
+            return offer.NightRide && night >= SkiBusRideRules.NightFrom ? night : Math.Min(SkiBusRideRules.NightFrom, homeBy - walkHours - offer.Home);
+        }
+
+        /// <summary>One person at home and free: can he take this run, ski long enough and be home in time? <paramref name="closes"/>: the lifts.</summary>
+        public static BusAnswer Judge(in Offer offer, double hour, double walkHours, double homeBy, double closes)
+        {
+            if (!offer.Runs || hour + walkHours > offer.Latest)
+                return BusAnswer.NoTimeUp;
+            double there = Arrives(offer, hour, walkHours), until = SkiUntil(offer, walkHours, homeBy);
+            // No coach leaves the hill for home before HomeFrom.
+            if (until < Math.Max(there + SkiDayRules.MinStayHours, SkiBusRideRules.HomeFrom))
+                return BusAnswer.NoTimeHome;
+            if (there + SkiDayRules.MinStayHours > closes)
+                return BusAnswer.NoTimeUp;
+            return offer.Seats <= 0 ? BusAnswer.NoSeat : hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
+        }
+
+        /// <summary>The hour at the hill.</summary>
+        public static double Arrives(in Offer offer, double hour, double walkHours) => Math.Max(offer.Ready, hour + walkHours) + offer.Up;
+
+        /// <summary>What the long way leaves of the wish to go: 1 when the day has as much skiing as traveling, less when it has less, 0 under two hours
+        /// of skiing.</summary>
+        public static double TripWorth(double skiHours, double travelHours)
+            => !(skiHours >= SkiDayRules.MinStayHours) ? 0.0 : Math.Min(1.0, 2.0 * skiHours / (skiHours + Math.Max(0.0, travelHours)));
+
+        /// <summary>The household's chance of a ski day by bus today. <paramref name="decision"/>: the area's chance for one leisure decision without
+        /// the distance. A season pass holder goes at least as often as the holders who live near (<paramref name="holderShare"/>).</summary>
+        public static double DayChance(double decision, double holderShare, double tripWorth)
+        {
+            double no = 1.0;
+            for (int i = 0; i < Decisions; i++)
+                no *= 1.0 - SkiDayRules.Unit01(decision);
+            return Math.Max(1.0 - no, SkiDayRules.Unit01(holderShare)) * SkiDayRules.Unit01(tripWorth);
+        }
+
+        /// <summary>One roll per household and game day, by a key that the game saves (its first member, SkiPassDayRules.PersonKey).</summary>
+        public static double DayRoll(ulong household, int dayKey)
+            => SkiDayRules.UnitOf(SkiDayRules.Mix64(SkiDayRules.Mix64(household ^ DaySalt) ^ (uint)dayKey));
+
+        private const ulong DaySalt = 0x534B494255533031UL;   // "SKIBUS01"
+    }
+}

@@ -12,7 +12,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The game version of the lock this table was written from.</summary>
         public const string LockVersion = "1.7.0f1";
-        public const int Count = 173;
+        public const int Count = 174;
 
         /// <summary>Our systems that hold a vanilla struct in a Burst job (bit i of OwnerMask = Owners[i]).</summary>
         public static readonly string[] Owners =
@@ -240,6 +240,7 @@ namespace SkiResortMod.Systems
             "Game.Vehicles.Blocker",
             "Game.Vehicles.CarCurrentLane",
             "Game.Vehicles.Controller",
+            "Game.Vehicles.Odometer",
             "Game.Vehicles.OwnedVehicle",
             "Game.Vehicles.ParkedCar",
             "Game.Vehicles.Passenger",
@@ -273,7 +274,7 @@ namespace SkiResortMod.Systems
             0x40ul,   // Game.Buildings.ParkNotifications: ResortParkRulesSystem
             0x2000ul,   // Game.Buildings.ParkVisitorCounter: SkiDayLunchShareSystem
             0x565000ul,   // Game.Buildings.PropertyRenter: SkiCustodyHeal, SkiDaySystem, SkiHotelSystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
-            0x120020ul,   // Game.Buildings.Renter: PanoramaSystem, SkiHotelSystem, SkiOutingSnapSystem
+            0x124020ul,   // Game.Buildings.Renter: PanoramaSystem, SkiDaySystem, SkiHotelSystem, SkiOutingSnapSystem
             0x40ul,   // Game.Buildings.VisitorNotifications: ResortParkRulesSystem
             0x4000ul,   // Game.Citizens.AttendingMeeting: SkiDaySystem
             0x4000ul,   // Game.Citizens.BicycleOwner: SkiDaySystem
@@ -307,7 +308,7 @@ namespace SkiResortMod.Systems
             0x60008dc06ul,   // Game.Common.Deleted: ChairNumberSystem, ChairPinSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailRibbonSystem, TrailSignSystem
             0x84000ul,   // Game.Common.Destroyed: SkiDaySystem, SkiLodgeParkingSystem
             0x40085c00ul,   // Game.Common.Owner: SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiLodgeParkingSystem, SkiSnowInjectionSystem
-            0x700088520ul,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
+            0x70008c520ul,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
             0x100000ul,   // Game.Common.Target: SkiOutingSnapSystem
             0x100ul,   // Game.Common.Terrain: SkiAvalancheMapSystem
             0x4000ul,   // Game.Common.TimeData: SkiDaySystem
@@ -415,9 +416,10 @@ namespace SkiResortMod.Systems
             0x10000000ul,   // Game.Tools.Warning: SkiRunOutlineSystem
             0x1000ul,   // Game.Vehicles.AmusementRideCart: SkiCustodyHeal
             0x4000ul,   // Game.Vehicles.Bicycle: SkiDaySystem
-            0x1000ul,   // Game.Vehicles.Blocker: SkiCustodyHeal
+            0x1800ul,   // Game.Vehicles.Blocker: SkiCoachSystem, SkiCustodyHeal
             0x800ul,   // Game.Vehicles.CarCurrentLane: SkiCoachSystem
-            0x4000ul,   // Game.Vehicles.Controller: SkiDaySystem, SkiGroupCutBurst
+            0x4800ul,   // Game.Vehicles.Controller: SkiCoachSystem, SkiDaySystem, SkiGroupCutBurst
+            0x800ul,   // Game.Vehicles.Odometer: SkiCoachSystem
             0x44000ul,   // Game.Vehicles.OwnedVehicle: SkiDaySystem, SkiLiftTicketSystem
             0x84000ul,   // Game.Vehicles.ParkedCar: SkiDaySystem, SkiLodgeParkingSystem
             0x0ul,   // Game.Vehicles.Passenger: SkiGroupCutBurst
@@ -598,6 +600,7 @@ namespace SkiResortMod.Systems
             0x8u,
             0x0u,
             0x0u,
+            0x0u,
             0x8u,
             0x0u,
             0x0u,
@@ -775,13 +778,14 @@ namespace SkiResortMod.Systems
             o[163] = UnsafeUtility.SizeOf<Game.Vehicles.Blocker>();
             o[164] = UnsafeUtility.SizeOf<Game.Vehicles.CarCurrentLane>();
             o[165] = UnsafeUtility.SizeOf<Game.Vehicles.Controller>();
-            o[166] = UnsafeUtility.SizeOf<Game.Vehicles.OwnedVehicle>();
-            o[167] = UnsafeUtility.SizeOf<Game.Vehicles.ParkedCar>();
-            o[168] = UnsafeUtility.SizeOf<Game.Vehicles.Passenger>();
-            o[169] = UnsafeUtility.SizeOf<Game.Vehicles.PersonalCar>();
-            o[170] = UnsafeUtility.SizeOf<Game.Vehicles.PublicTransport>();
-            o[171] = UnsafeUtility.SizeOf<Game.Vehicles.Taxi>();
-            o[172] = UnsafeUtility.SizeOf<Game.Vehicles.Vehicle>();
+            o[166] = UnsafeUtility.SizeOf<Game.Vehicles.Odometer>();
+            o[167] = UnsafeUtility.SizeOf<Game.Vehicles.OwnedVehicle>();
+            o[168] = UnsafeUtility.SizeOf<Game.Vehicles.ParkedCar>();
+            o[169] = UnsafeUtility.SizeOf<Game.Vehicles.Passenger>();
+            o[170] = UnsafeUtility.SizeOf<Game.Vehicles.PersonalCar>();
+            o[171] = UnsafeUtility.SizeOf<Game.Vehicles.PublicTransport>();
+            o[172] = UnsafeUtility.SizeOf<Game.Vehicles.Taxi>();
+            o[173] = UnsafeUtility.SizeOf<Game.Vehicles.Vehicle>();
         }
     }
 }

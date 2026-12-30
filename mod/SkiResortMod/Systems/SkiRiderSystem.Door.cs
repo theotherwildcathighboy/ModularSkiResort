@@ -130,7 +130,6 @@ namespace SkiResortMod.Systems
 
         private float2[] DoorPointsOf(Entity lodge)
         {
-            EntityManager em = EntityManager;
             m_DoorScratch.Clear();
             Entity lift = NearestLiftOf(lodge);
             if (BootDoor != null && lift != Entity.Null)
@@ -139,16 +138,23 @@ namespace SkiResortMod.Systems
                 if (math.all(math.isfinite(door)))
                     m_DoorScratch.Add(door);
             }
-            if (em.TryGetBuffer(lodge, true, out DynamicBuffer<SpawnLocationElement> spots))
+            AddWalkInSpots(lodge, m_DoorScratch);
+            return m_DoorScratch.ToArray();
+        }
+
+        /// <summary>Vanilla's walk-in spots of a building.</summary>
+        private void AddWalkInSpots(Entity building, List<float2> into)
+        {
+            EntityManager em = EntityManager;
+            if (em.TryGetBuffer(building, true, out DynamicBuffer<SpawnLocationElement> spots))
                 for (int i = 0; i < spots.Length; i++)
                 {
                     Entity s = spots[i].m_SpawnLocation;
                     // a walk-in spot, never a deck seat (an activity location)
                     if (spots[i].m_Type == SpawnLocationType.SpawnLocation && em.Exists(s) && em.HasComponent<Transform>(s) &&
                         !em.HasComponent<Game.Objects.ActivityLocation>(s))
-                        m_DoorScratch.Add(em.GetComponentData<Transform>(s).m_Position.xz);
+                        into.Add(em.GetComponentData<Transform>(s).m_Position.xz);
                 }
-            return m_DoorScratch.ToArray();
         }
 
         /// <summary>The door pass: every watched walker judged; those due are taken. It stops at the frame's take budget and goes on in the next

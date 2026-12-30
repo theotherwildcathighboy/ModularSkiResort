@@ -1,10 +1,11 @@
-# SkiBusChargeSystem: the Ski Bus Stop, its claim path and its coach bill
+# SkiBusChargeSystem: the Ski Bus Stop, its verdict and its coach bill
 
 The stop is no bus depot of the city: it supplies no line and unlocks nothing. Its coach drives (EngineNotes/SkiCoachSystem.md) and has a bill.
-**The coach takes no people yet.** So step A gives a working stop the verdict `NoBusRun`: it bills, and no claim starts for it.
+Its guests are planned by `SkiDaySystem.Bus.cs`. They ski, count and pay at the hill lodge. So step A gives a working stop the verdict
+`NoBusRun`: it bills, and no other claim starts for it.
 
-The stop is a road-side building in town (`SkiBusDepot`, `SkiCatalog.Depots`, deliberately not a row of `SkiCatalog.Lodges`). It
-is a ski-day claim target and nothing else: no capacity, no score weight, no lodge spend, no lodge count, no lodge problem line.
+The stop is a road-side building in town (`SkiBusDepot`, `SkiCatalog.Depots`, deliberately not a row of `SkiCatalog.Lodges`). It has
+no capacity, no score weight, no lodge spend, no lodge count and no lodge problem line.
 
 ## Link
 
@@ -13,11 +14,10 @@ is a ski-day claim target and nothing else: no capacity, no score weight, no lod
 `AreaSlot.DepotActive`, read through `CopyActiveDepots`. The list moves `LodgeSetRevision` and `Generation`. So the ski days and
 the guest counter's map follow a placement, a removal and an out-of-service switch.
 
-## Claim
+## Verdict
 
 `SkiDaySystem.RebuildSnapshot` appends the depots to the area's contiguous lodge range after its lodges (`LodgeJob.IsDepot`, Capacity 0,
-PriceTolerance 0, NoRoadNeeded 0, LodgeIndex -1). So `SkiDayTargets` picks home to depot or home to lodge by straight line with no routing
-code. Reach, distance factor, fit check, class, the presale and the reach census all measure home to depot through the same path.
+PriceTolerance 0, NoRoadNeeded 0, LodgeIndex -1).
 
 Step A runs the real lodges first (`CheckLodge`), then the depots (`SkiDayRules.CheckDepot`). The depot check follows the lodge order
 with these differences:
@@ -25,14 +25,14 @@ with these differences:
 - The road is always required.
 - `IsSlopeside` is skipped.
 - The check rejects the stop as `NoHillLodge` while the area has no passing hill lodge.
-- A stop that passes all checks reads `NoBusRun` until the coach takes people.
+- A stop that passes all checks reads `NoBusRun`.
 
 A mountain lodge counts. A lodge gated only by the missing leisure tag counts too, since step A keeps it in capacity. A passing stop
 adds to `target` (the area state, so a mountain-only hill with a depot can open). It does not add to `lodgeCapacity`. Capacity stays
 min(runs, hill lodges).
 
-A claim carries `SkiDayTiming.FlagToDepot` (claim Flags bit 128). `SentDepot` / `ArrivedDepot` sum in `SkiDayMonth` and print on the
-`SkiDays [day]` line as `bus depots: sent N, arrived N`.
+A claim of a bus guest carries `SkiDayClaim.Bus`. `SentBus` / `ArrivedBus` sum in `SkiDayMonth` and print on the `SkiDays [day]` line as
+`Ski Bus: planned N, arrived N`.
 
 ## Guests
 

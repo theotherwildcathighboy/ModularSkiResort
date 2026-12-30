@@ -88,7 +88,7 @@ type Game.Buildings.ParkingFacility struct b29c555896 m_ComfortFactor:float m_Fl
 type Game.Buildings.ParkingFacilityFlags enum 42975d0052 ParkingSpacesActive=1
 type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiCustodyHeal,SkiDaySystem,SkiHotelSystem,SkiLiftTicketSystem,SkiOutingSnapSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
 type Game.Buildings.ReferencesSystem class d32cba697c
-type Game.Buildings.Renter struct 424c7d01f1 burst:r:PanoramaSystem,SkiHotelSystem,SkiOutingSnapSystem m_Renter:Entity
+type Game.Buildings.Renter struct 424c7d01f1 burst:r:PanoramaSystem,SkiDaySystem,SkiHotelSystem,SkiOutingSnapSystem m_Renter:Entity
 type Game.Buildings.RoadConnectionSystem class 6ad6e92c66
 type Game.Buildings.RoadConnectionUpdated struct 5a005486bb m_Building:Entity m_Old:Entity m_New:Entity
 type Game.Buildings.ServiceUpgrade struct ddd75136a1
@@ -158,7 +158,7 @@ type Game.City.Population struct 44f43669fb burst:r:SkiDaySystem m_Population:in
 type Game.City.StatisticType enum 9e2d610c2b Invalid=-1 Population=0 Money=1 Income=2 Expense=3 Trade=4 HouseholdWealth=5 HouseholdCount=6 ServiceWealth=7 ServiceCount=8 ServiceWorkers=9 ServiceMaxWorkers=10 ProcessingWealth=11 ProcessingCount=12 ProcessingWorkers=13 ProcessingMaxWorkers=14 Wellbeing=15 Health=16 WorkerCount=17 Unemployed=18 EducationCount=19 TouristCount=20 TouristIncome=21 LodgingUsed=22 LodgingTotal=23 DeathRate=24 CollectedMail=25 DeliveredMail=26 BirthRate=27 CitizensMovedIn=28 CitizensMovedAway=29 PassengerCountBus=30 PassengerCountSubway=31 PassengerCountTram=32 PassengerCountTrain=33 PassengerCountTaxi=34 PassengerCountAirplane=35 PassengerCountShip=36 CrimeRate=37 CityServiceWorkers=38 CityServiceMaxWorkers=39 OfficeWealth=40 OfficeCount=41 OfficeWorkers=42 OfficeMaxWorkers=43 ResidentialTaxableIncome=44 CommercialTaxableIncome=45 IndustrialTaxableIncome=46 OfficeTaxableIncome=47 CargoCountTruck=48 CargoCountTrain=49 CargoCountShip=50 CargoCountAirplane=51 SeniorWorkerInDemandPercentage=52 CrimeCount=53 EscapedArrestCount=54 AdultsCount=55 Age=56 WellbeingLevel=57 HealthLevel=58 HomelessCount=59 PassengerCountFerry=60 MovedAwayReason=61 Count=62
 type Game.Common.Applied struct eca5a7bf6d
 type Game.Common.BatchesUpdated struct b39801ce7b burst:w:SkiCustodyHeal
-type Game.Common.BoundsMask enum 47a3db94e4 burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiGroomerSystem,TrailSignSystem Debug=1 NormalLayers=2 PipelineLayer=4 SubPipelineLayer=8 WaterwayLayer=16 IsTree=32 OccupyZone=64 NotOverridden=128 NotWalkThrough=256 HasLot=512 AllLayers=30
+type Game.Common.BoundsMask enum 47a3db94e4 burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiDaySystem,SkiGroomerSystem,TrailSignSystem Debug=1 NormalLayers=2 PipelineLayer=4 SubPipelineLayer=8 WaterwayLayer=16 IsTree=32 OccupyZone=64 NotOverridden=128 NotWalkThrough=256 HasLot=512 AllLayers=30
 type Game.Common.CleanUpSystem class 22bcb5d99d
 type Game.Common.CollisionMask enum 2f5b69e20a OnGround=1 Overground=2 Underground=4 ExclusiveGround=8
 type Game.Common.Created struct f870e42a25
@@ -176,7 +176,7 @@ type Game.Common.Overridden struct ba6380ad22
 type Game.Common.Owner struct eb6654f5df burst:r:SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDaySystem,SkiLodgeParkingSystem,SkiSnowInjectionSystem m_Owner:Entity
 type Game.Common.PrepareCleanUpSystem class 3ca442c7f4
 type Game.Common.PseudoRandomSeed struct 2ceae343e9 m_Seed:ushort
-type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,SkiGroomerSystem,SkiLodgeParkingSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
+type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,SkiDaySystem,SkiGroomerSystem,SkiLodgeParkingSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
 type Game.Common.RandomSeed struct 9c704970e0 m_Seed:uint
 type Game.Common.RaycastFlags enum 5f69cdc16d DebugDisable=1 UIDisable=2 ToolDisable=4 FreeCameraDisable=8 ElevateOffset=16 SubElements=32 Placeholders=64 Markers=128 NoMainElements=256 UpgradeIsMain=512 OutsideConnections=1024 Outside=2048 Cargo=4096 Passenger=8192 Decals=16384 EditorContainers=32768 SubBuildings=65536 PartialSurface=131072 BuildingLots=262144 IgnoreSecondary=524288
 type Game.Common.RaycastHit struct 1a50deee23 m_HitEntity:Entity m_Position:float3 m_HitPosition:float3 m_HitDirection:float3 m_CellIndex:int2 m_NormalizedDistance:float m_CurvePosition:float
@@ -1005,15 +1005,16 @@ type Game.UpdateSystem class 407c5a78f3
 type Game.Vehicles.AmusementRideCart struct 351283dd60 burst:r:SkiCustodyHeal
 type Game.Vehicles.AmusementRideFlags enum f3ed8197c0 burst:r:SkiCustodyHeal None=0 AtStation=1 Departure=2 Running=4 Unloading=8 OutOfOrder=16 Stopping=32
 type Game.Vehicles.Bicycle struct fa78669bdc burst:r:SkiDaySystem
-type Game.Vehicles.Blocker struct 415b10adcd burst:r:SkiCustodyHeal m_Blocker:Entity m_Type:BlockerType m_MaxSpeed:byte
-type Game.Vehicles.BlockerType enum 45e6b6bca8 burst:r:SkiCustodyHeal None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
+type Game.Vehicles.Blocker struct 415b10adcd burst:r:SkiCoachSystem,SkiCustodyHeal m_Blocker:Entity m_Type:BlockerType m_MaxSpeed:byte
+type Game.Vehicles.BlockerType enum 45e6b6bca8 burst:r:SkiCoachSystem None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
 type Game.Vehicles.CarCurrentLane struct 43b6e892b8 burst:w:SkiCoachSystem m_Lane:Entity m_ChangeLane:Entity m_CurvePosition:float3 m_LaneFlags:CarLaneFlags m_ChangeProgress:float m_Duration:float m_Distance:float m_LanePosition:float
 type Game.Vehicles.CarLaneFlags enum 437de119c6 burst:r:SkiCoachSystem EndOfPath=1 EndReached=2 UpdateOptimalLane=4 TransformTarget=8 ParkingSpace=16 EnteringRoad=32 Obsolete=64 Reserved=128 FixedLane=256 Waypoint=512 Checked=1024 GroupTarget=2048 Queue=4096 IgnoreBlocker=8192 IsBlocked=16384 QueueReached=32768 Validated=65536 Interruption=131072 TurnLeft=262144 TurnRight=524288 PushBlockers=1048576 HighBeams=2097152 RequestSpace=4194304 FixedStart=8388608 Connection=16777216 ResetSpeed=33554432 Area=67108864 Roundabout=134217728 CanReverse=268435456 ClearedForPathfind=536870912
 type Game.Vehicles.CarTypes enum 4f8c428622 None=0 PersonalCar=1 Taxi=2 PublicTransport=4 WorkCar=8 DeliveryTruck=16 Maintenance=32 Ambulance=64 Hearse=128 GarbageTruck=256 FireTruck=512 Police=1024 PostVan=2048
-type Game.Vehicles.Controller struct b6a63b64d4 burst:r:SkiDaySystem,SkiGroupCutBurst m_Controller:Entity
+type Game.Vehicles.Controller struct b6a63b64d4 burst:r:SkiCoachSystem,SkiDaySystem,SkiGroupCutBurst m_Controller:Entity
 type Game.Vehicles.EnergyTypes enum 6bf1d47c25 Fuel=1 Electricity=2 FuelAndElectricity=3 None=0
 type Game.Vehicles.FixParkingLocationSystem class 02b26c5d25
 type Game.Vehicles.InitializeSystem class bbe278b1a2
+type Game.Vehicles.Odometer struct 52fc39b85f burst:r:SkiCoachSystem m_Distance:float
 type Game.Vehicles.OwnedVehicle struct a187e43e04 burst:r:SkiDaySystem,SkiLiftTicketSystem m_Vehicle:Entity
 type Game.Vehicles.ParkedCar struct 1479aacbd6 burst:r:SkiDaySystem,SkiLodgeParkingSystem m_Lane:Entity m_CurvePosition:float
 type Game.Vehicles.ParkedVehiclesSystem class 33ac58dc60
