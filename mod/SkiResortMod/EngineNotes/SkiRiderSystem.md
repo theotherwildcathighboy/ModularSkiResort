@@ -54,6 +54,18 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   0.25 m or about 3 deg). This moves the fallback pose of a new lift and an anchor from an older save to the corral beside the up
   lane. Each move writes one "Riders [anchor]" line (`LogAfterFrame`).
 
+## The Ski Bus's guests
+
+`SkiRiderSystem.Bus.cs`, state `CustodyState.Bus`, in a table of their own (`m_BusRiders`). No lift line, no ski day and no hold window sees them.
+
+- Waiting: on a holding anchor whose host is the stop. Riding: on a holding anchor whose host is the coach. `Rider.Host` is the stop in both.
+- `BusHosts` runs each frame before `SkiCustodyHeal`. When the coach is gone, its people wait at the stop again. When the stop is gone, they are
+  released at that place.
+- A release before the hill sets the creature's `Target` to null and ends the `Leisure`. Then `ResidentAISystem.TickWalking` (:1422, 1.7.0f1)
+  sends the citizen home.
+- A load reads the state from the host of the anchor: a stop, or a bus with a stop as its `Owner`.
+- See also the notes of SkiCoachSystem.
+
 ## Persistence
 
 Nothing persisted of ours beyond `SkiCustodyVehicle`. At load the rider table is rebuilt from the saved ride components (vanilla saves

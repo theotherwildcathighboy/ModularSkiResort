@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
         private void FreePerson(Entity body)
         {
             EntityManager em = EntityManager;
-            if (m_Riders.TryGetValue(body, out Rider r))
+            if (TryRider(body, out Rider r))
             {
                 if (r.State == CustodyState.DeckSeat)
                 {
@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
         {
             Entity body = EntityOf(person);
             m_OnCarrier.Remove(body);
-            if (m_Riders.TryGetValue(body, out Rider r))
+            if (TryRider(body, out Rider r))
                 Forget(r);
             LeaveParty(body);
         }
@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                bool clear = m_Riders.Count == 0 && !AnyoneSeated(false);
+                bool clear = m_Riders.Count == 0 && m_BusRiders.Count == 0 && !AnyoneSeated(false);
                 if (!m_Faults.Retry(FaultPart.Riders, now, clear))
                 {
                     World.GetExistingSystemManaged<SkiCustodyHeal>()?.NoteCustodyOff(true, false);   // another pass for who is left

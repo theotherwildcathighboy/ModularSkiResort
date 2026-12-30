@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
             0x40ul,   // Game.Buildings.ParkNotifications: ResortParkRulesSystem
             0x2000ul,   // Game.Buildings.ParkVisitorCounter: SkiDayLunchShareSystem
             0x565000ul,   // Game.Buildings.PropertyRenter: SkiCustodyHeal, SkiDaySystem, SkiHotelSystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
-            0x120020ul,   // Game.Buildings.Renter: PanoramaSystem, SkiHotelSystem, SkiOutingSnapSystem
+            0x124020ul,   // Game.Buildings.Renter: PanoramaSystem, SkiDaySystem, SkiHotelSystem, SkiOutingSnapSystem
             0x40ul,   // Game.Buildings.VisitorNotifications: ResortParkRulesSystem
             0x4000ul,   // Game.Citizens.AttendingMeeting: SkiDaySystem
             0x4000ul,   // Game.Citizens.BicycleOwner: SkiDaySystem
@@ -308,7 +308,7 @@ namespace SkiResortMod.Systems
             0x60008dc06ul,   // Game.Common.Deleted: ChairNumberSystem, ChairPinSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailRibbonSystem, TrailSignSystem
             0x84000ul,   // Game.Common.Destroyed: SkiDaySystem, SkiLodgeParkingSystem
             0x40085c00ul,   // Game.Common.Owner: SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiLodgeParkingSystem, SkiSnowInjectionSystem
-            0x700088520ul,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
+            0x70008c520ul,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
             0x100000ul,   // Game.Common.Target: SkiOutingSnapSystem
             0x100ul,   // Game.Common.Terrain: SkiAvalancheMapSystem
             0x4000ul,   // Game.Common.TimeData: SkiDaySystem

@@ -23,7 +23,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>The matrix rows: where the rider is.</summary>
-    public enum CustodyState : byte { Line = 0, Chair = 1, Holding = 2, SkiCarrier = 3, DeckSeat = 4 }
+    public enum CustodyState : byte { Line = 0, Chair = 1, Holding = 2, SkiCarrier = 3, DeckSeat = 4, Bus = 5 }
 
     /// <summary>The matrix columns: what happens.</summary>
     public enum CustodyEvent : byte
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
         public static bool WarmNow(bool warmPending, bool adoptPending, bool adoptedThisFrame, bool loopsBuiltThisFrame, int basesKnown) =>
             warmPending && !adoptPending && !adoptedThisFrame && !loopsBuiltThisFrame && basesKnown > 0;
 
-        public const int StateCount = 5;
+        public const int StateCount = 6;
         public const int EventCount = 12;
 
         /// <summary>Simulation frames a lift must stand without power before it counts as held for want of power (about 11 game minutes; 4 s
@@ -126,6 +126,8 @@ namespace SkiResortMod.Systems
                 return DecideLunch(ev, deleteAll);
             if (state == CustodyState.SkiCarrier)
                 return DecideSki(ev, hostStands, deleteAll);
+            if (state == CustodyState.Bus)
+                return DecideBus(ev, hostStands, deleteAll);
             switch (ev)
             {
                 case CustodyEvent.CarrierDeleted:
@@ -183,6 +185,27 @@ namespace SkiResortMod.Systems
                     return CustodyOutcome.EngineLimit;
                 default:
                     return CustodyOutcome.Untouched;   // TrailEdit (re-projected), PowerCut, CloseLift, SaveLoad, ForeignCart, ClosingTime, LodgeRemoved
+            }
+        }
+
+        /// <summary>The Ski Bus row (SkiRiderSystem.Bus.cs): a guest waits at the stop or rides in the coach. The host is the stop. Hold: he waits at the
+        /// stop (again). Release: he walks home from there. Lifts, power and trails do not reach him before the hill.</summary>
+        private static CustodyOutcome DecideBus(CustodyEvent ev, bool hostStands, bool deleteAll)
+        {
+            switch (ev)
+            {
+                case CustodyEvent.CarrierDeleted:
+                    return hostStands && !deleteAll ? CustodyOutcome.Hold : CustodyOutcome.Release;
+                case CustodyEvent.HostRemoved:
+                    return CustodyOutcome.Release;
+                case CustodyEvent.LiftRemoved:
+                    return deleteAll ? CustodyOutcome.Release : CustodyOutcome.Untouched;
+                case CustodyEvent.CitizenGone:
+                    return CustodyOutcome.Drop;
+                case CustodyEvent.ModlessLoad:
+                    return CustodyOutcome.EngineLimit;
+                default:
+                    return CustodyOutcome.Untouched;
             }
         }
 
@@ -298,6 +321,13 @@ namespace SkiResortMod.Systems
             cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.SaveLoad, CustodyOutcome.Reroute, Lunch + " step 6: save at lunch, reload: adopted and ended, buffers back within 64 frames, seat count constant"));
             cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the marked seat"));
             cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, "host: Decide; an ownerless hidden seat, no vanilla ride system reads it"));
+            // waiting for the Ski Bus or in it
+            const string Bus = "host: Decide; game: the ski bus sheet";
+            foreach (CustodyEvent ev in new[] { CustodyEvent.CarrierDeleted, CustodyEvent.HostRemoved, CustodyEvent.LiftRemoved, CustodyEvent.TrailEdit, CustodyEvent.PowerCut,
+                         CustodyEvent.CloseLift, CustodyEvent.CitizenGone, CustodyEvent.SaveLoad, CustodyEvent.ModlessLoad, CustodyEvent.ForeignCart, CustodyEvent.ClosingTime, CustodyEvent.LodgeRemoved })
+                cells.Add(new CustodyCell(CustodyState.Bus, ev, ev == CustodyEvent.CarrierDeleted ? CustodyOutcome.Hold
+                    : ev == CustodyEvent.HostRemoved || ev == CustodyEvent.LiftRemoved ? CustodyOutcome.Release : ev == CustodyEvent.CitizenGone ? CustodyOutcome.Drop
+                    : ev == CustodyEvent.ModlessLoad ? CustodyOutcome.EngineLimit : CustodyOutcome.Untouched, Bus));
             return cells.ToArray();
         }
 

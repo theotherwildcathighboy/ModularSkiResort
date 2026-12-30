@@ -25,7 +25,7 @@ namespace ResortBatch
         }
 
         private static Rides.RideTimes Known(double up, double down, double later = 2.0) =>
-            new Rides.RideTimes { UpMorning = up, UpLater = up * later, DownMorning = down, DownLater = down * later, Home = down * later * 2.0 };
+            new Rides.RideTimes { UpMorning = up, UpLater = up * later, DownMorning = down, DownLater = down * later, Home = down * later * 2.0, Night = down * later };
 
         private static void Times()
         {
@@ -37,10 +37,13 @@ namespace ResortBatch
             s_Check(!default(Rides.RideTimes).Known && Rides.FromRoad(double.NaN).UpMorning == Rides.MinRide && Rides.FromRoad(-1.0).UpMorning == Rides.MinRide &&
                     Rides.FromRoad(1e9).Home == Rides.MaxRide, w, "no road search yet: not known. A senseless answer stays in 0.05 to 12 h");
             Rides.RideTimes l = Rides.Learn(t, true, 6.0, 2.5);
-            s_Check(Near(l.UpMorning, 2.0, 0.01) && l.UpLater == t.UpLater && l.DownMorning == t.DownMorning && l.DownLater == t.DownLater && l.Home == t.Home, w,
-                    "a real ride up at 06:00 moves only that number, halfway");
+            s_Check(Near(l.UpMorning, 2.5, 0.01) && Near(Rides.Learn(l, true, 6.0, 1.5).UpMorning, 2.0, 0.01) && l.UpLater == t.UpLater && l.DownMorning == t.DownMorning && l.DownLater == t.DownLater && l.Home == t.Home, w,
+                    "the first real ride up at 06:00 replaces only that guess, the next one moves it halfway");
             l = Rides.Learn(t, false, 17.5, 7.0);
-            s_Check(Near(l.Home, 6.5, 0.01) && l.DownMorning == t.DownMorning && l.DownLater == t.DownLater && l.UpLater == t.UpLater, w, "a real ride home at 17:30 too");
+            s_Check(Near(l.Home, 7.0, 0.01) && l.Night == t.Night && l.DownMorning == t.DownMorning && l.DownLater == t.DownLater && l.UpLater == t.UpLater, w, "a real ride home at 17:30 too");
+            l = Rides.Learn(t, false, 23.0, 1.7);
+            s_Check(Near(l.Down(23.0), 1.7, 0.01) && l.Down(16.0) == t.Down(16.0) && l.Down(19.99) == t.Down(19.99) && Near(t.Down(23.0), 3.0, 0.01), w,
+                    "home at 23:00 in 1.7 h: that is the night's ride, 16:00 keeps its own expectation");
             l = Rides.Learn(Rides.Learn(Rides.Learn(t, true, 6.0, double.NaN), true, 6.0, double.PositiveInfinity), true, 6.0, -2.0);
             s_Check(l.UpMorning == t.UpMorning && !Rides.Learn(default, true, 6.0, 2.0).Known, w, "no number, no lesson; nothing to learn from before the first guess");
             l = Rides.Learn(t, true, 0.5, 6.0);
@@ -79,26 +82,46 @@ namespace ResortBatch
             const string w = "bus stands";
             Rides.RideTimes t = Known(1.5, 1.5), near = Known(0.3, 0.3);
             Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t), n = Rides.DayOf(true, 9.0, 16.5, near);
-            s_Check(Rides.AtStop(d, t, 6.9, 0.4) == Order.Hold && Rides.AtStop(d, t, 7.0, 0.5) == Order.Go && Rides.AtStop(d, t, 7.2, 0.1) == Order.Hold && Rides.AtStop(d, t, 7.3, 0.25) == Order.Go, w,
+            s_Check(Rides.AtStop(d, t, 6.9, 0.4, default) == Order.Hold && Rides.AtStop(d, t, 7.0, 0.5, default) == Order.Go && Rides.AtStop(d, t, 7.2, 0.1, default) == Order.Hold && Rides.AtStop(d, t, 7.3, 0.25, default) == Order.Go, w,
                     "at the stop: until 07:00, a late coach a quarter of an hour");
-            s_Check(Rides.AtHill(d, t, 10.1, 0.5, true, true) == Order.Hold && Rides.AtHill(d, t, 14.0, 5.0, true, true) == Order.Hold && Rides.AtHill(d, t, 17.4, 8.0, true, true) == Order.Hold &&
-                    Rides.AtHill(d, t, 17.5, 8.1, true, true) == Order.Go, w, "far away: at the lodge all day, then the last coach at 17:30");
-            s_Check(Rides.AtHill(n, near, 8.8, 0.3, true, true) == Order.Go && Rides.AtHill(n, near, 12.0, 0.3, true, true) == Order.Go && Rides.AtHill(n, near, 12.6, 0.3, true, true) == Order.Hold, w,
+            s_Check(Rides.AtHill(d, t, 10.1, 0.5, true, true, true) == Order.Hold && Rides.AtHill(d, t, 14.0, 5.0, true, true, true) == Order.Hold && Rides.AtHill(d, t, 17.4, 8.0, true, true, true) == Order.Hold &&
+                    Rides.AtHill(d, t, 17.5, 8.1, true, true, true) == Order.Go, w, "far away: at the lodge all day, then the last coach at 17:30");
+            s_Check(Rides.AtHill(n, near, 8.8, 0.3, true, true, true) == Order.Go && Rides.AtHill(n, near, 12.0, 0.3, true, true, true) == Order.Go && Rides.AtHill(n, near, 12.6, 0.3, true, true, true) == Order.Hold, w,
                     "close by: another run while it is at the hill by 14:00");
-            s_Check(Rides.AtHill(n, near, 13.9, 1.5, true, true) == Order.Hold && Rides.AtHill(n, near, 14.0, 1.6, true, true) == Order.Go && Rides.AtHill(n, near, 15.4, 1.0, true, true) == Order.Hold &&
-                    !Rides.EarlyHome(d, t, 14.0) && Rides.Due(n, near, 14.0) && !Rides.Due(n, near, 15.4), w, "close by: a first ride home at 14:00, while it is back for the last one at 17:30");
-            s_Check(Rides.AtHill(d, t, 10.5, 0.0, false, true) == Order.Remove && Rides.AtHill(n, near, 9.0, 0.0, false, true) == Order.Go && Rides.AtHill(d, t, 17.6, 0.0, false, true) == Order.Go, w,
+            s_Check(Rides.AtHill(n, near, 13.9, 1.5, true, true, true) == Order.Hold && Rides.AtHill(n, near, 14.0, 1.6, true, true, true) == Order.Go && Rides.AtHill(n, near, 15.4, 1.0, true, true, true) == Order.Hold &&
+                    !Rides.EarlyHome(d, t, 14.0) && Rides.Due(n, near, 14.0, false, true) && !Rides.Due(n, near, 15.4, false, true), w, "close by: a first ride home at 14:00, while it is back for the last one at 17:30");
+            s_Check(Rides.AtHill(d, t, 10.5, 0.0, false, true, true) == Order.Remove && Rides.AtHill(n, near, 9.0, 0.0, false, true, true) == Order.Go && Rides.AtHill(d, t, 17.6, 0.0, false, true, true) == Order.Go, w,
                     "at a road end it never stands in the lane: it goes or it drives on");
-            s_Check(Rides.AtHill(d, t, 19.0, 0.1, true, true) == Order.Hold && Rides.AtHill(d, t, 19.2, 0.3, true, true) == Order.Go, w, "a day ride that came hours late is still the last coach");
-            s_Check(Rides.AtHill(d, t, 22.0, 0.0, true, false) == Order.Remove && Rides.AtHill(d, t, 1.0, 0.3, true, false) == Order.Remove && Rides.AtHill(d, t, 1.0, 0.1, true, true) == Order.Hold &&
-                    Rides.AtHill(d, t, 1.0, 0.3, true, true) == Order.Go, w, "back from the last ride it goes, also in the night. With the last ride still to drive it drives it after midnight");
-            s_Check(Rides.AtStop(d, t, 21.0, 0.4) == Order.Hold && Rides.AtStop(d, t, 21.0, 0.5) == Order.Go, w, "after the last ride home it stands half an hour, then drives up");
-            s_Check(Rides.AtStop(d, t, 3.0, 1.0) == Order.Go && Rides.AtStop(d, t, 4.0, 1.0) == Order.Hold && Rides.AtStop(d, t, 6.0, 3.0) == Order.Hold, w,
+            s_Check(Rides.AtHill(d, t, 19.0, 0.1, true, true, true) == Order.Hold && Rides.AtHill(d, t, 19.2, 0.3, true, true, true) == Order.Go, w, "a day ride that came hours late is still the last coach");
+            s_Check(Rides.AtHill(d, t, 22.0, 0.0, true, false, true) == Order.Remove && Rides.AtHill(d, t, 1.0, 0.3, true, false, true) == Order.Remove && Rides.AtHill(d, t, 1.0, 0.1, true, true, true) == Order.Hold &&
+                    Rides.AtHill(d, t, 1.0, 0.3, true, true, true) == Order.Go, w, "back from the last ride it goes, also in the night. With the last ride still to drive it drives it after midnight");
+            Rides.People Of(int waiting, int coming, int aboard) => new Rides.People { Waiting = waiting, Coming = coming, Aboard = aboard, Seats = 80 };
+            s_Check(Rides.AtStop(d, t, 7.5, 1.0, Of(0, 3, 10)) == Order.Hold && Rides.AtStop(d, t, 7.5, 1.0, Of(2, 0, 10)) == Order.Hold && Rides.AtStop(d, t, 7.5, 1.0, Of(5, 5, 80)) == Order.Go &&
+                    Rides.AtStop(d, t, 7.5, 1.0, Of(0, 0, 10)) == Order.Go && Rides.AtStop(d, t, 8.49, 2.0, Of(0, 3, 10)) == Order.Hold && Rides.AtStop(d, t, 8.5, 2.0, Of(0, 3, 10)) == Order.Go &&
+                    Rides.AtStop(d, t, 6.9, 1.0, Of(0, 0, 80)) == Order.Hold, w, "with people: from 07:00 on it waits for those on the way until 08:30, and leaves when it is full or all are aboard");
+            s_Check(Near(Rides.LatestLeave(d, t, 9.5), 11.0, 0.01) && Near(Rides.LatestLeave(d, t, 11.0), 11.0, 0.01), w, "it never waits so long that two hours of skiing are lost");
+            s_Check(Rides.AtHill(n, near, 9.5, 0.5, true, true, false) == Order.Hold && !Rides.Due(n, near, 9.5, true, false) && Rides.Due(n, near, 9.5, false, false) && Rides.Due(n, near, 9.5, true, true), w,
+                    "a later run only when somebody asks, the first one always");
+            s_Check(Rides.AtStop(d, t, 21.0, 0.4, default) == Order.Hold && Rides.AtStop(d, t, 21.0, 0.5, default) == Order.Go, w, "after the last ride home it stands half an hour, then drives up");
+            s_Check(Rides.AtStop(d, t, 3.0, 1.0, default) == Order.Go && Rides.AtStop(d, t, 4.0, 1.0, default) == Order.Hold && Rides.AtStop(d, t, 6.0, 3.0, default) == Order.Hold, w,
                     "home at 03:00 it still gets to the hill before 05:00; at 04:00 it stays and takes the first ride");
             Rides.Day off = Rides.DayOf(false, 9.0, 16.5, t);
-            s_Check(Rides.AtStop(off, t, 12.0, 0.25) == Order.Go && Rides.AtHill(off, t, 12.0, 0.0, true, true) == Order.Remove && !Rides.Due(off, t, 12.0), w, "the area closed: up to the hill and gone");
-            s_Check(!Rides.Due(d, t, 4.9) && Rides.Due(d, t, 5.0) && Rides.Due(d, t, 7.0) && !Rides.Due(d, t, 10.0) && !Rides.Due(d, t, 17.4) && Rides.Due(d, t, 17.5) && Rides.Due(d, t, 17.9) &&
-                    !Rides.Due(d, t, 18.0), w, "a missing coach: for a ride worth it, and as the last coach until 18:00");
+            s_Check(Rides.AtStop(off, t, 12.0, 0.25, default) == Order.Go && Rides.AtHill(off, t, 12.0, 0.0, true, true, true) == Order.Remove && !Rides.Due(off, t, 12.0, false, true), w, "the area closed: up to the hill and gone");
+            Rides.RideTimes slow = t;
+            slow.UpMorning = 9.0;
+            Rides.Day tooFar = Rides.DayOf(true, 9.0, 16.5, slow);
+            s_Check(!tooFar.Runs && Rides.AtHill(tooFar, slow, 15.9, 0.3, true, true, true) == Order.Hold && Rides.AtHill(tooFar, slow, 17.5, 1.9, true, true, true) == Order.Go &&
+                    Rides.AtHill(tooFar, slow, 15.9, 0.3, false, true, true) == Order.Go && Rides.AtHill(tooFar, slow, 17.6, 0.3, true, false, true) == Order.Remove, w,
+                    "a ride up of 9 hours: no more run, but the last ride home is still driven");
+            Rides.Day stays = Rides.DayOf(true, 9.0, 16.5, t, true);
+            Rides.RideTimes jammed = t;
+            jammed.DownMorning = 7.5;
+            jammed.UpMorning = 3.7;
+            s_Check(!Rides.DayOf(true, 9.0, 11.5, jammed).Runs && Rides.DayOf(true, 9.0, 11.5, jammed, true).Runs, w, "a jammed empty ride down does not count for a coach that is at the stop already");
+            s_Check(!d.NightAtStop && Rides.AtStop(d, t, 22.0, 1.0, default) == Order.Go && Rides.AtStop(stays, t, 22.0, 1.0, default) == Order.Hold && Rides.AtStop(stays, t, 3.0, 6.0, default) == Order.Hold &&
+                    Rides.AtStop(stays, t, stays.FirstLeave, 10.0, default) == Order.Go, w, "the night at the hill, as decided in one place. At the stop it would stand until the first run up");
+            s_Check(!Rides.Due(d, t, 4.9, false, true) && Rides.Due(d, t, 5.0, false, true) && Rides.Due(d, t, 7.0, false, true) && !Rides.Due(d, t, 10.0, false, true) && !Rides.Due(d, t, 17.4, false, true) && Rides.Due(d, t, 17.5, false, true) && Rides.Due(d, t, 17.9, false, true) &&
+                    !Rides.Due(d, t, 18.0, false, true), w, "a missing coach: for a ride worth it, and as the last coach until 18:00");
         }
 
         private static void Jams()
@@ -110,9 +133,9 @@ namespace ResortBatch
             // A second coach for a morning run whose first one is lost: only while the learned way still fits.
             Rides.RideTimes t = Known(2.0, 2.0);
             Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t);
-            s_Check(Near(d.Start, 4.0, 0.01) && Rides.Due(d, t, 5.0), w, "lost after an hour: a new coach still makes the run");
+            s_Check(Near(d.Start, 4.0, 0.01) && Rides.Due(d, t, 5.0, false, true), w, "lost after an hour: a new coach still makes the run");
             Rides.RideTimes late = Rides.AtLeast(t, false, 4.0, 5.0);
-            s_Check(!Rides.Due(Rides.DayOf(true, 9.0, 16.5, late), late, 9.0), w, "lost at 09:00 after 5 h on the way: no second coach for that run");
+            s_Check(!Rides.Due(Rides.DayOf(true, 9.0, 16.5, late), late, 9.0, false, true), w, "lost at 09:00 after 5 h on the way: no second coach for that run");
 
             // The cars of a street: each waits for the one it is blocked by. A ring never moves, until its coach is out of the traffic.
             var random = new Random(421);
@@ -196,7 +219,7 @@ namespace ResortBatch
                         if (!atEnd && !double.IsNaN(leftHour))
                         {
                             times = Rides.AtLeast(times, !toStop, leftHour, now - since);
-                            tooLate += toStop && leftHour < 10.0 && hour < day.LastBus && Rides.Due(Rides.DayOf(true, 9.0, close, times), times, hour) && !Rides.EarlyHome(day, times, hour) &&
+                            tooLate += toStop && leftHour < 10.0 && hour < day.LastBus && Rides.Due(Rides.DayOf(true, 9.0, close, times), times, hour, false, true) && !Rides.EarlyHome(day, times, hour) &&
                                        hour + (now - since) + way * 0.5 > 14.0 + 0.02 ? 1 : 0;
                         }
                         broken = true;
@@ -205,7 +228,7 @@ namespace ResortBatch
                     }
                     if (!there)
                     {
-                        if (!Rides.Due(day, times, hour))
+                        if (!Rides.Due(day, times, hour, false, true))
                             continue;
                         there = toStop = true;
                         atEnd = false;
@@ -228,8 +251,8 @@ namespace ResortBatch
                         continue;
                     }
                     double stood = now - since;
-                    Order order = toStop ? Rides.AtStop(day, times, hour, stood)
-                        : Rides.AtHill(day, times, hour, stood, canStand, lastToCome);
+                    Order order = toStop ? Rides.AtStop(day, times, hour, stood, default)
+                        : Rides.AtHill(day, times, hour, stood, canStand, lastToCome, true);
                     wrongRemoved += toStop && order == Order.Remove ? 1 : 0;
                     inLane += !canStand && !toStop && order == Order.Hold ? 1 : 0;
                     overStaid += toStop && order == Order.Hold && hour >= day.FirstLeave && hour < day.LastBus && stood > Rides.MinStand + 0.02 ? 1 : 0;
@@ -247,13 +270,13 @@ namespace ResortBatch
                         firsts++;
                         lateFirst += hour > day.FirstLeave + 0.75 ? 1 : 0;
                     }
-                    lastToCome = hour >= day.Start && hour < day.LastBus || toStop && lastToCome;
+                    lastToCome = day.Runs && hour >= day.Start && hour < day.LastBus || toStop && lastToCome;
                     rides++;
                     early += !toStop && hour >= Rides.HomeFrom && hour < day.LastBus ? 1 : 0;
                     toStop = !toStop;
                     owed &= !toStop;
                     lastBuses += toStop && hour >= day.LastBus ? 1 : 0;
-                    lastLeft |= toStop && hour >= day.LastBus;
+                    lastLeft |= toStop && (hour >= day.LastBus || !day.Runs);   // no run any more: from a road end it goes home at once
                     atEnd = false;
                     since = now;
                     leftHour = hour;

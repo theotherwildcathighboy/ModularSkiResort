@@ -57,11 +57,14 @@ namespace SkiResortMod.Systems
         private void GroupGuard()
         {
             int released = 0;
-            if (m_Riders.Count > 0)
+            if (m_Riders.Count + m_BusRiders.Count > 0)
             {
                 EntityManager em = EntityManager;
                 m_GroupScratch.Clear();
                 foreach (Rider r in m_Riders.Values)
+                    if (Live(r.Body) && InWalkingGroup(em, r.Body))
+                        m_GroupScratch.Add(r);
+                foreach (Rider r in m_BusRiders.Values)
                     if (Live(r.Body) && InWalkingGroup(em, r.Body))
                         m_GroupScratch.Add(r);
                 if (m_GroupScratch.Count > 0)
@@ -180,9 +183,9 @@ namespace SkiResortMod.Systems
                         Mod.Log.Warn($"Riders [assert]: {c.Index}:{c.Version} on custody vehicle {v.Index}:{v.Version} (kind " +
                                      $"{em.GetComponentData<SkiCustodyVehicle>(v).m_Kind}) is being exited by vanilla (Disembarking " +
                                      $"{(res.m_Flags & ResidentFlags.Disembarking) != 0}, Relative {em.HasComponent<Relative>(c)}); it is {role}; " +
-                                     $"in the rider table {m_Riders.ContainsKey(c)}; at frame {m_Simulation.frameIndex}");
+                                     $"in the rider table {TryRider(c, out _)}; at frame {m_Simulation.frameIndex}");
                     }
-                    if (group && m_GroupGuard && !m_Riders.ContainsKey(c))
+                    if (group && m_GroupGuard && !TryRider(c, out _))
                         m_GroupSkiers.Add((c, v));
                 }
             }

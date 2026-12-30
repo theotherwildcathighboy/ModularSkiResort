@@ -122,7 +122,7 @@ namespace SkiResortMod.Systems
         public int PassIncomeMonth, PassIncomePreMonth, LodgeIncomeMonth, LiftChargedMonth, RunCostMonth, BuildingsSoFar, WagesSoFar;
         public float MonthShare;
         // The Ski Bus Depots: BusChargedMonth = the coach bill booked this month (a ninth Net row). Depots = active depots linked here.
-        // BusGuestsMonth = ski days that arrived at a depot this month (-1 ski days off). BusBillMonth = the bill's rate now.
+        // BusGuestsMonth = ski days that the Ski Bus brought this month (-1 ski days off). BusBillMonth = the bill's rate now.
         public int BusChargedMonth, Depots, BusGuestsMonth, BusBillMonth;
         // The Net's two sides from the same terms (HubRules.IncomeMonth / CostsMonth, their difference is NetMonth).
         public int IncomeMonth, CostsMonth;
@@ -3592,7 +3592,7 @@ namespace SkiResortMod.Systems
                 }
                 // The working bus depots of the area, whether they take guests or not.
                 live.Depots = m_Attractiveness.CopyActiveDepots(sign, m_DepotScratch);
-                live.BusGuestsMonth = has ? d.DepotArrivedThisMonth : -1;
+                live.BusGuestsMonth = has ? d.BusArrivedThisMonth : -1;
                 live.BusBillMonth = RoundToInt(SkiMath.Fin(m_BusCharge.MonthlyRateOf(sign)));
                 bool gateKnown = hasResult && !v.WriteHeld;
                 live.TicketGate = (int)SkiMoneyRules.TicketGateOf(price, hasResult ? (float)r.Efficiency : 1f, gateKnown,
