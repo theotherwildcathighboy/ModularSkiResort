@@ -63,8 +63,15 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 - `m_BusUp` holds the guests who got off at the hill, until their day ends. There are two ways into the wait at the lodge:
   - `EndDay`: the ordinary end of a ski day in custody (line, run, walk home, lunch). With less than 1 hour of the day left, the guest goes from the seat
     to the lodge's anchor. A fault, an avalanche, a walking group or a removed lift system releases the guest at once.
-  - `LookAtGuest`: the day ended outside custody. The game ends the `Leisure` and leads the guest out of the lodge. Within 150 m of the lodge's middle and
-    with the purpose GoingHome, custody takes him with the code of the stop's door (`TakeAtDoor`). A guest in another vehicle or elsewhere is on his own way.
+  - `LookAtGuest`: the day ended outside custody. The game ends the `Leisure` and leads the guest out of the lodge. There custody takes him with the code of
+    the stop's door (`TakeAtDoor`).
+- **Every guest on foot takes the coach.** After `Leisure` the game does not always send a citizen home (`CitizenBehaviorSystem`, 1.7.0f1). Work and school come
+  first, then sleep, shopping and another leisure. Up to the third game test only GoingHome within 150 m of the lodge counted. 18 of 80 left "another
+  way". A bus guest has no car at the hill, so that errand is kilometers on foot. Now such an errand waits (`CanWait`). Custody takes the guest wherever he
+  walks, while he is nearer the lodge than his stop. It removes the new `Leisure`. From the stop he goes home.
+- Not taken: a guest in a vehicle or in another building. The same for one on the way to a doctor, a shelter or out of the city. The
+  same for one who got no place for one hour. The `[day]` line
+  counts each of these ways.
 - `BusHosts` runs each frame before `SkiCustodyHeal`. When the coach is gone, its people wait at the stop again, or get off at the stop when they ride home.
   When the lodge is gone, its people wait at the new lodge of the stop. When the stop is gone, everybody is released at that place.
 - A release sets the creature's `Target` to null and ends the `Leisure`. Then `ResidentAISystem.TickWalking` (:1422, 1.7.0f1)

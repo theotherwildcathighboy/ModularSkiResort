@@ -44,7 +44,8 @@ the tag. From 1.0.5 to 1.1.3 it did, and no stop received a guest.
 
 Every 1,024 sim frames (the lift charge's cadence) `Charge` reads `SkiDaySystem.CopyDepots`. Each depot whose verdict is `SkiBusRules.IsBilled` (None
 or NoBusRun) bills `SkiBusRules.MonthlyBill(DistanceM)` = 1,500 + 300 per straight-line km to the area's nearest
-hill lodge. The bill accrues on an `AccrualMeter` (tag `Bus`), like the lift charge and the run upkeep. The meter keeps the pass gate,
+hill lodge. It bills this for each bus that the stop owns (`SkiCoachSystem.OwnedBy`), whether it drives today or not. The 2,000 for the stop itself are the upkeep of the prefab,
+and the game bills them. The bill accrues on an `AccrualMeter` (tag `Bus`), like the lift charge and the run upkeep. The meter keeps the pass gate,
 the carry and the PlayerMoney debit. It writes the `Bus [charge]` lines (a rounded-rate change, a heartbeat, a folded burst). It writes
 one `Bus [idle]` line per reason transition (no working depot). Shares go to `SkiResortLedger.AddBusCharge` on every pass, paid or not, as the lift charge books its own.
 An exception disables the bill until the next load and clears the per-sign rates the hub reads (`MonthlyRateOf`).
@@ -52,7 +53,8 @@ An exception disables the bill until the next load and clears the per-sign rates
 Ski days off or disarmed: `CopyDepots` is empty, so there is no bill. A depot with `NoHillLodge` or `NoRoad` bills nothing.
 The hub's row `DepotNoRoad` comes from `SkiBusRules.DepotsOf` over `AreaSlot.DepotRoad`, not from here.
 
-Off-season the depot closes with the lodges (`OffSeasonRules.ServiceActionOf`): a tenth of its upkeep, and no coach drives, so no bill.
+While the stop is closed, no bus runs and the buses cost nothing. Off-season the depot closes with the lodges (`OffSeasonRules.ServiceActionOf`): a tenth of
+its upkeep, and its verdict is `Inactive`, so no bill.
 The coach had no bill in those months before either, because the hill lodges were closed. An area whose tram runs in summer keeps its
 lodge, its depot and its coach at the full rate.
 

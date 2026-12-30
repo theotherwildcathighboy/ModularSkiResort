@@ -2,9 +2,37 @@
 
 Citations: `tools/decompile/1.6.2f1/`, and `1.7.0f1/` where noted. Research: docs/research/1.2/R420-SKI-BUS.md.
 
-Each working stop (`SkiBusRules.IsBilled`, plus a hill end, below) has one coach: a `SkiCoachBus` with `PublicTransportFlags.DummyTraffic` and
-the stop as its `Owner`. The coach belongs to the hill. It has real lanes, lights and road wear. It is on no line, comes from no bus depot
+Each working stop (`SkiBusRules.IsBilled`, plus a hill end, below) has one to four coaches: `SkiCoachBus` with `PublicTransportFlags.DummyTraffic` and
+the stop as `Owner`. The coach belongs to the hill. It has real lanes, lights and road wear. It is on no line, comes from no bus depot
 and has no city bill.
+
+Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spawns), `.Fleet.cs` (the orders), `.Places.cs` (where they stand) and
+`.Desk.cs` (the hub).
+
+## More than one coach
+
+- **The number** is a `SkiSetting` row of the stop (`SkiSetting.BusCount`, 1 to 4). No row = 1: each save from before. The first one belongs to the stop
+  and is never sold. `ChangeBuses` books 45,000 for one more, and half of it back.
+- A bought coach comes when one is needed (`SkiBusFleetRules.Due`), at the hill. A sold one goes when it stands empty at an end (`Leaves`).
+- **Each coach keeps the timetable of one coach** (`SkiBusRideRules`). `SkiBusFleetRules` changes only what it sees: the people for whom the others have no
+  seat. With one coach each answer is the same as before (ResortBatch "bus fleet").
+- At each end one coach at a time takes people (`Loader`). The next one starts to load when the first one leaves, so they leave one after the other.
+- The offer to the planning is the next run with a free seat (`LeadOf`). `Offer.MoreSeats` says that later runs have seats. Who finds no seat now then waits for
+  one of those, and does not count as "no seat".
+
+## Where they stand
+
+The game knows one place at a building: the middle of the lot's front edge. Each vehicle that comes stands there, one inside the other. A
+`TransformTarget` lane blocks no traffic, so a standing coach never closes the road.
+
+- Place 0 is that place. The places 1 to 3 are entities of our own beside the same lane, one behind the other, 15 m apart (`SkiBusPlaceRules`).
+- A lane goes from crossing to crossing at most. A place needs the whole coach and 2 m within that lane. So no coach stands on a crossing. A
+  road piece of 80 m has 4 places, one of 45 m has 2 and one of 30 m has 1.
+- A coach without a place at the stop does not drive down. It waits in the lodge: the system removes it there and makes a new one when a place is free.
+- The job exchanges the building for the place in the last `CarNavigationLane` (`PullOver`). It also ends the lane 8 m before the place. When the
+  coach leaves, its lane starts beside it (`PullOut`). Else it would turn back to the front of the building.
+- A lodge with a car entrance (a `Road` spawn location) has place 0 only: the game leads the coach to that entrance.
+- The places have `LivePath`, so no save has them. A coach that was saved on place 1 to 3 finds its lane after the load and drives to a place again.
 
 ## The day of a coach
 
@@ -82,7 +110,8 @@ The way from home to the hill:
 The way home:
 
 1. **The day ends.** `Leisure.m_LastPossibleFrame` is the earlier of the lifts' closing and bedtime less the way home (`SkiUntil`). A guest in custody whose day has less
-   than 1 hour left goes to the lodge and waits. A guest in the lodge is led out by the game, and there custody takes him.
+   than 1 hour left goes to the lodge and waits. A guest in the lodge is led out by the game, and there custody takes him. It does not matter where the
+   game leads him (notes of SkiRiderSystem).
 2. **Wait.** Hidden, on a holding anchor of the lodge. Nobody waits longer than 8 hours (`MostHomeWait`).
 3. **Ride.** The same coach, up to its number of seats. The rest waits for the next one.
 4. **Off.** At the stop, 4 people per step. They have no `Target`, so the game sends them home (`ResidentAISystem.ReturnHome`).
@@ -161,7 +190,7 @@ phase is:
 The system reads the vehicles in a Burst job on the system's `Dependency`. The job runs after that frame's navigation and before the AI. On the
 main thread, a read of `CarCurrentLane` waits for navigation. A measurement showed 2 ms per rendered frame at 3x in a city of 355,000.
 The orders and the spawns read the job's list of coaches on the next tick. So the first tick after a load only holds, and a saved coach gets no
-twin. Of two coaches with one stop, the one with the higher index goes. `Coach [cost]` logs once per load.
+twin. `Coach [cost]` logs once per load.
 
 A coach is lost only when its entity is gone. `SkiBus [lost]` names the cause, and the next ride that is due makes a new one. When the times leave no
 ride in a day, they go halfway back to the first guess at midnight (`Relax`).
@@ -189,12 +218,25 @@ In the second game test, three coaches went this way, each about 1.3 h after its
 
 ## No road to the target
 
-A search without an answer sets `PathFlags.Failed`, and the AI removes a dummy with that mark at once (`TransportCarAISystem.cs:352-363`). A road is also
-missing for a short time: a vehicle that stands still blocks its lane for the pathfinder (`LaneDataSystem.CheckBlockage`, `RuleFlags.HasBlockage`). When it is the
-only road to the village, no path is left.
+A search without an answer sets `PathFlags.Failed`, and the AI removes a dummy with that mark at once (`TransportCarAISystem.cs:352-363`).
+
+**A wreck closes the only road.** A vehicle without `Moving` blocks its lane for the pathfinder (`LaneDataSystem.CheckBlockage`, `RuleFlags.HasBlockage`). A
+wreck stays 14,400 frames (1.32 h). A hail storm leaves many wrecks at the same moment. In the third game test the coaches had no road for 1.0 to 1.3 h
+after each storm. This also held for a coach at the lodge without an accident of its own. The end of each wait fits the end of the wrecks. The game's own
+search for its bus lines ignores this rule (`RoutePathSystem`), the search of a vehicle does not (`FindNewPath`).
 
 - The job takes `Failed` away and sets `Pending`. So the coach waits as during any search. A save turns `Pending` into a new search.
-- It looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the system removes it. Its people wait at their stop, or get off there when they ride home.
+- `TendRoad` then searches at once with `HasBlockage` ignored and gives the coach that path. The game's search comes first, so a way around is found first.
+- So the coach drives up to the wreck during the wait. Often the wreck is gone when it comes there.
+- **It never drives through a wreck** (`WaitAtWreck`). In front of a standing obstacle the navigation sets `IsBlocked`. With all lanes of the direction closed
+  it then drops the path (`CarNavigationSystem.UpdateNavigationLanes`), and no car of the game passes. The job takes the flag away, so the coach keeps its
+  path and stands behind the wreck. With a free lane beside it the navigation changes lanes, as for each car. The game removes each wreck
+  after 1.32 h at the latest, and the coach drives on.
+- During that wait the coach is not in time for anybody (`CanDrive`), and the jam rule leaves it on the road.
+- When this search has no answer either, the road is really missing. The coach looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the
+  system removes it. Its people wait at their stop, or get off there when they ride home.
+- An accident during `Pending` clears the mark (nobody would search after it).
+- The road search of a new coach ignores wrecks too.
 
 ## A coach without its parts
 
@@ -252,8 +294,11 @@ system removes a dummy bus whose owner no longer exists.
   the others did not go. Each person counts once, at the last test that person reached.
   It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
 - `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
+- `SkiBus [road]` with a bus: a wreck closes its road, it waits behind the wreck, or the road is free again.
+- `SkiBus [places]`: how many buses have room at a building. `SkiBus [buy]`, `[sell]`, `[refused]`: a change of the number of buses.
 - `SkiBus [stopped]`: the coach is there without the parts it drives with.
-- `SkiBus [day]`: one per stop, at 06:00. How many got off at the hill, stayed 2 hours and waited for the coach home. How many came home with it and without it.
+- `SkiBus [day]`: one per stop, at 06:00. How many got off at the hill, stayed 2 hours and waited for the coach home. How many came home with it and without it. In
+  brackets: what the game had planned for those who waited, and how the others left.
 - `SkiBus [people]`: a coach, a stop or a lodge is gone, or no coach comes, and what its people do.
 - `SkiBus [last call]`: how many guests end their day for the coach home.
 - `SkiBus [turn]`: a coach with a new target, and why.
