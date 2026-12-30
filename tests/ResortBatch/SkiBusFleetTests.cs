@@ -24,6 +24,7 @@ namespace ResortBatch
             s_Check = check;
             OneBus();
             Evening();
+            AtLodge();
             Sale();
             Leads();
             AtTheCurb();
@@ -137,6 +138,13 @@ namespace ResortBatch
             bool Due(Rides.Day day, int guests, bool free, params Fleet.Bus[] on) => Fleet.Due(day, near, 12.0, true, none, new Rides.Home { Skiing = guests, Seats = 80 }, on, free);
             s_Check(Due(open, 0, true) && Due(open, 80, true, At(Plan.At.Hill)) && Due(open, 150, true, At(Plan.At.Hill), At(Plan.At.Up)), w, "bought at noon: it starts at once when the other buses have seats for all guests at the hill");
             s_Check(!Due(open, 81, true, At(Plan.At.Hill)) && !Due(open, 10, true, At(Plan.At.Stop)) && !Due(open, 0, false) && !Due(closed, 0, true), w, "not when a guest needs it, without a place at the stop, or in a closed area");
+        }
+
+        private static void AtLodge()
+        {
+            const string w = "bus at the lodge";
+            s_Check(Rides.IsAtLodge(30.0, 7000.0) && Rides.IsAtLodge(500.0, 501.0), w, "a shop next to the lodge does not cost the ride home");
+            s_Check(!Rides.IsAtLodge(501.0, 7000.0) && !Rides.IsAtLodge(300.0, 200.0) && !Rides.IsAtLodge(double.NaN, 7000.0), w, "too far away, or nearer the stop: he is gone");
         }
 
         private static int Some(Random random) => random.Next(2) == 0 ? 0 : random.Next(120);

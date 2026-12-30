@@ -44,6 +44,7 @@ namespace SkiResortMod.Systems
             public bool Called;    // Home: his day was ended for the coach
             public float2 Mark;
             public uint MarkAt, SeenAt, LookAt;   // SeenAt 0: not near the door yet
+            public uint InsideSince;              // Home: he is in another building next to the lodge since, 0 = he is not
             public string Way, Errand;            // Home, for the log: how he left without the coach, and what the game had planned for him
         }
 
@@ -83,6 +84,7 @@ namespace SkiResortMod.Systems
 
         private void ForgetBus()
         {
+            SayBusWalks(0u, all: true);
             m_BusRiders.Clear();
             m_BusAboard.Clear();
             m_BusWalkers.Clear();
@@ -132,6 +134,8 @@ namespace SkiResortMod.Systems
             }
             foreach (BusWalker w in m_BusUp.Values)
             {
+                if (HoursInside(w, now) >= SkiBusRideRules.InsideHold)
+                    continue;   // the buses no longer wait for him
                 into.TryGetValue(w.Stop, out BusCount count);
                 count.Skiing++;
                 into[w.Stop] = count;
@@ -254,6 +258,7 @@ namespace SkiResortMod.Systems
             if (m_BusSince == 0)
                 m_BusSince = math.max(1u, now);
             SayBusDays();
+            SayBusWalks(now, all: false);
             if (m_BusGuestsRevision != m_SkiDays.BusGuestsRevision)
                 ReadBusWalkers();
             for (int i = m_BusWalkers.Count - 1; i >= 0; i--)
@@ -264,7 +269,7 @@ namespace SkiResortMod.Systems
                 return;
             m_BusScratch.Clear();
             m_BusScratch.AddRange(m_BusRiders.Values);
-            int off = 0, left = 0, missed = 0;
+            int off = 0;
             foreach (Rider r in m_BusScratch)
             {
                 try
@@ -273,16 +278,17 @@ namespace SkiResortMod.Systems
                         continue;
                     BusView view = ViewOf(r.Host);
                     if (r.Riding)
-                        RideStep(r, view, now, ref off, ref missed);
+                        RideStep(r, view, now, ref off);
                     else if (r.Home)
-                        missed += HomeStep(r, view, now) ? 1 : 0;
+                        HomeStep(r, view, now);
                     else if (view.UpCoach != Entity.Null && view.Open)
                         GetOn(r, view.UpCoach, view.Seats, now);
                     else if (IsOver(m_BusOver, r.Host, view.Open, now) || view.Late && now - r.HeldSince > (uint)(SkiBusPlanRules.MostStopWait * SkiDayRules.FramesPerHour))
                     {
-                        SendHome(r, r.Host);
-                        m_SkiDays.BusLeft(r.Host);
-                        left++;
+                        Entity stop = r.Host;
+                        SendHome(r, stop);
+                        m_SkiDays.BusLeft(stop);
+                        WalksOf(stop, now).FromStop++;
                     }
                     else
                         Hide(r);
@@ -293,15 +299,11 @@ namespace SkiResortMod.Systems
                         throw;
                 }
             }
-            if (left > 0)
-                Mod.Log.Info($"SkiBus [people] {left} walk home from the stop: no coach comes, or none within {SkiBusPlanRules.MostStopWait:F0} h, at frame {now}");
-            if (missed > 0)
-                Mod.Log.Info($"SkiBus [people] {missed} guest(s) at the hill get no coach home and go by the ways of the city, at frame {now}");
             MoveCoachAnchors();
         }
 
         /// <summary>In the coach: off at the hill on the way up, off at the stop on the way home, a few per step.</summary>
-        private void RideStep(Rider r, in BusView view, uint now, ref int off, ref int missed)
+        private void RideStep(Rider r, in BusView view, uint now, ref int off)
         {
             CoachOf(r, out bool atStop, out bool atHill);
             bool tooLong = (now - (r.Home ? r.ReadyAt : r.HeldSince)) / SkiDayRules.FramesPerHour >= SkiBusRideRules.MostHomeWait;
@@ -321,7 +323,7 @@ namespace SkiResortMod.Systems
             }
             else if (atHill && r.Home && tooLong)
             {
-                missed++;
+                WalksOf(r.Host, now).FromHill++;
                 DayOfStop(r.Host).Missed++;
                 SendHome(r, view.Lodge);
             }

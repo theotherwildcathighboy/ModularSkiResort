@@ -69,7 +69,11 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
   first, then sleep, shopping and another leisure. Up to the third game test only GoingHome within 150 m of the lodge counted. 18 of 80 left "another
   way". A bus guest has no car at the hill, so that errand is kilometers on foot. Now such an errand waits (`CanWait`). Custody takes the guest wherever he
   walks, while he is nearer the lodge than his stop. It removes the new `Leisure`. From the stop he goes home.
-- Not taken: a guest in a vehicle or in another building. The same for one on the way to a doctor, a shelter or out of the city. The
+- **In another building.** In the fourth game test 32 of 136 guests went into a shop or a bar next to the lodge after their day. There a citizen has no body, so custody cannot
+  take him. A building within 500 m of the lodge, and nearer to it than the stop, does not cost the ride (`ComesBack`). His `Leisure` there ends at once.
+  When he comes out on foot, custody takes him. The coaches wait for one hour. After that he waits at the lodge, and a coach comes for him. After 8 h
+  he counts as gone another way.
+- Not taken: a guest in a vehicle or in a building farther away. The same for one on the way to a doctor, a shelter or out of the city. The
   same for one who got no place for one hour. The `[day]` line
   counts each of these ways.
 - `BusHosts` runs each frame before `SkiCustodyHeal`. When the coach is gone, its people wait at the stop again, or get off at the stop when they ride home.

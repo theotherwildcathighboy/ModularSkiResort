@@ -48,6 +48,13 @@ namespace SkiResortMod.Systems
         /// <summary>The coach starts its day at the hill no earlier than this.</summary>
         private const double EarliestStart = 0.25;
 
+        /// <summary>The buses wait this long for a guest who is in a building next to the lodge.</summary>
+        public const double InsideHold = 1.0;
+        private const double AtLodgeM = 500.0;
+
+        /// <summary>A building this far from the lodge and from the stop, in meters, is a place at the hill: who comes out of it still goes home by coach.</summary>
+        public static bool IsAtLodge(double toLodgeM, double toStopM) => toLodgeM <= AtLodgeM && toLodgeM < toStopM;
+
         /// <summary>A ride that starts before this hour is a morning ride: the roads are empty.</summary>
         public const double MorningEnds = 10.0;
         /// <summary>From here on the roads are empty again: a ride home at 23:00 says nothing about one at 16:00.</summary>
