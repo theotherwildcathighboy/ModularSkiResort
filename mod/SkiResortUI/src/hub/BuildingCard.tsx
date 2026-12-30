@@ -16,6 +16,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import styles from "./hub.module.scss";
 import { hintEntry, nameEntry } from "./buildTiles";
+import { BusClock, BusWhy, NextBus } from "./BusStop";
 import { BUILDING_WORD, HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { InfoLine, LocText, Num, Tip, TipLines, areaArg, cx, numArg, ofTotal, useResetAfter, useUnits } from "./parts";
 import { SideCard } from "./SideCard";
@@ -98,7 +99,7 @@ const lodgeSize: Line = (l, t, card, imperial) => (
   </>
 );
 
-/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line. */
+/** CARD_FACT -> its line. GuestsElsewhere is the tooltip of LodgeSize. Restart and NoRestart are the Stop button's tooltip; HotelNoWalk (a used hotel no lodge can be walked to from) draws no line, and no card has BusLodges or NeedsBusLine. */
 const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.HotelWalk]: row(HUB_LOC.cardHotelWalk, (l) => meters(l.a)),
   [CARD_FACT.HotelRooms]: row(HUB_LOC.cardRooms, aOfB),
@@ -128,8 +129,6 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.NeedsPatrol]: plain(HUB_LOC.cardAddPatrol),
   [CARD_FACT.NeedsGroomer]: plain(HUB_LOC.cardAddGroomer),
   [CARD_FACT.NeedsPump]: plain(HUB_LOC.cardAddPump),
-  [CARD_FACT.BusLodges]: row(HUB_LOC.cardBus, aOfB),
-  [CARD_FACT.NeedsBusLine]: plain(HUB_LOC.cardAddLine),
   [CARD_FACT.TrailsMissed]: row(HUB_LOC.cardMissed, count),
   [CARD_FACT.CannonTrails]: row(HUB_LOC.cardCannonTrails, count),
   [CARD_FACT.CannonShots]: row(HUB_LOC.cardCannonShots, count),
@@ -137,11 +136,20 @@ const CARD_LINE: Readonly<Record<number, Line>> = {
   [CARD_FACT.CannonNoZone]: (l) => <LocText entry={HUB_FMT.cardCannonNoZone} args={{ M: meters(l.a) }} />,
   [CARD_FACT.CannonTooLow]: plain(HUB_LOC.cannonTooLow),
   [CARD_FACT.CannonTaken]: plain(HUB_LOC.cannonTaken),
+  [CARD_FACT.BusCount]: row(HUB_LOC.busCount, aOfB),
+  [CARD_FACT.BusNext]: row(HUB_LOC.busNext, (l) => <NextBus min={l.a} day={l.b} />),
+  [CARD_FACT.BusLastHome]: row(HUB_LOC.busLast, (l) => <BusClock min={l.a} />),
+  [CARD_FACT.BusOnBoard]: row(HUB_LOC.busOnBoard, aOfB),
+  [CARD_FACT.BusBrought]: row(HUB_LOC.busBrought, count),
+  [CARD_FACT.BusNoSeat]: row(HUB_LOC.busNoSeat, count),
+  [CARD_FACT.BusMonthly]: row(HUB_LOC.busMonthly, (l) => numArg(l.a, Unit.MoneyPerMonth)),
+  [CARD_FACT.NeedsBus]: plain(HUB_LOC.cardAddBus),
+  [CARD_FACT.NoBusWhy]: (l) => <BusWhy why={l.a} month={l.b} />,
 };
 
 /** A line in the caution color: something keeps the building from working or the button off. */
 function isWarning(l: BuildingCardLine): boolean {
-  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
+  return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || l.fact === CARD_FACT.NoBusWhy || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
 }
 
 /** Unmerge gives no money back, so the first click arms it and the second one ends the lodge. */

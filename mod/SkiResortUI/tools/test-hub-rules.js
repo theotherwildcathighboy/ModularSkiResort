@@ -148,16 +148,15 @@ function run(srcDir) {
     eq("T319.2 the row and its tip are drawn", [st.includes('case "skiDaysOutOfTime": return <>{t(HUB_LOC.problemSkiDaysOutOfTime)}</>;'), st.includes('case "skiDaysOutOfTime": body = t(HUB_LOC.problemTipSkiDaysOutOfTime); break;')], [true, true]);
   }
 
-  // A bus depot with a road stands and no line serves a lodge of any ski area (code 39). Code 28 has no text and no row.
+  // A Ski Bus Stop without a road (code 29). Nothing makes the codes 28 and 39, the card facts 31 and 32 and the season finding 4 any more.
   {
-    const cs = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
-    const st = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
-    eq("T337.1 code 39 DepotNoLine: the C# enum value, its variant, a click to the depot, the info glyph, the row and its tip",
-      [BIND.PROBLEM.DepotNoLine, /DepotNoLine = (\d+),/.exec(cs)?.[1], R.problemVariant(P(A, 39, 1)), R.problemClick(P(A, 39, 1)), R.problemIcon(P(A, 39, 1)).tone,
-        st.includes("HUB_LOC.problemDepotNoLine)"), st.includes("HUB_LOC.problemTipDepotNoLine)")], [39, "39", "depotNoLine", "sign", "info", true, true]);
-    eq("T337.2 code 29 DepotNoRoad has its row; the number 28 stays taken and draws nothing",
-      [R.problemVariant(P(A, 29, 2)), R.problemClick(P(A, 29, 2)), BIND.PROBLEM.DepotNoHillLodge, R.problemVariant(P(A, 28, 1)), R.problemClick(P(A, 28, 1))],
-      ["depotNoRoad", "sign", 28, null, null]);
+    const cs = (f) => fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", f), "utf8"), st = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+    eq("T337.1 the numbers 28 and 39 (problems), 31 and 32 (card facts) and 4 (season finding) stay taken on both sides, and the hub draws nothing for them",
+      [[28, 39].map((c) => [R.problemVariant(P(A, c, 1)), R.problemClick(P(A, c, 1))]), [BIND.PROBLEM.DepotNoHillLodge, BIND.PROBLEM.DepotNoLine, BIND.CARD_FACT.BusLodges, BIND.CARD_FACT.NeedsBusLine, BIND.SEASON_FINDING.DepotNoLine],
+        [["HubRules.cs", "DepotNoHillLodge"], ["HubRules.cs", "DepotNoLine"], ["ResortCardRules.cs", "BusLodges"], ["ResortCardRules.cs", "NeedsBusLine"], ["SeasonReportRules.cs", "DepotNoLine"]].map(([f, n]) => Number(new RegExp(n + " = (\\d+)").exec(cs(f))?.[1]))],
+      [[[null, null], [null, null]], [28, 39, 31, 32, 4], [28, 39, 31, 32, 4]]);
+    eq("T337.2 code 29 DepotNoRoad has its row, its tip and a click to the stop",
+      [R.problemVariant(P(A, 29, 2)), R.problemClick(P(A, 29, 2)), st.includes("HUB_LOC.problemDepotNoRoad)"), st.includes("HUB_LOC.problemTipDepotNoRoad)")], ["depotNoRoad", "sign", true, true]);
   }
 
   // T4 status line
@@ -724,7 +723,7 @@ function run(srcDir) {
   eq("T17.1b the sign is in no family (r28 F4: the area list's New ski area row and the Start card launch it)", kindFams.sign, null);
   eq("T17.2 family sizes (r28): 15 lifts (3 roles x 5 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 8 safety (2 patrol, 3 shed widths, 2 fences, the avalanche cannon)",
     ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [15, 5, 5, 4, 8]);
-  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences, the avalanche cannon; Services keeps the bus depot, the school, the grooming shed and the pump house",
+  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences, the avalanche cannon; Services keeps the bus stop, the school, the grooming shed and the pump house",
     [META.filter((m) => kindFams[m.id] === "safety").map((m) => m.id), META.filter((m) => kindFams[m.id] === "services").map((m) => m.id)],
     [["patrolHut", "patrolHQ", "safetyFence", "ropeLine", "snowShed08", "snowShed16", "snowShed24", "avalancheCannon"], ["busDepot", "school", "groomingShed", "pumpHouse"]]);
   // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
@@ -763,7 +762,7 @@ function run(srcDir) {
       [true, true, true]);
   }
   eq("T17.2b the cat track is a run item in Trails", [kindFams.runCatTrack, R.RUN_ITEMS.has("runCatTrack")], ["trails", true]);
-  eq("T17.3a the bus depot: kind depot, Services, in the lodges' build group", [META.find((m) => m.id === "busDepot").kind, kindFams.busDepot, R.familyOfKind("depot"),
+  eq("T17.3a the Ski Bus Stop: kind depot, Services, in the lodges' build group", [META.find((m) => m.id === "busDepot").kind, kindFams.busDepot, R.familyOfKind("depot"),
     ITEMS.BUILD_GROUPS[0].includes("busDepot")], ["depot", "services", "services", true]);
   eq("T17.3 spot rows", [kindFams.sign, kindFams.lodgeGrand, kindFams.school, kindFams.patrolHQ, kindFams.liftTram, kindFams.topStationGondola, kindFams.runNight],
     [null, "lodges", "services", "safety", "lifts", "lifts", "trails"]);
@@ -1200,7 +1199,7 @@ function run(srcDir) {
     buildingsSoFar: 400, wagesSoFar: 600, busChargedMonth: 0 };
   eq("T22.1 netRows: the nine rows in the column's order, income +, costs -", [R.netRows(lv(3, false, N8)).map((r) => r.id), R.netRows(lv(3, false, N8)).map((r) => r.sign)],
     [["tickets", "lodge", "lessons", "passes", "lifts", "runs", "bus", "buildings", "wages"], [1, 1, 1, 1, -1, -1, -1, -1, -1]]);
-  eq("T22.1b the coach bill is in the Net; the Ski bus row shows only with money",
+  eq("T22.1b the bill of the ski buses is in the Net; the Ski bus row shows only with money",
     [R.netRowsTotal(lv(3, false, Object.assign({}, N8, { busChargedMonth: 150 }))),
       R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 0 }), { passShare: 0 }), R.netRowShown("bus", lv(3, false, { depots: 1, busChargedMonth: 0 }), { passShare: 0 }),
       R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 9 }), { passShare: 0 })], [2700, false, false, true]);
@@ -1209,9 +1208,12 @@ function run(srcDir) {
   const bill = ["BillFixedPerMonth", "BillPerKmPerMonth"].map((k) => new RegExp(k + " = (\\d+)f;").exec(busRules)?.[1]);
   const localeCs = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
   const depotTexts = localeCs.split("\n").filter((l) => /DESCRIPTION\[SkiBusDepot\]|BUILD_TIP_DEPOT"|Tooltip\.DEPOT_IN_TOWN|MONEY_TIP\[BusBooked\]|BUILD_SHORT\[Depot\]/.test(l));
-  eq("T22.1c the stop's texts name its coach bill and no bus depot of the city",
-    [bill, depotTexts.length, depotTexts.filter((l) => l.includes("1,500 per month, plus 300 per km")).length, depotTexts.filter((l) => /bus line|\d buses/i.test(l)).length],
-    [["1500", "300"], 5, 2, 0]);
+  // A player text that names our building says Ski Bus Stop or bus stop. "Bus depot" is the game's own building.
+  const playerTexts = [localeCs, fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8")].flatMap((f) => f.split("\n").filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\{ "[^"]*",/, "")));
+  eq("T22.1c the stop's texts name the bill of its bus and no bus depot of the city",
+    [bill, depotTexts.length, depotTexts.filter((l) => l.includes("1,500 a month, plus 300 a month for each km")).length, depotTexts.filter((l) => /bus line|\d buses/i.test(l)).length,
+      playerTexts.filter((l) => /"[^"]*\bdepots?\b/i.test(l))],
+    [["1500", "300"], 5, 2, 0, []]);
   eq("T22.2 netRowsTotal: 4250 - 1400 = 2850; an unknown row (-1) reads 0; all unknown = 0",
     [R.netRowsTotal(lv(3, false, N8)), R.netRowsTotal(lv(3, false, Object.assign({}, N8, { lodgeIncomeMonth: -1, wagesSoFar: -1 }))),
       R.netRowsTotal(lv(3, false, Object.fromEntries(Object.keys(N8).map((k) => [k, -1]))))], [2850, 3250, 0]);
@@ -1319,7 +1321,7 @@ function run(srcDir) {
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
   const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence" && m.kind !== "shed").map((m) => m.id);
   eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations, operations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
-  eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's and the bus depot's running numbers from SkiCatalog)",
+  eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's and the Ski Bus Stop's running numbers from SkiCatalog)",
     drawIds.filter((id) => !waits(ITEMS.BUILDING_DRAW[id].prefab)).filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
       .map((id) => id + " prefab " + JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab))), []);
   const linkText = [...tuples.entries()].filter(([, v]) => /join(s|ed)? (this ski area's |the )?Welcome Sign|(near|on) (this ski area's |the |a )?(selected )?Welcome Sign|needs staff/i.test(v)).map(([k]) => k);
@@ -1714,6 +1716,7 @@ function run(srcDir) {
       ["cannon", /public const float ReachM = (\d+)f;/.exec(cs("AvalancheCannonRules.cs"))],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
       ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]
+      ["busWalk", /public const float WalkM = (\d+)f;/.exec(cs("SkiBusCardData.cs"))],
       ["regradeDepth", /public const float MaxDepthM = (\d+)f;/.exec(cs("TrailRegradeRules.cs"))],
     ];
     eq("T-units.3 every RULE_DIST_M copy equals its C# constant; every along-line lift row serves within liftServe and liftTopMargin (name: hub / C#)",
@@ -1741,6 +1744,7 @@ function run(srcDir) {
       ["StatusBlock", "problemTipRunsUnserved", "PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE", ["PCT", "DIST", "RISE"]],
       ["buildTiles", "buildTipRoadOptional", `DIST: ${L("RULE_DIST_M.catTrackLink")}`, ["DIST"]],
       ["buildTiles", "buildTipPatrol", `DIST: ${L("RULE_DIST_M.patrol")}`, ["DIST"]],
+      ["buildTiles", "buildTipDepot", `DIST: ${L("RULE_DIST_M.busWalk")}`, ["DIST"]],
       ["BuildDock", "slopeOverlayTip", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
       ["BuildDock", "slopeOverlayTipEu", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
       ["QuickRunsControls", "quickStatusTooLarge", `DIST: ${L("RULE_DIST_M.plannerScanSide")}`, ["DIST"]],
@@ -1754,7 +1758,7 @@ function run(srcDir) {
           !read(path.join("hub", f + ".tsx")).replace(/\s+/g, " ").includes(`entry={HUB_FMT.${e}} args={{ ${args} }}`) || new RegExp("HUB_LOC\\." + e + "\\b").test(hubSrc);
       }).map(([f, e]) => f + ":" + e),
         status.includes(`const LIFT_SERVE = ${L("RULE_DIST_M.liftServe")}, LIFT_RISE = numArg(RULE_DIST_M.liftTopMargin, Unit.Height);`)],
-      [17, [], true]);
+      [18, [], true]);
     const liftTip = cs("SkiLiftTooltipSystem.cs");
     eq("T-units.5 ALIGN_NO_PARTNER: {DIST} in LocaleEN, filled from SkiStationAlignSystem.PartnerRadiusM by DisplayText.Length at show time",
       [/\{ "SkiResort\.LiftTooltip\.ALIGN_NO_PARTNER", "[^"]*within \{DIST\}" \}/.test(locale),
@@ -4084,7 +4088,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; pumps before the purchase: 137; skier card: 138; lifts without power: 139; hidden hints: 140; small card: 141; motion: 142; build card: 143; several trails: 144; painted mountain: 145; opening guide: 146; lift in one act: 147; hotels and the building card: 148; avalanche morning: 149; resort stars: 150; trail tool: 151; mid station: 152; plans to pick from: 153; season goals and specialties: 154; what the stars need: 155; put aside for today: 270; news: 157; news seen: 158; trails without cat tracks: 159; avalanche cannons: 160; what fills a month: 161; climbs on foot: 163; Smooth rolls: 165; mid station at an angle: 166; snow load: 168; snow of an avalanche: 169; skier of a record: 172; trail rating: 173; Keep to: 174; regrade: 176)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 176, true]);
+      [true, 177, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4510,10 +4514,10 @@ function run(srcDir) {
       [BR.buildingFold(rows[0], seat(1, 0), park), BR.buildingFold(rows[0], seat(1, 0), null), BR.buildingFold(rows[0], null, park), BR.buildingFold(rows[0], null, null),
         BR.buildingFold(rows[1], seat(1, 0), park), BR.buildingFold(rows[2], seat(1, 0), park), BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 6, staff: 5 }), null, null),
         BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 0, staff: 0 }), null, null)],
-      [{ staff: false, seats: true, carSpaces: true, merged: false, ops: false, cannon: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, ops: false, cannon: false, any: true },
-        { staff: false, seats: false, carSpaces: true, merged: false, ops: false, cannon: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: false },
-        { staff: false, seats: false, carSpaces: false, merged: true, ops: false, cannon: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: false },
-        { staff: true, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, any: false }]);
+      [{ staff: false, seats: true, carSpaces: true, merged: false, ops: false, cannon: false, bus: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, ops: false, cannon: false, bus: false, any: true },
+        { staff: false, seats: false, carSpaces: true, merged: false, ops: false, cannon: false, bus: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, bus: false, any: false },
+        { staff: false, seats: false, carSpaces: false, merged: true, ops: false, cannon: false, bus: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, bus: false, any: false },
+        { staff: true, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, bus: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, cannon: false, bus: false, any: false }]);
     {   // contract 113: the grooming shed and the pump house (Operations.tsx)
       const op = (kind, state, o) => b(s1, E(17), kind, state, Object.assign({ units: 2 }, o || {}));
       const cs = (f) => fs.readFileSync(path.join(csDir, "Systems", f), "utf8");
@@ -4535,6 +4539,17 @@ function run(srcDir) {
         [R.CANNON_GAS === num("AvalancheCannonRules.cs", "GasPerTrail"), BR.buildingFold(cn(ST.Open, 0), null, null).cannon, BR.buildingFold(cn(ST.Open, -1), null, null).any, BR.buildingFold(cn(ST.Off, 2), null, null).any,
           Object.keys(CI).map((k) => BR.cannonIdle(cn(ST.Open, k === "None" ? 2 : 0, CI[k]))), BR.cannonIdle(cn(ST.Off, 0, CI.NoZone)), BR.cannonIdle(cn(ST.Open, -1, CI.NoZone)), BR.cannonIdle(op(K.Patrol, ST.Open))],
         [true, true, false, false, Object.values(CI), 0, 0, 0]);
+      {   // contract 177: the Ski Bus Stop (BusStop.tsx)
+        const none = { buses: -1, nextMin: -1, lastMin: -1, onBoard: -1, brought: -1, left: -1, why: BIND.BUS_WHY_NOT.NoLodge }, stop = b(s1, E(18), K.Depot, ST.Open);
+        const folds = (o, r) => BR.buildingFold(r || stop, null, null, o === null ? null : Object.assign({}, none, o)).bus;
+        eq("TB.18 a Ski Bus Stop folds with any fact its fold shows; not with nothing known, not with a reason alone, and no other building does",
+          [folds(null), folds({}), folds({ buses: 1 }), folds({ nextMin: 0 }), folds({ lastMin: 0 }), folds({ onBoard: 0 }), folds({ brought: 0 }), folds({ left: 3 }), folds({ buses: 1 }, op(K.Patrol, ST.Open)), BR.buildingFold(stop, null, null).any],
+          [false, false, true, true, true, true, true, true, false, false]);
+        const busTsx = fs.readFileSync(path.join(srcDir, "hub", "BusStop.tsx"), "utf8");
+        eq("TB.19 every reason why no bus runs has its text, and one text says where a bus spends the night",
+          [Object.keys(BIND.BUS_WHY_NOT).filter((k) => k !== "None" && !busTsx.includes("[BUS_WHY_NOT." + k + "]:")),
+            fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8").split("\n").filter((l) => /BUS_(STOP|WHY)/.test(l) && /\b(over)?night|\bparks?\b/i.test(l)).map((l) => /"([^"]+)"/.exec(l)[1])], [[], ["SkiResort.Hub.BUS_STOP_TIP[Night]"]]);
+      }
       const idleLine = fs.readFileSync(path.join(srcDir, "hub", "BuildingsView.tsx"), "utf8");
       eq("TB.17 the row has a line for every CANNON_IDLE but the last, which is the rest", Object.keys(CI).slice(0, 4).filter((k) => !idleLine.includes("CANNON_IDLE." + k)), []);
       const area = (o) => Object.assign({ sign: s1, pumpHouses: 1, pumpHousesOff: 0, order: [E(1), E(2)] }, o);
@@ -4638,11 +4653,11 @@ function run(srcDir) {
       [false, true]);
     // the building card: a line for every fact, a reason for every CARD_WHY, a title for every kind, and only the fields of the binding
     const card = rd("BuildingCard.tsx"), names = (o) => Object.keys(o);
-    eq("TB.13 the building card draws every CARD_FACT (GuestsElsewhere in the tooltip of the size, Restart and NoRestart in the Stop tooltip), every CARD_WHY, every kind (one of our buildings has its own name), every slot",
-      [names(BIND.CARD_FACT).filter((n) => !card.includes("[CARD_FACT." + n + "]:")), names(BIND.CARD_WHY).filter((n) => !card.includes("CARD_WHY." + n)),
+    eq("TB.13 the building card draws every CARD_FACT (GuestsElsewhere in the tooltip of the size, Restart and NoRestart in the Stop tooltip; no card has BusLodges and NeedsBusLine), every CARD_WHY, every kind (one of our buildings has its own name), every slot",
+      [names(BIND.CARD_FACT).filter((n) => !card.includes("[CARD_FACT." + n + "]:")).sort(), names(BIND.CARD_WHY).filter((n) => !card.includes("CARD_WHY." + n)),
         names(BIND.CARD_KIND).filter((n) => !card.includes("[CARD_KIND." + n + "]:")), names(BIND.CARD_SLOT).filter((n) => !card.includes("[CARD_SLOT." + n + ",")),
         card.includes("l.fact === CARD_FACT.Restart") && card.includes("l.fact === CARD_FACT.NoRestart"), card.includes("card.kind === CARD_KIND.Own && card.item !== \"\" ? nameEntry(card.item)")],
-      [["HotelNoWalk", "GuestsElsewhere", "Restart", "NoRestart"], [], ["None", "Own"], [], true, true]);
+      [["HotelNoWalk", "GuestsElsewhere", "BusLodges", "NeedsBusLine", "NoRestart", "Restart"].sort(), [], ["None", "Own"], [], true, true]);
     const cards = Object.values(sc).map((x) => x.buildingCard).filter(Boolean);
     eq("TB.14 harness: one shape for every building card, its lines and the hotels",
       [[...new Set(cards.map((c) => Object.keys(c).join(",")))], [...new Set(cards.flatMap((c) => c.lines.map((l) => Object.keys(l).join(","))))],

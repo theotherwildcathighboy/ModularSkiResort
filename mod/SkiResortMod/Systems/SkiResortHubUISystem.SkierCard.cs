@@ -7,9 +7,11 @@
 
 using System;
 using System.Collections.Generic;
+using Colossal.Entities;
 using Colossal.UI.Binding;
 using Game.Citizens;
 using Game.Common;
+using Game.Prefabs;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -132,7 +134,12 @@ namespace SkiResortMod.Systems
             bool over = true;
             SkierDoing doing = SkierDoing.None;
             if (riders.CardFacts(m_SkierCardCitizen, m_CarrierSystem, out SkierFacts facts, out Entity place, out Entity lodge))
+            {
+                facts.ByBus = facts.Claimed && EntityManager.TryGetComponent(lodge, out PrefabRef its) && m_PrefabCatalog.DepotPrefabSet.Contains(its.m_Prefab);
+                if (facts.ByBus)
+                    place = lodge;   // the stop
                 doing = SkierCardRules.Of(facts, out over);
+            }
             if (doing == SkierDoing.None)
             {
                 if (SkierCardRules.Holds(doing, over, m_SkierCardMissed))
@@ -201,7 +208,7 @@ namespace SkiResortMod.Systems
             if (kind == SkierPlace.None || place == Entity.Null || !EntityManager.Exists(place))
                 return true;
             string name = null;
-            if (kind == SkierPlace.Lodge)
+            if (kind == SkierPlace.Lodge || kind == SkierPlace.Stop)
                 name = m_NameSystem.GetRenderedLabelName(place);
             else if (kind == SkierPlace.Trail)
             {

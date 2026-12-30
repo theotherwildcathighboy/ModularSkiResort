@@ -95,6 +95,11 @@ namespace SkiResortMod.Systems
         LiftOut = 41,
         // A complete lift whose base or top station is a ruin (HubLiftStatus.Destroyed). It stands for the lift's LiftNoPower row.
         LiftRuin = 42,
+        // A Ski Bus Stop from which no bus drives (BusWhyNot LodgeNoRoad, NoWay, TooLong). Count, the first stop as the subject. A stop without a
+        // road of its own is DepotNoRoad.
+        BusLodgeNoRoad = 43,
+        BusNoWay = 44,
+        BusTooLong = 45,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -186,6 +191,7 @@ namespace SkiResortMod.Systems
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
         public int DepotsNoRoad;  // active bus depots without a road. A depot is never in a lodge count
+        public int BusLodgeNoRoad, BusNoWay, BusTooLong;   // open Ski Bus Stops without a bus, by their reason (SkiBusCard.Why)
         // The band showed the Efficiency row on this area's previous build (hysteresis state).
         public bool EfficiencyRowWasOn;
         // Active lodges whose row counts more when summit-served (MuSummit > Mu) and that no complete, powered lift top reaches
@@ -1397,6 +1403,15 @@ namespace SkiResortMod.Systems
             // 8b. The bus depots, on their own rows: never in the lodge rows above. No road stops the depot itself.
             if (input.DepotsNoRoad > 0)
                 output.Add(Row(HubProblemCode.DepotNoRoad, 2, count: input.DepotsNoRoad));
+            if (!SkiDayRowsMuted(in input))
+            {
+                if (input.BusLodgeNoRoad > 0)
+                    output.Add(Row(HubProblemCode.BusLodgeNoRoad, 2, count: input.BusLodgeNoRoad));
+                if (input.BusNoWay > 0)
+                    output.Add(Row(HubProblemCode.BusNoWay, 2, count: input.BusNoWay));
+                if (input.BusTooLong > 0)
+                    output.Add(Row(HubProblemCode.BusTooLong, 2, count: input.BusTooLong));
+            }
 
             // 8c. Summit lodges no working lift top reaches (they count their summit-served summer share only within 300 m), counted up to
             // the area's lodges. The ski school without a counted green run (its +12 and its demand factor need one). Both dim (severity

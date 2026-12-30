@@ -87,6 +87,7 @@ namespace BindingBatch
             KeyHintTests.Run(Check); // KeyHintRules: the hub key hints read the player's bindings (r25, contract 93)
             HubTriggerTests.Run(Check); // r29 (contract 94): the hub triggers' argument types agree in C# and TS; editLift, setTrailClosed
             BuildingRowTests.Run(Check); // r30 (contract 95): the buildings rows: one shape for every kind, state tables, order, numbers
+            SkiBusCardTests.Run(Check); // a Ski Bus Stop's buses: what shows of what is known, the card's lines, the row on the wire
             ResortCardTests.Run(Check); // the building card: one shape for every kind, its lines per building
             LiftTypeTests.Run(Check); // r31 (contract 95): liftLine.type, the lift tool's type for the dock's Type row (key-opened tool)
 

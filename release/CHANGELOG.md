@@ -169,11 +169,13 @@ Notes...
 - Residents with a season pass plan their ski days. On a normal day about three in ten plan one, and about one in ten skis on a good day.
 - Tourists on an outing see the whole ski area when they choose where to go. More of them visit a large resort, but the city does not get more tourists.
 
-**Ski Bus Depot:**
-- The Ski Bus Depot is a real bus depot with 6 buses for the city's bus lines. Depots in your saves get their buses when you load the city.
-- Draw a bus line from town to a lodge, and guests ride it to the ski area. They no longer start a ski day at the depot.
-- It costs 4,000 a month. Before, it was 2,000 plus the coach bill. The price to build it stays 60,000.
-- The depot stays open in summer, so your bus lines keep their buses.
+**Ski Bus Stop:**
+- The Ski Bus Depot is now the Ski Bus Stop. You build it in a neighborhood far from the hill. The depots in your saves become stops when you load the city.
+- People who live within about 500 m of the stop ride the ski bus to the nearest hill lodge. The bus picks them up early in the morning and brings them home in the afternoon or evening. Until now the bus drove empty.
+- The bus drives on the roads of your city, so traffic slows it down. The ride is free.
+- Each stop has its own bus with 80 seats, and you can buy up to three more. The ski bus needs no bus depot and no bus line.
+- The prices stay: 60,000 to build the stop and 2,000 a month. Each bus costs 1,500 a month, plus 300 a month for each km to the lodge.
+- The stop and the hill lodge need a road.
 
 **Prices and passes:**
 - The attraction of a ski area goes up to 300, before it was 200. Only a very large ski area gets above 200.

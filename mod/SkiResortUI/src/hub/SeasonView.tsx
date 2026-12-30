@@ -48,7 +48,6 @@ export const FINDING_ICON: Readonly<Record<number, string>> = {
   [SEASON_FINDING.EndEarlier]: "Media/Game/Icons/Calendar.svg",
   [SEASON_FINDING.OpenLater]: "Media/Game/Icons/Calendar.svg",
   [SEASON_FINDING.LiftNoTrail]: BUILD_ITEM_ICON.lift,
-  [SEASON_FINDING.DepotNoLine]: "Media/Game/Icons/BusLine.svg",
   [SEASON_FINDING.LiftNoPower]: ICON_NO_POWER,
 };
 
@@ -235,19 +234,17 @@ export function findingFact(f: SeasonFinding, lifts: readonly LiftRow[], t: Tran
   switch (f.kind) {
     case SEASON_FINDING.LiftNoTrail: return <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT, MONTHS: months }} />;
     case SEASON_FINDING.LiftNoPower: return <LocText entry={HUB_FMT.seasonFindNoPower} args={{ LIFT, MONTHS: months }} />;
-    case SEASON_FINDING.DepotNoLine: return <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months }} />;
     default: return f.guests > 0 ? <LocText entry={HUB_FMT.seasonFindFew} args={{ MONTHS: months, N: numArg(f.guests, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.seasonFindNone} args={{ MONTHS: months }} />;
   }
 }
 
-/** What to change. Only new dates name a saving: snow guns and a bus line cost money. */
+/** What to change. Only new dates name a saving: snow guns and power cost money. */
 export function findingLever(f: SeasonFinding, t: Translate): JSX.Element | string {
   const money = numArg(f.worth, Unit.Money);
   switch (f.kind) {
     case SEASON_FINDING.LiftNoTrail: return t(HUB_LOC.seasonFindGuns);
     case SEASON_FINDING.LiftNoPower: return t(HUB_LOC.seasonFindPower);
-    case SEASON_FINDING.DepotNoLine: return t(HUB_LOC.seasonFindBus);
     case SEASON_FINDING.EndEarlier: return <LocText entry={HUB_FMT.seasonFindEnd} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
     default: return <LocText entry={HUB_FMT.seasonFindOpen} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
   }

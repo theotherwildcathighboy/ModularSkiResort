@@ -4,7 +4,7 @@
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
 import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
-import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
+import type { BuildingRow, BusStopRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
 /** The word a row shows: the binding's state, and "full" for an open lodge whose people inside reach its seats. */
@@ -76,9 +76,9 @@ export function buildingsTileShown(all: readonly BuildingRow[] | null | undefine
 }
 
 /** What a row's fold holds: the staff of a building with workplaces, seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
- *  building, the units, work and upkeep of a grooming shed or pump house that stands. A row with nothing to fold draws no chevron (a click only flies). */
-export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined): {
-  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; cannon: boolean; any: boolean;
+ *  building, the units, work and upkeep of a grooming shed or pump house that stands, the buses of a Ski Bus Stop. A row with nothing to fold draws no chevron (a click only flies). */
+export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined, stop?: BusStopRow | null): {
+  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; cannon: boolean; bus: boolean; any: boolean;
 } {
   const lodge = r.kind === BUILDING_KIND.Lodge;
   const merged = r.kind === BUILDING_KIND.Merged;
@@ -87,7 +87,13 @@ export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefin
   const staff = !merged && r.jobs > 0;
   const ops = isOperations(r) && r.state !== BUILDING_STATE.Destroyed;
   const cannon = r.kind === BUILDING_KIND.Cannon && r.state === BUILDING_STATE.Open && r.units >= 0;
-  return { staff, seats, carSpaces, merged, ops, cannon, any: staff || seats || carSpaces || merged || ops || cannon };
+  const bus = r.kind === BUILDING_KIND.Depot && !!stop && busStopFolds(stop);
+  return { staff, seats, carSpaces, merged, ops, cannon, bus, any: staff || seats || carSpaces || merged || ops || cannon || bus };
+}
+
+/** Something of the stop is known that its fold shows (the reason why no bus runs stands under the row). */
+export function busStopFolds(s: BusStopRow): boolean {
+  return s.buses >= 0 || s.nextMin >= 0 || s.lastMin >= 0 || s.onBoard >= 0 || s.brought >= 0 || s.left > 0;
 }
 
 /** Why an avalanche cannon that is switched on fires for no trail (CANNON_IDLE). None: it works, or that is not known. */

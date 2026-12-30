@@ -71,6 +71,15 @@ namespace SkiResortMod.Systems
         CannonNoZone = 38,   // A: its reach in meters; no start zone lies within it
         CannonTooLow = 39,   // it stands below the start zone
         CannonTaken = 40,    // another cannon covers its trails
+        BusCount = 41,       // A of B buses of a Ski Bus Stop
+        BusNext = 42,        // A: minutes since midnight, B: BusDay; the next bus to the hill
+        BusLastHome = 43,    // A: minutes since midnight
+        BusOnBoard = 44,     // A people on its buses, B seats of all of them
+        BusBrought = 45,     // A: people it took to the hill since midnight
+        BusNoSeat = 46,      // A: people who found no seat today, above 0
+        BusMonthly = 47,     // A: money a month for all its buses
+        NeedsBus = 48,       // people found no seat, and the stop has room for a bus
+        NoBusWhy = 49,       // A: BusWhyNot, B: the month (0..11) the ski area opens in, -1 = not known
     }
 
     /// <summary>bindings.ts CARD_WHY: why a building cannot be a lodge. APPEND ONLY.</summary>

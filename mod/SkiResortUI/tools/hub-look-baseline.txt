@@ -643,7 +643,7 @@ a08b-buildings-1080 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" 
 a08b-buildings-1080 | control | infoLine.foldRow.infoHeader "Hotels482 of 1,029 rooms tak" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Bus stopOpenOpenFullClosedDe" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -694,7 +694,7 @@ a08b-buildings-2160 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" 
 a08b-buildings-2160 | control | infoLine.foldRow.infoHeader "Hotels482 of 1,029 rooms tak" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Bus stopOpenOpenFullClosedDe" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -742,7 +742,7 @@ a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Landhaus Dresde
 a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Valley Inn76 of 373 rooms ta" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Bus stopOpenOpenFullClosedDe" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -792,7 +792,7 @@ a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Landhaus Dresde
 a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Valley Inn76 of 373 rooms ta" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Services2 / 2" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Bus stopOpenOpenFullClosedDe" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Safety1 / 3" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-

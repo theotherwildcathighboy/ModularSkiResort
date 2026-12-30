@@ -159,6 +159,9 @@
     parkClear: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { parkSize: 0, parkFeatures: 0, parkStanding: 0, parkUpkeep: 0 }) : r))),
     // contract 113: a groomer or a pump more or less (the price stays C#'s), a trail moved in the snowmaking order, the notice closed
     operationsUnits: (b, buy) => set("buildings", (get("buildings") || []).map((r) => (r.building.index === b.index ? Object.assign({}, r, { units: Math.min(4, Math.max(1, r.units + (buy ? 1 : -1))) }) : r))),
+    // A bus more or less; the prices stay C#'s
+    busUnits: (stop, buy) => set("busStops", (get("busStops") || []).map((s) => { if (s.stop.index !== stop.index) return s;
+      const buses = Math.min(s.maxBuses, Math.max(1, s.buses + (buy ? 1 : -1))); return Object.assign({}, s, { buses, canBuy: buses < s.maxBuses, canSell: buses > 1, busesMonthly: buses * s.oneBusMonthly }); })),
     snowOrderMove: (trail, step) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => {
       const i = a.order.findIndex((e) => e.index === trail.index), j = step === 0 ? 0 : i + step;
       if (i < 0 || j < 0 || j >= a.order.length) return a;

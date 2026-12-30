@@ -2214,6 +2214,46 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Ski Bus Stops without a bus for one reason, and the lowest entity of them.</summary>
+        private struct StopsWithoutBus
+        {
+            public int Count;
+            public Entity First;
+
+            public void Add(Entity stop)
+            {
+                Count++;
+                if (First == Entity.Null || Lower(stop, First))
+                    First = stop;
+            }
+        }
+
+        /// <summary>The open Ski Bus Stops of <paramref name="sign"/> from which no bus drives, for the reasons that have a problem row (SkiBusDesk).
+        /// Nothing without a bus system, and nothing about a stop it does not know.</summary>
+        private void BusFacts(Entity sign, bool asked, out StopsWithoutBus lodgeNoRoad, out StopsWithoutBus noWay, out StopsWithoutBus tooLong)
+        {
+            lodgeNoRoad = noWay = tooLong = default;
+            if (!asked || SkiBusDesk.Current == null)
+                return;
+            HashSet<Entity> stops = m_PrefabCatalog.DepotPrefabSet;
+            for (int t = 0; t < m_TopLevel.Count; t++)
+            {
+                Entity stop = m_TopLevel[t];
+                if (m_TopLevelSigns[t] != sign || stop == Entity.Null || !EntityManager.Exists(stop) ||
+                    EntityManager.HasComponent<Deleted>(stop) || EntityManager.HasComponent<Temp>(stop) || EntityManager.HasComponent<Destroyed>(stop) ||
+                    !EntityManager.TryGetComponent(stop, out PrefabRef stopRef) || !stops.Contains(stopRef.m_Prefab) ||
+                    !EntityManager.TryGetComponent(stop, out Building building) || BuildingUtils.CheckOption(building, BuildingOption.Inactive) ||
+                    !SkiBusDesk.TryCard(stop, out SkiBusCard card))
+                    continue;
+                if (card.Why == BusWhyNot.LodgeNoRoad)
+                    lodgeNoRoad.Add(stop);
+                else if (card.Why == BusWhyNot.NoWay)
+                    noWay.Add(stop);
+                else if (card.Why == BusWhyNot.TooLong)
+                    tooLong.Add(stop);
+            }
+        }
+
         /// <summary>The sign's saved History month before the month in progress (HubRules.IsSavedLastMonth: that key, not a gap). Main thread,
         /// a buffer read; false without a history buffer or that month.</summary>
         private bool SavedLastMonth(Entity sign, out SkiResortHistoryMonth month)
@@ -4115,6 +4155,7 @@ namespace SkiResortMod.Systems
                 // the rows' subjects.
                 SchoolFacts(notLinked ? Entity.Null : sign, out int schoolsHere, out Entity firstSchool,
                             out int schoolsNoRoad, out Entity firstSchoolNoRoad);
+                BusFacts(sign, skiDayRows, out StopsWithoutBus lodgeNoRoad, out StopsWithoutBus noWay, out StopsWithoutBus tooLong);
                 // the area's trail ends short of another trail (TrailSystem.Joins.cs); none on the Not linked entry
                 int looseEnds = m_FrozenTrails.LooseEndsOfGate(notLinked ? Entity.Null : sign, out TrailSystem.LooseEndRow loose);
                 var input = new HubProblemInput
@@ -4155,6 +4196,7 @@ namespace SkiResortMod.Systems
                     LodgesNoParking = skiDayRows ? d.LodgesNoParking : 0,
                     LodgesNotSlopeside = skiDayRows ? d.LodgesNotSlopeside : 0,
                     DepotsNoRoad = skiDayRows ? d.DepotsNoRoad : 0,
+                    BusLodgeNoRoad = lodgeNoRoad.Count, BusNoWay = noWay.Count, BusTooLong = tooLong.Count,
                     // Did the band show the Efficiency row on this area's previous build?
                     EfficiencyRowWasOn = !notLinked && m_EffRowOn.Contains(sign),
                     // Rows 24 and 25. School: active, runs count, none of them a counted green or cat track. Closed: such a run
@@ -4195,6 +4237,12 @@ namespace SkiResortMod.Systems
                         subject = d.FirstLodgeNotSlopeside;
                     else if (p.Code == HubProblemCode.DepotNoRoad)
                         subject = d.FirstDepotProblem;
+                    else if (p.Code == HubProblemCode.BusLodgeNoRoad)
+                        subject = lodgeNoRoad.First;
+                    else if (p.Code == HubProblemCode.BusNoWay)
+                        subject = noWay.First;
+                    else if (p.Code == HubProblemCode.BusTooLong)
+                        subject = tooLong.First;
                     else if (p.Code == HubProblemCode.SummitLodgeNotLiftServed)
                         subject = work.SummitNotServedLodge; // the lowest such lodge
                     else if (p.Code == HubProblemCode.SchoolNoGreenRun)
