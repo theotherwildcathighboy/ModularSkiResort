@@ -16,9 +16,9 @@ Four files: `SkiCoachSystem.cs` (the stops, the job, accidents, jams, roads, spa
   the city's money only, with no line in the ledger, like the purchase of a groomer (`SkiOperationsSystem.ChangeUnits`).
 - The stop never owns more than its curb has places (`MostOwned`). The hub shows that number as the maximum, and says why when it is below 4.
 - A bought coach comes when one is needed (`SkiBusFleetRules.Due`), at the hill. A sold one goes when it stands empty at an end (`Leaves`).
-- **The morning** (`IsMorningTurn`). Before the first run each coach with a free place at the stop starts for it, also with nobody waiting. The coaches start 0.25 h apart. The
-  last one starts 1 h before a single coach would, because an accident costs half an hour and more. None starts before 00:15. Later in the day a further
-  coach comes when people need it.
+- **Each coach sleeps at the stop** (`GoesToSleep`). A coach that is not on the road starts for the stop as soon as the curb has a place and the other coaches at the hill have seats
+  for each guest there. That holds at each hour, also in the evening, across midnight and for a coach bought at noon. The coaches start 0.25 h apart. In the
+  first test they started at 02:10 and stood 4 h in the jam of the only road. So they arrived after the first run.
 - **Each coach keeps the timetable of one coach** (`SkiBusRideRules`). `SkiBusFleetRules` changes only what it sees: the people for whom the others have no
   seat. With one coach each answer is the same as before (ResortBatch "bus fleet").
 - At each end one coach at a time takes people (`Loader`). The next one starts to load when the first one leaves, so they leave one after the other.

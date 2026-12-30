@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
         /// <summary>A guest who has waited this long at the hill for a coach goes home by the ways of the city.</summary>
         public const double MostHomeWait = 8.0;
         /// <summary>The coach starts its day at the hill no earlier than this.</summary>
-        public const double EarliestStart = 0.25;
+        private const double EarliestStart = 0.25;
 
         /// <summary>A ride that starts before this hour is a morning ride: the roads are empty.</summary>
         public const double MorningEnds = 10.0;

@@ -1,7 +1,7 @@
 // A Ski Bus Stop with up to four buses: what each one does next, when another one is made, and how many seats the next run has.
 // Every bus keeps the timetable of SkiBusRideRules. What differs is only what it sees: the people whom the other buses do not take. At each end
-// one bus at a time takes people (Loads), and the next one stands its time after that, so they leave one after the other. In the morning every
-// bus with a place at the stop is there before the first run (IsMorningTurn).
+// one bus at a time takes people (Loads), and the next one stands its time after that, so they leave one after the other. Every bus
+// sleeps at the stop when it has a place there (GoesToSleep), so a jam or an accident in the night costs the morning nothing.
 // With one bus every answer is the one SkiBusRideRules gives (tests/ResortBatch "bus fleet").
 // Pure file: System only. Engine notes: EngineNotes/SkiCoachSystem.md
 
@@ -77,27 +77,19 @@ namespace SkiResortMod.Systems
             return free;
         }
 
-        /// <summary>In the morning one bus leaves the hill this long after the other.</summary>
-        public const double MorningGap = 0.25;
+        /// <summary>Empty buses leave the hill for the stop this long one after the other.</summary>
+        public const double Gap = 0.25;
 
-        /// <summary>With more than one bus the last one is due at the stop this long before a single bus would be: an accident on the way costs half an
-        /// hour and more.</summary>
-        public const double MorningEarly = 1.0;
-
-        /// <summary>Before the first run of the day: a bus at the hill starts for the stop now. <paramref name="missing"/>: how many are still to start, with
-        /// this one. They go one by one, so that the last one starts MorningEarly before Day.Start, or later when the night is too short.</summary>
-        private static bool IsMorningTurn(in Day day, double hour, bool ranUp, in Home home, IReadOnlyList<Bus> buses, int missing)
-        {
-            if (ranUp || !day.Runs || home.Any || hour >= day.LastBus || hour < Math.Max(SkiBusRideRules.EarliestStart, day.Start - MorningEarly - MorningGap * (missing - 1)))
-                return false;
-            return !JustLeft(buses);
-        }
+        /// <summary>A bus that is not on the road starts for the stop, at any hour of a season's day, when the buses at the hill and on the way up have seats
+        /// for every guest who is there.</summary>
+        private static bool GoesToSleep(in Day day, in Home home, IReadOnlyList<Bus> buses) =>
+            day.Runs && day.NightAtStop && home.Ready + home.Skiing <= (Others(buses, -1, At.Hill) + Others(buses, -1, At.Up)) * home.Seats && !JustLeft(buses);
 
         /// <summary>A bus has just started for the stop.</summary>
         private static bool JustLeft(IReadOnlyList<Bus> buses)
         {
             for (int i = 0; i < buses.Count; i++)
-                if (buses[i].Where == At.Down && buses[i].Stood < MorningGap)
+                if (buses[i].Where == At.Down && buses[i].Stood < Gap)
                     return true;
             return false;
         }
@@ -138,7 +130,7 @@ namespace SkiResortMod.Systems
             tonight.NightAtStop &= freePlace;
             // Who loads goes down for people who ask only when no other bus can.
             bool asked = freePlace && (!bus.Loads || Others(buses, its, At.Hill) == 0) &&
-                         (Asked(people, buses, its, seats, ranUp, ByDay(day, hour)) || ByDay(day, hour) && IsMorningTurn(day, hour, ranUp, home, buses, 1));
+                         (Asked(people, buses, its, seats, ranUp, ByDay(day, hour)) || ByDay(day, hour) && !ranUp && !home.Any);
             Order order = SkiBusRideRules.AtHill(tonight, times, hour, bus.Stood, bus.CanStand, asked, HomeOf(home, buses, its, hill * seats));
             return order == Order.Go && bus.Home == 0 && bus.CanStand && JustLeft(buses) ? Order.Hold : order;   // empty buses go one by one too
         }
@@ -169,13 +161,11 @@ namespace SkiResortMod.Systems
             return SkiBusRideRules.CallsAll(day, times, hour, h);
         }
 
-        /// <summary>A stop that owns more buses than are on the road gets one now, at the hill. <paramref name="freePlaces"/>: at the stop.</summary>
-        public static bool Due(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, int owned, int freePlaces)
+        /// <summary>A stop that owns more buses than are on the road gets one now, at the hill. <paramref name="freePlace"/>: at the stop.</summary>
+        public static bool Due(in Day day, in RideTimes times, double hour, bool ranUp, in People people, in Home home, IReadOnlyList<Bus> buses, bool freePlace)
         {
-            if (owned > 1 && freePlaces > 0 && SkiBusRideRules.Worth(day, times, hour) &&
-                IsMorningTurn(day, hour, ranUp, home, buses, Math.Min(owned - buses.Count, freePlaces)))
+            if (freePlace && GoesToSleep(day, home, buses))
                 return true;
-            bool freePlace = freePlaces > 0;
             int left = 0;   // seats for those who wait at the lodge: none in a bus that drives down
             for (int i = 0; i < buses.Count; i++)
                 left += !buses[i].Able || buses[i].Where == At.Down ? 0 : Math.Max(0, people.Seats - (buses[i].Where == At.Hill ? buses[i].Home : 0));

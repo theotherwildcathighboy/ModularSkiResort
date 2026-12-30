@@ -226,7 +226,7 @@ namespace SkiResortMod.Systems
             if (m_Fleet.Count >= stop.Buses)
                 return false;
             PeopleOf(stop, out SkiBusRideRules.People people, out SkiBusRideRules.Home home);
-            return SkiBusFleetRules.Due(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, stop.Buses, FreePlaces(stop.Entity, frame));
+            return SkiBusFleetRules.Due(stop.Day, stop.Times, hour, stop.RanUp, people, home, m_Fleet, FreePlace(stop.Entity, null, frame) >= 0);
         }
 
         // ---------------------------------------------------------------- what the people are told
