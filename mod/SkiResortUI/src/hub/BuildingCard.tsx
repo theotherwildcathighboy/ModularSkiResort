@@ -144,7 +144,7 @@ function isWarning(l: BuildingCardLine): boolean {
   return l.fact === CARD_FACT.NoMoney || l.fact === CARD_FACT.CannotWhy || l.fact === CARD_FACT.OwnState || (l.fact === CARD_FACT.LodgeState && l.a > 0 && l.a < 6);
 }
 
-/** Stop gives no money back, so the first click arms it and the second one stops. */
+/** Unmerge gives no money back, so the first click arms it and the second one ends the lodge. */
 function CardButton({ card, t }: { card: BuildingCardState; t: Translate }): JSX.Element | null {
   const [armed, setArmed] = useState(false);
   useResetAfter(armed, () => setArmed(false), 4000);
