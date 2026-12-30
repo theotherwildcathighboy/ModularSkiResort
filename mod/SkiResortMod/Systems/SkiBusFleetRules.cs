@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         private static bool Asked(in People people, IReadOnlyList<Bus> buses, int its, int seats, bool ranUp, bool byDay)
         {
             int down = Others(buses, its, At.Down);
-            return people.Waiting + people.Coming + people.Asking > FreeAtStop(buses, its, seats) + down * seats ||
+            return people.Waiting + people.Coming + people.Asking + people.OnWay > FreeAtStop(buses, its, seats) + down * seats ||
                    !ranUp && byDay && down + Others(buses, its, At.Stop) == 0;
         }
 
@@ -122,7 +122,7 @@ namespace SkiResortMod.Systems
                 its1.Fetch = Math.Max(0, people.Fetch - hill * seats);
                 its1.Up = Math.Max(0, people.Up - hill * seats);
                 if (!bus.Loads)
-                    its1.Waiting = its1.Coming = 0;
+                    its1.Waiting = its1.Coming = its1.OnWay = 0;
                 parks = SkiBusRideRules.Parks(day, times, hour, ranUp || !bus.Loads, its1);
                 return parks ? Order.Hold : SkiBusRideRules.AtStop(day, times, hour, bus.Stood, its1);
             }
@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
             int left = 0;   // seats for those who wait at the lodge: none in a bus that drives down
             for (int i = 0; i < buses.Count; i++)
                 left += !buses[i].Able || buses[i].Where == At.Down ? 0 : Math.Max(0, people.Seats - (buses[i].Where == At.Hill ? buses[i].Home : 0));
-            bool asked = people.Waiting + people.Coming + people.Asking > FreeAtStop(buses, -1, people.Seats) + Others(buses, -1, At.Down) * people.Seats;
+            bool asked = people.Waiting + people.Coming + people.Asking + people.OnWay > FreeAtStop(buses, -1, people.Seats) + Others(buses, -1, At.Down) * people.Seats;
             Home h = home;
             h.Ready = Math.Max(0, home.Waiting - left);
             h.Covered = left > 0;
@@ -181,7 +181,7 @@ namespace SkiResortMod.Systems
         {
             public At Where;       // where its bus is
             public int Bus;        // -1: a bus that is not on the road yet, or one at the hill
-            public int Seats;      // free, less the people at the stop and on the way there
+            public int Seats;      // free, less the people at the stops and on the way there
             public int MoreSeats;  // later runs of the other buses
         }
 
@@ -189,7 +189,7 @@ namespace SkiResortMod.Systems
         /// the stop may still take today (SkiBusRideRules.EveningSeats). <paramref name="another"/>: a bus that starts at the hill now is still worth it.</summary>
         public static Lead LeadOf(in People people, IReadOnlyList<Bus> buses, int owned, int loader, int room, bool another)
         {
-            int seats = people.Seats, free = -people.Waiting - people.Coming, stand = 0, down = 0, used = 0;
+            int seats = people.Seats, free = -people.Waiting - people.Coming - people.OnWay, stand = 0, down = 0, used = 0;
             for (int i = 0; i < buses.Count; i++)
             {
                 if (buses[i].Where == At.Stop)
