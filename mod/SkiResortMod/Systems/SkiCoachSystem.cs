@@ -202,6 +202,7 @@ namespace SkiResortMod.Systems
         private NativeParallelHashMap<Entity, Entity> m_JobOrders;   // coach -> its new target, Null = remove it
         private NativeParallelHashSet<Entity> m_JobOut;              // coaches that leave the traffic
         private NativeParallelHashSet<Entity> m_JobPast;             // coaches that keep their road when a wreck closes it (Coach.Past)
+        private NativeParallelHashSet<Entity> m_JobAgain;            // they look for their lane again, where they are then
         private NativeParallelHashSet<Entity> m_JobFresh;            // wrecks that a replacement takes over from
         private NativeList<CoachRow> m_JobRows;
 
@@ -282,6 +283,7 @@ namespace SkiResortMod.Systems
             m_JobOut = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
             m_JobPast = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
             m_JobFresh = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
+            m_JobAgain = new NativeParallelHashSet<Entity>(4, Allocator.Persistent);
             m_JobRows = new NativeList<CoachRow>(4, Allocator.Persistent);
             CreatePlaces();
             OpenDesk();
@@ -295,6 +297,7 @@ namespace SkiResortMod.Systems
             m_JobOut.Dispose();
             m_JobPast.Dispose();
             m_JobFresh.Dispose();
+            m_JobAgain.Dispose();
             m_JobRows.Dispose();
             m_JobPlaces.Dispose();
             m_JobCurbs.Dispose();
@@ -455,6 +458,7 @@ namespace SkiResortMod.Systems
             m_JobOut.Clear();
             m_JobPast.Clear();
             m_JobFresh.Clear();
+            m_JobAgain.Clear();
             m_JobPlaces.Clear();
             m_JobCurbs.Clear();
             TendIdle();
@@ -601,6 +605,7 @@ namespace SkiResortMod.Systems
                 Masters = GetComponentLookup<MasterLane>(isReadOnly: true),
                 SubLanes = GetBufferLookup<Game.Net.SubLane>(isReadOnly: true),
                 Fresh = m_JobFresh,
+                Again = m_JobAgain,
                 Places = m_JobPlaces,
                 Owners = GetComponentLookup<Owner>(isReadOnly: true),
                 Navigations = GetComponentLookup<CarNavigation>(isReadOnly: false),
@@ -655,7 +660,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<SlaveLane> Slaves;
             [ReadOnly] public ComponentLookup<MasterLane> Masters;
             [ReadOnly] public BufferLookup<Game.Net.SubLane> SubLanes;
-            [ReadOnly] public NativeParallelHashSet<Entity> Fresh;
+            [ReadOnly] public NativeParallelHashSet<Entity> Fresh, Again;
             [ReadOnly] public NativeParallelHashMap<Entity, PlaceOrder> Places;
             [ReadOnly] public ComponentLookup<Owner> Owners;
             public ComponentLookup<CarNavigation> Navigations;
@@ -702,6 +707,14 @@ namespace SkiResortMod.Systems
                 Target target = Targets[vehicle];
                 CarCurrentLane lane = Lanes[vehicle];
                 PathOwner path = Paths[vehicle];
+                if (Again.Contains(vehicle))
+                {
+                    // The navigation finds the nearest lane at its next tick and asks for a new path. It must still see the old lanes then: from them it
+                    // takes the vehicle off their lists of cars (CarNavigationHelpers.CurrentLaneCache). Off no list, the traffic would wait for a bus that is not there
+                    lane = new CarCurrentLane { m_Lane = lane.m_Lane, m_ChangeLane = lane.m_ChangeLane, m_CurvePosition = lane.m_CurvePosition, m_LaneFlags = Game.Vehicles.CarLaneFlags.Obsolete };
+                    Lanes[vehicle] = lane;
+                    Stay(vehicle);
+                }
                 Places.TryGetValue(vehicle, out PlaceOrder place);
                 if (!ordered && !PrefabRefs.HasComponent(target.m_Target))
                 {
@@ -769,7 +782,7 @@ namespace SkiResortMod.Systems
                     lane.m_LaneFlags &= ~Game.Vehicles.CarLaneFlags.EndOfPath;
                     Lanes[vehicle] = lane;
                 }
-                else if (Out.Contains(vehicle) && lane.m_Lane != Entity.Null && (lane.m_LaneFlags & NoRoadLane) == 0)
+                else if (Out.Contains(vehicle) && lane.m_Lane != Entity.Null && (lane.m_LaneFlags & (NoRoadLane | Game.Vehicles.CarLaneFlags.Obsolete)) == 0)
                 {
                     // How the game lets a car onto a full road: with ResetSpeed the AI adds Unspawned in this frame, other cars drive on as if it
                     // were not there, and the navigation ends it after 10 m of driving (CarNavigationSystem.UpdateNavigationTarget).
@@ -1174,7 +1187,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < 4; i++)
                     frames.Add(new TransformFrame(at));
             }
-            commands.SetComponent(bus, default(CarCurrentLane));
+            m_JobAgain.Add(bus);
             commands.SetBuffer<PathElement>(bus);
             commands.SetComponent(bus, new PathOwner(0, PathFlags.Obsolete));
             commands.AddComponent(bus, default(Updated));

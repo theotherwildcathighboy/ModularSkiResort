@@ -410,6 +410,17 @@ namespace SkiResortMod.Systems
         {
             private const float TickSeconds = 4f / 15f;   // CarMoveSystem's step
 
+            /// <summary>It does not move in this step.</summary>
+            private void Stay(Entity vehicle)
+            {
+                if (!Transforms.TryGetComponent(vehicle, out Transform at) || !Navigations.TryGetComponent(vehicle, out CarNavigation navigation))
+                    return;
+                navigation.m_TargetPosition = at.m_Position;
+                navigation.m_TargetRotation = at.m_Rotation;
+                navigation.m_MaxSpeed = 0f;
+                Navigations[vehicle] = navigation;
+            }
+
             /// <summary>The navigation has the end of the way in its list: the last lane, that lane's end once more (GroupTarget), and the building itself
             /// (CarNavigationSystem.FillNavigationPaths, 1.7.0f1). The bus leaves the lane before its place instead of in front of the building.
             /// True: the lane has changed.</summary>
