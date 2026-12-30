@@ -26,6 +26,7 @@ if HERE not in sys.path:
 import asset_view as AV              # noqa: E402
 import cs2_bake                      # noqa: E402
 import cs2_bldg as K                 # noqa: E402
+import cs2_signset                   # noqa: E402
 import ski_bus_station as S          # noqa: E402
 
 def _gear():
@@ -43,7 +44,9 @@ def _gear():
 
 G = _gear()
 lin = lambda c: tuple((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
-LED_RED = (1.0, 0.045, 0.03)
+LED_RED = (1.0, 0.012, 0.008)
+FONTS = {"letters": lambda: cs2_signset.typeface_path(cs2_signset.typeface("bahnschrift_semibold")),   # the small stop's letters
+         "digits": lambda: os.path.join(cs2_signset.FONT_DIR, "consolab.ttf")}                       # a 1 with a flag and a foot
 AMBER = (1.0, 0.55, 0.12)
 W = lambda y, d, z=0.0: Vector((y, d - S.HALF, z))
 
@@ -153,6 +156,8 @@ class Look:
             next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.24
             self.m[key] = m
             return m
+        if key == "skylight":
+            return self.plain(key, (0.80, 0.83, 0.84), 0.38, emit=(1, 0.70, 0.40) if light == "dusk" else (0.9, 0.95, 1.0), power=2.6 if light == "dusk" else 0.10)
         if key == "light_warm":
             return self.plain(key, (1, 0.9, 0.75), 0.5, emit=(1, 0.72, 0.42), power=9.0 if light == "dusk" else 1.2)
         q = K.BLDG_MATERIALS[key]
@@ -193,10 +198,12 @@ def station(look, light, at=(0, 0)):
     return out
 
 
-def text(s, at, w, h, mat, rot=None, bold=0.012, align="CENTER"):
+def text(s, at, w, h, mat, rot=None, bold=0.012, align="CENTER", font=None):
     cu = bpy.data.curves.new("txt", "FONT")
     cu.body, cu.align_x, cu.align_y = s, align, "CENTER"
     cu.offset, cu.resolution_u = bold, 3
+    if font:
+        cu.font = bpy.data.fonts.load(FONTS[font](), check_existing=True)
     o = bpy.data.objects.new("txt", cu)
     bpy.context.scene.collection.objects.link(o)
     bpy.context.view_layer.update()
@@ -206,13 +213,13 @@ def text(s, at, w, h, mat, rot=None, bold=0.012, align="CENTER"):
     return o
 
 
-def on_face(q, s, mat, u=0.5, v=0.5, w=0.8, h=0.6, off=(0, 0), align="CENTER"):
+def on_face(q, s, mat, u=0.5, v=0.5, w=0.8, h=0.6, off=(0, 0), align="CENTER", font="digits"):
     """Text on a face given by its four corners as read (depot frame)."""
     P = [Vector((y + off[0], -x + off[1], z)) for x, y, z in q]
     ex, ez = P[1] - P[0], P[3] - P[0]
     n = ex.cross(ez).normalized()
     R = Matrix((ex.normalized(), ez.normalized(), n)).transposed().to_4x4()
-    return text(s, P[0] + ex * u + ez * v + n * 0.012, ex.length * w, ez.length * h, mat, R, align=align)
+    return text(s, P[0] + ex * u + ez * v + n * 0.012, ex.length * w, ez.length * h, mat, R, align=align, font=font)
 
 
 def icon(q, kind, mat, u, v, h, off=(0, 0)):
@@ -243,18 +250,18 @@ def icon(q, kind, mat, u, v, h, off=(0, 0)):
 def boards(look, light, at=(0, 0)):
     """SKI BUS, bay numbers and the departure board. The board text is a sample: free seats and minutes are live in the game."""
     p = 1.1 if light == "dusk" else 1.5
-    red = look.plain("led_red", (0.9, 0.1, 0.08), 0.5, emit=LED_RED, power=p)
+    red = look.plain("led_red", (0.72, 0.022, 0.016), 0.5, emit=LED_RED, power=0.55 if light == "dusk" else 0.12)
     amb = look.plain("led_amber", (0.9, 0.6, 0.2), 0.5, emit=AMBER, power=p)
     wht = look.plain("led_white", (0.9, 0.9, 0.88), 0.5, emit=(0.9, 0.92, 1.0), power=p * 0.6)
     num = look.plain("num_white", (0.93, 0.92, 0.88), 0.5, emit=(1, 1, 1), power=0.5 if light == "dusk" else 0.05)
     blk = look.plain("board_black", (0.012, 0.013, 0.016), 0.35)
     for s in (1, -1):
-        x = S.xd(S.PY_D) + s * (S.PY_T / 2 + 0.05)
+        x = S.xd(S.PY_D) + s * S.PY_T / 2
         a, b = S.PY_Y[0] + S.PY_POST, S.PY_Y[1] - S.PY_POST
         a, b = (a, b) if s > 0 else (b, a)
         zm = 0.5 * sum(S.PY_LED)
         for w, z0, z1 in (("SKI", zm, S.PY_LED[1]), ("BUS", S.PY_LED[0], zm)):
-            on_face([(x, a, z0), (x, b, z0), (x, b, z1), (x, a, z1)], w, red, w=0.84, h=0.78, off=at)
+            on_face([(x, a, z0), (x, b, z0), (x, b, z1), (x, a, z1)], w, red, w=0.86, h=0.76, off=at, font="letters")
     for name, q in S.live_faces():
         P = [Vector((y + at[0], -x + at[1], z)) for x, y, z in q]
         me = bpy.data.meshes.new("live")
@@ -268,7 +275,7 @@ def boards(look, light, at=(0, 0)):
             else:
                 icon(q, what, wht, u, v, h, at)
     for k in range(S.BAYS):
-        y, d = (7.55, S.curb_d(k) - 1.95) if k else (7.75, 10.9)
+        y, d = S.sign_at(k)
         x = S.xd(d)
         for sy in (1, -1):
             a, b = (x + 0.25, x - 0.25) if sy > 0 else (x - 0.25, x + 0.25)
@@ -336,13 +343,26 @@ def grounds(look, snow=False, at=(0, 0), street=(-70, 70), plan=False):
         while x < b:
             O.append(poly("dash", rect(x, f - 8.07, x + 2.0, f - 7.93), 0.02, yellow))
             x += 5.0
-    # the walk: zebra over bays 1 to 4
-    lanes = [(S.curb_d(k) + (0.05 if k else 0.1), (S.curb_d(k + 1) - 3.05) if k < 3 else 37.25) for k in range(4)]
-    for d0, d1 in lanes:
+    # the walk: one color from the plaza to the back edge, a zebra on it in each bay lane, a stop line before it
+    band = look.kit("band_red", "day")
+    w0, w1 = S.WALK_Y - S.WALK_W / 2, S.WALK_Y + S.WALK_W / 2
+    O.append(poly("band", rect(ox + w0, oy + 9.0 - 20, ox + w1, oy + 37.4 - 20), 0.018, band))
+    line = lambda x0, d0, x1, d1: O.append(poly("line", rect(ox + x0, oy + d0 - 20, ox + x1, oy + d1 - 20), 0.022, paint))
+    for k in range(4):
+        d0, d1 = S.curb_d(k) + (0.05 if k else 0.1), (S.curb_d(k + 1) - 3.05) if k < 3 else 37.25
         d = d0 + 0.35
         while d + 0.45 < d1:
-            O.append(poly("zebra", rect(ox + 8.6, oy + d - 20, ox + 10.6, oy + d - 19.5), 0.022, paint))
+            line(w0, d, w1, d + 0.5)
             d += 1.0
+        line(S.STOP_LINE[0], S.curb_d(k) + 0.12, S.STOP_LINE[1], S.curb_d(k) + 3.2)
+        O.append(text(str(k + 1), (ox - 9.2, oy + S.BAY1_D + S.PITCH * k - 20 + 0.2, 0.026), 3.0, 2.7, paint, bold=0.02, font="digits"))
+    for x in (-19.52, 19.40):                           # edge lines of the two side lanes, dashes where the bays open
+        line(x, 1.0, x + 0.12, 35.0)
+    for x, d0, d1 in ((-15.2, 13.0, 36.0), (14.0, 10.5, 35.0)):
+        d = d0
+        while d < d1:
+            line(x, d, x + 0.12, d + 1.0)
+            d += 2.4
     for px, py, up in ((-17.2, 4.0, 1), (-17.2, 24.0, 1), (16.3, 26.0, -1), (16.3, 6.0, -1)):
         O.append(poly("arrow", [(ox + px + sx, oy + py - 20 + up * sy) for sx, sy in ((-.12, 0), (.12, 0), (.12, 1.6), (.42, 1.6), (0, 2.8), (-.42, 1.6), (-.12, 1.6))], 0.022, paint))
     return O
@@ -449,9 +469,67 @@ def coach(pr, x, y, turn):
     return pr.vehicle("Bus01", COACH, x, y, turn)
 
 
-def bay_coach(pr, k, at=(0, 0)):
+def decal(look, pr, mesh):
+    """A shipped decal as a flat card: (material, uv corners, width, height). The game projects it, the picture shows the card."""
+    if "card_" + mesh in pr.lib:
+        return pr.lib["card_" + mesh]
+    pr.src = pr.src or AV.Shipped(pr.a.data, pr.a.scripts, pr.a.cache)
+    objs = pr.src.load(mesh)
+    o = objs[0]
+    top = [q for q in o.data.polygons if q.normal.z > 0.9]
+    uv = o.data.uv_layers.active.data
+    P = [(o.data.vertices[o.data.loops[i].vertex_index].co, uv[i].uv) for q in top for i in q.loop_indices]
+    us, vs = [q.x for _c, q in P], [q.y for _c, q in P]
+    a, b, c = (next(co for co, q in P if abs(q.x - u) < 1e-4 and abs(q.y - v) < 1e-4) for u, v in ((min(us), min(vs)), (max(us), min(vs)), (min(us), max(vs))))
+    size = (b - a).length, (c - a).length
+    if mesh not in look.m:
+        t = pr.src.prefab(mesh)
+        i = t.find('"m_SurfaceAssets"')
+        import re
+        sf = pr.src.surface(re.search(r'CID:([0-9a-f]+)"', t[i:]).group(1))
+        im = pr.src.image(sf["_BaseColorMap"], "color")
+        m, nt, bs = AV._mat(mesh)
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = im
+        nt.links.new(n.outputs[0], bs.inputs["Base Color"])
+        nt.links.new(n.outputs[1], bs.inputs["Alpha"])
+        bs.inputs["Roughness"].default_value = 0.6
+        look.m[mesh] = m
+    for q in objs:
+        bpy.data.objects.remove(q)
+    pr.lib["card_" + mesh] = look.m[mesh], (min(us), min(vs), max(us), max(vs)), size
+    return pr.lib["card_" + mesh]
+
+
+def card(q, uv, mat, name="card"):
+    """A textured quad: corners lower left, lower right, upper right, upper left as read."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(p) for p in q], [], [(0, 1, 2, 3)])
+    lay = me.uv_layers.new(name="UVMap")
+    for i, c in enumerate(((uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3]))):
+        lay.data[i].uv = c
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def livery(look, pr, x, y):
+    """The decals of our coach at their prefab places: the resort mark on the roof, SKI BUS on both sides. The coach looks to +X."""
+    m, uv, (w, h) = decal(look, pr, "SkiBusRoofDecalA")
+    c = Vector((x + 0.6, y, 3.24))
+    card([c + Vector(v) for v in ((-h / 2, w / 2, 0), (-h / 2, -w / 2, 0), (h / 2, -w / 2, 0), (h / 2, w / 2, 0))], uv, m)
+    m, uv, (w, h) = decal(look, pr, "SkiBusDecalB")
+    for s in (1, -1):
+        c = Vector((x, y + s * 1.30, 2.42))
+        card([c + Vector(v) for v in ((s * w / 2, 0, -h / 2), (-s * w / 2, 0, -h / 2), (-s * w / 2, 0, h / 2), (s * w / 2, 0, h / 2))], uv, m)
+
+
+def bay_coach(look, pr, k, at=(0, 0)):
     # the vanilla coach is not centered: its middle is 0.18 m behind its origin
-    return coach(pr, at[0] + S.BUS_Y + 0.18, at[1] + S.BAY1_D + S.PITCH * k - S.HALF, 90)
+    x, y = at[0] + S.BUS_Y + 0.18, at[1] + S.BAY1_D + S.PITCH * k - S.HALF
+    livery(look, pr, x, y)
+    return coach(pr, x, y, 90)
 
 
 def conifer(look, x, y, h, seed, snow=False):
@@ -533,6 +611,11 @@ def dressing(look, pr, light, at=(0, 0), snow=False):
         x, wy = y + ox, d - 20 + oy
         if prop == "GardenBenchRandom01":
             pr.vanilla("GardenBench03", x, wy, z, turn + 180)
+        elif prop == "SkiDressSkiRack_Red":
+            pr.shipped("SkiDressSkiRackD", x, wy, z, turn)
+        elif prop == "GroundLightShortRange01":
+            pr.vanilla(prop, x, wy, z, turn)
+            uplight(x, wy, z + 0.12, light)
         elif prop == "SkiDressSkiRackEmpty":
             pr.shipped("SkiDressSkiRackEmptyB", x, wy, z, turn)
         elif prop == "LightpoleParkRandom01":
@@ -571,6 +654,17 @@ def lamp(x, y, z, watt, light):
     ld.energy, ld.color, ld.spot_size, ld.spot_blend, ld.shadow_soft_size = watt, (1.0, 0.74, 0.46), math.radians(135), 0.7, 0.2
     o = bpy.data.objects.new("L", ld)
     o.location = (x, y, z)
+    bpy.context.scene.collection.objects.link(o)
+
+
+def uplight(x, y, z, light):
+    if light != "dusk":
+        return
+    ld = bpy.data.lights.new("U", "SPOT")
+    ld.energy, ld.color, ld.spot_size, ld.spot_blend, ld.shadow_soft_size = 420, (1.0, 0.70, 0.42), math.radians(75), 0.8, 0.08
+    o = bpy.data.objects.new("U", ld)
+    o.location = (x, y, z)
+    o.rotation_euler = Vector((0, 0.95, 3.4)).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.collection.objects.link(o)
 
 
@@ -668,8 +762,39 @@ def crowd(look, pr, at=(0, 0), hill=False):
          (0.9, 18.2, 1.4, 0), (2.9, 18.4, 2.2, 1), (3.5, 17.4, -0.5, 0), (-0.8, 25.1, 1.2, 0), (1.4, 25.6, 1.9, 1), (4.3, 25.4, 1.0, 0),
          (2.2, 32.6, 1.3, 0), (5.1, 32.4, 1.9, 1), (9.7, 17.2, 1.6, 0), (9.4, 21.0, 1.6, 1), (9.8, 31.4, 1.6, 0), (-8.0, 1.4, 0.4, 0), (-7.2, 1.7, 3.4, 0)]
     for i, (y, d, yaw, s) in enumerate(P):
-        z = S.SLAB if d < 12 or any(S.curb_d(k) - 3 < d < S.curb_d(k) for k in range(1, 4)) else 0.02
+        z = S.SLAB if d < 12 or (y < 8 and any(S.curb_d(k) - 3 < d < S.curb_d(k) for k in range(1, 4))) else 0.02
         person(look, pr, ox + y, oy + d - 20, yaw, i, z, bool(s))
+
+
+def roof_mark(look, size=5.4, at=(-3.3, 7.4)):
+    """Variant: the resort mark of the coach roofs, large, painted on the main roof."""
+    import ski_bus_roof_decal as RD
+    cov, _hx, _hz = RD.mark_cov()
+    h, w = cov.shape
+    im = bpy.data.images.new("mark", w, h, alpha=True)
+    a = np.empty((h, w, 4), np.float32)
+    a[..., :3], a[..., 3] = (0.93, 0.90, 0.82), cov
+    im.pixels.foreach_set(a.ravel())
+    im.update()
+    im.pack()
+    m, nt, b = AV._mat("mark")
+    n = nt.nodes.new("ShaderNodeTexImage")
+    n.image = im
+    nt.links.new(n.outputs[0], b.inputs["Base Color"])
+    nt.links.new(n.outputs[1], b.inputs["Alpha"])
+    b.inputs["Roughness"].default_value = 0.7
+    (y, d), r = at, size / 2
+    z = lambda dd: 3.95 + (4.4 - dd) * S.SLOPE + S.ROOF_UP - 0.20 + 0.24 + 0.05
+    card([(y - r, d - r - 20, z(d - r)), (y + r, d - r - 20, z(d - r)), (y + r, d + r - 20, z(d + r)), (y - r, d + r - 20, z(d + r))], (0, 0, 1, 1), m)
+
+
+def crossed(look):
+    """Variant: a pair of large crossed skis on the front edge of the main roof."""
+    m = Matrix(((0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
+    for o, key in S.crossed_skis():
+        o.data.materials.clear()
+        o.data.materials.append(look.kit(key, "day"))
+        o.matrix_world = m
 
 
 def scene(a, light, ground="grass"):
@@ -686,10 +811,10 @@ def scene(a, light, ground="grass"):
 
 
 def snow_all(look):
-    for k in ("steel_ox", "roof_metal", "corten", "bed_rock", "cedar", "rock"):
+    for k in ("steel_ox", "roof_metal", "corten", "bed_rock", "cedar", "cedar_dark", "skylight", "stone_rubble", "rock", "shrub"):
         if k in look.m:
             AV.add_snow(look.m[k], 1.0)
-    for k in ("pad_concrete", "pad_edge", "asphalt"):
+    for k in ("pad_concrete", "pad_edge", "asphalt", "band_red"):
         if k in look.m:
             AV.add_snow(look.m[k], 0.35)
 
@@ -711,8 +836,9 @@ def full(look, pr, light, snow=False, coaches=(0, 1, 2, 3), people=True):
     dressing(look, pr, light, snow=snow)
     lawn(look, [W(-20, 36.4)[:2], W(-17.6, 36.4)[:2], W(-15.5, 38.6)[:2], W(-14, 40)[:2], W(-20, 40)[:2]], snow=snow)
     lawn(look, [W(20, 35.4)[:2], W(17.2, 35.6)[:2], W(15.2, 37.4)[:2], W(14.2, 40)[:2], W(20, 40)[:2]], snow=snow)
+    lawn(look, [W(*p)[:2] for p in S.BED4], snow=snow)
     for k in coaches:
-        bay_coach(pr, k)
+        bay_coach(look, pr, k)
     if people:
         crowd(look, pr)
 
@@ -790,9 +916,20 @@ def job(a):
         around(look, False)
         mountains(False)
         coach(pr, 27, -26.5, 90)
+        livery(look, pr, 27, -26.5)
         pr.vehicle("Car03", ((0.62, 0.64, 0.66), (0.5,) * 3, (0.2,) * 3), -32, -29.5, -90)
         shoot(st, P("01-street"), (-27, -39, 5.0), (0.5, -8, 2.4), 54)
         shoot(st, P("02-birds-eye"), (-34, -44, 36), (0, -2.0, 0), 47)
+        extra = set(bpy.data.objects)
+        roof_mark(look)
+        shoot(st, P("02b-variant-roof-mark"), (-34, -44, 36), (0, -2.0, 0), 47)
+        for o in set(bpy.data.objects) - extra:
+            o.hide_render = True
+        crossed(look)
+        shoot(st, P("02c-variant-crossed-skis"), (-34, -44, 36), (0, -2.0, 0), 47)
+        shoot(st, P("01c-variant-crossed-skis"), (-27, -39, 5.0), (0.5, -8, 2.4), 54)
+        for o in set(bpy.data.objects) - extra:
+            o.hide_render = True
         shoot(st, P("03-waiting"), (5.3, -14.4, 1.72), (-4.0, -10.9, 1.95), 72)
         shoot(st, P("03b-platform"), (-5.4, -1.9, 1.75), (6.5, -2.0, 1.9), 66)
         shoot(st, P("03c-walk"), (9.6, -21.5, 1.75), (9.55, 6, 1.75), 58)
@@ -817,12 +954,13 @@ def job(a):
             lamp(x, -32.6, 7.6, 900, "dusk")
         shoot(st, P("04-night"), (-25, -36, 3.6), (0.5, -8, 2.7), 54)
         shoot(st, P("04b-night-platform"), (9.6, -13.6, 1.75), (-4, -2.0, 2.2), 66)
+        shoot(st, P("04c-night-from-above"), (-34, -44, 36), (0, -2.0, 0), 47)
     elif a.job == "snow":
         st, look, pr = scene(a, "snow", "snow")
         full(look, pr, "day", snow=True)
         heap(look, -17.6, 18.6, 4.2, 2.4, 1.5, 1)
         heap(look, 17.6, 18.2, 4.4, 3.0, 1.7, 2)
-        heap(look, -9.0, 19.0, 12.0, 1.7, 0.9, 3)
+        heap(look, 4.0, 18.7, 6.6, 2.2, 1.2, 3)
         around(look, True)
         mountains(True)
         snow_all(look)
@@ -844,10 +982,12 @@ def job(a):
         line((-12.8, -21.0), (-19.3, -21.0), "6.5", h=0.7)
         line((10.6, -21.0), (18.9, -21.0), "8.3", h=0.7)
         for k in range(4):
-            tag(f"BAY {k + 1}", 2, S.BAY1_D + S.PITCH * k - 20, 1.0)
+            tag(f"BAY {k + 1}", S.BUS_Y, S.BAY1_D + S.PITCH * k - 20, 1.0)
         tag("IN", -17.2, -8.0, 1.0)
         tag("OUT", 16.3, -8.0, 1.0)
         tag("WALK 2.0 m", 9.6, 4.2, 0.75, math.pi / 2)
+        b = S.BAY1_D + S.PITCH * 2 - 20
+        line((S.NOSE_Y, b + 2.4), (S.WALK_Y - S.WALK_W / 2, b + 2.4), "1.5", off=0.75, h=0.6)
         tag("WAITING ROOM", -2.8, -12.0, 0.65)
         tag("PYLON + BOARD", -10.4, -16.7, 0.55)
         tag("TO THE LIFT / LODGE", 9.6, 21.0, 0.7)
@@ -873,14 +1013,14 @@ def job(a):
         sweep(look, a)
         tag, line = dims(look, st)
         for k in range(4):
-            tag(f"BAY {k + 1}", 2, S.BAY1_D + S.PITCH * k - 20, 0.9)
+            tag(f"BAY {k + 1}", S.BUS_Y, S.BAY1_D + S.PITCH * k - 20, 0.9)
         tag("COACH 12.32 x 2.55 m, WHEELBASE 5.9 m, NO REVERSING, STEERING 44 DEG IN / 40 DEG OUT", 0, 23.0, 0.8, w=50)
         shoot(st, P("08-swept-path"), (0, -5.0, 60), (0, -5.0, 0), res=(1600, 1600), ortho=60.0)
     elif a.job == "hill":
         st, look, pr = scene(a, "snow", "snow")
         full(look, pr, "day", snow=True, coaches=(0, 1, 3))
         heap(look, 17.6, 18.2, 4.4, 3.0, 1.7, 2)
-        heap(look, -9.0, 19.0, 12.0, 1.7, 0.9, 3)
+        heap(look, 4.0, 18.7, 6.6, 2.2, 1.2, 3)
         lodge = pr.shipped("SkiLodgeChaletCommercialHighL", 14.0, 46.0, 0.0, 0)
         for m in {m for o in lodge if not o.get("glass") for m in o.data.materials}:
             AV.add_snow(m, 1.0)

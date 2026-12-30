@@ -8,7 +8,7 @@
 'use strict';
 const fs = require('fs');
 const L = 5.9, FO = 2.75, RO = 3.67, W = 2.55, HEIGHT = 3.36, HALF = 20, DEEP = 40;
-const BAY1 = 13.4, PITCH = 7.2, BUS_X = -2, STOP = BUS_X - (FO + L + RO) / 2 + FO;
+const BAY1 = 13.4, PITCH = 7.2, BUS_X = -0.95, STOP = BUS_X - (FO + L + RO) / 2 + FO;
 const IN_X = 17.2, OUT_X = 16.3, LANE = -6.5, CENTER = -8.0;
 const MOST_STEER = 47, MOST_OVER = 0.6;
 // Curve shapes, found by a random search for the largest clearances. One row per bay: in, out.
@@ -82,31 +82,34 @@ const [report, target] = process.argv.slice(2);
 const solids = JSON.parse(fs.readFileSync(report, 'utf8')).solids.filter(s => s[1] < HEIGHT)
   .map(s => ({ name: s[0], q: s[3].map(([y, d]) => [-y, d]) }));
 let bad = 0;
+const WALK_FROM = -8.6, REST = SHAPE.map(([pi], k) => { const r = drive(inLine(pi, BAY1 + PITCH * k), 0).out; return r[r.length - 1]; });
 const bays = SHAPE.map(([pi, po], k) => {
   const yb = BAY1 + PITCH * k, res = { yb };
   for (const [way, run] of [['in', drive(inLine(pi, yb), 0)], ['out', drive(outLine(po, yb), Math.PI)]]) {
     const step = run.out.filter((_, i) => i % 4 === 0).concat(run.out[run.out.length - 1]);
-    let near = { g: 9 }, own = { g: 9 }, side = 9, back = 9, low = 9;
+    let near = { g: 9 }, own = { g: 9 }, other = 9, side = 9, back = 9, low = 9;
     for (const s of step) {
       for (const p of s.b) {
         low = Math.min(low, p[1]);
         if (p[1] > 0) side = Math.min(side, HALF - Math.abs(p[0]));
         back = Math.min(back, DEEP - p[1]);
       }
+      REST.forEach((r, j) => { if (j !== k) other = Math.min(other, gap(s.b, r.b)); });   // coaches that stand in the other bays
       for (const o of solids) {
         const g = gap(s.b, o.q), mine = o.name === (k ? `slab_p${k}` : 'slab_plaza');
         const t = mine ? own : near;
         if (g < t.g) { t.g = g; t.name = o.name; }
       }
     }
-    const over = Math.max(0, CENTER - low), ok = own.g > 0.02 && near.g > 0.10 && side > 0.3 && back > 0.3 && run.steer < MOST_STEER && over < MOST_OVER;
+    const over = Math.max(0, CENTER - low), ok = own.g > 0.02 && near.g > 0.10 && other > 0.4 && side > 0.3 && back > 0.3 && run.steer < MOST_STEER && over < MOST_OVER;
     if (!ok) bad++;
-    console.log(`bay ${k + 1} ${way.padEnd(3)} ${ok ? 'ok  ' : 'FAIL'} own curb ${own.g.toFixed(2)} m, next part ${near.g.toFixed(2)} m (${near.name}), ` +
+    console.log(`bay ${k + 1} ${way.padEnd(3)} ${ok ? 'ok  ' : 'FAIL'} own curb ${own.g.toFixed(2)} m, next part ${near.g.toFixed(2)} m (${near.name}), standing coach ${other.toFixed(2)} m, ` +
       `lot side ${side.toFixed(2)} m, back ${back.toFixed(2)} m, steering ${run.steer.toFixed(1)} deg, over the center line ${over.toFixed(2)} m`);
     res[way] = run.out.filter((_, i) => i % 5 === 0);
   }
   return res;
 });
+REST.forEach((r, k) => console.log(`bay ${k + 1} at rest: bumper to walk ${(Math.min(...r.b.map(p => p[0])) - WALK_FROM).toFixed(2)} m, angle ${(Math.abs(Math.atan2(r.f[1] - r.r[1], r.r[0] - r.f[0])) * 180 / Math.PI).toFixed(2)} deg`));
 if (target) fs.writeFileSync(target, JSON.stringify({ L, FO, RO, W, bays }));
 console.log(bad ? `FAIL: ${bad} of 8 runs` : 'PASS: 8 of 8 runs, forward only');
 process.exit(bad ? 1 : 0);

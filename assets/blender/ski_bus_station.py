@@ -11,14 +11,16 @@ What comes from where
   platform at the right side of every bay. The lanes, the bay stops and the asphalt are sub-nets and areas, not mesh.
 - How it looks: the small stop. Its bars, hooks, materials, roof slope, cedar boards, LED pylon and corten boxes are imported
   from ski_bus_depot.py and are not copied, so a change of the family's palette reaches both.
-- Its own signature: four sheds with one slope in a row (the small stop, repeated), and three steel gates on one straight walk
-  from the street, past the noses of the coaches, to the lift side.
+- Its own signature: four sheds with one slope in a row (the small stop, repeated), and one straight walk with three
+  steel gates and one color on the ground, past the noses of the coaches, to the lift side.
+- What says "ski": skis on yellow hooks on the street side, the lodges' stone at the foot, a lit roof strip over the passage.
 
 Frame: the small stop's authoring frame. +X = the street, Y along the street (+Y = right, seen from the street), Z up, the lot
 center is the origin. `d` = depth from the lot's front edge = HALF - x. The mesh world is (y, -x, z).
 All plan numbers of the bays come from the swept-path run (--plan of ski_bus_station_sweep.cjs).
 """
 import argparse
+import dataclasses
 import json
 import math
 import os
@@ -51,10 +53,13 @@ SEED = 20261230
 # ---- plan (meters), proven by the swept path ---------------------------------------------------------------------
 BAY1_D, PITCH, BAYS = 13.4, 7.2, 4          # bay center lines: 13.4 / 20.6 / 27.8 / 35.0 m from the front edge
 LANE_IN_Y, LANE_OUT_Y = -17.2, 16.3          # center lines of the two side lanes
-BUS_Y = 2.0                                  # the coach's middle in every bay
+BUS_Y = 0.95                                 # the coach's middle in every bay: its bumper stays 1.5 m from the walk
 CURB_OFF = 2.55 / 2 + 0.10                   # bay center line to curb face
 SLAB = 0.15                                  # platform height over the lanes
 WALK_Y, WALK_W = 9.6, 2.0                    # the walk past the coach noses
+NOSE_Y = BUS_Y + 12.32 / 2                   # the front bumper of a coach at its stop
+STOP_LINE = (NOSE_Y + 0.25, NOSE_Y + 0.55)   # painted across each bay lane
+FLUSH = 0.012                                # a dropped curb: level with the lane
 
 PLAZA = [(-12.0, 0.25), (-12.9, 1.5), (-13.4, 4.0), (-13.8, 6.5), (-13.6, 8.5), (-12.7, 10.0), (-11.0, 10.9), (-8.4, 11.45),
          (-3.9, 12.025), (5.7, 12.025), (7.0, 11.7), (8.2, 11.1), (9.6, 10.0), (10.9, 8.7), (11.9, 7.0), (12.3, 5.0),
@@ -65,6 +70,13 @@ PLATFORM = [(-2.2, -3.0), (-3.8, -2.1), (-5.7, -1.2), (-5.5, -0.5), (-3.9, 0.0),
 #: kept free for a city bus stop that can come later: (y, d) of its curb in front of the lot, and of a covered way to the hall
 CITY_CURB = ((-9.6, -3.0), (2.8, 0.0))
 CITY_WAY = ((0.5, 0.0), (2.7, 3.4))
+#: the walk leaves the plaza over a dropped curb: (left, right) of its top edge. The slab has a notch there
+DROP_A, DROP_B = (8.6, 9.25), (10.6, 7.6)
+PLAZA_TOP = PLAZA[:11] + [DROP_A, DROP_B] + PLAZA[14:]
+#: a platform stops before the walk: full height up to RAMP_Y[0], then a ramp down to the walk's edge
+RAMP_Y = (7.2, WALK_Y - WALK_W / 2)
+#: planting behind bay 4, beside the lift portal. The swept path of bay 4 stays 0.4 m away
+BED4 = [(0.6, 39.75), (0.6, 38.2), (1.6, 37.45), (7.3, 37.45), (7.3, 39.75)]
 LIFT_PAD = [(7.9, 39.75), (7.9, 37.3), (11.6, 37.3), (11.6, 39.75)]                   # the walk's landing at the back edge
 
 # ---- family numbers ----------------------------------------------------------------------------------------------
@@ -78,10 +90,20 @@ LOCAL_MATS = {
     "pad_warn": K.BldgMat("Concrete034", (1.1, 0.55), (0.40, 0.39, 0.375), proj="inplane"),
     "pull_steel": K.BldgMat("Metal032", (1.5, 1.5), (0.62, 0.62, 0.61), smooth=0.6, metal=0.7),
     "light_warm": K.BldgMat(None, None, (1.0, 0.86, 0.66), smooth=0.5),
+    "skylight": K.BldgMat(None, None, (0.80, 0.83, 0.84), smooth=0.62),        # frosted, lit from below at night
+    "band_red": K.BldgMat("Concrete034", (1.1, 0.55), (0.47, 0.175, 0.125), proj="inplane"),   # the walk
+    "ski_red": K.BldgMat(None, None, (0.70, 0.07, 0.06), smooth=0.6),
+    "ski_blue": K.BldgMat(None, None, (0.09, 0.30, 0.52), smooth=0.6),
+    "ski_cream": K.BldgMat(None, None, (0.90, 0.88, 0.82), smooth=0.6),
 }
 K.BLDG_MATERIALS.update(LOCAL_MATS)
 tp = D.texpass_config("v1")
 K.BLDG_MATERIALS.update(tp["mats"])          # the look the small stop ships with
+#: the outside boards and slats, darker than the small stop's cedar, toward the lodges' timber (timber_lap). Ceilings stay warm
+K.BLDG_MATERIALS["cedar_dark"] = K.BLDG_MATERIALS["cedar"]._replace(target_srgb=(0.44, 0.285, 0.18)) if hasattr(
+    K.BLDG_MATERIALS["cedar"], "_replace") else dataclasses.replace(K.BLDG_MATERIALS["cedar"], target_srgb=(0.44, 0.285, 0.18))
+STONE = "stone_rubble"                       # the lodges' ground floor
+BASE_H = 0.45                                # the stone base of the main shelter
 
 LIVE = "live_board"                          # the departure board: its own mesh and material (sub-mesh "Brd")
 FACE = "led_face"                            # painted band faces (SKI BUS, bay numbers): the small stop's band method
@@ -111,19 +133,26 @@ def box(name, lo, hi, mat, **kw):
     return K.box_part(name, lo2, hi2, mat, **kw)
 
 
-def slab(name, pts, z1, mat="pad_concrete", rim=0.30):
-    """A platform: a walking face, a pale curb rim around it and the drop to the lane. pts = (y, d), convex."""
+def slab(name, pts, z1, mat="pad_concrete", rim=0.30, open_=()):
+    """A platform: a walking face, a pale curb rim around it and the drop to the lane. pts = (y, d). open_ = the edges (as pairs of
+    points) where a ramp goes on: no rim, no drop."""
+    gone = [{(round(xd(d), 4), round(y, 4)) for y, d in e} for e in open_]
     P = [Vector((xd(d), y)) for y, d in pts]
     if sum(a.x * b.y - b.x * a.y for a, b in zip(P, P[1:] + P[:1])) < 0:
         P.reverse()
     n = len(P)
+    shut = [{(round(p.x, 4), round(p.y, 4)) for p in (P[i], P[(i + 1) % n])} not in gone for i in range(n)]
     inner = []
     for i in range(n):
         a, b, c = P[i - 1], P[i], P[(i + 1) % n]
         e0, e1 = (b - a).normalized(), (c - b).normalized()
         n0, n1 = Vector((-e0.y, e0.x)), Vector((-e1.y, e1.x))
         m = (n0 + n1).normalized()
-        inner.append(b + m * (rim / max(m.dot(n0), 0.4)))
+        if shut[i - 1] and shut[i]:
+            inner.append(b + m * (rim / max(m.dot(n0), 0.4)))
+        else:                                   # the rim ends on the ramp's edge
+            e, q = (e1, n0) if shut[i - 1] else (-e0, n1)
+            inner.append(b + e * (rim / max(abs(e.dot(q)), 0.4)) if shut[i - 1] or shut[i] else b)
 
     def top(bm):
         C.face(bm, [(p.x, p.y, z1) for p in inner], (0, 0, 1))
@@ -131,6 +160,8 @@ def slab(name, pts, z1, mat="pad_concrete", rim=0.30):
     def edge(bm):
         for i in range(n):
             j = (i + 1) % n
+            if not shut[i]:
+                continue
             C.face(bm, [(P[i].x, P[i].y, z1), (P[j].x, P[j].y, z1), (inner[j].x, inner[j].y, z1),
                         (inner[i].x, inner[i].y, z1)], (0, 0, 1))
             e = P[j] - P[i]
@@ -139,15 +170,20 @@ def slab(name, pts, z1, mat="pad_concrete", rim=0.30):
     return C.new_part(f"pad_top_{name}", top, mat) + C.new_part(f"pad_edge_{name}", edge, "pad_edge")
 
 
+def ramp(tag, faces, mat):
+    """Sloped ground faces. faces = lists of (y, d, z)."""
+    return C.quads_part(f"pad_ramp_{tag}", [([(xd(d), y, z) for y, d, z in q], (0, 0, 1)) for q in faces], mat)
+
+
 def post(tag, x, y, z1, s=0.18, z0=SLAB, plate=0.36):
     P = bar(f"post_{tag}", (x, y, z0 + 0.015), (x, y, z1), s, s, "steel_ox", up=(1, 0, 0), caps=(False, True))
     h = plate / 2
     return P + box(f"plate_{tag}", (x - h, y - h, z0), (x + h, y + h, z0 + 0.022), "steel_ox", drop=("-Z",))
 
 
-def shed(tag, y0, y1, d_hi, d_lo, line, rafters, rd=0.20, rw=0.09):
+def shed(tag, y0, y1, d_hi, d_lo, line, rafters, rd=0.20, rw=0.09, sky=None):
     """One mono-pitch roof as on the small stop: exposed rafters, cedar ceiling, corrugated sheets, a steel edge, a gutter and
-    a snow stop on the low side. line(x) = beam top."""
+    a snow stop on the low side. line(x) = beam top. sky = (y, y) of a frosted strip from the high to the low edge."""
     P = []
     xh, xl = xd(d_hi), xd(d_lo)
     s = 1.0 if xh > xl else -1.0
@@ -157,8 +193,18 @@ def shed(tag, y0, y1, d_hi, d_lo, line, rafters, rd=0.20, rw=0.09):
                  chamfer=0.0)
     zc, zt = CEIL_UP - 0.20 + rd, ROOF_UP - 0.20 + rd + 0.02
     pt = lambda x, y, up: (x, y, line(x) + up)
-    P += C.quads_part(f"ceil_{tag}", [([pt(xl, y0, zc), pt(xh, y0, zc), pt(xh, y1, zc), pt(xl, y1, zc)], (0, 0, -1))], "cedar_ceil")
-    P += C.quads_part(f"roof_{tag}", [([pt(xl, y0, zt), pt(xh, y0, zt), pt(xh, y1, zt), pt(xl, y1, zt)], (0, 0, 1))], "roof_metal")
+    runs = [(y0, y1)] if not sky else [(y0, sky[0]), (sky[1], y1)]
+    P += C.quads_part(f"ceil_{tag}", [([pt(xl, a, zc), pt(xh, a, zc), pt(xh, b, zc), pt(xl, b, zc)], (0, 0, -1)) for a, b in runs], "cedar_ceil")
+    P += C.quads_part(f"roof_{tag}", [([pt(xl, a, zt), pt(xh, a, zt), pt(xh, b, zt), pt(xl, b, zt)], (0, 0, 1)) for a, b in runs], "roof_metal")
+    if sky:
+        a, b = sky
+        P += C.quads_part(f"skylight_{tag}", [([pt(xl, a, zt + 0.05), pt(xh, a, zt + 0.05), pt(xh, b, zt + 0.05), pt(xl, b, zt + 0.05)], (0, 0, 1)),
+                                              ([pt(xl, a, zc), pt(xh, a, zc), pt(xh, b, zc), pt(xl, b, zc)], (0, 0, -1))], "skylight")
+        for i, y in enumerate(sky):
+            P += bar(f"skyframe_{tag}{i}", pt(xl, y, zt + 0.04), pt(xh, y, zt + 0.04), 0.09, 0.12, "steel_ox", caps=(True, True), chamfer=0.0)
+        for i in range(1, 5):
+            x = xl + (xh - xl) * i / 5
+            P += bar(f"skybar_{tag}{i}", pt(x, a, zt + 0.05), pt(x, b, zt + 0.05), 0.05, 0.05, "steel_ox", chamfer=0.0)
     # the edge is a real fascia, 0.20 m deep, 1.5 cm proud, with a drip lip under the sheet
     fz = zt - 0.20
     q = []
@@ -193,8 +239,9 @@ def downpipe(tag, x_post, y, x_gut, z_gut, side):
     return P
 
 
-def cedar_wall(tag, x, ya, yb, z0, boards, hooks, seed):
-    """The small stop's board wall: closed boards with real gaps, a steel cap. hooks = +1 / -1 (the side) or 0."""
+def cedar_wall(tag, x, ya, yb, z0, boards, hooks, seed, rows=(1.36, 0.88), pitch=0.62):
+    """The small stop's board wall: closed boards with real gaps, a steel cap. hooks = +1 / -1 (the side) or 0, rows = their
+    heights over z0."""
     rng = random.Random(seed)
     P, z, t = [], z0, D.BOARD_T / 2
     for n in range(boards):
@@ -202,19 +249,19 @@ def cedar_wall(tag, x, ya, yb, z0, boards, hooks, seed):
             ([(x + t, ya, z), (x + t, yb, z), (x + t, yb, z + D.BOARD_H), (x + t, ya, z + D.BOARD_H)], (1, 0, 0)),
             ([(x - t, ya, z), (x - t, yb, z), (x - t, yb, z + D.BOARD_H), (x - t, ya, z + D.BOARD_H)], (-1, 0, 0)),
             ([(x - t, ya, z + D.BOARD_H), (x + t, ya, z + D.BOARD_H), (x + t, yb, z + D.BOARD_H), (x - t, yb, z + D.BOARD_H)], (0, 0, 1)),
-            ([(x - t, ya, z), (x + t, ya, z), (x + t, yb, z), (x - t, yb, z)], (0, 0, -1))], "cedar")
+            ([(x - t, ya, z), (x + t, ya, z), (x + t, yb, z), (x - t, yb, z)], (0, 0, -1))], "cedar_dark")
         z += D.BOARD_H + rng.choice((0.003, 0.004, 0.008, 0.012))
     P += bar(f"wallcap_{tag}", (x, ya, z + 0.015), (x, yb, z + 0.015), 0.07, 0.05, "steel_ox", chamfer=0.0)
     if hooks:
         n = 100 * seed
-        for zh, off in ((z0 + 1.36, 0.0), (z0 + 0.88, 0.24)):
+        for zh, off in zip((z0 + r for r in rows), (0.0, 0.28)):
             y = ya + 0.42 + off
             while y < yb - 0.3:
                 h = D.hook_parts(n, 0.0, 0.0, zh, closed=True)
                 m = Matrix.Translation((x + hooks * t, y, 0.0))
                 P += placed(h, m @ Matrix.Rotation(math.pi, 4, "Z") if hooks < 0 else m)
                 n += 1
-                y += 0.52
+                y += pitch
     return P
 
 
@@ -235,6 +282,51 @@ def glazing(tag, axis, plane, a, b, z0, z1, rows=1, cols=1):
     out = (1, 0, 0) if axis == "X" else (0, -1, 0)
     for r in range(rows):
         P += C.quads_part(f"glass_{tag}{r}", [([pt(a + fw / 2, zs[r]), pt(b - fw / 2, zs[r]), pt(b - fw / 2, zs[r + 1]), pt(a + fw / 2, zs[r + 1])], out)], D.GLASS_KEY)
+    return P
+
+
+def slope_glass(tag, y, xa, xb, z0, top, cols):
+    """Clear panes in the plane y = const under a sloped member. top(x) = its underside."""
+    fw, fd = 0.07, 0.06
+    P = []
+    for i in range(cols + 1):
+        x = min(max(xa + (xb - xa) * i / cols, xa + fw / 2), xb - fw / 2)
+        P += bar(f"pfs_{tag}{i}", (x, y, z0), (x, y, top(x) + 0.01), fd, fw, "steel_ox", up=(1, 0, 0), chamfer=0.0)
+    P += bar(f"pfr_{tag}0", (xa + fw, y, z0 + fw / 2), (xb - fw, y, z0 + fw / 2), fd, fw, "steel_ox", chamfer=0.0)
+    P += bar(f"pfr_{tag}1", (xa + fw, y, top(xa + fw) - fw / 2), (xb - fw, y, top(xb - fw) - fw / 2), fd, fw, "steel_ox", chamfer=0.0)
+    a, b = xa + fw / 2, xb - fw / 2
+    return P + C.quads_part(f"glass_{tag}", [([(a, y, z0 + fw / 2), (b, y, z0 + fw / 2), (b, y, top(b) - fw / 2), (a, y, top(a) - fw / 2)], (0, -1, 0))], D.GLASS_KEY)
+
+
+def blocking(tag, pts, n):
+    """A closing board between two rafters or beams, seen from both sides. pts = its corners, n = its direction."""
+    return C.quads_part(f"block_{tag}", [(pts, n), (pts[::-1], tuple(-v for v in n))], "steel_ox")
+
+
+def stone_base(tag, lo, hi, h=BASE_H):
+    """The lodges' stone with a thin concrete cap, on the platform."""
+    (xa, ya), (xb, yb) = lo, hi
+    P = box(f"plinth_{tag}", (xa, ya, SLAB), (xb, yb, SLAB + h), STONE, drop=("-Z", "+Z"))
+    return P + box(f"plinthcap_{tag}", (xa - 0.03, ya - 0.03, SLAB + h), (xb + 0.03, yb + 0.03, SLAB + h + 0.06), "pad_edge", drop=("-Z",))
+
+
+def ski_pair(tag, x, y, z0, turn, mat, length=1.68):
+    """A pair of skis that hangs on a wall hook, tips up, bases to the wall. Three pieces each, open toward the wall."""
+    q = []
+    for s in (-1, 1):
+        c, w = y + s * 0.062, 0.050
+        rail = [(z0, 0.045, 0.8), (z0 + 0.45 * length, 0.030, 0.72), (z0 + 0.90 * length, 0.045, 1.0), (z0 + length, 0.105, 0.35)]
+        for (za, xa, wa), (zb, xb, wb) in zip(rail, rail[1:]):
+            la = lambda z: turn * (z - z0)
+            a0, a1, b0, b1 = c - w * wa + la(za), c + w * wa + la(za), c - w * wb + la(zb), c + w * wb + la(zb)
+            q.append(([(x + xa, a0, za), (x + xa, a1, za), (x + xb, b1, zb), (x + xb, b0, zb)], (1, 0, 0)))
+            q.append(([(x + xa, a0, za), (x + xb, b0, zb), (x + xb - 0.022, b0, zb), (x + xa - 0.022, a0, za)], (0, -1, 0)))
+            q.append(([(x + xa, a1, za), (x + xb, b1, zb), (x + xb - 0.022, b1, zb), (x + xa - 0.022, a1, za)], (0, 1, 0)))
+    P = C.quads_part(f"skiwall_{tag}", q, mat)
+    zb = z0 + 0.45 * length
+    for i, s in enumerate((-1, 1)):
+        c = y + s * 0.062 + turn * 0.45 * length
+        P += box(f"skibind_{tag}{i}", (x + 0.028, c - 0.036, zb - 0.15), (x + 0.075, c + 0.036, zb + 0.13), "hook_black", drop=("-X",))
     return P
 
 
@@ -268,34 +360,46 @@ def main_hall():
         a, b = xp + 0.08, xs - 0.08
         P += bar(f"crossb_m{i}", (a, y, line(a) - 0.14), (b, y, line(b) - 0.14), 0.12, 0.24, "steel_ox", chamfer=0.0)
     raf = [-6.3 + 1.4 * i for i in range(10)]
-    P += shed("m", -6.7, 6.7, 3.4, 11.65, line, raf, rd=0.24, rw=0.10)
+    P += shed("m", -6.7, 6.7, 3.4, 11.65, line, raf, rd=0.24, rw=0.10, sky=(0.78, 2.02))
     zg = line(xd(11.65)) + 0.26
     for i, y in ((0, Y[0]), (1, Y[4])):
         P += downpipe(f"m{i}", xp, y, xd(11.65) - 0.06, zg, -1)
-    h = 0.10
-    zt = 2.95
-    # waiting room: two glass bays to the street, one to the platform, the doors, a cedar end wall with a glass strip over it
-    P += glazing("s0", "X", xs, Y[0] + h, Y[1] - h, SLAB + 0.25, zt + 0.35, 1, 2)
-    P += glazing("s1", "X", xs, Y[1] + h, Y[2] - h, SLAB + 0.25, zt + 0.35, 1, 2)
+    h, zp = 0.10, SLAB + BASE_H + 0.06
+    ts, tp_ = line(xs) - 0.34, line(xp) - 0.34            # undersides of the two beams
+    # waiting room: stone base, glass up to the beams on all sides, the doors, a cedar end wall with glass over it
     for i, (a, b) in enumerate(((Y[0], Y[1]), (Y[1], Y[2]))):
-        P += box(f"plinth_{i}", (xs - 0.09, a + h, SLAB), (xs + 0.09, b - h, SLAB + 0.25), "corten", drop=("-Z",))
-    P += glazing("p0", "X", xp, Y[0] + h, Y[1] - h, SLAB + 0.25, 2.80, 1, 2)
-    P += box("plinth_2", (xp - 0.09, Y[0] + h, SLAB), (xp + 0.09, Y[1] - h, SLAB + 0.25), "corten", drop=("-Z",))
-    P += glazing("p1", "X", xp, Y[1] + h, -1.95, SLAB + 0.03, 2.80, 1, 1)
+        P += glazing(f"s{i}", "X", xs, a + h, b - h, zp, ts, 1, 2)
+        P += stone_base(f"{i}", (xs - 0.13, a + h), (xs + 0.13, b - h))
+    P += glazing("p0", "X", xp, Y[0] + h, Y[1] - h, zp, tp_, 1, 2)
+    P += stone_base("2", (xp - 0.13, Y[0] + h), (xp + 0.13, Y[1] - h))
+    P += glazing("p1", "X", xp, Y[1] + h, -1.95, SLAB + 0.03, tp_, 1, 1)
     P += door("d", xp, -1.93, -0.17 + 0.0, 2.45)
     P += bar("pfr_door", (xp, -1.95, 2.49), (xp, Y[2] - h, 2.49), 0.08, 0.08, "steel_ox", chamfer=0.0)
     P += glazing("p2", "X", xp, -0.15, Y[2] - h, SLAB + 0.03, 2.45, 1, 1)
-    P += glazing("i0", "Y", Y[2], xp + 0.1, xs - 0.1, SLAB + 0.10, 2.80, 1, 3)
+    P += glazing("p3", "X", xp, -1.95, Y[2] - h, 2.53, tp_, 1, 2)
+    under = lambda x: line(x) - 0.26                     # underside of the cross beams
+    P += slope_glass("i0", Y[2], xp + 0.1, xs - 0.1, SLAB + 0.10, under, 3)
     # end wall of the room, toward the pylon: cedar on both faces. Built in x = const, turned by 90 degrees
     turn = Matrix.Translation((0, Y[0], 0)) @ Matrix.Rotation(math.radians(-90), 4, "Z")
-    P += placed(cedar_wall("e", 0.0, xp + h, xs - h, SLAB + 0.10, 12, 0, 5), turn)
-    # the hook bay: cedar to the street, hooks to the platform side
-    P += cedar_wall("h", xs, Y[3] + h, Y[4] - h, SLAB + 0.10, 11, -1, 7)
+    P += stone_base("3", (xp + 0.13, Y[0] - 0.13), (xs - 0.13, Y[0] + 0.13))
+    P += placed(cedar_wall("e", 0.0, xp + h, xs - h, zp, 9, 0, 5), turn)
+    P += slope_glass("e0", Y[0], xp + h, xs - h, zp + 9 * D.BOARD_H + 0.10, under, 3)
+    # between the beams and the ceiling: closing boards, so that no sky shows over the glass
+    up = CEIL_UP + 0.04
+    for r, x in (("s", xs), ("p", xp)):
+        P += blocking(r, [(x, Y[0], line(x) - 0.01), (x, Y[2], line(x) - 0.01), (x, Y[2], line(x) + up), (x, Y[0], line(x) + up)], (1, 0, 0))
+    for r, y in (("e", Y[0]), ("i", Y[2])):
+        P += blocking(r, [(xp, y, line(xp) - 0.03), (xs, y, line(xs) - 0.03), (xs, y, line(xs) + up), (xp, y, line(xp) + up)], (0, -1, 0))
+    # the hook bay: cedar with skis on yellow hooks to the street, a bench under it on the platform side
+    P += stone_base("4", (xs - 0.13, Y[3] + h), (xs + 0.13, Y[4] - h))
+    P += cedar_wall("h", xs, Y[3] + h, Y[4] - h, zp, 9, 1, 7, rows=(1.42,), pitch=0.56)
+    for i, (n, z, t, mat) in enumerate(((0, 0.0, 0.015, "ski_red"), (1, 0.05, -0.02, "ski_cream"), (3, -0.03, 0.01, "ski_blue"), (4, 0.04, 0.03, "ski_red"))):
+        P += ski_pair(str(i), xs + 0.045, Y[3] + h + 0.42 + 0.56 * n, zp + 0.06 + z, t, mat)
     P += glazing("e1", "Y", Y[4], xp + 1.9, xs - 0.1, SLAB + 0.25, 2.60, 1, 2)
     # hanging screen over the passage, both ways
     P += screen("m", xd(7.6), 1.6, line, along="Y")
     # light strips in the ceiling, between rafters (never three at one spacing)
-    for i, (d, y) in enumerate(((6.2, -4.2), (6.2, -1.4), (6.2, 4.2), (10.5, -4.2), (10.5, 1.4), (10.5, 5.6))):
+    for i, (d, y) in enumerate(((6.2, -4.2), (6.2, -1.4), (6.2, 4.2), (10.5, -4.2), (10.5, 5.6))):
         P += strip(f"m{i}", xd(d), y, line, 0.24)
     return P
 
@@ -346,9 +450,14 @@ def platform_shed(k):
     return P
 
 
+def sign_at(k):
+    """(y, d) of the bay number."""
+    return (6.95, curb_d(k) - 1.55) if k else (7.3, 10.2)
+
+
 def bay_sign(k):
     """The bay number: a corten blade on a steel post at the coach's nose, number faces toward the walk and the platform."""
-    y, d = (7.55, curb_d(k) - 1.95) if k else (7.75, 10.9)
+    y, d = sign_at(k)
     x = xd(d)
     P = post(f"n{k}", x, y, 3.32, s=0.10, plate=0.26)
     P += box(f"blade_{k}", (x - 0.30, y - 0.045, 2.50), (x + 0.30, y + 0.045, 3.25), "corten")
@@ -358,21 +467,20 @@ def bay_sign(k):
     return P
 
 
-def gate(tag, d, w=2.5, h=2.95, deep=1.5):
-    """A portal on the walk: two steel frames with the roof's slope and cedar slats across them. The high end points to the
-    coaches. The slats lie on the frames, so the portal is a small piece of the sheds' roof without its sheets."""
+def gate(tag, d, w=2.5, h=2.95, deep=1.5, z0=SLAB):
+    """A portal on the walk: two level steel frames with dark cedar slats across them."""
     P = []
-    f = lambda y: h + 0.13 - (y - WALK_Y) * SLOPE
+    f = lambda y: h + 0.13
     a, b = WALK_Y - w / 2 - 0.60, WALK_Y + w / 2 + 0.40
     xs = (xd(d) + deep / 2, xd(d) - deep / 2)
     for j, x in enumerate(xs):
         for i, s in enumerate((-1, 1)):
-            P += post(f"g{tag}{j}{i}", x, WALK_Y + s * w / 2, h - s * SLOPE * w / 2 + 0.01, s=0.16, plate=0.34)
+            P += post(f"g{tag}{j}{i}", x, WALK_Y + s * w / 2, h + 0.01, s=0.16, z0=z0, plate=0.34)
         P += bar(f"gatebeam_{tag}{j}", (x, a, f(a)), (x, b, f(b)), 0.14, 0.26, "steel_ox", caps=(True, True))
     n = 9
     for i in range(n):
         y = a + 0.18 + (b - a - 0.36) * i / (n - 1)
-        P += bar(f"slat_{tag}{i}", (xs[0] + 0.22, y, f(y) + 0.13 + 0.055), (xs[1] - 0.22, y, f(y) + 0.13 + 0.055), 0.06, 0.12, "cedar", caps=(True, True), chamfer=0.0)
+        P += bar(f"slat_{tag}{i}", (xs[0] + 0.22, y, f(y) + 0.13 + 0.055), (xs[1] - 0.22, y, f(y) + 0.13 + 0.055), 0.06, 0.12, "cedar_dark", caps=(True, True), chamfer=0.0)
     x = xd(d)
     lz = lambda y: f(y) + 0.105
     P += C.quads_part(f"light_g{tag}", [([(x - 0.05, WALK_Y - 0.8, lz(WALK_Y - 0.8)), (x + 0.05, WALK_Y - 0.8, lz(WALK_Y - 0.8)),
@@ -383,7 +491,8 @@ def gate(tag, d, w=2.5, h=2.95, deep=1.5):
 
 # ---- the pylon: the small stop's tower, 1.35 x, with the departure board under the letters ------------------------------
 PY_Y, PY_D, PY_T, PY_TOP = (-11.55, -9.05), 2.3, 0.34, 8.40
-PY_LED = (5.86, 8.02)                        # SKI over BUS, two rows of 1.08 m
+PY_LED = (5.86, 8.02)                        # SKI over BUS, two rows of 1.08 m: red letters on the weathering steel itself
+PY_FOOT = (0.95, 0.44, 0.30)                 # the stone foot: height, half depth, how far it stands out at the ends
 PY_BOARD = (3.72, 5.52)                      # the live face: 2.26 x 1.80 m, lower edge over the roof line of a coach
 PY_POST = 0.12
 
@@ -396,20 +505,46 @@ def pylon():
     u0, u1 = ya + p - 0.005, yb - p + 0.005
     for tag, fx, out in (("f", xb, (1, 0, 0)), ("b", xa, (-1, 0, 0))):
         P += C.quads_part(f"tower_{tag}", [([(fx, u0, a), (fx, u1, a), (fx, u1, b), (fx, u0, b)], out)
-                                          for a, b in ((SLAB, PY_BOARD[0]), (PY_BOARD[1], PY_LED[0]), (PY_LED[1], PY_TOP - 0.02))], "corten")
+                                          for a, b in ((SLAB + PY_FOOT[0], PY_BOARD[0]), (PY_BOARD[1], PY_TOP - 0.02))], "corten")
     for i, (u, v) in enumerate(((ya, ya + p), (yb - p, yb))):
         y = 0.5 * (u + v)
-        P += bar(f"towerpost_{i}", (xm, y, SLAB + 0.017), (xm, y, PY_TOP - 0.015), PY_T + 0.07, p, "steel_ox", up=(0, 1, 0), chamfer=0.012)
-        P += box(f"towerplate_{i}", (xm - 0.34, y - 0.2, SLAB), (xm + 0.34, y + 0.2, SLAB + 0.025), "steel_ox", drop=("-Z",))
+        P += bar(f"towerpost_{i}", (xm, y, SLAB + PY_FOOT[0]), (xm, y, PY_TOP - 0.015), PY_T + 0.07, p, "steel_ox", up=(0, 1, 0), chamfer=0.012)
+    P += stone_base("py", (xm - PY_FOOT[1], ya - PY_FOOT[2]), (xm + PY_FOOT[1], yb + PY_FOOT[2]), h=PY_FOOT[0])
     P += box("towercap_0", (xa - 0.06, ya - 0.03, PY_TOP - 0.02), (xb + 0.06, yb + 0.03, PY_TOP + 0.05), "steel_ox")
-    for i, z in enumerate((1.95, 3.60, 5.67, 8.16)):
+    for i, z in enumerate((2.35, 3.60, 5.67, 8.16)):
         P += bar(f"towerrail_{i}", (xm, ya + p - 0.005, z), (xm, yb - p + 0.005, z), PY_T + 0.05, 0.06, "steel_ox", chamfer=0.0)
-    for nm, (z0, z1) in (("led", PY_LED), ("brd", PY_BOARD)):
-        P += box(f"ledcase_{nm}", (xa - 0.045, u0, z0), (xb + 0.045, u1, z1), "case_dark", drop=("-X", "+X"))
-    zm = 0.5 * sum(PY_LED)
-    for tag, fx, out in (("f", xb + 0.045, (1, 0, 0)), ("b", xa - 0.045, (-1, 0, 0))):
-        for w, a, b in (("ski", zm, PY_LED[1]), ("bus", PY_LED[0], zm)):
-            P += C.quads_part(f"ledface_{w}_{tag}", [([(fx, u0, a), (fx, u1, a), (fx, u1, b), (fx, u0, b)], out)], FACE)
+    z0, z1 = PY_BOARD                            # black only behind the digits
+    P += box("ledcase_brd", (xa - 0.045, u0, z0), (xb + 0.045, u1, z1), "case_dark", drop=("-X", "+X"))
+    return P
+
+
+def crossed_skis(length=5.2, y=-3.4, d=4.1, lean=24.0):
+    """VARIANT, not in build(): two large skis, crossed, on the front edge of the main roof, leaning back on two struts."""
+    P = []
+    z0 = 3.95 + (4.4 - d) * SLOPE + ROOF_UP + 0.10
+    up = Vector((-math.sin(math.radians(lean)), 0, math.cos(math.radians(lean))))
+    out = Vector((up.z, 0, -up.x))
+    side = Vector((0, 1, 0))
+    o = Vector((xd(d), y, z0))
+    for i, (turn, mat) in enumerate(((27.0, "ski_red"), (-27.0, "ski_cream"))):
+        t = math.radians(turn)
+        along, across = up * math.cos(t) + side * math.sin(t), side * math.cos(t) - up * math.sin(t)
+        foot = o - side * math.sin(t) * length * 0.42 + out * (0.12 * i)
+        rail = [(0.0, 0.0, 0.19), (0.45, 0.0, 0.165), (0.86, 0.0, 0.215), (0.95, 0.12, 0.17), (1.0, 0.30, 0.07)]
+        ring = lambda q: [foot + along * (q[0] * length) + out * (q[1] + h) + across * (s * q[2]) for s, h in ((-1, 0), (1, 0), (1, 0.08), (-1, 0.08))]
+        quads = []
+        for a, b in zip(rail, rail[1:]):
+            A, B = ring(a), ring(b)
+            for j, n in ((0, -out), (1, across), (2, out), (3, -across)):
+                k = (j + 1) % 4
+                quads.append(([A[j][:], A[k][:], B[k][:], B[j][:]], n[:]))
+        quads.append(([p[:] for p in ring(rail[0])], (-along)[:]))
+        quads.append(([p[:] for p in ring(rail[-1])], along[:]))
+        P += C.quads_part(f"bigski_{i}", quads, mat)
+    c = o + up * (length * 0.40)
+    for i, s in enumerate((-0.5, 0.5)):
+        e = Vector((xd(d) - 2.4, y + s, z0 - 2.4 * SLOPE - 0.05))
+        P += bar(f"bigstrut_{i}", (c + side * (s * 0.3))[:], e[:], 0.09, 0.09, "steel_ox", chamfer=0.0)
     return P
 
 
@@ -478,10 +613,24 @@ def planter(tag, x0, y0, x1, y1, zt=0.62, zb=0.50):
 
 
 def build_parts():
-    P = slab("plaza", PLAZA, SLAB)
+    P = slab("plaza", PLAZA_TOP, SLAB, open_=[(PLAZA[10], DROP_A), (DROP_A, DROP_B), (DROP_B, PLAZA[14])])
+    z, (a, b), (p, q, r, s, t) = SLAB, (DROP_A, DROP_B), PLAZA[10:15]
+    P += ramp("plaza", [[(*a, z), (*q, FLUSH), (*r, FLUSH)], [(*a, z), (*r, FLUSH), (*b, z)], [(*b, z), (*r, FLUSH), (*s, FLUSH)]], "band_red")
+    P += ramp("flare", [[(*p, z), (*q, FLUSH), (*a, z)], [(*b, z), (*s, FLUSH), (*t, z)]], "pad_edge")
+    w0, w1 = WALK_Y - WALK_W / 2, WALK_Y + WALK_W / 2
+    # one color along the whole walk. On the lanes it goes on as a decal (see the stage)
+    P += C.quads_part("pad_band_0", [([(xd(d), y, SLAB + 0.006) for y, d in ((6.95, 0.27), (9.2, 0.27), (w1, 1.6), DROP_B, DROP_A, (w0, 2.4))], (0, 0, 1))], "band_red")
+    y0, y1 = RAMP_Y
+    at = lambda y: next(e0[1] + (e1[1] - e0[1]) * (y - e0[0]) / (e1[0] - e0[0]) for e0, e1 in zip(PLATFORM[5:], PLATFORM[6:]) if e0[0] <= y <= e1[0])
     for k in range(1, BAYS):
-        P += slab(f"p{k}", [(y, curb_d(k) + d) for y, d in PLATFORM], SLAB)
-    P += slab("lift", LIFT_PAD, SLAB)
+        c = curb_d(k)
+        top = PLATFORM[:7] + [(y0, at(y0)), (y0, -3.0)]
+        P += slab(f"p{k}", [(y, c + d) for y, d in top], SLAB, open_=[((y0, c + at(y0)), (y0, c - 3.0))])
+        P += ramp(f"p{k}", [[(y0, c + at(y0), SLAB), (y1, c + at(y1), FLUSH), (y1, c - 3.0, FLUSH), (y0, c - 3.0, SLAB)],
+                            [(y0, c + at(y0), SLAB), (y0, c + at(y0), 0.0), (y1, c + at(y1), 0.0), (y1, c + at(y1), FLUSH)][:3],
+                            [(y0, c - 3.0, SLAB), (y1, c - 3.0, 0.0), (y0, c - 3.0, 0.0)]], "pad_edge")
+    P += slab("lift", LIFT_PAD, 2 * FLUSH)
+    P += C.quads_part("pad_band_1", [([(xd(d), y, 2 * FLUSH + 0.006) for y, d in ((w0, 37.3), (w1, 37.3), (w1, 39.75), (w0, 39.75))], (0, 0, 1))], "band_red")
     # the dark warning strip along every curb where a coach opens its doors
     for k in range(BAYS):
         c = curb_d(k)
@@ -492,8 +641,8 @@ def build_parts():
         P += platform_shed(k)
     for k in range(BAYS):
         P += bay_sign(k)
-    for tag, d in (("a", 3.4), ("b", 8.2), ("c", 38.5)):
-        P += gate(tag, d)
+    for tag, d, z in (("a", 3.2, SLAB), ("b", 6.3, SLAB), ("c", 38.5, 2 * FLUSH)):
+        P += gate(tag, d, z0=z)
     P += pylon()
     P += planter("0", xd(8.9), -12.6, xd(5.4), -8.4)
     P += planter("1", xd(2.0), 3.3, xd(0.9), 6.5, zt=0.55, zb=0.44)
@@ -504,6 +653,7 @@ def build_parts():
 BENCH, BIN = "8df0703be09426948b5bc3262d86bc04", "41e3c9ba6e1d6b948a6b1bc3499a5397"
 LAMP, STREET = "c987b53e24a01e744b4a00ee5b1f8a08", "6759a2660b0752d40bab880c0fc20f83"
 BUSH = "f707ce3af416cb64ea63afcd977c197d"
+UPLIGHT = "c64a43bf7cd87ff4088882a2b2044ec1"
 TREE, ROCK = "f7955fd41c1617847b4a4138acabcbcb", "3f3008bdf841128428290d4f3678baa7"
 
 
@@ -514,11 +664,13 @@ def sub_objects():
          ("GardenBenchRandom01", BENCH, (-8.9, 9.85, SLAB), 0, "in front of the planter, toward bay 1"),
          ("TrashbinRandom01", BIN, (1.0, 9.8, SLAB), 0, "passage"),
          ("TrashbinRandom01", BIN, (-7.6, 4.8, SLAB), 0, "beside the pylon"),
-         ("SkiDressSkiRackEmpty", "ours", (7.4, 3.6, SLAB), 90, "shipped prop of the mod"),
+         ("SkiDressSkiRack_Red", "ours", (7.4, 3.6, SLAB), 90, "shipped prop of the mod"),
          ("SkiDressSkiRackEmpty", "ours", (7.4, 5.7, SLAB), 90, "shipped prop of the mod"),
          ("LightpoleParkRandom01", LAMP, (-7.7, 3.6, SLAB), 0, "plaza"),
-         ("LightpoleParkRandom01", LAMP, (7.6, 1.2, SLAB), 0, "plaza"),
-         ("LightpoleParkRandom01", LAMP, (11.0, 6.0, SLAB), 0, "walk"),
+         ("LightpoleParkRandom01", LAMP, (3.05, 2.6, SLAB), 0, "plaza"),
+         ("LightpoleParkRandom01", LAMP, (11.35, 4.75, SLAB), 0, "walk"),
+         ("GroundLightShortRange01", UPLIGHT, (-10.95, 1.15, SLAB), 0, "warm light on the pylon"),
+         ("GroundLightShortRange01", UPLIGHT, (-9.65, 1.15, SLAB), 0, "warm light on the pylon"),
          ("StreetlightSingle02", STREET, (-19.6, 10.0, 0.0), 90, "side lane in"),
          ("StreetlightSingle02", STREET, (-19.6, 28.0, 0.0), 90, "side lane in"),
          ("StreetlightSingle02", STREET, (19.6, 12.0, 0.0), -90, "side lane out"),
@@ -529,7 +681,10 @@ def sub_objects():
          ("GreenBushCity01", BUSH, (6.0, 1.5, 0.42), 250, "front planter"),
          ("RockRandom01", ROCK, (5.3, 1.45, 0.36), 0, "front planter"),
          ("RockRandom01", ROCK, (-10.4, 6.6, 0.5), 0, "planter"), ("RockRandom01", ROCK, (-8.9, 6.2, 0.5), 0, "planter"),
-         ("RockRandom01", ROCK, (16.8, 38.6, 0.0), 0, "back corner")]
+         ("RockRandom01", ROCK, (16.8, 38.6, 0.0), 0, "back corner"),
+         ("GreenBushCity01", BUSH, (1.7, 38.7, 0.0), 40, "behind bay 4"), ("GreenBushCity01", BUSH, (3.1, 38.3, 0.0), 170, "behind bay 4"),
+         ("GreenBushCity01", BUSH, (5.6, 38.8, 0.0), 290, "behind bay 4"), ("RockRandom01", ROCK, (4.4, 38.5, 0.0), 0, "behind bay 4"),
+         ("RockRandom01", ROCK, (6.6, 38.2, 0.0), 0, "behind bay 4")]
     for k in range(1, BAYS):
         d = curb_d(k) - 2.45
         yb = (0.55, 2.0 + 2.05, 0.55)[k - 1]
@@ -538,10 +693,10 @@ def sub_objects():
     return R
 
 
-DELETE1 = ("plate_", "towerplate_", "hook", "clip_", "pull", "kick_", "snowfoot_", "snowrail_", "screenhang_", "wallcap_", "pad_warn",
-           "light_", "lightrail_", "pipe_", "towerrail_", "pfr_", "crossb_")
+DELETE1 = ("plate_", "hook", "clip_", "pull", "kick_", "snowfoot_", "snowrail_", "screenhang_", "wallcap_", "pad_warn",
+           "light_", "lightrail_", "pipe_", "skibind_", "skybar_", "block_", "towerrail_", "pfr_", "crossb_")
 DELETE2 = DELETE1 + ("pfs_", "strut_", "screencase_", "planterbed_", "gutter_", "plinth_", "beamf_", "slat_", "arm_", "ledcase_", "rafter_", "blade_",
-                     "ledface_n", "plank_1", "plank_2", "plank_3", "plank_e")
+                     "ledface_n", "skiwall_", "skyframe_", "plinthcap_", "pad_ramp_flare", "plank_1", "plank_2", "plank_3", "plank_e")
 
 
 def tris(o):
