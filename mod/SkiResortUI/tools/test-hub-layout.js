@@ -1301,7 +1301,14 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1.5, 1080], [1, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : `-fs${fs * 100}`}`;
   R421.push([`r421-1-costs-${tag}`, h, { scenario: ASH, view: 5, foldText: "^Running costs", fs }], [`r421-1b-costs-tip-${tag}`, h, { scenario: ASH, view: 5, foldText: "^Running costs", fs, hover: "Ski bus" }],
     [`r421-2-no-road-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), a bus stop without a road", view: 0, problems: 1, fs, hover: "Ski Bus Stop: no road" }],
-    [`r421-3-tile-${tag}`, h, { scenario: ASH, view: 3, tab: "services", fs, hover: "Bus stop" }]);
+    [`r421-3-tile-${tag}`, h, { scenario: ASH, view: 3, tab: "services", fs, hover: "Bus stop" }],
+    [`r421-4-stops-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus stops", view: 3, foldText: "^Services;;^(Bus stop|Schlossplatz)", fs, ...(fs === 1 ? { hover: "No seat today" } : {}) }],
+    [`r421-4b-stops-imperial-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus stops, imperial, no money", view: 3, foldText: "^Services;;^Bus stop", fs, hover: "Buses" }],
+    [`r421-5-no-bus-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus stops without a bus", view: 3, foldText: "^Services;;^Bus stop 7", fs }],
+    [`r421-6-problems-${tag}`, h, { scenario: "Ash Flat (runs, lifts, problems), ski bus problems", view: 0, problems: 1, fs, hover: "Ski Bus Stop: ride too long" }]);
+  for (const [n, name] of [["7-card", "building card, bus stop"], ["7b-card-four", "building card, bus stop, four buses"], ["7c-card-left", "building card, bus stop, people left behind"], ["7d-card-unknown", "building card, bus stop, buses not known"],
+    ["7e-card-no-way", "building card, bus stop, no bus 4"], ["7f-card-closed", "building card, bus stop, no bus 5"], ["8-skier-stop", "skier card, waiting for the ski bus"], ["8b-skier-up", "skier card, ski bus up"], ["8c-skier-home", "skier card, ski bus home"]])
+    R421.push([`r421-${n}-${tag}`, h, { scenario: `Ash Flat, ${name}`, whole: 1, fs, selPanel: "household" }]);
 }
 
 // The season goals: the line of the Overview, its bars, and the result on the season card. The stars in the title bar and the area list. `--list=r391`.

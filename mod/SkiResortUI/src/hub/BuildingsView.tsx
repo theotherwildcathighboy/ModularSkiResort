@@ -3,8 +3,8 @@
  * (BuildingRow, buildings$); a long list in the families of the build menu (buildingRules.buildingSections).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * A grooming shed or pump house folds into its panel; under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, hotels$, lodgeSeats$, lodgeParking$, operations$ (no Demand: the joins are by
+ * A grooming shed or pump house folds into its panel, a Ski Bus Stop into its buses (BusStop.tsx); under a pump house stands the button for trails without snow guns. Below the rows: the hotels within the walk of a lodge, the guest loss and the snowmaking order (Operations.tsx).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, hotels$, lodgeSeats$, lodgeParking$, operations$, busStops$ (no Demand: the joins are by
  * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
@@ -13,8 +13,8 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, buildings$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
-import type { BuildItemId, BuildingRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, CANNON_IDLE, NULL_ENTITY, buildings$, busStops$, entityId, hotels$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import type { BuildItemId, BuildingRow, BusStopRow, HotelRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILDINGS_FOLDED_FROM, BUILDING_WORDS, buildingFold, buildingFoldId, buildingSections, buildingStateTip, buildingWord, buildingsOf, buildingsTile, byEntity, cannonIdle, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
@@ -27,6 +27,7 @@ import { BUILDING_WORD, BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_
 import { SeatLine } from "./LodgeSeats";
 import { GuestLossLine, GunlessLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./BuildingCard";
+import { BusStopFold, BusWhyLine } from "./BusStop";
 import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, ofTotal } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
@@ -78,14 +79,14 @@ function rowTip(r: BuildingRow, t: Translate): JSX.Element {
 }
 
 /** One building: its row, and its facts while its fold is open. */
-function BuildingLine({ r, seat, parking, ops, area, words, t }: {
-  r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; ops: OperationsState; area: OperationsArea | null;
+function BuildingLine({ r, seat, parking, stop, ops, area, words, t }: {
+  r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; stop: BusStopRow | undefined; ops: OperationsState; area: OperationsArea | null;
   words: readonly string[]; t: Translate;
 }): JSX.Element {
   const folds = useValue(folds$);
   const id = buildingFoldId(r);
   const last = useValue(foldLast$) === VIEW + "|" + id;
-  const fold = buildingFold(r, seat, parking);
+  const fold = buildingFold(r, seat, parking, stop);
   const open = fold.any && isFoldOpen(folds, VIEW, id);
   const merged = r.kind === BUILDING_KIND.Merged;
   const named = merged || r.name !== "";
@@ -121,6 +122,7 @@ function BuildingLine({ r, seat, parking, ops, area, words, t }: {
           ) : undefined} />
       )}
       {open && fold.ops && <OperationsFold r={r} state={ops} area={area} t={t} />}
+      {open && fold.bus && stop && <BusStopFold s={stop} t={t} />}
       {open && fold.cannon && <InfoLine sub label={t(HUB_LOC.cardCannonTrails)} value={numArg(r.units, Unit.Integer)} />}
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
@@ -178,6 +180,7 @@ export function BuildingsView(): JSX.Element {
   const seatRows = useValue(lodgeSeats$);
   const parkingRows = useValue(lodgeParking$);
   const ops = useValue(operations$);
+  const stopRows = useValue(busStops$);
   const runs = useValue(runs$);
   const runLive = useValue(runLive$);
   const live = useMemo(() => runLiveMap(runLive), [runLive]);
@@ -191,6 +194,7 @@ export function BuildingsView(): JSX.Element {
   const pump = gunless ? rows.find((r) => r.kind === BUILDING_KIND.PumpHouse && r.state !== BUILDING_STATE.Destroyed) : undefined;
   const seats = byEntity(seatRows, (r) => r.lodge);
   const parking = byEntity(parkingRows, (r) => r.lodge);
+  const stops = byEntity(stopRows, (r) => r.stop);
   // Every word, so the word cell keeps one width whatever the states
   const words = BUILDING_WORDS.map((w) => t(BUILDING_WORD[w]));
   const sections = buildingSections(rows);
@@ -200,8 +204,9 @@ export function BuildingsView(): JSX.Element {
     const key = `${r.building.index}:${r.building.version}`;
     return (
       <Fragment key={key}>
-        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
+        <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} stop={stops.get(key)} ops={ops} area={area} words={words} t={t} />
         <CannonIdleLine r={r} t={t} />
+        <BusWhyLine s={stops.get(key)} />
         {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
       </Fragment>
     );

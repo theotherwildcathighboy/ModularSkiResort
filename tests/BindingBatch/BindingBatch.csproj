@@ -38,6 +38,8 @@
          SkiCatalog needs Unity.Mathematics (float3): the package reference below, the same one tests/BuildingBatch uses. -->
     <Compile Include="BuildingRowTests.cs" />
     <Compile Include="ResortCardTests.cs" />
+    <Compile Include="SkiBusCardTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusCardData.cs" Link="SkiBusCardData.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortCardRules.cs" Link="ResortCardRules.cs" />
     <Compile Include="LiftTypeTests.cs" />
     <!-- r31 (contract 95): the lift tool's shown type (liftLine.type). -->

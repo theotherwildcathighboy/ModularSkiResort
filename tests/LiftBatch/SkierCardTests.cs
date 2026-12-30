@@ -5,7 +5,7 @@
 // - SC-2  the slope: a trail, a glide to another lift, the three boot walks. SC-3 after the release: lodge, home, another errand, too late.
 // - SC-4  people with no ski day never get a card. SC-5 the hold ends. SC-6 the day book: rides, vertical, the favorite trail and its tie.
 // - SC-7  the book over a load, a second door on one day, a new day, a full book. SC-8 the ticket of a party.
-// - SC-9  every doing has a place kind, and only Home and None have none. SC-10 a shared run-out is no favorite.
+// - SC-9  every doing has a place kind, and only Home, None and a bus ride have none. SC-10 a shared run-out is no favorite. SC-11 the ski bus.
 
 using System;
 using SkiResortMod.Systems;
@@ -25,6 +25,7 @@ namespace LiftBatch
             WholeDay();
             Slope();
             Released();
+            SkiBus();
             Strangers();
             Hold();
             Book();
@@ -149,6 +150,22 @@ namespace LiftBatch
             SkierFacts both = Rider(CustodyState.Chair);
             both.OnSlope = both.HasRun = both.Released = true;
             Check(Of(both, out _) == SkierDoing.OnLift, "SC-2", "the rider table first");
+        }
+
+        private static void SkiBus()
+        {
+            SkierFacts way = new SkierFacts { Claimed = true, Moving = true, ByBus = true }, inside = new SkierFacts { Claimed = true, InBuilding = true, InLodge = true, ByBus = true };
+            Check(Of(way, out _) == SkierDoing.ToStop && Of(inside, out _) == SkierDoing.WaitBus, "SC-11", "its day starts at a Ski Bus Stop: not on the way to a lodge, not in one");
+            SkierFacts bus = Rider(CustodyState.Bus);
+            Check(Of(bus, out bool over) == SkierDoing.WaitBus && !over, "SC-11", "it waits");
+            bus.BusRides = true;
+            Check(Of(bus, out _) == SkierDoing.BusUp, "SC-11", "it rides to the hill");
+            bus.BusHome = true;
+            Check(Of(bus, out _) == SkierDoing.BusHome, "SC-11", "it rides home");
+            Check(R.PlaceOf(SkierDoing.ToStop) == SkierPlace.Stop && R.PlaceOf(SkierDoing.WaitBus) == SkierPlace.Stop && R.PlaceOf(SkierDoing.BusUp) == SkierPlace.None &&
+                  R.PlaceOf(SkierDoing.BusHome) == SkierPlace.None, "SC-11", "the stop has a name, a ride has none");
+            Check(!R.ShowsTicket(SkierDoing.ToStop) && !R.ShowsTicket(SkierDoing.WaitBus) && !R.ShowsTicket(SkierDoing.BusUp) && R.ShowsTicket(SkierDoing.BusHome), "SC-11",
+                  "nothing is paid before the hill");
         }
 
         private static void Released()
@@ -303,12 +320,12 @@ namespace LiftBatch
         private static void Places()
         {
             foreach (SkierDoing d in (SkierDoing[])Enum.GetValues(typeof(SkierDoing)))
-                Check(R.ShowsTicket(d) == (d != SkierDoing.None && d != SkierDoing.ToLodge), "SC-9", $"{d}: the ticket row");
+                Check(R.ShowsTicket(d) == (d != SkierDoing.None && d != SkierDoing.ToLodge && d != SkierDoing.ToStop && d != SkierDoing.WaitBus && d != SkierDoing.BusUp), "SC-9", $"{d}: the ticket row");
             foreach (SkierDoing d in (SkierDoing[])Enum.GetValues(typeof(SkierDoing)))
-                Check((R.PlaceOf(d) == SkierPlace.None) == (d == SkierDoing.None || d == SkierDoing.Home), "SC-9", $"{d}: {R.PlaceOf(d)}");
+                Check((R.PlaceOf(d) == SkierPlace.None) == (d == SkierDoing.None || d == SkierDoing.Home || d == SkierDoing.BusUp || d == SkierDoing.BusHome), "SC-9", $"{d}: {R.PlaceOf(d)}");
             // the hub's words follow the enum's order (hubText.ts SKIER_DOING_TEXT, test-hub-rules T-r370.1)
             Check(string.Join(" ", Enum.GetNames(typeof(SkierDoing))) ==
-                  "None ToLodge AtLodge WalkToLift InLine OnLift Skiing SkiToLift LineDown RideDown WalkToLunch Lunch BackToLodge Home WaitFamily Break Fell", "SC-9", "the order of the words");
+                  "None ToLodge AtLodge WalkToLift InLine OnLift Skiing SkiToLift LineDown RideDown WalkToLunch Lunch BackToLodge Home WaitFamily Break Fell ToStop WaitBus BusUp BusHome", "SC-9", "the order of the words");
             Check(string.Join(" ", Enum.GetNames(typeof(SkierTicket))) == "None Ticket SeasonPass DestinationPass ParkEntry", "SC-9", "the order of the tickets");
             Check(R.PlaceOf(SkierDoing.Skiing) == SkierPlace.Trail && R.PlaceOf(SkierDoing.InLine) == SkierPlace.Lift && R.PlaceOf(SkierDoing.WaitFamily) == SkierPlace.Lift && R.PlaceOf(SkierDoing.Lunch) == SkierPlace.Lodge, "SC-9", "the three kinds");
         }

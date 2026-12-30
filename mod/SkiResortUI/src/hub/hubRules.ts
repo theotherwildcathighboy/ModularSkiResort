@@ -87,7 +87,7 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
+  | "depotNoRoad" | "busLodgeNoRoad" | "busNoWay" | "busTooLong" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "trailLooseEnd" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "liftOut" | "liftRuin"
   | "skiingOffForNow" | "skiingOff" | "trailsOffForNow" | "trailsOff";
 
@@ -128,6 +128,9 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.SchoolsNotLinked: return "schoolsNotLinked";
     case PROBLEM.SkiDaysNoGuestsNear: return "skiDaysNoGuestsNear";
     case PROBLEM.DepotNoRoad: return "depotNoRoad";
+    case PROBLEM.BusLodgeNoRoad: return "busLodgeNoRoad";
+    case PROBLEM.BusNoWay: return "busNoWay";
+    case PROBLEM.BusTooLong: return "busTooLong";
     case PROBLEM.LiftBend: return "liftBend";
     case PROBLEM.LiftTrainLimit: return "liftTrainLimit";
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
@@ -175,9 +178,9 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   if (p.code === PROBLEM.LiftNoPower) return { kind: "img", src: ICON_NO_POWER };
   if (p.code === PROBLEM.LiftRuin) return { kind: "img", src: ICON_DESTROYED };
   if (p.code === PROBLEM.LodgesAllOff || p.code === PROBLEM.LodgesSomeOff) return { kind: "img", src: ICON_TURNED_OFF };
-  if (p.code === PROBLEM.SignNoRoad || p.code === PROBLEM.LodgeNoRoad || p.code === PROBLEM.DepotNoRoad) return { kind: "img", src: ICON_NO_ROAD };
+  if (p.code === PROBLEM.SignNoRoad || p.code === PROBLEM.LodgeNoRoad || p.code === PROBLEM.DepotNoRoad || p.code === PROBLEM.BusLodgeNoRoad) return { kind: "img", src: ICON_NO_ROAD };
   if (p.code === PROBLEM.NoParkingNearLodge) return { kind: "img", src: ICON_PARKING };
-  if (p.code === PROBLEM.SkiDaysCannotReach) return { kind: "img", src: ICON_CANNOT_REACH };
+  if (p.code === PROBLEM.SkiDaysCannotReach || p.code === PROBLEM.BusNoWay || p.code === PROBLEM.BusTooLong) return { kind: "img", src: ICON_CANNOT_REACH };
   if (p.severity >= 2) return { kind: "glyph", src: GLYPH_WARNING, tone: "warn" };
   return { kind: "glyph", src: GLYPH_INFO, tone: "info" };
 }
@@ -204,6 +207,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.SkiDaysCannotReach: case PROBLEM.NoParkingNearLodge: case PROBLEM.LodgeNotSlopeside:
     case PROBLEM.SummitLodgeNotLiftServed: case PROBLEM.SchoolNoGreenRun: case PROBLEM.SchoolsNotLinked:
     case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.SkiDaysOutOfTime: case PROBLEM.DepotNoRoad:
+    case PROBLEM.BusLodgeNoRoad: case PROBLEM.BusNoWay: case PROBLEM.BusTooLong:
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
@@ -1945,6 +1949,8 @@ export const RULE_DIST_M = {
   plannerScanSide: 10000,
   /** the deepest cut or fill of a trail's regrade (C# TrailRegrade.MaxDepthM) */
   regradeDepth: 12,
+  /** people who live within this walk of a Ski Bus Stop take the bus (C# SkiBusCardRules.WalkM) */
+  busWalk: 500,
 } as const;
 
 /** The gas an avalanche cannon burns for one trail on one morning (C# AvalancheCannonRules.GasPerTrail). */

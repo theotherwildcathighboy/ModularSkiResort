@@ -73,6 +73,9 @@ const COST_TEXT: Readonly<Partial<Record<ProblemVariant, LocEntry>>> = {
   schoolNoGreenRun: HUB_LOC.lookSchool,
   trailLooseEnd: HUB_LOC.lookLooseEnd,
   depotNoRoad: HUB_LOC.lookDepotRoad,
+  busLodgeNoRoad: HUB_LOC.lookBusRoad,
+  busNoWay: HUB_LOC.lookBusRoad,
+  busTooLong: HUB_LOC.lookBusLong,
   hazardClosed: HUB_LOC.problemTipHazardClosed,
   hazardDebris: HUB_LOC.problemTipHazardDebris,
 };

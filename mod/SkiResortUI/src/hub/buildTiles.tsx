@@ -191,7 +191,7 @@ export function tileTip(e: OrderedBuildItem, t: Translate, key = ""): JSX.Elemen
         ...runStepRows(e.item, t),
         ROAD_OPTIONAL_LODGES.has(e.id) && <LocText key="road" entry={HUB_FMT.buildTipRoadOptional} args={{ DIST: numArg(RULE_DIST_M.catTrackLink, Unit.Length) }} />, // the cat track chain instead of city utilities
         LUXURY_LODGES.has(e.id) && <LocText key="lux" entry={HUB_FMT.buildTipLuxury} args={{ FULL: numArg(priceFullWith(LUXURY_PRICE_TOLERANCE), Unit.Money) }} />, // the luxury label and its price tolerance
-        k === "depot" && t(HUB_LOC.buildTipDepot),
+        k === "depot" && <LocText key="depot" entry={HUB_FMT.buildTipDepot} args={{ DIST: numArg(RULE_DIST_M.busWalk, Unit.Length) }} />,
         k === "school" && <IconText key="school" entry={HUB_LOC.buildTipSchool} />,
         k === "patrol" && <IconText key="patrol" entry={HUB_FMT.buildTipPatrol} args={{ DIST: numArg(RULE_DIST_M.patrol, Unit.Length) }} />,
         k === "cannon" && <LocText key="cannon" entry={HUB_FMT.buildTipCannon} args={{ DIST: numArg(RULE_DIST_M.cannon, Unit.Length), COST: numArg(CANNON_GAS, Unit.Money) }} />,

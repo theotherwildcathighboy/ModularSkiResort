@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 176;
+export const HUB_CONTRACT = 177;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -168,6 +168,10 @@ export const PROBLEM = {
   DepotNoLine: 39,  // no row uses it: the number stays taken
   SkiingOff: 40,  // guests do not ski after an error of the mod. `detail` = SKIING_OFF. sev 3 (all) or 2 (the way down only). `subject` = the sign
   LiftRuin: 42,  // a lift whose base or top station is destroyed (sev 2). `subject` = its base station. It stands for the LiftNoPower row
+  // Open Ski Bus Stops from which no bus drives (sev 2). `count` = how many, `subject` = the first one
+  BusLodgeNoRoad: 43,  // the hill lodge has no road
+  BusNoWay: 44,  // no road leads from the stop to it
+  BusTooLong: 45,  // the ride leaves no ski day
   LiftOut: 41,  // a lift takes no guests until the next load after an error of its own (sev 2). `subject` = its base station
 } as const;
 
@@ -224,7 +228,7 @@ export const CANNON_IDLE = { None: 0, NoZone: 1, TooLow: 2, NoPatrol: 3, Taken: 
 
 /** RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier (skiing a trail) and DeckSeat (a lunch seat) mirror the enum; RiderRow never carries them. */
-export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckSeat: 4 } as const;
+export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckSeat: 4, Bus: 5 } as const;
 
 /** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
@@ -766,7 +770,12 @@ export const CARD_FACT = {
   Purpose: 18, OwnState: 19, Upkeep: 20, Seats: 21, CarSpaces: 22, AreaJobs: 23, NeedsParking: 24, NeedsSeats: 25, Lessons: 26, HaInUse: 27,
   NeedsPatrol: 28, NeedsGroomer: 29, NeedsPump: 30, BusLodges: 31, NeedsBusLine: 32, TrailsMissed: 33, NoRestart: 34,
   CannonTrails: 35, CannonShots: 36, CannonGas: 37, CannonNoZone: 38, CannonTooLow: 39, CannonTaken: 40,
+  BusCount: 41, BusNext: 42, BusLastHome: 43, BusOnBoard: 44, BusBrought: 45, BusNoSeat: 46, BusMonthly: 47, NeedsBus: 48, NoBusWhy: 49,
 } as const;
+/** Why no bus drives from a Ski Bus Stop. C# BusWhyNot. */
+export const BUS_WHY_NOT = { None: 0, StopNoRoad: 1, NoLodge: 2, LodgeNoRoad: 3, NoWay: 4, AreaClosed: 5, NoOpenTrail: 6, TooLong: 7 } as const;
+/** How the time of a stop's next bus reads. C# BusDay. */
+export const BUS_DAY = { Today: 0, Tomorrow: 1, Now: 2 } as const;
 /** The a of a CannotWhy line. C# CardWhy. */
 export const CARD_WHY = { Zoned: 0, TooSmall: 1, TooFar: 2, NoTrails: 3, Industry: 4, Service: 5, PartOfOther: 6, Damaged: 7 } as const;
 
@@ -2196,6 +2205,39 @@ export interface OperationsArea {
   feedOff: boolean;
 }
 
+/** One Ski Bus Stop (C# SkiBusCardRules.Row), joined to its `buildings` row by entity. A number below 0 is not known and has no line. A stop
+ *  without a row: nothing is known, or it is switched off. */
+export interface BusStopRow {
+  stop: Entity;
+  buses: number;
+  maxBuses: number;
+  /** Of one bus. */
+  seats: number;
+  buyPrice: number;
+  sellPrice: number;
+  /** The city has the money and the stop has room; a bus can go. */
+  canBuy: boolean;
+  canSell: boolean;
+  /** Minutes since midnight, and BUS_DAY. */
+  nextMin: number;
+  nextDay: number;
+  lastMin: number;
+  /** People on its buses, of the seats of all of them. */
+  onBoard: number;
+  allSeats: number;
+  /** Since midnight: taken to the hill; found no seat (above 0). */
+  brought: number;
+  left: number;
+  /** Money a month: the building, all its buses, one bus. */
+  stopMonthly: number;
+  busesMonthly: number;
+  oneBusMonthly: number;
+  /** BUS_WHY_NOT. */
+  why: number;
+  /** AreaClosed: the month (0..11) the ski area opens in. */
+  openMonth: number;
+}
+
 /** The grooming sheds and pump houses (C# OperationsRowRules.State). */
 export interface OperationsState {
   /** Grooming needs a shed and snowmaking a pump house now. False = the season a city from an older version gets without them. */
@@ -2221,7 +2263,7 @@ export interface OperationsState {
 }
 
 /** SkierCardState.placeKind (C# SkierPlace). */
-export const SKIER_PLACE = { None: 0, Trail: 1, Lift: 2, Lodge: 3 } as const;
+export const SKIER_PLACE = { None: 0, Trail: 1, Lift: 2, Lodge: 3, Stop: 4 } as const;
 
 /** The skier card beside the game's selected-info panel. Shown for a selected citizen on a ski day, from its way to the lodge to its way
  *  home. C# keeps the last content for up to 2 s while the person is between two of its tables. */
@@ -2739,6 +2781,7 @@ export const BINDING = {
   guide: "guide",  // the opening guide
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
   operations: "operations",  // the grooming sheds and pump houses
+  busStops: "busStops",  // the Ski Bus Stops with their buses
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -2828,6 +2871,7 @@ export const TRIGGER = {
   joinLooseEnd: "joinLooseEnd",  // a trail row's Join loose end (trail): its loose ends bend onto the trails they stop short of
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
+  busUnits: "busUnits",  // buy or sell a bus of a Ski Bus Stop (stop, buy)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, SNOW_ORDER_STEP)
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
   hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
@@ -2946,6 +2990,7 @@ export const FALLBACK = {
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
   /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
   operations: { needed: true, notice: false, startMonth: 0, open: false, gunSeason: false, groomerBuy: 0, groomerSell: 0, groomerUpkeep: 0, pumpBuy: 0, pumpSell: 0, pumpUpkeep: 0, canBuyGroomer: false, canBuyPump: false, areas: [] } as OperationsState,
+  busStops: [] as readonly BusStopRow[],
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -3062,6 +3107,7 @@ export const snowLoads$: ValueBinding<readonly SnowLoad[]> = bindValue<readonly 
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 /** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */
 export const operations$: ValueBinding<OperationsState> = bindValue<OperationsState>(GROUP, BINDING.operations, FALLBACK.operations);
+export const busStops$: ValueBinding<readonly BusStopRow[]> = bindValue<readonly BusStopRow[]>(GROUP, BINDING.busStops, FALLBACK.busStops);
 
 // ---- triggers -----------------------------------------------------------------------------------
 
@@ -3184,6 +3230,7 @@ export const hubTriggers = {
   setLiftSummer: (lift: Entity, open: boolean): void => fire(TRIGGER.setLiftSummer, wire(lift), open),
   /** Buy (true) or sell (false) a groomer of a grooming shed or a pump of a pump house. C# checks the count and the city's money. */
   operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
+  busUnits: (stop: Entity, buy: boolean): void => fire(TRIGGER.busUnits, wire(stop), buy),
   /** Move a trail in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, step: number): void => fire(TRIGGER.snowOrderMove, wire(trail), step),
   addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),

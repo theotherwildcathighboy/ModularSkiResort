@@ -1740,7 +1740,9 @@
 
   /** The cards beside the game's selected-info panel (src/hub/SideCard.tsx), with the longest words each one has. */
   const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known",
-    "Ash Flat, building card, lodge", "Ash Flat, building card, patrol", "Ash Flat, building card, grooming shed", "Ash Flat, building card, bus stop",
+    "Ash Flat, building card, lodge", "Ash Flat, building card, patrol", "Ash Flat, building card, grooming shed", "Ash Flat, building card, bus stop, four buses",
+    "Ash Flat, building card, bus stop, people left behind", "Ash Flat, building card, bus stop, no bus 4", "Ash Flat, building card, bus stop, no bus 7", "Ash Flat, skier card, waiting for the ski bus",
+   
     "Ash Flat, snow report card", "Ash Flat, building card, cannot pay", "Ash Flat, building card, used as a lodge",
     "Ash Flat, building card, used, too far", "Ash Flat, building card, hotel", "Ash Flat, building card, hotel, outlines on", "Ash Flat, building card, too far"];
   /** The game's panel: alone, with a scroll bar, behind the family list, behind the stops of a transit line, and as tall as it gets. */
@@ -1883,8 +1885,8 @@
     }
     if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }
-    // 1.1 hub life: open folds by their text (foldText, a regex; every match), or every fold of the view (allFolds), and the Today card.
-    if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent) && !/foldRowOpen/.test(x.className))) { f.click(); await settle(); } }
+    // 1.1 hub life: open folds by their text (foldText, a regex; every match; "a;;b" opens a first, then b inside it), or every fold of the view (allFolds), and the Today card.
+    for (const part of (p.get("foldText") || "").split(";;").filter(Boolean)) { const re = new RegExp(part, "i"); for (const f of folds().filter((x) => re.test(x.textContent) && !/foldRowOpen/.test(x.className))) { f.click(); await settle(); } }
     if (p.get("allFolds")) { const n = folds().length; for (let i = 0; i < n; i++) { const f = folds()[i]; if (f && !/foldRowOpen/.test(f.className)) { f.click(); await settle(); } } }
     if (p.get("today")) { const b = q(cls("statusButton"), panel()); if (b) { b.click(); await settle(); } }
     if (p.get("page")) { for (let i = 1; i < Number(p.get("page")); i++) { const b = pagerButton("next"); if (b) { b.click(); await settle(); } } }

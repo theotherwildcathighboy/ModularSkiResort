@@ -184,6 +184,7 @@ const PANEL_BINDINGS = new Set([
   "liftLine$",
   "liftRiders$",
   "operations$",   // the grooming sheds and pump houses
+  "busStops$",   // the Ski Bus Stops
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
   "seasonReport$",   // the season page and the row that opens it
   "toolFacts$",   // the small card's numbers
@@ -246,6 +247,8 @@ const ENUM_PAIRS = [
   ["LIFT_SERVICE", "Systems/SkiLiftDayRules.cs", "LiftServiceState"],
   ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
   ["SKIER_PLACE", "Systems/SkierCardRules.cs", "SkierPlace"],
+  ["BUS_WHY_NOT", "Systems/SkiBusCardData.cs", "BusWhyNot"],
+  ["BUS_DAY", "Systems/SkiBusCardData.cs", "BusDay"],
   ["RUN_END", "Systems/SkiRunGraphRules.cs", "RunEnd"],
   ["LIFT_TOP_END", "Systems/SkiRunGraphRules.cs", "LiftTopEnd"],
   ["LIFT_FEED", "Systems/SkiLiftSpreadRules.cs", "LiftFeed"],  // contract 96 (r65)
