@@ -428,8 +428,11 @@ namespace SkiResortMod.Systems
                 if (place.Marker == Entity.Null || !Ahead.TryGetBuffer(vehicle, out DynamicBuffer<CarNavigationLane> ahead) || ahead.Length == 0)
                     return false;
                 int last = ahead.Length - 1;
-                if (ahead[last].m_Lane != place.Building || (ahead[last].m_Flags & Game.Vehicles.CarLaneFlags.TransformTarget) == 0)
+                CarNavigationLane end = ahead[last];
+                if (end.m_Lane != place.Building && end.m_Lane != place.Marker || (end.m_Flags & Game.Vehicles.CarLaneFlags.TransformTarget) == 0)
                     return false;
+                end.m_Lane = place.Building;   // the marker when the answer of a search came within one tick, while it still was the target
+                ahead[last] = end;
                 int first = last;
                 while (first > 0 && IsOn(ahead[first - 1].m_Lane, place.Edge))
                     first--;

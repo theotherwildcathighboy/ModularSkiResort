@@ -741,6 +741,8 @@ namespace SkiResortMod.Systems
                 bool atWreck = !crashed && Past.Contains(vehicle) && WaitAtWreck(vehicle, ref lane);
                 if (atWreck)
                     Lanes[vehicle] = lane;
+                if (place.Marker != Entity.Null && lane.m_Lane == place.Marker)
+                    lane.m_Lane = place.Building;   // see PullOver
                 if (!crashed && !ordered && place.Marker != Entity.Null && (lane.m_LaneFlags & Game.Vehicles.CarLaneFlags.TransformTarget) != 0 && lane.m_Lane == place.Building)
                     Pose(vehicle, place, ref lane);
                 bool arrived = !crashed && VehicleUtils.PathEndReached(lane) && (path.m_State & (PathFlags.Pending | PathFlags.Obsolete)) == 0;
