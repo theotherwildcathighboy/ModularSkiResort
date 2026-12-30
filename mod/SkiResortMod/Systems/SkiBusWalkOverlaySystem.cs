@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
                 if (m_Counting && m_CountJob.IsCompleted)
                     TakeCount();
                 SkiAreaRingOverlaySystem.DepotInHand depot = m_Rings.Depot;
-                if (!depot.Shown)
+                if (!depot.Shown || m_Rings.DepotSpot == SkiDayRules.DepotSpot.DropOff)   // nobody sets out from a drop-off at the hill
                 {
                     if (now - m_LastSeen > SkiBusWalkRules.HoldSeconds)
                     {
