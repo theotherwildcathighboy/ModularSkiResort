@@ -527,7 +527,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     <LocText key="l" entry={HUB_FMT.moneyPassTipLimit} args={{ N: numArg(Math.ceil((PASS_FULL_AT + PASS_SPAN) * guestWorth(worth, most) / worth * (counted > 0 ? ticket / counted : 1) - 1e-9), Unit.Integer) }} />,
     !!l && l.passSeasonPct >= 0 && l.passSeasonPct !== 100 && <LocText key="w" entry={HUB_FMT.moneyPassTipSeasonWorth} args={{ PCT: numArg(l.passSeasonPct, Unit.Percentage) }} />,
     t(HUB_LOC.moneyPassTipLocked),
-    locked && <LocText key="s" entry={HUB_FMT.moneyPassTipSeason} args={{ MONTH: monthName(firstMonth - 1, t) }} />,
+    locked && seasonMonth === 0 && <LocText key="n" entry={HUB_FMT.moneyPassTipSeasonNext} args={{ MONTH: monthName(firstMonth - 1, t) }} />,   // a year from now
+    locked && seasonMonth !== 0 && <LocText key="s" entry={HUB_FMT.moneyPassTipSeason} args={{ MONTH: monthName(firstMonth - 1, t) }} />,
     !!l && t(l.planOnDefault ? HUB_LOC.moneyPassTipPool : HUB_LOC.moneyPassTipOwnPlan),
     t(HUB_LOC.moneyPassTipResidents),
   ]} />;

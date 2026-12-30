@@ -107,7 +107,7 @@ function tileMark(v: HubView, l: ResortLive | null, unlinked: boolean): "≈" | 
 function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, month: number, t: Translate, noRiders: number,
   bt: BuildingsTile | null, off: boolean): JSX.Element {
   const opens = off && !unlinked ? seasonOpenMonth(l) : -1;
-  const offSeason = opens >= 0 && <LocText key="os" entry={HUB_FMT.tileTipOffSeason} args={{ MONTH: monthName(opens, t) }} />;
+  const offSeason = opens >= 0 ? <LocText key="os" entry={HUB_FMT.tileTipOffSeason} args={{ MONTH: monthName(opens, t) }} /> : off && !unlinked && t(HUB_LOC.tileTipOffSeasonPlain);
   switch (v) {
     case "overview":
       return <TipLines lines={[l && l.attraction >= 0 && !l.attractionHeld && { label: t(HUB_LOC.tileAttraction), value: numArg(l.attraction, Unit.Integer) },

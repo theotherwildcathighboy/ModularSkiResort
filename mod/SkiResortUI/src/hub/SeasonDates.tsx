@@ -56,7 +56,7 @@ export function SeasonDates({ sign, live, t }: { sign: Entity; live: ResortLive;
     : tips.map === "none" && t(HUB_LOC.seasonMapNone);
   const MONTH = monthName(now.close, t);
   const last = tips.last === "year" ? t(HUB_LOC.seasonYearTip) : tips.last === "own" ? <LocText key="l" entry={HUB_FMT.seasonLastTip} args={{ MONTH }} />
-    : <LocText key="l" entry={HUB_FMT.seasonLastMapTip} args={{ MONTH }} />;
+    : now.close >= 0 && <LocText key="l" entry={HUB_FMT.seasonLastMapTip} args={{ MONTH }} />;
   return (
     <div className={cx(styles.infoLine, styles.seasonRow)}>
       <div className={styles.infoLabel}>{t(HUB_LOC.seasonTitle)}</div>
