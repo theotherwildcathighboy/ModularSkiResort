@@ -41,6 +41,12 @@ namespace SkiResortMod.Systems
         /// <summary>People set out so that they are at the stop up to this long before the coach can leave.</summary>
         public const double MaxWait = 0.5;
 
+        /// <summary>Nobody waits longer than this at the stop for a coach that cannot be there in time.</summary>
+        public const double MostStopWait = 2.0;
+
+        /// <summary>The pace of a coach on the road is read over at least this many hours: a red light is no jam.</summary>
+        public const double PaceWindow = 0.5;
+
         /// <summary>The way home that a plan allows for until a ride taught it: twice the ride up. Never more than MostHome: one evening's jam
         /// would else end the service.</summary>
         public const double HomeFactor = 2.0, MostHome = 8.0;
@@ -60,6 +66,7 @@ namespace SkiResortMod.Systems
         public struct Offer
         {
             public bool Runs;
+            public bool Sure;       // the coach is at the stop, or near enough to be there in time. Only then people set out
             public double Ready;    // the coach can leave the stop
             public double Latest;   // it leaves by then
             public double Up;       // the ride
@@ -71,8 +78,17 @@ namespace SkiResortMod.Systems
         /// <summary>Where the coach is, for the next run.</summary>
         public enum At : byte { None = 0, Down = 1, Stop = 2, Up = 3, Hill = 4 }
 
-        /// <summary><paramref name="since"/>: the hour the coach left (Down, Up) or arrived (Stop, Hill), below 0 when that was yesterday.</summary>
-        public static Offer OfferOf(in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times, double hour, At at, double since, int seats)
+        /// <summary>The hours that a coach on the road still needs when the rest goes as well as the whole ride does as a rule.</summary>
+        public static double RestHours(double restM, double roadM, double rideHours) =>
+            restM >= 0.0 && roadM > 0.0 ? rideHours * Math.Min(restM / roadM, 2.0) : rideHours;
+
+        /// <summary>The hours it needs at the pace it drives now. 0: not on the road long enough to tell. In a jam: very many.</summary>
+        public static double PaceHours(double restM, double movedM, double movedHours) =>
+            !(movedHours >= PaceWindow) || !(restM > 0.0) ? 0.0 : restM * movedHours / Math.Max(movedM, 0.1);
+
+        /// <summary><paramref name="since"/>: the hour the coach left (Up) or arrived (Stop, Hill), below 0 when that was yesterday. On the way down
+        /// <paramref name="rest"/> is RestHours and <paramref name="pace"/> PaceHours, infinite for a coach that cannot drive now.</summary>
+        public static Offer OfferOf(in SkiBusRideRules.Day day, in SkiBusRideRules.RideTimes times, double hour, At at, double since, double rest, double pace, int seats)
         {
             var offer = new Offer { Seats = Math.Max(0, seats) };
             if (!day.Runs)
@@ -83,7 +99,7 @@ namespace SkiResortMod.Systems
                     offer.Ready = since + SkiBusRideRules.MinStand;
                     break;
                 case At.Down:
-                    offer.Ready = Math.Max(hour, since + times.Down(since)) + SkiBusRideRules.MinStand;
+                    offer.Ready = hour + rest + SkiBusRideRules.MinStand;
                     break;
                 default:
                     double leave = at == At.None ? Math.Max(hour, day.Start)
@@ -92,6 +108,9 @@ namespace SkiResortMod.Systems
                     break;
             }
             offer.Ready = Math.Max(offer.Ready, day.FirstLeave);
+            double sure = at == At.Down ? Math.Max(offer.Ready, hour + pace + SkiBusRideRules.MinStand) : offer.Ready;
+            offer.Sure = (at == At.Down || at == At.Stop) && sure + times.Up(sure) <= day.LastArrive;
+            offer.Ready = offer.Sure ? sure : offer.Ready;
             offer.Latest = SkiBusRideRules.LatestLeave(day, times, offer.Ready);
             offer.Up = times.Up(offer.Latest);
             offer.Runs = offer.Ready + times.Up(offer.Ready) <= day.LastArrive && hour <= offer.Latest;
@@ -128,7 +147,7 @@ namespace SkiResortMod.Systems
                 return BusAnswer.NoTimeHome;
             if (there + SkiDayRules.MinStayHours > closes)
                 return BusAnswer.NoTimeUp;
-            return offer.Seats <= 0 ? BusAnswer.NoSeat : hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
+            return offer.Seats <= 0 ? BusAnswer.NoSeat : !offer.Sure || hour + walkHours < offer.Ready - MaxWait ? BusAnswer.Early : BusAnswer.Planned;
         }
 
         /// <summary>The hour at the hill.</summary>

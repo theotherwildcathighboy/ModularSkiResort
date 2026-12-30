@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
                 return;
             m_BusScratch.Clear();
             m_BusScratch.AddRange(m_BusRiders.Values);
-            int off = 0;
+            int off = 0, left = 0;
             foreach (Rider r in m_BusScratch)
             {
                 try
@@ -187,8 +187,12 @@ namespace SkiResortMod.Systems
                     }
                     else if (view.AtStop && view.Open)
                         GetOn(r, view, now);
-                    else if (IsBusOver(r.Host, view, now))
+                    else if (IsBusOver(r.Host, view, now) || view.Late && now - r.HeldSince > (uint)(SkiBusPlanRules.MostStopWait * SkiDayRules.FramesPerHour))
+                    {
                         SendHome(r);
+                        m_SkiDays.BusLeft(r.Host);
+                        left++;
+                    }
                     else
                         Hide(r);
                 }
@@ -198,6 +202,8 @@ namespace SkiResortMod.Systems
                         throw;
                 }
             }
+            if (left > 0)
+                Mod.Log.Info($"SkiBus [people] {left} walk home from the stop: no coach comes, or none within {SkiBusPlanRules.MostStopWait:F0} h, at frame {now}");
             MoveCoachAnchors();
         }
 
@@ -338,6 +344,7 @@ namespace SkiResortMod.Systems
                     var r = new Rider { Body = m, State = CustodyState.Bus, Vehicle = a.Entity, Host = w.Stop, HeldSince = now, ReadyAt = now };
                     Board(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.Standing);
                     m_BusAboard.Add(r.Citizen);
+                    m_SkiDays.BusAtStop(r.Host);
                     // Arrived by the game's rule he is already "in" the stop: out of it again, as the game's own rides do (AmusementRideReleaseUtils)
                     if (em.Exists(r.Citizen) && em.HasComponent<CurrentBuilding>(r.Citizen))
                         em.RemoveComponent<CurrentBuilding>(r.Citizen);   // perf-sync-ok: right after Board, a structural change too

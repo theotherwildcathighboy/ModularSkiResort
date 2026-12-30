@@ -52,10 +52,12 @@ namespace ResortBatch
             for (int i = 0; i < 20; i++)
                 l = Rides.Learn(l, true, 6.0, 4.5);
             s_Check(Near(l.UpMorning, 4.5, 0.01) && l.Up(15.0) >= l.Up(6.0), w, "twenty equal rides: that ride, and the afternoon never reads shorter");
-            l = Rides.AtLeast(t, false, 5.0, 4.0);
-            s_Check(Near(l.DownMorning, 4.0, 0.01) && l.UpMorning == t.UpMorning && Rides.AtLeast(t, false, 5.0, 1.0).DownMorning == t.DownMorning, w,
-                    "gone after 4 h on the way: the ride takes at least 4 h; gone after 1 h teaches nothing");
-            Rides.RideTimes far = Rides.AtLeast(t, false, 1.0, 12.0), next = Rides.Relax(far, t);
+            Rides.RideTimes game = Rides.FromRoad(509.0), jam = Rides.Learn(game, false, 0.8, 11.5);
+            s_Check(Near(game.DownMorning, 2.8, 0.01) && Near(jam.DownMorning, 5.6, 0.01) && Rides.DayOf(true, 9.0, 22.0, jam).Runs && Near(Rides.DayOf(true, 9.0, 22.0, game).Start, 2.41, 0.01), w,
+                    "11.5 h for a ride of 2.8 h: one ride doubles the time at most, and the stop runs the next day");
+            Rides.RideTimes far = t;
+            far.DownMorning = 12.0;
+            Rides.RideTimes next = Rides.Relax(far, t);
             s_Check(Near(far.DownMorning, 12.0, 0.01) && !Rides.DayOf(true, 9.0, 16.5, far).Runs && Near(next.DownMorning, 6.75, 0.01) && Rides.DayOf(true, 9.0, 16.5, next).Runs, w,
                     "a ride of 12 h ends the service for a day, not for good");
         }
@@ -130,12 +132,13 @@ namespace ResortBatch
             s_Check(!Rides.LeavesTraffic(0.0, 0.0) && !Rides.LeavesTraffic(0.0, 0.99) && Rides.LeavesTraffic(0.0, 1.0), w, "in a queue it stays, after an hour on one spot it leaves the traffic");
             s_Check(!Rides.LeavesTraffic(0.09, 0.09) && Rides.LeavesTraffic(0.1, 0.1), w, "in a ring it leaves after 6 minutes");
 
-            // A second coach for a morning run whose first one is lost: only while the learned way still fits.
+            // A second coach for a morning run whose first one is lost: while the way still fits.
             Rides.RideTimes t = Known(2.0, 2.0);
             Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t);
             s_Check(Near(d.Start, 4.0, 0.01) && Rides.Due(d, t, 5.0, false, true), w, "lost after an hour: a new coach still makes the run");
-            Rides.RideTimes late = Rides.AtLeast(t, false, 4.0, 5.0);
-            s_Check(!Rides.Due(Rides.DayOf(true, 9.0, 16.5, late), late, 9.0, false, true), w, "lost at 09:00 after 5 h on the way: no second coach for that run");
+            s_Check(!Rides.Due(d, t, 9.0, false, true), w, "lost at 09:00: no second coach for that run");
+            s_Check(Rides.AccidentStand < 14400.0 / SkiDayRules.FramesPerHour && Rides.MostMissing > 14400.0 / SkiDayRules.FramesPerHour, w,
+                    "the replacement takes over before the game removes the wreck, and a coach without its parts goes later than any wreck");
 
             // The cars of a street: each waits for the one it is blocked by. A ring never moves, until its coach is out of the traffic.
             var random = new Random(421);
@@ -170,7 +173,7 @@ namespace ResortBatch
         {
             const string w = "bus weeks";
             var random = new Random(420);
-            int rides = 0, lastBuses = 0, loads = 0, lost = 0, early = 0, overStaid = 0, lateFirst = 0, firsts = 0, daysUp = 0, noLast = 0, wrongRemoved = 0, inLane = 0, longJams = 0, offDays = 0, offInRow = 0, tooLate = 0;
+            int rides = 0, lastBuses = 0, loads = 0, lost = 0, early = 0, overStaid = 0, lateFirst = 0, firsts = 0, daysUp = 0, noLast = 0, wrongRemoved = 0, inLane = 0, longJams = 0, offDays = 0, offInRow = 0;
             const int cities = 400;
             for (int city = 0; city < cities; city++)
             {
@@ -216,12 +219,6 @@ namespace ResortBatch
                     if (disturbed && there && random.Next(8000) == 0)   // the game took it
                     {
                         lost++;
-                        if (!atEnd && !double.IsNaN(leftHour))
-                        {
-                            times = Rides.AtLeast(times, !toStop, leftHour, now - since);
-                            tooLate += toStop && leftHour < 10.0 && hour < day.LastBus && Rides.Due(Rides.DayOf(true, 9.0, close, times), times, hour, false, true) && !Rides.EarlyHome(day, times, hour) &&
-                                       hour + (now - since) + way * 0.5 > 14.0 + 0.02 ? 1 : 0;
-                        }
                         broken = true;
                         there = owed = false;
                         continue;
@@ -290,7 +287,6 @@ namespace ResortBatch
             s_Check(overStaid == 0, w, $"a coach waits at the stop after its hour in {overStaid} minutes");
             s_Check(noLast == 0, w, $"{noLast} of {daysUp} days with a ride up have no last coach");
             s_Check(longJams > 100 && offInRow <= 1, w, $"{longJams} jams of 2 to 12 h on the way, {offDays} days without a coach after them, at most {offInRow} in a row");
-            s_Check(tooLate == 0, w, $"{tooLate} new coaches for a run that comes too late");
             s_Check(lateFirst * 20 <= firsts, w, $"{lateFirst} of {firsts} first coaches leave more than 45 minutes late once the rides are learned");
         }
     }

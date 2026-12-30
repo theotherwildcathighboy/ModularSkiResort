@@ -37,6 +37,7 @@ learned rides of the stop:
   morning time for a later ride, and doubles that for the way home.
 - The first real ride replaces the guess, and each later one moves the number halfway (`Learn`). There are six numbers: up before 10:00 and later, down before
   10:00 and later, home from 14:00 on, and home from 20:00 on. So a ride at 23:00 says nothing about one at 16:00.
+- One ride moves a number to at most twice its value (`MostLesson`). A ride with an accident or a missing road teaches nothing, and a lost coach teaches nothing.
 - A ride up before 05:15 teaches nothing. It is the empty coach after the last ride, in the late evening's traffic.
 - Memory only. A load starts with the guess again.
 
@@ -44,7 +45,8 @@ learned rides of the stop:
 
 The way from home to the hill:
 
-1. **Plan.** `SkiCoachSystem.TellPeople` gives `SkiDaySystem` the next run of each stop (`SkiBusPlanRules.Offer`). `BusHomesJob` finds the buildings with
+1. **Plan.** `SkiCoachSystem.TellPeople` gives `SkiDaySystem` the next run of each stop (`SkiBusPlanRules.Offer`). People set out only for a coach that
+   stands at the stop, or that is on the way down and in time (`Offer.Sure`, below). `BusHomesJob` finds the buildings with
    renters within 500 m. `ClaimJob` step D looks at one fifth of them per pass, from 04:00 on. A household or a tourist party has one roll a day. The free
    people who are awake go together. A child goes only with an adult of the household.
 2. **Tests.** `SkiBusPlanRules.Judge`: reaches the coach, skis 2 hours, and is home by bedtime, work or school. The way home counts as learned, at most
@@ -56,7 +58,11 @@ The way from home to the hill:
    way on foot from the coach, so this guest goes to the line of the nearest lift.
 
 - The claim aims at the stop first (`BusLeg.ToStop`) and then at the lodge (`BusLeg.AtHill`). It teaches no trip times.
-- No more run today for 2048 frames, or the area closes: the waiting people walk home.
+- No more run today for 2048 frames, or the area closes: the waiting people walk home. The same after 2 hours (`MostStopWait`) when the coach on its way
+  is not in time.
+- **In time.** The job adds up the road that is left: the lane, the `CarNavigationLane` buffer and the `PathElement` buffer. `RestHours` takes the usual
+  length of the ride for that part of the road. `PaceHours` takes the pace of the last 0.5 to 1 hour. The later of the two counts. A coach that cannot
+  drive now is not in time. Before this rule, 82 people set out for a coach that did 300 m in 3 hours in a jam.
 - A guest whom custody cannot take (the group cannot be split) walks into the stop. The game then finds something else for this guest.
 - After a load, the residents on the way to a stop get their claims back once (`FindBusGuests`). A tourist who still walks at that time does not.
 - The lodge of a stop is the hill lodge, or the lodge with a road that the coach drives to.
@@ -120,9 +126,43 @@ main thread, a read of `CarCurrentLane` waits for navigation. A measurement show
 The orders and the spawns read the job's list of coaches on the next tick. So the first tick after a load only holds, and a saved coach gets no
 twin. Of two coaches with one stop, the one with the higher index goes. `Coach [cost]` logs once per load.
 
-The game can still remove a coach that has no road to its target (`:352-363`). `SkiBus [lost]` says so, and the next ride that is due makes a new one.
-A lost ride took at least that long (`AtLeast`). So the system makes no new coach for a run that would come too late. When the times leave no ride in a
-day, they go halfway back to the first guess at midnight (`Relax`).
+A coach is lost only when its entity is gone. `SkiBus [lost]` names the cause, and the next ride that is due makes a new one. When the times leave no
+ride in a day, they go halfway back to the first guess at midnight (`Relax`).
+
+## Accidents
+
+All from 1.7.0f1. The game starts an accident on a road with traffic and picks a random moving car there (`RoadSafetySystem`, `AccidentSiteSystem`).
+Our coach is such a car.
+
+1. `ImpactSystem` adds `OutOfControl` and `InvolvedInAccident`. The car slides.
+2. `CarNavigationSystem.UpdateOutOfControl` (:638-668) sets `CarCurrentLane` and `Blocker` to their defaults and clears the path. The components stay on the
+   vehicle. So a place read from the lane was (0, 0), and the place now comes from `Transform`.
+3. `AccidentVehicleSystem` stops the car when it is slow. An undamaged car drives on when the police have secured the site, or after 14,400 frames.
+   A damaged car is deleted 14,400 frames (1.3 h) after the accident.
+
+In the second game test, three coaches went this way, each about 1.3 h after its last movement. The rule now:
+
+- The coach stays the coach of its stop, and nobody aboard is hurt. The people sit on our anchor, not in the `Passenger` buffer, and only that buffer
+  gets injuries (`AddInjuries`).
+- When it is at rest and 0.5 h (`AccidentStand`) have passed since the accident, a replacement takes over there: same ride, same target, same people. This holds for
+  each ride, with people or without.
+- The replacement is the same entity. The job does what `StartVehicle` and `ClearAccident` do, and it also takes `Damaged`, `Destroyed` and `OnFire` away.
+  The navigation then finds the nearest lane and asks for a new path. So no seat, anchor or save changes.
+- The accident site then has no car of ours. The game ends it, and a police car on its way turns back (`PoliceEmergencyDispatchSystem.ValidateSite`).
+
+## No road to the target
+
+A search without an answer sets `PathFlags.Failed`, and the AI removes a dummy with that mark at once (`TransportCarAISystem.cs:352-363`). A road is also
+missing for a short time: a vehicle that stands still blocks its lane for the pathfinder (`LaneDataSystem.CheckBlockage`, `RuleFlags.HasBlockage`). When it is the
+only road to the village, no path is left.
+
+- The job takes `Failed` away and sets `Pending`. So the coach waits as during any search. A save turns `Pending` into a new search.
+- It looks again each 0.25 h (`RoadAgain`). After 3 h (`RoadGiveUp`) the system removes it, and its people wait at their stop.
+
+## A coach without its parts
+
+The job sees only a coach with `CarCurrentLane`, `PathOwner` and `Target`. When the entity lives without one of them, the coach stays the coach of its stop
+and its people stay aboard. After 1.5 h (`MostMissing`) the system removes it.
 
 ## Jams
 
@@ -140,7 +180,7 @@ the coach of a stop at 9.6 km twice in one morning.
     (`CarNavigationSystem.UpdateNavigationTarget`), and the AI removes `Unspawned`.
 - So it is the same entity on the same ride all the time. Its start hour stays, and the ride teaches its true length. Nothing is removed and made again.
 - The job reads the queue ahead only for the log and for the ring rule. A ring farther ahead does not count: the game removes its vehicles.
-- The distance comes from `Odometer` and the place from the lane's `Curve`. So the job does not wait for the systems that move objects.
+- The distance comes from `Odometer`.
 - Not driven on a `Connection`, `Area`, `ParkingSpace` or `TransformTarget` lane.
 
 ## Spawn
@@ -173,7 +213,10 @@ system removes a dummy bus whose owner no longer exists.
 - `Coach [spawn]`, `SkiBus [run]` (each ride with its hours, what was expected, its jams, the people and their longest wait), `SkiBus [removed]`, `SkiBus [lost]`.
 - `SkiBus [morning]`: one per stop and morning. How many people live within the walk, were free and awake, planned, set out, boarded and arrived, and why
   the others did not go. Each person counts once, at the last test that person reached.
-- `SkiBus [people]`: a coach or a stop is gone, and what its people do.
+  It also says what became of those without a ride. They did something else on the way, or they waited at the stop and walked home.
+- `SkiBus [people]`: a coach or a stop is gone, or no coach comes, and what the people do.
+- `SkiBus [accident]`: the clock, the place and the name of the event, and when the coach drives on. `SkiBus [no road]`: the same for a missing road.
+- `SkiBus [stopped]`: the coach is there without the parts it drives with.
 - `SkiBus [jam]`: the clock, the place, the blocked vehicles ahead and whether there is a ring. There are three lines. The game wants to remove
   the coach (again only after 100 m). It leaves the traffic. It is back on the road.
 - `Coach [off]`: prefab missing. This session has no coach.

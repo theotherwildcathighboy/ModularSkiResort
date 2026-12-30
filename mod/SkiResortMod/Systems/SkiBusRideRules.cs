@@ -3,7 +3,7 @@
 // - RideTimes: the hours of a ride per stop, up, down and home, by the time of day. The road search gives the first guess, real rides
 //   teach the rest. Memory only.
 // - Day: today's hours of one stop. AtStop / AtHill: what a standing coach does now. Due: whether a missing coach is made now.
-// - LeavesTraffic: when a coach in a jam steps out of the traffic.
+// - LeavesTraffic: when a coach in a jam steps out of the traffic. The accident, the missing road: how long the coach stands.
 // Pure file: System only (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiCoachSystem.md
 
@@ -46,6 +46,8 @@ namespace SkiResortMod.Systems
         public const double LaterFactor = 2.0, HomeFactor = 2.0;
         /// <summary>The weight of a new ride in a learned time. The first real ride replaces the guess.</summary>
         public const double LearnWeight = 0.5;
+        /// <summary>One ride moves a learned time to at most this many times its value: a day with one long jam is no timetable.</summary>
+        public const double MostLesson = 2.0;
         /// <summary>A learned ride stays inside these hours: one jam or one jump of the clock never moves the timetable out of the day.</summary>
         public const double MinRide = 0.05, MaxRide = 12.0;
 
@@ -53,6 +55,14 @@ namespace SkiResortMod.Systems
         /// a ring within seconds, so most rings end before), and any coach that has not driven StillM in StillHold.</summary>
         public const double LoopHold = 0.1, StillHold = 1.0;
         public const float StillM = 10f;
+
+        /// <summary>After an accident a replacement takes the ride over on the spot when this much time has passed. The game itself lets a damaged
+        /// vehicle stand for 1.3 hours and then removes it.</summary>
+        public const double AccidentStand = 0.5;
+        /// <summary>A coach without a road to its target looks for one again after RoadAgain, and goes after RoadGiveUp.</summary>
+        public const double RoadAgain = 0.25, RoadGiveUp = 3.0;
+        /// <summary>A coach that is there but has lost the parts it drives with goes after this. Longer than any stand the game gives a wreck.</summary>
+        public const double MostMissing = 1.5;
 
         /// <summary>The hours of a ride, by direction and part of the day: down before 10:00, down for another run, the way home from HomeFrom on,
         /// and at night. A later time never reads shorter than the morning's.</summary>
@@ -84,7 +94,7 @@ namespace SkiResortMod.Systems
             byte bit = up ? (byte)(morning ? 1 : 2) : morning ? (byte)4 : leftHour < HomeFrom ? (byte)8 : leftHour < NightFrom ? RideTimes.HomeBit : RideTimes.NightBit;
             double weight = (times.Learned & bit) != 0 ? LearnWeight : 1.0;
             times.Learned |= bit;
-            double Next(double was) => Ride(was + (hours - was) * weight);
+            double Next(double was) => Ride(was + (Math.Min(hours, was * MostLesson) - was) * weight);
             switch (bit)
             {
                 case 1: times.UpMorning = Next(times.UpMorning); break;
@@ -95,15 +105,6 @@ namespace SkiResortMod.Systems
                 default: times.Night = Next(times.Night); break;
             }
             return times;
-        }
-
-        /// <summary>A ride that never arrived took at least <paramref name="hours"/>: no new coach for a run that would be too late.</summary>
-        public static RideTimes AtLeast(RideTimes times, bool up, double leftHour, double hours)
-        {
-            if (!(hours > (up ? times.Up(leftHour) : times.Down(leftHour))))
-                return times;
-            times.Learned = 0;   // in full, not halfway
-            return Learn(times, up, leftHour, hours);
         }
 
         /// <summary>A stop without rides learns nothing, so times too long for a day go halfway back to the road search's guess

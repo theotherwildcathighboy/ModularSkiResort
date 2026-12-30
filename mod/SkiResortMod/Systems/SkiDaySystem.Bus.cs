@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
         /// <summary>One stop's morning, for the log. Memory only.</summary>
         private sealed class BusMorning
         {
-            public int SetOut, Boarded, Arrived;
+            public int SetOut, AtStop, Boarded, Left, Arrived;   // Left: waited at the stop and walked home
             public readonly int[] Asking = new int[SkiBusPlanRules.Turns];   // per slice of homes, at its last look
             public bool Said;
         }
@@ -150,7 +150,9 @@ namespace SkiResortMod.Systems
             return people;
         }
 
+        internal void BusAtStop(Entity stop) => MorningOf(stop).AtStop++;
         internal void BusBoarded(Entity stop) => MorningOf(stop).Boarded++;
+        internal void BusLeft(Entity stop) => MorningOf(stop).Left++;
 
         /// <summary>A guest is on the ground at the hill, on his way to the lodge's door.</summary>
         internal void BusArrived(in BusArrival arrival)
@@ -372,7 +374,8 @@ namespace SkiResortMod.Systems
                 if (count[i] > 0)
                     why.Append(why.Length > 0 ? ", " : "").Append(count[i]).Append(' ').Append(s_BusWhy[i]);
             Mod.Log.Info(Invariant($"SkiBus [morning] stop {SkiLog.Ent(stop)}{(m_BusSinceLoad ? " since the load" : "")}: {people} people live within {SkiBusPlanRules.WalkM:F0} m, {free} free and awake at some time, ") +
-                         Invariant($"{planned} planned, {m.SetOut} set out, {m.Boarded} boarded, {m.Arrived} arrived at the hill. The others: {why}"));
+                         Invariant($"{planned} planned, {m.SetOut} set out, {m.AtStop} came to the stop, {m.Boarded} boarded, {m.Arrived} arrived at the hill. ") +
+                         Invariant($"No ride: {math.max(0, m.SetOut - m.AtStop)} did something else on the way, {m.Left} waited at the stop and walked home. The others: {why}"));
         }
 
         /// <summary>The offers into the job's list, and the search for homes when it is due. Main thread, no job of ours runs.</summary>
