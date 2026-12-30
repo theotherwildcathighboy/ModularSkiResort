@@ -2165,7 +2165,7 @@
   "SkiResort.Hub.BUILD_SHORT[School]": "Teaches on green trails and cat tracks.",
   "SkiResort.Hub.BUILD_SHORT[School]@EU": "Teaches on green and blue trails and cat tracks.",
   "SkiResort.Hub.BUILD_SHORT[Depot]": "Brings people from a neighborhood to the hill by bus, and home again.",
-  "SkiResort.Hub.BUILD_TIP_DEPOT": "The ski bus picks up people who live within {DIST} of the stop. It seats 80, and riding is free. A bus costs 1,500 a month, plus 300 a month for each km (straight line) to the nearest hill lodge.",
+  "SkiResort.Hub.BUILD_TIP_DEPOT": "The free ski bus has 80 seats and picks up people who live within {DIST} of the stop. Each bus costs 1,500 a month, plus 300 a month for each km (straight line) to the nearest hill lodge.",
   "SkiResort.Hub.BUILD_SHORT[Patrol]": "Covers the steep trails nearby.",
   "SkiResort.Hub.BUILD_SHORT[GroomingShed]": "The snow groomers' garage.",
   "SkiResort.Hub.BUILD_SHORT[PumpHouse]": "Houses the snowmaking pumps.",

@@ -2326,7 +2326,7 @@ export const HUB_FMT = {
   problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise the score of these lodges, end a running lift within {LIFT} of them or build a lift to a trail within {TRAIL}."],
   buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} that links to a lodge or Ski Bus Stop with a road. A cat track brings utilities but no guests."],
   buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Raises the score of <icon:black> and <icon:dblack> trails within {DIST} by 15%. Those without a lift still score at least 70%."],
-  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "The ski bus picks up people who live within {DIST} of the stop. It seats 80, and riding is free. A bus costs 1,500 a month, plus 300 a month for each km (straight line) to the nearest hill lodge."],
+  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "The free ski bus has 80 seats and picks up people who live within {DIST} of the stop. Each bus costs 1,500 a month, plus 300 a month for each km (straight line) to the nearest hill lodge."],
   buildTipCannon: ["SkiResort.Hub.BUILD_TIP_CANNON", "Reaches {DIST} and needs a patrol building in the ski area. Gas costs {COST} per trail on each morning the cannon fires."],
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above."],
   slopeOverlayTipEu: ["SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15%, blue to 25%, red to 40%, black to 60%, ski route above."],
