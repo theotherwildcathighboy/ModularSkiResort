@@ -267,6 +267,16 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
+        /// <summary>How many buses more find a place at this end.</summary>
+        private int FreePlaces(Entity end, uint frame)
+        {
+            EndPlaces places = PlacesOf(end, frame);
+            int free = 0;
+            for (int i = 0; places != null && i < places.Count; i++)
+                free += IsFree(end, null, i) ? 1 : 0;
+            return places == null ? 1 : free;
+        }
+
         private bool IsFree(Entity end, Coach bus, int place)
         {
             foreach (Coach other in m_Coaches.Values)

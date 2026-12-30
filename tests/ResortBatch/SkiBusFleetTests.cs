@@ -23,6 +23,7 @@ namespace ResortBatch
         {
             s_Check = check;
             OneBus();
+            Morning();
             Sale();
             Leads();
             AtTheCurb();
@@ -50,7 +51,7 @@ namespace ResortBatch
                 people.Up = home.Ready + home.Skiing;
                 buses.Clear();
                 bool asked = people.Any || !ranUp && d.Runs && hour >= d.Start && hour < d.LastBus;
-                bool isDue = Fleet.Due(d, t, hour, ranUp, people, new Rides.Home { Ready = home.Waiting, Waiting = home.Waiting, Skiing = home.Skiing, Seats = 80, Longest = home.Longest }, buses, true);
+                bool isDue = Fleet.Due(d, t, hour, ranUp, people, new Rides.Home { Ready = home.Waiting, Waiting = home.Waiting, Skiing = home.Skiing, Seats = 80, Longest = home.Longest }, buses, 1, 1);
                 home.Ready = home.Waiting;
                 wrong += isDue != Rides.Due(d, t, hour, ranUp, people.Any, home) ? 1 : 0;
                 due += isDue ? 1 : 0;
@@ -68,6 +69,75 @@ namespace ResortBatch
             }
             s_Check(wrong == 0 && parked > 1000 && go > 10000 && remove > 1000 && due > 10000, w,
                     $"{states} states of a stop with one bus: {wrong} answers are not those of the timetable ({go} go, {remove} remove, {parked} park, {due} new ones)");
+        }
+
+        /// <summary>The buses at the hill before the first run: each one that finds a place at the stop is there in time, one after the other.</summary>
+        private static void Morning()
+        {
+            const string w = "bus morning";
+            int late = 0, block = 0, few = 0, stayed = 0, mornings = 0;
+            double first = 24.0;
+            var random = new Random(4204);
+            for (int i = 0; i < 4000; i++)
+            {
+                Rides.RideTimes t = Rides.FromRoad((0.2 + 1.8 * random.NextDouble()) * 182.0);
+                Rides.Day day = Rides.DayOf(true, 9.0, 16.5, t, random.Next(2) == 0);
+                int owned = 2 + random.Next(3), places = 1 + random.Next(4), there = random.Next(Math.Min(owned, places) + 1), atLodge = random.Next(owned - there + 1);
+                var buses = new List<Fleet.Bus>();
+                var due = new List<double>();
+                for (int k = 0; k < there + atLodge; k++)
+                {
+                    buses.Add(At(k < there ? Plan.At.Stop : Plan.At.Hill, 0, 0, k == 0 || k == there));
+                    due.Add(double.NaN);
+                }
+                double last = -10.0;
+                for (int minute = 0; minute / 60.0 < day.FirstLeave; minute += 3)
+                {
+                    double hour = minute / 60.0;
+                    for (int k = 0; k < buses.Count; k++)
+                    {
+                        Fleet.Bus b = buses[k];
+                        if (b.Where == Plan.At.Down && hour >= due[k])
+                            b.Where = Plan.At.Stop;
+                        b.Stood = b.Where == Plan.At.Down ? hour - (due[k] - t.Down(3.0)) : 1.0 + hour;
+                        buses[k] = b;
+                    }
+                    int free = places - buses.FindAll(b => b.Where == Plan.At.Stop || b.Where == Plan.At.Down).Count;
+                    bool made = buses.Count < owned && Fleet.Due(day, t, hour, false, new Rides.People { Seats = 80 }, new Rides.Home { Seats = 80 }, buses, owned, free);
+                    if (made)
+                    {
+                        buses.Add(At(Plan.At.Down));
+                        due.Add(hour + t.Down(3.0));
+                    }
+                    for (int k = 0; k < buses.Count && !made; k++)
+                        if (buses[k].Where == Plan.At.Hill && Fleet.Decide(day, t, hour, false, new Rides.People { Seats = 80 }, new Rides.Home { Seats = 80 }, buses, k, free > 0, out _) == Order.Go)
+                        {
+                            Fleet.Bus b = buses[k];
+                            b.Where = Plan.At.Down;
+                            b.Stood = 0.0;
+                            b.Loads = false;
+                            buses[k] = b;
+                            due[k] = hour + t.Down(3.0);
+                            free--;
+                            block += hour - last < Fleet.MorningGap - 1e-9 ? 1 : 0;
+                            last = hour;
+                            break;
+                        }
+                    if (made)
+                    {
+                        block += hour - last < Fleet.MorningGap - 1e-9 ? 1 : 0;
+                        last = hour;
+                        first = Math.Min(first, hour);
+                    }
+                }
+                mornings++;
+                int down = buses.FindAll(b => b.Where == Plan.At.Down).Count, at = buses.FindAll(b => b.Where == Plan.At.Stop).Count;
+                late += down;
+                few += at + down < Math.Min(owned, places) ? 1 : 0;
+                stayed += at + down > places ? 1 : 0;
+            }
+            s_Check(late == 0 && few == 0 && stayed == 0 && block == 0 && first >= Rides.EarliestStart, w,
+                    $"{mornings} mornings with 2 to 4 buses, up to 2 hours away: {late} buses still on the way at the first departure, {few} times too few, {stayed} times more than places, {block} made as a block, the first at {Rides.Clock(first)}");
         }
 
         private static int Some(Random random) => random.Next(2) == 0 ? 0 : random.Next(120);
@@ -213,19 +283,20 @@ namespace ResortBatch
             foreach (int places in new[] { 4, 1 })
                 for (int owned = 1; owned <= 4; owned++)
                 {
-                    int most = 0, brought = 0, left = 0, stay = 0, together = 0, overlap = 0, noSeat = 0, own = 0, full = 0;
+                    int most = 0, brought = 0, left = 0, stay = 0, together = 0, overlap = 0, noSeat = 0, own = 0, full = 0, late = 0, block = 0;
                     for (int city = 0; city < 12; city++)
-                        Week(new Random(4300 + city), owned, places, ref most, ref brought, ref left, ref stay, ref together, ref overlap, ref noSeat, ref own, ref full);
+                        Week(new Random(4300 + city), owned, places, ref most, ref brought, ref left, ref stay, ref together, ref overlap, ref noSeat, ref own, ref full, ref late, ref block);
                     if (places == 4)
                         byBuses[owned] = brought;
                     s_Check(most <= owned && stay == 0 && together == 0 && overlap == 0 && full == 0 && own * 50 <= brought, w,
                             $"{owned} bus(es), {places} place(s): {brought / 60} people a day, {noSeat / 60} without a seat, at most {most} on the road, {stay} not home at the end, {own} went home by other ways, {left} walked home from the stop, " +
                             $"{together} left less than a quarter of an hour after another with people, {overlap} buses too many at the stop, {full} too full");
+                    s_Check(late == 0 && block == 0, w, $"{owned} bus(es), {places} place(s): {late} are not at the stop when the first one can leave, {block} came as a block");
                 }
             s_Check(byBuses[2] > byBuses[1] * 1.7 && byBuses[3] > byBuses[2] * 1.2 && byBuses[4] > byBuses[3], w, $"more buses bring more people: {byBuses[1] / 60}, {byBuses[2] / 60}, {byBuses[3] / 60} and {byBuses[4] / 60} a day");
         }
 
-        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full)
+        private static void Week(Random random, int owned, int places, ref int most, ref int brought, ref int left, ref int stay, ref int together, ref int overlap, ref int noSeat, ref int own, ref int full, ref int late, ref int block)
         {
             const int days = 5, seats = 80;
             const double close = 16.5;
@@ -238,7 +309,7 @@ namespace ResortBatch
             var order = new List<int>();
             bool ranUp = false;
             int ids = 0;
-            double lastLoaded = -10.0;
+            double lastLoaded = -10.0, lastMade = -10.0;
             var said = new Dictionary<Man, BusAnswer>();
             int wasStop = -1, wasHill = -1;
             const int step = 3;
@@ -366,8 +437,17 @@ namespace ResortBatch
                 stop = Load(cars, buses, order, Plan.At.Stop, now, ref wasStop);
                 hill = Load(cars, buses, order, Plan.At.Hill, now, ref wasHill);
                 bool free = cars.FindAll(c => c.Down && c.HasPlace).Count < places;
-                if (cars.Count < owned && Fleet.Due(day, times, hour, ranUp, people, home, buses, free))
+                if (cars.Count < owned && Fleet.Due(day, times, hour, ranUp, people, home, buses, owned, places - cars.FindAll(c => c.Down && c.HasPlace).Count))
+                {
+                    if (!ranUp && hour < day.FirstLeave)
+                    {
+                        block += now - lastMade < Fleet.MorningGap - 1e-9 ? 1 : 0;
+                        lastMade = now;
+                    }
                     cars.Add(new Car { Id = ids++, Down = true, HasPlace = free, Since = now, Arrives = now + times.Down(hour) });
+                }
+                if (open && day.Runs && Math.Abs(hour - Math.Floor(day.FirstLeave * 20.0) / 20.0) < 1e-6)
+                    late += Math.Max(0, Math.Min(owned, places) - cars.FindAll(c => c.Down && c.AtEnd).Count);
                 most = Math.Max(most, cars.Count);
                 // who gets on
                 Car up = stop >= 0 ? cars[stop] : null, down = hill >= 0 ? cars[hill] : null;
