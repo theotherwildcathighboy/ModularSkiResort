@@ -86,6 +86,7 @@ export const HUB_LOC = {
   busBrought: ["SkiResort.Hub.BUS_STOP[Brought]", "Skiers brought today"],
   busNoSeat: ["SkiResort.Hub.BUS_STOP[NoSeat]", "No seat today"],
   busMonthly: ["SkiResort.Hub.BUS_STOP[Monthly]", "Ski buses"],
+  busNightTip: ["SkiResort.Hub.BUS_STOP_TIP[Night]", "The buses stay at the stop overnight."],
   busNextTip: ["SkiResort.Hub.BUS_STOP_TIP[Next]", "The first bus arrives about when the lifts open. On a slow road, the bus leaves earlier."],
   busLastTip: ["SkiResort.Hub.BUS_STOP_TIP[Last]", "The last bus leaves the hill lodge about an hour after the lifts close."],
   busBroughtTip: ["SkiResort.Hub.BUS_STOP_TIP[Brought]", "People this stop's buses took to the hill since midnight."],

@@ -1602,7 +1602,7 @@
     S["Ash Flat (runs, lifts, problems), avalanche cannons without a patrol"] = ashWith({ buildings: cannonRows(true) });
     // Ski Bus Stops (busStops): one bus, four buses with one at the stop, full buses with people left behind, one whose buses are not known; and one per
     // reason why no bus runs (4: the longest), the first of them closed for the summer without a known month
-    const busRow = (stop, o) => Object.assign({ stop, buses: 1, maxBuses: 4, seats: 80, buyPrice: 60000, sellPrice: 30000, canBuy: true, canSell: false, nextMin: 555, nextDay: 0, lastMin: 1080,
+    const busRow = (stop, o) => Object.assign({ stop, buses: 1, maxBuses: 4, seats: 80, buyPrice: 45000, sellPrice: 22500, canBuy: true, canSell: false, nextMin: 555, nextDay: 0, lastMin: 1080,
       onBoard: 31, allSeats: 80, brought: 118, left: -1, stopMonthly: 2000, busesMonthly: 3300, oneBusMonthly: 3300, why: 0, openMonth: -1 }, o);
     const noBus = (stop, why, o) => busRow(stop, Object.assign({ nextMin: -1, lastMin: -1, onBoard: -1, allSeats: -1, brought: -1, why }, o));
     const withStops = (rows) => { const own = buildings.filter((r) => r.building.index !== 445), at = own.findIndex((r) => r.sign !== SIGN);

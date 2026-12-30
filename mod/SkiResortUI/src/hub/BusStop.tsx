@@ -64,10 +64,11 @@ export function BusStopFold({ s, t }: { s: BusStopRow; t: Translate }): JSX.Elem
     <>
       {s.buses >= 0 && (
         <InfoLine sub label={t(HUB_LOC.busCount)} value={ofMax(s.buses, s.maxBuses)}
-          tip={s.seats >= 0 || s.oneBusMonthly >= 0 ? <TipLines lines={[
+          tip={<TipLines lines={[
             s.seats >= 0 && <LocText key="seats" entry={HUB_FMT.busSeatsTip} args={{ SEATS: n(s.seats) }} />,
             s.oneBusMonthly >= 0 && <LocText key="cost" entry={HUB_FMT.busCostTip} args={{ COST: monthly(s.oneBusMonthly) }} />,
-          ]} /> : undefined} />
+            t(HUB_LOC.busNightTip),
+          ]} />} />
       )}
       {s.buses >= 0 && (s.buyPrice >= 0 || s.sellPrice >= 0) && (
         <div className={styles.opsActions}>

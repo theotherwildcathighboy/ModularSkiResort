@@ -4546,9 +4546,9 @@ function run(srcDir) {
           [folds(null), folds({}), folds({ buses: 1 }), folds({ nextMin: 0 }), folds({ lastMin: 0 }), folds({ onBoard: 0 }), folds({ brought: 0 }), folds({ left: 3 }), folds({ buses: 1 }, op(K.Patrol, ST.Open)), BR.buildingFold(stop, null, null).any],
           [false, false, true, true, true, true, true, true, false, false]);
         const busTsx = fs.readFileSync(path.join(srcDir, "hub", "BusStop.tsx"), "utf8");
-        eq("TB.19 every reason why no bus runs has its text, and no player text says where a bus spends the night",
+        eq("TB.19 every reason why no bus runs has its text, and one text says where a bus spends the night",
           [Object.keys(BIND.BUS_WHY_NOT).filter((k) => k !== "None" && !busTsx.includes("[BUS_WHY_NOT." + k + "]:")),
-            fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8").split("\n").filter((l) => /BUS_(STOP|WHY)/.test(l) && /\b(over)?night|\bparks?\b/i.test(l))], [[], []]);
+            fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8").split("\n").filter((l) => /BUS_(STOP|WHY)/.test(l) && /\b(over)?night|\bparks?\b/i.test(l)).map((l) => /"([^"]+)"/.exec(l)[1])], [[], ["SkiResort.Hub.BUS_STOP_TIP[Night]"]]);
       }
       const idleLine = fs.readFileSync(path.join(srcDir, "hub", "BuildingsView.tsx"), "utf8");
       eq("TB.17 the row has a line for every CANNON_IDLE but the last, which is the rest", Object.keys(CI).slice(0, 4).filter((k) => !idleLine.includes("CANNON_IDLE." + k)), []);

@@ -28,7 +28,7 @@ namespace BindingBatch
 
         private static SkiBusCard Bus() => new SkiBusCard
         {
-            Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 60000, SellPrice = 30000, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
+            Known = true, Buses = 2, MaxBuses = 4, Seats = 80, BuyPrice = 45000, SellPrice = 22500, NextUpHour = 9.25, LastHomeHour = 18.0, OnBoard = 31, BroughtToday = 118,
             LeftToday = 0, StopMonthly = 2000, BusesMonthly = 6600, OneBusMonthly = 3300,
         };
 
@@ -84,7 +84,7 @@ namespace BindingBatch
             check(Lines(b).Contains("BusNoSeat(57") && !Lines(b).Contains("NeedsBus"), W, "a stop with all its buses gets no advice to buy one: " + Lines(b));
 
             // money
-            check(Of(Bus(), money: 60000).CanBuy && !Of(Bus(), money: 59999).CanBuy && Of(Bus()).CanSell && !Of(b).CanBuy, W, "the price in the city's money, and room at the stop");
+            check(Of(Bus(), money: 45000).CanBuy && !Of(Bus(), money: 44999).CanBuy && Of(Bus()).CanSell && !Of(b).CanBuy, W, "the price in the city's money, and room at the stop");
             b.Buses = 1;
             check(!Of(b).CanSell, W, "the last bus stays");
             b = Bus();

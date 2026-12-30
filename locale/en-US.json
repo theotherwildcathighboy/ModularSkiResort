@@ -1598,6 +1598,7 @@
   "SkiResort.Hub.BUS_STOP[Brought]": "Skiers brought today",
   "SkiResort.Hub.BUS_STOP[NoSeat]": "No seat today",
   "SkiResort.Hub.BUS_STOP[Monthly]": "Ski buses",
+  "SkiResort.Hub.BUS_STOP_TIP[Night]": "The buses stay at the stop overnight.",
   "SkiResort.Hub.BUS_STOP_TIP[Next]": "The first bus arrives about when the lifts open. On a slow road, the bus leaves earlier.",
   "SkiResort.Hub.BUS_STOP_TIP[Last]": "The last bus leaves the hill lodge about an hour after the lifts close.",
   "SkiResort.Hub.BUS_STOP_TIP[Brought]": "People this stop's buses took to the hill since midnight.",
