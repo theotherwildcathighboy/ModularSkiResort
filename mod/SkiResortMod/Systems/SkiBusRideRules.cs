@@ -3,6 +3,7 @@
 // - RideTimes: the hours of a ride per stop, up, down and home, by the time of day. The road search gives the first guess, real rides
 //   teach the rest. Memory only.
 // - Day: today's hours of one stop. AtStop / AtHill: what a standing coach does now. Due: whether a missing coach is made now.
+// - LeavesTraffic: when a coach in a jam steps out of the traffic.
 // Pure file: System only (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiCoachSystem.md
 
@@ -45,6 +46,11 @@ namespace SkiResortMod.Systems
         /// <summary>A learned ride stays inside these hours: one jam or one jump of the clock never moves the timetable out of the day.</summary>
         public const double MinRide = 0.05, MaxRide = 12.0;
 
+        /// <summary>A coach in a ring of vehicles that wait for each other leaves the traffic after LoopHold (the game removes the other vehicles of
+        /// a ring within seconds, so most rings end before), and any coach that has not driven StillM in StillHold.</summary>
+        public const double LoopHold = 0.1, StillHold = 1.0;
+        public const float StillM = 10f;
+
         /// <summary>The hours of a ride, by direction and part of the day: down before 10:00, down for another run, and the way home from HomeFrom
         /// on. A later time never reads shorter than the morning's.</summary>
         public struct RideTimes
@@ -81,6 +87,28 @@ namespace SkiResortMod.Systems
                 times.DownLater = Next(times.DownLater);
             else
                 times.Home = Next(times.Home);
+            return times;
+        }
+
+        /// <summary>A ride that never arrived took at least <paramref name="hours"/>: no new coach for a run that would be too late.</summary>
+        public static RideTimes AtLeast(RideTimes times, bool up, double leftHour, double hours)
+        {
+            double was = up ? times.Up(leftHour) : times.Down(leftHour);
+            return hours > was ? Learn(times, up, leftHour, was + (hours - was) / LearnWeight) : times;
+        }
+
+        /// <summary>A stop without rides learns nothing, so times too long for a day go halfway back to the road search's guess
+        /// <paramref name="first"/>: one bad day never ends its service.</summary>
+        public static RideTimes Relax(RideTimes times, in RideTimes first)
+        {
+            if (!times.Known || !first.Known)
+                return times;
+            double Next(double was, double guess) => was + (guess - was) * LearnWeight;
+            times.UpMorning = Next(times.UpMorning, first.UpMorning);
+            times.UpLater = Next(times.UpLater, first.UpLater);
+            times.DownMorning = Next(times.DownMorning, first.DownMorning);
+            times.DownLater = Next(times.DownLater, first.DownLater);
+            times.Home = Next(times.Home, first.Home);
             return times;
         }
 
@@ -169,6 +197,10 @@ namespace SkiResortMod.Systems
                 return false;
             return hour >= day.LastBus ? hour < day.LastBus + LastBusLate : Worth(day, times, hour) || EarlyHome(day, times, hour);
         }
+
+        /// <summary>A coach in a jam becomes a vehicle that waits for room beside the road: it blocks nobody and drives on when there is room.
+        /// <paramref name="ringHours"/>: how long it has been part of a ring, 0 = it is in none. <paramref name="stillHours"/>: how long it stands.</summary>
+        public static bool LeavesTraffic(double ringHours, double stillHours) => ringHours >= LoopHold || stillHours >= StillHold;
 
         /// <summary>07:30 as text, for the log.</summary>
         public static string Clock(double hour)

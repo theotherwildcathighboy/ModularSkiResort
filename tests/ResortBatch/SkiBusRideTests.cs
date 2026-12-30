@@ -20,6 +20,7 @@ namespace ResortBatch
             Times();
             Hours();
             Stands();
+            Jams();
             Weeks();
         }
 
@@ -48,6 +49,12 @@ namespace ResortBatch
             for (int i = 0; i < 20; i++)
                 l = Rides.Learn(l, true, 6.0, 4.5);
             s_Check(Near(l.UpMorning, 4.5, 0.01) && l.Up(15.0) >= l.Up(6.0), w, "twenty equal rides: that ride, and the afternoon never reads shorter");
+            l = Rides.AtLeast(t, false, 5.0, 4.0);
+            s_Check(Near(l.DownMorning, 4.0, 0.01) && l.UpMorning == t.UpMorning && Rides.AtLeast(t, false, 5.0, 1.0).DownMorning == t.DownMorning, w,
+                    "gone after 4 h on the way: the ride takes at least 4 h; gone after 1 h teaches nothing");
+            Rides.RideTimes far = Rides.AtLeast(t, false, 1.0, 12.0), next = Rides.Relax(far, t);
+            s_Check(Near(far.DownMorning, 12.0, 0.01) && !Rides.DayOf(true, 9.0, 16.5, far).Runs && Near(next.DownMorning, 6.75, 0.01) && Rides.DayOf(true, 9.0, 16.5, next).Runs, w,
+                    "a ride of 12 h ends the service for a day, not for good");
         }
 
         private static void Hours()
@@ -94,19 +101,62 @@ namespace ResortBatch
                     !Rides.Due(d, t, 18.0), w, "a missing coach: for a ride worth it, and as the last coach until 18:00");
         }
 
+        private static void Jams()
+        {
+            const string w = "bus jams";
+            s_Check(!Rides.LeavesTraffic(0.0, 0.0) && !Rides.LeavesTraffic(0.0, 0.99) && Rides.LeavesTraffic(0.0, 1.0), w, "in a queue it stays, after an hour on one spot it leaves the traffic");
+            s_Check(!Rides.LeavesTraffic(0.09, 0.09) && Rides.LeavesTraffic(0.1, 0.1), w, "in a ring it leaves after 6 minutes");
+
+            // A second coach for a morning run whose first one is lost: only while the learned way still fits.
+            Rides.RideTimes t = Known(2.0, 2.0);
+            Rides.Day d = Rides.DayOf(true, 9.0, 16.5, t);
+            s_Check(Near(d.Start, 4.0, 0.01) && Rides.Due(d, t, 5.0), w, "lost after an hour: a new coach still makes the run");
+            Rides.RideTimes late = Rides.AtLeast(t, false, 4.0, 5.0);
+            s_Check(!Rides.Due(Rides.DayOf(true, 9.0, 16.5, late), late, 9.0), w, "lost at 09:00 after 5 h on the way: no second coach for that run");
+
+            // The cars of a street: each waits for the one it is blocked by. A ring never moves, until its coach is out of the traffic.
+            var random = new Random(421);
+            int freed = 0, waited = 0, stuck = 0, early = 0;
+            for (int round = 0; round < 2000; round++)
+            {
+                int cars = 3 + random.Next(20), coach = random.Next(cars);
+                bool isRing = round % 2 == 0;
+                int release = isRing ? -1 : random.Next(180);   // the minute the head of a queue drives on
+                bool outOfTraffic = false, moving = false;
+                int minute = 0, movedAt = -1;
+                for (; minute < 600 && movedAt < 0; minute++)
+                {
+                    if (!outOfTraffic && Rides.LeavesTraffic(isRing ? minute / 60.0 : 0.0, minute / 60.0))
+                    {
+                        outOfTraffic = true;
+                        early += minute < (isRing ? 6 : 60) ? 1 : 0;
+                        freed += isRing ? 1 : 0;
+                        waited += isRing ? 0 : 1;
+                    }
+                    moving = isRing ? outOfTraffic : minute >= release;   // the car behind the coach drives on, then the next one, up to the coach
+                    if (moving)
+                        movedAt = minute + (isRing ? cars : coach);
+                }
+                stuck += movedAt < 0 ? 1 : 0;
+            }
+            s_Check(freed == 1000 && waited > 500 && stuck == 0 && early == 0, w, $"1000 rings end by themselves, {freed} freed; of 1000 queues {waited} are longer than an hour; {stuck} coaches never move");
+        }
+
         /// <summary>One stop for a week, a tick per clock minute, as SkiCoachSystem plays it.</summary>
         private static void Weeks()
         {
             const string w = "bus weeks";
             var random = new Random(420);
-            int rides = 0, lastBuses = 0, loads = 0, lost = 0, early = 0, overStaid = 0, lateFirst = 0, firsts = 0, daysUp = 0, noLast = 0, wrongRemoved = 0, inLane = 0;
+            int rides = 0, lastBuses = 0, loads = 0, lost = 0, early = 0, overStaid = 0, lateFirst = 0, firsts = 0, daysUp = 0, noLast = 0, wrongRemoved = 0, inLane = 0, longJams = 0, offDays = 0, offInRow = 0, tooLate = 0;
             const int cities = 400;
             for (int city = 0; city < cities; city++)
             {
                 double way = 0.1 + 1.9 * random.NextDouble(), jam = 1.0 + 3.0 * random.NextDouble(), close = city % 5 == 0 ? 22.0 : 15.5 + 2.0 * random.NextDouble();
-                double Real(double hour) => way * (hour < 10.0 && hour >= 2.0 ? 1.0 : 1.0 + (jam - 1.0) * (hour < 14.0 ? 0.5 : 1.0)) * (0.8 + 0.4 * random.NextDouble());
                 bool canStand = city % 4 != 0, disturbed = city % 2 == 0;
-                Rides.RideTimes times = Rides.FromRoad(way * (0.7 + 0.6 * random.NextDouble()) * 182.0);
+                double Jam() => disturbed && random.Next(40) == 0 ? 2.0 + 10.0 * random.NextDouble() + 0.0 * longJams++ : 0.0;   // a queue it waits in: it is never lost there
+                double Real(double hour) => Jam() + way * (hour < 10.0 && hour >= 2.0 ? 1.0 : 1.0 + (jam - 1.0) * (hour < 14.0 ? 0.5 : 1.0)) * (0.8 + 0.4 * random.NextDouble());
+                Rides.RideTimes times = Rides.FromRoad(way * (0.7 + 0.6 * random.NextDouble()) * 182.0), first = times;
+                int off = 0;
                 bool there = false, atEnd = false, toStop = false, wentUp = false, lastLeft = false, broken = false, firstLeft = false, lastToCome = false, owed = false;
                 double since = 0.0, arrives = 0.0, leftHour = double.NaN;
                 for (int minute = 0; minute < 7 * 1440; minute++)
@@ -123,6 +173,11 @@ namespace ResortBatch
                             owed = false;
                         }
                         wentUp = lastLeft = broken = firstLeft = false;
+                        off = Rides.DayOf(true, 9.0, close, times).Runs ? 0 : off + 1;
+                        offDays += off > 0 ? 1 : 0;
+                        offInRow = Math.Max(offInRow, off);
+                        if (off > 0)
+                            times = Rides.Relax(times, first);
                     }
                     Rides.Day day = Rides.DayOf(true, 9.0, close, times);
                     if (disturbed && random.Next(3000) == 0)   // a load: the memory is gone, the coach stays
@@ -132,12 +187,18 @@ namespace ResortBatch
                         leftHour = double.NaN;
                         lastToCome = owed = false;
                         since = now;
-                        times = Rides.FromRoad(way * 182.0);
+                        times = first = Rides.FromRoad(way * 182.0);
                         continue;
                     }
                     if (disturbed && there && random.Next(8000) == 0)   // the game took it
                     {
                         lost++;
+                        if (!atEnd && !double.IsNaN(leftHour))
+                        {
+                            times = Rides.AtLeast(times, !toStop, leftHour, now - since);
+                            tooLate += toStop && leftHour < 10.0 && hour < day.LastBus && Rides.Due(Rides.DayOf(true, 9.0, close, times), times, hour) && !Rides.EarlyHome(day, times, hour) &&
+                                       hour + (now - since) + way * 0.5 > 14.0 + 0.02 ? 1 : 0;
+                        }
                         broken = true;
                         there = owed = false;
                         continue;
@@ -205,6 +266,8 @@ namespace ResortBatch
             s_Check(inLane == 0, w, $"stood in the lane of a road end for {inLane} minutes");
             s_Check(overStaid == 0, w, $"a coach waits at the stop after its hour in {overStaid} minutes");
             s_Check(noLast == 0, w, $"{noLast} of {daysUp} days with a ride up have no last coach");
+            s_Check(longJams > 100 && offInRow <= 1, w, $"{longJams} jams of 2 to 12 h on the way, {offDays} days without a coach after them, at most {offInRow} in a row");
+            s_Check(tooLate == 0, w, $"{tooLate} new coaches for a run that comes too late");
             s_Check(lateFirst * 20 <= firsts, w, $"{lateFirst} of {firsts} first coaches leave more than 45 minutes late once the rides are learned");
         }
     }

@@ -94,7 +94,28 @@ main thread, a read of `CarCurrentLane` waits for navigation. A measurement show
 The orders and the spawns read the job's list of coaches on the next tick. So the first tick after a load only holds, and a saved coach gets no
 twin. Of two coaches with one stop, the one with the higher index goes. `Coach [cost]` logs once per load.
 
-The game can still remove a coach (stuck, or no road: `:352-363`). `SkiBus [lost]` says so, and the next ride that is due makes a new one.
+The game can still remove a coach that has no road to its target (`:352-363`). `SkiBus [lost]` says so, and the next ride that is due makes a new one.
+A lost ride took at least that long (`AtLeast`). So the system makes no new coach for a run that would come too late. When the times leave no ride in a
+day, they go halfway back to the first guess at midnight (`Relax`).
+
+## Jams
+
+All from 1.7.0f1. `StuckMovingObjectSystem` looks at each vehicle every 64 frames. It follows `Blocker` from vehicle to vehicle. It sets `PathFlags.Stuck`
+when the chain comes back to the vehicle (a ring), or when 100 vehicles in a row are slower than 6. A red light (`Temporary`) ends the chain. The AI then
+removes a dummy, a returning bus and most other vehicles at once. So the end of a very long queue disappears. In the first game test, this took
+the coach of a stop at 9.6 km twice in one morning.
+
+- **It stays in the queue.** The job clears `Stuck` on our coaches. It runs between the check and the AI, so the AI never sees the mark.
+- **It never keeps a jam alive.** A coach that is part of a ring for 0.1 h, or that has driven less than 10 m in 1 h, leaves the traffic.
+  The job sets `CarLaneFlags.ResetSpeed` with a distance and a duration of 0. This is how the game puts a car onto a road from a building:
+  - `VehicleUtils.CheckUnspawned` adds `Unspawned` (the AI calls it on each tick). Other cars ignore an unspawned vehicle
+    (`CarLaneSpeedIterator`), and it is not drawn.
+  - The coach still waits for the vehicles ahead of it. After about 10 m of driving the navigation clears `ResetSpeed`
+    (`CarNavigationSystem.UpdateNavigationTarget`), and the AI removes `Unspawned`.
+- So it is the same entity on the same ride all the time. Its start hour stays, and the ride teaches its true length. Nothing is removed and made again.
+- The job reads the queue ahead only for the log and for the ring rule. A ring farther ahead does not count: the game removes its vehicles.
+- The distance comes from `Odometer` and the place from the lane's `Curve`. So the job does not wait for the systems that move objects.
+- Not driven on a `Connection`, `Area`, `ParkingSpace` or `TransformTarget` lane.
 
 ## Spawn
 
@@ -123,7 +144,9 @@ system removes a dummy bus whose owner no longer exists.
 ## Log lines
 
 - `Coach [end]`: the hill end and why. `SkiBus [road]`: the first road search. `SkiBus [stop]`: today's hours, or why there is no coach.
-- `Coach [spawn]`, `SkiBus [run]` (each ride with its hours and what was expected), `SkiBus [removed]`, `SkiBus [lost]`.
+- `Coach [spawn]`, `SkiBus [run]` (each ride with its hours, what was expected and its jams), `SkiBus [removed]`, `SkiBus [lost]`.
+- `SkiBus [jam]`: the clock, the place, the blocked vehicles ahead and whether there is a ring. There are three lines. The game wants to remove
+  the coach (again only after 100 m). It leaves the traffic. It is back on the road.
 - `Coach [off]`: prefab missing. This session has no coach.
 - `Coach [no road]`: the probe failed. It retries every 16384 frames.
 - `Coach [probe]`: no answer in 2048 frames. The system retries.
