@@ -74,6 +74,9 @@ namespace ResortBatch
                     Rules.DepotSpotOf(double.NaN, 1) == Rules.DepotSpot.InTown, w, "placing: past the walk, no road lodge and NaN are in town");
             s_Check(Rules.DepotSpotOf(double.PositiveInfinity, 0) == Rules.DepotSpot.NoLodge && Rules.DepotSpotOf(100.0, 0) == Rules.DepotSpot.NoLodge, w,
                     "placing: no lodge in the depot's area wins");
+            s_Check(Rules.DepotSpotOf(150.0, 1, dropOff: true) == Rules.DepotSpot.DropOff && Rules.DepotSpotOf(double.PositiveInfinity, 1, dropOff: true) == Rules.DepotSpot.DropOff &&
+                    Rules.DepotSpotOf(150.0, 0, dropOff: true) == Rules.DepotSpot.NoLodge && (byte)Rules.DepotSpot.DropOff == 4, w,
+                    "placing: a station next to a lodge of its area is the drop-off, also when that lodge has no road");
             s_Check(Rules.DepotShownM(424.0) == 400 && Rules.DepotShownM(426.0) == 450 && Rules.DepotShownM(900.0) == 900 && Rules.DepotShownM(3.0) == 50 &&
                     Rules.DepotShownM(double.NaN) == 0 && Rules.DepotShownM(double.PositiveInfinity) == 0, w, "placing: the distance in 50 m steps");
         }

@@ -50,4 +50,7 @@ off-season closed lodges count). Near = a road lodge of any area within `SkiDayR
 the ghost's nearest sign. It does not test slope-side (800 m of a trail or lift). Move and Upgrade give no prefab, so no line.
 `SkiParkingRingTooltipSystem` shows it.
 
+**A Ski Bus Station next to a lodge** of its ski area (`SkiBusStationPlan.IsDropOff`, 200 m) gets one line of its own: it will be the drop-off. The lodge
+may be one without a road, as in `SkiDaySystem.PublishDepots`. No line there counts people, because nobody starts a ski day at a drop-off.
+
 **The survey:** see EngineNotes/SkiSnowLineOverlaySystem.md, "The cursor lines and the site survey". Tests: ResortBatch AR-1..AR-3.

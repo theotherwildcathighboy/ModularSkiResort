@@ -3672,6 +3672,8 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.DEPOT_NEAR_LODGE", "The nearest lodge with a road is only {DIST} from here. People can walk there and need no ski bus." },
                 { "SkiResort.Tooltip.DEPOT_IN_TOWN", "The ski bus picks up people who live within {DIST} of this stop and drives them to the hill lodge." },
                 { "SkiResort.Tooltip.DEPOT_NO_LODGE", "This ski area has no lodge, so no ski bus comes to this stop." },
+                // A Ski Bus Station within SkiBusStationPlan.DropOffM of a lodge of its ski area.
+                { "SkiResort.Tooltip.DEPOT_DROP_OFF", "This station will be the drop-off at the hill. All ski buses of this ski area end here, and people walk to the lodge." },
                 // The same system while an avalanche cannon is placed: the trails that no other cannon covers. {DIST} = AvalancheCannonRules.ReachM.
                 { "SkiResort.Tooltip.CANNON_COVERS", "This cannon covers {N} trails." },
                 { "SkiResort.Tooltip.CANNON_COVERS_ONE", "This cannon covers 1 trail." },
