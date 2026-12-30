@@ -73,7 +73,7 @@ namespace ResortBatch
             Check(R.Share(0.8, 0.0, SkiSky.Fair, Locals, Powder) == plain, "PD-2", "from 80 % open the trails count as open");
             Check(Math.Abs(R.Share(0.2, 0.0, SkiSky.Fair, Locals, Powder) - plain / 4.0) < 1e-12, "PD-2", "20 % open: a quarter of the holders");
             Check(R.Share(0.0, 1.0, SkiSky.Fair, Locals, Powder) == 0.0 && R.Share(double.NaN, 1.0, SkiSky.Fair, Locals, Powder) == 0.0, "PD-2", "nothing open or unknown: nobody");
-            Check(Plain(0) == 0.0, "PD-2", "Locals who ski at 0 turns the plans off");
+            Check(Plain(0) == 0.0, "PD-2", "Residents who ski at 0 turns the plans off");
             Check(R.Share(1.0, 1.0, SkiSky.Fair, SkiDayRules.LocalsPctMax, SkiDayRules.PowderPctMax) <= R.MaxShare, "PD-2", "never more than the largest share");
             for (double open = 0.0; open < 1.0; open += 0.05)
             {

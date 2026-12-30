@@ -1793,7 +1793,7 @@ namespace ResortBatch
                 }
             }
             Check(priceOk, w, "H17 price factor C# = the TS table: " + priceFirst);
-            // The Options texts and the hub tooltip bake "40", "60" and "200" (Settings/LocaleEN.cs Locals who ski and Lift ticket
+            // The Options texts and the hub tooltip bake "40", "60" and "200" (Settings/LocaleEN.cs Residents who ski and Lift ticket
             // price, and MONEY_PRICE_TIP[Curve] through PRICE_NO_EFFECT_MAX). Checks: the no-effect edge 240 - 200, the default (100, and the factor at 100
             // is 0.7: "70 % at 100"), the cap.
             Check(SkiDayRules.PriceFullAt - SkiDayRules.PriceSpan == 40 && SkiMoneyRules.TicketPriceDefault == 100 &&
